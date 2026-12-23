@@ -1894,9 +1894,13 @@ fn leftover_builds_in_the_build_root_go_with_the_next_removal_or_cleanup() {
     let worktree = Path::new(job.worktree_path.as_deref().unwrap()).to_path_buf();
     let repo_dir = builds.path().join(root.file_name().unwrap());
     let orphan = repo_dir.join(&ticket);
-    fs::create_dir_all(orphan.join("debug")).unwrap();
-    fs::write(orphan.join("debug/app"), "built").unwrap();
-    fs::set_permissions(orphan.join("debug"), fs::Permissions::from_mode(0o555)).unwrap();
+    // A folder a killed test left without permissions (DEV-1633).
+    let build_with_closed_folder = || {
+        fs::create_dir_all(orphan.join("debug/closed/inner")).unwrap();
+        fs::write(orphan.join("debug/closed/inner/app"), "built").unwrap();
+        fs::set_permissions(orphan.join("debug/closed"), fs::Permissions::from_mode(0o000)).unwrap();
+    };
+    build_with_closed_folder();
     let parked = repo_dir.join(format!(".{ticket}.lotar-cleanup-job-1"));
     fs::create_dir_all(&parked).unwrap();
     fs::write(parked.join("app"), "built").unwrap();
@@ -1908,11 +1912,11 @@ fn leftover_builds_in_the_build_root_go_with_the_next_removal_or_cleanup() {
     fs::create_dir_all(worktree.with_file_name("adding")).unwrap();
     fs::create_dir_all(repo_dir.join("adding")).unwrap();
 
-    let failed = lotar::services::agent_job_service::remove_worktree_dir(root, &worktree, &config);
-    assert!(failed.is_err_and(|err| err.to_string().contains("deleting its build in the build root failed")));
-    assert!(!worktree.exists() && orphan.join("debug/app").exists(), "the build outlives its worktree");
+    lotar::services::agent_job_service::remove_worktree_dir(root, &worktree, &config).unwrap();
+    assert!(!worktree.exists() && !orphan.exists(), "the build goes with its worktree");
 
-    fs::set_permissions(orphan.join("debug"), fs::Permissions::from_mode(0o755)).unwrap();
+    build_with_closed_folder();
+    fs::create_dir_all(&parked).unwrap();
     let output = Command::new(crate::common::lotar_bin())
         .args(["--tasks-dir", fixture.tasks_root.to_str().unwrap(), "agent", "worktree", "cleanup"])
         .env("LOTAR_IGNORE_HOME_CONFIG", "1")
@@ -1928,6 +1932,33 @@ fn leftover_builds_in_the_build_root_go_with_the_next_removal_or_cleanup() {
     lotar::services::agent_job_service::remove_worktree_dir(root, &next, &config).unwrap();
     assert!(!gone.exists() && !repo_dir.join("next").exists(), "the next removal sweeps too");
     assert!(repo_dir.join("adding").exists(), "a worktree being added keeps its build");
+}
+
+/// DEV-1633: the warning about a leftover build that can't be deleted names
+/// the path inside it that failed.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_leftover_build_that_stays_is_a_warning_naming_the_path_that_failed() {
+    common::require_git();
+    let (fixture, _) = setup("exit 0", true);
+    let root = fixture.get_temp_path();
+    let builds = with_build_root(&fixture);
+    let orphan = builds.path().join(root.file_name().unwrap()).join("gone");
+    let locked = orphan.join("debug/deps/locked");
+    fs::create_dir_all(locked.parent().unwrap()).unwrap();
+    fs::write(&locked, "built").unwrap();
+    // An immutable file: no permission change makes it deletable.
+    let chflags = |flag: &str| assert!(Command::new("/usr/bin/chflags").arg(flag).arg(&locked).status().unwrap().success());
+    chflags("uchg");
+    let output = Command::new(crate::common::lotar_bin())
+        .args(["--tasks-dir", fixture.tasks_root.to_str().unwrap(), "agent", "worktree", "cleanup"])
+        .env("LOTAR_IGNORE_HOME_CONFIG", "1")
+        .current_dir(root)
+        .output()
+        .unwrap();
+    chflags("nouchg");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("Could not delete the leftover build") && stderr.contains("gone/debug/deps/locked: "), "{stderr}");
 }
 
 /// DEV-841: a build root set only in a project's config is swept too: the

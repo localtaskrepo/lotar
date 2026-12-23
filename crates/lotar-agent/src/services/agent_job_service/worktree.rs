@@ -493,7 +493,7 @@ pub(super) fn remove_linked_worktree(repo_root: &std::path::Path, path: &std::pa
     }
     fs::remove_dir_all(&trash).map_err(|err| LoTaRError::ValidationError(format!("git no longer lists it; deleting {} failed: {err}", trash.display())))?;
     // Its build in agent.worktree.build_root (DEV-762).
-    match build.map(fs::remove_dir_all) {
+    match build.map(remove_tree) {
         Some(Err(err)) => Err(LoTaRError::ValidationError(format!("the worktree is gone; deleting its build in the build root failed: {err}"))),
         _ => Ok(()),
     }

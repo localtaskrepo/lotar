@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-23T10:00:10.016505+00:00
-modified: 2026-12-23T12:39:40.457894+00:00
+modified: 2026-12-23T15:36:49.554567+00:00
 effort: 2.25pt
 relationships:
   blocks:
@@ -73,9 +73,64 @@ comments:
       result: not_run
       reason: no UI change
   job: job-20261223T123723.817Z-493
+- date: 2026-12-23T15:36:41.631160+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the main checkout has uncommitted changes, so lotar didn't push:
+    ```
+    M .tasks/DEV/1523.yml
+     M .tasks/DEV/1644.yml
+    ```.
+
+    - Rebased `agent/DEV-1633` onto `main` (`f6a7adc86761`): `3db6f8de3ded`
+    - Waited 2 h 45 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `3db6f8de3ded`: https://github.com/localtaskrepo/lotar/actions/runs/51334484049
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1633` onto `main` (`2a4a63d46ec4`): `282141852a43`
+    - The CI run passed on `3db6f8de3ded`, and the rebase onto `main` was clean: `282141852a43` landed without a new run
+    - Fast-forwarded `main` to `282141852a43`
+    - Amended the pending `.tasks` changes into the merged commit: `cdc31dd8d08f`
+  report:
+    commits:
+    - hash: 74eb07f0e
+      what: DEV-1603 task diff --fields --commit compares with the wrong commit, so it shows wrong changes for all but the newest
+    - hash: 3f952d39c
+      what: 'DEV-1639 Automation: a huge time span passes config validate, then crashes lotar serve on every ticket change; 12h is refused though documented'
+    - hash: b13153b6f
+      what: Copy configs/lotar/automation.yml from standards (repo health, STD-1218)
+    - hash: 898cb3de0
+      what: 'DEV-1627 lotar list ''id:A,B'' finds nothing: take several ticket IDs, for one status line per ticket'
+    - hash: b4d060068
+      what: DEV-1630 Tickets created by scan keep [priority=high] and other attribute blocks in their title
+    - hash: f9c50deb5
+      what: 'DEV-1609 Web UI: hover cards for totals and short labels whose details are already loaded'
+    - hash: 9460529b9
+      what: DEV-1628 lotar scan stops at the first TODO with an invalid attribute, after it already created tickets for earlier ones
+    - hash: d19071a11
+      what: 'DEV-1637 lotar <command> <subcommand> --help prints the whole command page (240 KB for agent): show only that subcommand'
+    - hash: 40195ef7a
+      what: DEV-1643 config validate says 'All configurations are valid' while a project config can't be read
+    - hash: 6ce6346d4
+      what: 'DEV-1640 Releases: two can share a label, so lotar release delete <label> can delete the wrong one'
+    - hash: 2a4a63d46
+      what: 'DEV-1644 lotar list: a misspelled filter such as asignee:bob is searched as text without a hint, so it finds nothing'
+    - hash: '282141852'
+      what: DEV-1633 Leftover build of a removed worktree stays when a killed test leaves a mode-000 folder in it
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51334484049, on `3db6f8de3ded` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51334484049, on `3db6f8de3ded` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51334484049, on `3db6f8de3ded` before a clean rebase'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7c548fb49be52b6f06f8d659d79de20d793cb3bea8af65562df8dd0d2ca1c60b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A725c1b799585e92ac077e2df707688fb249c65aaf268b6b875253d244ff20b5c
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af500c3af09437650e98e9265a1d14adb8ee9d06b5c5b118b70cd686009b4fada
 description: |-
   Found by LOCA-1429 (2026-12-23): `/Volumes/Builds/jobs/lotar/DEV-1583` (8 GB, 5.3 GB of it unshared) outlived its worktree while the disk gate held jobs. The standards server logged `Could not delete the leftover build …: Permission denied (os error 13)` 22 times, without naming the path inside.
 
@@ -195,4 +250,9 @@ history:
   - field: tags
     old: health, spare, review-passed
     new: health, spare
+- at: 2026-12-23T15:36:49.554567+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af500c3af09437650e98e9265a1d14adb8ee9d06b5c5b118b70cd686009b4fada
 fix_provider: claude

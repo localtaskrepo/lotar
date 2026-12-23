@@ -316,6 +316,45 @@ pub(super) fn restore_build_root_dir(repo_root: &std::path::Path, worktree: &std
 /// delete: `.<worktree folder>.lotar-cleanup-<job>`.
 pub(super) const PARKED_BUILD_MARKER: &str = ".lotar-cleanup-";
 
+/// `fs::remove_dir_all` with a second try that opens folders without owner
+/// permissions, as a test killed half way leaves them (DEV-1633). Its error
+/// names the path that failed.
+pub(super) fn remove_tree(dir: &std::path::Path) -> std::io::Result<()> {
+    match fs::remove_dir_all(dir) {
+        Err(err) if err.kind() != std::io::ErrorKind::NotFound => remove_opened(dir),
+        result => result,
+    }
+}
+
+fn remove_opened(path: &std::path::Path) -> std::io::Result<()> {
+    let named = |err: std::io::Error| std::io::Error::new(err.kind(), format!("{}: {err}", path.display()));
+    // Another process may delete the same folder.
+    let gone_is_fine = |result: std::io::Result<()>| match result {
+        Err(err) if err.kind() != std::io::ErrorKind::NotFound => Err(named(err)),
+        _ => Ok(()),
+    };
+    let meta = match fs::symlink_metadata(path) {
+        Ok(meta) if meta.is_dir() => meta,
+        _ => return gone_is_fine(fs::remove_file(path)),
+    };
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = meta.permissions().mode();
+        if mode & 0o700 != 0o700 {
+            gone_is_fine(fs::set_permissions(path, fs::Permissions::from_mode(mode | 0o700)))?;
+        }
+    }
+    let entries = match fs::read_dir(path) {
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        entries => entries.map_err(named)?,
+    };
+    for entry in entries {
+        remove_opened(&entry.map_err(named)?.path())?;
+    }
+    gone_is_fine(fs::remove_dir(path))
+}
+
 /// Delete what a cut-off removal or cleanup left in the repository's build
 /// root folder (DEV-778): parked `.<name>.lotar-cleanup-<job>` folders and
 /// `<name>` folders of worktrees that are gone. It sweeps the folder of
@@ -379,7 +418,7 @@ pub fn sweep_build_roots(repo_root: &std::path::Path, configs: &[ResolvedConfig]
             if !leftover {
                 continue;
             }
-            match fs::remove_dir_all(&path) {
+            match remove_tree(&path) {
                 Ok(()) => removed.push(path),
                 Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
                 Err(err) => eprintln!("[lotar][warn] Could not delete the leftover build {}: {err}", path.display()),
