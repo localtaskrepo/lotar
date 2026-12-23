@@ -33,22 +33,17 @@ pub(crate) fn run_status(
     let Some(git) = super::common::git_window(resolver, renderer, header)? else {
         return Ok(());
     };
-    let repo_root = git.repo_root.clone();
+    let super::common::GitWindow { repo_root, tasks_rel } = git;
 
     // Compute path to the single task file relative to repo root
-    let tasks_abs = git.tasks_abs().clone();
     let project_folder = crate::storage::operations::StorageOperations::get_project_for_task(&full_task_id)
         .ok_or_else(|| format!("Cannot resolve project for '{}'", full_task_id))?;
-    let project_path = tasks_abs.join(&project_folder);
-    let rel_file = crate::storage::operations::StorageOperations::get_file_path_for_id(&project_path, &full_task_id)
+    let project_path = resolver.path.join(&project_folder);
+    let file = crate::storage::operations::StorageOperations::get_file_path_for_id(&project_path, &full_task_id)
         .ok_or_else(|| format!("Task '{}' not found", full_task_id))?;
-    let file_rel = if rel_file.starts_with(&repo_root) {
-        rel_file.strip_prefix(&repo_root).map(std::path::PathBuf::from).unwrap_or_else(|_| rel_file.clone())
-    } else {
-        rel_file
-    };
+    let file_rel = tasks_rel.join(file.strip_prefix(&resolver.path).unwrap_or(&file));
 
-    let Some(durations) = status_durations(&repo_root, &tasks_abs, &file_rel, since_dt, until_dt)? else {
+    let Some(durations) = status_durations(&repo_root, &resolver.path, &file_rel, since_dt, until_dt)? else {
         match renderer.format {
             crate::output::OutputFormat::Json => {
                 let obj = serde_json::json!({
@@ -124,8 +119,7 @@ pub(crate) fn run_time_in_status(
     let Some(git) = super::common::git_window(resolver, renderer, header.clone())? else {
         return Ok(());
     };
-    let repo_root = git.repo_root.clone();
-    let tasks_rel = git.tasks_rel_or_name();
+    let super::common::GitWindow { repo_root, tasks_rel } = git;
 
     // Walk tasks to collect files in-scope
     let mut task_files: Vec<(String, std::path::PathBuf)> = Vec::new();

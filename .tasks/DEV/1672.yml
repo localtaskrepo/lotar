@@ -1,20 +1,63 @@
 title: A CI job GitHub never gave a runner counts as failed checks and starts the merge agent with an empty log
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-23T18:51:50.360606+00:00
-modified: 2026-12-23T19:45:06.069949+00:00
+modified: 2026-12-23T20:38:17.747683+00:00
 effort: 2.30pt
 relationships:
   related:
   - DEV-1641
   - DEV-1662
   - DEV-1684
+comments:
+- date: 2026-12-23T20:38:02.503115+00:00
+  author: claude
+  text: |-
+    When GitHub has no runner for a CI job, lotar's merge now reruns it once, then runs the checks on this machine. No check counts as failed and no merge agent starts.
+
+    - **Comment:** it says `GitHub had no runner for <job> in the CI run <url>`.
+    - **A job really failed:** still hands off. The comment lists failed jobs, jobs without a runner, and jobs cancelled before they started because another one failed. GitHub's own note on the job tells the last two apart.
+    - **Empty log:** the comment says so and names the failed jobs.
+    - **GitHub doesn't answer about the jobs:** hands off as before.
+
+    Cases the ticket didn't spell out:
+    - GitHub refuses the rerun, and only runners were missing: the checks run here.
+    - A job failed first and got no runner on the rerun: still a failure, handed off with the first log.
+    - A job cancelled after it started counts as failed.
+
+    Evidence:
+    - 7 new tests with a stub `gh` failed before the fix; an eighth was added with it. All pass.
+    - The two new `gh` questions, asked about the real run `51337816583`, gave the expected answers: `test (macos-latest)` cancelled with 0 steps, and the "not acquired by Runner" note.
+    - Not seen yet: a real merge that meets a missing runner with this build.
+    - `docs/help/agent.md` updated (step 3 and the paragraph after the steps). No overlap with `main`; no other lotar thread was running.
+  report:
+    commits:
+    - hash: 40e4c4b44
+      what: a CI job without a runner runs the checks here instead of starting the merge agent
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: its parts, run separately
+    - command: cargo nextest run (dev605_merge_without_agent_test, agent_job_service)
+      result: passed
+      reason: 341 tests
+    - command: npm run test:changed
+      result: passed
+    - command: npm run test:agent
+      result: not_run
+      reason: the merge runs it
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review on another model, then merge
+  job: job-20261223T185400.208Z-1704
 references:
 - code: crates/lotar-agent/src/services/agent_job_service/merge.rs
 - file: docs/help/agent.md
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ade965fd333854f49f9d5a3dad02e4ccd759ff5ae658f0cf02e75f02b8302693e
 description: |-
   When GitHub finds no runner for one job of a merge's CI run, lotar reports every check as failed and starts the merge agent with an empty log. The code was fine each time and the other jobs had passed. It happened on HARN-119, HARN-129 and HARN-152 on 2026-12-22 and 2026-12-23, and each cost an agent run. Found in the friction pass DEV-1662.
 
@@ -85,3 +128,24 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1684"]}'
+- at: 2026-12-23T20:31:27.012419+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T20:31:30.175296+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ade965fd333854f49f9d5a3dad02e4ccd759ff5ae658f0cf02e75f02b8302693e
+- at: 2026-12-23T20:38:17.747683+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

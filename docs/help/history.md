@@ -13,7 +13,8 @@ lotar task at <TASK_ID> <commit>
 
 Notes:
 - Project scope defaults to the current repo or configured `default_project`. Pass `--project` (or the fully qualified ID) when multiple prefixes coexist.
-- Outside a git repository these commands return an error.
+- They read the git repository that holds the tasks directory, also when `--tasks-dir` or `LOTAR_TASKS_DIR` points outside the current folder. A symlinked tasks directory counts as the folder it points to.
+- When the tasks directory is in no git repository these commands return an error, even if the current folder is in one.
 
 ## Commands
 

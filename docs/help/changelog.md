@@ -16,7 +16,8 @@ lotar --format json changelog
 - Shows per-task field changes:
   - Default: working tree (incl. staged) vs HEAD.
   - With a ref: changes between <ref>..HEAD.
-- Outside a git repository it prints a notice and returns empty.
+- It reads the git repository that holds the tasks directory, also when `--tasks-dir` or `LOTAR_TASKS_DIR` points outside the current folder.
+- When the tasks directory is in no git repository it prints a notice and returns empty, even if the current folder is in one.
 
 ## JSON Example
 

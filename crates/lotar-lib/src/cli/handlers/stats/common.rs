@@ -65,37 +65,19 @@ pub(crate) fn window_header(action: &str, since: Timestamp, until: Timestamp, gl
     map
 }
 
-/// Git repository context for stats computed from commit history.
+/// The repository that holds the tasks directory, for stats computed from
+/// commit history.
 pub(crate) struct GitWindow {
     pub(crate) repo_root: PathBuf,
-    tasks_abs: PathBuf,
-    tasks_relative: Option<PathBuf>,
+    /// The tasks directory relative to `repo_root`.
+    pub(crate) tasks_rel: PathBuf,
 }
 
-impl GitWindow {
-    /// Tasks directory relative to the repo root, or absolute when it lives
-    /// outside the repository.
-    pub(crate) fn tasks_rel(&self) -> PathBuf {
-        self.tasks_relative.clone().unwrap_or_else(|| self.tasks_abs.clone())
-    }
-
-    /// Like [`Self::tasks_rel`], but falls back to the directory name so the
-    /// path stays repo-relative.
-    pub(crate) fn tasks_rel_or_name(&self) -> PathBuf {
-        self.tasks_relative.clone().unwrap_or_else(|| self.tasks_abs.file_name().map(PathBuf::from).unwrap_or_else(|| self.tasks_abs.clone()))
-    }
-
-    pub(crate) fn tasks_abs(&self) -> &PathBuf {
-        &self.tasks_abs
-    }
-}
-
-/// Locate the git repository for history-based stats. Outside a repository
-/// this emits an empty result (`header` plus a note) and returns `None`.
+/// Locate the git repository for history-based stats. For tasks outside a
+/// repository this emits an empty result (`header` plus a note) and returns `None`.
 pub(crate) fn git_window(resolver: &TasksDirectoryResolver, renderer: &OutputRenderer, header: Map<String, Value>) -> LoTaRResult<Option<GitWindow>> {
     const NOTE: &str = "Not in a git repository; returning empty set";
-    let cwd = std::env::current_dir().map_err(|e| e.to_string())?;
-    let Some(repo_root) = crate::utils::git::find_repo_root(&cwd) else {
+    let Some((repo_root, tasks_rel)) = crate::utils::git::tasks_repository(&resolver.path) else {
         match renderer.format {
             OutputFormat::Json => {
                 let mut obj = header;
@@ -107,9 +89,7 @@ pub(crate) fn git_window(resolver: &TasksDirectoryResolver, renderer: &OutputRen
         }
         return Ok(None);
     };
-    let tasks_abs = resolver.path.clone();
-    let tasks_relative = crate::utils::git::repo_relative_path(&repo_root, &tasks_abs);
-    Ok(Some(GitWindow { repo_root, tasks_abs, tasks_relative }))
+    Ok(Some(GitWindow { repo_root, tasks_rel }))
 }
 
 /// Counts sorted by frequency (descending), then key, limited to `limit`.

@@ -69,12 +69,12 @@ fn task_commits(tasks_dir: &Path, id: &str, moved_from: &[String]) -> Vec<crate:
     let Ok(parsed) = crate::storage::TaskId::parse(id) else {
         return Vec::new();
     };
-    let Some(repo_root) = crate::utils::git::find_repo_root(tasks_dir) else {
+    let Some((repo_root, tasks_rel)) = crate::utils::git::tasks_repository(tasks_dir) else {
         return Vec::new();
     };
     let file = crate::storage::operations::StorageOperations::get_file_path_for_id(&tasks_dir.join(&parsed.project), &parsed.canonical());
     let mut commits = file
-        .and_then(|file| crate::utils::git::repo_relative_path(&repo_root, &file))
+        .and_then(|file| file.strip_prefix(tasks_dir).ok().map(|inner| tasks_rel.join(inner)))
         .map(|file_rel| GitHistory::list_commits_for_task(&repo_root, tasks_dir, &file_rel).unwrap_or_default())
         .unwrap_or_default();
     let ids: Vec<String> = std::iter::once(parsed.canonical()).chain(moved_from.iter().cloned()).collect();

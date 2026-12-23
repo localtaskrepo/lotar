@@ -1,11 +1,11 @@
 title: A failed commit hook while lotar amends ticket files starts the merge agent for work that already landed
-status: Blocked
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-23T15:45:30.334959+00:00
-modified: 2026-12-23T18:52:07.340468+00:00
+modified: 2026-12-23T20:31:39.157963+00:00
 effort: 2.28pt
 relationships:
   depends_on:
@@ -79,7 +79,6 @@ description: |-
 tags:
 - agent
 - spare
-- waits
 history:
 - at: 2026-12-23T15:45:31.506831+00:00
   actor: claude
@@ -155,4 +154,13 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1662"]}'
+- at: 2026-12-23T20:31:39.157963+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: agent, spare, waits
+    new: agent, spare
 fix_provider: claude

@@ -355,5 +355,6 @@ Activity (excerpt):
 ```
 
 ## Notes
-- Outside a git repository, the git-history commands (changed, churn, authors, activity, time-in-status, status) return an empty set with a note; snapshot commands work as usual.
+- The git-history commands (changed, churn, authors, activity, time-in-status, status, and `effort --transitions`) read the git repository that holds the tasks directory, also when `--tasks-dir` or `LOTAR_TASKS_DIR` points outside the current folder.
+- When the tasks directory is in no git repository, they return an empty set with a note (`effort --transitions` returns an error), even if the current folder is in one; snapshot commands work as usual.
 - Time parsing is shared across commands and accepts RFC3339, YYYY-MM-DD, and relative forms like `14d`, `yesterday`, weekday names, etc.

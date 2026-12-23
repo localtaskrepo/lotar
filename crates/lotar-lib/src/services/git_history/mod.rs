@@ -77,7 +77,7 @@ impl GitHistory {
     /// Resolve an optional HTTP-provided `project` filter to a pathspec under
     /// `tasks_rel`. Rejects traversal and non-directory values so the filter
     /// cannot widen the git log scope outside the tasks directory.
-    fn resolve_project_pathspec(tasks_rel: &Path, project: Option<&str>) -> Result<PathBuf, String> {
+    fn resolve_project_pathspec(repo_root: &Path, tasks_rel: &Path, project: Option<&str>) -> Result<PathBuf, String> {
         let Some(project) = project else {
             return Ok(tasks_rel.to_path_buf());
         };
@@ -89,13 +89,18 @@ impl GitHistory {
             return Err(format!("Invalid project filter: '{}'", trimmed));
         }
         let dir = tasks_rel.join(trimmed);
-        if !dir.is_dir() {
+        if !repo_root.join(&dir).is_dir() {
             return Err(format!("Unknown project: '{}'", trimmed));
         }
         Ok(dir)
     }
 
+    /// `path` as a git pathspec; the repository root itself is `.`, since git
+    /// refuses an empty one.
     fn git_path_arg(path: &Path) -> OsString {
+        if path.as_os_str().is_empty() {
+            return OsString::from(".");
+        }
         OsString::from(Self::git_path_str(path))
     }
 

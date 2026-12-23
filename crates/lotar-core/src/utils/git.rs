@@ -632,6 +632,25 @@ pub fn repo_relative_path(repo_root: &Path, path: &Path) -> Option<PathBuf> {
     path_real.strip_prefix(&root_real).ok().map(Path::to_path_buf)
 }
 
+/// The repository that holds `tasks_dir`, and the tasks directory relative to
+/// its root (empty when it is the root): what every view of git history reads.
+/// Symlinks are followed, so the folder the tasks really are in decides. The
+/// root keeps the spelling of `tasks_dir` when that names the same folder.
+/// `None` when the tasks directory is in no repository.
+pub fn tasks_repository(tasks_dir: &Path) -> Option<(PathBuf, PathBuf)> {
+    let Ok(real) = fs::canonicalize(tasks_dir) else {
+        // Not created yet: the path as written is all there is.
+        let absolute = std::path::absolute(tasks_dir).ok()?;
+        let root = find_repo_root(&absolute)?;
+        let relative = repo_relative_path(&root, &absolute)?;
+        return Some((root, relative));
+    };
+    let real_root = find_repo_root(&real)?;
+    let relative = repo_relative_path(&real_root, &real)?;
+    let root = find_repo_root(tasks_dir).filter(|root| fs::canonicalize(root).is_ok_and(|root| root == real_root)).unwrap_or(real_root);
+    Some((root, relative))
+}
+
 /// Read the checkout's own HEAD, including gitdir-file linked worktrees.
 pub fn read_current_branch(repo_root: &Path) -> Option<String> {
     read_branch_at(&repo_root.join(".git"))

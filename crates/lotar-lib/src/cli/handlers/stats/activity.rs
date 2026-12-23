@@ -21,7 +21,7 @@ pub(crate) fn run(
         return Ok(());
     };
     let repo_root = &git.repo_root;
-    let tasks_rel = git.tasks_rel();
+    let tasks_rel = &git.tasks_rel;
 
     let gb = match group_by {
         "author" => crate::services::git_history::GroupBy::Author,
@@ -31,7 +31,7 @@ pub(crate) fn run(
         _ => crate::services::git_history::GroupBy::Day,
     };
 
-    let items = crate::services::git_history::GitHistory::list_activity(repo_root, &tasks_rel, since_dt, until_dt, gb, scope_project.as_deref())?;
+    let items = crate::services::git_history::GitHistory::list_activity(repo_root, tasks_rel, since_dt, until_dt, gb, scope_project.as_deref())?;
     let limited: Vec<_> = items.into_iter().take(limit).collect();
 
     super::common::emit_items(

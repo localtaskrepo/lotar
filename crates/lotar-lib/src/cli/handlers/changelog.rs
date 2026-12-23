@@ -23,12 +23,7 @@ impl CommandHandler for ChangelogHandler {
         let ChangelogArgs { since, global } = args;
         renderer.log_info("BEGIN CHANGELOG");
         let outcome = (|| -> LoTaRResult<()> {
-            let cwd = std::env::current_dir().map_err(|e| format!("Failed to resolve current directory: {}", e))?;
-            let maybe_repo = crate::utils::git::find_repo_root(&cwd);
-            if let Some(repo_root) = maybe_repo {
-                // Compute tasks relative path
-                let tasks_abs = resolver.path.clone();
-                let tasks_rel = crate::utils::git::repo_relative_path(&repo_root, &tasks_abs).unwrap_or_else(|| tasks_abs.clone());
+            if let Some((repo_root, tasks_rel)) = crate::utils::git::tasks_repository(&resolver.path) {
                 // Resolve project scoping
                 let project_filter: Option<String> = if global {
                     None
@@ -44,7 +39,10 @@ impl CommandHandler for ChangelogHandler {
                 let changed_files: Vec<std::path::PathBuf> = if let Some(ref_base) = &since {
                     // Range: ref_base..HEAD
                     let mut cmd = crate::utils::git::git_command(&repo_root);
-                    cmd.arg("diff").arg("--name-only").arg(format!("{}..HEAD", ref_base)).arg("--").arg(&tasks_rel);
+                    cmd.arg("diff").arg("--name-only").arg(format!("{}..HEAD", ref_base)).arg("--");
+                    if !tasks_rel.as_os_str().is_empty() {
+                        cmd.arg(&tasks_rel);
+                    }
                     match cmd.output() {
                         Ok(o) if o.status.success() => {
                             let out_str = String::from_utf8_lossy(&o.stdout).to_string();

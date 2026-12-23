@@ -55,37 +55,20 @@ pub(crate) fn run(
         use crate::storage::task::parse_status_from_yaml;
 
         let (since_dt, until_dt) = crate::utils::time::parse_since_until(since, until)?;
-        let cwd = std::env::current_dir().map_err(|e| e.to_string())?;
-        let repo_root = match crate::utils::git::find_repo_root(&cwd) {
-            Some(p) => p,
-            None => {
-                return Err("Not in a git repository; --transitions requires git history".into());
-            }
+        let Some((repo_root, tasks_rel)) = crate::utils::git::tasks_repository(&resolver.path) else {
+            return Err("Not in a git repository; --transitions requires git history".into());
         };
-        renderer.log_debug(format_args!("[START] tasks_pre={} cwd={}", tasks.len(), cwd.to_string_lossy()));
-        let tasks_abs = resolver.path.clone();
-        // Canonical forms avoid /var vs /private/var mismatches on macOS and similar
-        let repo_root_real = std::fs::canonicalize(&repo_root).unwrap_or(repo_root.clone());
-        let tasks_abs_real = std::fs::canonicalize(&tasks_abs).unwrap_or(tasks_abs.clone());
-        // Fall back to the tasks directory name to stay repo-relative
-        let tasks_rel = crate::utils::git::repo_relative_path(&repo_root, &tasks_abs)
-            .unwrap_or_else(|| tasks_abs.file_name().map(std::path::PathBuf::from).unwrap_or(tasks_abs.clone()));
-        renderer.log_debug(format_args!(
-            "[PATHS] repo_root_real={} tasks_abs_real={} tasks_rel={}",
-            repo_root_real.to_string_lossy(),
-            tasks_abs_real.to_string_lossy(),
-            tasks_rel.to_string_lossy()
-        ));
+        renderer.log_debug(format_args!("[START] tasks_pre={} repo_root={} tasks_rel={}", tasks.len(), repo_root.display(), tasks_rel.display()));
         tasks.retain(|(id, _t)| {
             // Find the corresponding file via the canonical ID parse
             let Ok(parsed) = crate::storage::TaskId::parse(id) else {
                 return false;
             };
-            let Some(file_abs) = crate::storage::operations::StorageOperations::get_file_path_for_id(&tasks_abs_real.join(&parsed.project), id) else {
+            let Some(file_abs) = crate::storage::operations::StorageOperations::get_file_path_for_id(&resolver.path.join(&parsed.project), id) else {
                 return false;
             };
-            let file_rel = tasks_rel.join(file_abs.strip_prefix(&tasks_abs_real).unwrap_or(&file_abs));
-            let mut commits = match crate::services::git_history::GitHistory::list_commits_for_task(&repo_root_real, &tasks_abs_real, &file_rel) {
+            let file_rel = tasks_rel.join(file_abs.strip_prefix(&resolver.path).unwrap_or(&file_abs));
+            let mut commits = match crate::services::git_history::GitHistory::list_commits_for_task(&repo_root, &resolver.path, &file_rel) {
                 Ok(c) => c,
                 Err(_) => return false,
             };
@@ -100,7 +83,7 @@ pub(crate) fn run(
                 if c.date > until_dt {
                     break;
                 }
-                if let Ok(content) = crate::services::git_history::GitHistory::show_file_at(&repo_root_real, &c.commit, &c.path)
+                if let Ok(content) = crate::services::git_history::GitHistory::show_file_at(&repo_root, &c.commit, &c.path)
                     && let Some(ts) = parse_status_from_yaml(&content)
                 {
                     let curr_status = ts.to_string();

@@ -23,10 +23,10 @@ pub(crate) fn run_changed(
         return Ok(());
     };
     let repo_root = &git.repo_root;
-    let tasks_rel = git.tasks_rel();
+    let tasks_rel = &git.tasks_rel;
 
     // Call audit service to list changed tasks
-    let items = crate::services::git_history::GitHistory::list_changed_tasks(repo_root, &tasks_rel, since_dt, until_dt, author, scope_project.as_deref())?;
+    let items = crate::services::git_history::GitHistory::list_changed_tasks(repo_root, tasks_rel, since_dt, until_dt, author, scope_project.as_deref())?;
 
     // Apply limit
     // Only tickets matching `--filter` (DEV-238).
@@ -76,17 +76,17 @@ pub(crate) fn run_churn(
         return Ok(());
     };
     let repo_root = &git.repo_root;
-    let tasks_rel = git.tasks_rel_or_name();
+    let tasks_rel = &git.tasks_rel;
 
     // If an inferred project path doesn't exist locally, widen to global to be forgiving in new repos/tests
     if let Some(ref p) = scope_project
-        && !git.tasks_abs().join(p).exists()
+        && !resolver.path.join(p).exists()
     {
         scope_project = None;
     }
     header.insert("project".into(), serde_json::json!(scope_project));
 
-    let mut items = crate::services::git_history::GitHistory::list_changed_tasks(repo_root, &tasks_rel, since_dt, until_dt, author, scope_project.as_deref())?;
+    let mut items = crate::services::git_history::GitHistory::list_changed_tasks(repo_root, tasks_rel, since_dt, until_dt, author, scope_project.as_deref())?;
     // Sort by commits desc (churn)
     items.sort_by(|a, b| b.commits.cmp(&a.commits).then(b.last_date.cmp(&a.last_date)));
     // Only tickets matching `--filter` (DEV-238).

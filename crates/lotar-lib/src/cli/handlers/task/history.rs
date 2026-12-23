@@ -356,10 +356,7 @@ fn resolve_task_file(id: &str, project: Option<&str>, resolver: &TasksDirectoryR
     let file_rel = crate::storage::operations::StorageOperations::get_file_path_for_id(&resolver.path.join(&proj_prefix), id)
         .ok_or_else(|| format!("Task '{id}' not found"))?;
 
-    let cwd = std::env::current_dir().map_err(|e| e.to_string())?;
-    let repo_root = crate::utils::git::find_repo_root(&cwd).ok_or_else(|| "Not in a git repository".to_string())?;
-    let tasks_abs = resolver.path.clone();
-    let tasks_rel = crate::utils::git::repo_relative_path(&repo_root, &tasks_abs).unwrap_or_else(|| tasks_abs.clone());
+    let (repo_root, tasks_rel) = crate::utils::git::tasks_repository(&resolver.path).ok_or_else(|| "Not in a git repository".to_string())?;
     let file_rel_to_repo = tasks_rel.join(file_rel.strip_prefix(&resolver.path).unwrap_or(&file_rel));
 
     Ok(TaskFileContext { project_prefix: proj_prefix, repo_root, file_repo_path: file_rel_to_repo })

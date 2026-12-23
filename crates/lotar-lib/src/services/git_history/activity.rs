@@ -636,7 +636,7 @@ impl GitHistory {
         until: Timestamp,
         project_filter: Option<&str>,
     ) -> Result<Vec<AuthorActivity>, String> {
-        let pathspec = Self::resolve_project_pathspec(tasks_rel, project_filter)?;
+        let pathspec = Self::resolve_project_pathspec(repo_root, tasks_rel, project_filter)?;
         let stdout = Self::run_git_log(repo_root, Some(since), Some(until), false, false, None, &[pathspec])?;
 
         let mut map: HashMap<(String, String), AuthorActivity> = HashMap::new();
@@ -676,7 +676,7 @@ impl GitHistory {
     ) -> Result<Vec<ActivityItem>, String> {
         // If grouping by project we need file names; otherwise headers suffice
         let name_only = matches!(group_by, GroupBy::Project);
-        let pathspec = Self::resolve_project_pathspec(tasks_rel, project_filter)?;
+        let pathspec = Self::resolve_project_pathspec(repo_root, tasks_rel, project_filter)?;
         let stdout = Self::run_git_log(repo_root, Some(since), Some(until), false, name_only, None, &[pathspec])?;
         let mut map: std::collections::HashMap<String, ActivityItem> = std::collections::HashMap::new();
         let mut current: Option<(String, String, String, Timestamp)> = None;
