@@ -1,0 +1,67 @@
+title: REST and MCP save any text as assignee or reporter, and add it to the project's members
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-23T14:30:41.088769+00:00
+modified: 2026-12-23T14:31:31.922488+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-1629
+  - DEV-1646
+description: |-
+  The CLI refuses an assignee or reporter that is no username, email address or `@directive`. REST and MCP save any text, and with the default settings the text also becomes a project member that is offered from then on.
+
+  **Seen** (scratch workspace, built from `e490a8723`):
+
+  - `POST /api/tasks/add` with `"assignee":"a, b"`, `POST /api/tasks/update` with `"assignee":"bob smith"` or `"reporter":"x y"`: saved.
+  - MCP `task_create` with `x y!` and `task_update` with `@no such, person`: saved (the second as `no such, person`).
+  - `members:` in the project's config then lists `a, b`, `x y!` and `no such, person`.
+  - `lotar add --assignee "x y"`: `Assignee must be a username, email address, or @directive`.
+
+  The CLI has the opposite problem: with git `user.name` set to `Bob Smith`, `lotar add` saves the reporter `Bob Smith` by itself, but `--reporter "Bob Smith"` is refused.
+
+  **Cause**: the check lives only in the CLI, `validate_member_value` in `crates/lotar-lib/src/cli/validation.rs`. DEV-1629 moved the same kind of check for due dates to `crates/lotar-tasks/src/services/task_validation.rs`.
+
+  **Plan**: one shared check for every surface, which also accepts full names lotar already knows.
+
+  ## Done when
+  - [ ] Failing tests come first: CLI, REST and MCP, for create and update.
+  - [ ] One shared check accepts: a username, an email address, `@me`, `@<agent profile>`, `@<username>`, the current user's own resolved name, and a name already in the project's `members` (`Bob Smith` in both cases). Anything else is refused: exit 1 in the CLI, 400 `INVALID_ARGUMENT` in REST, invalid params in MCP. Nothing is saved then, neither the ticket nor `members`.
+  - [ ] `strict_members` keeps its rules and wins: a name it refuses today stays refused.
+  - [ ] A ticket that already holds an unusual name still loads, and an update that sends that name back unchanged passes, so other edits aren't blocked.
+  - [ ] Empty text or `null` still clears the field on update.
+  - [ ] Sync pulls don't fail over a name; they keep saving what they save today.
+  - [ ] The abstract agent profile error stays as it is on every surface that has it.
+  - [ ] `docs/openapi.json` and the help pages for assignee, REST and MCP say which values are accepted, where they describe the fields.
+tags:
+- spare
+history:
+- at: 2026-12-23T14:30:41.774181+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1629"]}'
+- at: 2026-12-23T14:30:43.069627+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-23T14:30:54.503907+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1646"]}'
+- at: 2026-12-23T14:31:28.837954+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-23T14:31:31.922488+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

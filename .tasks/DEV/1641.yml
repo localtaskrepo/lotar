@@ -1,11 +1,11 @@
 title: 'Next prereleases have no files since next.2: a build GitHub gave no macOS runner is not retried when main has a newer commit'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-23T10:41:37.118466+00:00
-modified: 2026-12-23T14:16:12.275852+00:00
+modified: 2026-12-23T14:32:25.647377+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -75,8 +75,25 @@ comments:
 - date: 2026-12-23T14:16:12.275852+00:00
   author: claude
   text: 'Stalled since 2026-12-23T13:42Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-23T14:32:06.640884+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `8dd507afa` (only commit in `main..HEAD`; no newer ticket branch). 7 files, matches every "Done when" item.
+    - **Detection holds on live data:** the jobs API (`filter=latest`) shows the failed macOS jobs of `next.1`, `next.3` to `next.7` as `cancelled` with `runner_id 0`. That is what `gotNoRunner` in `.github/scripts/next-prerelease.mjs` checks, and the run conclusion is `failure`, so `failed()` lets them through.
+    - **No race:** `next.yml` has concurrency group `next-prerelease`, so a scheduled run and a dispatched run never rerun the same run twice. Each run reads fresh state.
+    - **Never retried:** a run someone cancelled has conclusion `cancelled` and is skipped by `failed()`. `retry-next` in `release.yml` checks for `-next.` in the ref, so stable tags never dispatch.
+    - **Attempts:** `--failed` also reruns `retry-next`, which depends on all jobs. Attempt 3 dispatches once more, finds no attempts left, and the new tag goes ahead.
+    - **Scope note:** a newer tag now also waits while the newest build's first attempt runs, not only during retries. This serves "two Release runs don't compete" and is documented in `docs/release-guide.md`.
+    - **Tests first:** the new `scripts/tests/next-prerelease.test.mjs` fails against `main`'s script (the import of `gotNoRunner` fails).
+    - **Reran:** `npm run test:release` (88 pass), `fmt:js:check`, `lint:workflows` (actionlint and zizmor clean), oxlint and eslint on the changed scripts, `lint:gates:js`, `test:changed` (no UI spec reached). Prettier warns on `next.yml` and `release.yml`, but it warns the same on `main`, and they are outside `fmt:js:check`.
+    - **Not run:** a live retry on GitHub. It needs the merge and a failed next build. Afterwards, `gh workflow run next.yml` by hand covers `next.7`.
+    - **No minor findings filed. No UI changed.**
+  job: job-20261223T143018.279Z-529
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af36ddc900bfac80fbf89b04043bbb940935d1f26e1bad11e9c79bc41ec3a4061
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aff679d6492a9556d9ebe3585a0174456b1e2f33594ba8ad4aa18a65168723eb0
 description: |-
   The last four finished prereleases (`v0.18.0-next.3` to `next.6`) are public without a single file. The newest usable build is `next.2` from 2026-12-22 01:40 UTC. The release ticket DEV-1523 (due 2026-12-28) needs a next build that has served for 24 hours.
 
@@ -192,4 +209,27 @@ history:
     new: Reviewing
   - field: assignee
     new: '@review'
+- at: 2026-12-23T14:30:30.130208+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aff679d6492a9556d9ebe3585a0174456b1e2f33594ba8ad4aa18a65168723eb0
+- at: 2026-12-23T14:32:06.909152+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-23T14:32:25.647377+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
 fix_provider: claude

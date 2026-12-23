@@ -1,5 +1,7 @@
 use crate::api_types::{ScanEntry, ScanRequest, ScanResponse, ScanSummary, TaskCreate};
+use crate::cli::validation::CliValidator;
 use crate::config::manager::ConfigManager;
+use crate::config::types::ResolvedConfig;
 use crate::errors::{LoTaRError, LoTaRResult};
 use crate::scanner;
 use crate::services::task_service::TaskService;
@@ -7,7 +9,7 @@ use crate::storage::manager::Storage;
 use crate::types::{CustomFields, custom_value_string};
 use crate::utils::paths::repo_relative_display;
 use crate::utils::scan::{
-    ScanConfigSnapshot, configured_line_scanner, merge_signal_words, parse_inline_attributes, refresh_code_reference, replace_line_contents,
+    InlineAttrs, ScanConfigSnapshot, configured_line_scanner, merge_signal_words, parse_inline_attributes, refresh_code_reference, replace_line_contents,
     scan_config_from_manager, strip_bracket_attributes, validate_source_write, write_source,
 };
 use crate::utils::time;
@@ -15,14 +17,92 @@ use crate::workspace::TasksDirectoryResolver;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
-const STATUS_CREATED: &str = "created";
-const STATUS_UPDATED: &str = "updated";
-const STATUS_SKIPPED: &str = "skipped";
-const STATUS_FAILED: &str = "failed";
+pub(crate) const STATUS_CREATED: &str = "created";
+pub(crate) const STATUS_UPDATED: &str = "updated";
+pub(crate) const STATUS_SKIPPED: &str = "skipped";
+pub(crate) const STATUS_FAILED: &str = "failed";
 
 const ACTION_CREATE: &str = "create";
 const ACTION_REFRESH: &str = "refresh";
 const ACTION_SKIP: &str = "skip";
+
+pub(crate) const EXTERNAL_KEY: &str = "External ticket mention: no local task";
+
+/// Whether a finding can become a ticket, judged before anything is written,
+/// so the CLI and REST scans refuse the same lines, previewed or applied.
+pub(crate) struct FindingCheck<'a> {
+    pub(crate) line_scanner: &'a scanner::Scanner,
+    pub(crate) strip_attributes: bool,
+    tasks_root: &'a Path,
+    project: String,
+    config: Result<ResolvedConfig, String>,
+}
+
+impl<'a> FindingCheck<'a> {
+    pub(crate) fn new(line_scanner: &'a scanner::Scanner, tasks_root: &'a Path, project: &str, strip_attributes: bool) -> Self {
+        let project = crate::utils::project::resolve_project_input(project, tasks_root);
+        let config = TaskService::resolve_config_for_mutation(tasks_root, &project).map_err(|err| err.to_string());
+        Self { line_scanner, strip_attributes, tasks_root, project, config }
+    }
+
+    /// The line and the comment on it that scan may read and edit.
+    pub(crate) fn comment<'c>(&self, path: &Path, contents: &'c str, line_number: usize) -> Result<(&'c str, &'c str), String> {
+        let line = contents.lines().nth(line_number - 1).ok_or("Source line disappeared")?;
+        let range = self.line_scanner.matched_source_comment_range(path, contents, line_number).ok_or("Cannot establish a safe scan comment boundary")?;
+        Ok((line, &line[range]))
+    }
+
+    /// The comment's attributes, valid for the project and in stored form.
+    pub(crate) fn attributes(&self, path: &Path, contents: &str, line_number: usize, comment: &str) -> Result<InlineAttrs, String> {
+        self.line_scanner
+            .suggest_source_insertion(path, contents, line_number, "SCAN-NEW", self.strip_attributes)
+            .ok_or("Cannot safely insert a task key into source")?;
+        let config = self.config.as_ref().map_err(Clone::clone)?;
+        self.validated(parse_inline_attributes(comment), config).map_err(|err| err.to_string())
+    }
+
+    fn validated(&self, mut attrs: InlineAttrs, config: &ResolvedConfig) -> LoTaRResult<InlineAttrs> {
+        let validator = CliValidator::new(config);
+        if let Some(priority) = &attrs.priority {
+            validator.validate_priority(priority)?;
+        }
+        if let Some(task_type) = &attrs.task_type {
+            validator.validate_task_type(task_type)?;
+        }
+        if let Some(effort) = &mut attrs.effort {
+            validator.validate_effort(effort).map_err(|err| format!("Effort '{effort}': {err}"))?;
+            *effort = crate::utils::effort::parse_effort(effort)?.canonical;
+        }
+        if let Some(due) = &mut attrs.due {
+            *due = validator.parse_due_date(due)?;
+        }
+        for tag in &mut attrs.tags {
+            *tag = validator.validate_tag(tag)?;
+        }
+        for (name, value) in &attrs.fields {
+            validator.validate_custom_field(name, value).map_err(|err| format!("Attribute '{name}': {err}"))?;
+        }
+        if let Some(assignee) = &mut attrs.assignee {
+            if config.auto_populate_members {
+                *assignee = validator.validate_assignee_allow_unknown(assignee)?;
+            } else {
+                *assignee = validator.validate_assignee(assignee)?;
+                // `@me` passes the check above whoever it is.
+                let mut probe = crate::storage::task::Task::new(self.tasks_root.to_path_buf(), String::new(), crate::types::Priority::from(""));
+                probe.assignee = crate::utils::identity::resolve_me_alias_for_project(assignee, Some(self.tasks_root), Some(&self.project));
+                validator.ensure_task_membership(&probe)?;
+            }
+        }
+        Ok(attrs)
+    }
+}
+
+/// Whether a key in a comment names a task here, under its current ID.
+/// Unknown keys belong to another tracker.
+pub(crate) fn local_task_exists(tasks_root: &Path, key: &str) -> bool {
+    let current = crate::storage::moves::current_id(tasks_root, key);
+    crate::storage::TaskId::parse(&current).is_ok_and(|id| Storage::try_open(tasks_root).and_then(|storage| storage.get(&current, &id.project)).is_some())
+}
 
 pub struct ScanService;
 
@@ -40,7 +120,7 @@ impl ScanService {
         mut source_writer: impl FnMut(&Path, &str, &str) -> Result<(), String>,
     ) -> LoTaRResult<ScanResponse> {
         let dry_run = request.dry_run;
-        let warnings = Vec::new();
+        let mut warnings = Vec::new();
         let mut info = Vec::new();
         let mut summary = ScanSummary::default();
 
@@ -93,6 +173,8 @@ impl ScanService {
 
         let line_scanner = configured_line_scanner(scan_config.ticket_patterns.as_deref(), scan_config.enable_ticket_words, &final_words);
 
+        let check = FindingCheck::new(&line_scanner, &resolver.path, &project_name, strip_attributes);
+
         let target_keys = build_target_keys(&request.targets);
 
         let mut entries = Vec::new();
@@ -105,59 +187,59 @@ impl ScanService {
                 continue;
             }
 
-            let (source, line_error) = match std::fs::read_to_string(&entry.file_path).map_err(|err| err.to_string()).and_then(|contents| {
-                line_scanner
-                    .matched_source_comment_range(&entry.file_path, &contents, entry.line_number)
-                    .ok_or_else(|| "Cannot establish a safe scan comment boundary".to_string())?;
-                Ok(contents)
-            }) {
-                Ok(contents) => (Some(contents), None),
-                Err(err) => (None, Some(err)),
+            let read = std::fs::read_to_string(&entry.file_path).map_err(|err| err.to_string()).and_then(|source| {
+                check
+                    .comment(&entry.file_path, &source, entry.line_number)
+                    .map(|(line, comment)| (line.to_string(), comment.to_string()))
+                    .map(|(line, comment)| (source, line, comment))
+            });
+            let (source, original_line, comment) = match read {
+                Ok(read) => read,
+                Err(err) => {
+                    let scan_entry = ScanEntry {
+                        status: STATUS_FAILED.to_string(),
+                        action: ACTION_SKIP.to_string(),
+                        file: rel_path.clone(),
+                        line: entry.line_number,
+                        title: entry.title.clone(),
+                        annotation: entry.annotation.clone(),
+                        code_reference: format!("{}#{}", rel_path, entry.line_number),
+                        existing_key: None,
+                        task_id: None,
+                        original_line: None,
+                        updated_line: None,
+                        message: Some(err),
+                    };
+                    summary.failed += 1;
+                    entries.push(scan_entry);
+                    continue;
+                }
             };
-
-            if let Some(err) = line_error {
-                let scan_entry = ScanEntry {
-                    status: STATUS_FAILED.to_string(),
-                    action: ACTION_SKIP.to_string(),
-                    file: rel_path.clone(),
-                    line: entry.line_number,
-                    title: entry.title.clone(),
-                    annotation: entry.annotation.clone(),
-                    code_reference: format!("{}#{}", rel_path, entry.line_number),
-                    existing_key: None,
-                    task_id: None,
-                    original_line: None,
-                    updated_line: None,
-                    message: Some(err),
-                };
-                summary.failed += 1;
-                entries.push(scan_entry);
-                continue;
-            }
-
-            let source = source.unwrap_or_default();
-            let original_line = source.lines().nth(entry.line_number - 1).unwrap_or_default().to_string();
-            let range = line_scanner
-                .matched_source_comment_range(&entry.file_path, &source, entry.line_number)
-                .ok_or_else(|| LoTaRError::ValidationError("Missing scan comment".to_string()))?;
-            let existing_key = line_scanner.extract_ticket_key_from_line(&original_line[range.clone()]);
+            let existing_key = line_scanner.extract_ticket_key_from_line(&comment);
+            let external = existing_key.as_deref().is_some_and(|key| !local_task_exists(&resolver.path, key));
             let action = if existing_key.is_none() {
                 ACTION_CREATE
-            } else if scan_config.enable_mentions {
+            } else if scan_config.enable_mentions && !external {
                 ACTION_REFRESH
             } else {
                 ACTION_SKIP
             };
 
+            let skip_reason = if external { EXTERNAL_KEY } else { "No changes" };
+
             if dry_run {
                 let (status, message, updated_line) = match action {
-                    ACTION_CREATE => {
-                        let placeholder_id = format!("{}-NEW", project_name);
-                        let proposed = line_scanner.suggest_source_insertion(&entry.file_path, &source, entry.line_number, &placeholder_id, strip_attributes);
-                        (STATUS_CREATED, Some("Dry run: would create task".to_string()), proposed)
-                    }
+                    ACTION_CREATE => match check.attributes(&entry.file_path, &source, entry.line_number, &comment) {
+                        Ok(_) => {
+                            let placeholder_id = format!("{}-NEW", project_name);
+                            let proposed =
+                                line_scanner.suggest_source_insertion(&entry.file_path, &source, entry.line_number, &placeholder_id, strip_attributes);
+                            (STATUS_CREATED, Some("Dry run: would create task".to_string()), proposed)
+                        }
+                        Err(reason) => (STATUS_FAILED, Some(reason), None),
+                    },
                     ACTION_REFRESH => (STATUS_UPDATED, Some("Dry run: would refresh reference".to_string()), None),
-                    _ => (STATUS_SKIPPED, Some("No changes".to_string()), None),
+                    _ => (STATUS_SKIPPED, Some(skip_reason.to_string()), None),
                 };
 
                 let scan_entry = ScanEntry {
@@ -185,39 +267,34 @@ impl ScanService {
                     let mut updated_line = None;
 
                     let title = coerce_entry_title(&entry.title, &rel_path, entry.line_number);
-                    let inline_attrs = parse_inline_attributes(&original_line[range]);
-
-                    let task_create = TaskCreate {
-                        title,
-                        project: Some(project_name.clone()),
-                        status: None,
-                        priority: inline_attrs.priority,
-                        task_type: inline_attrs.task_type,
-                        reporter: None,
-                        assignee: inline_attrs.assignee,
-                        due_date: inline_attrs.due,
-                        effort: inline_attrs.effort,
-                        description: None,
-                        tags: inline_attrs.tags,
-                        acceptance_criteria: Vec::new(),
-                        relationships: None,
-                        custom_fields: build_custom_fields(inline_attrs.fields),
-                        sprints: Vec::new(),
-                        releases: Vec::new(),
-                    };
-
                     let prepared = (|| {
                         let contents = std::fs::read_to_string(&entry.file_path).map_err(|e| e.to_string())?;
                         if contents != source {
                             return Err("Source changed while scanning".to_string());
                         }
-                        line_scanner
-                            .suggest_source_insertion(&entry.file_path, &contents, entry.line_number, "SCAN-NEW", strip_attributes)
-                            .ok_or_else(|| "Cannot safely insert a task key into source".to_string())?;
+                        let attrs = check.attributes(&entry.file_path, &source, entry.line_number, &comment)?;
                         validate_source_write(&entry.file_path)?;
-                        Ok(contents)
+                        Ok(attrs)
                     })();
-                    let created = match prepared.as_ref().map_err(|err: &String| LoTaRError::ValidationError(err.clone())).and_then(|_| {
+                    let created = match prepared.map_err(LoTaRError::ValidationError).and_then(|inline_attrs| {
+                        let task_create = TaskCreate {
+                            title,
+                            project: Some(project_name.clone()),
+                            status: None,
+                            priority: inline_attrs.priority,
+                            task_type: inline_attrs.task_type,
+                            reporter: None,
+                            assignee: inline_attrs.assignee,
+                            due_date: inline_attrs.due,
+                            effort: inline_attrs.effort,
+                            description: None,
+                            tags: inline_attrs.tags,
+                            acceptance_criteria: Vec::new(),
+                            relationships: None,
+                            custom_fields: build_custom_fields(inline_attrs.fields),
+                            sprints: Vec::new(),
+                            releases: Vec::new(),
+                        };
                         storage
                             .as_mut()
                             .ok_or_else(|| LoTaRError::ValidationError("Storage unavailable".to_string()))
@@ -241,7 +318,7 @@ impl ScanService {
                                     line_scanner.suggest_source_insertion(&entry.file_path, &source, entry.line_number, &created_id, strip_attributes);
 
                                 let next_line = proposed.ok_or("Cannot safely insert task key")?;
-                                replace_line(&entry.file_path, prepared.as_ref().map_err(|e| e.clone())?, entry.line_number, &next_line, &mut source_writer)?;
+                                replace_line(&entry.file_path, &source, entry.line_number, &next_line, &mut source_writer)?;
                                 updated_line = Some(next_line);
                                 Ok(())
                             })();
@@ -266,9 +343,8 @@ impl ScanService {
                 ACTION_REFRESH => {
                     if let Some(task_id) = existing_key.as_deref() {
                         let code_ref = format!("{}#{}", rel_path, entry.line_number);
-                        let contents = std::fs::read_to_string(&entry.file_path)?;
                         let live_refs: Vec<String> =
-                            line_scanner.key_mention_lines(&entry.file_path, &contents, task_id).iter().map(|line| format!("{}#{}", rel_path, line)).collect();
+                            line_scanner.key_mention_lines(&entry.file_path, &source, task_id).iter().map(|line| format!("{}#{}", rel_path, line)).collect();
                         let updated = storage
                             .as_mut()
                             .ok_or_else(|| LoTaRError::ValidationError("Storage unavailable".to_string()))
@@ -281,7 +357,7 @@ impl ScanService {
                         (STATUS_SKIPPED, None, None, Some("No existing key".to_string()))
                     }
                 }
-                _ => (STATUS_SKIPPED, None, None, Some("No changes".to_string())),
+                _ => (STATUS_SKIPPED, None, None, Some(skip_reason.to_string())),
             };
 
             let (status, task_id, updated_line, message) = status_result;
@@ -334,17 +410,9 @@ impl ScanService {
             };
 
             // Unknown or external ticket mentions do not imply a local task exists.
-            let task_exists = crate::storage::TaskId::parse(&task_id)
-                .ok()
-                .map(|parsed| parsed.project)
-                .is_some_and(|prefix| Storage::try_open(&resolver.path).and_then(|storage| storage.get(&task_id, &prefix)).is_some());
-            if !task_exists {
-                let scan_entry = ScanEntry {
-                    status: STATUS_SKIPPED.to_string(),
-                    action: ACTION_SKIP.to_string(),
-                    message: Some("External ticket mention: no local task".to_string()),
-                    ..scan_entry
-                };
+            if !local_task_exists(&resolver.path, &task_id) {
+                let scan_entry =
+                    ScanEntry { status: STATUS_SKIPPED.to_string(), action: ACTION_SKIP.to_string(), message: Some(EXTERNAL_KEY.to_string()), ..scan_entry };
                 update_summary(&mut summary, STATUS_SKIPPED);
                 entries.push(scan_entry);
                 continue;
@@ -405,23 +473,26 @@ impl ScanService {
             use crate::services::scan_anchor_service::{AnchorPassOptions, DEFAULT_RELOCATION_WINDOW, run_anchor_pass};
             let mut anchor_storage = Storage::new(&resolver.path.clone());
             let repo_root = crate::utils::git::find_repo_root(&resolver.path);
-            let report = run_anchor_pass(
+            // Tasks may exist by now: the response still lists them.
+            match run_anchor_pass(
                 &mut anchor_storage,
                 &line_scanner,
                 repo_root.as_deref(),
                 &AnchorPassOptions { scope: &anchor_scope, prune_dead: true, dry_run, window: DEFAULT_RELOCATION_WINDOW },
                 |_| Ok(()),
-            )?;
-            info.extend(report.messages(dry_run));
+            ) {
+                Ok(report) => info.extend(report.messages(dry_run)),
+                Err(err) => warnings.push(format!("Anchor maintenance failed: {err}")),
+            }
         }
 
-        let status = if summary.failed > 0 { "partial" } else { "ok" };
+        let status = if summary.failed > 0 || !warnings.is_empty() { "partial" } else { "ok" };
 
         Ok(ScanResponse { status: status.to_string(), dry_run, project: Some(project_name), summary, warnings, info, entries })
     }
 }
 
-fn update_summary(summary: &mut ScanSummary, status: &str) {
+pub(crate) fn update_summary(summary: &mut ScanSummary, status: &str) {
     match status {
         STATUS_CREATED => summary.created += 1,
         STATUS_UPDATED => summary.updated += 1,
@@ -464,7 +535,7 @@ fn replace_line(
     Ok(())
 }
 
-fn update_task_code_reference(storage: &mut Storage, task_id: &str, code_ref: &str, live_refs: &[String]) -> LoTaRResult<bool> {
+pub(crate) fn update_task_code_reference(storage: &mut Storage, task_id: &str, code_ref: &str, live_refs: &[String]) -> LoTaRResult<bool> {
     // A comment naming an old ID anchors the task it became (DEV-183).
     let current = crate::storage::moves::current_id(&storage.root_path, task_id);
     let task_id = current.as_str();

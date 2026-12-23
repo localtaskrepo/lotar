@@ -5,13 +5,14 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-23T10:10:10.710560+00:00
-modified: 2026-12-23T14:20:34.097593+00:00
+modified: 2026-12-23T14:30:53.964131+00:00
 effort: 2.24pt
 relationships:
   depends_on:
   - DEV-1605
   related:
   - DEV-1605
+  - DEV-1654
 description: |-
   Found in the DEV-1605 review: each effort is now finite, but `lotar stats effort` (`crates/lotar-lib/src/cli/handlers/stats/effort.rs`, the `agg` sums) adds them without a check, so two tickets of `1e308pt` give an infinite group total that JSON prints as `null`. Only absurd values reach it.
 
@@ -85,3 +86,8 @@ history:
   - field: tags
     old: cli
     new: cli, spare
+- at: 2026-12-23T14:30:53.964131+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1654"]}'

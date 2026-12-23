@@ -1,11 +1,10 @@
 title: Tickets created by scan keep [priority=high] and other attribute blocks in their title
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-23T09:19:01.694901+00:00
-modified: 2026-12-23T14:26:56.521443+00:00
+modified: 2026-12-23T14:31:50.382335+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -14,6 +13,7 @@ relationships:
   - DEV-1645
   - DEV-1627
   - DEV-1629
+  - DEV-1523
 comments:
 - date: 2026-12-23T10:30:52.295770+00:00
   author: claude
@@ -108,10 +108,22 @@ comments:
       reason: CI https://github.com/localtaskrepo/lotar/actions/runs/51352656928 on d4f30de25
     next: 'None: delivery runs from repos.json'
   job: job-20261223T121823.163Z-483
+- date: 2026-12-23T14:31:36.179383+00:00
+  author: automation
+  text: DEV-1630 is on main (`@localtaskrepo/lotar` at `b4d060068`, `step lotar` at `f9c50deb5`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: b4d0600689660d393f45b0ef6845393b34bd1ea8
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5a3b36193f5e27647538fcb53146bd8b6f28c6aa3f5d59414c8c298bd4c21c68
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa04ec883327a3ada3c9705452ca42352012c71a67b5b204c1f537eff740bddf3
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae9f329b9aa9755bb671591faa60fd90377c6833a52e085f0e83498d63a65e609
+releases:
+- 34
 description: |-
   `lotar scan` reads `[key=value]` blocks from a TODO, applies them to the ticket and removes them from the source line, but leaves them in the ticket's title.
 
@@ -132,7 +144,6 @@ description: |-
   - [ ] Titles of existing tickets are not changed.
 tags:
 - spare
-- live-pending
 history:
 - at: 2026-12-23T09:19:02.999124+00:00
   actor: claude
@@ -247,4 +258,37 @@ history:
   - field: tags
     old: spare
     new: spare, live-pending
+- at: 2026-12-23T14:31:35.267161+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-23T14:31:36.709317+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-23T14:31:37.595860+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-23T14:31:39.754246+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T14:31:50.099840+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T14:31:50.382335+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
 fix_provider: claude

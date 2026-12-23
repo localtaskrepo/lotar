@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-23T09:18:57.070239+00:00
-modified: 2026-12-23T10:53:48.496522+00:00
+modified: 2026-12-23T14:33:23.344853+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -65,9 +65,16 @@ comments:
     - **Merge note:** DEV-1630 (in review) removes attribute blocks from scan titles. This branch's test `an_invalid_line_is_reported_and_the_later_steps_still_run` expects the title `first thing [priority=high]`. Whichever branch merges second must update that line.
     - No new tickets filed.
   job: job-20261223T093023.324Z-1372
+- date: 2026-12-23T14:33:22.364986+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1628` onto `main` conflicts in `crates/lotar-lib/src/cli/handlers/scan_handler.rs`, `crates/lotar-lib/src/services/scan_service.rs`, `crates/lotar-lib/tests/integration.rs`, `docs/help/scan.md`; lotar aborted the rebase, `agent/DEV-1628` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A73f8fb917e3563b9f0bd16826bcd0fb27da92091b4a154c5c399a1c32380f7f9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8ca342edeb100acd9167346d2872cafcf82d97da5b7e6dd519de36ad8f964db7
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0717032c14f43c1db9ecd23ec3ff312c09bc93b3fe3c709b0d881313ef3e8101
 description: |-
   One TODO with an attribute the project doesn't accept stops the whole `lotar scan` run. Tickets and source edits made before that line stay, and nothing after it is processed, on every rerun.
 
@@ -160,4 +167,9 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-23T14:33:23.344853+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0717032c14f43c1db9ecd23ec3ff312c09bc93b3fe3c709b0d881313ef3e8101
 fix_provider: claude

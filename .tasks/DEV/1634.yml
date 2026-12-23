@@ -1,11 +1,11 @@
 title: 'Every job worktree checks out a full copy of .tasks: 0.2 to 0.5 GB each, about 25 GB on the Builds volume'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-23T10:00:14.011593+00:00
-modified: 2026-12-23T14:26:51.925685+00:00
+modified: 2026-12-23T14:30:34.656644+00:00
 effort: 1.51pt
 relationships:
   related:
@@ -44,6 +44,19 @@ comments:
       reason: needs the release; measured the worktree function itself
     next: Review, then merge
   job: job-20261223T100056.443Z-1408
+- date: 2026-12-23T14:30:22.341782+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `69ae6aec0` (`build_root.rs` `add_worktree`, `worktree.rs`, the test in `agent_safety_test.rs`, `docs/help/agent.md`), the ticket and the fix comment. Merges cleanly onto `main`; no newer `main` commits touch `build_root.rs` or `worktree.rs`.
+    - **Correctness:** after `--no-checkout`, `read-tree HEAD` leaves the index without stat data, so `update-index --refresh` hashes every clone. `reset --hard` then writes each file that differs, is missing or has the wrong mode. Uncommitted edits in the source checkout don't leak into the worktree, and untracked files aren't cloned. `post-checkout` runs with the same arguments as `git worktree add`. If the checkout fails, the worktree is removed. Off macOS, or with no source on the volume, it is the plain `git worktree add`.
+    - **Done when:** the clones cover `.tasks` in all four repos, since the code isn't repo-specific. The fix agent measured with `df` on a separate test volume and got 0–35 MB of `.tasks` per worktree, under 50 MB. The new test commits a ticket change in the worktree, and the source file stays unchanged.
+    - **Reran:** `cargo nextest run --cargo-profile dev -p lotar-lib -E 'test(/^agent_safety_test::/)'`: 49 passed. `npm run lint`: passed. With the old `worktree.rs` put back, the new test fails with `an unchanged ticket file is a clone`. The file is restored and the tree is clean.
+    - **Not rerun:** `npm run test:changed`. The change is Rust-only, and the fix agent reports it passed.
+    - **Not tested:** no real agent job has run with the new build yet.
+    - **Findings:** none blocking, no minor tickets filed.
+  job: job-20261223T104842.336Z-1469
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A01949b0caf5eba2b2494a52aa5c6a86652c26f477c40704874929117a0d4e88b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa57def65dac06a30d0e94e9b69dc5c6e544a66c74724b30fa8945b2390141fcb
@@ -102,4 +115,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa57def65dac06a30d0e94e9b69dc5c6e544a66c74724b30fa8945b2390141fcb
+- at: 2026-12-23T14:30:34.368612+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-passed
+- at: 2026-12-23T14:30:34.656644+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-passed
+    new: health, spare
 fix_provider: claude

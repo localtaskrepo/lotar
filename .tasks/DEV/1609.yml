@@ -1,11 +1,10 @@
 title: 'Web UI: hover cards for totals and short labels whose details are already loaded'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-23T01:02:25.421287+00:00
-modified: 2026-12-23T11:27:16.723773+00:00
+modified: 2026-12-23T14:31:32.628556+00:00
 relationships:
   depends_on:
   - DEV-1606
@@ -15,6 +14,8 @@ relationships:
   - DEV-1608
   - DEV-1626
   - DEV-1576
+  - DEV-1646
+  - DEV-1523
 comments:
 - date: 2026-12-23T10:13:35.029318+00:00
   author: claude
@@ -110,6 +111,64 @@ comments:
     - **Screenshots**: I read the fix agent's board, phone board and Insights screenshots, plus my own (board lane, relation chip, task list on the phone in dark mode, sprint capacity over limit, release, Insights). No visible problem.
     - **Findings**: none blocking, no minor tickets filed.
   job: job-20261223T111800.837Z-453
+- date: 2026-12-23T14:29:57.637482+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1609` is in `main`.
+
+    - Rebased `agent/DEV-1609` onto `main` (`afa726102422`): `785e780b7cd0`
+    - Waited 2 h 47 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `785e780b7cd0`: https://github.com/localtaskrepo/lotar/actions/runs/51320844558
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1609` onto `main` (`b4d060068966`): `e490a8723842`
+    - The CI run passed on `785e780b7cd0`, and the rebase onto `main` was clean: `e490a8723842` landed without a new run
+    - Fast-forwarded `main` to `e490a8723842`
+    - Amended the pending `.tasks` changes into the merged commit: `f9c50deb5f03`
+    - Pushed 11 commits to `origin/main`
+  report:
+    commits:
+    - hash: 8fe92fc98
+      what: 'DEV-1576 Agents page counts disagree: 13 running when 4 run, holds listed once per folder'
+    - hash: 9c8923b51
+      what: 'DEV-1608 UI instructions: show the details behind totals and short labels in a hover card'
+    - hash: fb65f3b02
+      what: 'DEV-1624 config normalize: skipping a project folder with an invalid prefix has no test'
+    - hash: 81b927a07
+      what: DEV-1600 GET /api/status often takes 5 to 33 s on the standards server, while other requests take under 2 s
+    - hash: f6a7adc86
+      what: DEV-1629 REST and MCP save any text as a ticket's due date, so the ticket drops out of the due filters
+    - hash: 74eb07f0e
+      what: DEV-1603 task diff --fields --commit compares with the wrong commit, so it shows wrong changes for all but the newest
+    - hash: 3f952d39c
+      what: 'DEV-1639 Automation: a huge time span passes config validate, then crashes lotar serve on every ticket change; 12h is refused though documented'
+    - hash: b13153b6f
+      what: Copy configs/lotar/automation.yml from standards (repo health, STD-1218)
+    - hash: 898cb3de0
+      what: 'DEV-1627 lotar list ''id:A,B'' finds nothing: take several ticket IDs, for one status line per ticket'
+    - hash: b4d060068
+      what: DEV-1630 Tickets created by scan keep [priority=high] and other attribute blocks in their title
+    - hash: f9c50deb5
+      what: 'DEV-1609 Web UI: hover cards for totals and short labels whose details are already loaded'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51320844558, on `785e780b7cd0` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51320844558, on `785e780b7cd0` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51320844558, on `785e780b7cd0` before a clean rebase'
+- date: 2026-12-23T14:31:20.310850+00:00
+  author: automation
+  text: DEV-1609 is on main (`@localtaskrepo/lotar` at `f9c50deb5`, `step lotar` at `f9c50deb5`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: f9c50deb5f03be0dec3e0d3200cc34d7280ed57d
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae8e1fd5e72c777cbd794ec79476a346244065feffdbbfcd5fa2ec42542e09301
 - attachment: backlog-after-dark-1440.02bbdc6dee145725a564cd2a50aae8a4.png
@@ -275,6 +334,8 @@ references:
 - attachment: tasks-before-light-1920.865b6433bbaa3ce9c74f2e832c7b59c4.png
 - attachment: tasks-before-light-390.1cffbc4234b77fe77edf31840be288ed.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af8a17d2ced13ec5a32b54b2d0a2a615df408434e3ad881e28e08b01c335dad90
+releases:
+- 34
 description: |-
   Go through the web UI for totals, counts and short labels whose details are already loaded in the browser, and add a hover card that shows them, using the shared component from DEV-1606.
 
@@ -1251,5 +1312,49 @@ history:
     new: '@merge'
   - field: tags
     old: ui, spare, review-passed
+    new: ui, spare
+- at: 2026-12-23T14:30:01.209666+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, live-pending
+- at: 2026-12-23T14:30:54.501812+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1646"]}'
+- at: 2026-12-23T14:31:19.957331+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-23T14:31:20.631895+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-23T14:31:21.252282+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-pending
+    new: ui, spare, live-closing
+- at: 2026-12-23T14:31:22.904206+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T14:31:32.332911+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T14:31:32.628556+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-closing
     new: ui, spare
 fix_provider: claude

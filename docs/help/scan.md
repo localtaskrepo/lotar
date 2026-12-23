@@ -34,7 +34,7 @@ that project's repository.
 | Turn TODO comments into LoTaR tasks | `lotar scan src` | Writes tasks, inserts IDs beside the comments, and adds code references to the task file. |
 | Clean up anchors after refactors | `lotar scan --reanchor` | Also removes dead anchors whose file is gone or no longer mentions the ID; preview with `--dry-run`. |
 | Limit noise to active work | `lotar scan --modified-only` | Scans only files `git status` reports as changed or new (new folders included), still applying `--include`/`--exclude` and ignore files; falls back to a full scan outside a repo or when git fails. |
-| Feed results into tooling | `lotar --format json scan --include rs` | JSON is `{"status": "ok", "dry_run": ..., "count": N, "findings": [...]}`; each finding has `file`, `line`, `title`, `key` (the ticket key already on the line, or `null`) and `annotation`. |
+| Feed results into tooling | `lotar --format json scan --include rs` | See [JSON output](#json-output) for the fields. |
 | Work in another workspace | `lotar scan --tasks-dir /path/to/.tasks ...` | Shares precedence with other commands plus `LOTAR_TASKS_DIR`. |
 
 ## Scope & filters
@@ -48,7 +48,7 @@ that project's repository.
 
 - `--format text|table|markdown|json` behaves exactly like other commands (table/markdown fall back to text today).
 - `--detailed` switches from compact summaries to a file/line header plus the matched comment; pair with `--context <N>` for surrounding lines.
-- `--dry-run` stops before writing task files or editing source, letting you inspect the findings.
+- `--dry-run` stops before writing task files or editing source, letting you inspect the findings. It reports invalid attributes like a real run does.
 - JSON changes rendering only: `lotar --format json scan` applies changes just like text output. Add `--dry-run` for a JSON preview.
 - Verbose logging (`--log-level debug` or `--verbose`) shows which files were skipped, ignores applied, and whether anchors were rewritten.
 
@@ -65,9 +65,32 @@ Sample text output (`--dry-run`):
     + // FIXME (AUTH-NEW): This function is too complex, needs refactoring
 ```
 
+### Failed lines and exit code
+
+A TODO comment scan can't process (an attribute the project doesn't allow, a read-only file) stays unchanged and gets no task. Scan reports its file, line and reason, then goes on with the other comments, moved references and mentions:
+
+```
+❌ src/a.rs:2: Priority 'zzz' is not enabled for this project. Valid priorities: Low, Medium, High
+```
+
+At the end `lotar scan` exits with code 1 if any line or reference update failed, with `--dry-run` too, and 0 otherwise. Fix the reported comments and run it again: finished comments already carry their key. The REST scan judges each line by the same rules and answers with `status: "partial"`.
+
+### JSON output
+
+`lotar --format json scan` prints one object, also when lines failed:
+
+| Field | Content |
+| --- | --- |
+| `status` | `ok`, or `partial` when a line or reference update failed |
+| `dry_run` | `true` for a preview that wrote nothing |
+| `count` | Number of findings |
+| `summary` | Findings `created`, `updated`, `skipped` and `failed` |
+| `findings` | One entry per TODO comment: `file`, `line`, `title`, `key` (the ticket key already on the line, or `null`), `annotation`, `status` (`created`, `updated`, `skipped` or `failed`), `task_id` (the created or refreshed task, or `null`) and `message` (why it failed or was skipped, or `null`) |
+| `warnings` | Reference updates that failed after the findings were processed |
+
 ## Inline metadata and anchor hygiene
 
-- Inline `[key=value]` attributes on the comment are parsed when no ticket ID exists. Recognized keys: `assignee`, `priority`, `type`, `effort`, `due`/`due_date`, `tag`/`tags`. Unknown keys become custom fields. `due` takes the [due date formats](./due-date.md#supported-date-formats); `lotar scan` stops with an error at a comment whose `due` can't be read, as at a priority the project doesn't have, and creates no ticket for it.
+- Inline `[key=value]` attributes on the comment are parsed when no ticket ID exists. Recognized keys: `assignee`, `priority`, `type`, `effort`, `due`/`due_date`, `tag`/`tags`. Unknown keys become custom fields. Every value must be valid for the project, as with `lotar add`: `due` takes the [due date formats](./due-date.md#supported-date-formats) and is stored as a date (`due=tomorrow` too). A comment whose `due` can't be read, or with a priority the project doesn't have, gets no ticket and is reported as a [failed line](#failed-lines-and-exit-code).
 - The ticket's title is the comment's text after the signal word, without its `[key=value]` blocks, whether or not `scan.strip_attributes` keeps them in the source. Other brackets (`[not metadata]`, `arr[0]`) stay. A comment with no other text gets the title `TODO in <file>:<line>`. The findings a scan lists (JSON output, REST, Scan page) show the comment's text as written, and titles of existing tickets don't change.
 - Mixed time/point effort values are rejected. Supported units include minutes/hours/days/weeks (`1h 30m`, `90m`) or points (`3pt`).
 - `--strip-attributes <true|false>` overrides `scan.strip_attributes` to decide whether parsed `[key=value]` blocks stay in the matched comment after LoTaR injects the new ID. Brackets in surrounding source syntax are not metadata and are preserved.
@@ -76,7 +99,7 @@ Sample text output (`--dry-run`):
 - Anchor refresh replaces stale locations only within the intended file, retaining repeated live hits, other-file references, links, and metadata on mixed reference entries. Every non-dry-run CLI scan repairs drifted anchors (moved lines, simple git renames); when scan paths are given, only anchors under those paths are touched.
 - `--reanchor` additionally removes dead anchors: the anchored file no longer exists (and was not renamed) or no longer mentions the task ID in any comment. Anchors at live mentions in any file are kept, and links, repository files, attachments and Jira/GitHub references are never removed; on a mixed reference entry only the `code` value is cleared. With `--dry-run`, scan lists what it would re-anchor or remove without writing. The REST scan (`POST /api/scan/run`) applies the same pass only when `reanchor: true`.
 - Only scan-managed anchors (single-line `path#N` entries that scan wrote) are moved or removed. Code references attached on purpose (with `lotar task reference add code`, the REST/MCP reference tools, or the task panel) are never relocated or pruned: ranges (`path#A-B`), path-only references, and any reference with a `reference_added` history record stay exactly as written.
-- Source edits are validated before creating a task and written by atomic replacement, preserving file permissions. Read-only files and symlinks are rejected. If a source write or reverse-reference update fails, scan reports failure and attempts to remove the newly created task; rollback failures are included in the error. Completed earlier entries are not rolled back, and task-creation side effects such as configuration or automation are not transactional.
+- Source edits are validated before creating a task and written by atomic replacement, preserving file permissions. Read-only files and symlinks are rejected. If a source write or reverse-reference update fails, scan reports that line as failed and attempts to remove the newly created task; rollback failures are included in the error. Completed earlier entries are not rolled back, and task-creation side effects such as configuration or automation are not transactional.
 - Replacements are fully prepared before a final source-content check and rename. Cooperating scans serialize that check and rename: Unix uses source/replacement inode locks and reopens stale inodes after a concurrent rename; other platforms use persistent per-path locks in the user cache. Source locks are separate from task-storage locks, and scan removes only its own staging file. A non-locking editor can still write in the small interval between the final comparison and rename; this is not an atomic compare-and-swap against arbitrary editors.
 - Bare relative file paths such as `lotar scan main.rs` work like `lotar scan ./main.rs`.
 
@@ -90,7 +113,7 @@ Default (case-insensitive) triggers: **TODO**, **FIXME**, **HACK**, **BUG**, **N
 
 LoTaR understands any language that uses common comment tokens (`//`, `#`, `--`, `;`, `%`, `/* */`, `<!-- -->`). Out of the box it covers Rust, JS/TS (including JSX/TSX), HTML/XML/Vue/Svelte, CSS/SCSS/LESS, Python, Java, C/C++, Go, Kotlin, Scala, C#, Swift, Groovy, Dart, Shell, SQL, Terraform/HCL, YAML/TOML/INI, and more.
 
-A comment is a finding when its text starts with a signal word, after doc-comment markers (`///`, `//!`, `/**`), `*` and list dashes: `/// TODO: x` and `// - FIXME: y` are findings, while prose such as `// This is not a bug` is not. If one finding cannot be edited safely, `lotar scan` warns and skips it instead of stopping the run. Inserting a key changes only that line; every line keeps its own ending (`\r\n` or `\n`).
+A comment is a finding when its text starts with a signal word, after doc-comment markers (`///`, `//!`, `/**`), `*` and list dashes: `/// TODO: x` and `// - FIXME: y` are findings, while prose such as `// This is not a bug` is not. If one finding cannot be edited safely, `lotar scan` reports it as failed and goes on with the others. Inserting a key changes only that line; every line keeps its own ending (`\r\n` or `\n`).
 
 Discovery and edits share a conservative, quote-aware lexical recognizer, not a full language parser. Comment delimiters inside single/double-quoted strings, escaped quotes, triple-quoted strings, simple backtick literals, and Rust raw strings are not scan comments. In Rust, a `'` only opens a char literal (`'x'`, `'\n'`); lifetimes such as `<'a>` and `&'static` do not. Metadata and existing ticket IDs come only from the established comment segment. Unsupported or ambiguous literal forms (including interpolation, JavaScript regex/division syntax, heredocs, and unterminated ordinary quotes) stop further discovery in that source rather than risk changing executable literals. This can intentionally miss later real comments; resolve the ambiguity or use a simpler source file instead of relying on scan to parse every language construct.
 

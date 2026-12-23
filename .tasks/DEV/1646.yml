@@ -1,12 +1,64 @@
 title: 'Spare pass (2026-12-22, round 8): repo health and quality for @localtaskrepo/lotar'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-23T10:46:19.270718+00:00
-modified: 2026-12-23T13:51:05.299553+00:00
+modified: 2026-12-23T14:31:08.925368+00:00
 effort: 1.51pt
+relationships:
+  related:
+  - DEV-123
+  - DEV-1609
+  - DEV-1632
+  - DEV-1652
+  - DEV-1653
+  - DEV-1654
+comments:
+- date: 2026-12-23T14:30:54.280379+00:00
+  author: claude
+  text: |-
+    Spare pass done: three confirmed bugs filed. No code changed, so there is nothing to commit.
+
+    - [DEV-1652](https://lotar.pyxzl.net/task/DEV-1652) (Medium): `lotar comment <ID> ""` (also an empty `-m` or `-F`) saves nothing but exits 0, so an agent thinks its comment was saved.
+    - [DEV-1653](https://lotar.pyxzl.net/task/DEV-1653) (Medium): REST and MCP save any text as assignee or reporter, and add it to the project's members. The CLI refuses the same text.
+    - [DEV-1654](https://lotar.pyxzl.net/task/DEV-1654) (Low): `lotar stats effort --by asignee` prints one total without a name instead of an error.
+
+    **Seen, not filed**
+    - A custom field with an empty name (`--field =x`) is saved by the CLI and REST, and `list` can't filter on it.
+    - Some REST reads ignore a wrong number: `limit=x` on `/api/tasks/history`, `/api/sprints/velocity` and `/api/tasks/suggest`. Other routes answer 400.
+    - `POST /api/tasks/add` with an unknown project creates that project, as `lotar scan --project` does (DEV-1632).
+    - `AGENTS.md` is just over 8 KB; `repos.ts` reports it itself. `main` had one commit not yet pushed (`f9c50deb5`, DEV-1609, still merging).
+    - Newer versions of `dompurify`, `jscpd`, `jsdom`, `knip`, `vue-router` and `mermaid` (13): for the monthly dependency pass. TypeScript 7 waits in DEV-123.
+
+    **Looked at this round**: comments, due dates, custom fields, stats, task history, people names, and wrong input to REST. Help pages were compared with the code only for these areas; test coverage wasn't measured.
+
+    Filed: DEV-1652, DEV-1653, DEV-1654
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: npx knip --max-issues 22
+      result: passed
+    - command: GitHub Dependabot, code scanning and secret scanning alerts
+      result: passed
+      reason: none open
+    - command: node scripts/repos.ts localtaskrepo/lotar
+      result: failed
+      reason: AGENTS.md size, and 1 unpushed commit on main
+    - command: scratch workspace reproduction of the three findings
+      result: passed
+    - command: scripts/scorecard.ts
+      result: not_run
+      reason: it measures ticket flow, not this repo's code
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+  job: job-20261223T104628.555Z-1466
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3b5f8fd5db2e53e221fc16b2fe33046f8a8f674c4da8ddb53e818ec241e8e8a8
 description: |-
   Spare-work pass (repo) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -74,3 +126,28 @@ history:
   - field: tags
     old: spare-pass
     new: spare-pass, spare
+- at: 2026-12-23T14:27:18.228204+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T14:27:19.838328+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3b5f8fd5db2e53e221fc16b2fe33046f8a8f674c4da8ddb53e818ec241e8e8a8
+- at: 2026-12-23T14:30:54.503675+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-1609","DEV-1632","DEV-1652","DEV-1653","DEV-1654"]}'
+- at: 2026-12-23T14:31:08.925368+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

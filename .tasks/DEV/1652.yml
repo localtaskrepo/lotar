@@ -1,0 +1,56 @@
+title: lotar comment with an empty text lists the comments and exits 0, so a lost comment looks saved
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-23T14:30:40.103549+00:00
+modified: 2026-12-23T14:31:27.260795+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-1646
+description: |-
+  `lotar comment <ID>` with an explicitly given but empty text saves nothing, prints the existing comments and exits 0. A script or agent whose variable, file or heredoc came out empty thinks its comment was saved.
+
+  **Seen** (scratch workspace, built from `e490a8723`). Each of these prints `No comments for ACME-5.` and exits 0:
+
+  - `lotar comment ACME-5 ""` and `lotar comment ACME-5 "   "`
+  - `lotar comment ACME-5 -m ""`
+  - `lotar comment ACME-5 -F empty.txt` and `printf '' | lotar comment ACME-5 -F -`
+
+  REST and MCP refuse the same text with `Missing text`, and `--edit 1 ""` is refused too. `docs/help/comment.md` promises that an unreadable file is "never a silent listing"; an empty one is.
+
+  **Cause**: `crates/lotar-lib/src/cli/handlers/comment.rs` filters a blank text to `None` before `CommentKind::from_args`, so it can't be told apart from no text.
+
+  ## Done when
+  - [ ] Failing tests come first.
+  - [ ] A blank text (empty or only spaces and line breaks) given as TEXT, `-m`, `-F <file>`, `-F -` or a lone `-` is an error with exit 1. It names the ticket's comment as not saved, and says to leave the text out to list comments. The same holds for `lotar task comment`, `lotar c` and `--dry-run`.
+  - [ ] With `--format json` the error has the shape other `lotar comment` errors have.
+  - [ ] `lotar comment <ID>` without a text still lists, also with a terminal, a silent pipe or an empty pipe on stdin and no `-F -`.
+  - [ ] `--question`, `--answer`, `--review`, `--edit`, `--delete`, `--restore` and `--deleted` behave as before.
+  - [ ] `docs/help/comment.md` says it.
+tags:
+- spare
+history:
+- at: 2026-12-23T14:30:41.480298+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-23T14:30:54.503844+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1646"]}'
+- at: 2026-12-23T14:31:27.040469+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-23T14:31:27.260795+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

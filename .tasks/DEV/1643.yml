@@ -1,11 +1,11 @@
 title: config validate says 'All configurations are valid' while a project config can't be read
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-23T10:45:20.531724+00:00
-modified: 2026-12-23T14:26:16.429760+00:00
+modified: 2026-12-23T14:33:06.027176+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -43,8 +43,24 @@ comments:
 - date: 2026-12-23T14:26:16.429760+00:00
   author: claude
   text: 'Stalled since 2026-12-23T13:55Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-23T14:32:45.568182+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `e11b047a6` (only commit on `agent/DEV-1643`, diff against merge base): `validate.rs`, three test files, `docs/help/config.md`. No stray files, no `.tasks` changes.
+    - **Done when:** all five points hold. Closing line names the checked scopes (global, project, both) in text and JSON; "All" is gone. Hint names left-out projects with a `config.yml` and points to `--project=<PREFIX>` and `lotar verify`; absent when none is left out. Scopes and exit codes unchanged.
+    - **Claim checked:** `docs/help/verify.md` says `verify` runs the config check for the global scope and every project, so the hint is true.
+    - **Repro:** scratch workspace with `XYZ/config.yml` = `issue: { states: 5 }`: `config validate` exits 0 with `Not checked: XYZ ...`; `--project=xyz --format json` exits 1, every line JSON.
+    - **Extra JSON fix** (findings as JSON lines) is in scope: the ticket asks that JSON output stays parseable.
+    - **Callers:** no other repo under `~/Development` matches the old line.
+    - **Reran:** `cargo nextest run -p lotar-lib -E 'test(/config_validate_integration_test::|cli_init_behavior_test::|dev265_config_presence_test::/)'` 43 passed; `cargo clippy -p lotar-lib --all-targets -- -D warnings` clean; `rustfmt --check` and `prettier --check` on changed files OK.
+    - **Not run:** full suites (the merge runs them); no UI change, so no screenshots.
+    - **Findings:** none. No tickets filed.
+  job: job-20261223T143039.853Z-530
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7da40b755c2b1a59c35a1afc391a904fb3b0aa42da5fa4cabcd62121de3dd64f
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A446d52ad2efc0694885794c6123a4ced0f7b61853eabf91e7262aa67053acecf
 description: |-
   `lotar config validate` without flags checks only the global config, yet ends with "All configurations are valid!" and exit code 0. A project config that lotar can't read goes unnoticed, so a person or a CI step that runs the command gets a false all-clear.
 
@@ -151,4 +167,27 @@ history:
     new: Reviewing
   - field: assignee
     new: '@review'
+- at: 2026-12-23T14:30:53.776644+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A446d52ad2efc0694885794c6123a4ced0f7b61853eabf91e7262aa67053acecf
+- at: 2026-12-23T14:33:02.319358+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-23T14:33:06.027176+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
 fix_provider: claude
