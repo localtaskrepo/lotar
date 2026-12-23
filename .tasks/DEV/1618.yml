@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-23T03:51:59.541552+00:00
-modified: 2026-12-23T09:44:06.031990+00:00
+modified: 2026-12-23T10:05:18.583402+00:00
 effort: 3.96pt
 relationships:
   related:
@@ -56,6 +56,41 @@ comments:
     - Reran: `cargo nextest run -p lotar-agent --lib` on the touched modules (36 passed), `cargo clippy -p lotar-agent --all-targets -D warnings` (clean), `rustfmt --check` on the changed files (clean).
     - Not a blocker: if two processes append after the same cut line, the file can get an empty line. Readers skip empty lines.
   job: job-20261223T094121.628Z-389
+- date: 2026-12-23T10:05:14.353677+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1618` is in `main`.
+
+    - Rebased `agent/DEV-1618` onto `main` (`bf3627557fa1`): `3370b7fd3b57`
+    - Waited 5 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `3370b7fd3b57`: https://github.com/localtaskrepo/lotar/actions/runs/51301188560
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1618` onto `main` (`4cc515536704`): `54c1b014db54`
+    - The CI run passed on `3370b7fd3b57`, and the rebase onto `main` was clean: `54c1b014db54` landed without a new run
+    - Fast-forwarded `main` to `54c1b014db54`
+    - Amended the pending `.tasks` changes into the merged commit: `fc57836b14f7`
+    - Pushed 3 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[job-log-utf8:agent_log_service.rs]`
+  report:
+    commits:
+    - hash: 67b515bce
+      what: DEV-1616 Rust test runner exits 1 after dev1188 passes because .lotar-test-scratch remains
+    - hash: 4cc515536
+      what: DEV-1619 A finished job fails when git status takes over 20 s at its end, though the agent's work is done
+    - hash: fc57836b1
+      what: DEV-1618 A job log line cut inside a character makes the job's events and status unreadable
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51301188560, on `3370b7fd3b57` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51301188560, on `3370b7fd3b57` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51301188560, on `3370b7fd3b57` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0787aa5ebf7b739f62385fbbd9da200f04c7556a8a7ec29a81a4e67de270c22c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8b3286637ff62c1a164c2c4c7794fae50f775bb79c2adb1305db8ed0d8a2331f
@@ -70,6 +105,7 @@ description: |-
 tags:
 - health
 - spare
+- live-pending
 custom_fields:
   finding: job-log-utf8:agent_log_service.rs
 history:
@@ -188,4 +224,10 @@ history:
   - field: tags
     old: health, spare, review-passed
     new: health, spare
+- at: 2026-12-23T10:05:18.583402+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, live-pending
 fix_provider: claude

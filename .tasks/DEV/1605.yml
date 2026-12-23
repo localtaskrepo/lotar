@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-23T00:22:33.985583+00:00
-modified: 2026-12-23T10:01:27.868986+00:00
+modified: 2026-12-23T10:03:16.886620+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -49,6 +49,7 @@ comments:
   text: 'Stalled since 2026-12-23T09:28Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5f370143c5a5859d86c1029b76c8d01deb91193bec47b1b2a5bd989150d3f833
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4946df19dcf5c3ec0adc867af5a3cba1f315d4c2c685fddbbb1a73806c8e9306
 description: |-
   An effort of `nan` or `inf` is accepted and saved, and it breaks the totals of every ticket in the same group.
 
@@ -154,4 +155,9 @@ history:
     new: Reviewing
   - field: assignee
     new: '@review'
+- at: 2026-12-23T10:03:16.886620+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4946df19dcf5c3ec0adc867af5a3cba1f315d4c2c685fddbbb1a73806c8e9306
 fix_provider: claude

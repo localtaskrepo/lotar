@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-23T05:49:44.578078+00:00
-modified: 2026-12-23T10:01:33.753373+00:00
+modified: 2026-12-23T10:02:43.566389+00:00
 effort: 2.24pt
 comments:
 - date: 2026-12-23T09:27:15.147813+00:00
@@ -39,6 +39,7 @@ comments:
   text: 'Stalled since 2026-12-23T09:27Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4a5e117073c516cec216dcaa08d6bcddea484540f9f90c3d28534f4c2d82be35
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2bff068b24761ec0a1ea8fae3cff746028d0aa4910faa332fa4b45c179390a7c
 description: |-
   A rule that assigns an agent while the ticket's previous job is still running its `job_failed` rules sets the assignee, but no job starts and nothing on the ticket says so.
 
@@ -144,4 +145,9 @@ history:
     new: Reviewing
   - field: assignee
     new: '@review'
+- at: 2026-12-23T10:02:43.566389+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2bff068b24761ec0a1ea8fae3cff746028d0aa4910faa332fa4b45c179390a7c
 fix_provider: claude

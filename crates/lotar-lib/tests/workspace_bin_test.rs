@@ -66,8 +66,10 @@ fn a_cloned_binary_older_than_this_checkout_is_stale() {
     let dir = tempfile::tempdir().unwrap();
     let now = SystemTime::now();
     let bin = cloned_target(dir.path(), now - Duration::from_secs(60), now);
-    let reason = stale_bin_reason(&bin, &dir.path().join("job")).expect("stale");
-    assert!(reason.contains("job/src dir/main.rs changed after it was built"), "{reason}");
+    let job = dir.path().join("job");
+    let reason = stale_bin_reason(&bin, &job).expect("stale");
+    let source = job.join("src dir").join("main.rs");
+    assert_eq!(reason, format!("{} changed after it was built", source.display()));
 }
 
 #[test]
