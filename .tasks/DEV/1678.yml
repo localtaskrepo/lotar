@@ -1,12 +1,44 @@
 title: 'Spare pass (2026-12-22, round 10): lotar improvements from agent friction'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-23T19:26:54.695724+00:00
-modified: 2026-12-23T21:31:02.104872+00:00
+modified: 2026-12-23T21:51:26.472985+00:00
 effort: 1.56pt
+relationships:
+  related:
+  - DEV-1690
+  - DEV-1451
+  - DEV-1545
+  - DEV-1552
+  - DEV-1619
+  - DEV-1659
+  - DEV-1660
+  - DEV-1673
+comments:
+- date: 2026-12-23T21:51:16.162075+00:00
+  author: claude
+  text: |-
+    Filed one ticket; nothing else recurring was left without a ticket or a fix.
+
+    - **DEV-1690** (Low): `lotar agent list-jobs` shows running jobs as `unknown`, while `agent status` says `running`. 21 of the 84 Claude sessions that ran it saw this.
+    - **Already fixed or ticketed:** git's 20 s timeout (DEV-1619), merges that fail with "work is in another repository" (DEV-1545), sessions still in use (DEV-1451, DEV-1552), uncommitted ticket files that stop a merge (DEV-1659), failing amends (DEV-1660), `git push` timeouts (DEV-1673).
+    - **Seen, too small to file:** when worktree setup fails, the failed-job comment ends "on branch ." (3 tickets). That text comes from the automation rules in standards.
+    - **Looked at:** the three evidence sources, Claude sessions of the last 3 days, automation comments and jobs in all repos since 2026-12-20. Not Codex or Antigravity transcripts, nor outside sources.
+
+    Filed: DEV-1690
+  report:
+    checks:
+    - command: lotar agent list-jobs, agent status and list-running for one live job
+      result: passed
+      reason: the mismatch shows
+    - command: npm run lint, tests
+      result: not_run
+      reason: no code changed
+  job: job-20261223T192658.643Z-1752
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9fd4d67f98e77d51224ab757fc955797aadd5f808388ccc47939d55200f1f377
 description: |-
   Spare-work pass (lotar-friction) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -61,3 +93,33 @@ history:
   - field: tags
     old: spare-pass
     new: spare-pass, spare
+- at: 2026-12-23T21:47:18.393434+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T21:47:22.101610+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9fd4d67f98e77d51224ab757fc955797aadd5f808388ccc47939d55200f1f377
+- at: 2026-12-23T21:51:07.887951+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1690"]}'
+- at: 2026-12-23T21:51:16.513583+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1451","DEV-1545","DEV-1552","DEV-1619","DEV-1659","DEV-1660","DEV-1673"]}'
+- at: 2026-12-23T21:51:26.472985+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

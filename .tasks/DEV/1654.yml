@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-23T14:30:42.343434+00:00
-modified: 2026-12-23T21:19:10.188716+00:00
+modified: 2026-12-23T21:41:11.100434+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -14,6 +14,9 @@ relationships:
   - DEV-1658
   - DEV-1661
   - DEV-1656
+  - DEV-1657
+  - DEV-1682
+  - DEV-1666
 comments:
 - date: 2026-12-23T14:54:29.616155+00:00
   author: claude
@@ -101,6 +104,13 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1654` onto `main` conflicts in `crates/lotar-lib/tests/integration.rs`; lotar aborted the rebase, `agent/DEV-1654` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-23T21:41:06.519274+00:00
+  author: claude
+  text: |-
+    Overlap with DEV-1682 (`097dfd979`, branch `agent/DEV-1682`), nothing to do now.
+
+    - It changes how the project is picked without `--project`: `scope_project` in `stats/common.rs`, the `project_filter` block in `changelog.rs`, and the scope lines in `docs/help/stats.md` and `changelog.md`.
+    - `git merge-tree` finds no conflict with the branches of DEV-1654 and DEV-1657.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A49bd6e5369e8f39819f1e86973dfa33a89048a1a799e561da80c682a8db788a6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad40359a498fcc5744beef35034448eb184acd74b547c42d2279190a9bce15e7e
@@ -198,4 +208,14 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7de453e71b5108a9b8f3adc2b0aa76e966a52343341c8fbacb0767027672f0ae
+- at: 2026-12-23T21:41:07.224196+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1657","DEV-1682"]}'
+- at: 2026-12-23T21:41:11.100434+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1666"]}'
 fix_provider: claude

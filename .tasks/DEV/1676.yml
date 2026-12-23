@@ -1,16 +1,47 @@
 title: 'lotar list ''-assignee:mallox merge'' says no tasks found: a quoted query that starts with an excluded filter is read as a short flag'
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
 created: 2026-12-23T19:25:47.275830+00:00
-modified: 2026-12-23T21:31:00.513007+00:00
+modified: 2026-12-23T21:51:08.355440+00:00
 effort: 2.30pt
 relationships:
   related:
   - DEV-1674
   - DEV-1627
+comments:
+- date: 2026-12-23T21:50:57.651735+00:00
+  author: claude
+  text: |-
+    A quoted query may now start with an excluded filter: `lotar list '-assignee:mallox merge'` finds the same tickets as `'merge -assignee:mallox'`.
+
+    - **Fix:** `crates/lotar-lib/src/cli/preprocess.rs` looks at the first term of the argument instead of requiring that it holds only filters. This covers `list`, `ls`, `task list`, `sprint backlog` and `release backlog`.
+    - **Checked:** all 7 commands from the ticket, in both word orders, give identical results on the real backlog. The new test `dev1676_leading_exclusion_test.rs` failed before the fix.
+    - **Short flags:** `-s Todo`, `-s=Todo`, `-sTodo`, `-t Bug`, `-a mallox`, `-q'…'` and arguments after `--` work as before; tested.
+    - **Also fixed:** `lotar add list -D "-status:Done"` treated the description as a query because of the word `list`; `-Rq '-status:Todo'` lost its value.
+    - **Unchanged on purpose:** `-effort:1h` alone still gives the `-e` error, since `effort:` is no filter and would leave nothing out silently.
+    - **Limit:** an excluded custom field starting with `q` and followed by text (`'-quarter=Q1 merge'`) is still read as `-q`. `'-field:quarter=Q1 merge'` works.
+    - `docs/help/list.md` has an example. No overlap with `main` or running threads.
+  report:
+    commits:
+    - hash: e633a0476
+      what: queries that start with an excluded filter
+    checks:
+    - command: npm run lint (its steps, run in parallel)
+      result: passed
+    - command: 'cargo nextest: dev1676, preprocess, search and CLI argument tests (400), help tests (71)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review on another model
+  job: job-20261223T192651.170Z-1751
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A57bdf7a512da994e3ef3611079446b1003b42b7cddeee2794a351cb934b19be3
 description: |-
   When a quoted `lotar list` query starts with an excluded filter and more text follows, the leading `-s`, `-t`, `-a`… is read as a short flag. Most cases fail with a confusing error. `-assignee:` finds nothing and exits 0, which looks as if no such ticket exists.
 
@@ -82,3 +113,26 @@ history:
   - field: tags
     old: ''
     new: spare
+- at: 2026-12-23T21:45:56.032422+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T21:45:59.781852+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A57bdf7a512da994e3ef3611079446b1003b42b7cddeee2794a351cb934b19be3
+- at: 2026-12-23T21:51:08.052347+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+- at: 2026-12-23T21:51:08.355440+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

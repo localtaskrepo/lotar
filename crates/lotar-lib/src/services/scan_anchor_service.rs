@@ -262,29 +262,12 @@ pub(crate) fn parse_code_ref(code: &str) -> (String, Option<usize>) {
 
 /// Best-effort map of renamed paths from `git status`.
 fn git_rename_map(repo_root: &Path) -> HashMap<String, String> {
-    // NUL-separated, so paths with spaces or non-ASCII names match (DEV-285).
-    let mut map = HashMap::new();
     let Ok(output) = crate::utils::git::git_command(repo_root).args(["status", "--porcelain", "-z"]).output() else {
-        return map;
+        return HashMap::new();
     };
     if !output.status.success() {
-        return map;
+        return HashMap::new();
     }
-    let text = String::from_utf8_lossy(&output.stdout).to_string();
-    let mut entries = text.split('\0').filter(|e| !e.is_empty());
-    while let Some(entry) = entries.next() {
-        if entry.len() < 4 {
-            continue;
-        }
-        let status = &entry[..2];
-        if status.contains('R') || status.contains('C') {
-            let new = entry[3..].to_string();
-            if let Some(old) = entries.next()
-                && status.contains('R')
-            {
-                map.insert(old.to_string(), new);
-            }
-        }
-    }
-    map
+    let text = |path: &Path| path.to_string_lossy().into_owned();
+    crate::utils::git::parse_status(&output.stdout).into_iter().filter_map(|entry| Some((text(&entry.renamed_from?), text(&entry.path)))).collect()
 }

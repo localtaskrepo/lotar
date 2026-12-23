@@ -15,6 +15,7 @@ pub mod scan_anchor_service;
 pub mod scan_service;
 pub mod sync_report_service;
 pub mod sync_service;
+pub mod task_field_diff;
 pub mod task_timeline;
 pub mod theme_file;
 pub mod verify_service;

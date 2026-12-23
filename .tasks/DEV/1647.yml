@@ -1,17 +1,18 @@
 title: Removing a worktree without build_root stops at a mode-000 folder a killed test left in its target/
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-23T12:39:15.855573+00:00
-modified: 2026-12-23T21:36:18.005929+00:00
+modified: 2026-12-23T21:42:03.814245+00:00
 effort: 2.28pt
 relationships:
   depends_on:
   - DEV-1633
   related:
   - DEV-1633
+  - DEV-1682
+  - DEV-1523
 comments:
 - date: 2026-12-23T18:38:25.696472+00:00
   author: claude
@@ -121,10 +122,48 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51422360293, on `8d1192690a1d` before a clean rebase'
     next: The merge agent takes over in a new session
+- date: 2026-12-23T21:36:56.523626+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `4ee3c491a`.
+
+    - LoTaR had already fast-forwarded `main` to `e0e073c22`. Its stop (`git status -- .tasks` timed out) did not happen again: the status took under a second.
+    - Amended the pending `.tasks` ticket files into the merge commit (`4ee3c491a`), as the merge steps say.
+    - Checks: lint, test:agent and smoke passed on CI (run 51422360293) before a clean rebase. Not rerun.
+    - No rule or config files changed, so no `lotar trust` was needed.
+    - Pushed `3133f92f5..4ee3c491a` to `origin/main`. The hooks passed.
+    - No check command to rerun for this health finding. No follow-up work left, so no new ticket.
+  report:
+    commits:
+    - hash: 4ee3c491a
+      what: DEV-1647 remove_tree for worktree trash (with ticket files)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/51422360293 on 8d1192690a1d; clean rebase to e0e073c22
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/51422360293 on 8d1192690a1d; clean rebase to e0e073c22
+    - command: npm run -s smoke
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/51422360293 on 8d1192690a1d; clean rebase to e0e073c22
+  job: job-20261223T194432.364Z-712
+- date: 2026-12-23T21:41:58.180711+00:00
+  author: automation
+  text: DEV-1647 is on main (`@localtaskrepo/lotar` at `4ee3c491a`, `step lotar` at `4ee3c491a`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 4ee3c491aa5d5250433ab43e83ba7d5717c5c03f
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aca6af41308f6dd8c5de75b045ea97c8116f80aad312414b459ec2a8ff81d82c0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac010ec3dd81537fe7635f28eea9ff1b14f8ebb135bfcbc13f57f34e17e8476b7
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A122ef7b686a90cb559bafe54a04a6994334a3b41077f319ecfaac72e9af5fd99
+releases:
+- 34
 description: |-
   Found reviewing DEV-1633 (2026-12-23). DEV-1633 makes build-root deletes open folders without owner permissions (`remove_tree`, `build_root.rs`). The renamed worktree folder still goes with plain `fs::remove_dir_all(&trash)` (`crates/lotar-agent/src/services/agent_job_service/worktree.rs:494`, also :529/:533), so a worktree that keeps its build inside (no `agent.worktree.build_root`) and holds a mode-000 folder under `target/tmp` fails removal on every cleanup.
 
@@ -254,4 +293,48 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A122ef7b686a90cb559bafe54a04a6994334a3b41077f319ecfaac72e9af5fd99
+- at: 2026-12-23T21:37:13.966534+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, live-pending
+- at: 2026-12-23T21:41:11.741439+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1682"]}'
+- at: 2026-12-23T21:41:57.916351+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-23T21:41:58.479918+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-23T21:41:58.792372+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-closing
+- at: 2026-12-23T21:41:59.707434+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T21:42:03.601735+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T21:42:03.814245+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-closing
+    new: health, spare
 fix_provider: claude

@@ -4,13 +4,23 @@ priority: Medium
 type: Bug
 reporter: claude
 created: 2026-12-23T18:45:10.506719+00:00
-modified: 2026-12-23T18:45:21.600408+00:00
+modified: 2026-12-23T21:41:11.100816+00:00
 effort: 2.30pt
 relationships:
   depends_on:
   - DEV-1657
   related:
   - DEV-1657
+  - DEV-1654
+  - DEV-1682
+comments:
+- date: 2026-12-23T21:41:10.852042+00:00
+  author: claude
+  text: |-
+    Overlap with DEV-1682 (`097dfd979`, branch `agent/DEV-1682`), nothing to do now.
+
+    - It changes how the project is picked without `--project`: `scope_project` in `stats/common.rs`, the `project_filter` block in `changelog.rs`, and the scope lines in `docs/help/stats.md` and `changelog.md`.
+    - `git merge-tree` finds no conflict with the branches of DEV-1654 and DEV-1657.
 description: |-
   `lotar task delete` only sets `deleted_at` (soft delete), and `lotar changelog` does not compare that field.
 
@@ -44,3 +54,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1657"]}'
+- at: 2026-12-23T21:41:11.100816+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1654","DEV-1682"]}'

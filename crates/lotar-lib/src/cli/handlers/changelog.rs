@@ -1,8 +1,13 @@
 use crate::cli::handlers::CommandHandler;
 use crate::errors::LoTaRResult;
 use crate::output::{OutputFormat, OutputRenderer};
+use crate::services::task_field_diff::{FieldChange, attached_changes, field_changes};
 use crate::utils::resolve_project_input;
 use crate::workspace::TasksDirectoryResolver;
+use serde_json::Value;
+
+/// Longest relationships or custom fields (as JSON) the text output shows in full.
+const MAX_OBJECT_TEXT: usize = 80;
 
 /// Arguments of `lotar changelog`.
 pub struct ChangelogArgs {
@@ -35,95 +40,46 @@ impl CommandHandler for ChangelogHandler {
                     })
                 };
 
-                // Gather changed task files
-                let changed_files: Vec<std::path::PathBuf> = if let Some(ref_base) = &since {
-                    // Range: ref_base..HEAD
+                // Gather changed task files. `-z`: git quotes paths with
+                // spaces or non-ASCII letters otherwise (DEV-1657).
+                let mut changed_files: Vec<std::path::PathBuf> = if let Some(ref_base) = &since {
+                    let range = format!("{ref_base}..HEAD");
                     let mut cmd = crate::utils::git::git_command(&repo_root);
-                    cmd.arg("diff").arg("--name-only").arg(format!("{}..HEAD", ref_base)).arg("--");
+                    cmd.args(["diff", "--name-only", "-z", &range, "--"]);
+                    // Git refuses an empty pathspec: the tasks directory is
+                    // the repository root then.
                     if !tasks_rel.as_os_str().is_empty() {
                         cmd.arg(&tasks_rel);
                     }
-                    match cmd.output() {
-                        Ok(o) if o.status.success() => {
-                            let out_str = String::from_utf8_lossy(&o.stdout).to_string();
-                            let base_iter = out_str
-                                .lines()
-                                .map(|l| std::path::PathBuf::from(l.trim()))
-                                .filter(|p| !p.as_os_str().is_empty())
-                                .filter(|p| p.starts_with(&tasks_rel));
-                            let iter = if let Some(ref proj) = project_filter {
-                                let expect = tasks_rel.join(proj);
-                                Box::new(base_iter.filter(move |p| p.starts_with(&expect))) as Box<dyn Iterator<Item = std::path::PathBuf>>
-                            } else {
-                                Box::new(base_iter) as Box<dyn Iterator<Item = std::path::PathBuf>>
-                            };
-                            iter.collect()
-                        }
-                        // A ref git doesn't know is an error, not "no
-                        // changes" (DEV-283).
-                        Ok(o) => {
-                            return Err(format!("git diff {}..HEAD failed: {}", ref_base, String::from_utf8_lossy(&o.stderr).trim()).into());
-                        }
-                        Err(e) => return Err(format!("Failed to run git: {e}").into()),
+                    let output = cmd.output().map_err(|e| format!("Failed to run git: {e}"))?;
+                    // A ref git doesn't know is an error, not "no changes"
+                    // (DEV-283).
+                    if !output.status.success() {
+                        return Err(format!("git diff {range} failed: {}", String::from_utf8_lossy(&output.stderr).trim()).into());
                     }
+                    String::from_utf8_lossy(&output.stdout).split('\0').filter(|path| !path.is_empty()).map(Into::into).collect()
                 } else {
-                    // Working + staged vs HEAD, use porcelain to detect .tasks changes
-                    let out = crate::utils::git::git_command(&repo_root)
-                        .arg("status")
-                        .arg("--porcelain")
-                        // New project folders list their files, not
-                        // just `?? .tasks/NEW/` (DEV-283).
-                        .arg("--untracked-files=all")
-                        .output();
-                    match out {
-                        Ok(o) if o.status.success() => {
-                            let mut files = Vec::new();
-                            for line in String::from_utf8_lossy(&o.stdout).lines() {
-                                if line.len() < 4 {
-                                    continue;
-                                }
-                                let status = &line[..2];
-                                if status.contains('R') {
-                                    if let Some(pos) = line.find(" -> ") {
-                                        let new_path = &line[pos + 4..];
-                                        files.push(std::path::PathBuf::from(new_path.trim()));
-                                    }
-                                    continue;
-                                }
-                                let path = line[3..].trim();
-                                if !path.is_empty() {
-                                    files.push(std::path::PathBuf::from(path));
-                                }
-                            }
-                            let iter = files.into_iter().filter(|p| p.starts_with(&tasks_rel));
-                            let iter = if let Some(ref proj) = project_filter {
-                                let expect = tasks_rel.join(proj);
-                                Box::new(iter.filter(move |p| p.starts_with(&expect))) as Box<dyn Iterator<Item = std::path::PathBuf>>
-                            } else {
-                                Box::new(iter) as Box<dyn Iterator<Item = std::path::PathBuf>>
-                            };
-                            iter.collect()
-                        }
-                        Ok(o) => {
-                            return Err(format!("git status failed: {}", String::from_utf8_lossy(&o.stderr).trim()).into());
-                        }
-                        Err(e) => return Err(format!("Failed to run git: {e}").into()),
+                    // Working tree and staged changes. New project folders
+                    // list their files, not just `?? .tasks/NEW/` (DEV-283).
+                    let output = crate::utils::git::git_command(&repo_root)
+                        .args(["status", "--porcelain", "-z", "--untracked-files=all"])
+                        .output()
+                        .map_err(|e| format!("Failed to run git: {e}"))?;
+                    if !output.status.success() {
+                        return Err(format!("git status failed: {}", String::from_utf8_lossy(&output.stderr).trim()).into());
                     }
+                    crate::utils::git::parse_status(&output.stdout).into_iter().map(|entry| entry.path).collect()
                 };
+                let scope = project_filter.map_or_else(|| tasks_rel.clone(), |project| tasks_rel.join(project));
+                changed_files.retain(|path| path.starts_with(&scope));
 
                 // For each changed file, compute field-level deltas
-                #[derive(Clone, Debug)]
-                struct BasicDelta {
-                    field: String,
-                    old: serde_json::Value,
-                    new: serde_json::Value,
-                }
                 #[derive(Clone, Debug)]
                 struct Item {
                     id: String,
                     project: String,
                     file: String,
-                    changes: Vec<BasicDelta>,
+                    changes: Vec<FieldChange>,
                 }
 
                 let mut items: Vec<Item> = Vec::new();
@@ -162,40 +118,16 @@ impl CommandHandler for ChangelogHandler {
                     let cur_task = current_content.as_deref().and_then(load_yaml_as_task);
                     let base_task = base_content.as_deref().and_then(load_yaml_as_task);
 
-                    // If both failed to parse, skip
-                    if cur_task.is_none() && base_task.is_none() {
-                        continue;
-                    }
-
-                    // Compute minimal field deltas using the same approach as task diff --fields
-                    let mut deltas: Vec<BasicDelta> = Vec::new();
-                    let mut push = |k: &str, old: serde_json::Value, new: serde_json::Value| {
-                        if old != new {
-                            deltas.push(BasicDelta { field: k.to_string(), old, new });
-                        }
-                    };
-                    match (cur_task.as_ref(), base_task.as_ref()) {
+                    let deltas = match (cur_task.as_ref(), base_task.as_ref()) {
                         (Some(cur), Some(prev)) => {
-                            push("title", serde_json::json!(prev.title), serde_json::json!(cur.title));
-                            push("status", serde_json::json!(prev.status.to_string()), serde_json::json!(cur.status.to_string()));
-                            push("priority", serde_json::json!(prev.priority.to_string()), serde_json::json!(cur.priority.to_string()));
-                            push("task_type", serde_json::json!(prev.task_type.to_string()), serde_json::json!(cur.task_type.to_string()));
-                            push("assignee", serde_json::json!(prev.assignee), serde_json::json!(cur.assignee));
-                            push("reporter", serde_json::json!(prev.reporter), serde_json::json!(cur.reporter));
-                            push("due_date", serde_json::json!(prev.due_date), serde_json::json!(cur.due_date));
-                            push("effort", serde_json::json!(prev.effort), serde_json::json!(cur.effort));
-                            push("tags", serde_json::json!(prev.tags), serde_json::json!(cur.tags));
+                            let mut changes = field_changes(prev, cur);
+                            changes.extend(attached_changes(prev, cur));
+                            changes
                         }
-                        (Some(cur), None) => {
-                            // Created
-                            push("created", serde_json::Value::Null, serde_json::json!(cur.title));
-                        }
-                        (None, Some(_prev)) => {
-                            // Deleted
-                            push("deleted", serde_json::json!(true), serde_json::Value::Null);
-                        }
-                        (None, None) => {}
-                    }
+                        (Some(cur), None) => vec![FieldChange { field: "created", old: Value::Null, new: Value::from(cur.title.as_str()) }],
+                        (None, Some(_)) => vec![FieldChange { field: "deleted", old: Value::Bool(true), new: Value::Null }],
+                        (None, None) => continue,
+                    };
 
                     if !deltas.is_empty() {
                         items.push(Item { id, project, file: rel_path.to_string_lossy().to_string(), changes: deltas });
@@ -238,20 +170,7 @@ impl CommandHandler for ChangelogHandler {
                             renderer.emit_success("No task changes.");
                         } else {
                             for it in &items {
-                                let mut parts: Vec<String> = Vec::new();
-                                for d in &it.changes {
-                                    // Compact representation for commit messages
-                                    let s = match (&d.old, &d.new) {
-                                        (serde_json::Value::Null, v) => {
-                                            format!("{}: ∅ → {}", d.field, v)
-                                        }
-                                        (o, serde_json::Value::Null) => {
-                                            format!("{}: {} → ∅", d.field, o)
-                                        }
-                                        (o, n) => format!("{}: {} → {}", d.field, o, n),
-                                    };
-                                    parts.push(s);
-                                }
+                                let parts: Vec<String> = it.changes.iter().map(change_text).collect();
                                 renderer.emit_raw_stdout(format_args!("{}  {}", it.id, parts.join("; ")));
                             }
                         }
@@ -273,5 +192,21 @@ impl CommandHandler for ChangelogHandler {
                 Err(message)
             }
         }
+    }
+}
+
+/// One change in the text output. Long values are a short note, so a ticket
+/// stays on one line; `--format json` has them in full.
+fn change_text(change: &FieldChange) -> String {
+    let FieldChange { field, old, new } = change;
+    let too_long = |value: &Value| value.is_object() && value.to_string().chars().count() > MAX_OBJECT_TEXT;
+    match (*field, old, new) {
+        ("comments" | "references", Value::Array(old), Value::Array(new)) if new.len() > old.len() => format!("{field}: +{}", new.len() - old.len()),
+        ("comments" | "references", Value::Array(old), Value::Array(new)) if new.len() < old.len() => format!("{field}: -{}", old.len() - new.len()),
+        ("description" | "comments" | "references", _, _) => format!("{field}: changed"),
+        _ if too_long(old) || too_long(new) => format!("{field}: changed"),
+        (_, Value::Null, new) => format!("{field}: ∅ → {new}"),
+        (_, old, Value::Null) => format!("{field}: {old} → ∅"),
+        _ => format!("{field}: {old} → {new}"),
     }
 }

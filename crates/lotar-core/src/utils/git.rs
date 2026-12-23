@@ -651,6 +651,31 @@ pub fn tasks_repository(tasks_dir: &Path) -> Option<(PathBuf, PathBuf)> {
     Some((root, relative))
 }
 
+/// One file in `git status`, its path relative to the repository root.
+#[derive(Debug, PartialEq, Eq)]
+pub struct StatusEntry {
+    pub path: PathBuf,
+    /// The path before a rename; `None` for every other change, copies too.
+    pub renamed_from: Option<PathBuf>,
+}
+
+/// Parse `git status --porcelain -z`. Without `-z` git quotes paths with
+/// spaces or non-ASCII letters.
+pub fn parse_status(stdout: &[u8]) -> Vec<StatusEntry> {
+    let text = String::from_utf8_lossy(stdout);
+    let mut entries = text.split('\0');
+    let mut files = Vec::new();
+    while let Some(entry) = entries.next() {
+        let (Some(status), Some(path)) = (entry.get(..2), entry.get(3..).filter(|path| !path.is_empty())) else {
+            continue;
+        };
+        // Renames and copies are followed by their original path.
+        let origin = if status.contains(['R', 'C']) { entries.next() } else { None };
+        files.push(StatusEntry { path: PathBuf::from(path), renamed_from: origin.filter(|_| status.contains('R')).map(PathBuf::from) });
+    }
+    files
+}
+
 /// Read the checkout's own HEAD, including gitdir-file linked worktrees.
 pub fn read_current_branch(repo_root: &Path) -> Option<String> {
     read_branch_at(&repo_root.join(".git"))
@@ -815,6 +840,21 @@ mod commit_url_tests {
         assert_eq!(commit_url_prefix("/srv/git/app.git"), None);
         assert_eq!(commit_url_prefix("https://git.example.com/o/r.git"), None);
         assert_eq!(commit_url_prefix("git@github.com:lotar"), None);
+    }
+}
+
+#[cfg(test)]
+mod status_tests {
+    use super::{StatusEntry, parse_status};
+
+    #[test]
+    fn renames_and_copies_take_their_origin_along() {
+        let entry = |path: &str, from: Option<&str>| StatusEntry { path: path.into(), renamed_from: from.map(Into::into) };
+        assert_eq!(
+            parse_status(" M my app/1.yml\0R  new.yml\0old.yml\0C  copy.yml\0source.yml\0?? büro/2.yml\0".as_bytes()),
+            [entry("my app/1.yml", None), entry("new.yml", Some("old.yml")), entry("copy.yml", None), entry("büro/2.yml", None)]
+        );
+        assert_eq!(parse_status(b""), []);
     }
 }
 

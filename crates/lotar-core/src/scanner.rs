@@ -538,21 +538,7 @@ impl Scanner {
             .output()
             .ok()
             .filter(|o| o.status.success())?;
-        let text = String::from_utf8_lossy(&output.stdout).to_string();
-        let mut entries = text.split('\0').filter(|e| !e.is_empty());
-        let mut files = Vec::new();
-        while let Some(entry) = entries.next() {
-            if entry.len() < 4 {
-                continue;
-            }
-            let status = &entry[..2];
-            files.push(PathBuf::from(&entry[3..]));
-            // Renames and copies are followed by their original path.
-            if status.contains('R') || status.contains('C') {
-                entries.next();
-            }
-        }
-        Some(files)
+        Some(crate::utils::git::parse_status(&output.stdout).into_iter().map(|entry| entry.path).collect())
     }
 
     fn get_comment_token(extension: &str) -> Option<&'static str> {

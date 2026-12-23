@@ -90,7 +90,7 @@ Each section links to relevant source files and tests. Additions should follow t
 ### lotar changelog
 
 - **User help:** [../help/changelog.md](../help/changelog.md)
-- **Implementation:** Directly in `src/main.rs` under the `Commands::Changelog` arm. Reads git history for `.tasks/**` and emits delta feeds via `output::OutputRenderer`.
+- **Implementation:** `crates/lotar-lib/src/cli/handlers/changelog.rs`. Compares the task files git lists as changed; the field comparison (`services/task_field_diff.rs`) is shared with `lotar task diff --fields`.
 - **Tests:** `crates/lotar-lib/tests/changelog_integration_test.rs`, `crates/lotar-lib/tests/audit_last_change_test.rs`.
 
 ### lotar config

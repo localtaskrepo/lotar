@@ -190,26 +190,10 @@ pub fn handle_diff(
         let prev_task: Option<crate::storage::task::Task> = prev.as_deref().and_then(|s| serde_yaml_ng::from_str(s).ok());
 
         let mut deltas = serde_json::Map::new();
-        let mut push_change = |k: &str, old: serde_json::Value, new: serde_json::Value| {
-            if old != new {
-                deltas.insert(k.to_string(), serde_json::json!({"old": old, "new": new}));
-            }
-        };
         if let (Some(cur), Some(prev)) = (cur_task.as_ref(), prev_task.as_ref()) {
-            push_change("title", serde_json::json!(prev.title), serde_json::json!(cur.title));
-            push_change("status", serde_json::json!(prev.status.to_string()), serde_json::json!(cur.status.to_string()));
-            push_change("priority", serde_json::json!(prev.priority.to_string()), serde_json::json!(cur.priority.to_string()));
-            push_change("task_type", serde_json::json!(prev.task_type.to_string()), serde_json::json!(cur.task_type.to_string()));
-            push_change("assignee", serde_json::json!(prev.assignee), serde_json::json!(cur.assignee));
-            push_change("reporter", serde_json::json!(prev.reporter), serde_json::json!(cur.reporter));
-            push_change("due_date", serde_json::json!(prev.due_date), serde_json::json!(cur.due_date));
-            push_change("effort", serde_json::json!(prev.effort), serde_json::json!(cur.effort));
-            push_change("tags", serde_json::json!(prev.tags), serde_json::json!(cur.tags));
-            push_change("description", serde_json::json!(prev.description), serde_json::json!(cur.description));
-            push_change("relationships", serde_json::json!(prev.relationships), serde_json::json!(cur.relationships));
-            push_change("custom_fields", serde_json::json!(prev.custom_fields), serde_json::json!(cur.custom_fields));
-            push_change("sprints", serde_json::json!(prev.sprints), serde_json::json!(cur.sprints));
-            push_change("releases", serde_json::json!(prev.releases), serde_json::json!(cur.releases));
+            for change in crate::services::task_field_diff::field_changes(prev, cur) {
+                deltas.insert(change.field.to_string(), serde_json::json!({"old": change.old, "new": change.new}));
+            }
         }
         let structured_available = cur_task.is_some() && prev_task.is_some();
         let result = serde_json::Value::Object(deltas);

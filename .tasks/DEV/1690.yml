@@ -1,0 +1,37 @@
+title: lotar agent list-jobs shows running jobs as unknown, while agent status says running
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-23T21:51:06.719331+00:00
+modified: 2026-12-23T21:51:09.133729+00:00
+effort: 2.30pt
+relationships:
+  related:
+  - DEV-1678
+description: |-
+  `lotar agent list-jobs` shows a job that is still running as `unknown`, in the table and in `--format json`. `lotar agent status <job>` and the web UI show the same job as `running`.
+
+  ## Found
+
+  - Live on 2026-12-23 (installed 0.18.0-next.2): job `job-20261223T192658.643Z-1752` was `unknown` in `list-jobs`, `running (in process 90527)` in `agent status` and `running` in `list-running`.
+  - 21 of the 84 Claude sessions on this Mac that ran `list-jobs` (session files changed in the last 4 days) got `unknown` for at least one job.
+  - Cause, unchanged on main at `4ee3c491a`: `list_jobs` in `crates/lotar-lib/src/cli/handlers/agent/run.rs` reads only the job's log and falls back to `unknown` when it has no end. `status` in the same file first asks `agent_active_jobs::find`. REST does the same through `job_owner_alive` (`crates/lotar-agent/src/services/agent_job_service/saved.rs`).
+
+  ## Keep
+
+  A job without an end whose process is gone stays `unknown` in `list-jobs`. REST calls it `failed`, but the owner's `~/Development/standards/scripts/repos.ts` (`nextStep`, `StallFacts.lastJob`) reads `unknown` as "its process is gone" and restarts the ticket; it does not restart a `failed` one.
+
+  ## Done when
+
+  - [ ] A job that a live process still runs shows `running` in the `list-jobs` table and JSON, also with `--ticket`.
+  - [ ] A job without an end in its log whose process is gone still shows `unknown`, also when its registry record was left behind.
+  - [ ] An end recorded in the log wins over a leftover registry record.
+  - [ ] `docs/help/agent.md` names the states `list-jobs` shows and says what `unknown` means.
+  - [ ] A test that fails before the fix covers a job running in another process; a second one covers a job whose process died.
+history:
+- at: 2026-12-23T21:51:09.133729+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.30pt
