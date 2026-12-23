@@ -4,7 +4,6 @@ use crate::config::AgentConfigExt;
 use crate::config::types::ResolvedConfig;
 use crate::utils::tags::normalize_tags;
 use crate::utils::time;
-use jiff::SignedDuration;
 use jiff::Timestamp;
 use jiff::civil::Date;
 use regex::Regex;
@@ -851,6 +850,11 @@ fn resolve_date_reference(s: &str) -> Option<Date> {
     crate::utils::time::parse_human_datetime_to_utc(s).ok().map(time::local_date)
 }
 
+/// Whether `field` is one [`past_moment`] knows.
+pub(crate) fn is_past_moment(field: &str) -> bool {
+    matches!(field.to_lowercase().as_str(), "created" | "modified" | "status_changed")
+}
+
 /// Fields that name a moment in the task's past: when it was created, last
 /// modified, or entered its current status (the latest status change in its
 /// history, else its creation). `None` for other fields; `Some(None)` when
@@ -897,27 +901,50 @@ fn matches_past_moment(value: Option<&str>, map: &crate::automation::types::Auto
         }
     }
     if let Some(span) = map.within.as_deref() {
-        let Some(duration) = parse_date_offset(span) else {
+        let Some(start) = moment_before(now, span) else {
             return false;
         };
-        if moment < now - duration || moment > now {
+        if moment < start || moment > now {
             return false;
         }
     }
     if let Some(span) = map.older_than.as_deref() {
-        let Some(duration) = parse_date_offset(span) else {
+        let Some(cutoff) = moment_before(now, span) else {
             return false;
         };
-        if moment > now - duration {
+        if moment > cutoff {
             return false;
         }
     }
     true
 }
 
-/// Parse a duration string like "3d", "2w", "30d" into SignedDuration.
-fn parse_date_offset(s: &str) -> Option<SignedDuration> {
-    crate::utils::time::parse_duration_like(s)
+/// The moment `span` ("12h", "3d", "2w") before `now`; `None` when the span is
+/// unreadable or too large to compute with (DEV-1639).
+fn moment_before(now: Timestamp, span: &str) -> Option<Timestamp> {
+    now.checked_sub(time::parse_time_span(span)?).ok()
+}
+
+/// Whether a condition on `field` can compute with `span`. An unreadable span
+/// is `None`: fields other than the past moments are compared by day and don't
+/// read hours.
+pub(crate) fn span_fits(field: &str, operator: SpanOperator, span: &str) -> Option<bool> {
+    if is_past_moment(field) {
+        let duration = time::parse_time_span(span)?;
+        return Some(Timestamp::now().checked_sub(duration).is_ok());
+    }
+    let duration = time::parse_duration_like(span)?;
+    let today = time::local_today();
+    Some(match operator {
+        SpanOperator::Within => today.checked_add(duration).is_ok(),
+        SpanOperator::OlderThan => today.checked_sub(duration).is_ok(),
+    })
+}
+
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum SpanOperator {
+    Within,
+    OlderThan,
 }
 
 /// Evaluate date-specific conditions (before, within, older_than) against a value.
@@ -941,10 +968,9 @@ fn matches_date_conditions(value: &AutomationValue, map: &crate::automation::typ
     }
 
     if let Some(dur_str) = map.within.as_ref() {
-        let Some(duration) = parse_date_offset(dur_str) else {
+        let Some(deadline) = time::parse_duration_like(dur_str).and_then(|duration| today.checked_add(duration).ok()) else {
             return false;
         };
-        let deadline = today + duration;
         // "within 3d" means: field_date is between today and today+3d (inclusive)
         if field_date < today || field_date > deadline {
             return false;
@@ -952,10 +978,9 @@ fn matches_date_conditions(value: &AutomationValue, map: &crate::automation::typ
     }
 
     if let Some(dur_str) = map.older_than.as_ref() {
-        let Some(duration) = parse_date_offset(dur_str) else {
+        let Some(cutoff) = time::parse_duration_like(dur_str).and_then(|duration| today.checked_sub(duration).ok()) else {
             return false;
         };
-        let cutoff = today - duration;
         if field_date > cutoff {
             return false;
         }

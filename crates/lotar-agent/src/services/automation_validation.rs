@@ -2,6 +2,7 @@ use crate::automation::types::{AutomationAction, AutomationComment, AutomationCo
 use crate::config::AgentConfigExt;
 use crate::config::types::ResolvedConfig;
 use crate::config::validation::errors::{ValidationError, ValidationResult};
+use crate::services::automation_matching::{SpanOperator, is_past_moment, span_fits};
 use crate::services::automation_service::{CheckedField, SetPlan};
 use crate::types::{Priority, TaskStatus, TaskType};
 use std::time::Duration;
@@ -141,16 +142,22 @@ fn validate_condition_value(field: &str, condition: &AutomationFieldCondition, c
             format!("Automation condition on '{field}' has an invalid pattern '{pattern}': {reason}."),
         ));
     }
-    // Time operators need a readable span (DEV-241).
-    for (operator, span) in [("within", &map.within), ("older_than", &map.older_than)] {
-        if let Some(span) = span.as_deref()
-            && crate::utils::time::parse_duration_like(span).is_none()
-        {
-            result.add_error(ValidationError::error(
-                Some("automation".to_string()),
-                format!("Automation condition on '{field}' has an unreadable {operator} '{span}'; use a number and a unit, such as 12h, 7d or 2w."),
-            ));
-        }
+    // Time operators need a readable span (DEV-241) they can compute with (DEV-1639).
+    for (operator, name, span) in [(SpanOperator::Within, "within", &map.within), (SpanOperator::OlderThan, "older_than", &map.older_than)] {
+        let Some(span) = span.as_deref() else {
+            continue;
+        };
+        let message = match span_fits(field, operator, span) {
+            Some(true) => continue,
+            Some(false) => format!("Automation condition on '{field}' has {name} '{span}', which is too large to compute with."),
+            None if is_past_moment(field) => {
+                format!("Automation condition on '{field}' has an unreadable {name} '{span}'; use a number and a unit, such as 12h, 7d or 2w.")
+            }
+            None => {
+                format!("Automation condition on '{field}' has an unreadable {name} '{span}'; it is compared by day, so use days or weeks, such as 7d or 2w.")
+            }
+        };
+        result.add_error(ValidationError::error(Some("automation".to_string()), message));
     }
     if let Some(range) = map.version.as_deref()
         && let Err(message) = crate::utils::version::VersionReq::parse(range)
@@ -160,12 +167,7 @@ fn validate_condition_value(field: &str, condition: &AutomationFieldCondition, c
             format!("Automation condition on '{field}' has an unreadable version range: {message}."),
         ));
     }
-    if matches!(field.to_lowercase().as_str(), "created" | "modified" | "status_changed")
-        && map.before.is_none()
-        && map.within.is_none()
-        && map.older_than.is_none()
-        && map.exists.is_none()
-    {
+    if is_past_moment(field) && map.before.is_none() && map.within.is_none() && map.older_than.is_none() && map.exists.is_none() {
         result.add_error(ValidationError::error(
             Some("automation".to_string()),
             format!("Automation condition on '{field}' needs older_than, within or before, e.g. {field}: {{ older_than: 30d }}."),

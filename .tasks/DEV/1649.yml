@@ -1,0 +1,64 @@
+title: lotar agent queue --format json leaves out jobs queued in lotar serve, so scripts think those tickets have no job
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-23T12:53:40.645432+00:00
+modified: 2026-12-23T12:54:36.387363+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-871
+  - DEV-1638
+  - DEV-1648
+description: |-
+  `lotar agent queue --format json` counts the jobs `lotar serve` holds in memory but never names them. A script that reads `pending` concludes those tickets have no job.
+
+  **Seen**
+  - 2026-12-23 12:50Z, installed `0.18.0-next.2`: `pending` had 4 entries, all starting merges, while `queued_jobs` said 11. Eight Todo tickets assigned to an agent were missing, though `lotar list agent:queued` found all eight.
+  - Scratch workspace with one slot and three assigned tickets: `pending` empty, `queued_jobs` 2.
+  - What it cost: a planner script read this output, took queued tickets for stranded ones and cleared their assignee. That led to 136 lost review hand-offs in 16 hours (the related ticket covers the clear itself).
+  - The text output names these jobs only in its reason line, and only when the queue file is empty. With both kinds waiting, as at 12:50Z, it shows just the count.
+
+  **Cause:** the JSON in `crates/lotar-lib/src/cli/handlers/agent/queue.rs` prints the queue file's entries. `AgentQueueService::queued_in_memory` already returns the others with ticket, agent and time queued; `GET /api/status` uses it. DEV-871 added only the count.
+
+  ## Done when
+  - [ ] A failing test comes first: jobs queued in `lotar serve`, read by `lotar agent queue` in another process.
+  - [ ] The JSON names every job `queued_jobs` counts, with ticket, job ID, agent, time queued and where it waits. `pending` keeps its meaning, so existing readers don't break.
+  - [ ] The text output lists them too, also when the queue file has entries.
+  - [ ] `docs/help/agent.md` names the new field, and says that `lotar list agent:queued` finds the tickets.
+tags:
+- spare
+history:
+- at: 2026-12-23T12:53:41.132831+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-871"]}'
+- at: 2026-12-23T12:53:41.769751+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-23T12:54:02.355070+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1638"]}'
+- at: 2026-12-23T12:54:10.318565+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1648"]}'
+- at: 2026-12-23T12:54:36.219217+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-23T12:54:36.387363+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

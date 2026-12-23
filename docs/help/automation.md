@@ -166,7 +166,9 @@ Three fields name a moment in the task's past and take `older_than`, `within` or
 - `modified`: when it last changed.
 - `status_changed`: when it entered its current status (the latest status change in its history, else its creation).
 
-`older_than: 30d` means more than 30 days ago; `within: 7d` means in the last 7 days. Spans take `h`, `d` and `w` (for example `12h`, `30d`, `2w`); an unreadable span, or one of these fields without a time operator, is rejected when saving through LoTaR. For `due_date`, `within` looks ahead instead (due in the next N days).
+`older_than: 30d` means more than 30 days ago; `within: 7d` means in the last 7 days. Spans take `h`, `d` and `w` (for example `12h`, `30d`, `2w`). `due_date` is compared by day, so its spans take only `d` and `w`, and `within` looks ahead instead (due in the next N days).
+
+`lotar config validate` and saving through LoTaR reject an unreadable span, a span too large to compute with (such as `99999999999d`), and one of the three fields without a time operator. In a rule file that already holds such a span, the condition doesn't match.
 
 ```yaml
 when:

@@ -1,0 +1,64 @@
+title: Clearing the assignee of a ticket whose job is only queued is held until the job ends, so the job still runs and its review never starts
+status: Todo
+priority: High
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-23T12:53:37.437397+00:00
+modified: 2026-12-23T12:54:10.318445+00:00
+effort: 2.24pt
+relationships:
+  related:
+  - DEV-1296
+  - DEV-604
+  - DEV-1638
+  - DEV-1649
+description: |-
+  Clearing the assignee of a ticket whose agent job is only queued doesn't stop the job. The clear is held until the job ends and then replaces the end rule's assignee, so the next stage (a review, say) never starts.
+
+  **Seen**
+  - 136 fix jobs since 2026-12-22 21:00Z ended with the ticket in Reviewing and no assignee, instead of assigned to `@review`. Reviews waited about 30 minutes until a recovery check restarted them. In all 136 a script had cleared the assignee and assigned the agent again before the job ran; the same is true of only 10 of 132 `spare` tickets that were handed on normally.
+  - Reproduced with the installed `0.18.0-next.2` in a scratch workspace: `lotar serve`, `max_parallel_jobs: 1`, profiles `fix` and `rev` with `runner: command`, and a rule `job_completed: set: { status: Review, assignee: "@rev" }` for `@fix`. Assign AP-1 to AP-3 to `@fix`, then run `lotar assignee AP-3 --clear` while AP-3 is queued:
+    - It prints "The assignee will be cleared when job … ends".
+    - AP-3's job still runs. AP-3 ends in Review, unassigned; AP-2, left alone, ends in Review with `@rev`.
+
+  **Cause**
+  - `running_job_id` in `crates/lotar-agent/src/task_hooks.rs` counts a job queued in the server's memory as holding the ticket's work lease (`AgentJobService::active_job_id`). The CLI passes its write to the server, so the change is recorded as the job's outcome, which replaces the end rules' `set` (DEV-320).
+  - For a running job that is right: the change comes from someone who sees the work. For a queued job nothing has happened yet, and whoever clears the assignee wants no job.
+  - Assigning the agent again should have dropped the held clear (DEV-340, DEV-1296). In the live cases a rule assigned it again; that this path skips the drop is inferred from the result, not reproduced.
+
+  **Proposal:** a job that hasn't started doesn't hold status or assignee changes. They apply at once, and a queued job started by the assignment leaves the queue when its agent is no longer the assignee. `docs/help/agent.md:10` describes today's behaviour.
+
+  ## Done when
+  - [ ] A failing test comes first: clear the assignee of a ticket whose job is queued in `lotar serve`.
+  - [ ] The clear applies at once, the queued job doesn't run, and the output says so.
+  - [ ] Clearing and then assigning the agent again, by command and by an automation rule, gives one job, and its end rules set status and assignee as configured.
+  - [ ] Changing the assignee to someone else, and the status to a done one, while the job is queued also apply at once.
+  - [ ] A running job, one in its setup, and a paused job's retry keep today's behaviour (DEV-320, DEV-604).
+  - [ ] The CLI, REST and MCP behave the same, and the help docs match.
+history:
+- at: 2026-12-23T12:53:38.411039+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1296","DEV-604"]}'
+- at: 2026-12-23T12:53:38.692766+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-23T12:53:38.997150+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.24pt
+- at: 2026-12-23T12:54:09.888538+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1638"]}'
+- at: 2026-12-23T12:54:10.318445+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1649"]}'

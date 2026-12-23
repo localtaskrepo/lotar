@@ -1,11 +1,11 @@
 title: 'Automation: a huge time span passes config validate, then crashes lotar serve on every ticket change; 12h is refused though documented'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-23T10:41:33.741751+00:00
-modified: 2026-12-23T12:42:48.031462+00:00
+modified: 2026-12-23T12:43:20.744397+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -61,9 +61,16 @@ comments:
     - **Merge note:** the fix comment's "no overlap with main" is out of date. `f6a7adc86` (DEV-1629) landed since, and `git merge-tree` now shows a conflict in the `use` lines at the top of `automation_validation.rs`. To resolve it, keep both imports (`CheckedField` and the `automation_matching` import).
     - No new tickets filed.
   job: job-20261223T123702.064Z-492
+- date: 2026-12-23T12:43:18.204132+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1639` onto `main` conflicts in `crates/lotar-agent/src/services/automation_validation.rs`; lotar aborted the rebase, `agent/DEV-1639` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8ab6aa6c1ce4a26b84a003a72520168cbd953a33bc756449422f04162a6b61a8
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1fec3325104e7c412e38ba0c18710ef2ebd34b11910e7aeb08b1d16dd16f4af8
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A508623585d77127e102a38f8f25f0eb3fd49b4cd4d6d3c9a6d50c6d882e16723
 description: |-
   An automation rule with a very large time span passes `lotar config validate`, then crashes lotar on every ticket change it is checked against. In a release build that ends `lotar serve`. The same validator refuses `12h`, which the docs and its own error message recommend.
 
@@ -172,4 +179,27 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1629"]}'
+- at: 2026-12-23T12:43:01.089262+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-23T12:43:01.687233+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+- at: 2026-12-23T12:43:20.744397+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A508623585d77127e102a38f8f25f0eb3fd49b4cd4d6d3c9a6d50c6d882e16723
 fix_provider: claude

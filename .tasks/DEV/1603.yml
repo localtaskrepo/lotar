@@ -1,15 +1,15 @@
 title: task diff --fields --commit compares with the wrong commit, so it shows wrong changes for all but the newest
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-23T00:22:29.056586+00:00
-modified: 2026-12-23T09:41:25.108303+00:00
+modified: 2026-12-23T12:46:40.797599+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-1592
+  - DEV-1523
 comments:
 - date: 2026-12-23T07:07:31.240738+00:00
   author: claude
@@ -52,9 +52,51 @@ comments:
     - Merges cleanly with `main` (`git merge-tree`); `worktree.ts create` ran fine.
     - Findings: none. No tickets filed.
   job: job-20261223T070740.394Z-1219
+- date: 2026-12-23T12:43:02.054121+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1603` is in `main`.
+
+    - Rebased `agent/DEV-1603` onto `main` (`81b927a07aaf`): `e8e68666835b`
+    - Waited 27 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `e8e68666835b`: https://github.com/localtaskrepo/lotar/actions/runs/51327296678
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1603` onto `main` (`f6a7adc86761`): `27337f737024`
+    - The CI run passed on `e8e68666835b`, and the rebase onto `main` was clean: `27337f737024` landed without a new run
+    - Fast-forwarded `main` to `27337f737024`
+    - Amended the pending `.tasks` changes into the merged commit: `74eb07f0eea2`
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: f6a7adc86
+      what: DEV-1629 REST and MCP save any text as a ticket's due date, so the ticket drops out of the due filters
+    - hash: 74eb07f0e
+      what: DEV-1603 task diff --fields --commit compares with the wrong commit, so it shows wrong changes for all but the newest
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51327296678, on `e8e68666835b` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51327296678, on `e8e68666835b` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51327296678, on `e8e68666835b` before a clean rebase'
+- date: 2026-12-23T12:46:31.424971+00:00
+  author: automation
+  text: DEV-1603 is on main (`@localtaskrepo/lotar` at `74eb07f0e`, `step lotar` at `74eb07f0e`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 74eb07f0eea2c0a8cfa06cbb3d5618b3d822b796
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A88308a07bdca1951b0b0ae07ecf9de7654b66c36f574d3457696e71860e3db94
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa284598e568badf6ebf095847ca05f42a0097cbc57b24c19c3f33f62c9ed9213
+releases:
+- 34
 description: |-
   `lotar task diff <ID> --fields --commit <sha>` compares the chosen commit with the task's second-newest commit, not with the commit before the chosen one. For any commit but the newest, the result is wrong. `docs/help/history.md` says: "The command loads the selected commit and its parent".
 
@@ -138,5 +180,44 @@ history:
     new: '@merge'
   - field: tags
     old: cli, spare, review-passed
+    new: cli, spare
+- at: 2026-12-23T12:43:03.665332+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, live-pending
+- at: 2026-12-23T12:46:31.000652+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-23T12:46:31.902150+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-23T12:46:32.548307+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-pending
+    new: cli, spare, live-closing
+- at: 2026-12-23T12:46:33.582384+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-23T12:46:38.899693+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-23T12:46:40.797599+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-closing
     new: cli, spare
 fix_provider: claude

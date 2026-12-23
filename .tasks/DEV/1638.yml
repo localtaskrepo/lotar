@@ -1,12 +1,41 @@
 title: 'Spare pass (2026-12-22, round 6): lotar improvements from agent friction'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-23T10:36:26.467685+00:00
-modified: 2026-12-23T12:38:50.696390+00:00
+modified: 2026-12-23T12:54:24.859536+00:00
 effort: 1.39pt
+relationships:
+  related:
+  - DEV-1649
+  - DEV-1648
+comments:
+- date: 2026-12-23T12:54:13.314502+00:00
+  author: claude
+  text: |-
+    Found why many reviews started about 30 minutes late, and filed two lotar tickets for it.
+
+    - **Problem:** since 2026-12-22 21:00Z, 136 fix jobs ended in Reviewing with no assignee, so no review started until the live check restarted them.
+    - **Cause:** the planner took tickets whose job was still queued for stranded ones and cleared their assignee. lotar held that clear until the job ended, where it replaced `@review`. Reproduced in a scratch workspace.
+    - [DEV-1648](https://lotar.pyxzl.net/task/DEV-1648) (High): a queued job shouldn't hold back a cleared assignee. The rules assigned it to `@fix` on creation because it is High, so it isn't unassigned as this ticket asked.
+    - [DEV-1649](https://lotar.pyxzl.net/task/DEV-1649) (Medium): `lotar agent queue --format json` leaves out jobs queued in `lotar serve`.
+    - [STD-1355](https://standards.pyxzl.net/task/STD-1355) (High, also with `@fix`), filed in standards beyond this ticket's scope: the planner can avoid this now with `lotar list agent:queued`.
+    - **Looked at:** the three evidence sources and about 30,000 lotar calls in Claude and Codex sessions of the last 4 days. Most other failures already have a ticket or a fix on main.
+    - **Not looked at:** Antigravity sessions and outside sources.
+
+    Filed: DEV-1648, DEV-1649
+  report:
+    checks:
+    - command: scratch reproduction with lotar 0.18.0-next.2
+      result: passed
+    - command: npm run lint and tests
+      result: not_run
+      reason: no code changed
+    next: None here; DEV-1648, DEV-1649 and STD-1355 carry the work
+  job: job-20261223T103638.786Z-1450
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad5e3b49ed9033fa19e00cedafc9879a21d6dad4cb4935d6e0a11cf505540d8d9
 description: |-
   Spare-work pass (lotar-friction) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -61,3 +90,33 @@ history:
   - field: tags
     old: spare-pass
     new: spare-pass, spare
+- at: 2026-12-23T12:45:36.334060+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-23T12:45:39.956411+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad5e3b49ed9033fa19e00cedafc9879a21d6dad4cb4935d6e0a11cf505540d8d9
+- at: 2026-12-23T12:54:02.354953+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1649"]}'
+- at: 2026-12-23T12:54:09.888415+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1648"]}'
+- at: 2026-12-23T12:54:24.859536+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

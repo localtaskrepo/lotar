@@ -204,11 +204,11 @@ pub fn parse_since_until(since: Option<&str>, until: Option<&str>) -> Result<(Ti
             if is_bare_offset(&lower) {
                 // Interpret bare offsets for convenience: "14d" => now - 14 days
                 if let Some(off) = parse_unsigned_days_or_weeks(&lower) {
-                    let base = now - off;
+                    let base = now.checked_sub(off).map_err(|_| format!("Invalid --since offset: '{}' is out of range", s))?;
                     // Snap bare offsets to the start of the resulting UTC day so whole-day ranges include early activity
                     Offset::UTC.to_timestamp(Offset::UTC.to_datetime(base).date().to_datetime(jiff::civil::Time::midnight())).unwrap_or(base)
                 } else {
-                    return Err(format!("Invalid --since offset: '{}'", s));
+                    return Err(format!("Invalid --since offset: '{}' is out of range", s));
                 }
             } else if let Ok(dt) = parse_human_datetime_to_utc(s) {
                 dt
@@ -237,6 +237,16 @@ pub fn parse_duration_like(input: &str) -> Option<Duration> {
         return None;
     }
     parse_unsigned_days_or_weeks(&raw.to_lowercase())
+}
+
+/// [`parse_duration_like`] that also reads hours (`12h`, `12 hours`), for
+/// spans counted from a moment rather than from a day.
+pub fn parse_time_span(input: &str) -> Option<Duration> {
+    let raw = input.trim().to_lowercase();
+    if let Some(count) = ["hours", "hour", "h"].iter().find_map(|unit| raw.strip_suffix(unit)) {
+        return Duration::try_from_hours(count.trim_end().parse().ok()?);
+    }
+    parse_duration_like(&raw)
 }
 
 fn is_bare_offset(s: &str) -> bool {
@@ -633,6 +643,18 @@ mod sprint_duration_tests {
         assert_eq!(parse_duration_like("9223372036854775807w"), None);
         assert_eq!(parse_duration_like("9223372036854775807 days"), None);
         assert_eq!(parse_duration_like("2w"), Some(weeks(2)));
+    }
+
+    #[test]
+    fn time_spans_read_hours_and_plain_durations_do_not() {
+        for span in ["12h", "12 h", "12 hours", " 12H "] {
+            assert_eq!(parse_time_span(span), Some(Duration::from_hours(12)), "{span:?}");
+            assert_eq!(parse_duration_like(span), None, "{span:?}");
+        }
+        assert_eq!(parse_time_span("2w"), Some(weeks(2)));
+        for unreadable in ["", "h", "soon", "1.5h", "9223372036854775807h", "9223372036854775807w"] {
+            assert_eq!(parse_time_span(unreadable), None, "{unreadable:?}");
+        }
     }
 }
 

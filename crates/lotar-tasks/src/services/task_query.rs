@@ -635,9 +635,10 @@ pub fn today_local(now: Timestamp) -> Date {
     local_date_of(now)
 }
 
-/// Inclusive lower bound for `recent=<N>d`.
+/// Inclusive lower bound for `recent=<N>d`; the earliest moment when that is
+/// out of range.
 pub fn recent_cutoff(now: Timestamp, filter: RecentFilter) -> Timestamp {
-    now - time::days(i64::from(filter.days))
+    now.checked_sub(time::days(i64::from(filter.days))).unwrap_or(Timestamp::MIN)
 }
 
 /// Pure, DST-safe date-bucket test (calendar arithmetic only).
@@ -680,7 +681,8 @@ pub fn due_raw_within_window(raw: Option<&str>, today: Date, days: i64) -> bool 
         return false;
     };
     let date = due.local_date();
-    date >= today && date <= today + time::days(days)
+    // A window past the last date there is has no end.
+    date >= today && today.checked_add(time::days(days)).map_or(true, |end| date <= end)
 }
 
 fn task_matches_recent<T: TaskQueryView>(task: &T, cutoff: Timestamp) -> bool {

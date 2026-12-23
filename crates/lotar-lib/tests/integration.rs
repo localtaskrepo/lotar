@@ -204,6 +204,7 @@ mod dev1596_status_with_assignee_test;
 mod dev1597_add_several_links_test;
 mod dev1611_active_jobs_test;
 mod dev1614_busy_lock_cli_test;
+mod dev1639_huge_time_spans_test;
 mod dev4_archive_test;
 mod dev503_harness_jobs_test;
 mod dev510_t3_session_test;
