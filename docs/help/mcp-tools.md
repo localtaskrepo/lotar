@@ -213,7 +213,7 @@ or journal data. Unavailable locks and pending recovery are reported explicitly.
 
 ## Releases
 
-[Releases](./releases.md) work like sprints. Every tool that takes `release` accepts an ID (`3`), `'#3'`, a version (`'0.15.0'`, `'v0.15.0'`) or a label. Errors (unknown release, duplicate version, bad date) are tool errors (`isError: true`).
+[Releases](./releases.md) work like sprints. Every tool that takes `release` accepts an ID (`3`), `'#3'`, a version (`'0.15.0'`, `'v0.15.0'`) or a label. Errors (unknown release, duplicate version, a [label](./releases.md#naming-a-release) that is taken or that several releases share, bad date) are tool errors (`isError: true`).
 
 ### `release_list`
 - **Params:** none.
@@ -224,7 +224,7 @@ or journal data. Unavailable locks and pending recovery are reported explicitly.
 - **Response:** `{ status, release, tasks[], history[] }`.
 
 ### `release_create` / `release_update`
-- **Params:** `version` (required to create; stored without a leading `v`, unique), `label`, `notes`, `planned_date` (`YYYY-MM-DD`), `released_at` (RFC 3339 or `YYYY-MM-DD`). `release_update` also takes `release`; an empty string clears a field.
+- **Params:** `version` (required to create; stored without a leading `v`, unique), `label` (unique in any case; not an ID, a version or `none`), `notes`, `planned_date` (`YYYY-MM-DD`), `released_at` (RFC 3339 or `YYYY-MM-DD`). `release_update` also takes `release`; an empty string clears a field.
 - **Response:** `{ status, release, changed }`; `changed` is false when nothing changed.
 
 ### `release_release` / `release_reopen`

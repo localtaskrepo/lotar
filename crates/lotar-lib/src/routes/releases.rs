@@ -29,7 +29,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
         let Some(reference) = req.query.get("release").or_else(|| req.query.get("id")) else {
             return bad_request("Missing release parameter".to_string());
         };
-        let (resolver, folder) = try_response!(hub::record_folder(req, |root| ReleaseService::resolve(root, reference).is_ok()));
+        let (resolver, folder) = try_response!(hub::record_folder(req, |root| ReleaseService::is_known(root, reference)));
         let storage = Storage { root_path: resolver.path };
         let record = match ReleaseService::resolve(&storage.root_path, reference) {
             Ok(record) => record,

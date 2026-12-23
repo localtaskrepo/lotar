@@ -139,7 +139,7 @@ An unreadable range is rejected when the rules are saved through LoTaR.
 
 ### Release conditions
 
-`release:` checks the ticket's [releases](./releases.md) as they are now, like `sprint:`. A value is `@next` (the first planned release in version order), `@planned` or `@released` (in a release in that state), or what the `release:` search term takes: an ID, a label, a version or a version range.
+`release:` checks the ticket's [releases](./releases.md) as they are now, like `sprint:`. A value is `@next` (the first planned release in version order), `@planned` or `@released` (in a release in that state), or what the `release:` search term takes: an ID, a version, a label or a version range. A label that several releases share matches no ticket.
 
 ```yaml
 when: { status: Done, release: { exists: false } }        # done, in no release
@@ -348,7 +348,7 @@ on:
 ### Action fields
 
 - `set`: any task field (status, assignee, reporter, priority, type, title, description, due_date, effort, tags, custom_fields)
-- `add/remove`: tags/labels, sprint membership (`sprint: <sprint reference or @active>`), release membership (`release: <release ID, version or label, or @next>`; adding keeps the ticket's other releases, an unknown release is skipped), and relationships (`depends_on`, `blocks`, `related`)
+- `add/remove`: tags/labels, sprint membership (`sprint: <sprint reference or @active>`), release membership (`release: <release ID, version or label, or @next>`; adding keeps the ticket's other releases, an unknown release, or a label that several releases share, is skipped), and relationships (`depends_on`, `blocks`, `related`)
 - `run`: execute a command when the action fires
 - `comment`: add a comment to the task, or ask a question with options (see [Asking a question](#asking-a-question))
   A plain comment that repeats one `automation` wrote on the ticket in the last 24 hours (same text, not deleted) is left out: a rule or loop that fires every few minutes adds each text once a day. Put what differs in the text (`${{agent.job_id}}`, `${{ticket.status}}`) when every event needs its own comment. Questions are always written, and so are comments `lotar comment` writes with `automation` as reporter.

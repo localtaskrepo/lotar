@@ -87,9 +87,11 @@ pub struct ReleaseFilter {
 }
 
 impl ReleaseFilter {
-    /// Resolve `release:` values: `none`, an ID (`3`, `#3`), a label, or a
-    /// version or version range (`0.15`, `>=0.15 <0.16`), which selects every
-    /// release whose version meets it.
+    /// Resolve `release:` values: `none`, else in the order commands use an
+    /// ID (`3`, `#3`), an exact version or a label, else a version range
+    /// (`0.15`, `>=0.15 <0.16`), which selects every release whose version
+    /// meets it. A partial version is a range, also when a release has
+    /// exactly that version. A label several releases share is an error.
     pub fn resolve(values: &[String], records: &[ReleaseRecord]) -> Result<Self, String> {
         let mut filter = Self::default();
         for raw in values {
@@ -105,7 +107,13 @@ impl ReleaseFilter {
                 filter.ids.insert(id);
                 continue;
             }
-            if let Some(record) = records.iter().find(|record| record.release.label.as_deref().is_some_and(|label| label.eq_ignore_ascii_case(value))) {
+            let exact = find_version(records, value);
+            let named = match exact {
+                Some(record) if record.release.parsed_version().is_some_and(|version| version.is_partial()) => None,
+                Some(record) => Some(record),
+                None => find_label(records, value).map_err(|message| format!("release:{value}: {message}"))?,
+            };
+            if let Some(record) = named {
                 filter.ids.insert(record.id);
                 continue;
             }
@@ -120,6 +128,27 @@ impl ReleaseFilter {
     pub fn matches(&self, releases: &[u32]) -> bool {
         (self.none && releases.is_empty()) || releases.iter().any(|id| self.ids.contains(id))
     }
+}
+
+/// The release with exactly this version (`v0.15.0` is `0.15.0`).
+fn find_version<'a>(records: &'a [ReleaseRecord], value: &str) -> Option<&'a ReleaseRecord> {
+    let version = Version::parse(value).ok()?;
+    records.iter().find(|record| record.release.version == version.as_str())
+}
+
+fn has_label(record: &ReleaseRecord, value: &str) -> bool {
+    record.release.label.as_deref().is_some_and(|label| label.to_lowercase() == value.to_lowercase())
+}
+
+/// The release with this label, in any case. Files from before labels were
+/// unique (DEV-1640) may share one: an error that lists them.
+fn find_label<'a>(records: &'a [ReleaseRecord], value: &str) -> Result<Option<&'a ReleaseRecord>, String> {
+    let named: Vec<&ReleaseRecord> = records.iter().filter(|record| has_label(record, value)).collect();
+    if named.len() > 1 {
+        let list: Vec<String> = named.iter().map(|record| format!("#{} ({})", record.id, record.release.version)).collect();
+        return Err(format!("Several releases have the label '{value}': {}. Name one by ID or version", list.join(", ")));
+    }
+    Ok(named.first().copied())
 }
 
 fn parse_id(value: &str) -> Option<u32> {
@@ -168,10 +197,17 @@ impl ReleaseService {
     }
 
     /// Find a release by ID (`3`, `#3`), version (`v0.15.0` is `0.15.0`) or
-    /// label.
+    /// label, in that order.
     pub fn resolve(tasks_root: &Path, reference: &str) -> LoTaRResult<ReleaseRecord> {
         let records = Self::list(tasks_root)?;
         resolve_in(&records, reference).cloned()
+    }
+
+    /// Whether a release here has this ID, version or label, also when
+    /// several share the label and [`Self::resolve`] refuses it.
+    pub fn is_known(tasks_root: &Path, reference: &str) -> bool {
+        let value = reference.trim();
+        Self::list(tasks_root).is_ok_and(|records| resolve_in(&records, value).is_ok() || find_label(&records, value).is_err())
     }
 
     pub fn create(tasks_root: &Path, mut release: Release) -> LoTaRResult<ReleaseRecord> {
@@ -186,6 +222,7 @@ impl ReleaseService {
         crate::storage::safety::with_storage_lock(&dir, RELEASE_LOCK_NAME, || {
             let records = Self::list(tasks_root)?;
             ensure_unique_version(&records, &release.version, None)?;
+            ensure_free_label(&records, &release, None)?;
             let id = records.iter().map(|record| record.id).max().unwrap_or(0).saturating_add(1);
             crate::storage::safety::atomic_write_file(&Release::path_for_id(tasks_root, id), &release.to_yaml()?)?;
             Ok(ReleaseRecord { id, release })
@@ -219,6 +256,10 @@ impl ReleaseService {
             }
             next.canonicalize();
             validate_dates(&next)?;
+            // An unchanged label stays, also one an older lotar accepted.
+            if next.label != current.label {
+                ensure_free_label(&Self::list(tasks_root)?, &next, Some(id))?;
+            }
             if next == current {
                 return Ok((ReleaseRecord { id, release: current }, false));
             }
@@ -444,11 +485,11 @@ pub fn resolve_in<'a>(records: &'a [ReleaseRecord], reference: &str) -> LoTaRRes
     if let Some(id) = parse_id(value) {
         return records.iter().find(|record| record.id == id).ok_or(LoTaRError::ReleaseNotFound(id));
     }
-    let version = Version::parse(value).ok().map(|version| version.as_str().to_string());
-    records
-        .iter()
-        .find(|record| version.as_deref() == Some(record.release.version.as_str()))
-        .or_else(|| records.iter().find(|record| record.release.label.as_deref().is_some_and(|label| label.eq_ignore_ascii_case(value))))
+    if let Some(record) = find_version(records, value) {
+        return Ok(record);
+    }
+    find_label(records, value)
+        .map_err(LoTaRError::ValidationError)?
         .ok_or_else(|| LoTaRError::ValidationError(format!("No release '{value}': name one by ID, version or label (`lotar release list`)")))
 }
 
@@ -474,6 +515,29 @@ fn ensure_unique_version(records: &[ReleaseRecord], version: &str, except: Optio
         Some(existing) => Err(LoTaRError::ValidationError(format!("Release #{} already has version {version}", existing.id))),
         None => Ok(()),
     }
+}
+
+/// Refuse a label that wouldn't name this release alone: another release has
+/// it, or it reads as an ID, a version or `none`.
+fn ensure_free_label(records: &[ReleaseRecord], release: &Release, except: Option<u32>) -> LoTaRResult<()> {
+    let Some(label) = release.label.as_deref() else {
+        return Ok(());
+    };
+    let clash = if label.eq_ignore_ascii_case("none") {
+        "`release:none` finds tickets in no release".to_string()
+    } else if parse_id(label).is_some() {
+        "it reads as an ID".to_string()
+    } else if Version::parse(label).is_ok() {
+        match find_version(records, label) {
+            Some(record) => format!("it reads as a version, the one of release #{}", record.id),
+            None => "it reads as a version".to_string(),
+        }
+    } else if let Some(record) = records.iter().find(|record| Some(record.id) != except && has_label(record, label)) {
+        format!("release #{} ({}) has it", record.id, record.release.version)
+    } else {
+        return Ok(());
+    };
+    Err(LoTaRError::ValidationError(format!("A release can't have the label '{label}': {clash}")))
 }
 
 fn validate_dates(release: &Release) -> LoTaRResult<()> {

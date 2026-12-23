@@ -3,9 +3,9 @@ status: Reviewing
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-23T10:45:21.606873+00:00
-modified: 2026-12-23T15:12:29.738623+00:00
+modified: 2026-12-23T15:17:11.719325+00:00
 effort: 3.88pt
 relationships:
   related:
@@ -62,9 +62,35 @@ comments:
     - **Not a finding:** a misspelled text prefix such as `tittle:hub` points to `lotar help list` rather than `title:`. The ticket only asks for filters and custom fields.
     - **Setup:** `worktree.ts create` ran and printed nothing. Not rerun: `npm run test:changed` (the fix agent found no UI or smoke specs for these Rust files). Not done: UI review (CLI only).
   job: job-20261223T150300.915Z-550
+- date: 2026-12-23T15:16:57.896331+00:00
+  author: claude
+  text: |-
+    Build break fixed: the branch is rebased onto main and builds with DEV-1627.
+
+    - **Finding (build break):** `SearchQuery::unscoped_words` in `crates/lotar-core/src/utils/text_search.rs` now reads the `matchers` list, with the change the review named. Nothing else in the work changed.
+    - **Commit:** `90610dbfc` replaces `55b768175`, signed, directly on main at `40195ef7a`.
+    - **Tests:** 48 targeted tests passed, those of DEV-1584 and DEV-1627 included. The existing tests cover this; the break was a compile error, so no new test.
+  report:
+    commits:
+    - hash: 90610dbfc
+      what: hint for unknown filter keys, rebased onto main
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --workspace (dev1644, dev1584, dev1627, search_syntax, text_search)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke specs reach these files
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review 90610dbfc again
+  job: job-20261223T151400.338Z-554
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae27d972fbf348913ae07e068808ba7a5076cedf494979a533f231bf03d2ab002
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8e60baced7f31671d7029c01a3650fe3a225a41349cd353033c43e47d55a942b
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A33cfd6e1c4951c5b741b0f37faf9f47f3d71be3dc98d7e7b3744cd706bed2c4d
 description: |-
   A misspelled filter in `lotar list` is silently read as search text, so the answer looks like a real "nothing found". Excluding with a misspelled key is worse: the filter does nothing and every ticket is listed.
 
@@ -210,4 +236,24 @@ history:
   - field: tags
     old: spare, review-blocked
     new: spare, review-returned
+- at: 2026-12-23T15:14:35.513376+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-23T15:14:54.597725+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A33cfd6e1c4951c5b741b0f37faf9f47f3d71be3dc98d7e7b3744cd706bed2c4d
+- at: 2026-12-23T15:17:11.719325+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
 fix_provider: claude

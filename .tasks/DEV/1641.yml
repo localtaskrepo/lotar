@@ -1,11 +1,11 @@
 title: 'Next prereleases have no files since next.2: a build GitHub gave no macOS runner is not retried when main has a newer commit'
-status: Merging
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
+assignee: '@fix'
 created: 2026-12-23T10:41:37.118466+00:00
-modified: 2026-12-23T14:32:25.647377+00:00
+modified: 2026-12-23T15:18:47.627628+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -91,9 +91,36 @@ comments:
     - **Not run:** a live retry on GitHub. It needs the merge and a failed next build. Afterwards, `gh workflow run next.yml` by hand covers `next.7`.
     - **No minor findings filed. No UI changed.**
   job: job-20261223T143018.279Z-529
+- date: 2026-12-23T15:18:06.878496+00:00
+  author: automation
+  text: "lotar's merge needs the merge agent: the CI run https://github.com/localtaskrepo/lotar/actions/runs/51357717563 failed on `1bf0f91f2b2c`, and again when its failed jobs reran. Its failed jobs' log (`gh run view 51357717563 --log-failed`):\n```\nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0322032Z ℹ skipped 4\nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0322212Z ℹ todo 0\nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0322414Z ℹ duration_ms 4434.0212\nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0322539Z \nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0322632Z ✖ failing tests:\nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0322748Z \nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0322943Z test at scripts\\tests\\next-prerelease.test.mjs:236:1\nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0323497Z ✖ the script waits for the Release run that started it, then reruns it (3618.6725ms)\nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0324506Z   Error: ENOENT: no such file or directory, open 'C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\lotar-next-EtoiZW\\calls.log'\nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0325002Z       at readFileSync (node:fs:487:20)\nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0325424Z       at runScript (file:///D:/a/lotar/lotar/scripts/tests/next-prerelease.test.mjs:208:23)\nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0326024Z       at TestContext.<anonymous> (file:///D:/a/lotar/lotar/scripts/tests/next-prerelease.test.mjs:237:20)\nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0337904Z       at Test.runInAsyncScope (node:internal/test_runner/test:882:14)\nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0338451Z       at Test.run (node:internal/test_runner/test:1432:25)\nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0338915Z       at Test.processPendingSubtests (node:internal/test_runner/test:1004:18)\nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0340197Z       at Test.postRun (node:internal/test_runner/test:1572:19)\nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0340623Z       at Test.run (node:internal/test_runner/test:1497:12)\nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0340966Z       at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {\nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0341360Z     errno: -4058,\nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0341516Z     code: 'ENOENT',\nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0341659Z     syscall: 'open',\nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0341916Z     path: 'C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\lotar-next-EtoiZW\\\\calls.log'\nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0342166Z   }\nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0342232Z \nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0342353Z test at scripts\\tests\\next-prerelease.test.mjs:247:1\nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0342848Z ✖ the script tags the newer commit when the failed run had its runners (368.8351ms)\nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0343644Z   Error: ENOENT: no such file or directory, open 'C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\lotar-next-ebjOkt\\calls.log'\nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0344142Z       at readFileSync (node:fs:487:20)\nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0344581Z       at runScript (file:///D:/a/lotar/lotar/scripts/tests/next-prerelease.test.mjs:208:23)\nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0345200Z       at TestContext.<anonymous> (file:///D:/a/lotar/lotar/scripts/tests/next-prerelease.test.mjs:248:20)\nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0345751Z       at Test.runInAsyncScope (node:internal/test_runner/test:882:14)\nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0346479Z       at Test.run (node:internal/test_runner/test:1432:25)\nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0346787Z       at Test.processPendingSubtests (node:internal/test_runner/test:1004:18)\nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0348102Z       at Test.postRun (node:internal/test_runner/test:1572:19)\nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0348652Z       at Test.run (node:internal/test_runner/test:1497:12)\nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0348976Z       at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {\nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0349223Z     errno: -4058,\nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0349359Z     code: 'ENOENT',\nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0349485Z     syscall: 'open',\nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0349707Z     path: 'C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\lotar-next-ebjOkt\\\\calls.log'\nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0349930Z   }\nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0349995Z \nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0350112Z test at scripts\\tests\\next-prerelease.test.mjs:253:1\nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0350473Z ✖ a rerun GitHub refuses does not hold the newer commit back (365.0122ms)\nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0350846Z   Error: ENOENT: no such file or directory, open 'C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\lotar-next-MxbgSt\\calls.log'\nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0351147Z       at readFileSync (node:fs:487:20)\nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0351411Z       at runScript (file:///D:/a/lotar/lotar/scripts/tests/next-prerelease.test.mjs:208:23)\nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0351781Z       at TestContext.<anonymous> (file:///D:/a/lotar/lotar/scripts/tests/next-prerelease.test.mjs:254:20)\nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0352290Z       at Test.runInAsyncScope (node:internal/test_runner/test:882:14)\nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0352531Z       at Test.run (node:internal/test_runner/test:1432:25)\nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0352795Z       at Test.processPendingSubtests (node:internal/test_runner/test:1004:18)\nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0353059Z       at Test.postRun (node:internal/test_runner/test:1572:19)\nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0353285Z       at Test.run (node:internal/test_runner/test:1497:12)\nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0353663Z       at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {\nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0353892Z     errno: -4058,\nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0354018Z     code: 'ENOENT',\nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0354144Z     syscall: 'open',\nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0354363Z     path: 'C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\lotar-next-MxbgSt\\\\calls.log'\nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0354576Z   }\nWindows Binary Sanity and Portable Smoke\tVerify release ticket links and page rendering\t2026-12-23T14:52:35.0909981Z ##[error]Process completed with exit code 1.\n```.\n\n- Rebased `agent/DEV-1641` onto `main` (`f9c50deb5f03`): `1bf0f91f2b2c`\n- Waited 26 min after CI for the other merge job to land or hand off"
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51357717563'
+    - command: npm run -s test:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51357717563'
+    - command: npm run -s smoke
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51357717563'
+    next: The merge agent takes over in a new session
+- date: 2026-12-23T15:18:30.987663+00:00
+  author: claude
+  text: |-
+    Merge stopped: the branch's new tests fail on Windows CI, so it goes back to the fix agent.
+
+    - CI run https://github.com/localtaskrepo/lotar/actions/runs/51357717563 on `1bf0f91f2b2c` failed in "Windows Binary Sanity and Portable Smoke". It failed again when the failed jobs reran.
+    - The failing tests are the three new `runScript` tests in `scripts/tests/next-prerelease.test.mjs` (lines 236, 247, 253): `ENOENT ... calls.log`.
+    - Cause: `runScript` writes the fake `gh` as an extensionless `#!node` script and puts its folder on `PATH`. Windows doesn't run shebang files, so `next-prerelease.mjs` never reaches the fake `gh` and `calls.log` is never written. These tests are new on this branch; `main` doesn't have them.
+    - Fix: make the fake `gh` work on Windows, for example by also writing a `gh.cmd` that calls `node gh`, or by letting the script take its `gh` path from an env var. Don't skip the tests on Windows.
+    - Not run: lint, `test:agent` and smoke. They run again on CI after the fix.
+  job: job-20261223T143413.104Z-534
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af36ddc900bfac80fbf89b04043bbb940935d1f26e1bad11e9c79bc41ec3a4061
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aff679d6492a9556d9ebe3585a0174456b1e2f33594ba8ad4aa18a65168723eb0
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6ca8ce22c526fb136f9c8478f980c12f3184efd2f41e898b188d12e3ccec7e1c
 description: |-
   The last four finished prereleases (`v0.18.0-next.3` to `next.6`) are public without a single file. The newest usable build is `next.2` from 2026-12-22 01:40 UTC. The release ticket DEV-1523 (due 2026-12-28) needs a next build that has served for 24 hours.
 
@@ -117,6 +144,7 @@ description: |-
   - [x] The hand-off says what still needs a live run on GitHub to prove it.
 tags:
 - spare
+- live-pending
 history:
 - at: 2026-12-23T10:41:38.045314+00:00
   actor: claude
@@ -232,4 +260,24 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-23T15:18:09.043249+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6ca8ce22c526fb136f9c8478f980c12f3184efd2f41e898b188d12e3ccec7e1c
+- at: 2026-12-23T15:18:46.556816+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2026-12-23T15:18:47.627628+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
 fix_provider: claude

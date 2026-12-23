@@ -1,16 +1,18 @@
 title: Titles accept line breaks, so lotar list prints one ticket over several lines
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-23T10:45:23.517177+00:00
-modified: 2026-12-23T15:12:51.162372+00:00
+modified: 2026-12-23T15:16:35.581707+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1642
   - DEV-1630
+  - DEV-1628
+  - DEV-1637
 comments:
 - date: 2026-12-23T14:20:25.442561+00:00
   author: claude
@@ -44,6 +46,19 @@ comments:
 - date: 2026-12-23T14:51:22.972189+00:00
   author: claude
   text: 'Stalled since 2026-12-23T14:20Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-23T15:16:20.976759+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `fdfcd5172` (diff `main...HEAD`, 10 files), the ticket's Done when, the fix comment, `AGENTS.md`. The branch merges cleanly with `main` (`d19071a11`). DEV-1628 and DEV-1637 touched the same files on main and don't conflict.
+    - **Done when:** every box holds. `single_line_title` in `crates/lotar-core/src/storage/task.rs` runs in `Task::new`, in `TaskService::update`, when a ticket file is read, and in sync pulls, automation `set.title` and bundled findings. A title without breaks comes back unchanged, and descriptions and comments keep their line breaks.
+    - **Test came first:** with the 5 source files put back to `HEAD~1`, all 6 tests in `dev1645_one_line_title_test.rs` failed. With the fix they pass. I restored the files afterwards and the worktree is clean.
+    - **Reran:** `cargo nextest run -E 'test(/^dev1645_one_line_title_test::/)'` plus the sync pull test: 9 of 9 passed. `-E 'test(/title|task_index|sync_service|finding/)'`: 129 of 129 passed. `npm run lint` passed. `node worktree.ts create` ran without errors.
+    - **By hand:** in a scratch workspace, `lotar task edit --title` with a break and `--dry-run` doesn't show the title, so the preview can't show it on two lines. `lotar list` prints one line per ticket.
+    - **Not run:** `npm run test:changed`, since the branch changes no UI. The full suites are left to the merge.
+    - **Findings:** none. No tickets filed.
+  job: job-20261223T151233.230Z-552
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afdbc7dd2aa0842125695f254518b7eeb12df065d8a0ef47fc80e96bfb2e78e43
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A04a5794eed2ed1295b6a70b87aebf1cd179a21edcc0f079cef35d65fe136dc45
@@ -181,4 +196,27 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A04a5794eed2ed1295b6a70b87aebf1cd179a21edcc0f079cef35d65fe136dc45
+- at: 2026-12-23T15:16:21.315742+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1628","DEV-1637"]}'
+- at: 2026-12-23T15:16:21.768326+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-23T15:16:35.581707+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
 fix_provider: claude

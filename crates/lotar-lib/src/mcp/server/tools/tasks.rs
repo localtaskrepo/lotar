@@ -466,7 +466,7 @@ pub(super) fn make_task_list_tool(enum_hints: Option<&EnumHints>) -> Value {
         json!({
             "type": ["array", "string", "null"],
             "items": {"type": "string"},
-            "description": "Filter by releases: 'none', a release id ('3' or '#3'), a label, or a version or version range ('0.15', '>=0.15 <0.16'). Any of several values matches."
+            "description": "Filter by releases: 'none', a release id ('3' or '#3'), an exact version, a label, or a version range ('0.15', '>=0.15 <0.16'). Any of several values matches."
         }),
     );
     properties.insert(

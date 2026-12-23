@@ -552,7 +552,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "CSV of release selectors: none, an id (3 or #3), a label, or a version or version range (0.15, >=0.15 <0.16). Returns tasks in any of the selected releases (DEV-393)."
+            "description": "CSV of release selectors: none, an id (3 or #3), an exact version, a label, or a version range (0.15, >=0.15 <0.16). Returns tasks in any of the selected releases (DEV-393)."
           },
           {
             "name": "assignee",
@@ -1236,7 +1236,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "CSV of release selectors: none, an id (3 or #3), a label, or a version or version range (0.15, >=0.15 <0.16). Returns tasks in any of the selected releases (DEV-393)."
+            "description": "CSV of release selectors: none, an id (3 or #3), an exact version, a label, or a version range (0.15, >=0.15 <0.16). Returns tasks in any of the selected releases (DEV-393)."
           },
           {
             "name": "assignee",
@@ -4366,7 +4366,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "CSV of release selectors: none, an id (3 or #3), a label, or a version or version range (0.15, >=0.15 <0.16). Returns tasks in any of the selected releases (DEV-393)."
+            "description": "CSV of release selectors: none, an id (3 or #3), an exact version, a label, or a version range (0.15, >=0.15 <0.16). Returns tasks in any of the selected releases (DEV-393)."
           },
           {
             "name": "assignee",
@@ -8070,7 +8070,8 @@
             "type": "string"
           },
           "label": {
-            "type": "string"
+            "type": "string",
+            "description": "Unique in any case; not an id, a version or `none`."
           },
           "notes": {
             "type": "string"
@@ -8109,7 +8110,8 @@
             "type": "string"
           },
           "label": {
-            "type": "string"
+            "type": "string",
+            "description": "Unique in any case; not an id, a version or `none`."
           },
           "notes": {
             "type": "string"

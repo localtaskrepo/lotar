@@ -3,6 +3,7 @@
 use super::*;
 
 const RELEASE_REFERENCE: &str = "Release id (3), or '#3', a version ('0.15.0', 'v0.15.0') or a label.";
+const RELEASE_LABEL: &str = "A name no other release has, in any case; not an ID, a version or 'none'.";
 
 pub(super) fn make_release_list_tool() -> Value {
     json!({
@@ -33,7 +34,7 @@ pub(super) fn make_release_create_tool() -> Value {
             "type": "object",
             "properties": {
                 "version": {"type": "string", "description": "Version such as 0.15.0 or v0.15.0."},
-                "label": {"type": ["string", "null"]},
+                "label": {"type": ["string", "null"], "description": RELEASE_LABEL},
                 "notes": {"type": ["string", "null"]},
                 "planned_date": {"type": ["string", "null"], "description": "Planned release day, YYYY-MM-DD."},
                 "released_at": {"type": ["string", "null"], "description": "For a release already out: RFC 3339 or YYYY-MM-DD."}
@@ -53,7 +54,7 @@ pub(super) fn make_release_update_tool() -> Value {
             "properties": {
                 "release": {"type": ["string", "integer"], "description": RELEASE_REFERENCE},
                 "version": {"type": ["string", "null"]},
-                "label": {"type": ["string", "null"]},
+                "label": {"type": ["string", "null"], "description": RELEASE_LABEL},
                 "notes": {"type": ["string", "null"]},
                 "planned_date": {"type": ["string", "null"], "description": "YYYY-MM-DD; empty clears."},
                 "released_at": {"type": ["string", "null"], "description": "RFC 3339 or YYYY-MM-DD; empty marks it planned again."}

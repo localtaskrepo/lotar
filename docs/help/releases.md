@@ -31,6 +31,7 @@ history:
 ```
 
 - `version` is required and unique. It is stored without a leading `v`, so `v0.15.0` and `0.15.0` are the same release. It must be a version such as `1.4.2`, `0.13` or `1.0.0-rc.1`.
+- `label` is optional and names this release only: create and update refuse one that another release has (in any case), and one that reads as an ID (`3`, `#3`), a version (`1.0.0`, `v2`, `0.15.x`) or `none`. A release file that already has such a label still loads and its other fields can be changed.
 - `planned_date` is a day (`YYYY-MM-DD`). A release planned for a day before today that is not released is overdue.
 - `released_at` is set when the release goes out; while it is empty the release is planned.
 - Changes are recorded in `history`. Keys lotar does not know are kept.
@@ -46,7 +47,15 @@ A ticket can be in several releases: a fix can ship in 0.15.1 and in 0.16.0. Bec
 
 ## Naming a release
 
-Commands take a release by ID (`3` or `#3`), version (`0.15.0`, `v0.15.0`) or label (`Spring`, any case). A bare number is an ID; write a version with a dot (`2.0`).
+Commands, REST and MCP look a release up in this order, and the first that fits wins:
+
+1. ID: `3` or `#3`. A bare number is an ID; write a version with a dot (`2.0`).
+2. Exact version: `0.15.0` or `v0.15.0`.
+3. Label: `Spring`, in any case.
+
+The [`release:` search](#finding-tickets-by-release) uses the same order, then takes the value as a version range (`>=0.15 <0.16`). A partial version such as `0.15` finds every 0.15.x, also when a release has exactly the version `0.15`.
+
+When several release files share a label, naming it is an error that lists them by ID and version, and nothing is changed or deleted. Name one by its ID or version, and give it another label.
 
 ## Commands
 
