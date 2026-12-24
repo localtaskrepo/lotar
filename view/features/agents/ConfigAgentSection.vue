@@ -158,7 +158,7 @@
           label="When the task is done"
           v-model="worktreeCleanupOnDone"
           :is-global="isGlobal"
-          description="Remove the worktree after a successful job once its task is in a done state."
+          description="Remove the worktree once the task is in a done state, or once a merge job has landed its work."
           :options="toggleSelectOptions('agentWorktreeCleanupOnDone')"
           :source-label="provenanceLabel(sourceFor('agent_worktree_cleanup_on_done'))"
           :source-class="provenanceClass(sourceFor('agent_worktree_cleanup_on_done'))"

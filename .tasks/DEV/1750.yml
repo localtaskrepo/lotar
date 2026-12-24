@@ -1,16 +1,18 @@
 title: Help of lotar add and lotar comment is 20 KB each, so agents page through it before most tickets and comments
-status: Todo
+status: InProgress
 priority: Medium
 type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-24T17:11:45.332668+00:00
-modified: 2026-12-24T17:24:33.250808+00:00
+modified: 2026-12-24T17:54:44.564543+00:00
 effort: 3.81pt
 relationships:
   related:
   - DEV-1730
   - DEV-1637
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A447062d0fcb592d5e0943083a491a932e4db18263b36c595989ec02b740b2134
 description: |-
   Agents look up the options of `lotar add` and `lotar comment` before using them, in most repos and nearly every time through `head` or `grep`, because the help is too long to read. A short option list first would answer in one call. Found on 2026-12-24 in the friction pass DEV-1730.
 
@@ -63,3 +65,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-24T17:54:43.376226+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T17:54:44.564543+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A447062d0fcb592d5e0943083a491a932e4db18263b36c595989ec02b740b2134

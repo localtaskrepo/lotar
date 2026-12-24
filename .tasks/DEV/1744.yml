@@ -1,15 +1,19 @@
 title: 'Smoke ui.agent-jobs ''shows why work waits: a memory hold and provider holds'' failed once on CI, passed on rerun'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-24T16:48:57.934888+00:00
-modified: 2026-12-24T17:24:18.695798+00:00
+modified: 2026-12-24T17:58:10.050043+00:00
 effort: 2.29pt
 relationships:
+  blocks:
+  - DEV-1756
   related:
   - DEV-1713
+  - DEV-1756
+  - DEV-1729
 comments:
 - date: 2026-12-24T17:23:55.366162+00:00
   author: claude
@@ -54,6 +58,18 @@ comments:
   author: automation
   text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
   job: job-20261224T172406.027Z-284
+- date: 2026-12-24T17:57:55.456230+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Diagnosis holds:** the CI log of run `51625055593` attempt 1 fails at `ui.agent-jobs.smoke.spec.ts:753:54`, the check that every count fits at 390 px. The ticket's line 683 and its "Done when" (wait for the hold rows) came from a misread. Fixing the page instead of waiting longer is the right fix.
+    - **Test failed before the fix:** I built the web UI with the old `AgentQueueState.vue` in a scratch worktree and ran the new spec against it: it failed with the same `{ all: false, counts: false }` error, at line 762. With the fix it passed 3 times in a row (`npm run test:smoke:quick -- smoke/tests/ui.agent-jobs.smoke.spec.ts -t "shows why work waits"`).
+    - **Checks:** `npm run lint` passed. `npm run test:changed` passed: 9 files, 34 tests, `ui.agent-jobs` among them.
+    - **Scope:** commit `70b7c6ec1` only changes the phone CSS in `view/features/agents/AgentQueueState.vue` and the spec. No stray files. main's newer `301f09aa6` (DEV-1729) touches neither file.
+    - **Screenshots:** I read the fix agent's 12 screenshots and took my own of the seven-reason line, light and dark at 1920, 1440 and 390 px. At 390 px all seven counts show. At 1440 and 1920 nothing changed.
+    - **Minor, filed:** [DEV-1756](https://lotar.pyxzl.net/task/DEV-1756): eight or more reasons can still cut off a count on a phone, as the fix comment says. It depends on DEV-1744 and has no assignee.
+  job: job-20261224T172418.911Z-285
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af9ba61c57983b7747e395e3afbc7438915059304a200694c361e0553ad88d18b
 - attachment: agents-after-dark-1440.cc2949a898ab423100af7778816aac65.png
@@ -68,6 +84,7 @@ references:
 - attachment: agents-before-light-1440.13105badaa099a40a53c1f50b3ff8d99.png
 - attachment: agents-before-light-1920.60a33e110e0f1a478addb21c476a2961.png
 - attachment: agents-before-light-390.8e20840e362afc85619b185d7dfbe080.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abef386dc51dd41a2b462620334a06edaa6df5a1a3b5714c3ba41f1147084e126
 description: 'Found: CI run https://github.com/localtaskrepo/lotar/actions/runs/51625055593 attempt 1 on 7dae153ae (DEV-1713 merge, a tag change that doesn''t touch the Agents page) failed: AssertionError expected { all: false, counts: false, … } to match object { head: true, counts: true } at smoke/tests/ui.agent-jobs.smoke.spec.ts:683. Attempt 2, the same commit, passed. main 00480e6ac passed. The spec is already in the wall-clock group. Check: npm run smoke repeated on CI. Done: the test waits for the hold rows instead of reading them once.'
 tags:
 - health
@@ -189,4 +206,42 @@ history:
   - field: assignee
     old: '@review-shots'
     new: '@review'
+- at: 2026-12-24T17:53:33.551453+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abef386dc51dd41a2b462620334a06edaa6df5a1a3b5714c3ba41f1147084e126
+- at: 2026-12-24T17:57:42.042258+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1756"]}'
+- at: 2026-12-24T17:57:46.497119+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1756"]}'
+- at: 2026-12-24T17:57:55.671932+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1729"]}'
+- at: 2026-12-24T17:58:09.858727+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare, ui
+    new: health, spare, ui, review-passed
+- at: 2026-12-24T17:58:10.050043+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, ui, review-passed
+    new: health, spare, ui
 fix_provider: claude

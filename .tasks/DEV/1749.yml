@@ -1,17 +1,19 @@
 title: 'A branch made before main''s tip was amended counts as unlanded work: finished tickets stay InProgress and rebases conflict in .tasks'
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-24T17:11:43.599779+00:00
-modified: 2026-12-24T17:24:30.847734+00:00
+modified: 2026-12-24T17:54:24.019998+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-1730
   - DEV-1712
   - DEV-1735
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adf28393e701c65a0e3132a3648a8d535b3485e1ec5f655cd1bcac693ee5823bd
 description: |-
   When `main`'s newest commit is amended with ticket files after a job's worktree was made from it, the job's branch keeps the old copy of that commit. lotar then counts another ticket's commit as this ticket's unlanded work. Finished tickets stay InProgress, and merges conflict in ticket files. Found on 2026-12-24 in the friction pass DEV-1730.
 
@@ -67,3 +69,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-24T17:54:22.688080+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T17:54:24.019998+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adf28393e701c65a0e3132a3648a8d535b3485e1ec5f655cd1bcac693ee5823bd

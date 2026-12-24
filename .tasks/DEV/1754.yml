@@ -1,0 +1,99 @@
+title: lotar's merge starts the merge agent when another git process holds index.lock for a moment
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-24T17:52:55.392668+00:00
+modified: 2026-12-24T17:57:37.065390+00:00
+effort: 2.30pt
+relationships:
+  related:
+  - DEV-1200
+  - DEV-1722
+  - DEV-1732
+  - DEV-1751
+references:
+- code: crates/lotar-agent/src/services/agent_job_service/merge.rs#465-485
+- code: crates/lotar-agent/src/services/agent_job_service/merge.rs#555-570
+- code: crates/lotar-agent/src/services/agent_job_service/finalize.rs#254
+- file: docs/help/agent.md
+description: |-
+  When another git process holds `.git/index.lock` in the main checkout at the moment lotar's merge fast-forwards, the merge stops and starts a merge agent. The checks had passed, and the lock is normally gone within seconds. The agent costs a session, and once it also cost a second CI run. Found in the friction pass DEV-1751.
+
+  ## Evidence
+
+  Both on 2026-12-24 in lotar's own main checkout, after CI had passed. The hand-off reads: `git merge --ff-only <branch>` in the main checkout refused, `Unable to create '.../.git/index.lock': File exists`.
+
+  - DEV-1722, 13:26 UTC: the lock was another job's `.tasks` amend. `main` had moved, so the agent rebased and ran all checks on CI again.
+  - DEV-1732, 17:44 UTC.
+
+  STAF-125 and FND-120 stopped on an `index.lock` on 2026-12-11 too; their cause wasn't checked. DEV-1200 fixed another case: a lock left by lotar's own git step that timed out.
+
+  ## Cause
+
+  `merge.rs` runs `git merge --ff-only` in two places, and both hand off on any error unless `main` moved. `finalize.rs` runs it once more after an agent's merge and fails the job. The shared `git` helper there repeats a step that timed out, not one that a lock refused.
+
+  ## Fix (proposal)
+
+  - When git refuses because `index.lock` exists, wait and try again for a limited time, about a minute.
+  - After the wait, `main` may have moved: go through the existing "moved on, rebasing again" path, which lands without a new CI run when the rebase is clean.
+  - Use the same wait for the amend of the pending ticket files.
+  - Never delete a lock lotar didn't create.
+  - Lock still there after the limit: hand off as today, and say how old the lock file is.
+
+  ## Done when
+
+  - [ ] A fast-forward refused by an `index.lock` that goes away within the limit lands without a merge agent
+  - [ ] It also lands when `main` moved while the lock was held, without a new CI run if the rebase is clean
+  - [ ] The amend and the fast-forward in `finalize.rs` wait the same way
+  - [ ] A lock that stays leads to the hand-off, with the lock's age; lotar leaves the file alone
+  - [ ] Any other refusal hands off at once, as today
+  - [ ] Cancelling the job ends the wait
+  - [ ] A test with a held `index.lock` fails before the fix and passes after it
+  - [ ] `docs/help/agent.md` ("lotar's own merge") describes the wait
+tags:
+- agent
+- spare
+history:
+- at: 2026-12-24T17:52:56.011562+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1200","DEV-1722","DEV-1732","DEV-1751"]}'
+- at: 2026-12-24T17:52:56.770107+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.30pt
+- at: 2026-12-24T17:52:58.886770+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: code:crates/lotar-agent/src/services/agent_job_service/merge.rs#465-485
+- at: 2026-12-24T17:52:58.987412+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: code:crates/lotar-agent/src/services/agent_job_service/merge.rs#555-570
+- at: 2026-12-24T17:52:59.086124+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: code:crates/lotar-agent/src/services/agent_job_service/finalize.rs#254
+- at: 2026-12-24T17:52:59.183011+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: file:docs/help/agent.md
+- at: 2026-12-24T17:57:36.922476+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent
+    new: agent, spare
+- at: 2026-12-24T17:57:37.065390+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

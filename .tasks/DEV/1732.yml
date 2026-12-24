@@ -5,13 +5,14 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-24T14:21:24.053082+00:00
-modified: 2026-12-24T17:06:57.611250+00:00
+modified: 2026-12-24T17:52:56.011100+00:00
 effort: 1.69pt
 relationships:
   depends_on:
   - DEV-1712
   related:
   - DEV-1712
+  - DEV-1754
 comments:
 - date: 2026-12-24T16:03:29.597244+00:00
   author: claude
@@ -70,6 +71,29 @@ comments:
     - `node ~/Development/standards/scripts/worktree.ts create` ran fine.
     - Findings: none. No follow-up tickets filed.
   job: job-20261224T162746.928Z-220
+- date: 2026-12-24T17:44:03.643194+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: `git merge --ff-only agent/DEV-1732` in the main checkout refused: error: Unable to create '/Users/mallox/Development/@localtaskrepo/lotar/.git/index.lock': File exists.
+
+    Another git process seems to be running in this repository, or the lock file may be stale.
+
+    - Rebased `agent/DEV-1732` onto `main` (`50f824e0bb32`): `1ea528c07ba6`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `1ea528c07ba6`: https://github.com/localtaskrepo/lotar/actions/runs/51634962727
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1732` onto `main` (`7267ef658526`): `49a024cfcc6e`
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51634962727'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51634962727'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51634962727'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af0188a85b5a2a53bf430e18a8abf13efe97a29f1cc726e309832badce6bc21e7
 - attachment: agent-cleanup-after-dark-1440.c4928d92349c864dd9f6b7330667b770.webp
@@ -85,6 +109,7 @@ references:
 - attachment: agent-cleanup-before-light-1920.35bcca21c045dd02794a5641e362d446.webp
 - attachment: agent-cleanup-before-light-390.45cefbb2bf6fd83877bbc1904a105924.webp
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1859513cb852fefab4278ea84b8310d4497a95450c5ac7539234bb3df4c3c3f2
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0deeac950f2eb104274c7bc16e2e3116a7f324e2e00aea7e16862e63b8c666c3
 description: |-
   Found in the DEV-1712 review: since DEV-1712, `cleanup_on_done` also removes the worktree of an open ticket once a merge job recorded its commit as landed. `view/features/agents/ConfigAgentSection.vue:161` still reads "Remove the worktree after a successful job once its task is in a done state." `docs/help/agent.md` and `config-reference.md` already describe the new behaviour.
 
@@ -186,4 +211,14 @@ history:
   - field: tags
     old: docs, ui, spare, review-passed
     new: docs, ui, spare
+- at: 2026-12-24T17:44:04.669982+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0deeac950f2eb104274c7bc16e2e3116a7f324e2e00aea7e16862e63b8c666c3
+- at: 2026-12-24T17:52:56.011100+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1754"]}'
 fix_provider: claude

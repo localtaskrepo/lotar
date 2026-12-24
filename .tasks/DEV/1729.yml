@@ -1,16 +1,17 @@
 title: lotar agent list-jobs --ticket says no job logs for a ticket of another repo that has jobs
-status: Merging
+status: Done
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-24T12:40:20.604683+00:00
-modified: 2026-12-24T17:30:12.255805+00:00
+modified: 2026-12-24T17:57:55.671615+00:00
 effort: 3.88pt
 relationships:
   related:
   - DEV-1724
   - DEV-1542
+  - DEV-1523
+  - DEV-1744
 comments:
 - date: 2026-12-24T17:23:48.718060+00:00
   author: claude
@@ -64,9 +65,49 @@ comments:
     - **Docs:** `agent.md`, `task.md` and the skill line match the behaviour.
     - No findings, no tickets filed.
   job: job-20261224T172609.960Z-179
+- date: 2026-12-24T17:44:47.521667+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1729` is in `main`.
+
+    - Rebase onto `main` changed nothing (`7267ef658526`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `7267ef658526`: https://github.com/localtaskrepo/lotar/actions/runs/51635117921
+    - Fast-forwarded `main` to `7267ef658526`
+    - Amended the pending `.tasks` changes into the merged commit: `301f09aa6a80`
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/1732.yml
+    ```
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 301f09aa6
+      what: DEV-1729 lotar agent list-jobs --ticket says no job logs for a ticket of another repo that has jobs
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51635117921'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51635117921'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51635117921'
+- date: 2026-12-24T17:46:34.233934+00:00
+  author: automation
+  text: DEV-1729 is on main (`@localtaskrepo/lotar` at `301f09aa6`, `step lotar` at `301f09aa6`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 301f09aa6a80ea2556e878e766ea8a0e1b5ab1ca
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1dfeebed841a53ff55213b9c026f4cc3c3f066b22fda36950f33f3b5d08e7691
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5b8e54b9d434fa47222974c28001625a5757b26bbd1931004cdee99a45c5a8c7
+releases:
+- 34
 description: "`lotar agent list-jobs --ticket DEV-1719` run in another repo answers `No job logs found for DEV-1719.`, although that ticket has a job in its own repo. An agent that checks why a ticket stalled can take that for \"no job ever ran\".\n\n**Seen** (0.18.0-next.10, 2026-12-24):\n\n```text\n$ cd ~/Development/local && lotar agent list-jobs --ticket DEV-1719\nℹ️  No job logs found for DEV-1719.\n$ cd ~/Development/@localtaskrepo/lotar && lotar agent list-jobs --ticket DEV-1719\njob-20261224T115223.270Z-300\tDEV-1719\tcompleted\tt3\n```\n\n**How often:** about 19 Claude sessions of the `local` repo from 2026-12-22 to 12-24 looked for the jobs of another repo's ticket this way, mostly while checking a stalled ticket. Nearly all used `list-jobs | grep <ID>`, which can't give a hint, so this helps only those that use `--ticket` (spare pass DEV-1724). `lotar show <ID>` already reads such a ticket (DEV-1542).\n\nWhere: `crates/lotar-lib/src/cli/handlers/agent/run.rs` (`list-jobs`). The lookup exists: `external_tasks::candidates` and `tasks_dir` in `crates/lotar-tasks/src/services/external_tasks.rs`.\n\n## Done when\n\n- [ ] A failing test comes first.\n- [ ] `lotar agent list-jobs --ticket <ID>` lists the jobs of a ticket whose project is in no tasks folder here and in exactly one registered repo. Text output starts with the `From repo <name>: <tasks folder>` line that `lotar show` prints; JSON on stdout stays valid and keeps its fields.\n- [ ] `--ticket <repo>:<ID>` works too.\n- [ ] The queue notices (pauses, memory and disk hold) and `running` or `unknown` are those of the repo the jobs come from.\n- [ ] A project in this tasks folder always wins: a local ticket without jobs says `No job logs found` as today, without a look elsewhere.\n- [ ] The project is in several registered repos: an error names them and suggests `<repo>:<ID>`. In none: as today. A registered folder that is missing or unreadable doesn't break the command.\n- [ ] Without `--ticket`, `list-jobs` lists only this repo's jobs, as today.\n- [ ] `docs/help/agent.md` (`list-jobs`) and `docs/help/task.md` (Tasks in another repo) say so.\n- [ ] The job prompt or skill `lotar-workflow` (`docs/help/skills/lotar-workflow`) names `lotar agent list-jobs --ticket <ID>` for a ticket's jobs, also in another repo, if it doesn't yet.\n\nNot part of this: `agent logs`, `agent status`, `agent queue`, cancelling jobs in another repo, the REST API and MCP."
 tags:
 - spare
@@ -130,4 +171,48 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-24T17:44:52.310230+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2026-12-24T17:46:33.982252+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-24T17:46:34.449963+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-24T17:46:34.820173+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-24T17:46:36.036577+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-24T17:46:46.426002+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-24T17:46:46.644207+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
+- at: 2026-12-24T17:57:55.671615+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1744"]}'
 fix_provider: claude

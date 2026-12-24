@@ -1,12 +1,38 @@
 title: 'Spare pass (2026-12-22, round 16): lotar improvements from agent friction'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-24T17:19:24.118473+00:00
-modified: 2026-12-24T17:19:26.434119+00:00
+modified: 2026-12-24T17:53:20.484848+00:00
 effort: 1.71pt
+relationships:
+  related:
+  - DEV-1753
+  - DEV-1754
+comments:
+- date: 2026-12-24T17:53:10.406993+00:00
+  author: claude
+  text: |-
+    Two tickets filed, nothing to commit: this pass changes no code.
+
+    - **DEV-1753 (High):** lotar's queue worker runs in macOS's slow background class and passed that on to its successor at today's upgrade. It is the likely main cause of 40 gairola merges that went to a merge agent since 22 December, and of 3 pushes that timed out twice today.
+    - **DEV-1754 (Medium):** a merge whose checks passed starts a merge agent when another git process holds `index.lock` for a moment. It happened twice today; once all checks ran again on CI.
+    - **For you:** the open question on [STD-1313](https://standards.pyxzl.net/task/STD-1313) (stop the slow worker?) still matters. I added there that it now means pid `42272`.
+    - **Read:** both evidence docs, the scorecard, 1,528 Claude transcripts changed in the 30 hours before the pass, and lotar's merge comments in all repos. Not read: Codex and Antigravity sessions, outside sources.
+    - **No third ticket:** the other frequent problems already have tickets, or came up in only one or two sessions.
+
+    Filed: DEV-1753, DEV-1754
+  report:
+    checks:
+    - command: scorecard.ts
+      result: passed
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+  job: job-20261224T171926.761Z-278
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A25e901ff65fc179c7828af91770f1b821827316a8040eec1d7213851c34c17a4
 description: |-
   Spare-work pass (lotar-friction) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -37,3 +63,33 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-24T17:49:30.409173+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T17:49:31.580266+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A25e901ff65fc179c7828af91770f1b821827316a8040eec1d7213851c34c17a4
+- at: 2026-12-24T17:52:54.956805+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1753"]}'
+- at: 2026-12-24T17:52:56.011444+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1754"]}'
+- at: 2026-12-24T17:53:20.484848+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

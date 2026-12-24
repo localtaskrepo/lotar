@@ -1,0 +1,35 @@
+title: Agents page Waits line on a phone cuts off counts with eight or more reasons
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-24T17:57:41.469563+00:00
+modified: 2026-12-24T17:57:46.497457+00:00
+effort: 2.30pt
+relationships:
+  depends_on:
+  - DEV-1744
+  related:
+  - DEV-1744
+description: 'Found: reviewing DEV-1744. Its phone CSS in view/features/agents/AgentQueueState.vue (narrower gap, label min-width 1em) fits seven reasons at 390 px; the fix comment says eight or more can still cut off the last count, against the line''s rule that counts never shorten. Eight is reachable: each distinct waits_for text is its own reason next to the memory, disk, load, provider, pause, load-paused and check-lock holds. Check: smoke/tests/ui.agent-jobs.smoke.spec.ts ''shows why work waits'' with eight reasons at 390 px, queueLineFit counts true. Done when: every count shows at 390 px whatever the number of reasons (for example by folding the rest into a +N count), with a smoke assertion.'
+tags:
+- ui
+- health
+custom_fields:
+  finding: review:agents-waits-line-eight-reasons
+history:
+- at: 2026-12-24T17:57:42.042558+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1744"]}'
+- at: 2026-12-24T17:57:44.598434+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.30pt
+- at: 2026-12-24T17:57:46.497457+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1744"]}'

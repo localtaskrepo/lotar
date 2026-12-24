@@ -1,0 +1,117 @@
+title: The queue worker inherits macOS background priority, also across upgrades, so merge checks and pushes time out
+status: InProgress
+priority: High
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-24T17:52:54.286902+00:00
+modified: 2026-12-24T17:57:50.484440+00:00
+effort: 2.30pt
+relationships:
+  related:
+  - DEV-1673
+  - DEV-1714
+  - DEV-1751
+  - standards:STD-1313
+references:
+- code: crates/lotar-agent/src/services/agent_queue_service.rs#3764-3807
+- code: crates/lotar-agent/src/services/agent_queue_service.rs#2095-2108
+- file: docs/help/agent.md
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0e5812b2c157acf1fbad4841fbcd28b442c9006c4bfe996d72f6ba812a269ba4
+description: |-
+  The queue worker (`lotar agent worker`) keeps the priority of the process that started it, and an upgrade passes it on. On the owner's Mac a worker started in macOS's background class on 2026-12-22 has handed that class to its successor. Merge checks and pushes run several times slower there and hit their time limits, and a merge agent then reruns them and they pass. Found in the friction pass DEV-1751.
+
+  ## Evidence
+
+  - The first worker (pid 79126, started 2026-12-22T17:48Z) ran at priority 4 (`ps -o pri`; an agent's shell has 31). STD-1313 traced it to a scheduled job that was a launchd `Background` job then.
+  - That schedule has run at priority 20 since 2026-12-22T23:48Z. lotar was upgraded on 2026-12-24 and a new worker started at 04:55 PST (pid 42272). It also runs at priority 4, and its environment still has `XPC_SERVICE_NAME=net.pyxzl.schedule.live-checks`. `lotar serve`, restarted by the same upgrade, runs at priority 20.
+  - Measured slowdown: 48 s instead of 6.2 s for the same CPU work (DEV-1673), 61 s instead of 4.2 s for gairola's unit tests (STD-1313).
+  - gairola's merges: `check:agent` failed twice in lotar and went to a merge agent 40 times from 2026-12-22T23:48Z to 2026-12-24T17:22Z. Its tickets show 5 such hand-offs in all the time before. The merge agents' comments mostly name browser tests that hit 5 or 10 s timeouts, and say the check passed on their own run.
+  - Three pushes timed out twice on 2026-12-24, after DEV-1673 shipped its retry: STD-1369, DEV-1714, STD-1371. The merge agents' pushes passed; two of them name the time, 155 s and 81 s.
+
+  The link between the slow worker and gairola's failures is inferred from the dates and the measured slowdown. High machine load (25 to 60 on 14 cores) adds to it.
+
+  ## Cause
+
+  - `spawn_worker` (`agent_queue_service.rs`) starts the worker as a child of whichever process calls it: any `lotar` command that queues a job, or the old worker in `hand_off_queue`. It cleans the session variables and the PATH, but not the priority.
+  - A process can't leave the background class itself: `setpriority` and `taskpolicy -B` were tried (DEV-1673, STD-1313).
+  - `docs/help/agent.md` doesn't mention priority, and `lotar agent queue` doesn't show it.
+
+  ## Fix (proposal)
+
+  - A process in the background class doesn't start the worker itself when a `lotar serve` at normal priority serves the folder: that server starts it. It already looks for a missing worker every 30 seconds.
+  - This covers the hand-off after an upgrade, so one upgrade ends the slow state.
+  - Without such a server the worker starts as today, so no queue stands still.
+  - `lotar agent queue` (text and JSON) says when the worker runs in the background class, and what to do about it.
+  - Check first how to read the class on macOS. On other systems nothing changes.
+
+  ## Done when
+
+  - [ ] A worker in the background class that hands its queue on after an upgrade ends up with a successor at the server's priority, when a server runs
+  - [ ] The same holds for a `lotar` command run in the background class that queues a job
+  - [ ] Without a server the queue still runs
+  - [ ] The queued tickets start once, and none is lost while the server takes over the start
+  - [ ] `lotar agent queue` shows a worker in the background class, in text and in JSON
+  - [ ] A test covers the choice of who starts the worker; it fails before the fix
+  - [ ] Run for real on macOS with `taskpolicy -b` in a scratch workspace, with the priorities from `ps -o pri` in the outcome comment
+  - [ ] `docs/help/agent.md` says which priority the worker gets
+
+  ## Not part of this
+
+  Replacing the worker that runs now: STD-1313 asks the owner about it.
+tags:
+- agent
+- spare
+history:
+- at: 2026-12-24T17:52:54.956892+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1673","DEV-1714","DEV-1751"]}'
+- at: 2026-12-24T17:52:55.635106+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.30pt
+- at: 2026-12-24T17:52:57.218651+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["standards:STD-1313"]}'
+- at: 2026-12-24T17:52:58.588789+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: code:crates/lotar-agent/src/services/agent_queue_service.rs#3764-3807
+- at: 2026-12-24T17:52:58.689273+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: code:crates/lotar-agent/src/services/agent_queue_service.rs#2095-2108
+- at: 2026-12-24T17:52:58.786652+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: file:docs/help/agent.md
+- at: 2026-12-24T17:57:33.797752+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent
+    new: agent, spare
+- at: 2026-12-24T17:57:33.947578+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-24T17:57:49.115491+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T17:57:50.484440+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0e5812b2c157acf1fbad4841fbcd28b442c9006c4bfe996d72f6ba812a269ba4
