@@ -1,11 +1,10 @@
 title: lotar add and lotar comment refuse or misread text that starts with a dash
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-23T19:25:53.997576+00:00
-modified: 2026-12-24T10:04:44.718838+00:00
+modified: 2026-12-24T10:26:19.632024+00:00
 effort: 2.30pt
 relationships:
   related:
@@ -14,6 +13,8 @@ relationships:
   - DEV-1679
   - DEV-1694
   - DEV-1676
+  - DEV-1691
+  - DEV-1523
 comments:
 - date: 2026-12-23T22:24:09.185849+00:00
   author: claude
@@ -62,9 +63,54 @@ comments:
     - **Not run:** the full suites (the merge runs them). I did not run the new tests against main, so their failing first rests on the fix agent's word and on the ticket's reproduction.
     - No stray files, no minor findings, no tickets filed.
   job: job-20261224T095128.825Z-111
+- date: 2026-12-24T10:22:15.566106+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1677` is in `main`.
+
+    - Rebased `agent/DEV-1677` onto `main` (`c446e443c249`): `3766f26b43a4`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `3766f26b43a4`: https://github.com/localtaskrepo/lotar/actions/runs/51562035471
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1677` onto `main` (`a94d86ce6710`): `898588794de7`
+    - The CI run passed on `3766f26b43a4`, and the rebase onto `main` was clean: `898588794de7` landed without a new run
+    - Fast-forwarded `main` to `898588794de7`
+    - Amended the pending `.tasks` changes into the merged commit: `2f9d3d2833e8`
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/1691.yml
+    ```
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: a94d86ce6
+      what: DEV-1703 One sprints key from --config or the environment resets the other sprint settings
+    - hash: 2f9d3d283
+      what: DEV-1677 lotar add and lotar comment refuse or misread text that starts with a dash
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51562035471, on `3766f26b43a4` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51562035471, on `3766f26b43a4` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51562035471, on `3766f26b43a4` before a clean rebase'
+- date: 2026-12-24T10:26:05.063210+00:00
+  author: automation
+  text: DEV-1677 is on main (`@localtaskrepo/lotar` at `2f9d3d283`, `step lotar` at `2f9d3d283`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 2f9d3d2833e879a6e78d6ebe46295879b530679b
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acbf5bb1a5c7b07974eb149e88a8a9c344d0fdc0ccb00599bdb1cf2bfc32cabba
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae35fa3b5529d54d483307973b4cfabc22780c2ef5c74e8f44d3307c7072d890f
+releases:
+- 34
 description: |-
   A title or comment that starts with a dash is read as an option. Titles that begin with an option name and comments that begin with a list item are ordinary text, and the errors don't say how to pass them.
 
@@ -225,5 +271,49 @@ history:
     new: '@merge'
   - field: tags
     old: spare, review-passed
+    new: spare
+- at: 2026-12-24T10:22:19.425406+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2026-12-24T10:23:04.960845+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1691"]}'
+- at: 2026-12-24T10:26:04.776680+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-24T10:26:05.502013+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-24T10:26:05.877369+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-24T10:26:06.673577+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-24T10:26:19.382798+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-24T10:26:19.632024+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
     new: spare
 fix_provider: claude

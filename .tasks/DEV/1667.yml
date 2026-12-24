@@ -4,10 +4,13 @@ priority: Medium
 type: Chore
 reporter: claude
 created: 2026-12-23T18:46:04.246764+00:00
+modified: 2026-12-24T10:23:04.959825+00:00
 due_date: 2026-12-30
 relationships:
   depends_on:
   - DEV-1661
+  related:
+  - DEV-1691
 description: |-
   DEV-1661 generates the module lists of the Rust integration tests (`crates/lotar-test-modules`). Before it, 16 of 33 merge hand-offs for a rebase conflict in four days named `crates/lotar-lib/tests/integration.rs`.
 
@@ -16,3 +19,9 @@ description: |-
   - [ ] A test file added since then ran in CI without a `mod` line, and its formatting was checked by `npm run lint:fmt`
 tags:
 - waits
+history:
+- at: 2026-12-24T10:23:04.959825+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1691"]}'

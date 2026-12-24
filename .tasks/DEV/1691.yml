@@ -1,12 +1,55 @@
 title: 'Spare pass (2026-12-22, round 11): lotar improvements from agent friction'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-23T22:00:31.785333+00:00
-modified: 2026-12-23T23:03:34.663709+00:00
+modified: 2026-12-24T10:23:50.116133+00:00
 effort: 1.61pt
+relationships:
+  related:
+  - DEV-1708
+  - DEV-1709
+  - DEV-1554
+  - DEV-1659
+  - DEV-1660
+  - DEV-1661
+  - DEV-1667
+  - DEV-1672
+  - DEV-1673
+  - DEV-1677
+comments:
+- date: 2026-12-24T10:23:04.594165+00:00
+  author: claude
+  text: |-
+    Two lotar tickets filed from this round; no code changed.
+
+    - **DEV-1708:** agents ask `lotar show` for the short view plus the newest comments, or the newest comments of several tickets. Both are refused: 12 sessions on 2026-12-24 within 6.5 hours. It changes a choice made in DEV-1554.
+    - **DEV-1709:** one refused `git push` starts the merge agent. 8 times since 2026-12-17; in the 7 with a written result, pushing again worked without a code change. It changes a choice made in DEV-1673.
+    - **Also filed in quarter-inch-studio:** its gate cuts off the end of a failed check, where the failing test is named (4 refused pushes on 2026-12-24).
+
+    **Already fixed or ticketed, so not filed**
+    - Text starting with a dash in `lotar add`: DEV-1677, merging
+    - Merges stopped by pending ticket files, a failed amend, a slow push or a missing CI runner: DEV-1659, DEV-1660, DEV-1673, DEV-1672
+    - Conflicts in `tests/integration.rs`: DEV-1661, with the follow-up check DEV-1667
+
+    **Left alone:** 25 merge conflicts in harnessmux's `CHANGELOG.md` since 2026-12-22. That is how that repo keeps its changelog, not lotar.
+
+    **Looked at:** the two evidence docs, the scorecard, about 2,700 Claude and Codex transcripts and the automation comments of all repos. Not looked at: Antigravity sessions and outside sources.
+
+    Filed: DEV-1708, DEV-1709
+  report:
+    checks:
+    - command: npm run lint
+      result: not_run
+      reason: no code changed
+    - command: npm test and smoke
+      result: not_run
+      reason: no code changed
+    next: Pick up DEV-1708 and DEV-1709
+  job: job-20261224T101745.020Z-126
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A42bb48825f7baa1b28aa3d100c5c221efb89eb0408f604635466492c1bd035f5
 description: |-
   Spare-work pass (lotar-friction) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -49,3 +92,38 @@ history:
   - field: tags
     old: spare-pass
     new: spare-pass, spare
+- at: 2026-12-24T10:18:46.563576+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T10:19:04.084788+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A42bb48825f7baa1b28aa3d100c5c221efb89eb0408f604635466492c1bd035f5
+- at: 2026-12-24T10:22:44.706566+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1708"]}'
+- at: 2026-12-24T10:22:45.740806+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1709"]}'
+- at: 2026-12-24T10:23:04.961155+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1554","DEV-1659","DEV-1660","DEV-1661","DEV-1667","DEV-1672","DEV-1673","DEV-1677"]}'
+- at: 2026-12-24T10:23:50.116133+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

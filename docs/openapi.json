@@ -3087,6 +3087,7 @@
             "name": "project",
             "in": "query",
             "required": false,
+            "description": "Prefix or full name of a project; the global rules when omitted",
             "schema": {
               "type": "string"
             }
@@ -3112,6 +3113,7 @@
     "/api/automation/set": {
       "post": {
         "summary": "Set automation rules",
+        "description": "Writes to the project's automation file, or to the global one without a project. A project that doesn't exist is refused with 400 and nothing is created.",
         "requestBody": {
           "required": true,
           "content": {
@@ -10802,7 +10804,8 @@
             "type": "string"
           },
           "project": {
-            "type": ["string", "null"]
+            "type": ["string", "null"],
+            "description": "Prefix or full name of an existing project; the global rules when omitted"
           }
         },
         "required": [

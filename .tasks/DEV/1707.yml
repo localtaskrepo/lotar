@@ -1,17 +1,19 @@
 title: stats and changelog take default.project from the file before LOTAR_PROJECT, so they cover another project than lotar add
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-24T08:56:54.717489+00:00
-modified: 2026-12-24T09:39:30.623460+00:00
+modified: 2026-12-24T10:30:01.544775+00:00
 effort: 2.36pt
 relationships:
   depends_on:
   - DEV-1682
   related:
   - DEV-1682
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A56b4daf829ae15308957bdab2c195a5102a61d363f9982e8e379b580e13e5b82
 description: |-
   Found reviewing DEV-1682.
 
@@ -62,3 +64,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-24T10:29:57.987454+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T10:30:01.544775+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A56b4daf829ae15308957bdab2c195a5102a61d363f9982e8e379b580e13e5b82

@@ -98,6 +98,44 @@ fn prefix_and_full_name_change_the_existing_project() {
     }
 }
 
+/// Saving automation rules writes through the same check (DEV-1700); without
+/// a project it saves the global rules.
+#[test]
+fn automation_rules_are_saved_only_for_an_existing_project() {
+    let tmp = workspace();
+    let _env = EnvVarGuard::set("LOTAR_TASKS_DIR", tmp.path().to_str().unwrap());
+    let yaml = "automation:\n  rules: []\n";
+    let before = entries(tmp.path());
+    let error = post("/api/automation/set", json!({"project": "GHOST", "yaml": yaml})).unwrap_err();
+    assert!(error.contains("Project 'GHOST' not found"), "{error}");
+    assert_eq!(entries(tmp.path()), before);
+
+    post("/api/automation/set", json!({"project": "FRONTEND", "yaml": yaml})).unwrap();
+    assert!(tmp.path().join("FRON/automation.yml").exists());
+    assert_eq!(entries(tmp.path()), before);
+    // Reading by the full name finds the rules just saved.
+    let mut api = ApiServer::new();
+    lotar::routes::initialize(&mut api);
+    let response = api.handle_request(&HttpRequest {
+        method: "GET".into(),
+        path: "/api/automation/show".into(),
+        query: HashMap::from([("project".to_string(), "FRONTEND".to_string())]),
+        headers: HashMap::new(),
+        body: Vec::new(),
+    });
+    let shown: Value = serde_json::from_slice(&response.body).unwrap();
+    assert_eq!(shown["data"]["scope_exists"], true, "{shown}");
+
+    // A blank project means none, not the default project.
+    fs::write(tmp.path().join("config.yml"), "default:\n  project: AUTH\n").unwrap();
+    for body in [json!({"yaml": yaml}), json!({"project": " ", "yaml": yaml})] {
+        post("/api/automation/set", body).unwrap();
+        assert!(tmp.path().join("automation.yml").exists());
+        assert!(!tmp.path().join("AUTH/automation.yml").exists());
+        fs::remove_file(tmp.path().join("automation.yml")).unwrap();
+    }
+}
+
 /// Adding an agent profile writes through the same check.
 #[test]
 fn an_agent_profile_for_an_unknown_project_is_refused() {

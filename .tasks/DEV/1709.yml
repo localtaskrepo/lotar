@@ -1,0 +1,71 @@
+title: lotar's merge starts the merge agent when git push is refused once, though the same push passes on a second try
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-24T10:22:45.431499+00:00
+modified: 2026-12-24T10:30:02.195357+00:00
+effort: 2.36pt
+relationships:
+  related:
+  - DEV-1673
+  - DEV-1660
+  - DEV-1659
+  - DEV-1691
+  - DEV-1429
+description: |-
+  When the pre-push hook or the connection fails once, lotar hands landed work to the merge agent, which mostly just pushes again. From 2026-12-17 to 2026-12-24 a refused push started the merge agent 8 times. In the 7 cases where the agent wrote down what it did, its push passed without a code change.
+
+  ## Evidence
+
+  - A flaky test in the pre-push hook: STD-939, QIS-485, QIS-548, QIS-560; QIS-545 too, where the failing test wasn't shown
+  - The ssh connection to GitHub: DEV-1429, GLIT-228
+  - GLIT-181 (`Could not read from remote repository`) has no later comment from an agent
+
+  The agents only amended pending ticket files before pushing again.
+
+  ## Cause
+
+  `push_head` in `crates/lotar-agent/src/services/agent_job_service/merge.rs` tries again after a timeout, but hands off at once on `PushTry::Refused`. DEV-1673 chose that. The merge's own checks already get one rerun, because most of their failures were tests that pass alone (DEV-783).
+
+  ## Fix
+
+  Proposal: a refused push gets one more try, like a check. The exception is a remote branch with commits that the local one lacks: a second try can't help there. Two tries in all, whatever ended the first one. Never `--no-verify`.
+
+  ## Done when
+
+  - [ ] A push refused by the hook or by a failed connection is tried once more; when that passes, no merge agent starts
+  - [ ] The merge comment then says that the push passed on the second try, and quotes the end of the first try's output, so a flaky test stays visible
+  - [ ] Refused twice: hands off as today, with the second try's output
+  - [ ] When the remote branch has commits the local one lacks, lotar hands off after the first refusal and the message says so; when the remote can't be asked, it tries once more
+  - [ ] A timeout and a refusal together also make two tries in all; the hand-off says how each ended
+  - [ ] A cancelled job stops before the second try
+  - [ ] The second try has the same time limit as the first, and waiting for the check lock doesn't count (DEV-1673)
+  - [ ] A test with a hook that fails once fails before the fix and passes after it; others cover the hook that always fails and the remote that is ahead
+  - [ ] `docs/help/agent.md` ("lotar's own merge") says when the push is tried again
+tags:
+- agent
+- spare
+history:
+- at: 2026-12-24T10:22:46.537106+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1429"]}'
+- at: 2026-12-24T10:22:47.256147+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.36pt
+- at: 2026-12-24T10:30:02.057370+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent
+    new: agent, spare
+- at: 2026-12-24T10:30:02.195357+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

@@ -4,10 +4,11 @@ priority: Medium
 type: Chore
 reporter: codex
 created: 2026-12-17T15:13:45.548327+00:00
-modified: 2026-12-21T08:04:38.841559+00:00
+modified: 2026-12-24T10:22:46.536836+00:00
 relationships:
   related:
   - DEV-1427
+  - DEV-1709
 comments:
 - date: 2026-12-17T15:14:11.862035+00:00
   author: claude
@@ -197,4 +198,9 @@ history:
   changes:
   - field: releases
     new: '#21'
+- at: 2026-12-24T10:22:46.536836+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1709"]}'
 fix_provider: claude

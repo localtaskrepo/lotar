@@ -1,10 +1,17 @@
 use super::*;
 
+/// The project a request names; a blank name is none.
+fn named_project(project: Option<&str>) -> Option<&str> {
+    project.map(str::trim).filter(|name| !name.is_empty())
+}
+
 pub(super) fn register(api_server: &mut ApiServer) {
     api_server.register_handler("GET", "/api/automation/show", |req: &HttpRequest| {
         let resolver = try_response!(resolve_tasks_dir());
-        let project = req.query.get("project").map(|s| s.as_str());
-        match AutomationService::inspect(resolver.path.as_path(), project) {
+        // By prefix or full name, as the save below finds it.
+        let project =
+            named_project(req.query.get("project").map(String::as_str)).map(|name| crate::utils::project::resolve_project_input(name, &resolver.path));
+        match AutomationService::inspect(resolver.path.as_path(), project.as_deref()) {
             Ok(val) => {
                 let effective_yaml = (val.effective_yaml != val.scope_yaml).then_some(val.effective_yaml);
                 data_json(
@@ -33,7 +40,12 @@ pub(super) fn register(api_server: &mut ApiServer) {
         let Some(yaml) = body.yaml.as_deref() else {
             return bad_request("Missing yaml payload".to_string());
         };
-        match AutomationService::set(resolver.path.as_path(), body.project.as_deref(), yaml) {
+        // Without a project the rules are global, not the default project's.
+        let project = match named_project(body.project.as_deref()).map(|name| ConfigService::existing_project(&resolver.path, Some(name))).transpose() {
+            Ok(project) => project.flatten(),
+            Err(e) => return bad_request(e),
+        };
+        match AutomationService::set(resolver.path.as_path(), project.as_deref(), yaml) {
             Ok(outcome) => config_write_response(&resolver, outcome.updated, &outcome.validation),
             Err(e) => bad_request(e.to_string()),
         }

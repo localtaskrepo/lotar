@@ -1,17 +1,18 @@
 title: 'lotar list ''-quarter=Q1 merge'': an excluded custom field whose name starts with q is read as the -q flag when text follows'
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-23T23:53:22.676134+00:00
-modified: 2026-12-24T10:15:02.695900+00:00
+modified: 2026-12-24T10:32:55.092124+00:00
 effort: 2.36pt
 relationships:
   depends_on:
   - DEV-1676
   related:
   - DEV-1676
+  - DEV-1670
 comments:
 - date: 2026-12-24T03:47:05.179436+00:00
   author: claude
@@ -44,6 +45,18 @@ comments:
 - date: 2026-12-24T04:21:00.566093+00:00
   author: claude
   text: 'Stalled since 2026-12-24T03:47Z with no lotar job: the live check restarted the review on its assigned provider (lotar rule "Stalled: restart the pinned review"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-24T10:32:38.380559+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** commit `bdfb94551` (`preprocess.rs`, `handlers/task/search.rs`, `args/task.rs`, new `dev1699_q_field_exclusion_test.rs`), the ticket, DEV-1676 and its tests. Main has 16 newer commits; `git merge-tree` merges cleanly (only DEV-1670 touches `args/task.rs`).
+    - **Done when 1:** `list`, `ls`, `task list`, `-p`, `--all-repos` and both backlogs find `AB-2` for `'-quarter=Q1 merge'`, the same as `'merge -quarter=Q1'`. The test fails with the three source files reverted to `HEAD~1` and passes with the fix.
+    - **Done when 2:** `-qstatus:Todo merge` and `-qiteration=one merge` are in the DEV-1676 test, `-qteam=a merge` in the new one, and all pass. Running the binary by hand, `-q'team=a login'` takes the same `-q` path and gives the same result as the installed `lotar`.
+    - **Manual run** in a scratch workspace: `-quarter=Q1 login` and `-Quarter:Q1 login` exclude the field, and `-qteam=a login` stays `-q`. `-p AB` works. If no project declares the field, the argument stays `-q`, as designed.
+    - **Reran:** `cargo nextest run --cargo-profile dev -E` for the dev1699, dev1676, preprocess, `cli_arg_deser` and dev5 tests: 36 passed. `cargo clippy -p lotar-lib --all-targets` is clean and `rustfmt --check` passes on the changed files. `worktree.ts create` ran fine.
+    - **Findings:** none. No UI change, no stray files, and nothing here is the owner's decision.
+  job: job-20261224T101437.407Z-124
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A02b7d0d2089549153c6ebd9adc4997a3104426b1315a270fc4b57b265e52f00a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2b8f25e71823437bf4dc20c7848c3452e97eb4b8e95081b3f5471e97eaa8b5cd
@@ -109,4 +122,27 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2b8f25e71823437bf4dc20c7848c3452e97eb4b8e95081b3f5471e97eaa8b5cd
+- at: 2026-12-24T10:32:38.941158+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1670"]}'
+- at: 2026-12-24T10:32:50.806545+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, review-passed
+- at: 2026-12-24T10:32:55.092124+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, spare, review-passed
+    new: cli, spare
 fix_provider: claude

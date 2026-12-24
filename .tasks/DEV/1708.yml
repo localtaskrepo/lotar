@@ -1,0 +1,66 @@
+title: lotar show refuses --last with --brief or with several tickets, and agents try both
+status: Todo
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-24T10:22:44.043412+00:00
+modified: 2026-12-24T10:29:57.530785+00:00
+effort: 3.88pt
+relationships:
+  related:
+  - DEV-1554
+  - DEV-1594
+  - DEV-1562
+  - DEV-1691
+description: |-
+  Agents want the short view of a ticket plus its newest comments, or the newest comments of several tickets, in one call. `lotar show` refuses both, so the call is lost and they ask again. On 2026-12-24 between 03:32 and 09:54 this happened in 12 Claude sessions on tickets of 7 projects.
+
+  ## Evidence
+
+  - 7 sessions, for example on QIS-560, QIS-563, QIS-566 and G-156: `error: the argument '--brief' cannot be used with '--last <N>'`
+  - 5 sessions, for example `CUR-129 CUR-124` and `STAF-235 STAF-231`: `--comment and --last read the comments of one ticket; name only one`
+  - Both reproduced with 0.18.0-next.10
+
+  DEV-1554 chose these refusals in its Done when. This ticket changes that for `--last` only.
+
+  ## Cause
+
+  - `TaskShowArgs` in `crates/lotar-lib/src/cli/args/task.rs`: `--brief` conflicts with `comment` and `last`
+  - `handle_show` in `crates/lotar-lib/src/cli/handlers/task/show.rs` refuses `--comment` and `--last` with more than one ID
+
+  ## Fix
+
+  Proposal: `--brief --last N` is the brief view with the newest N comments in full. `--last N` with several IDs prints the newest N comments of each. `--comment` keeps both refusals, since comment numbers belong to one ticket.
+
+  ## Done when
+
+  - [ ] `lotar show <ID> --brief --last N` prints what `--brief` prints, except that the newest N comments are in full; older ones keep their one line
+  - [ ] `lotar show <ID> <ID> --last N` prints the newest N comments of each ticket, in the order asked, under a line with its ID and title; a ticket without comments says so
+  - [ ] `lotar show <ID> <ID> --brief --last N` gives the first form for each ticket
+  - [ ] N larger than the number of comments shows all of them; deleted comments are treated as `--last` treats them today
+  - [ ] An ID that isn't found gets the message and exit code that `lotar show` with several IDs gives today; the other tickets are still printed
+  - [ ] `--format json`: several IDs keep the `tasks` and `not_found` shape, with each ticket's comments limited to the newest N; one ID with `--last` alone keeps today's output; with `--brief` the newest N comments are whole and the older ones shortened as today
+  - [ ] `--comment` with `--brief`, with `--last` or with several IDs is still refused, and the message for several IDs names only `--comment`
+  - [ ] It works the same for tickets of another registered repository
+  - [ ] Tests cover each case above; `lotar show --help` and the help page for `show` say which options combine
+tags:
+- cli
+- spare
+history:
+- at: 2026-12-24T10:22:45.905787+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.88pt
+- at: 2026-12-24T10:29:57.338197+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-24T10:29:57.530785+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
