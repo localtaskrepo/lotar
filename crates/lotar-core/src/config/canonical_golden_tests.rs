@@ -139,6 +139,7 @@ impl Scenario {
             env_applied: &env_applied,
             global_port_explicit: self.port_explicit,
             keys,
+            cli: None,
         })
     }
 
@@ -159,6 +160,7 @@ impl Scenario {
             env_applied: &env_applied,
             global_port_explicit: self.port_explicit,
             keys,
+            cli: None,
         };
         project_labels(&resolved_project, project, &context)
     }

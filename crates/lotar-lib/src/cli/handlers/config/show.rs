@@ -72,7 +72,7 @@ impl ConfigHandler {
             let project_sources =
                 build_project_source_labels_with_port(&resolved_project, &base_config, project_cfg_raw.as_ref(), layers, global_port_explicit);
 
-            const PROJECT_ONLY_SOURCES: &[&str] = &["project"];
+            const PROJECT_ONLY_SOURCES: &[&str] = &["project", "cli"];
             let options = YamlRenderOptions {
                 include_defaults: full,
                 include_comments: explain,

@@ -424,8 +424,10 @@ fn render_resolved_config_yaml(resolved: &ResolvedConfig, sources: &HashMap<Stri
         );
         sprint_written |= write_scalar_line(&mut sprint_body, 2, "defaults", &yaml_scalar(&resolved.sprint_defaults), sprint_defaults_source, options);
     }
-    if resolved.sprint_notifications.enabled != SprintNotificationsConfig::default().enabled {
-        let sprint_notifications_source = resolve_section_source(sources, &["sprints.notifications.enabled"]);
+    let sprint_notifications_source = sources.get("sprints.notifications.enabled");
+    if resolved.sprint_notifications.enabled != SprintNotificationsConfig::default().enabled
+        || sprint_notifications_source.is_some_and(|source| source == "cli")
+    {
         sprint_written |=
             write_scalar_line(&mut sprint_body, 2, "notifications", &yaml_scalar(&resolved.sprint_notifications), sprint_notifications_source, options);
     }
@@ -597,6 +599,7 @@ fn resolve_section_source<'a>(sources: &'a HashMap<String, String>, keys: &[&str
 
 fn scope_rank(label: &str) -> i32 {
     match label {
+        "cli" => 4,
         "project" => 3,
         "global" | "instance" | "home" | "env" => 2,
         "default" | "built_in" => 1,

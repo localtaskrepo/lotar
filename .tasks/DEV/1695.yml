@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-23T23:28:47.069976+00:00
-modified: 2026-12-24T06:43:00.949494+00:00
+modified: 2026-12-24T07:57:13.600647+00:00
 effort: 2.36pt
 relationships:
   blocks:
@@ -20,6 +20,7 @@ relationships:
   - DEV-1666
   - DEV-1698
   - DEV-1701
+  - DEV-1704
 comments:
 - date: 2026-12-23T23:47:25.805853+00:00
   author: claude
@@ -262,4 +263,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1701"]}'
+- at: 2026-12-24T07:57:13.600647+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1704"]}'
 fix_provider: claude

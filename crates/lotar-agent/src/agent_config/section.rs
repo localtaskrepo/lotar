@@ -345,13 +345,11 @@ impl ConfigSection for AgentSection {
         let config = resolved(value);
         let project_agents = project_value.map(project).and_then(|layer| layer.agents.as_ref());
         // Profiles merge by name: each is credited to the file that defines it
-        // (DEV-1303); a project profile replaces a global one (DEV-1369).
+        // (DEV-1303); a project profile replaces a global one (DEV-1369),
+        // and `--config` both.
         for name in config.agent_profiles_written.keys() {
-            let label = if project_agents.is_some_and(|agents| agents.contains_key(name)) {
-                "project"
-            } else {
-                file_of(&|layer| global(layer).agents.contains_key(name))
-            };
+            let file = file_of(&|layer| global(layer).agents.contains_key(name));
+            let label = if file != "cli" && project_agents.is_some_and(|agents| agents.contains_key(name)) { "project" } else { file };
             labels.insert(format!("agents.{name}"), label.to_string());
         }
         // `agent.models.<name>`: the file that defines the name, or `env

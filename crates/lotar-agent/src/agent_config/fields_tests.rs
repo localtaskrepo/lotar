@@ -277,6 +277,7 @@ const LEGACY_CONFIG_PATHS: &[(&str, &str)] = &[
 // (label path, label key, inspect key)
 const LEGACY_SOURCE_ENTRIES: &[(&str, &str, &str)] = &[
     ("server.port", "server_port", "server_port"),
+    ("server.public_url", "server_public_url", "server_public_url"),
     ("default.project", "default_project", "default_project"),
     ("default.assignee", "default_assignee", "default_assignee"),
     ("default.reporter", "default_reporter", "default_reporter"),

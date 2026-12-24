@@ -213,6 +213,11 @@ pub fn apply_cli_overrides(resolved: &mut ResolvedConfig, tasks_dir: Option<&Pat
     }
 }
 
+/// The active `--config` layer: its values and the fields it sets.
+pub(crate) fn active_cli_layer() -> Option<(GlobalConfig, LayerKeys)> {
+    active_cli_override_layer().map(|layer| (layer.config, layer.keys))
+}
+
 /// The explicitly requested serve port from the active `--config` override
 /// layer, if any. Presence comes from the validated normalized pairs, so it
 /// is reported even when the value equals the built-in default.

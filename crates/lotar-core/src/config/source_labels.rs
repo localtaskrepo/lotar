@@ -72,6 +72,8 @@ struct GlobalScopeContext<'a> {
     env_applied: &'a HashSet<&'static str>,
     global_port_explicit: bool,
     keys: FileKeys,
+    /// The `--config` layer, above env.
+    cli: Option<(GlobalConfig, LayerKeys)>,
 }
 
 /// The keys each config file sets.
@@ -103,6 +105,7 @@ impl FileKeys {
 struct LayerValues {
     resolved: Value,
     env: Value,
+    cli: Option<Value>,
     defaults: Value,
     home: Option<Value>,
     global: Option<Value>,
@@ -115,6 +118,7 @@ impl LayerValues {
         Self {
             resolved: resolved_value(context.base_config),
             env: resolved_value(context.env_resolved),
+            cli: context.cli.as_ref().map(|(config, _)| to_value(config)),
             defaults: to_value(&GlobalConfig::default()),
             home: layer(context.layers.home),
             global: layer(context.layers.global),
@@ -146,6 +150,15 @@ fn resolved_value(resolved: &ResolvedConfig) -> Value {
 /// Env set the field, and its value is the one in effect.
 fn env_sets(context: &GlobalScopeContext<'_>, values: &LayerValues, resolved: &Value, meta: &ConfigFieldMeta, label_key: &str) -> bool {
     context.env_applied.contains(label_key) && meta.value_in(resolved) == meta.value_in(&values.env)
+}
+
+/// `--config` set the field and the value took effect: a blank one leaves some
+/// fields to the layers below.
+fn cli_sets(context: &GlobalScopeContext<'_>, values: &LayerValues, resolved: &Value, meta: &ConfigFieldMeta) -> bool {
+    let (Some((_, keys)), Some(cli)) = (&context.cli, &values.cli) else { return false };
+    let blank = |value: &Value| value.as_sequence().is_some_and(Vec::is_empty) || value.as_mapping().is_some_and(serde_yaml_ng::Mapping::is_empty);
+    let value = meta.value_in(cli);
+    keys.has(meta.flat) && (value.is_some_and(|value| !blank(value)) || value == meta.value_in(resolved))
 }
 
 /// The config files a value can come from below env and CLI.
@@ -180,6 +193,7 @@ pub fn build_global_source_labels_with_port(resolved: &ResolvedConfig, layers: L
         env_applied: snapshot.applied_keys(),
         global_port_explicit,
         keys,
+        cli: crate::config::resolution::active_cli_layer(),
     })
 }
 
@@ -187,16 +201,18 @@ fn global_labels(context: &GlobalScopeContext<'_>) -> HashMap<String, String> {
     let values = LayerValues::new(context);
     let mut labels = HashMap::new();
     populate_source_labels(&mut labels, |entry| global_label(context, &values, entry).to_string());
-    section_labels(&mut labels, context.base_config, None, context.layers);
+    section_labels(&mut labels, context.base_config, None, context);
     labels
 }
 
 /// A registered section's entries merged by name (`agents.<name>`), each
-/// credited to the file that defines it (DEV-1303, DEV-1506).
-fn section_labels(labels: &mut HashMap<String, String>, resolved: &ResolvedConfig, project: Option<&ProjectConfig>, layers: Layers<'_>) {
+/// credited to the file that defines it (DEV-1303, DEV-1506) or to `--config`.
+fn section_labels(labels: &mut HashMap<String, String>, resolved: &ResolvedConfig, project: Option<&ProjectConfig>, context: &GlobalScopeContext<'_>) {
     let (Some(section), Some(value)) = (crate::config::section::section(), resolved.agent_section.0.as_deref()) else { return };
-    let file_of =
-        |defines: &dyn Fn(&dyn crate::config::section::SectionValue) -> bool| defining_layer(layers, |cfg| cfg.agent_section.0.as_deref().is_some_and(defines));
+    let file_of = |defines: &dyn Fn(&dyn crate::config::section::SectionValue) -> bool| {
+        let defines = |cfg: &GlobalConfig| cfg.agent_section.0.as_deref().is_some_and(defines);
+        if context.cli.as_ref().is_some_and(|(config, _)| defines(config)) { "cli" } else { defining_layer(context.layers, defines) }
+    };
     section.by_name_labels(value, project.and_then(|cfg| cfg.agent_section.0.as_deref()), &file_of, labels);
 }
 
@@ -244,8 +260,15 @@ pub fn build_project_source_labels_with_port(
 ) -> HashMap<String, String> {
     let snapshot = layers.tasks_dir.map_or_else(capture_env_override_snapshot, capture_env_override_snapshot_in);
     let keys = FileKeys::read(layers);
-    let context =
-        GlobalScopeContext { base_config, layers, env_resolved: &snapshot.resolved, env_applied: snapshot.applied_keys(), global_port_explicit, keys };
+    let context = GlobalScopeContext {
+        base_config,
+        layers,
+        env_resolved: &snapshot.resolved,
+        env_applied: snapshot.applied_keys(),
+        global_port_explicit,
+        keys,
+        cli: crate::config::resolution::active_cli_layer(),
+    };
     project_labels(resolved_project, project_cfg, &context)
 }
 
@@ -254,7 +277,7 @@ fn project_labels(resolved_project: &ResolvedConfig, project_cfg: Option<&Projec
     let project = ProjectValues { resolved: resolved_value(resolved_project), file: project_cfg.map_or(Value::Null, to_value) };
     let mut labels = HashMap::new();
     populate_source_labels(&mut labels, |entry| project_label(context, &values, &project, entry));
-    section_labels(&mut labels, resolved_project, project_cfg, context.layers);
+    section_labels(&mut labels, resolved_project, project_cfg, context);
     labels
 }
 
@@ -268,12 +291,8 @@ pub fn collapse_label_to_scope(label: &str) -> &'static str {
 
 fn global_label(context: &GlobalScopeContext<'_>, values: &LayerValues, entry: &ConfigSourceEntry) -> &'static str {
     let Some(meta) = lookup(entry.inspect_key) else { return "default" };
-    let resolved = context.base_config;
     // The `--config` override layer outranks env.
-    if meta.flat == "server_port"
-        && let Some(port) = crate::config::resolution::active_cli_port_override()
-        && port == resolved.server_port
-    {
+    if cli_sets(context, values, &values.resolved, meta) {
         return "cli";
     }
     if env_sets(context, values, &values.resolved, meta, entry.label_key) {
@@ -369,6 +388,9 @@ fn project_label(context: &GlobalScopeContext<'_>, values: &LayerValues, project
     }
     if !meta.project {
         return global_label(context, values, entry).to_string();
+    }
+    if cli_sets(context, values, &project.resolved, meta) {
+        return "cli".to_string();
     }
     // Env outranks project config (DEV-404).
     if env_sets(context, values, &project.resolved, meta, entry.label_key) {

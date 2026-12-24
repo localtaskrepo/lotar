@@ -419,3 +419,60 @@ fn config_show_lists_model_names_and_their_env_override() {
         assert_eq!(payload["sources"]["agent.models.sol"], "env LOTAR_MODEL_SOL", "{args:?}: {payload}");
     }
 }
+
+/// DEV-1702: `config show` prints every value `--config` sets, over env and
+/// the files and also when it equals the default, and credits it to `cli`.
+#[test]
+fn config_show_prints_the_values_config_overrides_set() {
+    let fixtures = TestFixtures::new();
+    let tasks = fixtures.get_temp_path().join(".tasks");
+    std::fs::create_dir_all(tasks.join("ENG")).unwrap();
+    std::fs::write(tasks.join("config.yml"), "default:\n  assignee: file-person\n  reporter: file-person\n").unwrap();
+    std::fs::write(tasks.join("ENG/config.yml"), "default:\n  priority: Low\nagents:\n  fix:\n    runner: codex\n").unwrap();
+    let show = |overrides: &[&str], args: &[&str]| {
+        let mut cmd = crate::common::lotar_cmd().unwrap();
+        cmd.current_dir(fixtures.get_temp_path()).env("LOTAR_DEFAULT_REPORTER", "env-person");
+        for setting in overrides {
+            cmd.args(["--config", setting]);
+        }
+        let output = cmd.args(["config", "show"]).args(args).assert().success().get_output().stdout.clone();
+        String::from_utf8(output).unwrap()
+    };
+
+    for (setting, line) in [
+        ("default.project=ENG", "project: ENG # (cli)"),
+        ("default.priority=High", "priority: High # (cli)"),
+        ("default.priority=Medium", "priority: Medium # (cli)"),
+        ("default.reporter=cli-person", "reporter: cli-person # (cli)"),
+        ("default.reporter=env-person", "reporter: env-person # (cli)"),
+        ("default.assignee=file-person", "assignee: file-person # (cli)"),
+        ("issue.tags=a,b", "tags: # (cli)"),
+        ("server.public_url=https://tasks.example.com", "public_url: https://tasks.example.com # (cli)"),
+        ("agent.memory_gate.settle_seconds=5", "memory_gate: # (cli)"),
+        ("agent_worktree_enabled=true", "enabled: true # (cli)"),
+        ("agents={fix: {runner: command, command: 'true'}}", "fix: { runner: command } # (cli)"),
+        ("sprints_defaults_length=2w", "length: 2w # (cli)"),
+        ("sprints_notifications_enabled=false", "enabled: false # (cli)"),
+        ("sprints_notifications_enabled=true", "enabled: true # (cli)"),
+    ] {
+        let explained = show(&[setting], &["--explain"]);
+        assert!(explained.contains(line), "{setting}: {explained}");
+        let plain = show(&[setting], &[]);
+        assert!(plain.contains(line.trim_end_matches(" # (cli)")), "{setting}: {plain}");
+    }
+
+    // Together, and in the project's view over the project's own value.
+    let shown = show(&["default.project=ENG", "default.priority=High"], &[]);
+    assert!(shown.contains("project: ENG") && shown.contains("priority: High"), "{shown}");
+    let shown = show(&["default.priority=High"], &["--project", "ENG", "--explain"]);
+    assert!(shown.contains("priority: High # (cli)"), "{shown}");
+    let shown = show(&["agents={fix: {runner: command, command: 'true'}}"], &["--project", "ENG", "--explain"]);
+    assert!(shown.contains("fix: { runner: command } # (cli)"), "{shown}");
+    // A blank list leaves the file's in effect, credited to the file.
+    std::fs::write(tasks.join("config.yml"), "default:\n  assignee: file-person\n  tags: [kept]\n").unwrap();
+    let shown = show(&["default.tags="], &["--explain"]);
+    assert!(shown.contains("tags: # (global)\n    - kept"), "{shown}");
+    // What `--config` doesn't set keeps its source.
+    let shown = show(&["default.priority=High"], &["--explain"]);
+    assert!(shown.contains("assignee: file-person # (global)") && shown.contains("reporter: env-person # (env)"), "{shown}");
+}

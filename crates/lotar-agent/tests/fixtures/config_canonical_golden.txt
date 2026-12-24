@@ -705,6 +705,7 @@ scan.signal-words: default
 scan.strip-attributes: default
 scan.ticket-patterns: default
 server.port: default
+server.public_url: default
 sprints.defaults.capacity_hours: default
 sprints.defaults.capacity_points: default
 sprints.defaults.length: default
@@ -801,6 +802,7 @@ scan.signal-words: global
 scan.strip-attributes: global
 scan.ticket-patterns: global
 server.port: global
+server.public_url: global
 sprints.defaults.capacity_hours: default
 sprints.defaults.capacity_points: default
 sprints.defaults.length: default
@@ -897,6 +899,7 @@ scan.signal-words: global
 scan.strip-attributes: global
 scan.ticket-patterns: global
 server.port: global
+server.public_url: global
 sprints.defaults.capacity_hours: default
 sprints.defaults.capacity_points: default
 sprints.defaults.length: default
@@ -989,6 +992,7 @@ scan.signal-words: default
 scan.strip-attributes: default
 scan.ticket-patterns: default
 server.port: global
+server.public_url: default
 sprints.defaults.capacity_hours: default
 sprints.defaults.capacity_points: default
 sprints.defaults.length: default
@@ -1087,6 +1091,7 @@ scan.signal-words: default
 scan.strip-attributes: global
 scan.ticket-patterns: home
 server.port: home
+server.public_url: default
 sprints.defaults.capacity_hours: home
 sprints.defaults.capacity_points: default
 sprints.defaults.length: default
@@ -1187,6 +1192,7 @@ scan.signal-words: global
 scan.strip-attributes: global
 scan.ticket-patterns: global
 server.port: global
+server.public_url: global
 sprints.defaults.capacity_hours: home
 sprints.defaults.capacity_points: home
 sprints.defaults.length: home
@@ -1285,6 +1291,7 @@ scan.signal-words: instance
 scan.strip-attributes: instance
 scan.ticket-patterns: instance
 server.port: instance
+server.public_url: instance
 sprints.defaults.capacity_hours: home
 sprints.defaults.capacity_points: home
 sprints.defaults.length: home
@@ -1383,6 +1390,7 @@ scan.signal-words: env
 scan.strip-attributes: env
 scan.ticket-patterns: env
 server.port: env
+server.public_url: default
 sprints.defaults.capacity_hours: env
 sprints.defaults.capacity_points: env
 sprints.defaults.length: env
@@ -1479,6 +1487,7 @@ scan.signal-words: global
 scan.strip-attributes: global
 scan.ticket-patterns: global
 server.port: global
+server.public_url: global
 sprints.defaults.capacity_hours: default
 sprints.defaults.capacity_points: default
 sprints.defaults.length: default
@@ -1575,6 +1584,7 @@ scan.signal-words: global
 scan.strip-attributes: global
 scan.ticket-patterns: global
 server.port: global
+server.public_url: global
 sprints.defaults.capacity_hours: default
 sprints.defaults.capacity_points: default
 sprints.defaults.length: default
@@ -1672,6 +1682,7 @@ scan.signal-words: project
 scan.strip-attributes: project
 scan.ticket-patterns: project
 server.port: global
+server.public_url: global
 sprints.defaults.capacity_hours: default
 sprints.defaults.capacity_points: default
 sprints.defaults.length: default
@@ -1766,6 +1777,7 @@ scan.signal-words: project
 scan.strip-attributes: project
 scan.ticket-patterns: project
 server.port: default
+server.public_url: default
 sprints.defaults.capacity_hours: default
 sprints.defaults.capacity_points: default
 sprints.defaults.length: default
@@ -1862,6 +1874,7 @@ scan.signal-words: global
 scan.strip-attributes: global
 scan.ticket-patterns: global
 server.port: global
+server.public_url: global
 sprints.defaults.capacity_hours: default
 sprints.defaults.capacity_points: default
 sprints.defaults.length: default
@@ -1961,6 +1974,7 @@ scan.signal-words: env
 scan.strip-attributes: env
 scan.ticket-patterns: env
 server.port: env
+server.public_url: default
 sprints.defaults.capacity_hours: env
 sprints.defaults.capacity_points: env
 sprints.defaults.length: env

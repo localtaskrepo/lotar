@@ -1,15 +1,18 @@
 title: One sprints key from --config or the environment resets the other sprint settings
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-24T07:26:16.906943+00:00
-modified: 2026-12-24T07:27:52.266174+00:00
+modified: 2026-12-24T07:57:13.601051+00:00
 effort: 2.34pt
 relationships:
   related:
   - DEV-1702
+  - DEV-1704
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa8d734f80e5216d4cd07982ed8c916b97437bbd2b57655a1a8090cb70a7edb7d
 description: |-
   Found while fixing DEV-1702. With `sprints.defaults.capacity_points: 8` in `.tasks/config.yml`, `lotar --config sprints_defaults_length=2w config show --explain` prints only `length: 2w`: the capacity from the file is gone.
 
@@ -38,3 +41,19 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-24T07:42:37.001512+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T07:42:38.385987+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa8d734f80e5216d4cd07982ed8c916b97437bbd2b57655a1a8090cb70a7edb7d
+- at: 2026-12-24T07:57:13.601051+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1704"]}'

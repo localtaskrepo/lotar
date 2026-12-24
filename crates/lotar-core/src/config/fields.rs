@@ -125,7 +125,12 @@ const CORE_FIELDS: &[ConfigFieldMeta] = &[
         .source("server.port")
         .set(&Setter::global_only(port, |g| &mut g.server_port))
         .check(With(check_port)),
-    field("server_public_url").global().aliases(&["server.public_url"]).set(&Setter::global_only(public_url, |g| &mut g.server_public_url)).check(Parse),
+    field("server_public_url")
+        .global()
+        .aliases(&["server.public_url"])
+        .source("server.public_url")
+        .set(&Setter::global_only(public_url, |g| &mut g.server_public_url))
+        .check(Parse),
     field("server_serve").global().aliases(&["server.serve"]).set(&Setter::global_only(serve_folders, |g| &mut g.server_serve)).check(Parse),
     field("default_project")
         .global()
@@ -757,6 +762,7 @@ mod tests {
     // (label path, label key, inspect key)
     const LEGACY_SOURCE_ENTRIES: &[(&str, &str, &str)] = &[
         ("server.port", "server_port", "server_port"),
+        ("server.public_url", "server_public_url", "server_public_url"),
         ("default.project", "default_project", "default_project"),
         ("default.assignee", "default_assignee", "default_assignee"),
         ("default.reporter", "default_reporter", "default_reporter"),
