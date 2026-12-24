@@ -1,11 +1,11 @@
 title: lotar's merge starts the merge agent when another git process holds index.lock for a moment
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-24T17:52:55.392668+00:00
-modified: 2026-12-24T17:57:37.065390+00:00
+modified: 2026-12-24T19:11:24.473145+00:00
 effort: 2.30pt
 relationships:
   related:
@@ -13,11 +13,44 @@ relationships:
   - DEV-1722
   - DEV-1732
   - DEV-1751
+comments:
+- date: 2026-12-24T19:11:10.594761+00:00
+  author: claude
+  text: |-
+    Fixed: lotar's merge now waits up to a minute for another git process's `index.lock` instead of starting the merge agent.
+
+    - **Where:** both fast-forwards and the ticket amend in `merge.rs`, and the fast-forward in `finalize.rs`. They share one helper, `when_unlocked`.
+    - **Main moved during the wait:** the existing "rebasing again" path runs. After a passed CI run and a clean rebase it lands without a new one.
+    - **Lock stays:** hands off as before, now with the lock's age (`... is 3 s old, and lotar left it alone`). lotar never deletes the file. In `finalize.rs` the job fails, as before. For the amend, the merge goes on and the ticket changes stay in the working tree.
+    - **Other refusals** hand off at once, also a sandbox's `Operation not permitted`. Cancelling ends the wait.
+    - **Added:** if someone commits on main while the amend waits, lotar doesn't amend that commit. It hands off, as it did for a moved main.
+    - **Tests:** 8 new ones. 7 fail with the wait switched off; the eighth guards the "at once" case, which already worked.
+    - **Lock that stays, full merge:** checked once with a temporary 2 s limit, not kept as a test because it would take a minute. The helper has a unit test.
+    - **Not explained:** one run of the lock tests took 186 s, one test in it being slow. All passed, and at least 7 later runs took about 3 s.
+    - Docs: `docs/help/agent.md`, "lotar's own merge". No overlap with `main`; no other running thread on these files.
+  report:
+    commits:
+    - hash: eadbf585b
+      what: wait up to a minute for another git process's index.lock
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: its parts run side by side
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev605_merge_without_agent_test::/) + test(/agent_job_service::merge::/) + test(/agent_job_service::tests::jobs::/)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review
+  job: job-20261224T175737.343Z-330
 references:
 - code: crates/lotar-agent/src/services/agent_job_service/merge.rs#465-485
 - code: crates/lotar-agent/src/services/agent_job_service/merge.rs#555-570
 - code: crates/lotar-agent/src/services/agent_job_service/finalize.rs#254
 - file: docs/help/agent.md
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8bf1a0bf10f938dd0c58a987a1e689cb517826ba9e6a2623289d02d8c659a730
 description: |-
   When another git process holds `.git/index.lock` in the main checkout at the moment lotar's merge fast-forwards, the merge stops and starts a merge agent. The checks had passed, and the lock is normally gone within seconds. The agent costs a session, and once it also cost a second CI run. Found in the friction pass DEV-1751.
 
@@ -97,3 +130,24 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-24T18:56:35.186793+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T18:56:37.592926+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8bf1a0bf10f938dd0c58a987a1e689cb517826ba9e6a2623289d02d8c659a730
+- at: 2026-12-24T19:11:24.473145+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

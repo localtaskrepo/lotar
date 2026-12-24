@@ -1,11 +1,10 @@
 title: 'Check: doc drift no longer reports lotar-workflow hand-off without --dropped (DEV-1427)'
-status: Blocked
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
 created: 2026-12-17T15:11:51.597763+00:00
-modified: 2026-12-24T15:11:43.292408+00:00
+modified: 2026-12-24T18:56:22.604323+00:00
 due_date: 2026-12-24
 relationships:
   depends_on:
@@ -26,11 +25,31 @@ comments:
 - date: 2026-12-24T15:11:42.779373+00:00
   author: claude
   text: 'Doc drift run 2026-12-24 (STD-669): point 1 holds (docs/help/skills/lotar-workflow/SKILL.md:54 has --dropped). Point 2: the old 66 is gone, but its replacement 67 is stale again (69); that count, and the smoke counts, are now DEV-1741, which asks for a count command instead of hand-kept numbers. This check can close on point 1.'
+- date: 2026-12-24T18:55:26.815288+00:00
+  author: claude
+  text: |-
+    Check finished: both points are fixed on `main`, though today's drift run still flagged the test count.
+
+    - `--dropped`: the 2026-12-24 run no longer reports it. The Hand off line has it (`docs/help/skills/lotar-workflow/SKILL.md:55`).
+    - Test count: the old 66 was gone, but the run reported its replacement (67, actual 69) and filed `DEV-1741`.
+    - `DEV-1741` is merged since (`3ee434475`): `docs/developers/agent-automation-tracker.md` now has count commands and no numbers (line 69), so this count can't go stale again.
+    - No files changed, no commit.
+  report:
+    checks:
+    - command: doc drift run 2026-12-24, --dropped in SKILL.md
+      result: passed
+    - command: doc drift run 2026-12-24, tracker test count
+      result: failed
+      reason: reported 67 against 69; fixed since by DEV-1741
+    - command: drift run after DEV-1741
+      result: not_run
+      reason: next weekly run; both points checked by grep instead
+    next: Close; no commit to merge
+  job: job-20261224T185405.368Z-235
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3541833fc86540a51e98960ed9d5147598e352c9859c062fdba8d48ed0a7b69f
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af217f4fd36ac86b0d08a565e02dec2927826a518f4e986e2bef0154a50fb0760
 description: 'DEV-1427 added `--dropped` to the Hand off line in docs/help/skills/lotar-workflow/SKILL.md. Check: the next doc drift run after DEV-1427 lands (STD-669 style) no longer reports SKILL.md:51 or the 66-test count in docs/developers/agent-automation-tracker.md. Done when that run is clean on both.'
-tags:
-- waits
 history:
 - at: 2026-12-17T15:11:59.789746+00:00
   actor: claude
@@ -76,4 +95,26 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1741"]}'
+- at: 2026-12-24T18:46:20.894041+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: waits
+    new: ''
+- at: 2026-12-24T18:55:08.326227+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af217f4fd36ac86b0d08a565e02dec2927826a518f4e986e2bef0154a50fb0760
+- at: 2026-12-24T18:56:22.604323+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
 fix_provider: claude

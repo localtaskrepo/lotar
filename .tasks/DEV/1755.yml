@@ -1,12 +1,40 @@
 title: 'Spare pass (2026-12-22, round 17): lotar improvements from agent friction'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-24T17:56:32.993724+00:00
-modified: 2026-12-24T17:56:34.681325+00:00
+modified: 2026-12-24T19:00:36.924650+00:00
 effort: 1.71pt
+relationships:
+  related:
+  - DEV-1764
+  - DEV-1598
+comments:
+- date: 2026-12-24T19:00:17.752498+00:00
+  author: claude
+  text: |-
+    One ticket filed: DEV-1764, short commands such as `lotar relationships` fail without naming the command that works.
+
+    - **Read**: `session-corrections.md`, `communication.md`, the scorecard, and two days of Claude and Codex sessions on this Mac. No outside sources, no Antigravity sessions.
+    - **DEV-1764 is Low**: about 5 sessions in two days hit it, one or two extra calls each.
+    - **Screenshot uploads, not filed**: 24 of 37 uploading sessions in the newest scan still loop over single files, though one call takes several (DEV-1598). STD-1347 already covers the skill texts.
+    - **`lotar list --status Todo,Done`, not filed**: it is refused, but only one thread hit it. `status:Todo,Done` in the query works.
+    - **Changelog conflicts in harnessmux, not filed**: `CHANGELOG.md` was the only conflict in 40 of 160 failed rebases since 2026-12-21. That is that repo's way of working, not lotar.
+    - The other friction I found is already fixed or has a ticket.
+
+    Filed: DEV-1764
+  report:
+    checks:
+    - command: npm run lint, tests, smoke
+      result: not_run
+      reason: no code changed
+    - command: reproduced the filed errors on lotar 0.18.0-next.11 in a scratch workspace
+      result: passed
+    next: None, closed
+  job: job-20261224T175634.880Z-324
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad8330bdeaa1c2daa5389d70f4986956a3f0f7aef0a5cde302594197fa69b411f
 description: |-
   Spare-work pass (lotar-friction) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -37,3 +65,33 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-24T18:55:03.642191+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T18:55:04.960712+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad8330bdeaa1c2daa5389d70f4986956a3f0f7aef0a5cde302594197fa69b411f
+- at: 2026-12-24T18:59:58.451867+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1764"]}'
+- at: 2026-12-24T19:00:19.696356+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1598"]}'
+- at: 2026-12-24T19:00:36.924650+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

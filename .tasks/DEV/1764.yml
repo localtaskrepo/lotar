@@ -1,0 +1,54 @@
+title: 'lotar relationships, reference, timeline or search answers only ''unrecognized subcommand'': name the command that works'
+status: Todo
+priority: Low
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-24T18:59:11.203565+00:00
+modified: 2026-12-24T19:10:59.155501+00:00
+effort: 3.77pt
+relationships:
+  related:
+  - DEV-1755
+  - DEV-1651
+description: |-
+  Some ticket commands exist only under `lotar task`, but agents type the short form, because `show`, `edit`, `status` and `comment` have one. The error doesn't say what to type instead, so they open the help or guess again.
+
+  Tried on lotar `0.18.0-next.11` in a scratch workspace:
+
+  - `lotar relationships T-1`, `lotar reference list T-1`, `lotar timeline T-1`, `lotar move T-1 X`: `unrecognized subcommand`, no tip.
+  - `lotar history T-1`: the tip names `priority` and `list`.
+  - `lotar search dad`: the tip names `serve`. The search is `lotar list dad`.
+  - `lotar assign T-1 bob`: the tip names `tasks` and `assignee`.
+  - `lotar edit T-1 --depends-on T-2` (also `--related`): the tip is only about `--`, though `lotar add` has both options. The command is `lotar task relationships add`.
+
+  How often: rare. About 5 agent sessions in the two days to 2026-12-24 hit one of these (`reference`, `assign`, `relationships`, `search`), and one hit `edit --depends-on`. `timeline`, `history` and `move` were only tried here, not seen in a session. Each costs one or two extra calls.
+
+  Since DEV-1651, `lotar help relationships` finds the right page; this is about the command itself. Proposal: only better errors, no new top-level commands.
+
+  ## Done when
+
+  - [ ] A first word that is an action of `lotar task` but no top-level command is refused with a tip naming the full command, e.g. `lotar task relationships`. The list comes from the actions `lotar task` defines, so a new one is covered by itself.
+  - [ ] `lotar search` points to `lotar list`, and `lotar assign` to `lotar assignee` only.
+  - [ ] `lotar edit` with a relationship option that `lotar add` accepts points to `lotar task relationships add`.
+  - [ ] Other unknown words keep today's error, and the exit code stays the same.
+  - [ ] CLI tests cover one `lotar task` action, `search`, `assign`, `edit --depends-on` and an unknown word.
+tags:
+- spare
+history:
+- at: 2026-12-24T19:00:02.176162+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.77pt
+- at: 2026-12-24T19:10:58.977363+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-24T19:10:59.155501+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

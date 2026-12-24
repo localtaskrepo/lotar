@@ -1,0 +1,28 @@
+title: Check on GitHub that green main commits get a next build within about an hour (DEV-1763 live proof)
+status: Blocked
+priority: Medium
+type: Chore
+reporter: claude
+created: 2026-12-24T19:24:19.406797+00:00
+due_date: 2026-12-26
+relationships:
+  depends_on:
+  - DEV-1763
+  related:
+  - DEV-1684
+description: |-
+  Split from DEV-1763. Since its merge, `next.yml` also starts when Quality Assurance succeeds on main. Its new first job `wait` holds the tag until the last next build has ended and, if it succeeded, is an hour old. This can only run on GitHub after the merge.
+
+  ## Check
+  - `gh run list --workflow next.yml --limit 40 --json event,createdAt,conclusion`: runs with event `workflow_run` exist.
+  - Compare next tags with green commits: `gh run list --workflow release.yml --limit 20 --json headBranch,createdAt,updatedAt,conclusion` and `gh run list --workflow ci.yml --branch main --status success --limit 60 --json headSha,updatedAt`.
+  - A cancelled Quality Assurance run or a retry's dispatch did not cancel a waiting `wait` job. GitHub's docs don't say whether a skipped job can do that; separate concurrency groups are meant to prevent it.
+  - After a build GitHub gave no macOS runner, `retry-next` still started attempt 2 while a `wait` job was waiting.
+
+  ## Done when
+  - [ ] A green main commit got its next tag within about an hour, or as soon as a build that ran longer had ended.
+  - [ ] New tags came at most about one an hour (a tag after a failed build, or by hand, may come sooner), and no two next builds ran at once.
+  - [ ] The share of macOS jobs without a runner is not clearly worse than before (14 of 26, DEV-1684). If it is, file a finding with the numbers.
+tags:
+- waits
+- health

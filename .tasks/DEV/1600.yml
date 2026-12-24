@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-22T23:08:41.030542+00:00
-modified: 2026-12-24T17:50:18.772323+00:00
+modified: 2026-12-24T19:06:17.054537+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -364,6 +364,44 @@ comments:
     - Still open, as expected: the 95 % within 1 s box waits for the live check after the release. The ticket already has tag `continues`.
     - No UI change. No minor findings, no tickets filed.
   job: job-20261224T174736.101Z-194
+- date: 2026-12-24T18:50:32.742270+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1600` is in `main`.
+
+    - Rebased `agent/DEV-1600` onto `main` (`37f47f4f04fc`): `fed4f7c0b236`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 15 min on `fed4f7c0b236`: https://github.com/localtaskrepo/lotar/actions/runs/51644090990
+    - Fast-forwarded `main` to `fed4f7c0b236`
+    - Amended the pending `.tasks` changes into the merged commit: `4a0fb95c43cb`
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/1414.yml
+     M .tasks/DEV/1428.yml
+     M .tasks/DEV/1434.yml
+     M .tasks/DEV/1745.yml
+     D .tasks/DEV/774.yml
+     D .tasks/DEV/830.yml
+    ?? .tasks/DEV/@archive/774.yml
+    ?? .tasks/DEV/@archive/830.yml
+    ```
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 4a0fb95c4
+      what: DEV-1600 GET /api/status often takes 5 to 33 s on the standards server, while other requests take under 2 s
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51644090990'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51644090990'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51644090990'
+- date: 2026-12-24T19:06:17.054537+00:00
+  author: automation
+  text: Merged. Waiting for the first lotar next build that holds `4a0fb95c4` (`brew upgrade lotar-next`, hourly).
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A20675fd6adfff723cf008a3fd9a27f7e6bd865831b5eb60b740ab3960aa678b0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A761327f562477bd72627b3aed9935600a2fb82f7ee547e22cd046f3b917d6cdc

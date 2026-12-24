@@ -1,10 +1,10 @@
 title: 'Check on DEV-1433: Live tag stays holds on DEV, drift stays gone'
-status: Blocked
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
 created: 2026-12-17T18:19:50.837903+00:00
-modified: 2026-12-21T18:28:40.822620+00:00
+modified: 2026-12-24T19:13:38.759029+00:00
 due_date: 2026-12-24
 relationships:
   depends_on:
@@ -13,6 +13,39 @@ relationships:
   - DEV-1433
   - DEV-1410
   - DEV-1159
+  - DEV-1096
+  - DEV-1318
+  - DEV-1418
+  - DEV-1466
+comments:
+- date: 2026-12-24T19:13:26.599178+00:00
+  author: claude
+  text: |-
+    All three checks hold: DEV-1433's fix works, so it stays closed.
+
+    - **Rule on main:** `grep -c 'Live tag stays'` on `.tasks/DEV/automation.yml` gives 1.
+    - **Drift:** `repos.ts localtaskrepo/lotar` lists no `drift:configs/lotar/automation.yml`. Its 6 findings are other things (size of `AGENTS.md`, leftover worktrees and branches).
+    - **Comments:** none since 2026-12-17 reports a new removal of `live-pending` by hand. DEV-1159's comment of 2026-12-21 mentions two, DEV-1096 (2026-12-09) and DEV-1318 (2026-12-13), both before the fix.
+    - **Tag history, checked too:** `live-pending` came off 272 times since 2026-12-17; 270 were automation, each setting `live-closing`. The other two:
+      - DEV-1418, 2026-12-17 05:38Z, by `triage`: about 13 hours before DEV-1433 was merged.
+      - DEV-1466, 2026-12-19 20:07Z, recorded as `mallox`: the ticket was HelpNeeded and assigned to mallox, which the rule allows. It was merged and verified on main later.
+
+    No files changed, no commit.
+  report:
+    checks:
+    - command: grep -c 'Live tag stays' .tasks/DEV/automation.yml (main)
+      result: passed
+      reason: '1'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+      reason: no drift:configs/lotar/automation.yml
+    - command: scan of DEV comments and tag history since 2026-12-17
+      result: passed
+      reason: no hand removal by an agent since the DEV-1433 merge
+    next: 'Close: nothing to review or merge, no files changed'
+  job: job-20261224T191127.503Z-237
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5435d2e80804c0c1aea4f5edd377d56c317a00aaf7dd797abe00255a32d74adc
 description: |-
   ## Check
   - `grep -c 'Live tag stays' .tasks/DEV/automation.yml` is 1 on main.
@@ -21,7 +54,6 @@ description: |-
   ## Done when
   All three hold; else reopen DEV-1433 with the evidence.
 tags:
-- waits
 - health
 history:
 - at: 2026-12-17T18:20:00.813400+00:00
@@ -39,3 +71,36 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1159"]}'
+- at: 2026-12-24T18:46:21.172821+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: waits, health
+    new: health
+- at: 2026-12-24T18:46:21.242274+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-24T19:11:58.945148+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5435d2e80804c0c1aea4f5edd377d56c317a00aaf7dd797abe00255a32d74adc
+- at: 2026-12-24T19:13:27.017616+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1096","DEV-1318","DEV-1418","DEV-1466"]}'
+- at: 2026-12-24T19:13:38.759029+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

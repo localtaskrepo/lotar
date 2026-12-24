@@ -1,11 +1,11 @@
 title: Tag dialog suggests a tag the project no longer allows until the page reloads
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-24T16:48:58.675552+00:00
-modified: 2026-12-24T18:40:04.967623+00:00
+modified: 2026-12-24T18:47:29.663909+00:00
 effort: 2.29pt
 relationships:
   related:
@@ -52,6 +52,19 @@ comments:
   author: automation
   text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
   job: job-20261224T173027.607Z-308
+- date: 2026-12-24T18:47:17.836914+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `00a967b5e` (the only commit on `main..HEAD`), the ticket, DEV-1713, AGENTS.md, and the last commits on main to the touched files. The fix touches only `view/` and `smoke/`, as the ticket asks.
+    - **Logic:** `reload()` keeps the current config while it loads and when it fails: no `reset()`, so the pickers don't go empty. A reload that is still running when the panel switches project is dropped by `reset()`'s generation bump. `configChanges` catches an event that arrives during the first load. The tag-editor `watch` now also follows `tagCandidates` and `allowCustomTags`, so the hint updates.
+    - **Reran:** `npm run lint` passed. `npx vitest run --config view/vitest.config.ts view/__tests__/TaskPanel.configReload.spec.ts`: 5/5 passed. `npm run test:changed`: 7 files, 15 tests passed. `npm run test:smoke -- smoke/tests/ui.edit-tags.smoke.spec.ts`: 3/3 passed.
+    - **Fails before the fix:** with main's 3 source files put back, the new smoke test fails (`× stops suggesting a tag removed…`). The files are restored and the worktree is clean.
+    - **Screenshots:** read the fix agent's 12 shots (before and after, light and dark, 1920/1440/390). I took my own after shots against a scratch workspace. After `bakery` is removed from `config.yml`, only `backend` is offered, in both themes at all three widths. Going from `*` to a closed list shows the "isn't configured" hint for text already typed. At 390 px the page is 390 px wide (`scrollWidth` 390), so it doesn't scroll sideways.
+    - **Not checked by me:** a change saved on the settings page (it sends the same `config_updated` event), and a reconnect after the event stream was down (covered only by the unit spec).
+    - **Findings:** none blocking, none minor. No tickets filed.
+  job: job-20261224T173055.358Z-310
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6df97124120f27f098cad09a3bbaf949c5fe8885fb79b9a6542296f3f2d0f949
 - attachment: tag-dialog-list-changed-after-dark-1440.ca0067f395d76e4c95884f4dc32b5fdb.png
@@ -234,4 +247,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac1a29d7128f3400c83d6b14955e527dfd2c63614e3d7cb0adbd3159109823af6
+- at: 2026-12-24T18:47:29.450950+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, review-passed
+- at: 2026-12-24T18:47:29.663909+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, spare, review-passed
+    new: ui, spare
 fix_provider: claude

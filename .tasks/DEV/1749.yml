@@ -1,11 +1,11 @@
 title: 'A branch made before main''s tip was amended counts as unlanded work: finished tickets stay InProgress and rebases conflict in .tasks'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-24T17:11:43.599779+00:00
-modified: 2026-12-24T18:23:40.488625+00:00
+modified: 2026-12-24T18:54:02.309735+00:00
 effort: 2.29pt
 relationships:
   related:
@@ -44,6 +44,19 @@ comments:
       reason: the merge runs the full suite; test:changed ran 9 smoke files
     next: Review, then merge
   job: job-20261224T172431.141Z-286
+- date: 2026-12-24T18:53:52.577995+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** the ticket, its Done when, the fix comment, the diff of `46f5445f7` (landing, merge, finalize, orphans, worktree, CLI worktree handler, 2 test files, 2 help docs), and the recent main commits to those files. None of them conflicts with the change.
+    - **Logic:** `old_copy_base` in `landing.rs` only accepts a linear run of non-merge commits at the bottom of the branch, each matching a main commit's author, email, author date and subject plus its `diff-tree` outside the tasks directory. It stops at the first commit that doesn't match, so a commit that differs outside `.tasks`, and every commit after it, still counts as work. `rebase` in `merge.rs` uses `--onto <target> <copy>` and hands the same command to the merge agent on a conflict.
+    - **Done when:** all 4 boxes are covered by `dev955_refuse_done_test::an_old_copy_*` and `dev605_merge_without_agent_test::{only_the_work_after_*, a_branch_with_only_*}`. The docs in `agent.md` and `automation.md` match the code, including the `Left <commit> out of the rebase` message.
+    - **Fails before the fix:** I put the new tests on `46f5445f7^` in a scratch worktree. 3 of 4 fail there; the passing one guards copies that differ.
+    - **Reran:** `cargo nextest` on both test files passed (91). The filter `merge|worktree|landed|refuse_done|cleanup|orphan|landing|work_on_main` passed (290). `cargo clippy --all-targets` is clean, `rustfmt --check` passes on the changed files, and `prettier --check` passes on the 2 docs. `worktree.ts create` passed.
+    - **Not rerun:** `npm run test:changed`. The change has no UI.
+    - No findings, no tickets filed.
+  job: job-20261224T180508.480Z-344
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adf28393e701c65a0e3132a3648a8d535b3485e1ec5f655cd1bcac693ee5823bd
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8ebd6cace2e5bee6c5556f0bae4ada568299ff13b2f6e1f640a46cbb2956f6e4
@@ -147,4 +160,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8ebd6cace2e5bee6c5556f0bae4ada568299ff13b2f6e1f640a46cbb2956f6e4
+- at: 2026-12-24T18:54:01.952468+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent, spare
+    new: agent, spare, review-passed
+- at: 2026-12-24T18:54:02.309735+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: agent, spare, review-passed
+    new: agent, spare
 fix_provider: claude

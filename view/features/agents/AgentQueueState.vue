@@ -542,10 +542,14 @@ function items(folder: Folder): Item[] {
     font-size: 14px;
   }
 
-  /* The bold counts part the reasons; the narrow gap leaves room for six reasons at 390 px. */
+  /* The bold counts part the reasons; the narrow gap and labels leave room for seven reasons at 390 px. */
   .queue-state__reason + .queue-state__reason::before {
     content: '';
-    margin: 0 0 0 0.5em;
+    margin: 0 0 0 0.35em;
+  }
+
+  .queue-state__reason-label {
+    min-width: 1em;
   }
 }
 

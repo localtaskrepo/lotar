@@ -4,7 +4,7 @@ priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-16T14:05:42.246629+00:00
-modified: 2026-12-17T14:46:22.114796+00:00
+modified: 2026-12-24T19:13:27.016255+00:00
 relationships:
   depends_on:
   - DEV-1421
@@ -17,6 +17,7 @@ relationships:
   - DEV-1421
   - DEV-1401
   - DEV-1410
+  - DEV-1434
 comments:
 - date: 2026-12-16T14:08:38.733107+00:00
   author: claude
@@ -1132,4 +1133,9 @@ history:
   - field: tags
     old: health, automation-limit-reached, live-closing
     new: health, automation-limit-reached
+- at: 2026-12-24T19:13:27.016255+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1434"]}'
 fix_provider: claude

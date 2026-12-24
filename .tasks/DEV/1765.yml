@@ -1,0 +1,45 @@
+title: 'Refactor: dequeue_startable''s per-entry decision as one function that returns keep or take'
+status: Todo
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-24T19:08:33.159672+00:00
+modified: 2026-12-24T19:10:48.249100+00:00
+effort: 5.20pt
+relationships:
+  related:
+  - DEV-1530
+  - DEV-1753
+  - DEV-964
+description: |-
+  Found: crates/lotar-agent/src/services/agent_queue_service.rs (8165 lines, about 4000 before #[cfg(test)] at 3986) had 136 commits in 90 days, the most of any live source file. fn dequeue_startable (lines 2906-3077, 172 lines, nesting 6) makes the whole per-entry decision inline inside the with_locked_queue closure: 10 branches end in `keep.push(entry); continue;`, with shared mutable round state between them (slots, provider_slots, pauses and state.pauses, retry_due, busy, merge_waits). git log -L: 33 commits changed it in 90 days (DEV-964, 986, 1007, 1137, 1192, 1203, 1243, 1266, 1382 and others).
+  Why it matters: each queue rule (holds, retries, provider probes, check lock, agent hosts, queue: first) added another keep branch mid-loop. A branch that forgets keep.push(entry) before continue silently drops a queued entry, and nothing in the types prevents it. entries_waits (line 1941, 153 lines) repeats the same chain for the listing's reasons; 20 of the 33 commits changed both. Sharing a typed wait reason with it is a later step, out of scope here.
+  Done when: the loop body is its own function, e.g. a Round struct with the per-pass state and fn decide(&mut self, index, entry) -> Decision { Keep(entry), Take(entry) }; the loop only pushes by the decision, so an entry can't be dropped. Branch order and side effects unchanged (mark_try, recheck_at, claim_probes, reserve_on_host, take_reserved, claim_first, provider_slots.reserve). dequeue_startable ends under about 60 lines. The in-module tests call dequeue_startable 114 times (check lock, hosts, probes, queue: first, retries); add a test first only for a branch none reaches. Must pass: `cargo nextest run --cargo-profile dev -p lotar-agent -E 'test(/agent_queue_service::/)'`, `npm run lint`, `npm run test:changed`. DEV-1753 (Reviewing) touches the same file at other lines (711, 1056, 1598, 1609, 2103).
+tags:
+- health
+- spare
+custom_fields:
+  finding: code-health:2026-W52
+history:
+- at: 2026-12-24T19:08:34.520095+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1753","DEV-964"]}'
+- at: 2026-12-24T19:08:41.745745+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 5.20pt
+- at: 2026-12-24T19:10:48.093233+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-24T19:10:48.249100+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

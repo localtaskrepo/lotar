@@ -1,0 +1,133 @@
+title: 'Next builds start 4 to 8 hours apart: GitHub runs the hourly schedule of next.yml late'
+status: Reviewing
+priority: Medium
+type: Chore
+reporter: claude
+assignee: '@review'
+created: 2026-12-24T18:49:57.351814+00:00
+modified: 2026-12-24T19:25:46.191257+00:00
+effort: 1.72pt
+relationships:
+  blocks:
+  - DEV-1767
+  related:
+  - DEV-1412
+  - DEV-1414
+  - DEV-1561
+  - DEV-1641
+  - DEV-1684
+comments:
+- date: 2026-12-24T19:24:32.576536+00:00
+  author: claude
+  text: |-
+    A green commit on `main` now starts the next build itself, within about an hour, instead of waiting for GitHub's late schedule.
+
+    - **Start:** `next.yml` also runs when Quality Assurance succeeds on `main`. The hourly schedule stays as the fallback.
+    - **Pace:** `main` had 50 green runs on 2026-12-23, too many to build each. A new first job, `wait`, holds the tag until the last next build has ended and, if it succeeded, is an hour old. Then the newest green commit gets the tag.
+    - **macOS runners:** two next builds never run at once, so they don't compete with each other. Busy days will still ask for more runners in total: up to about 24 builds a day, 3 to 6 until now. Your choice of Intel Macs in DEV-1684 should ease that; it isn't built yet.
+    - **On this Mac:** `lotar-next` can now upgrade, and restart `lotar serve`, about hourly on busy days. A weekly stable needs a build that served 24 hours, so the release agent will need `brew pin lotar-next` more often. The release skill says so.
+    - **Unchanged:** a failed build is still retried at once, and `gh workflow run next.yml` still tags without the hour's wait.
+    - **Limits:** a build that runs longer than an hour delays the next tag until it ends. After five hours of waiting, the schedule takes over.
+    - **Security check:** `zizmor` flags every `workflow_run` trigger. I ignored that one finding, with the reason in the file: the jobs check out only `main`.
+    - **Sources outside the repo:** GitHub's workflow docs and zizmor's. They don't say whether a skipped job can cancel a waiting one, so those runs get their own concurrency group.
+    - **Overlap:** none with `main` or open branches.
+
+    **Predicts:** `gh run list --workflow next.yml` shows `workflow_run` starts, and tags follow a green commit within about an hour.
+    **Must not change:** retries of failed next builds, stable releases, and no new tag while a next build runs.
+    **Check on:** 2026-12-26, [DEV-1767](https://lotar.pyxzl.net/task/DEV-1767).
+  report:
+    commits:
+    - hash: 0bb309365947c45b33b20b80e1290e5c1bc996f2
+      what: start next.yml when QA succeeds on main, at most one new tag an hour
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:release
+      result: passed
+    - command: cargo nextest dev291_workflow_hardening_test
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI unit or smoke spec reaches these files
+    - command: next-prerelease.mjs --wait against GitHub, read-only
+      result: passed
+      reason: it waited for next.12, which still builds
+    - command: live next.yml run started by QA
+      result: not_run
+      reason: needs the merge, DEV-1767
+    next: Review, then merge; DEV-1767 checks it live from 2026-12-26
+  job: job-20261224T185710.698Z-413
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A96af0c60b8065097092f0fe0dc89868579147d33abcc202319b9b0545a8503e0
+description: |-
+  Found by the DEV-1414 check. `next.yml` has cron `23 * * * *`, but GitHub started it by schedule only 23 times from 2026-12-18T23:45Z to 2026-12-24T11:44Z, 3.5 to 8 hours apart. The first tag, `v0.17.0-next.1`, came 52 minutes after its own commit's QA went green, but 4 hours after the QA of DEV-1412's merge (`3ceb70c04`, green 2026-12-18T19:37Z).
+
+  `docs/release-guide.md` already says GitHub often runs the schedule hours late. A failed next build starts the workflow itself since DEV-1641; a new green commit still waits for the schedule.
+
+  Proposal: also start `next.yml` when Quality Assurance succeeds on main (`workflow_run`), and keep the schedule as the fallback. Check first that more builds don't overload the few macOS runners (DEV-1561, DEV-1641). Or accept the delay and close this as won't do.
+
+  ## Check
+
+  `gh run list --workflow next.yml --limit 30 --json event,createdAt`
+
+  ## Done when
+
+  - A green main commit gets its next tag within about an hour, or the owner accepts the delay.
+tags:
+- health
+- spare
+custom_fields:
+  finding: ci:next-schedule-late
+history:
+- at: 2026-12-24T18:49:57.768840+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1412","DEV-1414","DEV-1561","DEV-1641"]}'
+- at: 2026-12-24T18:50:04.811970+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.72pt
+- at: 2026-12-24T18:56:59.467172+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-24T18:57:01.473654+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-24T19:16:26.999933+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T19:16:28.142095+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A96af0c60b8065097092f0fe0dc89868579147d33abcc202319b9b0545a8503e0
+- at: 2026-12-24T19:24:19.956015+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1767"]}'
+- at: 2026-12-24T19:25:37.778625+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1684"]}'
+- at: 2026-12-24T19:25:46.191257+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

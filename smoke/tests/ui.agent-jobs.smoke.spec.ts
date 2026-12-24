@@ -724,8 +724,9 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
                         async () => (await title.textContent())?.trim() === 'Waits',
                     );
                     expect(await queueLineFit(page)).toMatchObject({ head: true, counts: true });
-                    // Five reasons at once still show every count; the labels shorten instead. All five are set
-                    // here: the worker's own memory and provider holds come and go as it looks at the queue.
+                    // Seven reasons at once still show every count; the labels shorten instead. All are set here:
+                    // the worker's own holds, and with them what an entry waits for, come and go as it looks at the
+                    // queue (DEV-1744: without the memory hold the fix waits for a free slot, a seventh reason).
                     await page.route('**/api/jobs?*', async (route) => {
                         if (!route.request().url().includes('active=true')) return route.fallback();
                         const response = await route.fetch();
@@ -733,6 +734,14 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
                         const since = new Date().toISOString();
                         body.data.queue = {
                             ...body.data.queue,
+                            pending: body.data.queue.pending.map((entry: { ticket_id: string }) =>
+                                entry.ticket_id === fix.id
+                                    ? { ...entry, waits_for: 'waiting for a free slot (max_parallel_jobs 0)' }
+                                    : entry,
+                            ),
+                            memory_error: null,
+                            load_allowance: null,
+                            load_paused: [],
                             memory_hold: { reason: 'macOS reports memory pressure warn', since },
                             provider_holds: [{ provider: 'claude', since, until }],
                             disk_hold: { reason: 'the disk is almost full', since },
@@ -749,7 +758,7 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
                     await waitForText(page, '[data-testid="agent-queue-state-line"]', 'Check lock');
                     await expect
                         .poll(() => line.getByTestId('agent-queue-state-reason').count(), { timeout: 10_000 })
-                        .toBeGreaterThanOrEqual(5);
+                        .toBe(7);
                     expect(await queueLineFit(page)).toMatchObject({ head: true, counts: true });
                     // Wait for a poll still inside the handler: a plain unroute continues it on the
                     // server, and its later fulfill rejects with "Route is already handled" (DEV-1518).
