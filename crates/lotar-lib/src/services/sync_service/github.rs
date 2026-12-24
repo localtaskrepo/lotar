@@ -43,15 +43,19 @@ pub(super) fn github_fetch_repo(client: &SyncClient, repo: &str) -> LoTaRResult<
     send_json_request(client, req, None)
 }
 
+/// The search query for a remote's `filter`. Without a state term GitHub finds
+/// open and closed issues; it has no `state:all` and matches nothing for it, so
+/// that term is dropped (DEV-1736).
 pub(super) fn github_build_search_query(repo: &str, filter: &str) -> String {
-    let normalized = normalize_github_repo(repo);
-    let mut query = format!("repo:{} type:issue", normalized);
-    if !filter_has_state(filter) {
-        query.push_str(" state:all");
-    }
-    if !filter.trim().is_empty() {
+    let mut query = format!("repo:{} type:issue", normalize_github_repo(repo));
+    let mut quoted = false;
+    let terms = filter.split(|c: char| {
+        quoted ^= c == '"';
+        !quoted && c.is_whitespace()
+    });
+    for term in terms.filter(|term| !term.is_empty() && !term.replace('"', "").eq_ignore_ascii_case("state:all")) {
         query.push(' ');
-        query.push_str(filter.trim());
+        query.push_str(term);
     }
     query
 }
@@ -157,8 +161,4 @@ pub(super) fn github_list_milestones(client: &SyncClient, repo: &str) -> LoTaRRe
 
 pub(super) fn normalize_github_repo(value: &str) -> String {
     value.trim().trim_start_matches('/').trim_end_matches('/').to_ascii_lowercase()
-}
-
-pub(super) fn filter_has_state(filter: &str) -> bool {
-    filter.split_whitespace().any(|token| token.to_ascii_lowercase().starts_with("state:"))
 }

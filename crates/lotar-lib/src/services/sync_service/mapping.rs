@@ -389,11 +389,20 @@ mod sync_mapping_tests {
     }
 
     #[test]
-    fn github_query_adds_state_when_missing() {
-        let query = github_build_search_query("owner/repo", "label:bug");
-        assert!(query.contains("repo:owner/repo"));
-        assert!(query.contains("state:all"));
-        assert!(query.contains("label:bug"));
+    fn github_query_never_sends_state_all() {
+        // DEV-1736: GitHub's search has no `state:all`; it matches no issue.
+        for (filter, sent) in [
+            ("label:bug", " label:bug"),
+            ("state:all", ""),
+            ("State:All label:bug", " label:bug"),
+            ("label:bug state:\"all\"", " label:bug"),
+            ("label:\"a  state:all b\" state:all", " label:\"a  state:all b\""),
+            ("state:open label:bug", " state:open label:bug"),
+            ("state:closed", " state:closed"),
+            ("is:open", " is:open"),
+        ] {
+            assert_eq!(github_build_search_query("owner/repo", filter), format!("repo:owner/repo type:issue{sent}"), "filter {filter}");
+        }
     }
 
     #[test]

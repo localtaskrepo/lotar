@@ -1,11 +1,10 @@
 title: 'lotar push ignores when_empty: clear for a GitHub body, and add: labels for a ticket without tags'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-24T14:32:09.631085+00:00
-modified: 2026-12-24T15:13:43.168791+00:00
+modified: 2026-12-24T15:56:34.075898+00:00
 effort: 2.30pt
 relationships:
   blocks:
@@ -15,6 +14,8 @@ relationships:
   - DEV-1736
   - DEV-1737
   - DEV-1742
+  - DEV-1734
+  - DEV-1523
 comments:
 - date: 2026-12-24T14:45:21.522231+00:00
   author: claude
@@ -62,9 +63,53 @@ comments:
     - **Checked**: the Jira "both empty" match in `payloads.rs:322` only applies when neither side has a value, so it drops no real change. The GitHub null body read as `""` (`remote_fields.rs:96`) doesn't change a pull: a pull treats empty and missing the same.
     - **Minor, filed**: [DEV-1742](https://lotar.pyxzl.net/task/DEV-1742). Without a `tags` mapping, a `priority` label push still replaces all of an issue's labels. This was already the case before this change. It depends on this ticket.
   job: job-20261224T144529.908Z-139
+- date: 2026-12-24T15:53:17.841075+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1738` is in `main`.
+
+    - Rebased `agent/DEV-1738` onto `main` (`83b2d92cad90`): `fd42517fb9d0`
+    - Waited 8 s after CI for the merge of DEV-1734 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 16 min on `fd42517fb9d0`: https://github.com/localtaskrepo/lotar/actions/runs/51616367398
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1738` onto `main` (`84ba6398f6ed`): `38e5ee3108a4`
+    - The CI run passed on `fd42517fb9d0`, and the rebase onto `main` was clean: `38e5ee3108a4` landed without a new run
+    - Fast-forwarded `main` to `38e5ee3108a4`
+    - Amended the pending `.tasks` changes into the merged commit: `4ad3cba9e4d7`
+    - Pushed 3 commits to `origin/main`
+  report:
+    commits:
+    - hash: 89b2868a5
+      what: DEV-1721 release add, move and remove stop at an unknown ticket after they already changed the others
+    - hash: 84ba6398f
+      what: DEV-1734 reference add code accepts line 0, a range past the end and an anchor without a line, and saves another place
+    - hash: 4ad3cba9e
+      what: 'DEV-1738 lotar push ignores when_empty: clear for a GitHub body, and add: labels for a ticket without tags'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51616367398, on `fd42517fb9d0` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51616367398, on `fd42517fb9d0` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51616367398, on `fd42517fb9d0` before a clean rebase'
+- date: 2026-12-24T15:56:21.373861+00:00
+  author: automation
+  text: DEV-1738 is on main (`@localtaskrepo/lotar` at `4ad3cba9e`, `step lotar` at `4ad3cba9e`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 4ad3cba9e4d723d9e5241545a9a6b08e8ec27b26
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A76dc203a1d74a2965c78c92be452f4b57063a719b56c5be8cb4ad64d00ed5456
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa43a6bdaaa7f25ad969f1cf92582f059c640de37ad1731703af019315e96f822
+releases:
+- 34
 description: |-
   Found in the spare pass DEV-1735, reproduced with the installed `lotar` 0.18.0-next.11 against a local mock GitHub server. Both happen when the local field is empty.
 
@@ -167,5 +212,49 @@ history:
     new: '@merge'
   - field: tags
     old: spare, review-passed
+    new: spare
+- at: 2026-12-24T15:53:18.200402+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1734"]}'
+- at: 2026-12-24T15:53:19.730133+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2026-12-24T15:56:21.112539+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-24T15:56:22.046230+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-24T15:56:22.785300+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-24T15:56:28.594703+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-24T15:56:33.787925+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-24T15:56:34.075898+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
     new: spare
 fix_provider: claude

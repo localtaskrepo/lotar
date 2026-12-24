@@ -169,7 +169,7 @@ This guarantees pull→push and push→pull round-trips are no-ops unless a mapp
 ## Pitfalls
 
 - Pull without `--project` uses `default_project` when set; if it is empty, Jira remotes fall back to the remote Jira project key as the local prefix (which may not match your local naming).
-- GitHub `filter` uses the Search API, which caps results at 1000 issues and may omit fields compared to the issues list API.
+- GitHub `filter` uses the Search API, which caps results at 1000 issues and may omit fields compared to the issues list API. A filter without a state term (`state:open`, `is:closed`) returns open and closed issues. The search has no `state:all` (it matches nothing), so LoTaR drops that term from the query.
 
 ## Platform notes
 

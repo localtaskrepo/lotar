@@ -1,17 +1,72 @@
 title: Web settings text for cleanup_on_done still says only done tickets lose their worktree
-status: Todo
+status: Reviewing
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@review-shots'
 created: 2026-12-24T14:21:24.053082+00:00
-modified: 2026-12-24T15:13:44.411596+00:00
+modified: 2026-12-24T16:03:39.928275+00:00
 effort: 1.69pt
 relationships:
   depends_on:
   - DEV-1712
   related:
   - DEV-1712
+comments:
+- date: 2026-12-24T16:03:29.597244+00:00
+  author: claude
+  text: |-
+    The Agents settings text for `cleanup_on_done` now names both cases.
+
+    - New text: "Remove the worktree once the task is in a done state, or once a merge job has landed its work." (`view/features/agents/ConfigAgentSection.vue:161`)
+    - "after a successful job" is gone too: `docs/help/agent.md` says a done ticket loses its worktree whoever set the status.
+    - The label "When the task is done" is unchanged; the ticket asks for the description only.
+    - Help docs already matched, no other copy of the old text in the repo. No overlap with `main`; `git merge-tree` is clean.
+    - Screenshots: the cleanup settings group, before and after, light and dark, at 1920, 1440 and 390 px. The group is equally wide at 1440 and 1920, so those pairs are identical images. I looked at four of the twelve (before light 1440, after light 1440, after dark 1440 and 390).
+    - The accessibility snapshot and Lighthouse from `ui-review` weren't run: no control changed.
+
+    ![agent-cleanup-after-dark-1440](attachment:agent-cleanup-after-dark-1440.c4928d92349c864dd9f6b7330667b770.webp)
+    ![agent-cleanup-after-dark-1920](attachment:agent-cleanup-after-dark-1920.c4928d92349c864dd9f6b7330667b770.webp)
+    ![agent-cleanup-after-dark-390](attachment:agent-cleanup-after-dark-390.0db4d7301fc351be807688324d868c52.webp)
+    ![agent-cleanup-after-light-1440](attachment:agent-cleanup-after-light-1440.9592bbe93732438058474c154d685358.webp)
+    ![agent-cleanup-after-light-1920](attachment:agent-cleanup-after-light-1920.9592bbe93732438058474c154d685358.webp)
+    ![agent-cleanup-after-light-390](attachment:agent-cleanup-after-light-390.ab4ca50b03961c8253ef48855dbbe6d1.webp)
+    ![agent-cleanup-before-dark-1440](attachment:agent-cleanup-before-dark-1440.53537060ad5396dadf82334da3912cbd.webp)
+    ![agent-cleanup-before-dark-1920](attachment:agent-cleanup-before-dark-1920.53537060ad5396dadf82334da3912cbd.webp)
+    ![agent-cleanup-before-dark-390](attachment:agent-cleanup-before-dark-390.bb835d6f8f2c17a36431246d3d4439a0.webp)
+    ![agent-cleanup-before-light-1440](attachment:agent-cleanup-before-light-1440.35bcca21c045dd02794a5641e362d446.webp)
+    ![agent-cleanup-before-light-1920](attachment:agent-cleanup-before-light-1920.35bcca21c045dd02794a5641e362d446.webp)
+    ![agent-cleanup-before-light-390](attachment:agent-cleanup-before-light-390.45cefbb2bf6fd83877bbc1904a105924.webp)
+  report:
+    commits:
+    - hash: 0aa7779ea
+      what: settings description names both cases
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: test:changed picks, 16 UI unit specs (398 tests)
+      result: passed
+    - command: test:changed picks, smoke perf.budgets
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261224T151344.785Z-165
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af0188a85b5a2a53bf430e18a8abf13efe97a29f1cc726e309832badce6bc21e7
+- attachment: agent-cleanup-after-dark-1440.c4928d92349c864dd9f6b7330667b770.webp
+- attachment: agent-cleanup-after-dark-1920.c4928d92349c864dd9f6b7330667b770.webp
+- attachment: agent-cleanup-after-dark-390.0db4d7301fc351be807688324d868c52.webp
+- attachment: agent-cleanup-after-light-1440.9592bbe93732438058474c154d685358.webp
+- attachment: agent-cleanup-after-light-1920.9592bbe93732438058474c154d685358.webp
+- attachment: agent-cleanup-after-light-390.ab4ca50b03961c8253ef48855dbbe6d1.webp
+- attachment: agent-cleanup-before-dark-1440.53537060ad5396dadf82334da3912cbd.webp
+- attachment: agent-cleanup-before-dark-1920.53537060ad5396dadf82334da3912cbd.webp
+- attachment: agent-cleanup-before-dark-390.bb835d6f8f2c17a36431246d3d4439a0.webp
+- attachment: agent-cleanup-before-light-1440.35bcca21c045dd02794a5641e362d446.webp
+- attachment: agent-cleanup-before-light-1920.35bcca21c045dd02794a5641e362d446.webp
+- attachment: agent-cleanup-before-light-390.45cefbb2bf6fd83877bbc1904a105924.webp
 description: |-
   Found in the DEV-1712 review: since DEV-1712, `cleanup_on_done` also removes the worktree of an open ticket once a merge job recorded its commit as landed. `view/features/agents/ConfigAgentSection.vue:161` still reads "Remove the worktree after a successful job once its task is in a done state." `docs/help/agent.md` and `config-reference.md` already describe the new behaviour.
 
@@ -59,3 +114,29 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-24T15:59:09.244208+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T15:59:10.437854+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af0188a85b5a2a53bf430e18a8abf13efe97a29f1cc726e309832badce6bc21e7
+- at: 2026-12-24T16:01:02.551466+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agent-cleanup-after-dark-1440.c4928d92349c864dd9f6b7330667b770.webp, attachment:agent-cleanup-after-dark-1920.c4928d92349c864dd9f6b7330667b770.webp, attachment:agent-cleanup-after-dark-390.0db4d7301fc351be807688324d868c52.webp, attachment:agent-cleanup-after-light-1440.9592bbe93732438058474c154d685358.webp, attachment:agent-cleanup-after-light-1920.9592bbe93732438058474c154d685358.webp, attachment:agent-cleanup-after-light-390.ab4ca50b03961c8253ef48855dbbe6d1.webp, attachment:agent-cleanup-before-dark-1440.53537060ad5396dadf82334da3912cbd.webp, attachment:agent-cleanup-before-dark-1920.53537060ad5396dadf82334da3912cbd.webp, attachment:agent-cleanup-before-dark-390.bb835d6f8f2c17a36431246d3d4439a0.webp, attachment:agent-cleanup-before-light-1440.35bcca21c045dd02794a5641e362d446.webp, attachment:agent-cleanup-before-light-1920.35bcca21c045dd02794a5641e362d446.webp, attachment:agent-cleanup-before-light-390.45cefbb2bf6fd83877bbc1904a105924.webp
+- at: 2026-12-24T16:03:39.928275+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+fix_provider: claude

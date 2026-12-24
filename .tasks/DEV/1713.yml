@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-24T11:10:56.149066+00:00
-modified: 2026-12-24T15:39:19.351762+00:00
+modified: 2026-12-24T15:56:31.234988+00:00
 effort: 2.34pt
 relationships:
   related:
@@ -77,6 +77,12 @@ comments:
     - **Note for the merge:** `git merge-tree main HEAD` conflicts in `docs/help/mcp-tools.md`. The cause is the `task_create` Behavior line, which DEV-1715 changed on main after this branch was made. The rebase has to keep both edits.
     - No minor findings and no tickets filed.
   job: job-20261224T153325.421Z-136
+- date: 2026-12-24T15:56:09.864826+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1713` onto `main` conflicts in `docs/help/mcp-tools.md`; lotar aborted the rebase, `agent/DEV-1713` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab78bf92ef36c0ea3c15fe12382b0b059a15634c877d70f0d84b68ad2a8eef685
 - attachment: tag-refused-after-dark-1440.719cc3a81474a4fe4792d305e611401c.png
@@ -104,6 +110,7 @@ references:
 - attachment: tag-suggestions-before-light-1920.d0873b45d473bf627eac6bd3206219f8.png
 - attachment: tag-suggestions-before-light-390.ae0c8384ae790cfee26286d835c5d706.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A89a730e4168ea0e1aecdd5b96d6a31a5217f2b8f523c10bf02e5ac8e1f048ae2
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A61255cb64c6ed26212e753df1a256c1e5d5d9391014fc882cb6c529ae045af10
 description: |-
   REST and MCP save any tag on a ticket, also one the project's `issue.tags` list doesn't allow. The CLI refuses the same tag.
 
@@ -342,4 +349,9 @@ history:
   - field: tags
     old: api, spare, ui, review-passed
     new: api, spare, ui
+- at: 2026-12-24T15:56:31.234988+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A61255cb64c6ed26212e753df1a256c1e5d5d9391014fc882cb6c529ae045af10
 fix_provider: claude

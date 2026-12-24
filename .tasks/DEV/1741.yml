@@ -1,11 +1,11 @@
 title: 'Docs out of date: automation tracker counts (third time), crate table'
-status: InProgress
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-24T15:11:36.167595+00:00
-modified: 2026-12-24T15:51:00.719762+00:00
+modified: 2026-12-24T15:53:56.275123+00:00
 effort: 3.81pt
 relationships:
   related:
@@ -16,6 +16,42 @@ relationships:
   - DEV-1495
   - DEV-1516
   - DEV-1428
+comments:
+- date: 2026-12-24T15:53:32.827004+00:00
+  author: claude
+  text: |-
+    Both docs corrected in `c98e7973b`; the tracker no longer carries counts or test lists that can drift.
+
+    - `docs/developers/agent-automation-tracker.md`: the 67-test line, the smoke total and all per-spec test tables are gone. In their place are commands that count the tests or list one spec's tests; I ran the smoke ones, and the Rust one gives 69 for the integration file.
+    - The smoke command counts 435, not the ticket's 431: it also finds `it.each` and `it.skipIf`.
+    - `lotar due` is now `due-date`, also in the "Fixed" table at the end of the page. The runner row in Key Files names `crates/lotar-agent-t3/src/`.
+    - `docs/developers/main.md`: new row for `crates/lotar-agent-t3` (T3 Code runner, `lotar-lib` feature `t3`, on by default). The `lotar-agent` row now names only the harnessmux and `command` runners.
+    - Overlap with `main`: none in these files, `git merge-tree` is clean.
+  report:
+    commits:
+    - hash: c98e7973b
+      what: tracker without counts and test lists, crate table with lotar-agent-t3
+    checks:
+    - command: npm run lint (its 7 parts, run in parallel)
+      result: passed
+    - command: nextest dev82_contract_semantics_test, ci_windows_reporting_contract_test
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no spec reaches these two docs
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Docs-only diff check, then merge
+  job: job-20261224T152633.069Z-176
+- date: 2026-12-24T15:53:54.138283+00:00
+  author: automation
+  text: |-
+    Review: passed by the docs-only check, no review agent (STD-707): the merge's checks are the gate
+
+    - `docs/developers/agent-automation-tracker.md`
+    - `docs/developers/main.md`
+  job: job-20261224T155342.426Z-196
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1f97fcf1eb0c6f568c95c486db541b61efd63d57f3a20cc010f2d8d39b9ccc9b
 description: |-
@@ -66,3 +102,37 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1f97fcf1eb0c6f568c95c486db541b61efd63d57f3a20cc010f2d8d39b9ccc9b
+- at: 2026-12-24T15:53:32.679205+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, docs-only
+- at: 2026-12-24T15:53:42.213726+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-docs'
+- at: 2026-12-24T15:53:55.046331+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, docs-only
+    new: health, spare, docs-only, review-passed
+- at: 2026-12-24T15:53:56.275123+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-docs'
+    new: '@merge'
+  - field: tags
+    old: health, spare, docs-only, review-passed
+    new: health, spare
+fix_provider: claude

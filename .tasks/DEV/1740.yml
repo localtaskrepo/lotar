@@ -1,15 +1,37 @@
 title: Check that landed tickets' worktrees go once the installed lotar has DEV-1712
-status: Todo
+status: Blocked
 priority: Low
 type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-24T15:02:10.808422+00:00
-modified: 2026-12-24T15:05:33.989399+00:00
+modified: 2026-12-24T15:54:33.823201+00:00
+due_date: 2026-12-25
 effort: 1.71pt
 relationships:
   related:
   - DEV-1712
+comments:
+- date: 2026-12-24T15:54:26.613846+00:00
+  author: claude
+  text: |-
+    Not checkable yet: the installed lotar still lacks the DEV-1712 fix. Checking again on 2026-12-25; nothing for you to do.
+
+    - **Installed:** `0.18.0-next.11`, built from `60bf4e862`, before `b0b99f1a3`.
+    - **Waits for:** the next prerelease, then this Mac's hourly `lotar-next` upgrade. Both run by themselves.
+    - **Ready to build:** `83b2d92ca` on `main` holds the fix and its CI passed. GitHub's hourly `next.yml` schedule is running late (last run 12:32 UTC).
+    - **Count now:** `git worktree list` shows 65 lines for gairola and 71 for foundera, main checkouts included (62 and 69 noted after the merge).
+    - **The date is my estimate.** To test the build first: `git merge-base --is-ancestor b0b99f1a3 v<installed version>`.
+    - No files changed, no commits.
+  report:
+    checks:
+    - command: worktrees of landed gairola/foundera tickets
+      result: not_run
+      reason: installed lotar lacks b0b99f1a3
+    next: 'From 2026-12-25: run the check once the installed lotar holds b0b99f1a3 and a few gairola and foundera jobs have ended'
+  job: job-20261224T150534.204Z-157
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7700cc3c75e3fedaf9b91cb49b272c9f5f70da0b49218e2c012294e09878d9bb
 description: |-
   Found: DEV-1712 (`b0b99f1a3`) removes a landed ticket's worktree before Done, but the installed `lotar 0.18.0-next.11` predates it. On 2026-12-24 after the merge: 62 gairola and 69 foundera worktrees.
 
@@ -19,6 +41,7 @@ description: |-
 tags:
 - health
 - spare
+- waits
 history:
 - at: 2026-12-24T15:02:11.679364+00:00
   actor: claude
@@ -41,3 +64,29 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-24T15:53:48.274556+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T15:53:53.881789+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7700cc3c75e3fedaf9b91cb49b272c9f5f70da0b49218e2c012294e09878d9bb
+- at: 2026-12-24T15:54:27.520054+00:00
+  actor: claude
+  changes:
+  - field: due_date
+    new: 2026-12-25
+  - field: tags
+    old: health, spare
+    new: health, spare, waits
+- at: 2026-12-24T15:54:33.823201+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+fix_provider: claude

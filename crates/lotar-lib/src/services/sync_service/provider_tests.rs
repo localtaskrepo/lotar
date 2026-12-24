@@ -192,7 +192,9 @@ mod http {
         assert!(warnings.is_empty(), "{warnings:?}");
         let requests = api.requests();
         assert_eq!(requests.len(), 2, "only the two search pages");
-        assert!(query_param(&requests[0], "q").unwrap().contains("repo%3Aorg%2Frepo"));
+        let query = query_param(&requests[0], "q").unwrap();
+        assert!(query.contains("repo%3Aorg%2Frepo"));
+        assert!(!query.contains("state"), "DEV-1736: {query}");
     }
 
     #[test]
@@ -208,7 +210,10 @@ mod http {
         let mut warnings = Vec::new();
         github_validate_search(&api.client(SyncProvider::Github), "org/repo", "is:open", &mut warnings).unwrap();
         assert!(warnings[0].contains("search API"));
-        assert_eq!(query_param(&api.requests()[0], "per_page"), Some("1"));
+        let requests = api.requests();
+        assert_eq!(query_param(&requests[0], "per_page"), Some("1"));
+        let query = query_param(&requests[0], "q").unwrap();
+        assert!(query.contains("is%3Aopen") && !query.contains("state"), "DEV-1736: {query}");
     }
 
     #[test]

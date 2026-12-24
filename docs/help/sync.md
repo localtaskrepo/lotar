@@ -90,7 +90,7 @@ Run `lotar config validate --project DEMO` to check the file. That only checks t
 The `filter` setting chooses which issues a pull reads:
 
 - **Jira**: `filter` is the whole JQL query and replaces the default `project = <key>`. Include the project yourself, for example `filter: "project = ENG AND status != Done"`.
-- **GitHub**: `filter` adds search terms to the repository, for example `filter: "label:bug"`. Without a `state:` term, LoTaR adds `state:all`. GitHub search returns at most 1000 issues and can leave out some fields.
+- **GitHub**: `filter` adds search terms to the repository, for example `filter: "label:bug"`. Without a state term such as `state:open` or `is:closed`, a pull reads open and closed issues. `state:all` means the same: LoTaR leaves it out, because GitHub search does not know it. GitHub search returns at most 1000 issues and can leave out some fields.
 
 `push_tags` chooses which tasks a push sends. A task goes only when it has one of the listed tags (any case); a task named with `--task` that has none is skipped. Without `push_tags`, push sends every task in the project. This lets a public GitHub repository take in new issues by pull while only the tasks you tag become public issues:
 

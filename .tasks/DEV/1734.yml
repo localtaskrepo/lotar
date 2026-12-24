@@ -1,16 +1,17 @@
 title: reference add code accepts line 0, a range past the end and an anchor without a line, and saves another place
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-24T14:21:35.675664+00:00
-modified: 2026-12-24T15:52:59.140483+00:00
+modified: 2026-12-24T15:56:41.254608+00:00
 effort: 2.30pt
 relationships:
   related:
   - DEV-1726
   - DEV-1733
+  - DEV-1738
+  - DEV-1523
 comments:
 - date: 2026-12-24T14:37:31.175908+00:00
   author: claude
@@ -83,9 +84,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51616540689, on `7e965d8bcc78` before a clean rebase'
+- date: 2026-12-24T15:56:35.237983+00:00
+  author: automation
+  text: DEV-1734 is on main (`@localtaskrepo/lotar` at `84ba6398f`, `step lotar` at `4ad3cba9e`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 84ba6398f6ed9cc4ca59c9ad41ebff682e58cbed
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab4e043ee347578834a8a0736618d262bffb3361da6b2f6a0a39b6182ebe5ce0a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa8e6ff618d6c17bcd1f6f6287471771e021175247d12fd879e91544304833bba
+releases:
+- 34
 description: |-
   Found in the spare pass DEV-1726, reproduced in a scratch workspace with the installed `lotar` on a file of 6 lines.
 
@@ -111,7 +124,6 @@ description: |-
   - [ ] A test that fails before the fix covers the refused forms.
 tags:
 - spare
-- live-pending
 history:
 - at: 2026-12-24T14:21:36.998998+00:00
   actor: claude
@@ -183,4 +195,42 @@ history:
   - field: tags
     old: spare
     new: spare, live-pending
+- at: 2026-12-24T15:53:18.199987+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1738"]}'
+- at: 2026-12-24T15:56:34.966190+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-24T15:56:35.469217+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-24T15:56:35.796362+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-24T15:56:36.705232+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-24T15:56:41.028675+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-24T15:56:41.254608+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
 fix_provider: claude
