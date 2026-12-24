@@ -160,8 +160,8 @@ fn domain_service_error(id: Option<Value>, envelope: &str, error: &crate::errors
         | LoTaRError::IndexError(_)
         | LoTaRError::Message(_)
         | LoTaRError::Conflict(_) => err(id, -32000, envelope, Some(json!({ "message": error.to_string() }))),
-        // Classified by its cause, with the whole message (DEV-1253).
-        LoTaRError::SprintCleanupFailed { source, .. } => {
+        // Classified by its cause, with the whole message (DEV-1253, DEV-1721).
+        LoTaRError::SprintCleanupFailed { source, .. } | LoTaRError::PartlyChanged { source, .. } => {
             let mut response = domain_service_error(id, envelope, source);
             if let Some(error_body) = response.error.as_mut() {
                 error_body.data = Some(json!({ "message": error.to_string() }));

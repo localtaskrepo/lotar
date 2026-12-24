@@ -339,7 +339,9 @@ impl ReleaseService {
     }
 
     /// Add tickets to a release, move them into it (leaving their other
-    /// releases), or remove them from it.
+    /// releases), or remove them from it. A ticket that can't be changed
+    /// stops the call before it changes any; a write that fails later is a
+    /// [`LoTaRError::PartlyChanged`] when tickets were changed before it.
     pub fn assign(storage: &mut Storage, reference: &str, tasks: &[String], action: ReleaseAssignmentAction) -> LoTaRResult<ReleaseAssignmentOutcome> {
         // Callers show a ValidationError's bare text here: a refused lookup or
         // update keeps its "Validation error: ".
@@ -351,16 +353,9 @@ impl ReleaseService {
             return Err(LoTaRError::ValidationError("Provide at least one task identifier via arguments or --select filters.".to_string()));
         }
         let record = Self::resolve(&storage.root_path, reference).map_err(in_full)?;
-        let mut modified = Vec::new();
-        let mut unchanged = Vec::new();
-        let mut seen = BTreeSet::new();
-        for raw in tasks {
-            let task_id =
-                crate::services::sprint_assignment::resolve_task_identifier(storage, raw).map_err(|error| LoTaRError::ValidationError(error.to_string()))?;
-            if !seen.insert(task_id.clone()) {
-                continue;
-            }
-            let task = TaskService::get(storage, &task_id, None).map_err(in_full)?;
+        // The ticket's releases after the action; `None` when it stays as it is.
+        let wanted = |storage: &Storage, task_id: &str| -> LoTaRResult<Option<Vec<u32>>> {
+            let task = TaskService::get_without_progress(storage, task_id, None)?;
             let mut releases: Vec<u32> = match action {
                 ReleaseAssignmentAction::Add => task.releases.iter().copied().chain([record.id]).collect(),
                 ReleaseAssignmentAction::Move => vec![record.id],
@@ -368,12 +363,40 @@ impl ReleaseService {
             };
             releases.sort_unstable();
             releases.dedup();
-            if releases == task.releases {
-                unchanged.push(task_id);
+            Ok((releases != task.releases).then_some(releases))
+        };
+
+        // Every ticket is checked before the first write, so that a refused
+        // one changes none (DEV-1721).
+        let mut task_ids: Vec<String> = Vec::new();
+        let mut seen = BTreeSet::new();
+        for raw in tasks {
+            let task_id =
+                crate::services::sprint_assignment::resolve_task_identifier(storage, raw).map_err(|error| LoTaRError::ValidationError(error.to_string()))?;
+            if !seen.insert(task_id.clone()) {
                 continue;
             }
-            TaskService::update_with_receipt(storage, &task_id, releases_patch(releases), TaskUpdateContext::default()).map_err(in_full)?;
-            modified.push(task_id);
+            if let Some(releases) = wanted(storage, &task_id).map_err(in_full)? {
+                Self::ensure_exist(&storage.root_path, &releases)?;
+                TaskService::ensure_updatable(storage, &task_id).map_err(in_full)?;
+            }
+            task_ids.push(task_id);
+        }
+
+        let mut modified: Vec<String> = Vec::new();
+        let mut unchanged = Vec::new();
+        for task_id in task_ids {
+            // Read again: automation on an earlier ticket can change this one.
+            let changed = wanted(storage, &task_id).and_then(|releases| match releases {
+                Some(releases) => TaskService::update_with_receipt(storage, &task_id, releases_patch(releases), TaskUpdateContext::default()).map(|_| true),
+                None => Ok(false),
+            });
+            match changed {
+                Ok(true) => modified.push(task_id),
+                Ok(false) => unchanged.push(task_id),
+                Err(error) if modified.is_empty() => return Err(in_full(error)),
+                Err(source) => return Err(LoTaRError::PartlyChanged { changed: modified, failed: task_id, source: Box::new(source) }),
+            }
         }
         Ok(ReleaseAssignmentOutcome { action, record, modified, unchanged })
     }

@@ -237,8 +237,9 @@ or journal data. Unavailable locks and pending recovery are reported explicitly.
 - **Effect:** Deletes the release and takes it off its tasks. Response `{ status, deleted, release_id, removed_from[] }`.
 
 ### `release_add` / `release_move` / `release_remove`
-- **Params:** `release`, `tasks` (ID or array), and/or `query` (web search syntax selecting more tasks).
+- **Params:** `release`, `tasks` (ID or array), and/or `query` (web search syntax selecting more tasks), `force_archived`.
 - **Effect:** `add` keeps a task's other releases, `move` replaces them, `remove` takes this one off. Response `{ status, action, release_id, release_version, modified[], unchanged[] }`.
+- **Refused:** unknown and soft-deleted tasks, and archived ones without `force_archived: true`. No task is changed when one of several is refused.
 
 ### `release_backlog`
 - **Params:** `project`, `query`, `limit` (default 50, max 200), `cursor`.

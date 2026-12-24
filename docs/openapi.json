@@ -2793,7 +2793,7 @@
     "/api/releases/add": {
       "post": {
         "summary": "Add tickets to a release",
-        "description": "Adds the tickets named in tasks and those query selects. A ticket keeps its other releases: releases are not exclusive.",
+        "description": "Adds the tickets named in tasks and those query selects. A ticket keeps its other releases: releases are not exclusive. An unknown or soft-deleted ticket, or an archived one without force_archived=true, is refused and no ticket is changed. When saving a ticket fails after that check, `details` is `partly_changed` and names the tickets already changed.",
         "parameters": [{ "$ref": "#/components/parameters/HubFolder" }],
         "requestBody": {
           "required": true,
@@ -2838,7 +2838,7 @@
     "/api/releases/move": {
       "post": {
         "summary": "Move tickets to a release",
-        "description": "Like add, but replaces each ticket's other releases with this one.",
+        "description": "Like add, but replaces each ticket's other releases with this one. An unknown or soft-deleted ticket, or an archived one without force_archived=true, is refused and no ticket is changed. When saving a ticket fails after that check, `details` is `partly_changed` and names the tickets already changed.",
         "parameters": [{ "$ref": "#/components/parameters/HubFolder" }],
         "requestBody": {
           "required": true,
@@ -2882,7 +2882,7 @@
     "/api/releases/remove": {
       "post": {
         "summary": "Remove tickets from a release",
-        "description": "Takes the release off the tickets named in tasks and those query selects.",
+        "description": "Takes the release off the tickets named in tasks and those query selects. An unknown or soft-deleted ticket, or an archived one without force_archived=true, is refused and no ticket is changed. When saving a ticket fails after that check, `details` is `partly_changed` and names the tickets already changed.",
         "parameters": [{ "$ref": "#/components/parameters/HubFolder" }],
         "requestBody": {
           "required": true,
@@ -13691,7 +13691,8 @@
               "config",
               "io",
               "message",
-              "sprint_cleanup_failed"
+              "sprint_cleanup_failed",
+              "partly_changed"
             ]
           },
           "message": {
@@ -13700,7 +13701,14 @@
           },
           "id": {
             "type": "string",
-            "description": "The task id, on `invalid_task_id` and `task_not_found`; the job id, on `job_not_found`."
+            "description": "The task id, on `invalid_task_id` and `task_not_found`; the job id, on `job_not_found`; the ticket that failed, on `partly_changed`."
+          },
+          "changed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "On `partly_changed`: the tickets changed before the one in `id` failed. They stay changed."
           },
           "sprint": {
             "type": "integer",

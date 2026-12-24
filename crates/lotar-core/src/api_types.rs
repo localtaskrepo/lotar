@@ -94,6 +94,12 @@ pub enum ApiErrorDetails {
         sprint: u32,
         source: Box<ApiErrorDetails>,
     },
+    /// Some of several tickets were changed before `id` failed.
+    PartlyChanged {
+        changed: Vec<String>,
+        id: String,
+        source: Box<ApiErrorDetails>,
+    },
 }
 
 impl From<&LoTaRError> for ApiErrorDetails {
@@ -114,6 +120,9 @@ impl From<&LoTaRError> for ApiErrorDetails {
             LoTaRError::IoError(err) => Self::Io { message: err.to_string(), busy: err.kind() == std::io::ErrorKind::WouldBlock },
             LoTaRError::Message(message) => Self::Message { message: message.clone() },
             LoTaRError::SprintCleanupFailed { sprint, source } => Self::SprintCleanupFailed { sprint: *sprint, source: Box::new(Self::from(source.as_ref())) },
+            LoTaRError::PartlyChanged { changed, failed, source } => {
+                Self::PartlyChanged { changed: changed.clone(), id: failed.clone(), source: Box::new(Self::from(source.as_ref())) }
+            }
         }
     }
 }
@@ -135,6 +144,7 @@ impl From<ApiErrorDetails> for LoTaRError {
             ApiErrorDetails::Io { message, busy } => Self::IoError(Error::new(if busy { ErrorKind::WouldBlock } else { ErrorKind::Other }, message)),
             ApiErrorDetails::Config { message } | ApiErrorDetails::Message { message } => Self::Message(message),
             ApiErrorDetails::SprintCleanupFailed { sprint, source } => Self::SprintCleanupFailed { sprint, source: Box::new((*source).into()) },
+            ApiErrorDetails::PartlyChanged { changed, id, source } => Self::PartlyChanged { changed, failed: id, source: Box::new((*source).into()) },
         }
     }
 }
@@ -182,6 +192,11 @@ mod tests {
             LoTaRError::IoError(Error::new(ErrorKind::WouldBlock, "lock busy")),
             LoTaRError::Message("No sprints found.".into()),
             LoTaRError::SprintCleanupFailed { sprint: 3, source: Box::new(LoTaRError::IoError(Error::other("read-only"))) },
+            LoTaRError::PartlyChanged {
+                changed: vec!["DEV-1".into(), "DEV-2".into()],
+                failed: "DEV-3".into(),
+                source: Box::new(LoTaRError::IoError(Error::other("disk full"))),
+            },
         ];
         for error in errors {
             let wire = serde_json::to_value(ApiErrorDetails::from(&error)).unwrap();

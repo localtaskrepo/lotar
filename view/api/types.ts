@@ -1541,6 +1541,7 @@ export type ApiErrorDetails =
     /** `busy`: another writer holds the storage lock; the same request can succeed later. */
     | { reason: 'io'; message: string; busy?: boolean }
     | { reason: 'sprint_cleanup_failed'; sprint: number; source: ApiErrorDetails }
+    | { reason: 'partly_changed'; changed: string[]; id: string; source: ApiErrorDetails }
 
 export type ConfigSource = 'project' | 'global' | 'built_in'
 

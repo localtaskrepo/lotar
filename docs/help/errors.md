@@ -28,7 +28,7 @@ HTTP/1.1 404 Not Found
 | `500` | `INTERNAL` | Anything that bubbles up from storage/config IO, YAML parsing, or service errors. The message mirrors the underlying error for easier debugging. |
 | `500` | `SERIALIZE` | Only emitted when the server fails to encode the JSON payload. Indicates a bug; retrying usually succeeds once the underlying issue is fixed. |
 
-`details` is optional; it appears when a service reported the failure. Match on `details.reason`, not on the message text: `validation`, `invalid_task_id`, `task_not_found`, `sprint_not_found`, `release_not_found`, `job_not_found`, `project_not_found`, `conflict`, `serialization`, `index`, `config`, `io`, `message` or `sprint_cleanup_failed`. The other fields depend on the reason: `id`, `sprint`, `release` or `project` names what was missing, `message` is the error's own text, and `busy: true` on `io` means another writer holds the storage lock, so the same request can succeed later.
+`details` is optional; it appears when a service reported the failure. Match on `details.reason`, not on the message text: `validation`, `invalid_task_id`, `task_not_found`, `sprint_not_found`, `release_not_found`, `job_not_found`, `project_not_found`, `conflict`, `serialization`, `index`, `config`, `io`, `message`, `sprint_cleanup_failed` or `partly_changed`. The other fields depend on the reason: `id`, `sprint`, `release` or `project` names what was missing, `message` is the error's own text, and `busy: true` on `io` means another writer holds the storage lock, so the same request can succeed later. `partly_changed` means that a change to several tickets failed at the ticket `id` after it had changed the tickets in `changed`; `source` holds the failure.
 
 ## CLI
 
