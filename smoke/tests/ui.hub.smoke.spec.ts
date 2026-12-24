@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, it } from 'vitest';
 import { resolveBinaryPath } from '../helpers/binary.js';
+import { openAgentSection } from '../helpers/agents-page.js';
 import { startLotarServer } from '../helpers/server.js';
 import { withBrowser } from '../helpers/ui.js';
 import { SmokeWorkspace } from '../helpers/workspace.js';
@@ -173,6 +174,7 @@ describe.skipIf(!existsSync(resolveBinaryPath()))('hub', () => {
                             .poll(() => dialog.locator('#agent-run-agent').getAttribute('data-value'))
                             .toBe('@run');
                         await dialog.getByRole('button', { name: 'Start job', exact: true }).click();
+                        await openAgentSection(page, 'agent-history');
                         const finished = page.getByTestId('agent-history-job').first();
                         await expect.poll(() => finished.textContent(), { timeout: 20_000 }).toContain('✓ Done');
                         await expect.poll(() => finished.textContent()).toContain('External job ticket');

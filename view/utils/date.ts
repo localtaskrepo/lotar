@@ -129,11 +129,11 @@ const relativeUnits: Array<{ unit: Intl.RelativeTimeFormatUnit; ms: number }> = 
  * Unparseable values are returned unchanged; empty values yield `opts.empty`
  * (default '').
  */
-export function formatRelativeTime(value?: string | null, opts?: { empty?: string }): string {
+export function formatRelativeTime(value?: string | null, opts?: { empty?: string; now?: number }): string {
     if (!value) return opts?.empty ?? ''
     const timestamp = safeTimestamp(value)
     if (timestamp === null) return value
-    const diff = timestamp - Date.now()
+    const diff = timestamp - (opts?.now ?? Date.now())
     for (const { unit, ms } of relativeUnits) {
         if (Math.abs(diff) >= ms || unit === 'second') {
             const amount = Math.round(diff / ms)

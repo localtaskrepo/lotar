@@ -50,6 +50,9 @@ const WINDOW_ORDER = ['five_hour', 'seven_day']
 const WINDOW_NAMES: Record<string, string> = { five_hour: '5 hours', seven_day: 'week' }
 const STATUS_NAMES: Record<string, string> = { allowed: 'ok', allowed_warning: 'warning', rejected: 'out' }
 
+export const providerName = (provider: string) =>
+    PROVIDER_NAMES[provider] ?? provider.charAt(0).toUpperCase() + provider.slice(1)
+
 function accountParts(account: string | null): string[] {
     return (account ?? '').split(/[\\/]+/).filter(Boolean)
 }
@@ -68,8 +71,7 @@ export function providerNames(readings: Pick<ProviderUsageReading, 'provider' | 
     }
     const names = new Map<string, string>()
     for (const [provider, set] of accounts) {
-        const known = PROVIDER_NAMES[provider]
-        const name = known ?? provider.charAt(0).toUpperCase() + provider.slice(1)
+        const name = providerName(provider)
         names.set(groupKey(provider, null), name)
         const list = [...set]
         for (const account of list) {
@@ -153,6 +155,45 @@ export function usagePanel(readings: ProviderUsageReading[], now: number): Usage
         })
     }
     return { rows, out: [...out.values()], readAt }
+}
+
+/** One provider's line in Performance: its tightest window that has a reading. */
+export interface ProviderLine {
+    group: string
+    provider: string
+    /** The window's name; null when nothing was read, or a paused job's text named none. */
+    window: string | null
+    /** What's left, 0 to 100; null when nothing was read. */
+    left: number | null
+    state: 'ok' | 'low' | 'out' | 'stale' | 'not read'
+}
+
+/** Each provider and account's tightest window: one that is out wins over the least that is left. */
+export function providerLines({ rows, out }: Pick<UsagePanel, 'rows' | 'out'>): ProviderLine[] {
+    const groups = new Map([...rows, ...out].map(({ group, provider }) => [group, provider]))
+    return [...groups].map(([group, provider]) => {
+        const stopped = out.find((entry) => entry.group === group)
+        if (stopped) {
+            const window = stopped.window && windowName(stopped.window)
+            return { group, provider, window, left: 0, state: stopped.staleSince === null ? 'out' : 'stale' }
+        }
+        const read = rows.filter((row) => row.group === group && row.left !== null)
+        const tightest = read.reduce<UsageRow | null>((least, row) => {
+            if (!least) return row
+            const isOut = Number(row.status === 'out') - Number(least.status === 'out')
+            return isOut > 0 || (isOut === 0 && (row.left ?? 0) < (least.left ?? 0)) ? row : least
+        }, null)
+        if (!tightest) return { group, provider, window: null, left: null, state: 'not read' }
+        const state =
+            tightest.staleSince !== null
+                ? 'stale'
+                : tightest.status === 'out'
+                  ? 'out'
+                  : tightest.status === 'warning'
+                    ? 'low'
+                    : 'ok'
+        return { group, provider, window: tightest.window, left: tightest.left, state }
+    })
 }
 
 function sameDay(a: Date, b: Date): boolean {

@@ -544,7 +544,7 @@ export const api = {
     agentUsage(params: AgentUsageQuery = {}): Promise<AgentUsageReport> {
         return get('/api/agent-usage', params)
     },
-    /** This instance's jobs, queue, 24-hour activity and runaway work (DEV-881, DEV-1478); the Agents page's "Last 24 hours" (DEV-1476) and Needs attention. */
+    /** This instance's jobs, queue, 24-hour activity and runaway work (DEV-881, DEV-1478); the Agents page's Performance, Issues and Hosts. */
     status(): Promise<StatusFeed> {
         return get('/api/status')
     },

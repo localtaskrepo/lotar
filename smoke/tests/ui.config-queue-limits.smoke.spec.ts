@@ -2,6 +2,7 @@ import fs from 'fs-extra';
 import path from 'node:path';
 import { parse } from 'yaml';
 import { describe, it } from 'vitest';
+import { openAgentSection } from '../helpers/agents-page.js';
 import { startLotarServer } from '../helpers/server.js';
 import { withPage } from '../helpers/ui.js';
 import { SmokeWorkspace } from '../helpers/workspace.js';
@@ -40,6 +41,7 @@ describe.concurrent('UI config queue limits', { timeout: 300_000 }, () => {
             });
             try {
                 await withPage(`${server.url}/agents`, async (page) => {
+                    await openAgentSection(page, 'agent-hosts');
                     await page.getByTestId('agent-hosts-limits').click();
                     const limit = (key: string) => page.getByTestId(`queue-limit-${key}`);
                     const jobs = limit('agent_provider_gate_max_parallel_jobs');

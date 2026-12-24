@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ProviderUsageReading } from '../api/agentTypes'
-import { formatReset, resetText, usagePanel } from '../features/agents/providerUsage'
+import { formatReset, providerLines, resetText, usagePanel } from '../features/agents/providerUsage'
 
 const NOW = Date.parse('2026-12-19T21:46:00Z')
 
@@ -193,5 +193,54 @@ describe('reset text', () => {
         expect(resetText(noPercent!, NOW)).toBe(`last reading before ${time(60)} reset`)
         expect(resetText(none!, NOW)).toBe('reset not given')
         expect(resetText(ahead!, NOW)).toMatch(/^resets /)
+    })
+})
+
+describe('providerLines (DEV-1613)', () => {
+    const lines = (...readings: ProviderUsageReading[]) =>
+        providerLines(usagePanel(readings, NOW)).map(({ provider, window, left, state }) => [
+            provider,
+            window,
+            left,
+            state,
+        ])
+
+    it("names each provider's window with the least left, skipping those not read", () => {
+        expect(
+            lines(
+                reading({ window: 'five_hour', used_percent: 20 }),
+                reading({ used_percent: 70 }),
+                reading({ window: 'month', used_percent: null }),
+                reading({ provider: 'codex', status: 'allowed_warning', used_percent: 92 }),
+            ),
+        ).toEqual([
+            ['Claude', 'week', 30, 'ok'],
+            ['Codex', 'week', 8, 'low'],
+        ])
+    })
+
+    it('puts out over any percentage, also from a reading without a window', () => {
+        expect(
+            lines(
+                reading({ window: 'five_hour', used_percent: 100 }),
+                reading({ status: 'rejected', used_percent: 60 }),
+                reading({ provider: 'antigravity', window: null, status: 'rejected', used_percent: null }),
+            ),
+        ).toEqual([
+            ['Claude', 'week', 0, 'out'],
+            ['Antigravity', null, 0, 'out'],
+        ])
+    })
+
+    it('says not read without a reading, and stale for an old one', () => {
+        expect(
+            lines(
+                reading({ used_percent: null }),
+                reading({ provider: 'codex', read_at: '2026-12-19T09:46:00Z', used_percent: 10 }),
+            ),
+        ).toEqual([
+            ['Claude', null, null, 'not read'],
+            ['Codex', 'week', 90, 'stale'],
+        ])
     })
 })

@@ -1,31 +1,12 @@
 import { config, mount, RouterLinkStub, type VueWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { StatusFeed, StatusGate, StatusMachine } from '../api/agentTypes'
 import AgentHostsCard from '../features/agents/AgentHostsCard.vue'
+import { hostsNote } from '../features/agents/agentStatus'
+import { statusFeed as feed } from './agentStatusFeed'
 
 config.global.stubs.RouterLink = RouterLinkStub
 
-// DEV-1477: the Agents page's Hosts card, this machine's gates and each agent host from `/api/status`.
-
-const off: StatusGate = { enabled: false, holds: false }
-
-const feed = (extra: Partial<StatusFeed> = {}, machine: Partial<StatusMachine> = {}): StatusFeed => ({
-    version: 5,
-    instance: { name: 'lotar', url: 'http://127.0.0.1:8080' },
-    generated_at: '2026-12-19T10:00:00Z',
-    running: [],
-    queue: { count: 0, held: false, entries: [] },
-    waiting: [],
-    waiting_count: {},
-    jobs_24h: { profiles: {}, runs_by_ticket: {}, failed_jobs: [] },
-    hosts: [],
-    machine: { load: off, memory: off, disk: off, ...machine },
-    providers: [],
-    questions_24h: {},
-    stall: null,
-    odd: [],
-    ...extra,
-})
+// DEV-1477: the Agents page's Hosts section, this machine's gates and each agent host from `/api/status`.
 
 const job = (id: string, ticket: string, profile: string, startedAt: string) => ({
     job_id: id,
@@ -59,7 +40,7 @@ describe('AgentHostsCard', () => {
         })
         const hosts = wrapper.findAll('[data-testid="agent-host"]')
         expect(hosts.map((item) => item.attributes('data-host'))).toEqual(['this-machine'])
-        expect(text(wrapper.find('[data-testid="agent-hosts-count"]'))).toBe('1')
+        expect(hostsNote(wrapper.props('feed')!)).toBe('1')
         const mac = host(wrapper, 'this-machine')
         expect(mac.classes()).not.toContain('host--warn')
         expect(mac.text()).toContain('✓ Runs jobs')
@@ -96,7 +77,7 @@ describe('AgentHostsCard', () => {
         const mac = host(wrapper, 'this-machine')
         expect(mac.classes()).toContain('host--warn')
         expect(mac.text()).toContain('Holds new jobs')
-        expect(text(wrapper.find('[data-testid="agent-hosts-count"]'))).toBe('1 · 1 needs a look')
+        expect(hostsNote(wrapper.props('feed')!)).toBe('1 · 1 needs a look')
 
         const load = gate(wrapper, 'load')
         expect(text(load.find('[data-testid="agent-host-gate-value"]'))).toBe('17.6 of 16 · holds')
@@ -162,7 +143,7 @@ describe('AgentHostsCard', () => {
         })
         const names = wrapper.findAll('[data-testid="agent-host"]').map((item) => item.attributes('data-host'))
         expect(names).toEqual(['this-machine', 'mini', 'nyx', 'studio'])
-        expect(text(wrapper.find('[data-testid="agent-hosts-count"]'))).toBe('4 · 1 needs a look')
+        expect(hostsNote(wrapper.props('feed')!)).toBe('4 · 1 needs a look')
 
         // A job on an agent host shows there, not on this machine.
         expect(
@@ -235,12 +216,12 @@ describe('AgentHostsCard', () => {
 
     it('shows a failed load with Retry', async () => {
         const wrapper = mount(AgentHostsCard, { props: { feed: null, error: 'status broke', loading: false } })
-        expect(text(wrapper.find('[data-testid="agent-hosts-error"]'))).toContain(
-            "Couldn't load the hosts: status broke",
+        expect(text(wrapper.find('[data-testid="agent-read-error"]'))).toContain(
+            "Couldn't read the hosts: status broke",
         )
         expect(wrapper.find('[data-testid="agent-host"]').exists()).toBe(false)
         expect(wrapper.text()).not.toContain('Loading…')
-        await wrapper.find('[data-testid="agent-hosts-retry"]').trigger('click')
+        await wrapper.find('[data-testid="agent-retry"]').trigger('click')
         expect(wrapper.emitted('retry')).toHaveLength(1)
     })
 })

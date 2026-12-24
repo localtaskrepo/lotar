@@ -2,429 +2,373 @@
   <section class="col agents-page">
     <PageHeader reload-label="Refresh jobs" :reloading="loading" @reload="refreshAll()">
       <template #title>Agents</template>
-      <template #subtitle>Run agents on tickets and follow their jobs.</template>
-      <template #toolbar>
+      <template #view>
         <UiButton
           variant="primary"
           type="button"
           data-testid="agent-run-open"
           :disabled="!profiles.length"
-          :title="profiles.length ? undefined : 'Set up an agent first'"
+          :title="runDisabledReason"
           @click="openRunDialog()"
         >
           Run agent
         </UiButton>
-        <UiButton variant="danger" type="button" :disabled="loading || !hasCancelableJobs" @click="cancelAll">
+        <UiButton class="agents-stop-all" type="button" :disabled="loading || !hasCancelableJobs" @click="cancelAll">
           Stop all
         </UiButton>
       </template>
     </PageHeader>
 
-    <!-- Outside the block below, which unmounts while profiles load: one usage read per visit. -->
-    <AgentUsagePanel />
-
     <AgentSetupPanel
-      v-if="profilesLoaded && !profiles.length"
+      v-if="profilesLoaded && !profilesError && !profiles.length"
       :installed="installedRunners"
       :project="profilesProject"
       @added="loadProfiles"
     />
 
-    <template v-if="profiles.length || jobs.length || activeJobs.length || !profilesLoaded">
-      <div v-if="error" class="error" role="alert">{{ error }}</div>
+    <div v-if="error" class="error" role="alert">{{ error }}</div>
 
-      <UiCard
-        v-if="odd.length"
-        class="agents-section agents-attention"
-        data-testid="agent-attention"
-        aria-label="Needs attention"
-      >
-        <div class="agents-section__header">
-          <h2 class="section-title">Needs attention</h2>
-          <span class="section-note">Agent work that runs away</span>
-        </div>
-        <ul class="attention-rows">
-          <li
-            v-for="entry in odd"
-            :key="`${entry.kind}:${entry.profile ?? entry.ticket_id}`"
-            class="attention-row"
-            data-testid="agent-attention-entry"
-            :data-kind="entry.kind"
-          >
-            <button v-if="entry.ticket_id" class="chip" type="button" @click="openTask(entry.ticket_id)">
-              {{ entry.ticket_id }}
-            </button>
-            <span class="attention-row__text">{{ attentionText(entry) }}</span>
-            <button type="button" class="link-button" data-testid="agent-attention-show" @click="showOdd(entry)">
-              Show jobs
-            </button>
-          </li>
-        </ul>
-      </UiCard>
-
-      <AgentActivity24h
-        :feed="statusFeed"
-        :error="statusError"
-        :loading="statusLoading"
-        @retry="loadStatus()"
-        @open-job="openJobById"
-      />
-
-      <UiCard class="agents-section" data-testid="agent-running" aria-label="Running now">
-        <div class="agents-section__header">
-          <h2 class="section-title">Running now</h2>
-          <span v-if="activeLoaded" class="section-note">{{ runningJobs.length }}</span>
-        </div>
-        <div v-if="activeError" class="read-error" role="alert">
-          <span>Couldn't load the running jobs: {{ activeError }}</span>
-          <UiButton
-            type="button"
-            data-testid="agent-running-retry"
-            aria-label="Retry loading the running jobs"
-            :disabled="activeLoading"
-            @click="refreshActive()"
-            >Retry</UiButton
-          >
-        </div>
-        <p v-else-if="!activeLoaded" class="section-empty">Loading…</p>
-        <p v-else-if="!runningJobs.length" class="section-empty">Nothing is running.</p>
-        <ul v-if="runningJobs.length" class="job-rows">
-          <li v-for="job in runningJobs" :key="job.id">
-            <button
-              type="button"
-              class="job-row job-row--running"
-              :class="{ 'job-row--selected': job.id === selectedJobId }"
-              data-testid="agent-running-job"
-              :data-job-id="job.id"
-              @click="selectJob(job)"
-            >
-              <span class="job-row__ticket">
-                <span class="ticket-id">{{ job.ticket_id }}</span>
-                <span class="ticket-title">{{ ticketInfo[job.ticket_id]?.title }}</span>
-              </span>
-              <span class="job-row__agent">{{ job.agent ? `@${job.agent}` : job.runner }}</span>
-              <span class="job-row__num" :title="formatDate(job.started_at || job.created_at)">{{
-                jobDuration(job, now) || job.status
-              }}</span>
-              <span class="job-row__last">
-                <span v-if="job.question" class="job-row__asks">Asks: {{ job.question.title }}</span>
-                <template v-else>{{ firstLine(job.last_message) }}</template>
-              </span>
-              <span class="job-row__num">{{ costOf(job) }}</span>
-            </button>
-          </li>
-        </ul>
-      </UiCard>
-
-      <UiCard class="agents-section" data-testid="agent-queue" aria-label="Queue">
-        <div class="agents-section__header">
-          <h2 class="section-title">Queue</h2>
-          <span v-if="activeLoaded" class="section-note" data-testid="agent-queue-count"
-            >{{ queueCount }} waiting<template v-if="queueCount"> · starts top first</template></span
-          >
-        </div>
-        <div v-if="moveError" class="queue-error" role="alert">{{ moveError }}</div>
-        <div v-if="activeError" class="read-error" role="alert">
-          <span>Couldn't load the queue: {{ activeError }}</span>
-          <UiButton
-            type="button"
-            data-testid="agent-queue-retry"
-            aria-label="Retry loading the queue"
-            :disabled="activeLoading"
-            @click="refreshActive()"
-            >Retry</UiButton
-          >
-        </div>
-        <p v-else-if="!activeLoaded" class="section-empty">Loading…</p>
-        <p v-else-if="!queueCount && !queueParked && !queue?.pending.length" class="section-empty">Nothing waits.</p>
-        <ol v-if="queue?.pending.length" class="queue-list">
-          <li
-            v-for="(entry, index) in queue.pending"
-            :key="queueKey(entry)"
-            class="queue-row"
-            data-testid="agent-queue-entry"
-            :data-ticket-id="entry.ticket_id"
-          >
-            <span class="queue-row__place">{{ index + 1 }}</span>
-            <div class="queue-row__main">
-              <div class="queue-row__identity">
-                <button class="chip" type="button" @click="openTask(entry.ticket_id)">{{ entry.ticket_id }}</button>
-                <span class="queue-kind" :class="{ 'queue-kind--first': firstKinds.has(entry.kind) }">{{
-                  entry.kind
-                }}</span>
-                <span class="queue-row__priority">{{ entry.priority || 'No priority' }}</span>
-                <span class="phase-chip">{{ entry.agent ? `@${entry.agent}` : entry.runner }}</span>
-                <span v-if="ticketInfo[entry.ticket_id]?.title" class="ticket-title">{{
-                  ticketInfo[entry.ticket_id]?.title
-                }}</span>
-                <span class="queue-row__time" :title="formatDate(entry.queued_at)"
-                  >Queued {{ formatRelativeTime(entry.queued_at) }}</span
-                >
-                <span
-                  v-if="entry.pinned && !entry.starting"
-                  class="queue-row__kept"
-                  title="Moved here, or a paused job's retry: new entries don't push it down"
-                  >Kept in place</span
-                >
-              </div>
-              <div class="queue-row__waits">
-                <MarkdownContent :source="capitalize(entry.waits_for)" :file-project="projectOf(entry.ticket_id)" />
-              </div>
-            </div>
-            <div v-if="!entry.starting" class="queue-row__actions" role="group" :aria-label="`Move ${entry.ticket_id}`">
-              <UiButton
-                v-for="action in moveActions"
-                :key="action.to"
-                type="button"
-                variant="ghost"
-                icon-only
-                :aria-label="`${action.label}: ${entry.ticket_id}`"
-                :title="action.label"
-                :disabled="movingKey !== null || !canMove(index, action.to)"
-                :data-testid="`agent-queue-move-${action.to}`"
-                @click="moveQueueEntry(entry, action.to)"
-              >
-                <IconGlyph :name="action.icon" />
-              </UiButton>
-            </div>
-          </li>
-        </ol>
-        <ul v-if="queuedJobs.length" class="job-rows">
-          <li v-for="job in queuedJobs" :key="job.id">
-            <button
-              type="button"
-              class="job-row job-row--queued"
-              :class="{ 'job-row--selected': job.id === selectedJobId }"
-              data-testid="agent-queued-job"
-              :data-job-id="job.id"
-              @click="selectJob(job)"
-            >
-              <span class="job-row__ticket">
-                <span class="ticket-id">{{ job.ticket_id }}</span>
-                <span class="ticket-title">{{ ticketInfo[job.ticket_id]?.title }}</span>
-              </span>
-              <span class="job-row__agent">{{ job.agent ? `@${job.agent}` : job.runner }}</span>
-              <span class="job-row__num" :title="formatDate(job.created_at)">{{ ageOf(job.created_at) }}</span>
-              <span class="job-row__last">Queued in this server</span>
-              <span class="job-row__num"></span>
-            </button>
-          </li>
-        </ul>
-        <details v-if="queueParked" class="queue-parked" data-testid="agent-queue-parked-group">
-          <summary>
-            Waiting for prerequisites <strong>{{ queueParked }}</strong>
-          </summary>
-          <ul class="queue-list">
-            <li
-              v-for="entry in queue?.waiting_for_prerequisites"
-              :key="`${entry.ticket_id}:${entry.agent}`"
-              class="queue-row queue-row--parked"
-              data-testid="agent-queue-parked"
-            >
-              <div class="queue-row__identity">
-                <button class="chip" type="button" @click="openTask(entry.ticket_id)">{{ entry.ticket_id }}</button>
-                <span v-if="entry.agent" class="phase-chip">@{{ entry.agent }}</span>
-                <span v-if="ticketInfo[entry.ticket_id]?.title" class="ticket-title">{{
-                  ticketInfo[entry.ticket_id]?.title
-                }}</span>
-                <span class="queue-row__time" :title="formatDate(entry.parked_at)"
-                  >Held back {{ formatRelativeTime(entry.parked_at) }}</span
-                >
-              </div>
-            </li>
-          </ul>
-        </details>
-      </UiCard>
-
-      <AgentHostsCard
-        :feed="statusFeed"
-        :error="statusError"
-        :loading="statusLoading"
-        @retry="loadStatus()"
-        @open-job="openJobById"
-      />
-
-      <AgentQueueState
-        v-if="queue"
-        :queue="queue"
-        :stats="queueStats"
-        :queues="queues"
-        :stall="stall"
-        :machine="statusFeed?.machine"
-      />
-
-      <UiCard class="agents-section" data-testid="agent-history" aria-label="History">
-        <div class="agents-section__header">
-          <h2 v-if="traceTicket" class="section-title" data-testid="agent-trace-title">
-            Jobs on {{ traceTicket }}<template v-if="withChildren"> and its sub-tickets</template>
-          </h2>
-          <h2 v-else class="section-title">History</h2>
-          <span v-if="traceTicket" class="section-note" data-testid="agent-trace-note">{{ traceNote }}</span>
-          <span v-else-if="activeTab === 'all'" class="section-note">failures first</span>
-        </div>
-        <div class="filter-tabs" role="tablist" aria-label="Filter jobs">
-          <button
-            v-for="tab in tabs"
-            :key="tab.value"
-            class="filter-tab"
-            :class="{ active: activeTab === tab.value }"
-            type="button"
-            role="tab"
-            :aria-selected="activeTab === tab.value"
-            @click="activeTab = tab.value"
-          >
-            {{ tab.label }}
-            <span v-if="tab.count !== null" class="tab-count">{{ tab.count }}</span>
-          </button>
-        </div>
-
-        <div class="job-filters" role="search" aria-label="Find jobs">
-          <UiInput
-            v-model="jobSearch"
-            type="search"
-            class="job-filters__search"
-            placeholder="Search ticket, title or summary"
-            aria-label="Search jobs"
+    <div v-if="profiles.length || jobs.length || activeJobs.length || !profilesLoaded || profilesError" class="agents">
+      <div class="agents__columns">
+        <div class="agents__column">
+          <AgentRunningJobs
+            class="agents__running"
+            :jobs="runningJobs"
+            :titles="ticketInfo"
+            :now="now"
+            :selected-id="selectedJobId"
+            :loaded="activeLoaded"
+            :loading="activeLoading"
+            :error="activeError"
+            @retry="refreshActive()"
+            @select="selectJob"
           />
-          <UiInput v-model="ticketFilter" class="job-filters__ticket" placeholder="Ticket ID" aria-label="Ticket" />
-          <label v-if="traceTicket" class="job-filters__children">
-            <input v-model="withChildren" type="checkbox" data-testid="agent-trace-children" />
-            With sub-tickets
-          </label>
-          <UiSelect v-if="projectOptions.length > 1 || projectFilter" v-model="projectFilter" aria-label="Project">
-            <option value="">All projects</option>
-            <option v-for="name in projectOptions" :key="name" :value="name">{{ name }}</option>
-          </UiSelect>
-          <UiSelect v-model="profileFilter" aria-label="Agent">
-            <option value="">All agents</option>
-            <option v-for="option in profileOptions" :key="option.value" :value="option.value">
-              {{ option.label }}
-            </option>
-          </UiSelect>
-          <UiSelect v-if="providerOptions.length > 1 || providerFilter" v-model="providerFilter" aria-label="Provider">
-            <option value="">All providers</option>
-            <option v-for="name in providerOptions" :key="name" :value="name">{{ name }}</option>
-          </UiSelect>
-          <UiSelect v-if="modelOptions.length > 1 || modelFilter" v-model="modelFilter" aria-label="Model">
-            <option value="">All models</option>
-            <option v-for="name in modelOptions" :key="name" :value="name">{{ name }}</option>
-          </UiSelect>
-          <UiSelect v-model="rangeFilter" aria-label="Time range">
-            <option v-for="option in RANGE_OPTIONS" :key="option.value" :value="option.value">
-              {{ option.label }}
-            </option>
-          </UiSelect>
-          <button v-if="hasJobFilters" type="button" class="link-button" @click="clearJobFilters">Clear</button>
-        </div>
 
-        <div v-if="loading && !jobs.length" class="muted">Loading jobs…</div>
-        <div v-else-if="historyError && !jobs.length" class="read-error" role="alert" data-testid="agent-history-error">
-          <span>Couldn't read the jobs: {{ historyError }}</span>
-          <UiButton variant="ghost" type="button" @click="refresh()">Retry</UiButton>
-        </div>
-        <UiEmptyState
-          v-else-if="!jobs.length"
-          :title="
-            traceTicket && !jobSearch.trim() && activeTab === 'all'
-              ? `No jobs on ${traceTicket}${withChildren ? ' or its sub-tickets' : ''}`
-              : hasJobFilters
-                ? 'No jobs match'
-                : activeTab === 'all'
-                  ? 'No finished jobs yet'
-                  : `No ${activeTab} jobs`
-          "
-          :description="
-            hasJobFilters
-              ? 'Change the search or the filters to see more jobs.'
-              : activeTab === 'all'
-                ? 'Assign a ticket to an agent profile (for example @implement), or use Run agent to start a job.'
-                : 'Jobs with this status will show up here.'
-          "
-        />
-        <template v-else>
-          <ol v-if="traceTicket" class="trace-rows" data-testid="agent-trace">
-            <li
-              v-for="job in jobs"
-              :key="job.id"
-              class="trace-row"
-              :class="{ 'trace-row--selected': job.id === selectedJobId }"
-              data-testid="agent-trace-job"
-              :data-job-id="job.id"
-            >
-              <div class="trace-row__line">
-                <time class="trace-row__when" :datetime="job.started_at || job.created_at">{{
-                  formatDate(job.started_at || job.created_at)
-                }}</time>
-                <button class="chip" type="button" @click="openTask(job.ticket_id)">{{ job.ticket_id }}</button>
-                <span class="ticket-title">{{ ticketInfo[job.ticket_id]?.title }}</span>
-                <span class="job-row__status" :class="`job-row__status--${job.status}`">{{
-                  statusLabel(job.status)
-                }}</span>
-                <span class="job-row__num">{{ costOf(job) }}</span>
-              </div>
-              <div class="trace-row__line trace-row__meta">
-                <span class="job-row__agent">{{ job.agent ? `@${job.agent}` : 'no profile' }}</span>
-                <span>{{ job.runner }}</span>
-                <span v-if="providerModel(job)">{{ providerModel(job) }}</span>
-                <span v-if="jobDuration(job, now)">{{ jobDuration(job, now) }}</span>
-                <a
-                  v-if="threadLinks[job.id]"
-                  class="trace-row__link"
-                  :href="threadLinks[job.id]"
-                  target="_blank"
-                  rel="noopener"
-                  data-testid="agent-trace-thread"
-                  >Open in T3 Code</a
-                >
-                <button type="button" class="link-button" data-testid="agent-trace-log" @click="selectJob(job)">
-                  Job log
-                </button>
-              </div>
-            </li>
-          </ol>
-          <ul v-else class="job-rows">
-            <li v-for="job in jobs" :key="job.id">
-              <button
-                type="button"
-                class="job-row job-row--history"
-                :class="{ 'job-row--selected': job.id === selectedJobId }"
-                data-testid="agent-history-job"
-                :data-job-id="job.id"
-                @click="selectJob(job)"
+          <AgentQueueCard
+            :ref="(el) => holdSection('queue', el)"
+            v-model:moving="movingKey"
+            class="agents__queue"
+            tabindex="-1"
+            :queue="queue"
+            :jobs="queuedJobs"
+            :count="queueCount"
+            :titles="ticketInfo"
+            :open="folds.open.queue"
+            :selected-id="selectedJobId"
+            :now="now"
+            :loaded="activeLoaded"
+            :loading="activeLoading"
+            :error="activeError"
+            @retry="refreshActive()"
+            @toggle="folds.toggle('queue')"
+            @open-task="openTask"
+            @select="selectJob"
+            @moved="(moved) => (queue = moved)"
+          />
+
+          <AgentFold
+            v-if="queueParked"
+            class="agents__fold"
+            title="Waiting for prerequisites"
+            :note="`${queueParked}`"
+            :open="folds.open.prerequisites"
+            data-testid="agent-queue-parked-group"
+            @toggle="folds.toggle('prerequisites')"
+          >
+            <ul class="parked-rows">
+              <li
+                v-for="entry in queue?.waiting_for_prerequisites"
+                :key="`${entry.ticket_id}:${entry.agent}`"
+                class="parked-row"
+                data-testid="agent-queue-parked"
               >
-                <span class="job-row__status" :class="`job-row__status--${job.status}`">{{
-                  statusLabel(job.status)
-                }}</span>
-                <span class="job-row__ticket">
-                  <span class="ticket-id">{{ job.ticket_id }}</span>
-                  <span class="ticket-title">{{ ticketInfo[job.ticket_id]?.title }}</span>
-                </span>
-                <span class="job-row__agent">{{ job.agent ? `@${job.agent}` : job.runner }}</span>
-                <span class="job-row__num" :title="formatDate(job.finished_at || job.created_at)">{{
-                  formatRelativeTime(job.finished_at || job.created_at)
-                }}</span>
-                <span class="job-row__num">{{ costOf(job) }}</span>
-              </button>
-            </li>
-          </ul>
-          <div class="history-footer">
-            <span v-if="historyTotal !== null" class="section-note">{{ jobs.length }} of {{ historyTotal }}</span>
-            <UiButton
-              v-if="nextBefore"
-              variant="ghost"
-              type="button"
-              data-testid="agent-jobs-load-more"
-              :disabled="loadingMore"
-              @click="loadMore"
-            >
-              {{ loadingMore ? 'Loading…' : traceTicket ? 'Newer jobs' : 'Older jobs' }}
-            </UiButton>
-          </div>
-        </template>
-      </UiCard>
+                <button class="chip" type="button" @click="openTask(entry.ticket_id)">{{ entry.ticket_id }}</button>
+                <span class="parked-row__title">{{ ticketInfo[entry.ticket_id]?.title }}</span>
+                <span class="parked-row__meta" :title="formatDate(entry.parked_at)"
+                  ><template v-if="entry.agent">@{{ entry.agent }} · </template>held back
+                  {{ formatRelativeTime(entry.parked_at) }}</span
+                >
+              </li>
+            </ul>
+          </AgentFold>
 
-      <AgentProfilesTable v-if="profiles.length" :profiles="profiles" @run="(agent) => openRunDialog({ agent })" />
-    </template>
+          <AgentFold
+            :ref="(el) => holdSection('history', el)"
+            class="agents__fold agents__history"
+            :title="historyTitle"
+            :note="historyNote"
+            :open="folds.open.history"
+            data-testid="agent-history"
+            @toggle="folds.toggle('history')"
+          >
+            <div class="filter-tabs" role="tablist" aria-label="Filter jobs">
+              <button
+                v-for="tab in tabs"
+                :key="tab.value"
+                class="filter-tab"
+                :class="{ active: activeTab === tab.value }"
+                type="button"
+                role="tab"
+                :aria-selected="activeTab === tab.value"
+                @click="activeTab = tab.value"
+              >
+                {{ tab.label }}
+                <span v-if="tab.count !== null" class="tab-count">{{ tab.count }}</span>
+              </button>
+            </div>
+
+            <div class="job-filters" role="search" aria-label="Find jobs">
+              <UiInput
+                v-model="jobSearch"
+                type="search"
+                class="job-filters__search"
+                placeholder="Search ticket, title or summary"
+                aria-label="Search jobs"
+              />
+              <UiInput v-model="ticketFilter" class="job-filters__ticket" placeholder="Ticket ID" aria-label="Ticket" />
+              <label v-if="traceTicket" class="job-filters__children">
+                <input v-model="withChildren" type="checkbox" data-testid="agent-trace-children" />
+                With sub-tickets
+              </label>
+              <UiSelect v-if="projectOptions.length > 1 || projectFilter" v-model="projectFilter" aria-label="Project">
+                <option value="">All projects</option>
+                <option v-for="name in projectOptions" :key="name" :value="name">{{ name }}</option>
+              </UiSelect>
+              <UiSelect v-model="profileFilter" aria-label="Agent">
+                <option value="">All agents</option>
+                <option v-for="option in profileOptions" :key="option.value" :value="option.value">
+                  {{ option.label }}
+                </option>
+              </UiSelect>
+              <UiSelect
+                v-if="providerOptions.length > 1 || providerFilter"
+                v-model="providerFilter"
+                aria-label="Provider"
+              >
+                <option value="">All providers</option>
+                <option v-for="name in providerOptions" :key="name" :value="name">{{ name }}</option>
+              </UiSelect>
+              <UiSelect v-if="modelOptions.length > 1 || modelFilter" v-model="modelFilter" aria-label="Model">
+                <option value="">All models</option>
+                <option v-for="name in modelOptions" :key="name" :value="name">{{ name }}</option>
+              </UiSelect>
+              <UiSelect v-model="rangeFilter" aria-label="Time range">
+                <option v-for="option in RANGE_OPTIONS" :key="option.value" :value="option.value">
+                  {{ option.label }}
+                </option>
+              </UiSelect>
+              <button v-if="hasJobFilters" type="button" class="link-button" @click="clearJobFilters">Clear</button>
+            </div>
+
+            <div v-if="loading && !jobs.length" class="muted">Loading jobs…</div>
+            <AgentReadError
+              v-else-if="historyError && !jobs.length"
+              what="the jobs"
+              :error="historyError"
+              :loading="loading"
+              data-testid="agent-history-error"
+              @retry="refresh()"
+            />
+            <UiEmptyState
+              v-else-if="!jobs.length"
+              :title="
+                traceTicket && !jobSearch.trim() && activeTab === 'all'
+                  ? `No jobs on ${traceTicket}${withChildren ? ' or its sub-tickets' : ''}`
+                  : hasJobFilters
+                    ? 'No jobs match'
+                    : activeTab === 'all'
+                      ? 'No finished jobs yet'
+                      : `No ${activeTab} jobs`
+              "
+              :description="
+                hasJobFilters
+                  ? 'Change the search or the filters to see more jobs.'
+                  : activeTab === 'all'
+                    ? 'Assign a ticket to an agent profile (for example @implement), or use Run agent to start a job.'
+                    : 'Jobs with this status will show up here.'
+              "
+            />
+            <template v-else>
+              <ol v-if="traceTicket" class="trace-rows" data-testid="agent-trace">
+                <li
+                  v-for="job in jobs"
+                  :key="job.id"
+                  class="trace-row"
+                  :class="{ 'trace-row--selected': job.id === selectedJobId }"
+                  data-testid="agent-trace-job"
+                  :data-job-id="job.id"
+                >
+                  <div class="trace-row__line">
+                    <time class="trace-row__when" :datetime="job.started_at || job.created_at">{{
+                      formatDate(job.started_at || job.created_at)
+                    }}</time>
+                    <button class="chip" type="button" @click="openTask(job.ticket_id)">{{ job.ticket_id }}</button>
+                    <span class="ticket-title">{{ ticketInfo[job.ticket_id]?.title }}</span>
+                    <span class="job-row__status" :class="`job-row__status--${job.status}`">{{
+                      statusLabel(job.status)
+                    }}</span>
+                    <span class="job-row__num">{{ costOf(job) }}</span>
+                  </div>
+                  <div class="trace-row__line trace-row__meta">
+                    <span class="job-row__agent">{{ job.agent ? `@${job.agent}` : 'no profile' }}</span>
+                    <span>{{ job.runner }}</span>
+                    <span v-if="providerModel(job)">{{ providerModel(job) }}</span>
+                    <span v-if="jobDuration(job, now)">{{ jobDuration(job, now) }}</span>
+                    <a
+                      v-if="threadLinks[job.id]"
+                      class="trace-row__link"
+                      :href="threadLinks[job.id]"
+                      target="_blank"
+                      rel="noopener"
+                      data-testid="agent-trace-thread"
+                      >Open in T3 Code</a
+                    >
+                    <button type="button" class="link-button" data-testid="agent-trace-log" @click="selectJob(job)">
+                      Job log
+                    </button>
+                  </div>
+                </li>
+              </ol>
+              <ul v-else class="job-rows">
+                <li v-for="job in jobs" :key="job.id">
+                  <button
+                    type="button"
+                    class="job-row"
+                    :class="{ 'job-row--selected': job.id === selectedJobId }"
+                    data-testid="agent-history-job"
+                    :data-job-id="job.id"
+                    @click="selectJob(job)"
+                  >
+                    <span class="job-row__status" :class="`job-row__status--${job.status}`">{{
+                      statusLabel(job.status)
+                    }}</span>
+                    <span class="job-row__ticket">
+                      <span class="ticket-id">{{ job.ticket_id }}</span>
+                      <span class="ticket-title">{{ ticketInfo[job.ticket_id]?.title }}</span>
+                    </span>
+                    <span class="job-row__agent">{{ job.agent ? `@${job.agent}` : job.runner }}</span>
+                    <span class="job-row__num" :title="formatDate(job.finished_at || job.created_at)">{{
+                      formatRelativeTime(job.finished_at || job.created_at)
+                    }}</span>
+                    <span class="job-row__num">{{ costOf(job) }}</span>
+                  </button>
+                </li>
+              </ul>
+              <div class="history-footer">
+                <span v-if="historyTotal !== null" class="section-note">{{ jobs.length }} of {{ historyTotal }}</span>
+                <UiButton
+                  v-if="nextBefore"
+                  variant="ghost"
+                  type="button"
+                  data-testid="agent-jobs-load-more"
+                  :disabled="loadingMore"
+                  @click="loadMore"
+                >
+                  {{ loadingMore ? 'Loading…' : traceTicket ? 'Newer jobs' : 'Older jobs' }}
+                </UiButton>
+              </div>
+            </template>
+          </AgentFold>
+        </div>
+
+        <div class="agents__column">
+          <AgentIssues class="agents__issues" :issues="issues" :sources="issueSources" @open="openIssue" />
+
+          <AgentPerformance
+            class="agents__performance"
+            :feed="statusFeed"
+            :status-error="statusError"
+            :status-loading="statusLoading"
+            :usage="usage.panel"
+            :usage-loaded="usage.loaded"
+            :usage-error="usage.error"
+            :usage-loading="usage.loading"
+            @retry-status="loadStatus()"
+            @retry-usage="usage.load()"
+            @usage-details="revealSection('usage')"
+          />
+
+          <AgentFold
+            :ref="(el) => holdSection('hosts', el)"
+            class="agents__fold"
+            title="Hosts"
+            :note="statusError ? 'couldn\'t read' : statusFeed ? hostsNote(statusFeed) : ''"
+            :open="folds.open.hosts"
+            data-testid="agent-hosts"
+            @toggle="folds.toggle('hosts')"
+          >
+            <AgentHostsCard
+              :feed="statusFeed"
+              :error="statusError"
+              :loading="statusLoading"
+              @retry="loadStatus()"
+              @open-job="openJobById"
+            />
+          </AgentFold>
+
+          <AgentFold
+            :ref="(el) => holdSection('waits', el)"
+            class="agents__fold"
+            title="Why work waits"
+            :note="activeError ? 'couldn\'t read' : queueReading ? waitNote(queueReading) : ''"
+            :open="folds.open.waits"
+            data-testid="agent-waits"
+            @toggle="folds.toggle('waits')"
+          >
+            <AgentReadError
+              v-if="activeError"
+              what="the queue"
+              :error="activeError"
+              :loading="activeLoading"
+              @retry="refreshActive()"
+            />
+            <AgentQueueState v-if="queueReading" v-bind="queueReading" />
+            <p v-else-if="!activeError" class="agents__loading">
+              {{ activeLoaded ? 'This server has no queue.' : 'Loading…' }}
+            </p>
+          </AgentFold>
+
+          <AgentFold
+            :ref="(el) => holdSection('usage', el)"
+            class="agents__fold"
+            title="Usage"
+            :note="usageNote"
+            :open="folds.open.usage"
+            data-testid="agent-usage-fold"
+            @toggle="folds.toggle('usage')"
+          >
+            <AgentUsagePanel
+              :panel="usage.panel"
+              :now="usage.now"
+              :loaded="usage.loaded"
+              :loading="usage.loading"
+              :error="usage.error"
+              @retry="usage.load()"
+            />
+          </AgentFold>
+
+          <AgentFold
+            class="agents__fold"
+            title="Profiles"
+            :note="profilesError ? 'couldn\'t read' : profilesLoaded ? `${profiles.length}` : ''"
+            :open="folds.open.profiles"
+            data-testid="agent-profiles"
+            @toggle="folds.toggle('profiles')"
+          >
+            <AgentReadError
+              v-if="profilesError"
+              what="the profiles"
+              :error="profilesError"
+              :loading="profilesLoading"
+              @retry="loadProfiles()"
+            />
+            <p v-else-if="!profilesLoaded" class="agents__loading">Loading…</p>
+            <p v-else-if="!profiles.length" class="agents__loading">No agent profiles.</p>
+            <AgentProfilesTable v-else :profiles="profiles" @run="(agent) => openRunDialog({ agent })" />
+          </AgentFold>
+        </div>
+      </div>
+    </div>
   </section>
 
   <AgentJobDetail
@@ -492,7 +436,18 @@
 <script setup lang="ts">
 import { errorText } from '../../utils/errors'
 import PageHeader from '../../components/PageHeader.vue'
-import { computed, inject, nextTick, onBeforeUnmount, onMounted, reactive, ref, useId, watch } from 'vue'
+import {
+  computed,
+  inject,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  reactive,
+  ref,
+  useId,
+  watch,
+  type ComponentPublicInstance,
+} from 'vue'
 import { routerKey } from 'vue-router'
 import { api } from '../../api/client'
 import { formatDateTime, formatRelativeTime } from '../../utils/date'
@@ -506,37 +461,41 @@ import type {
   AgentJobTool,
   AgentProfileInfo,
   AgentFolderQueue,
-  AgentQueueMove,
   AgentQueueOverview,
   StatusFeed,
   AgentQueueStats,
-  AgentQueuedTicket,
   QueueStall,
   StatusOdd,
 } from '../../api/agentTypes'
+import AgentFold from './AgentFold.vue'
+import AgentIssues, { type IssueSource } from './AgentIssues.vue'
+import AgentPerformance from './AgentPerformance.vue'
+import AgentQueueCard from './AgentQueueCard.vue'
+import AgentReadError from './AgentReadError.vue'
+import AgentRunningJobs from './AgentRunningJobs.vue'
 import AgentHostsCard from './AgentHostsCard.vue'
-import AgentActivity24h from './AgentActivity24h.vue'
 import AgentJobDetail from './AgentJobDetail.vue'
 import AgentProfilesTable from './AgentProfilesTable.vue'
 import AgentQueueState from './AgentQueueState.vue'
 import AgentUsagePanel from './AgentUsagePanel.vue'
 import AgentRunDialog from './AgentRunDialog.vue'
-import IconGlyph from '../../components/IconGlyph.vue'
 import AgentSetupPanel from './AgentSetupPanel.vue'
-import MarkdownContent from '../../components/MarkdownContent.vue'
 import { formatCost, isFailedJob, jobDuration } from './agentJobs'
 import UiButton from '../../components/UiButton.vue'
-import UiCard from '../../components/UiCard.vue'
 import UiEmptyState from '../../components/UiEmptyState.vue'
 import UiInput from '../../components/UiInput.vue'
 import UiModal from '../../components/UiModal.vue'
 import UiSelect from '../../components/UiSelect.vue'
-import { agentCapabilities } from './capabilities'
+import { agentIssues, type IssueTarget } from './agentIssues'
+import { hostsNote } from './agentStatus'
+import { waitNote, type QueueReading } from './queueState'
+import { useAgentFolds, type AgentFoldId } from './useAgentFolds'
+import { useProviderUsage } from './useProviderUsage'
 import { changesJobState, useAgentJobsFeed, type AgentJobEvent, type AgentJobEventKind } from './useAgentJobsFeed'
 import { useTaskPanelController } from '../../composables/useTaskPanelController'
 
-// The page in sections (DEV-1327, the owner's layout A): what runs, what waits,
-// the finished jobs paged with failures first, and one job's details in a drawer.
+// The page in two columns (DEV-1613, the owner's layout A): what runs and what waits left, issues and performance
+// right, everything else behind its count. One job's details open in a drawer.
 
 /** The finished jobs of the History tab; the running and queued ones are in `activeJobs`. */
 const jobs = ref<AgentJob[]>([])
@@ -546,6 +505,8 @@ const activeJobs = ref<AgentJob[]>([])
 const activeLoaded = ref(false)
 const activeLoading = ref(false)
 const activeError = ref('')
+// The last read failed, silent or not: Issues drops what came from it.
+const activeFailed = ref(false)
 const queueStats = ref<AgentQueueStats | null>(null)
 // The tickets waiting in the queue of every process, which have no job yet (DEV-771).
 const queue = ref<AgentQueueOverview | null>(null)
@@ -601,12 +562,8 @@ const installedRunners = ref<string[]>([])
 const profilesProject = ref<string | null>(null)
 const ticketInfo = ref<Record<string, { title: string; status: string; assignee?: string | null }>>({})
 const runDialog = reactive<{ open: boolean; ticket?: string; agent?: string | null }>({ open: false })
-// Ticks while a job runs so its duration stays current.
+// Ticks while a job runs or waits, so its duration or age stays current.
 const now = ref(Date.now())
-// A queued job's age, kept current by the clock while jobs are active.
-function ageOf(value: string): string {
-  return now.value ? formatRelativeTime(value) : ''
-}
 let clock: ReturnType<typeof setInterval> | null = null
 // Other processes change the queue without job events; read it again now and then.
 let queuePoll: ReturnType<typeof setInterval> | null = null
@@ -661,11 +618,11 @@ const pageLimit = () => (traceTicket.value ? TRACE_LIMIT : PAGE_SIZE)
 
 // Job events come in bursts; read the running jobs and the queue once they settle.
 let queueTimer: ReturnType<typeof setTimeout> | null = null
-// The "Last 24 hours" and Hosts cards (DEV-1476): read with the page, when jobs start, end or the queue changes, and with the queue poll.
+// Performance, Hosts and part of Issues (DEV-1476): read with the page, when jobs start, end or the queue changes, and with the queue poll.
 const statusFeed = ref<StatusFeed | null>(null)
 const statusError = ref('')
 const statusLoading = ref(false)
-// The last read failed: Needs attention shows nothing rather than a stale list (DEV-1486); the other cards keep their readings.
+// The last read failed: Issues shows nothing from it rather than a stale list (DEV-1486); the other sections keep their readings.
 const statusFailed = ref(false)
 let statusSeq = 0
 async function loadStatus(options: { silent?: boolean } = {}) {
@@ -694,44 +651,9 @@ function scheduleQueueRefresh() {
   }, 500)
 }
 
-// Moving a waiting entry (DEV-786): entries being started sit first and can't move.
+// The entry the queue card moves: the poll waits for it.
 const movingKey = ref<string | null>(null)
-const moveError = ref('')
-const moveActions = [
-  { to: 'first', label: 'Move to the top', icon: 'chevrons-up' },
-  { to: 'up', label: 'Move up', icon: 'chevron-up' },
-  { to: 'down', label: 'Move down', icon: 'chevron-down' },
-  { to: 'last', label: 'Move to the bottom', icon: 'chevrons-down' },
-] as const
 
-const queueKey = (entry: AgentQueuedTicket) => `${entry.ticket_id}:${entry.agent}:${entry.runner ?? ''}`
-
-// Kinds the queue starts ahead of others stand out.
-const firstKinds = computed(
-  () => new Set(agentCapabilities.value.kinds.filter((kind) => kind.starts_first).map((kind) => kind.name)),
-)
-
-function canMove(index: number, to: AgentQueueMove) {
-  const pending = queue.value?.pending ?? []
-  const first = pending.findIndex((entry) => !entry.starting)
-  return to === 'first' || to === 'up' ? index > first : index < pending.length - 1
-}
-
-async function moveQueueEntry(entry: AgentQueuedTicket, to: AgentQueueMove) {
-  movingKey.value = queueKey(entry)
-  try {
-    const response = await api.moveAgentQueueEntry({ ticket_id: entry.ticket_id, agent: entry.agent || null, to })
-    queue.value = response.queue
-    moveError.value = ''
-  } catch (err) {
-    moveError.value = `Couldn't move ${entry.ticket_id}: ${errorText(err)}`
-  } finally {
-    movingKey.value = null
-  }
-}
-
-const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
-const firstLine = (text?: string | null) => (text ?? '').split('\n', 1)[0] ?? ''
 const costOf = (job: AgentJob) => (job.usage?.cost_usd !== undefined ? formatCost(job.usage.cost_usd) : '')
 
 /** The provider and model of a job, as the trace shows them. */
@@ -791,6 +713,7 @@ const hasJobFilters = computed(
       rangeFilter.value
     ),
 )
+const filtersHistory = () => hasJobFilters.value || activeTab.value !== 'all'
 function clearJobFilters() {
   jobSearch.value = ''
   profileFilter.value = ''
@@ -882,20 +805,122 @@ const traceNote = computed(() => {
   return `oldest first · ${count}${cost}`
 })
 
+// What is collapsed: a click is kept, a link into a section opens it for this visit.
+const folds = useAgentFolds()
+const usage = reactive(useProviderUsage())
+// A link with filters is a link into the history.
+if (filtersHistory()) folds.reveal('history')
+const sections = new Map<AgentFoldId, HTMLElement>()
+function holdSection(id: AgentFoldId, el: Element | ComponentPublicInstance | null) {
+  const root = el && '$el' in el ? el.$el : el
+  if (root instanceof HTMLElement) sections.set(id, root)
+  else sections.delete(id)
+}
+
+/** Opens a section a link points at, brings it into view and moves the focus there. */
+async function revealSection(id: AgentFoldId) {
+  folds.reveal(id)
+  await nextTick()
+  const section = sections.get(id)
+  section?.scrollIntoView?.({ block: 'start' })
+  const target = section?.querySelector<HTMLElement>('[aria-expanded]') ?? section
+  target?.focus({ preventScroll: true })
+}
+
+const queueReading = computed<QueueReading | null>(
+  () =>
+    queue.value && {
+      queue: queue.value,
+      stats: queueStats.value,
+      queues: queues.value,
+      machine: statusFeed.value?.machine,
+    },
+)
+
+const historyTitle = computed(() =>
+  traceTicket.value ? `Jobs on ${traceTicket.value}${withChildren.value ? ' and its sub-tickets' : ''}` : 'History',
+)
+const historyNote = computed(() => {
+  if (historyError.value) return "couldn't read"
+  const total = historyTotal.value
+  if (total === null) return ''
+  if (traceTicket.value) return traceNote.value
+  if (filtersHistory()) return `${total} match${total === 1 ? 'es' : ''}`
+  const failed = statusFeed.value?.jobs_24h.failed_jobs.length
+  return `${total}${failed ? ` · ${failed} failed in 24 h` : ''}`
+})
+const usageNote = computed(() => {
+  if (usage.error) return "couldn't read"
+  if (!usage.loaded) return ''
+  const windows = usage.panel.rows.length
+  const providers = new Set(usage.panel.rows.map((row) => row.provider)).size
+  if (!windows) return 'no readings'
+  return `${providers} ${providers === 1 ? 'provider' : 'providers'} · ${windows} ${windows === 1 ? 'window' : 'windows'}`
+})
+
+/** The first line of why a job failed, once the history lists it. */
+function failureOf(jobId: string) {
+  const job = jobs.value.find((listed) => listed.id === jobId)
+  return (job?.summary || job?.last_message || '').trim().split('\n', 1)[0] ?? ''
+}
+const issues = computed(() =>
+  agentIssues({
+    queue: activeFailed.value ? null : queue.value,
+    stall: activeFailed.value ? null : stall.value,
+    feed: statusFailed.value ? null : statusFeed.value,
+    failureOf,
+    now: now.value,
+  }),
+)
+const sourceState = (failed: boolean, loaded: boolean) => (failed ? 'failed' : loaded ? 'read' : 'reading')
+const issueSources = computed<IssueSource[]>(() => [
+  {
+    what: 'the queue',
+    state: sourceState(activeFailed.value, activeLoaded.value),
+    error: activeError.value,
+    loading: activeLoading.value,
+    retry: () => void refreshActive(),
+  },
+  {
+    what: 'the last 24 hours and hosts',
+    state: sourceState(statusFailed.value, statusFeed.value !== null),
+    error: statusError.value,
+    loading: statusLoading.value,
+    retry: () => void loadStatus(),
+  },
+])
+
+function openIssue(target: IssueTarget) {
+  if (target.to === 'job') void openJobById(target.id)
+  else if (target.to === 'odd') void showOdd(target.entry)
+  else void revealSection(target.to)
+}
+
 // The running and queued jobs are read apart from the history, and events keep them current.
 const hasCancelableJobs = computed(() => activeJobs.value.length > 0)
 const ticketSuggestions = computed(() => [...new Set([...activeJobs.value, ...jobs.value].map((job) => job.ticket_id))])
 
+const profilesError = ref('')
+const profilesLoading = ref(false)
+const runDisabledReason = computed(() => {
+  if (profiles.value.length) return undefined
+  if (profilesError.value) return "Couldn't read the agent profiles"
+  return profilesLoaded.value ? 'Set up an agent first' : 'Loading the agent profiles'
+})
+
 async function loadProfiles() {
+  profilesLoading.value = true
   try {
     const response = await api.listAgentProfiles()
     profiles.value = response?.profiles ?? []
     installedRunners.value = response?.installed_runners ?? []
     profilesProject.value = response?.project ?? null
-  } catch {
-    profiles.value = []
+    profilesError.value = ''
+  } catch (err) {
+    profilesError.value = errorText(err)
   } finally {
     profilesLoaded.value = true
+    profilesLoading.value = false
   }
 }
 
@@ -974,15 +999,6 @@ function withRecentEvents(listed: AgentJob[], seqAtRequest: number, belongs: (jo
 
 const isActiveStatus = (job: AgentJob) => ACTIVE_STATUSES.includes(job.status)
 
-// Runaway agent work (DEV-1478): a looping profile, a ticket with many jobs in a day, from the "Last 24 hours" read.
-const odd = computed<StatusOdd[]>(() => (statusFailed.value ? [] : (statusFeed.value?.odd ?? [])))
-
-// The ticket's chip names it already, so its line drops the leading "ID: ".
-function attentionText(entry: StatusOdd) {
-  const prefix = entry.ticket_id ? `${entry.ticket_id}: ` : ''
-  return prefix && entry.text.startsWith(prefix) ? entry.text.slice(prefix.length) : entry.text
-}
-
 // Like following the entry's link: only its profile's or ticket's jobs, read at once.
 async function showOdd(entry: StatusOdd) {
   const filters: Record<string, string> = entry.ticket_id ? { ticket: entry.ticket_id } : { agent: entry.profile ?? '' }
@@ -993,6 +1009,7 @@ async function showOdd(entry: StatusOdd) {
   await nextTick()
   followingUrl = false
   void refresh()
+  await revealSection('history')
 }
 
 /** The running and queued jobs and the queue, without the history's filters. */
@@ -1007,7 +1024,9 @@ async function refreshActive(options: { silent?: boolean } = {}) {
     applyQueue(response)
     activeLoaded.value = true
     activeError.value = ''
+    activeFailed.value = false
   } catch (err) {
+    if (mine === activeSeq) activeFailed.value = true
     // A silent read that fails keeps the lists on screen; the next one tries again.
     if (mine === activeSeq && (!options.silent || !activeLoaded.value)) activeError.value = errorText(err)
   } finally {
@@ -1456,7 +1475,7 @@ function waitForStreamOpen(): Promise<void> {
 onMounted(async () => {
   followEvents()
   clock = setInterval(() => {
-    if (activeJobs.value.length) now.value = Date.now()
+    if (activeJobs.value.length || queue.value?.pending.length) now.value = Date.now()
   }, 1000)
   // The poll also rereads the status feed, so This machine's load, memory and disk stay current on an idle page (DEV-1485).
   queuePoll = setInterval(() => {
@@ -1473,10 +1492,14 @@ onMounted(async () => {
 })
 
 // `/agents?job=<id>` (the log's Link) opens that job's drawer, also for a job
-// past the first page or one no list shows yet.
+// past the first page or one no list shows yet, and the section that lists it.
 async function openLinkedJob() {
   const id = new URLSearchParams(window.location.search).get('job')
-  if (id) await openJobById(id)
+  if (!id) return
+  await openJobById(id)
+  const status = selectedJob.value?.status
+  if (!status || RUNNING_STATUSES.includes(status)) return
+  folds.reveal(QUEUED_STATUSES.includes(status) ? 'queue' : 'history')
 }
 
 async function openJobById(id: string) {
@@ -1551,6 +1574,7 @@ if (router) {
       await nextTick()
       followingUrl = false
       void refresh()
+      if (filtersHistory()) await revealSection('history')
     },
   )
 }
@@ -1568,64 +1592,105 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .agents-page {
-  gap: 16px;
+  gap: 12px;
 }
 
-.agents-section {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+.agents-stop-all:not(:disabled) {
+  border-color: var(--color-danger);
+  color: var(--color-danger-strong);
 }
 
-.attention-rows {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+.agents {
+  container: agents / inline-size;
+}
+
+.agents__columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+}
+
+.agents__column {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+/* One column: what runs, what needs a look, how it goes, what waits, then the collapsed sections. */
+@container agents (max-width: 860px) {
+  .agents__columns {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .agents__column {
+    display: contents;
+  }
+
+  .agents__running {
+    order: 1;
+  }
+
+  .agents__issues {
+    order: 2;
+  }
+
+  .agents__performance {
+    order: 3;
+  }
+
+  .agents__queue {
+    order: 4;
+  }
+
+  .agents__fold {
+    order: 5;
+  }
+}
+
+.agents__history {
+  container: agents-history / inline-size;
+}
+
+.agents__loading {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-muted);
+}
+
+.parked-rows {
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-.attention-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
   font-size: 13px;
 }
 
-.agents-attention {
-  border-left: 3px solid var(--color-warning);
-}
-
-.attention-row__text {
-  flex: 1 1 16rem;
-  min-width: 0;
-}
-
-.agents-section__header {
+.parked-row {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 4px 10px;
+  gap: 2px 10px;
+  padding: 5px 0;
+  border-top: 1px solid var(--color-border);
 }
 
-.section-title {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 600;
+.parked-row__title {
+  flex: 1 1 14rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.parked-row__meta {
+  font-size: 12px;
+  color: var(--color-muted);
 }
 
 .section-note {
   font-size: 13px;
   color: var(--color-muted);
   font-variant-numeric: tabular-nums;
-}
-
-.section-empty {
-  margin: 0;
-  font-size: 13px;
-  color: var(--color-muted);
 }
 
 .job-rows {
@@ -1638,7 +1703,7 @@ onBeforeUnmount(() => {
 
 .job-row {
   display: grid;
-  grid-template-columns: minmax(0, 2.4fr) minmax(5rem, 0.6fr) 7.5rem minmax(0, 2fr) 4.5rem;
+  grid-template-columns: 5rem minmax(0, 1fr) minmax(5rem, 0.25fr) 6.75rem 3.5rem;
   align-items: center;
   gap: 4px 12px;
   width: 100%;
@@ -1651,10 +1716,6 @@ onBeforeUnmount(() => {
   font-size: 13px;
   text-align: left;
   cursor: pointer;
-}
-
-.job-row--history {
-  grid-template-columns: 6.5rem minmax(0, 3fr) minmax(5rem, 0.8fr) 7.5rem 4.5rem;
 }
 
 .job-row:hover {
@@ -1713,22 +1774,6 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 
-.job-row__last {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  color: var(--color-muted);
-}
-
-.job-row__asks {
-  font-family: var(--font-sans, inherit);
-  font-weight: 600;
-  color: var(--color-warning-strong);
-}
-
 .job-row__status {
   font-weight: 600;
   white-space: nowrap;
@@ -1747,135 +1792,11 @@ onBeforeUnmount(() => {
   color: var(--color-warning);
 }
 
-.read-error {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  color: var(--color-danger-strong);
-  font-size: 13px;
-}
-
 .history-footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-}
-
-.queue-list {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.queue-row {
-  display: grid;
-  grid-template-columns: 2ch minmax(0, 1fr) auto;
-  align-items: start;
-  gap: 10px;
-  padding: 8px 0;
-  border-top: 1px solid var(--color-border);
-}
-
-.queue-row--parked {
-  display: block;
-  padding-left: 8px;
-}
-
-.queue-row__place {
-  padding-top: 3px;
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-  color: var(--color-muted);
-}
-
-.queue-row__main {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-.queue-row__actions {
-  display: flex;
-  gap: 2px;
-}
-
-.queue-row__identity {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.queue-row__identity .ticket-title {
-  font-weight: 600;
-}
-
-.queue-kind {
-  padding: 1px 8px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.queue-kind--first {
-  border-color: var(--color-accent);
-  color: var(--color-accent-strong);
-}
-
-.queue-row__priority {
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.queue-row__kept {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--color-warning-strong);
-}
-
-.queue-row__time {
-  font-size: 12px;
-  color: var(--color-muted);
-}
-
-.queue-row__waits {
-  font-size: 13px;
-  color: var(--color-muted);
-  overflow-wrap: anywhere;
-}
-
-.queue-error {
-  font-size: 13px;
-  color: var(--color-danger-strong);
-}
-
-.queue-parked {
-  border-top: 1px solid var(--color-border);
-  padding-top: 8px;
-  font-size: 13px;
-}
-
-.queue-parked summary {
-  cursor: pointer;
-  color: var(--color-muted);
-}
-
-.phase-chip {
-  display: inline-flex;
-  align-items: center;
-  border-radius: var(--radius-pill);
-  padding: 1px 8px;
-  border: 1px solid var(--color-border);
-  font-size: 12px;
-  font-weight: 500;
 }
 
 .job-filters {
@@ -2025,9 +1946,9 @@ onBeforeUnmount(() => {
   gap: 8px;
 }
 
-@media (max-width: 760px) {
-  .job-row,
-  .job-row--history {
+/* The history sits in half the page on a desktop, so its rows follow the section's width, not the window's. */
+@container agents-history (max-width: 620px) {
+  .job-row {
     grid-template-columns: minmax(0, 1fr) auto;
   }
 
@@ -2037,18 +1958,6 @@ onBeforeUnmount(() => {
 
   .job-row__ticket .ticket-title {
     white-space: normal;
-  }
-
-  .job-row__last {
-    grid-column: 1 / -1;
-  }
-
-  .queue-row {
-    grid-template-columns: 2ch minmax(0, 1fr);
-  }
-
-  .queue-row__actions {
-    grid-column: 2;
   }
 
   .job-filters {

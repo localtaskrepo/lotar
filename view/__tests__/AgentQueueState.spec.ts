@@ -104,12 +104,11 @@ describe('AgentQueueState', () => {
         )
         expect(there.get('[data-kind="disk"] time').attributes('datetime')).toBe('2026-12-10T09:00:00Z')
 
-        // DEV-1360: closed, the card is one line: the workers and how much holds work back for each reason.
-        expect(wrapper.get('details').attributes('open')).toBeUndefined()
+        // DEV-1360: the first line sums it up: the workers and how much holds work back for each reason.
         const line = wrapper.get('[data-testid="agent-queue-state-line"]')
         expect(line.text()).toContain('Workers: 1 active, 1 stopped')
         expect(line.get('[data-testid="agent-queue-state-line-slots"]').text()).toBe('2 of 4 slots')
-        expect(texts(wrapper.get('details'), '[data-testid="agent-queue-state-reason"]')).toEqual([
+        expect(texts(wrapper, '[data-testid="agent-queue-state-reason"]')).toEqual([
             'Memory gate 1',
             'Load supervisor 1',
             'Job paused 1',
@@ -133,7 +132,7 @@ describe('AgentQueueState', () => {
         expect(text).toContain('0 running, no max_parallel')
         expect(text).toContain('Nothing holds work back.')
         expect(wrapper.get('[data-testid="agent-queue-state-line"]').text()).toBe(
-            'Why work waitsWorker idle0 runningNothing holds work back',
+            'Worker idle0 runningNothing holds work back',
         )
     })
 
@@ -189,7 +188,7 @@ describe('AgentQueueState', () => {
         expect(clear.text()).toContain('Nothing holds work back.')
     })
 
-    it('counts the waiting entries per reason on the closed line (DEV-1360)', () => {
+    it('counts the waiting entries per reason on the first line (DEV-1360)', () => {
         const entry = (ticket_id: string, waits_for: string) => ({
             ticket_id,
             agent: 'fix',
@@ -215,65 +214,15 @@ describe('AgentQueueState', () => {
                 queues: null,
             },
         })
-        expect(texts(wrapper.get('details'), '[data-testid="agent-queue-state-reason"]')).toEqual([
+        expect(texts(wrapper, '[data-testid="agent-queue-state-reason"]')).toEqual([
             'Waiting for a free slot 2',
             'Waits for DEV-1 1',
         ])
         expect(wrapper.get('[data-testid="agent-queue-state-line"]').text()).toContain('Worker active')
     })
 
-    // On a phone the closed line uses short words, with the long ones in the tooltips, so it fits 390 px.
-    it('shortens the closed line on a phone', async () => {
-        vi.stubGlobal('matchMedia', (query: string) => ({
-            matches: true,
-            media: query,
-            addEventListener: vi.fn(),
-            removeEventListener: vi.fn(),
-        }))
-        try {
-            const held = mount(AgentQueueState, {
-                props: {
-                    queue: idle({
-                        worker_state: 'active',
-                        provider_holds: [
-                            { provider: 'claude', until: '2099-12-01T16:00:00Z', since: '2026-12-01T10:00:00Z' },
-                        ],
-                        pending: [
-                            {
-                                ticket_id: 'DEV-1',
-                                agent: 'review',
-                                queued_at: '2026-12-10T10:00:00Z',
-                                attempts: 0,
-                                kind: 'review',
-                                pinned: false,
-                                starting: false,
-                                waits_for: 'waiting for the claude usage hold until 2099-12-01T16:00:00Z',
-                            },
-                        ],
-                    }),
-                    stats: { running: 1, queued: 1, max_parallel: 4 },
-                    queues: null,
-                },
-            })
-            await held.vm.$nextTick()
-            const line = held.get('[data-testid="agent-queue-state-line"]')
-            expect(line.get('.queue-state__worker').text()).toBe('Active')
-            expect(line.get('[data-testid="agent-queue-state-line-slots"]').text()).toBe('1/4')
-            expect(line.get('[data-testid="agent-queue-state-line-slots"]').attributes('title')).toBe('1 of 4 slots')
-            expect(texts(line, '[data-testid="agent-queue-state-reason"]')).toEqual(['Claude hold 1', 'Provider 1'])
-            const clear = mount(AgentQueueState, { props: { queue: idle(), stats: null, queues: null } })
-            await clear.vm.$nextTick()
-            const clearLine = clear.get('[data-testid="agent-queue-state-line"]')
-            expect(clearLine.text()).toBe('WaitsIdleNothing waits')
-            // The heading keeps its full name for screen readers.
-            expect(clearLine.get('h2').attributes('aria-label')).toBe('Why work waits')
-        } finally {
-            vi.unstubAllGlobals()
-        }
-    })
-
-    // A folder's own queue reason with nothing pending still shows on the closed line.
-    it('puts a folder reason without pending entries on the closed line, with the slots', () => {
+    // A folder's own queue reason with nothing pending still shows on the first line.
+    it('puts a folder reason without pending entries on the first line, with the slots', () => {
         const wrapper = mount(AgentQueueState, {
             props: {
                 queue: idle(),
@@ -289,12 +238,10 @@ describe('AgentQueueState', () => {
         const line = wrapper.get('[data-testid="agent-queue-state-line"]')
         expect(line.get('[data-testid="agent-queue-state-line-slots"]').text()).toBe('3 of 3 slots')
         expect(line.text()).not.toContain('Nothing holds work back')
-        expect(texts(wrapper.get('details'), '[data-testid="agent-queue-state-reason"]')).toEqual([
-            'Waiting for a free slot 1',
-        ])
+        expect(texts(wrapper, '[data-testid="agent-queue-state-reason"]')).toEqual(['Waiting for a free slot 1'])
     })
 
-    // DEV-1508: every folder of a hub reports the one global limit; the closed line counts it once.
+    // DEV-1508: every folder of a hub reports the one global limit; the first line counts it once.
     it('counts the global job limit once across folders', () => {
         const wrapper = mount(AgentQueueState, {
             props: {
@@ -349,31 +296,6 @@ describe('AgentQueueState', () => {
         expect(gated!.findAll('[data-kind]').map((item) => item.attributes('data-kind'))).toEqual(['memory'])
         expect(stopped!.get('[data-kind="worker"] code').text()).toBe('lotar agent queue resume')
         expect(stopped!.text()).not.toContain('`')
-    })
-
-    // DEV-1479: a stall `lotar serve` sees is a red line above the card's state line.
-    it('shows a stall as a red line only while one is set', () => {
-        const stall = {
-            since: '2026-12-10T09:20:00Z',
-            minutes: 75,
-            running: 0,
-            threshold: 2,
-            queued: 3,
-            waits: [
-                { waits_for: 'the claude usage hold', count: 2 },
-                { waits_for: 'starting', count: 1 },
-            ],
-            holds: [{ provider: 'claude', until: '2026-12-10T12:00:00+00:00' }],
-            checked_at: '2026-12-10T10:35:00Z',
-        }
-        const wrapper = mount(AgentQueueState, { props: { queue: idle(), stats: null, stall } })
-        const line = wrapper.get('[data-testid="agent-queue-stall"]')
-        expect(line.attributes('role')).toBe('alert')
-        expect(line.text().replace(/\s+/g, ' ')).toBe(
-            'Queues stalled for 1 h 15 min: 3 jobs could start, 0 running (fewer than 2). Waiting: 2 for the claude usage hold, 1 starting.',
-        )
-        const clear = mount(AgentQueueState, { props: { queue: idle(), stats: null, stall: null } })
-        expect(clear.find('[data-testid="agent-queue-stall"]').exists()).toBe(false)
     })
 
     it('lists and counts a hold every folder shares once, and keeps each provider and folder hold (DEV-1576)', () => {

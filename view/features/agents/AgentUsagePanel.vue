@@ -1,19 +1,11 @@
 <template>
-  <UiCard
-    v-if="panel.rows.length || panel.out.length || error"
-    class="usage"
-    data-testid="agent-usage"
-    role="region"
-    aria-label="Usage"
-  >
-    <div class="usage__header">
-      <h2 class="usage__title">Usage</h2>
-      <span class="usage__note"
-        ><span class="usage__what">what's left per window · </span
-        ><template v-if="panel.readAt">read {{ formatReset(panel.readAt, now) }}</template></span
-      >
-    </div>
-    <p v-if="error" class="usage__error" role="alert">Couldn't read usage: {{ error }}</p>
+  <div class="usage" data-testid="agent-usage">
+    <AgentReadError v-if="error" what="the usage" :error="error" :loading="loading" @retry="emit('retry')" />
+    <p v-else-if="!loaded" class="usage__note">Loading…</p>
+    <p v-else-if="!panel.rows.length && !panel.out.length" class="usage__note">
+      No usage read yet. An agent reports it while it runs.
+    </p>
+    <p v-if="panel.readAt" class="usage__note">What's left per window · read {{ formatReset(panel.readAt, now) }}</p>
     <p v-for="line in panel.out" :key="line.group" class="usage__out" data-testid="agent-usage-out">
       <strong>{{ line.provider }} out until {{ formatReset(line.until, now) }}</strong
       ><span v-if="line.window" class="usage__out-window"> · {{ outWindow(line.window) }}</span
@@ -61,22 +53,16 @@
         </span>
       </li>
     </ul>
-  </UiCard>
+  </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { api } from '../../api/client'
-import type { ProviderUsageReading } from '../../api/agentTypes'
-import { useSse } from '../../composables/useSse'
-import { errorMessage } from '../../utils/errors'
-import { ageText, formatReset, resetText, usagePanel, type UsageRow } from './providerUsage'
-import UiCard from '../../components/UiCard.vue'
+import AgentReadError from './AgentReadError.vue'
+import { ageText, formatReset, resetText, type UsagePanel, type UsageRow } from './providerUsage'
 
-const readings = ref<ProviderUsageReading[]>([])
-const error = ref('')
-const now = ref(Date.now())
-const panel = computed(() => usagePanel(readings.value, now.value))
+/** Every provider window's newest reading, in the Agents page's Usage section. */
+defineProps<{ panel: UsagePanel; now: number; loaded: boolean; loading: boolean; error: string }>()
+const emit = defineEmits<{ retry: [] }>()
 
 // An old reading says what was, so its row leaves out the ok, warning or out of its time (DEV-1576).
 const isStale = (row: UsageRow) => row.staleSince !== null
@@ -86,49 +72,6 @@ const OUT_WINDOWS: Record<string, string> = { five_hour: '5-hour window', seven_
 function outWindow(window: string): string {
   return OUT_WINDOWS[window] ?? `${window.replace(/_/g, ' ')} window`
 }
-
-let loading = 0
-async function load() {
-  const run = ++loading
-  try {
-    const response = await api.providerUsage()
-    if (run !== loading) return
-    readings.value = response.readings
-    error.value = ''
-  } catch (err) {
-    if (run === loading) error.value = errorMessage(err)
-  } finally {
-    if (run === loading) now.value = Date.now()
-  }
-}
-
-// Bursts of readings (one per window) refetch once.
-let reloadTimer: ReturnType<typeof setTimeout> | null = null
-function scheduleLoad() {
-  if (reloadTimer) clearTimeout(reloadTimer)
-  reloadTimer = setTimeout(() => {
-    reloadTimer = null
-    void load()
-  }, 250)
-}
-
-// A reset passing changes the panel without a new reading.
-let clock: ReturnType<typeof setInterval> | null = null
-let sse: ReturnType<typeof useSse> | null = null
-
-onMounted(() => {
-  void load()
-  sse = useSse('/api/events', { kinds: 'usage_changed' }, { onReconnect: scheduleLoad })
-  sse.on('usage_changed', scheduleLoad)
-  clock = setInterval(() => (now.value = Date.now()), 30_000)
-})
-
-onBeforeUnmount(() => {
-  sse?.off('usage_changed', scheduleLoad)
-  sse?.close()
-  if (reloadTimer) clearTimeout(reloadTimer)
-  if (clock) clearInterval(clock)
-})
 </script>
 
 <style scoped>
@@ -139,29 +82,11 @@ onBeforeUnmount(() => {
   gap: 10px;
 }
 
-.usage__header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 10px;
-}
-
-.usage__title {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 600;
-}
-
 .usage__note {
+  margin: 0;
   font-size: 13px;
   color: var(--color-muted);
   font-variant-numeric: tabular-nums;
-}
-
-.usage__error {
-  margin: 0;
-  font-size: 13px;
-  color: var(--color-danger);
 }
 
 .usage__out {

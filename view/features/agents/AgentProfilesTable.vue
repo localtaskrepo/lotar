@@ -1,9 +1,6 @@
 <template>
-  <UiCard class="profiles-card" data-testid="agent-profiles" aria-label="Profiles">
-    <div class="profiles-card__header">
-      <h2 class="section-title">Profiles</h2>
-      <span class="section-note">last {{ USAGE_DAYS }} days</span>
-    </div>
+  <div class="profiles">
+    <p class="section-note">Jobs, failures and cost of the last {{ USAGE_DAYS }} days</p>
     <div v-if="error" class="error">{{ error }}</div>
     <table class="profiles-table">
       <thead>
@@ -47,7 +44,7 @@
     >
       {{ showAll ? 'Show fewer' : `Show all ${rows.length}` }}
     </button>
-  </UiCard>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -57,7 +54,6 @@ import type { AgentProfileInfo, AgentUsageRow } from '../../api/agentTypes'
 import { formatCost, runSettings } from './agentJobs'
 import { errorText } from '../../utils/errors'
 import UiButton from '../../components/UiButton.vue'
-import UiCard from '../../components/UiCard.vue'
 
 // Each agent profile's jobs, failure share and cost of the last days, from the usage
 // history (DEV-1327); it replaces the row of profile chips.
@@ -119,15 +115,9 @@ const shownRows = computed(() => (showAll.value ? rows.value : rows.value.slice(
 </script>
 
 <style scoped>
-.profiles-card {
+.profiles {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-}
-
-.profiles-card__header {
-  display: flex;
-  align-items: baseline;
   gap: 8px;
 }
 

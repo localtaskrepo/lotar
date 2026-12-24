@@ -1,22 +1,6 @@
 <template>
-  <UiCard class="hosts" data-testid="agent-hosts" aria-label="Hosts">
-    <div class="hosts__header">
-      <h2 class="hosts__title">Hosts</h2>
-      <span v-if="feed" class="hosts__note" data-testid="agent-hosts-count"
-        >{{ remote.length + 1
-        }}<template v-if="attention"> · {{ attention }} need{{ attention === 1 ? 's' : '' }} a look</template></span
-      >
-      <RouterLink :to="QUEUE_LIMITS_LINK" class="hosts__limits" data-testid="agent-hosts-limits"
-        >Queue limits</RouterLink
-      >
-    </div>
-
-    <div v-if="error" class="hosts__error" role="alert" data-testid="agent-hosts-error">
-      <span>Couldn't load the hosts: {{ error }}</span>
-      <UiButton type="button" data-testid="agent-hosts-retry" :disabled="loading" @click="emit('retry')"
-        >Retry</UiButton
-      >
-    </div>
+  <div class="hosts">
+    <AgentReadError v-if="error" what="the hosts" :error="error" :loading="loading" @retry="emit('retry')" />
 
     <div v-if="feed" class="hosts__grid">
       <article
@@ -36,7 +20,7 @@
         <ul v-if="localJobs.length" class="host__jobs">
           <li v-for="job in localJobs" :key="job.job_id">
             <a
-              :href="jobPath(job)"
+              :href="jobPath(job.job_url)"
               class="host__job"
               data-testid="agent-host-job"
               :title="job.title || undefined"
@@ -112,7 +96,7 @@
         <ul v-if="jobsOn(host).length" class="host__jobs">
           <li v-for="job in jobsOn(host)" :key="job.job_id">
             <a
-              :href="jobPath(job)"
+              :href="jobPath(job.job_url)"
               class="host__job"
               data-testid="agent-host-job"
               :title="job.title || undefined"
@@ -128,7 +112,8 @@
       </article>
     </div>
     <p v-else-if="!error" class="hosts__note">Loading…</p>
-  </UiCard>
+    <RouterLink :to="QUEUE_LIMITS_LINK" class="hosts__limits" data-testid="agent-hosts-limits">Queue limits</RouterLink>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -136,10 +121,10 @@ import { computed } from 'vue'
 import type { StatusAgentHost, StatusFeed, StatusGate, StatusRunningJob } from '../../api/agentTypes'
 import { formatDuration } from './agentJobs'
 import { formatRelativeTime } from '../../utils/date'
+import { heldGates, isPlainClick, jobPath } from './agentStatus'
 import { QUEUE_LIMITS_LINK } from './queueLimits'
 import IconGlyph from '../../components/IconGlyph.vue'
-import UiButton from '../../components/UiButton.vue'
-import UiCard from '../../components/UiCard.vue'
+import AgentReadError from './AgentReadError.vue'
 
 // The Agents page's "Hosts" (DEV-1477): `/api/status` `hosts` and `machine`, this machine's gates against their limits
 // and each agent host's reachability, hours and jobs (owner 2026-12-19: "Build it as shown").
@@ -153,14 +138,7 @@ const remote = computed(() => [...(props.feed?.hosts ?? [])].sort((a, b) => a.na
 const now = computed(() => Date.parse(props.feed?.generated_at ?? '') || Date.now())
 const remoteJobIds = computed(() => new Set(remote.value.flatMap((host) => host.running_job_ids)))
 const localJobs = computed(() => (props.feed?.running ?? []).filter((job) => !remoteJobIds.value.has(job.job_id)))
-const machineHolds = computed(() => {
-  const machine = props.feed?.machine
-  return Boolean(machine && (machine.load.holds || machine.memory.holds || machine.disk.holds))
-})
-const attention = computed(
-  () => remote.value.filter((host) => host.reachable === false).length + Number(machineHolds.value),
-)
-
+const machineHolds = computed(() => heldGates(props.feed?.machine).length > 0)
 function jobsOn(host: StatusAgentHost) {
   const ids = new Set(host.running_job_ids)
   return (props.feed?.running ?? []).filter((job) => ids.has(job.job_id))
@@ -220,19 +198,9 @@ const gates = computed<GateRow[]>(() => {
   ]
 })
 
-/** The job's page on this instance: the feed's links are absolute. */
-function jobPath(job: StatusRunningJob) {
-  try {
-    const url = new URL(job.job_url, window.location.origin)
-    return `${url.pathname}${url.search}`
-  } catch {
-    return job.job_url
-  }
-}
-
 // A plain click opens the job's drawer on this page; a modified click keeps the link's own behaviour.
 function openJob(event: MouseEvent, job: StatusRunningJob) {
-  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+  if (!isPlainClick(event)) return
   event.preventDefault()
   emit('openJob', job.job_id)
 }
@@ -255,19 +223,6 @@ function jobMeta(job: StatusRunningJob) {
   gap: 10px;
 }
 
-.hosts__header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 10px;
-}
-
-.hosts__title {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 600;
-}
-
 .hosts__note {
   margin: 0;
   font-size: 13px;
@@ -275,17 +230,8 @@ function jobMeta(job: StatusRunningJob) {
 }
 
 .hosts__limits {
-  margin-left: auto;
+  align-self: flex-start;
   font-size: 13px;
-}
-
-.hosts__error {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  font-size: 13px;
-  color: var(--color-danger-strong);
 }
 
 .hosts__grid {

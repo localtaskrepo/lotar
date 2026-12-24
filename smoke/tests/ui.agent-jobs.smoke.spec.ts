@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { ACP_AGENT_SCRIPT, createFixtureAgents, createGateFixture, nodeExecutable } from '../helpers/agent-fixtures.js';
 import { gitAvailable } from '../helpers/git.js';
 import { parse, stringify } from 'yaml';
+import { openAgentSection } from '../helpers/agents-page.js';
 import { startLotarServer } from '../helpers/server.js';
 import { assigneePickerValues, pickAssignee, withPage } from '../helpers/ui.js';
 import { SmokeWorkspace } from '../helpers/workspace.js';
@@ -133,27 +134,9 @@ async function waitForText(page: import('@playwright/test').Page, selector: stri
 const DETAIL = '[data-testid="agent-job-detail"]';
 const LOG = `${DETAIL} section[aria-label="Log"]`;
 
-// How the closed "Why work waits" line fits (DEV-1360): whether the reasons fit their row, whether every reason's
-// count shows (a label may shorten), and whether the worker, the slots and the clear state show in full.
-async function queueLineFit(page: import('@playwright/test').Page) {
-    return page.getByTestId('agent-queue-state-line').evaluate((line) => {
-        const reasons = line.querySelector('.queue-state__reasons') as HTMLElement;
-        const clear = reasons.querySelector<HTMLElement>('.queue-state__clear');
-        const edge = reasons.getBoundingClientRect().right + 0.5;
-        const inside = [...line.children].filter((part) => part !== reasons) as HTMLElement[];
-        const counts = [...reasons.querySelectorAll('.queue-state__reason strong')] as HTMLElement[];
-        return {
-            all: reasons.scrollWidth <= reasons.clientWidth,
-            counts: counts.every((count) => count.getBoundingClientRect().right <= edge),
-            head:
-                (!clear || clear.scrollWidth <= clear.clientWidth) &&
-                inside.every((part) => part.getBoundingClientRect().right <= edge),
-        };
-    });
-}
-
 // Opens the drawer of the first row in a section (running, queued or history) that shows `text`.
 async function openJobRow(page: import('@playwright/test').Page, testId: string, text: string) {
+    if (testId === 'agent-history-job') await openAgentSection(page, 'agent-history');
     const row = page.getByTestId(testId).filter({ hasText: text }).first();
     await row.waitFor({ state: 'visible', timeout: WAIT_BUDGET_MS });
     await row.click();
@@ -266,12 +249,22 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
                         const heading = await page.textContent('h1');
                         expect(heading).toContain('Agents');
 
-                        // Running now, the queue and the history, each its own section (DEV-1327).
-                        await page.getByTestId('agent-history').waitFor({ timeout: 10_000 });
-                        // Both say "Loading…" until their first reply (DEV-1577).
+                        // Each says "Loading…" until its first reply (DEV-1577).
                         await page.getByText('Nothing is running.').waitFor({ timeout: 10_000 });
-                        expect(await page.getByTestId('agent-queue-count').textContent()).toBe('0 waiting');
-                        expect(await page.getByTestId('agent-queue-state-slots').textContent()).toContain('running');
+                        await page.getByText('No issues').waitFor({ timeout: 10_000 });
+                        expect(await page.getByTestId('agent-queue').getByTestId('agent-card-note').textContent()).toBe(
+                            '0 waiting',
+                        );
+
+                        // The other sections start collapsed; what the reader opens stays open (DEV-1613).
+                        const slots = page.getByTestId('agent-queue-state-slots');
+                        expect(await slots.count()).toBe(0);
+                        await openAgentSection(page, 'agent-waits');
+                        await page.reload();
+                        await slots.waitFor({ timeout: 10_000 });
+                        expect(await slots.textContent()).toContain('running');
+                        expect(await page.getByTestId('agent-profile-row').count()).toBe(0);
+                        await openAgentSection(page, 'agent-profiles');
                         expect(await page.getByTestId('agent-profile-row').count()).toBe(1);
                     });
                 } finally {
@@ -285,7 +278,9 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
         }
     });
 
-    it('shows the last 24 hours per profile, merge first, with the slow-merge warning (DEV-1476)', async () => {
+    it('shows the last 24 hours and lists the slow merges and the failed job in Issues (DEV-1476, DEV-1613)', async ({
+        expect,
+    }) => {
         const agents = await createFixtureAgents({ merge: {}, fix: {} }, 'lotar-smoke-agents-activity-');
 
         try {
@@ -297,15 +292,16 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
                 const server = await startLotarServer(workspace);
                 try {
                     await withPage(`${server.url}/agents`, async (page) => {
-                        const card = page.getByTestId('agent-activity');
-                        // No job ran: one line, no bars, no warning.
-                        await card.getByTestId('agent-activity-empty').waitFor({ timeout: 15_000 });
-                        expect(await card.getByTestId('agent-activity-empty').textContent()).toBe(
-                            'No runs in the last 24 hours',
-                        );
-                        expect(await card.getByTestId('agent-activity-row').count()).toBe(0);
-                        expect(await card.getByTestId('agent-activity-warning').count()).toBe(0);
-                        expect(await card.getByTestId('agent-activity-merges').textContent()).toBe('0 merges wait');
+                        const card = page.getByTestId('agent-performance');
+                        const issue = (kind: string) =>
+                            page.locator(`[data-testid="agent-issue"][data-kind="${kind}"]`);
+                        const count = async (key: string) =>
+                            (await card.getByTestId(`agent-performance-${key}`).textContent())
+                                ?.replace(/\s+/g, ' ')
+                                .trim();
+                        await expect
+                            .poll(() => count('runs').catch(() => ''), { timeout: 15_000 })
+                            .toBe('0 runs in 24 h');
 
                         // `runs_per_hour` is newest first; the bars are oldest left.
                         const hours = (lastHour: number, total: number) => {
@@ -334,7 +330,6 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
                             const body = await response.json();
                             body.data.jobs_24h = {
                                 profiles: {
-                                    // 33 characters: on a phone it must not narrow the other rows' bars (DEV-1481).
                                     'a-very-long-profile-name-reviewer': profile(0, 3),
                                     fix: profile(2, 9),
                                     merge: profile(mergeLastHour, 2),
@@ -350,93 +345,75 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
                                     },
                                 ],
                             };
-                            const entry = (ticket: string, agent: string) => ({
-                                ticket_id: ticket,
-                                profile: agent,
+                            await route.fulfill({ response, json: body });
+                        });
+                        // Two merges wait in the queue.
+                        await page.route('**/api/jobs?*', async (route) => {
+                            if (!route.request().url().includes('active=true')) return route.fallback();
+                            const response = await route.fetch();
+                            const body = await response.json();
+                            const entry = (ticket_id: string) => ({
+                                ticket_id,
+                                agent: 'merge',
+                                kind: 'merge',
+                                priority: 'High',
+                                pinned: false,
+                                starting: false,
                                 queued_at: new Date().toISOString(),
-                                waits_for: 'a free slot',
-                                ticket_url: `${server.url}/task/${ticket}`,
+                                attempts: 0,
+                                waits_for: 'waiting for a free slot',
                             });
                             body.data.queue = {
-                                ...body.data.queue,
-                                count: 3,
-                                entries: [entry('UIAG-1', 'merge'), entry('UIAG-2', 'merge'), entry('UIAG-3', 'fix')],
+                                worker_state: 'active',
+                                pending: [entry('UIAG-1'), entry('UIAG-2')],
+                                waiting_for_prerequisites: [],
                             };
+                            delete body.data.queues;
                             await route.fulfill({ response, json: body });
                         });
                         await page.getByRole('button', { name: 'Refresh jobs' }).click();
 
-                        // Merge first, then by 24 h count; a profile without runs has no row.
-                        const rows = card.getByTestId('agent-activity-row');
-                        await expect.poll(() => rows.count(), { timeout: 10_000 }).toBe(3);
-                        expect(
-                            await rows.evaluateAll((els) => els.map((el) => el.getAttribute('data-profile'))),
-                        ).toEqual(['merge', 'fix', 'a-very-long-profile-name-reviewer']);
-                        expect(await rows.nth(0).getByTestId('agent-activity-counts').textContent()).toBe(
-                            '1 in the last hour, 2 in 24 h',
-                        );
-                        expect(await rows.nth(1).getByTestId('agent-activity-counts').textContent()).toBe(
-                            '2 in the last hour, 9 in 24 h',
-                        );
-                        const bars = rows.nth(1).locator('.activity__bar');
-                        expect(await bars.count()).toBe(24);
-                        // Oldest left: 7 runs 23 hours ago, then nothing, then the last hour's 2.
-                        expect(await rows.nth(1).locator('[role="img"]').getAttribute('aria-label')).toBe(
-                            `@fix runs per hour, oldest first: 7, ${Array.from({ length: 22 }, () => 0).join(', ')}, 2`,
+                        await expect.poll(() => count('runs'), { timeout: 10_000 }).toBe('14 runs in 24 h');
+                        expect(await count('last-hour')).toBe('3 last hour');
+                        expect(await count('failed')).toBe('1 failed');
+                        // Oldest left: 11 runs 23 hours ago, then nothing, then the last hour's 3.
+                        expect(await card.getByTestId('agent-performance-bars').getAttribute('aria-label')).toBe(
+                            `Runs per hour, last 24 hours, newest right: 11, ${Array.from({ length: 22 }, () => 0).join(', ')}, 3`,
                         );
 
-                        // One merge in the last hour while two wait: slow, said in words with an icon.
-                        const warning = card.getByTestId('agent-activity-warning');
-                        expect(await warning.textContent()).toContain(
-                            'Merges slow: 1 in the last hour while 2 merges wait.',
+                        // One merge in the last hour while two wait: slow, said in words.
+                        await issue('slow').waitFor({ timeout: 10_000 });
+                        expect(await issue('slow').textContent()).toMatch(
+                            /Slow\s*Merges: 1 in the last hour · 2 merges wait/,
                         );
-                        expect(await warning.locator('svg').count()).toBe(1);
-                        expect(await card.getByTestId('agent-activity-merges').textContent()).toBe('2 merges wait');
-                        const failed = card.getByTestId('agent-activity-failed-job');
-                        expect(await failed.textContent()).toBe('UIAG-7 @fix');
-                        expect(await failed.getAttribute('href')).toBe('/agents?job=job-7');
+                        expect(await issue('failed').textContent()).toContain('UIAG-7 @fix failed');
+                        expect(await issue('failed').getByTestId('agent-issue-link').getAttribute('href')).toBe(
+                            '/agents?job=job-7',
+                        );
 
-                        // Two merges in the last hour: no warning.
+                        // Two merges in the last hour: not slow.
                         mergeLastHour = 2;
                         await page.getByRole('button', { name: 'Refresh jobs' }).click();
-                        await expect.poll(() => warning.count(), { timeout: 10_000 }).toBe(0);
+                        await expect.poll(() => issue('slow').count(), { timeout: 10_000 }).toBe(0);
 
                         // No sideways scroll on a phone.
                         await page.setViewportSize({ width: 390, height: 844 });
                         await expect
                             .poll(() => page.evaluate(() => document.documentElement.scrollWidth), { timeout: 5_000 })
                             .toBeLessThanOrEqual(390);
-                        // The name sits above the bars: every row's bars span the card, and the axis labels keep apart (DEV-1481).
-                        const layout = await card.evaluate((el) => {
-                            const box = (node: Element) => node.getBoundingClientRect();
-                            const rows = el.querySelector('.activity__rows');
-                            const labels = [...el.querySelectorAll('.activity__axis > span')].map(box);
-                            return {
-                                rows: rows ? box(rows).width : 0,
-                                bars: [
-                                    ...el.querySelectorAll('.activity__row:not(.activity__row--axis) .activity__bars'),
-                                ].map((bars) => box(bars).width),
-                                labels: labels.length,
-                                gaps: labels.slice(1).map((label, index) => label.left - (labels[index]?.right ?? 0)),
-                            };
-                        });
-                        expect(layout.bars).toHaveLength(3);
-                        for (const bars of layout.bars) expect(bars).toBeGreaterThanOrEqual(layout.rows - 1);
-                        expect(layout.labels).toBe(3);
-                        for (const gap of layout.gaps) expect(gap).toBeGreaterThan(20);
 
-                        // The status request fails: the card says so with a retry; the rest of the page stays.
+                        // The status request fails: the sections it feeds say so with a retry; the rest stays.
                         failStatus = true;
                         await page.getByRole('button', { name: 'Refresh jobs' }).click();
-                        await card.getByTestId('agent-activity-error').waitFor({ timeout: 10_000 });
-                        expect(await card.getByTestId('agent-activity-error').textContent()).toContain('status broke');
-                        expect(await page.getByTestId('agent-queue-count').isVisible()).toBe(true);
+                        const error = card.getByTestId('agent-read-error');
+                        await error.waitFor({ timeout: 10_000 });
+                        expect(await error.textContent()).toContain('status broke');
+                        expect(await page.getByTestId('agent-issues').textContent()).not.toContain('No issues');
+                        expect(await page.getByTestId('agent-queue-entry').count()).toBe(2);
                         failStatus = false;
-                        await card.getByTestId('agent-activity-retry').click();
-                        await expect
-                            .poll(() => card.getByTestId('agent-activity-error').count(), { timeout: 10_000 })
-                            .toBe(0);
-                        expect(await rows.count()).toBe(3);
+                        await card.getByTestId('agent-retry').click();
+                        await expect.poll(() => error.count(), { timeout: 10_000 }).toBe(0);
+                        expect(await count('last-hour')).toBe('4 last hour');
                     });
                 } finally {
                     await server.stop();
@@ -474,6 +451,11 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
             const server = await startLotarServer(workspace);
             try {
                 await withPage(`${server.url}/agents`, async (page) => {
+                    // Performance names the window with the least left; "Usage details" opens them all.
+                    const tightest = page.getByTestId('agent-performance-provider');
+                    await tightest.waitFor({ timeout: 15_000 });
+                    expect(await tightest.textContent()).toMatch(/Claude.*5 hours/);
+                    await page.getByTestId('agent-usage-details').click();
                     const rows = page.getByTestId('agent-usage-row');
                     await rows.nth(1).waitFor({ timeout: 15_000 });
                     expect(await rows.count()).toBe(2);
@@ -498,7 +480,9 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
         }
     });
 
-    it('shows this machine and each agent host with its gates, reachability and jobs (DEV-1477)', async () => {
+    it('shows this machine and each agent host with its gates, reachability and jobs (DEV-1477)', async ({
+        expect,
+    }) => {
         const agents = await createFixtureAgents({ fix: {} }, 'lotar-smoke-agents-hosts-');
 
         try {
@@ -512,6 +496,7 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
                     await withPage(`${server.url}/agents`, async (page) => {
                         const card = page.getByTestId('agent-hosts');
                         const hosts = card.getByTestId('agent-host');
+                        await openAgentSection(page, 'agent-hosts');
                         // No agent host set up: this machine only, with its three gates.
                         await card.locator('[data-host="this-machine"]').waitFor({ timeout: 15_000 });
                         expect(await hosts.count()).toBe(1);
@@ -576,7 +561,7 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
                         expect(await hosts.evaluateAll((els) => els.map((el) => el.getAttribute('data-host')))).toEqual(
                             ['this-machine', 'mini', 'studio'],
                         );
-                        expect(await card.getByTestId('agent-hosts-count').textContent()).toBe('3 · 2 need a look');
+                        expect(await card.getByTestId('agent-fold-note').textContent()).toBe('3 · 2 need a look');
                         const mac = card.locator('[data-host="this-machine"]');
                         expect(await mac.textContent()).toContain('Holds new jobs');
                         expect(
@@ -604,12 +589,12 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
                         // The status request fails: the card says so with a retry.
                         failStatus = true;
                         await page.getByRole('button', { name: 'Refresh jobs' }).click();
-                        await card.getByTestId('agent-hosts-error').waitFor({ timeout: 10_000 });
-                        expect(await card.getByTestId('agent-hosts-error').textContent()).toContain('status broke');
+                        await card.getByTestId('agent-read-error').waitFor({ timeout: 10_000 });
+                        expect(await card.getByTestId('agent-read-error').textContent()).toContain('status broke');
                         failStatus = false;
-                        await card.getByTestId('agent-hosts-retry').click();
+                        await card.getByTestId('agent-retry').click();
                         await expect
-                            .poll(() => card.getByTestId('agent-hosts-error').count(), { timeout: 10_000 })
+                            .poll(() => card.getByTestId('agent-read-error').count(), { timeout: 10_000 })
                             .toBe(0);
                         expect(await hosts.count()).toBe(3);
                     });
@@ -624,7 +609,7 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
         }
     });
 
-    it('lists the queue by priority with kinds and moves an entry to the top', async () => {
+    it('lists the queue by priority with kinds and moves an entry to the top', async ({ expect }) => {
         const agents = await createFixtureAgents({ fix: {}, review: {} }, 'lotar-smoke-agents-queue-');
 
         try {
@@ -650,12 +635,13 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
                     await withPage(`${server.url}/agents`, async (page) => {
                         const rows = page.locator('[data-testid="agent-queue-entry"]');
                         await expect.poll(() => rows.count(), { timeout: 15_000 }).toBe(3);
+                        await page.getByTestId('agent-queue-toggle').click();
                         const order = async () =>
-                            (await rows.locator('.chip').allTextContents()).map((text) => text.trim());
+                            (await rows.locator('.queue-row__id').allTextContents()).map((text) => text.trim());
                         expect(await order()).toEqual([high.id, medium.id, low.id]);
                         // The stats count the same entries the list shows.
-                        expect(await page.getByTestId('agent-queue-count').textContent()).toBe(
-                            '3 waiting · starts top first',
+                        expect(await page.getByTestId('agent-queue').getByTestId('agent-card-note').textContent()).toBe(
+                            '3 waiting · next to start',
                         );
                         const reviewRow = page.locator(
                             `[data-testid="agent-queue-entry"][data-ticket-id="${medium.id}"]`,
@@ -680,7 +666,9 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
         }
     });
 
-    it('shows why work waits: a memory hold and provider holds, and marks the affected queue entries', async () => {
+    it('shows why work waits: a memory hold and provider holds, and marks the affected queue entries', async ({
+        expect,
+    }) => {
         // DEV-1326: the memory gate reads memory pressure on this machine.
         // The server's worker records the hold when it looks at the queue;
         // a job limit of 0 keeps it from starting anything.
@@ -710,21 +698,16 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
             try {
                 await withPage(`${server.url}/agents`, async (page) => {
                     const holds = page.getByTestId('agent-queue-state');
-                    // One closed line with a count per reason (DEV-1360); open it for the details.
+                    // The header names the reasons with their counts; open it for the details.
+                    const note = page.getByTestId('agent-waits').getByTestId('agent-fold-note');
+                    await expect.poll(() => note.textContent(), { timeout: WAIT_BUDGET_MS }).toContain('Memory');
+                    await openAgentSection(page, 'agent-waits');
+                    await page.getByTestId('agent-queue-toggle').click();
                     const line = holds.getByTestId('agent-queue-state-line');
                     await waitForText(page, '[data-testid="agent-queue-state-line"]', 'Memory gate');
                     expect(await line.textContent()).toContain('Provider hold');
-                    // On a phone the worker, the slots and every reason count show on the closed line, once the
-                    // short words apply: the title reads "Waits".
                     await page.setViewportSize({ width: 390, height: 844 });
-                    const title = line.locator('.queue-state__title');
-                    await waitUntil(
-                        'the phone line',
-                        15_000,
-                        async () => (await title.textContent())?.trim() === 'Waits',
-                    );
-                    expect(await queueLineFit(page)).toMatchObject({ head: true, counts: true });
-                    // Seven reasons at once still show every count; the labels shorten instead. All are set here:
+                    // Seven reasons at once still fit a phone. All are set here:
                     // the worker's own holds, and with them what an entry waits for, come and go as it looks at the
                     // queue (DEV-1744: without the memory hold the fix waits for a free slot, a seventh reason).
                     await page.route('**/api/jobs?*', async (route) => {
@@ -759,13 +742,12 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
                     await expect
                         .poll(() => line.getByTestId('agent-queue-state-reason').count(), { timeout: 10_000 })
                         .toBe(7);
-                    expect(await queueLineFit(page)).toMatchObject({ head: true, counts: true });
+                    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
                     // Wait for a poll still inside the handler: a plain unroute continues it on the
                     // server, and its later fulfill rejects with "Route is already handled" (DEV-1518).
                     await page.unrouteAll({ behavior: 'wait' });
                     await page.getByRole('button', { name: 'Refresh jobs' }).click();
                     await page.setViewportSize({ width: 1280, height: 800 });
-                    await line.click();
                     const memory = holds.locator('[data-kind="memory"]');
                     await memory.waitFor();
                     expect(await memory.textContent()).toContain('macOS reports memory pressure warn');
@@ -832,6 +814,7 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
                     await waitForJobStatusViaApi(server.url, task.id, 'completed');
 
                     await withPage(`${server.url}/agents`, async (page) => {
+                        await openAgentSection(page, 'agent-history');
                         const row = page.getByTestId('agent-history-job').first();
                         await row.waitFor({ timeout: 15_000 });
                         expect(await row.textContent()).toContain('✓ Done');
@@ -883,6 +866,7 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
             const server = await startLotarServer(workspace);
             try {
                 await withPage(`${server.url}/agents`, async (page) => {
+                    await openAgentSection(page, 'agent-history');
                     const cards = page.getByTestId('agent-history-job');
                     await waitUntil('the first page of jobs', 15_000, async () => (await cards.count()) === 50);
                     const tab = (label: string) =>
@@ -911,7 +895,9 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
                     const trace = page.getByTestId('agent-trace-job');
                     await waitUntil('the ticket trace', 15_000, async () => (await trace.count()) === 11);
                     expect(await trace.first().getAttribute('data-job-id')).toBe('job-history-00');
-                    expect(await page.getByTestId('agent-trace-title').textContent()).toContain(`Jobs on ${task.id}`);
+                    expect(await page.getByTestId('agent-history').getByRole('heading').textContent()).toContain(
+                        `Jobs on ${task.id}`,
+                    );
                     await page.getByLabel('Ticket', { exact: true }).fill('');
                     await waitUntil('the URL without the ticket', 15_000, async () => {
                         const params = new URL(page.url()).searchParams;
@@ -919,13 +905,7 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
                     });
                     await waitUntil('the failed history', 15_000, async () => (await cards.count()) === 11);
 
-                    // On a phone the closed waits line still shows the worker, the slots and that nothing waits.
                     await page.setViewportSize({ width: 390, height: 844 });
-                    await page.goto(`${server.url}/agents`);
-                    await page.getByTestId('agent-queue-state-line').waitFor();
-                    const idleLine = await queueLineFit(page);
-                    expect(idleLine).toMatchObject({ all: true, head: true });
-
                     // The task panel's Timeline links to the trace and closes, so on a phone the trace is usable.
                     await page.goto(`${server.url}/?project=UIAG&taskPanel=${task.id}`);
                     await page.getByRole('tab', { name: 'Timeline', exact: true }).click();
@@ -1028,6 +1008,7 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
                     await waitForJobStatusViaApi(server.url, task.id, 'completed');
 
                     await withPage(`${server.url}/agents`, async (page) => {
+                        await openAgentSection(page, 'agent-history');
                         const row = page.getByTestId('agent-history-job').filter({ hasText: task.id });
                         await row.waitFor({ timeout: 15_000 });
                         let releaseLogs = () => {};
@@ -1073,6 +1054,8 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
                     expect(await page.locator('.filter-tab').count()).toBe(0);
                     await panel.locator('#agent-setup-name').fill('helper');
                     await panel.getByRole('button', { name: 'Add agent', exact: true }).click();
+                    await panel.waitFor({ state: 'detached', timeout: 10_000 });
+                    await openAgentSection(page, 'agent-profiles');
                     await page
                         .locator('[data-testid="agent-profile-row"][data-profile="helper"]')
                         .waitFor({ timeout: 10_000 });
@@ -1088,7 +1071,7 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
         }
     });
 
-    it('shows a profile model named in agent.models with its ID and where it came from', async () => {
+    it('shows a profile model named in agent.models with its ID and where it came from', async ({ expect }) => {
         const longName = 'claude-opus-extended-context-review';
         const workspace = await SmokeWorkspace.create({
             seedFiles: {
@@ -1104,6 +1087,7 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
             });
             try {
                 await withPage(`${server.url}/agents`, async (page) => {
+                    await openAgentSection(page, 'agent-profiles');
                     const row = page.locator('[data-testid="agent-profile-row"][data-profile="helper"]');
                     await row.waitFor({ timeout: 15_000 });
                     expect(await row.locator('.profiles-table__settings').textContent()).toContain(
@@ -1160,6 +1144,7 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
                             .toBe('@mock');
                         await dialog.getByRole('button', { name: 'Start job', exact: true }).click();
 
+                        await openAgentSection(page, 'agent-history');
                         const row = page.getByTestId('agent-history-job').first();
                         await expect.poll(() => row.textContent(), { timeout: 20_000 }).toContain('✓ Done');
                         // Polled: the ticket title loads after the job row (DEV-1739).
@@ -1209,6 +1194,7 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
                     expect(failedJob.exit_code).toBe(1);
 
                     await withPage(`${server.url}/agents`, async (page) => {
+                        await openAgentSection(page, 'agent-history');
                         await page.waitForSelector('.filter-tab', { timeout: 15_000 });
 
                         const tabs = await page.$$eval('.filter-tab', (els) => els.map((el) => el.textContent.trim()));
@@ -1369,7 +1355,7 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
         }
     });
 
-    it("shows a ticket's jobs as a chain in the drawer, with its related tickets (DEV-1327)", async () => {
+    it("shows a ticket's jobs as a chain in the drawer, with its related tickets (DEV-1327)", async ({ expect }) => {
         const agents = await createFixtureAgents({ mock: {} }, 'lotar-smoke-agents-grouped-');
 
         try {
@@ -1392,6 +1378,7 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
                     expect(await waitForCompletedJobCountViaApi(server.url, task.id, 2)).toBeGreaterThanOrEqual(2);
 
                     await withPage(`${server.url}/agents`, async (page) => {
+                        await openAgentSection(page, 'agent-history');
                         const rows = page.getByTestId('agent-history-job').filter({ hasText: task.id });
                         await waitUntil('both jobs in the history', 15_000, async () => (await rows.count()) === 2);
                         const [newer, older] = await rows.evaluateAll((els) =>
@@ -1431,7 +1418,9 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
         }
     });
 
-    it('starts an agent job when the task panel picker assigns an agent profile found by typing', async () => {
+    it('starts an agent job when the task panel picker assigns an agent profile found by typing', async ({
+        expect,
+    }) => {
         const agents = await createFixtureAgents(
             { fix: {}, 'fix-light': { description: 'Small fixes on a cheaper model' } },
             'lotar-smoke-agents-panel-assign-',
@@ -1581,7 +1570,7 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
                     const trigger = page.getByRole('button', { name: 'Stop all', exact: true });
                     await page.setViewportSize({ width: 1280, height: 900 });
                     // A queued job's age fits its column instead of running into the next one.
-                    const queuedAge = page.getByTestId('agent-queued-job').locator('.job-row__num').first();
+                    const queuedAge = page.getByTestId('agent-queued-job').locator('.queue-row__waits').first();
                     await expect.poll(() => queuedAge.textContent(), { timeout: 15_000 }).toMatch(/ago$/);
                     expect(await queuedAge.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
                     await trigger.click();
@@ -1745,6 +1734,8 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
                     await waitForText(page, `${DETAIL} [data-testid="agent-job-detail-status"]`, 'completed');
                     // The finished job left Running now for the history.
                     expect(await page.getByTestId('agent-running-job').count()).toBe(0);
+                    await page.keyboard.press('Escape');
+                    await openAgentSection(page, 'agent-history');
                     expect(await page.getByTestId('agent-history-job').getAttribute('data-job-id')).toBe(
                         'job-elsewhere-1',
                     );

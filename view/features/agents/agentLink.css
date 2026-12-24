@@ -1,0 +1,28 @@
+/* A text button or link inside a section of the Agents page. */
+.agent-link {
+    flex: none;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-accent-strong);
+    font: inherit;
+    font-size: 12px;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.agent-link:hover {
+    text-decoration: underline;
+}
+
+.agent-link:focus-visible {
+    outline: none;
+    border-radius: var(--radius-sm);
+    box-shadow: var(--focus-ring);
+}
+
+.agent-link:disabled {
+    color: var(--color-muted);
+    cursor: default;
+}

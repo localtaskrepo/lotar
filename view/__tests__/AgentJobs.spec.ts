@@ -8,8 +8,10 @@ import type {
     AgentJobLogEntry,
     AgentJobLogsResponse,
     AgentQueuedTicket,
+    StatusOdd,
 } from '../api/agentTypes'
 import AgentJobs from '../features/agents/AgentJobs.vue'
+import { statusFeed } from './agentStatusFeed'
 
 const sseCalls: Array<{
     params: Record<string, string>
@@ -204,7 +206,9 @@ function rowIds(wrapper: ReturnType<typeof mount>, testid: string) {
 
 function rowFor(wrapper: ReturnType<typeof mount>, marker: string) {
     const row = wrapper
-        .findAll('.job-row')
+        .findAll(
+            '[data-testid="agent-running-job"], [data-testid="agent-queued-job"], [data-testid="agent-history-job"]',
+        )
         .find((candidate) => candidate.attributes('data-job-id') === marker || candidate.text().includes(marker))
     expect(row, `job row ${marker}`).toBeTruthy()
     return row!
@@ -267,16 +271,14 @@ async function pressEscape(wrapper: ReturnType<typeof mount>) {
     await flushPromises()
 }
 
-// The fields of `/api/status` the page reads: "Last 24 hours" (DEV-1476) and Needs attention (DEV-1478).
-const statusFeed = (odd: unknown[] = []) => ({
-    jobs_24h: { profiles: {}, runs_by_ticket: {}, failed_jobs: [] },
-    queue: { entries: [] },
-    odd,
-})
+/** Open these sections, which start collapsed. */
+const openFolds = (...ids: string[]) => ids.forEach((id) => localStorage.setItem(`lotar.agents.open.${id}`, 'true'))
 
 beforeEach(() => {
     sseCalls.splice(0)
     vi.clearAllMocks()
+    localStorage.clear()
+    openFolds('queue', 'prerequisites', 'history', 'hosts', 'waits', 'profiles')
     serve([runningJob, queuedJob, completedJob], {
         queue_stats: { running: 1, queued: 1, max_parallel: 2 },
         status_counts: { running: 1, queued: 1, completed: 1 },
@@ -592,7 +594,7 @@ describe('AgentJobs running and queue states (DEV-1577)', () => {
                 expect(section(wrapper, testid).get('[role="alert"]').text()).toContain('hub unreachable')
                 expect(section(wrapper, testid).text()).not.toMatch(/Nothing|Loading|\d/)
             }
-            await section(wrapper, 'agent-queue').get('[data-testid="agent-queue-retry"]').trigger('click')
+            await section(wrapper, 'agent-queue').get('[data-testid="agent-retry"]').trigger('click')
             retried.resolve({ jobs: [runningJob, queuedJob] })
             await flushPromises()
             expect(wrapper.findAll('[data-testid="agent-running-job"]')).toHaveLength(1)
@@ -648,7 +650,7 @@ describe('AgentJobs running and queue states (DEV-1577)', () => {
             await flushPromises()
             for (const testid of SECTIONS) {
                 expect(section(wrapper, testid).get('[role="alert"]').text()).toContain('hub unreachable')
-                expect(section(wrapper, testid).findAll('.job-row')).toHaveLength(1)
+                expect(section(wrapper, testid).findAll('[data-job-id]')).toHaveLength(1)
             }
         } finally {
             wrapper.unmount()
@@ -1393,12 +1395,12 @@ describe('AgentJobs page context and actions', () => {
         vi.setSystemTime(new Date('2026-10-08T10:00:02.000Z'))
         serve([queuedJob])
         const wrapper = await mountAgentJobs()
-        const age = () => wrapper.get('[data-testid="agent-queued-job"] .job-row__num').text()
+        const age = () => wrapper.get('[data-testid="agent-queued-job"] .queue-row__waits').text()
         try {
-            expect(age()).toBe('now')
+            expect(age()).toBe('Queued in this server now')
             vi.advanceTimersByTime(10_000)
             await flushPromises()
-            expect(age()).toBe('10 seconds ago')
+            expect(age()).toBe('Queued in this server 10 seconds ago')
         } finally {
             wrapper.unmount()
             vi.useRealTimers()
@@ -1532,7 +1534,7 @@ describe('AgentJobs page context and actions', () => {
                     message,
                     tool: { id: 't1', title: message, status },
                 })
-            const line = () => wrapper.get('[data-job-id="job-tool"] .job-row__last').text()
+            const line = () => wrapper.get('[data-job-id="job-tool"] .running-row__last').text()
 
             tool('running', 'Bash: npm test', 1)
             await flushPromises()
@@ -1555,7 +1557,7 @@ describe('AgentJobs page context and actions', () => {
         try {
             const emit = (kind: string, message: string, sequence: number) =>
                 emitSse(kind, { id: 'job-warn', ticket_id: 'DEV-1', status: 'running', sequence, message })
-            const line = () => wrapper.get('[data-job-id="job-warn"] .job-row__last').text()
+            const line = () => wrapper.get('[data-job-id="job-warn"] .running-row__last').text()
 
             emit('agent_job_progress', 'Running checks', 1)
             await flushPromises()
@@ -1655,7 +1657,9 @@ describe('AgentJobs page context and actions', () => {
                     order: 'oldest_first',
                 }),
             )
-            expect(wrapper.get('[data-testid="agent-trace-title"]').text()).toBe('Jobs on DEV-2 and its sub-tickets')
+            expect(wrapper.get('[data-testid="agent-history"] h2').text()).toContain(
+                'Jobs on DEV-2 and its sub-tickets',
+            )
             expect(rowIds(wrapper, 'agent-trace-job')).toEqual(['job-b', 'job-c'])
             await wrapper.get('[data-testid="agent-trace-children"]').setValue(false)
             await flushPromises()
@@ -2113,10 +2117,12 @@ describe('AgentJobs queue of every process (DEV-771)', () => {
         const wrapper = await mountAgentJobs()
         try {
             // DEV-865: 1 queued job and 3 waiting tickets; the job waiting for prerequisites doesn't count.
-            expect(wrapper.get('[data-testid="agent-queue-count"]').text()).toBe('4 waiting · starts top first')
+            expect(wrapper.get('[data-testid="agent-queue"] [data-testid="agent-card-note"]').text()).toBe(
+                '4 waiting · next to start',
+            )
             expect(rowIds(wrapper, 'agent-queued-job')).toEqual(['job-queued'])
             const entries = wrapper.findAll('[data-testid="agent-queue-entry"]')
-            expect(entries.map((entry) => entry.find('.chip').text())).toEqual(['DEV-7', 'DEV-3', 'DEV-4'])
+            expect(entries.map((entry) => entry.find('.queue-row__id').text())).toEqual(['DEV-7', 'DEV-3', 'DEV-4'])
             expect(entries[0]!.text()).toContain('@fix')
             expect(entries[0]!.text()).toContain('Queued')
             expect(entries[0]!.text()).toContain('Waiting for a free slot (2 of the global')
@@ -2127,8 +2133,8 @@ describe('AgentJobs queue of every process (DEV-771)', () => {
             const parked = wrapper.findAll('[data-testid="agent-queue-parked"]')
             expect(parked).toHaveLength(1)
             expect(parked[0]!.text()).toContain('DEV-8')
-            expect(wrapper.get('[data-testid="agent-queue-parked-group"] summary').text()).toBe(
-                'Waiting for prerequisites 1',
+            expect(wrapper.get('[data-testid="agent-queue-parked-group"] h2').text()).toMatch(
+                /^Waiting for prerequisites\s+1$/,
             )
         } finally {
             wrapper.unmount()
@@ -2156,7 +2162,9 @@ describe('AgentJobs queue of every process (DEV-771)', () => {
         })
         const wrapper = await mountAgentJobs()
         try {
-            expect(wrapper.get('[data-testid="agent-queue-count"]').text()).toBe('3 waiting · starts top first')
+            expect(wrapper.get('[data-testid="agent-queue"] [data-testid="agent-card-note"]').text()).toBe(
+                '3 waiting · next to start',
+            )
             expect(wrapper.get('[data-testid="agent-running"]').text()).toContain('Nothing is running.')
         } finally {
             wrapper.unmount()
@@ -2170,7 +2178,9 @@ describe('AgentJobs queue of every process (DEV-771)', () => {
         })
         const wrapper = await mountAgentJobs()
         try {
-            expect(wrapper.get('[data-testid="agent-queue-count"]').text()).toContain('5 waiting')
+            expect(wrapper.get('[data-testid="agent-queue"] [data-testid="agent-card-note"]').text()).toContain(
+                '5 waiting',
+            )
         } finally {
             wrapper.unmount()
         }
@@ -2180,7 +2190,7 @@ describe('AgentJobs queue of every process (DEV-771)', () => {
         serve([completedJob], { queue: { worker_state: 'active', pending: [], waiting_for_prerequisites: [] } })
         const wrapper = await mountAgentJobs()
         try {
-            expect(wrapper.get('[data-testid="agent-queue-count"]').text()).toBe('0 waiting')
+            expect(wrapper.get('[data-testid="agent-queue"] [data-testid="agent-card-note"]').text()).toBe('0 waiting')
             expect(wrapper.get('[data-testid="agent-queue"]').text()).toContain('Nothing waits.')
             expect(wrapper.find('[data-testid="agent-queue-parked-group"]').exists()).toBe(false)
         } finally {
@@ -2217,7 +2227,7 @@ describe('AgentJobs queue order and moves (DEV-786)', () => {
     const row = (wrapper: ReturnType<typeof mount>, ticket: string) =>
         wrapper.get(`[data-testid="agent-queue-entry"][data-ticket-id="${ticket}"]`)
     const order = (wrapper: ReturnType<typeof mount>) =>
-        wrapper.findAll('[data-testid="agent-queue-entry"]').map((item) => item.find('.chip').text())
+        wrapper.findAll('[data-testid="agent-queue-entry"]').map((item) => item.find('.queue-row__id').text())
 
     beforeEach(() => {
         serve([], { queue_stats: { running: 0, queued: 4, max_parallel: 1 }, queue: overview(pending) })
@@ -2284,7 +2294,7 @@ describe('AgentJobs queue order and moves (DEV-786)', () => {
 })
 
 describe('AgentJobs runaway work (DEV-1478)', () => {
-    const odd = [
+    const odd: StatusOdd[] = [
         {
             kind: 'profile_loop',
             profile: 'fix',
@@ -2302,34 +2312,23 @@ describe('AgentJobs runaway work (DEV-1478)', () => {
         },
     ]
 
-    it('shows no card while nothing runs away', async () => {
-        const wrapper = await mountAgentJobs()
-        try {
-            expect(api.status).toHaveBeenCalled()
-            expect(wrapper.find('[data-testid="agent-attention"]').exists()).toBe(false)
-        } finally {
-            wrapper.unmount()
-        }
-    })
+    const repeats = (wrapper: ReturnType<typeof mount>) =>
+        wrapper.findAll('[data-testid="agent-issue"][data-kind="repeats"]')
 
-    it('lists a looping profile and a runaway ticket above Running now, each opening its jobs', async () => {
-        ;(api.status as any).mockResolvedValue(statusFeed(odd))
+    it('lists a looping profile and a runaway ticket in Issues, each opening its jobs in the history', async () => {
+        localStorage.clear()
+        ;(api.status as any).mockResolvedValue(statusFeed({ odd }))
         const wrapper = await mountAgentJobs()
         try {
-            const card = wrapper.get('[data-testid="agent-attention"]')
-            expect(card.text()).toContain('Needs attention')
-            const sections = wrapper.findAll('section').map((section) => section.attributes('data-testid'))
-            expect(sections.indexOf('agent-attention')).toBeLessThan(sections.indexOf('agent-running'))
-            const entries = card.findAll('[data-testid="agent-attention-entry"]')
-            expect(entries.map((entry) => entry.attributes('data-kind'))).toEqual(['profile_loop', 'ticket_jobs'])
-            expect(entries[0]!.text()).toContain('fix: 12 runs in the last hour, usually 1.5')
-            // The ticket's chip names it; the line doesn't repeat it.
-            expect(entries[1]!.get('.chip').text()).toBe('DEV-7')
-            expect(entries[1]!.get('.attention-row__text').text()).toBe('6 jobs in 24\u00a0h')
+            const entries = repeats(wrapper)
+            expect(entries.map((entry) => entry.get('.issue__text').text())).toEqual(odd.map((entry) => entry.text))
+            expect(entries[0]!.text()).toContain('Repeats')
+            expect(wrapper.find('.filter-tabs').exists()).toBe(false)
 
             ;(api.listAgentJobs as any).mockClear()
-            await entries[1]!.get('[data-testid="agent-attention-show"]').trigger('click')
+            await entries[1]!.get('[data-testid="agent-issue-link"]').trigger('click')
             await flushPromises()
+            expect(wrapper.find('.filter-tabs').exists()).toBe(true)
             expect(
                 (api.listAgentJobs as any).mock.calls.some(
                     ([query]: [AgentJobListQuery]) => query.ticket_id === 'DEV-7',
@@ -2337,7 +2336,7 @@ describe('AgentJobs runaway work (DEV-1478)', () => {
             ).toBe(true)
 
             ;(api.listAgentJobs as any).mockClear()
-            await entries[0]!.get('[data-testid="agent-attention-show"]').trigger('click')
+            await entries[0]!.get('[data-testid="agent-issue-link"]').trigger('click')
             await flushPromises()
             expect(
                 (api.listAgentJobs as any).mock.calls.some(
@@ -2350,7 +2349,7 @@ describe('AgentJobs runaway work (DEV-1478)', () => {
     })
 
     // DEV-1485: the 15 s queue poll rereads the status feed, so this machine's gates stay current on an idle page.
-    it("rereads the Hosts card's gates with the queue poll while the page is visible", async () => {
+    it("rereads the Hosts section's gates with the queue poll while the page is visible", async () => {
         const load = (value: number) => ({
             ...statusFeed(),
             machine: {
@@ -2380,7 +2379,7 @@ describe('AgentJobs runaway work (DEV-1478)', () => {
             vi.advanceTimersByTime(15_000)
             await flushPromises()
             expect(loadText()).toBe('5 of 8')
-            expect(wrapper.find('[data-testid="agent-hosts-error"]').exists()).toBe(false)
+            expect(wrapper.find('[data-testid="agent-hosts"] [role="alert"]').exists()).toBe(false)
 
             // A hidden page reads nothing.
             visibility.mockReturnValue('hidden')
@@ -2402,43 +2401,166 @@ describe('AgentJobs runaway work (DEV-1478)', () => {
         }
     })
 
-    // DEV-1486: a failed read clears the card; the other status cards keep their last readings.
-    it('drops the card when a later status read fails, and shows it again once a read lists entries', async () => {
+    // DEV-1486: a failed read drops its issues and says so; the other sections keep their last readings.
+    it('drops the entries when a later status read fails, and lists them again after the next', async () => {
         const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
         vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
-        ;(api.status as any).mockResolvedValue(statusFeed(odd))
+        ;(api.status as any).mockResolvedValue(statusFeed({ odd }))
         const wrapper = await mountAgentJobs()
         try {
-            expect(wrapper.findAll('[data-testid="agent-attention-entry"]')).toHaveLength(2)
+            expect(repeats(wrapper)).toHaveLength(2)
 
             ;(api.status as any).mockRejectedValueOnce(new Error('GET /api/status failed: 500'))
             vi.advanceTimersByTime(15_000)
             await flushPromises()
-            expect(wrapper.find('[data-testid="agent-attention"]').exists()).toBe(false)
-            expect(wrapper.find('[data-testid="agent-running"]').exists()).toBe(true)
-            expect(wrapper.find('div.error[role="alert"]').exists()).toBe(false)
-            expect(wrapper.find('[data-testid="agent-hosts-error"]').exists()).toBe(false)
+            expect(repeats(wrapper)).toHaveLength(0)
+            expect(wrapper.get('[data-testid="agent-issues"]').text()).not.toContain('No issues')
+            expect(wrapper.find('[data-testid="agent-running"] [role="alert"]').exists()).toBe(false)
 
             vi.advanceTimersByTime(15_000)
             await flushPromises()
-            expect(wrapper.findAll('[data-testid="agent-attention-entry"]')).toHaveLength(2)
+            expect(repeats(wrapper)).toHaveLength(2)
         } finally {
             wrapper.unmount()
             vi.useRealTimers()
             visibility.mockRestore()
         }
     })
+})
 
-    it('keeps the page when the status read fails', async () => {
-        ;(api.status as any).mockRejectedValue(new Error('GET /api/status failed: 500'))
-        const wrapper = await mountAgentJobs()
+describe('AgentJobs sections (DEV-1613)', () => {
+    const FOLDS = ['agent-history', 'agent-hosts', 'agent-waits', 'agent-usage-fold', 'agent-profiles']
+    const fold = (wrapper: ReturnType<typeof mount>, testid: string) => wrapper.get(`[data-testid="${testid}"]`)
+    const isOpen = (wrapper: ReturnType<typeof mount>, testid: string) =>
+        fold(wrapper, testid).get('[data-testid="agent-fold-toggle"]').attributes('aria-expanded') === 'true'
+    const toggle = (wrapper: ReturnType<typeof mount>, testid: string) =>
+        fold(wrapper, testid).get('[data-testid="agent-fold-toggle"]').trigger('click')
+    const failedJob = {
+        ticket_id: 'DEV-5',
+        profile: 'fix',
+        finished_at: '2026-10-08T09:00:00.000Z',
+        job_url: 'http://localhost/agents?job=job-failed',
+    }
+
+    beforeEach(() => localStorage.clear())
+
+    it('starts with the lower sections collapsed, their counts in the header, and keeps what is opened', async () => {
+        let wrapper = await mountAgentJobs()
         try {
-            expect(wrapper.find('[data-testid="agent-attention"]').exists()).toBe(false)
-            expect(wrapper.find('[data-testid="agent-running"]').exists()).toBe(true)
-            // Only the "Last 24 hours" card shows the error (DEV-1476), not the page.
-            expect(wrapper.find('div.error[role="alert"]').exists()).toBe(false)
+            expect(FOLDS.filter((testid) => isOpen(wrapper, testid))).toEqual([])
+            expect(fold(wrapper, 'agent-history').get('[data-testid="agent-fold-note"]').text()).toBe('1')
+            expect(fold(wrapper, 'agent-hosts').get('[data-testid="agent-fold-note"]').text()).toBe('1')
+            await toggle(wrapper, 'agent-hosts')
+            wrapper.unmount()
+
+            wrapper = await mountAgentJobs()
+            expect(FOLDS.filter((testid) => isOpen(wrapper, testid))).toEqual(['agent-hosts'])
         } finally {
             wrapper.unmount()
+        }
+    })
+
+    it('leaves the other sections working when one request fails', async () => {
+        ;(api.status as any).mockRejectedValue(new Error('status broke'))
+        const wrapper = await mountAgentJobs()
+        try {
+            expect(fold(wrapper, 'agent-running').findAll('[data-job-id]')).toHaveLength(1)
+            expect(fold(wrapper, 'agent-running').find('[role="alert"]').exists()).toBe(false)
+            expect(fold(wrapper, 'agent-queue').text()).toContain('1 waiting')
+            for (const testid of ['agent-issues', 'agent-performance'])
+                expect(fold(wrapper, testid).get('[role="alert"]').text()).toContain('status broke')
+            expect(fold(wrapper, 'agent-issues').text()).not.toContain('No issues')
+            expect(fold(wrapper, 'agent-hosts').text()).not.toMatch(/\d/)
+
+            ;(api.status as any).mockResolvedValue(statusFeed())
+            await fold(wrapper, 'agent-issues').get('[data-testid="agent-retry"]').trigger('click')
+            await flushPromises()
+            expect(fold(wrapper, 'agent-issues').text()).toContain('No issues')
+            expect(fold(wrapper, 'agent-performance').find('[role="alert"]').exists()).toBe(false)
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
+    it('shows every running job, and the queue in start order with the rest behind Show all', async () => {
+        const running = Array.from({ length: 14 }, (_, index) => ({ ...runningJob, id: `job-run-${index}` }))
+        const pending = Array.from({ length: 9 }, (_, index) => ({
+            ticket_id: `DEV-${20 + index}`,
+            agent: 'fix',
+            kind: 'fix',
+            priority: 'High',
+            queued_at: '2026-10-08T09:00:00.000Z',
+            attempts: 0,
+            pinned: false,
+            starting: false,
+            waits_for: 'waiting for a free slot',
+        }))
+        serve(running, {
+            queue_stats: { running: 14, queued: 9, max_parallel: 14 },
+            queue: { worker_state: 'active', pending, waiting_for_prerequisites: [] },
+        })
+        const wrapper = await mountAgentJobs()
+        const entries = () =>
+            wrapper.findAll('[data-testid="agent-queue-entry"]').map((entry) => entry.attributes('data-ticket-id'))
+        try {
+            expect(wrapper.findAll('[data-testid="agent-running-job"]')).toHaveLength(14)
+            expect(entries()).toEqual(['DEV-20', 'DEV-21', 'DEV-22', 'DEV-23'])
+            expect(wrapper.find('[data-testid="agent-queue-move-first"]').exists()).toBe(false)
+            const all = wrapper.get('[data-testid="agent-queue-toggle"]')
+            expect(all.text()).toBe('Show all 9')
+            await all.trigger('click')
+            expect(entries()).toHaveLength(9)
+            expect(wrapper.findAll('[data-testid="agent-queue-move-first"]')).toHaveLength(9)
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
+    it('opens a collapsed section from an issue without keeping it open', async () => {
+        const load = { enabled: true, holds: true, value: 9, limit: 8, detail: 'load 9 is over 8' }
+        ;(api.status as any).mockResolvedValue(statusFeed({}, { load }))
+        const wrapper = await mountAgentJobs()
+        try {
+            const issue = wrapper.get('[data-testid="agent-issue"][data-kind="host"]')
+            await issue.get('[data-testid="agent-issue-link"]').trigger('click')
+            await flushPromises()
+            expect(isOpen(wrapper, 'agent-hosts')).toBe(true)
+            expect(document.activeElement).toBe(
+                fold(wrapper, 'agent-hosts').get('[data-testid="agent-fold-toggle"]').element,
+            )
+            expect(localStorage.getItem('lotar.agents.open.hosts')).toBeNull()
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
+    it('opens the drawer of a failed job from its issue', async () => {
+        ;(api.status as any).mockResolvedValue(
+            statusFeed({ jobs_24h: { profiles: {}, runs_by_ticket: {}, failed_jobs: [failedJob] } }),
+        )
+        const job = { ...completedJob, id: 'job-failed', ticket_id: 'DEV-5', status: 'failed' }
+        ;(api.getAgentJob as any).mockResolvedValue({ job })
+        ;(api.getAgentJobLogs as any).mockResolvedValue({ job, events: [] })
+        const wrapper = await mountAgentJobs()
+        try {
+            await wrapper.get('[data-kind="failed"] [data-testid="agent-issue-link"]').trigger('click')
+            await flushPromises()
+            expect(drawer(wrapper).text()).toContain('DEV-5')
+        } finally {
+            wrapper.unmount()
+        }
+    })
+    it('opens the history for a link to an ended job, whatever was kept, and keeps nothing', async () => {
+        localStorage.setItem('lotar.agents.open.history', 'false')
+        window.history.replaceState(null, '', `/agents?job=${completedJob.id}`)
+        const wrapper = await mountAgentJobs()
+        try {
+            expect(drawer(wrapper).exists()).toBe(true)
+            expect(isOpen(wrapper, 'agent-history')).toBe(true)
+            expect(localStorage.getItem('lotar.agents.open.history')).toBe('false')
+        } finally {
+            wrapper.unmount()
+            window.history.replaceState(null, '', '/')
         }
     })
 })

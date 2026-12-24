@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-24T18:49:57.351814+00:00
-modified: 2026-12-24T21:28:43.195018+00:00
+modified: 2026-12-24T22:13:18.840060+00:00
 effort: 1.72pt
 relationships:
   blocks:
@@ -72,6 +72,38 @@ comments:
     - **Unlikely race, not filed:** if a schedule `wait` and a QA `wait` finish in the same minute, the second `tag-next` could start before GitHub lists the first one's Release run. It would then dispatch that tag a second time. DEV-1767's check would show it.
     - **No guidance change:** the diff is workflow, docs and skill wording only. No stray files.
   job: job-20261224T192546.898Z-450
+- date: 2026-12-24T22:13:16.763638+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1763` is in `main`.
+
+    - Rebased `agent/DEV-1763` onto `main` (`3e656da43512`): `83c040578a03`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `83c040578a03`: https://github.com/localtaskrepo/lotar/actions/runs/51673676860
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1763` onto `main` (`846abf958328`): `556bfd6d3e9b`
+    - The CI run passed on `83c040578a03`, and the rebase onto `main` was clean: `556bfd6d3e9b` landed without a new run
+    - Fast-forwarded `main` to `556bfd6d3e9b`
+    - Amended the pending `.tasks` changes into the merged commit: `0c878ae92449`
+    - Pushed 2 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[ci:next-schedule-late]`
+  report:
+    commits:
+    - hash: 846abf958
+      what: DEV-1752 lotar push leaves the old priority, type or status label next to the new one when that field maps to labels without values
+    - hash: 0c878ae92
+      what: 'DEV-1763 Next builds start 4 to 8 hours apart: GitHub runs the hourly schedule of next.yml late'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51673676860, on `83c040578a03` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51673676860, on `83c040578a03` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51673676860, on `83c040578a03` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A96af0c60b8065097092f0fe0dc89868579147d33abcc202319b9b0545a8503e0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae6d3b4d41a819aaa79fafa9ffc0c1286e03064ae059e4bda538c7220a5e8108f
@@ -92,6 +124,7 @@ description: |-
 tags:
 - health
 - spare
+- live-pending
 custom_fields:
   finding: ci:next-schedule-late
 history:
@@ -174,4 +207,10 @@ history:
   - field: tags
     old: health, spare, review-passed
     new: health, spare
+- at: 2026-12-24T22:13:18.840060+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, live-pending
 fix_provider: claude

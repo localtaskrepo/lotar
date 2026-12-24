@@ -157,13 +157,13 @@ export const PAGES: readonly PageBudget[] = [
     {
         label: 'agents',
         path: '/agents',
-        data: 'button.job-row',
+        // The history is collapsed (DEV-1613): its header's count is the last list data to show.
+        data: '[data-testid="agent-history"] [data-testid="agent-fold-note"]',
         dataRequest: '/api/jobs?active=true',
         firstDataMs: 1_000,
-        // DEV-1327: Running now reads `/api/jobs?active=true` apart from the history page. DEV-1476: the "Last 24
-        // hours" card reads `/api/status`, the only answer with the runs per hour. DEV-1475: the Usage card reads
-        // `/api/usage`. DEV-1478:
-        // Needs attention shares the "Last 24 hours" `/api/status` read.
+        // DEV-1327: Running now reads `/api/jobs?active=true` apart from the history page. DEV-1613:
+        // Performance, Issues and Hosts share one `/api/status` read, the only answer with the runs per hour, and
+        // Performance and Usage one `/api/usage` read.
         requests: 10,
         ticket: 'DEV-1335',
     },

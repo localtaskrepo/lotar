@@ -1,7 +1,9 @@
-import { flushPromises, mount } from '@vue/test-utils'
+import { defineComponent, h, reactive } from 'vue'
+import { flushPromises, mount as mountComponent } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ProviderUsageReading } from '../api/agentTypes'
 import AgentUsagePanel from '../features/agents/AgentUsagePanel.vue'
+import { useProviderUsage } from '../features/agents/useProviderUsage'
 
 const handlers = new Map<string, () => void>()
 let reconnect: (() => void) | undefined
@@ -24,6 +26,23 @@ import { api } from '../api/client'
 
 const providerUsage = vi.mocked(api.providerUsage)
 
+/** The section with the page's one usage read, as AgentJobs puts them together. */
+const UsageSection = defineComponent({
+    setup() {
+        const usage = reactive(useProviderUsage())
+        return () =>
+            h(AgentUsagePanel, {
+                panel: usage.panel,
+                now: usage.now,
+                loaded: usage.loaded,
+                loading: usage.loading,
+                error: usage.error,
+                onRetry: () => void usage.load(),
+            })
+    },
+})
+const mount = () => mountComponent(UsageSection)
+
 const reading = (over: Partial<ProviderUsageReading>): ProviderUsageReading => ({
     provider: 'claude',
     account: null,
@@ -44,16 +63,17 @@ describe('AgentUsagePanel', () => {
     })
     afterEach(() => vi.useRealTimers())
 
-    it('is hidden while there are no readings', async () => {
+    it('says Loading until the first reply, and that nothing was read only after an empty one', async () => {
         providerUsage.mockResolvedValue({ readings: [] })
-        const wrapper = mount(AgentUsagePanel)
+        const wrapper = mount()
+        expect(wrapper.text()).toBe('Loading…')
         await flushPromises()
-        expect(wrapper.find('[data-testid="agent-usage"]').exists()).toBe(false)
+        expect(wrapper.text()).toBe('No usage read yet. An agent reports it while it runs.')
     })
 
     it('shows the windows and the out line, and refetches once on a burst of usage_changed', async () => {
         providerUsage.mockResolvedValue({ readings: [reading({})] })
-        const wrapper = mount(AgentUsagePanel)
+        const wrapper = mount()
         await flushPromises()
         expect(wrapper.findAll('[data-testid="agent-usage-row"]').map((row) => row.text())).toEqual([
             expect.stringMatching(/^Claude\s*week\s*60% left\s*ok\s*resets /),
@@ -83,7 +103,7 @@ describe('AgentUsagePanel', () => {
         providerUsage.mockResolvedValue({
             readings: [reading({ read_at }), reading({ provider: 'codex', status: 'allowed_warning' })],
         })
-        const wrapper = mount(AgentUsagePanel)
+        const wrapper = mount()
         await flushPromises()
         const [old, fresh] = wrapper.findAll('[data-testid="agent-usage-row"]')
         expect(old!.attributes('data-stale')).toBeDefined()
@@ -102,7 +122,7 @@ describe('AgentUsagePanel', () => {
                 reading({ provider: 'codex', read_at: recent, resets_at: recent }),
             ],
         })
-        const wrapper = mount(AgentUsagePanel)
+        const wrapper = mount()
         await flushPromises()
         const [old, fresh] = wrapper.findAll('[data-testid="agent-usage-row"]')
         expect(old!.attributes('data-stale')).toBeDefined()
@@ -120,7 +140,7 @@ describe('AgentUsagePanel', () => {
                 reading({ account: '/Users/example/home/.claude', window: 'five_hour' }),
             ],
         })
-        const wrapper = mount(AgentUsagePanel)
+        const wrapper = mount()
         await flushPromises()
         const firsts = wrapper.findAll('.usage-row--first .usage-row__provider').map((cell) => cell.text())
         expect(firsts).toEqual(['Claude (home/.claude)', 'Claude (work/.claude)'])
@@ -128,7 +148,7 @@ describe('AgentUsagePanel', () => {
 
     it('refetches when the stream reconnects', async () => {
         providerUsage.mockResolvedValue({ readings: [reading({})] })
-        mount(AgentUsagePanel)
+        mount()
         await flushPromises()
         reconnect?.()
         await vi.advanceTimersByTimeAsync(300)
@@ -137,13 +157,20 @@ describe('AgentUsagePanel', () => {
 
     it('shows a failed read and keeps the last readings', async () => {
         providerUsage.mockResolvedValueOnce({ readings: [reading({})] })
-        const wrapper = mount(AgentUsagePanel)
+        const wrapper = mount()
         await flushPromises()
         providerUsage.mockRejectedValueOnce(new Error('usage.json is not a usage file'))
         handlers.get('usage_changed')!()
         await vi.advanceTimersByTimeAsync(300)
         await flushPromises()
-        expect(wrapper.find('[role="alert"]').text()).toBe("Couldn't read usage: usage.json is not a usage file")
+        expect(wrapper.find('[role="alert"]').text()).toContain(
+            "Couldn't read the usage: usage.json is not a usage file",
+        )
         expect(wrapper.findAll('[data-testid="agent-usage-row"]')).toHaveLength(1)
+
+        providerUsage.mockResolvedValueOnce({ readings: [reading({})] })
+        await wrapper.get('[data-testid="agent-retry"]').trigger('click')
+        await flushPromises()
+        expect(wrapper.find('[role="alert"]').exists()).toBe(false)
     })
 })
