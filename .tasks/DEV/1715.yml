@@ -4,13 +4,14 @@ priority: Medium
 type: Bug
 reporter: claude
 created: 2026-12-24T11:10:58.418090+00:00
-modified: 2026-12-24T14:37:31.647618+00:00
+modified: 2026-12-24T15:38:59.115034+00:00
 effort: 2.34pt
 relationships:
   related:
   - DEV-1697
   - DEV-1714
   - DEV-1523
+  - DEV-1713
 comments:
 - date: 2026-12-24T11:56:53.812672+00:00
   author: claude
@@ -234,4 +235,9 @@ history:
   - field: tags
     old: api, spare, live-closing
     new: api, spare
+- at: 2026-12-24T15:38:59.115034+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1713"]}'
 fix_provider: claude

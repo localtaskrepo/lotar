@@ -50,6 +50,13 @@ pub enum LoTaRError {
         sprint: u32,
         source: Box<LoTaRError>,
     },
+    /// A change to several tickets stopped at `failed` after it had changed
+    /// `changed` (DEV-1721). `source` classifies the failure.
+    PartlyChanged {
+        changed: Vec<String>,
+        failed: String,
+        source: Box<LoTaRError>,
+    },
 }
 
 impl fmt::Display for LoTaRError {
@@ -72,6 +79,9 @@ impl fmt::Display for LoTaRError {
             LoTaRError::SprintCleanupFailed { sprint, source } => {
                 write!(f, "Sprint #{sprint} deleted, but cleaning task references failed: {source}")
             }
+            LoTaRError::PartlyChanged { changed, failed, source } => {
+                write!(f, "Stopped at {failed} after changing {}: {source}", changed.join(", "))
+            }
         }
     }
 }
@@ -79,7 +89,7 @@ impl fmt::Display for LoTaRError {
 impl Error for LoTaRError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
-            LoTaRError::SprintCleanupFailed { source, .. } => Some(source.as_ref()),
+            LoTaRError::SprintCleanupFailed { source, .. } | LoTaRError::PartlyChanged { source, .. } => Some(source.as_ref()),
             LoTaRError::IoError(err) => Some(err),
             LoTaRError::Config(err) => Some(err),
             _ => None,

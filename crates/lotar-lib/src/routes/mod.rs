@@ -211,8 +211,9 @@ fn error_class(err: &LoTaRError) -> (u16, &'static str) {
         | LoTaRError::ProjectNotFound(_) => (404, "NOT_FOUND"),
         LoTaRError::SerializationError(_) | LoTaRError::IndexError(_) | LoTaRError::Config(_) => (500, "INTERNAL"),
         LoTaRError::Conflict(_) => (409, "CONFLICT"),
-        // The whole message names the cleanup; the status is the cause's.
-        LoTaRError::SprintCleanupFailed { source, .. } => error_class(source),
+        // The whole message names the cleanup or the changed tickets; the
+        // status is the cause's.
+        LoTaRError::SprintCleanupFailed { source, .. } | LoTaRError::PartlyChanged { source, .. } => error_class(source),
         LoTaRError::IoError(io_err) => {
             let coordination_refusal = io_err.kind() == std::io::ErrorKind::WouldBlock
                 || io_err.get_ref().is_some_and(|inner| inner.downcast_ref::<crate::storage::safety::PendingJournalRefusal>().is_some());

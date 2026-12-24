@@ -76,6 +76,8 @@ When several release files share a label, naming it is an error that lists them 
 
 `--select` picks tickets with the same search syntax as `lotar list`, and the `--select-status`, `--select-tag`, `--select-priority`, `--select-type` and `--select-project` flags work as for [`lotar sprint add`](./sprints.md). Each membership change is an ordinary ticket update: it is recorded in the ticket's history and runs automation.
 
+All tickets are checked before the first change. When one is unknown, deleted or archived, `add`, `move` and `remove` report it and change no ticket, over REST and MCP too. `--force-archived` (REST `?force_archived=true`, MCP `force_archived: true`) lets archived tickets through. If saving a ticket fails after the checks, such as on a full disk or because an automation rule refuses it, the tickets changed before it stay changed and the error names them: `Stopped at APP-14 after changing APP-12: ...`.
+
 ### Example
 
 ```bash

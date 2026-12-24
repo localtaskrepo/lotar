@@ -3,8 +3,9 @@ status: Todo
 priority: Medium
 type: Feature
 reporter: claude
+assignee: '@fix'
 created: 2026-12-24T15:11:36.167595+00:00
-modified: 2026-12-24T15:11:43.292590+00:00
+modified: 2026-12-24T15:26:32.615053+00:00
 effort: 3.81pt
 relationships:
   related:
@@ -22,6 +23,7 @@ description: |-
   2. docs/developers/main.md:7-17, Repository layout lists 7 crates; Cargo.toml workspace has 8: crates/lotar-agent-t3 (DEV-1516, aa8ebd321) is missing, and the lotar-agent row still says it holds the runners. Done: a row for lotar-agent-t3 as docs/help/agent.md:268 says (the T3 Code runner behind lotar-lib's t3 feature, on by default), lotar-agent's row corrected.
 tags:
 - health
+- spare
 custom_fields:
   finding: docs:lotar
 history:
@@ -40,3 +42,14 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1428"]}'
+- at: 2026-12-24T15:26:32.505983+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-24T15:26:32.615053+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

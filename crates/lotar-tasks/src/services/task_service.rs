@@ -5,7 +5,7 @@ use crate::services::attachment_service::AttachmentService;
 use crate::services::sprint_service::{SprintRecord, SprintService};
 use crate::services::task_validation::{self as validation};
 use crate::storage::TaskId;
-use crate::storage::identity::TaskLookupError;
+use crate::storage::identity::{TaskLocation, TaskLookupError};
 use crate::storage::locator::StorageLocator;
 use crate::storage::manager::Storage;
 use crate::storage::operations::StorageOperations;
@@ -989,6 +989,29 @@ impl TaskService {
         Ok(())
     }
 
+    /// Where the task is stored, when an update issued from this root may
+    /// write it.
+    fn updatable_location(storage: &Storage, id: &str) -> LoTaRResult<TaskLocation> {
+        match storage.resolve_task_location(id) {
+            Ok(location) if !location.is_in_root(&storage.root_path) => Err(LoTaRError::ValidationError(format!(
+                "Task '{}' is stored in workspace tasks root {} and cannot be modified from {}; run the command inside that workspace",
+                id,
+                location.root.display(),
+                storage.root_path.display()
+            ))),
+            Ok(location) => Ok(location),
+            Err(TaskLookupError::NotFound(_)) => Err(LoTaRError::TaskNotFound(id.to_string())),
+            Err(err) => Err(LoTaRError::ValidationError(err.to_string())),
+        }
+    }
+
+    /// Refuse, before anything is written, a task that an update can't save
+    /// from this root or because it is archived (DEV-1721).
+    pub(crate) fn ensure_updatable(storage: &Storage, id: &str) -> LoTaRResult<()> {
+        let location = Self::updatable_location(storage, id)?;
+        crate::storage::operations::ensure_writable(&location.root.join(&location.id.project), &location.file, id)
+    }
+
     /// Add a comment to a task and fire `on.commented` automation rules.
     pub fn add_comment(storage: &mut Storage, id: &str, text: &str) -> LoTaRResult<TaskDTO> {
         Self::add_comment_with_context(storage, id, text, CommentContext::default())
@@ -1418,22 +1441,7 @@ impl TaskService {
         // Cheap unlocked location check keeps TaskNotFound lock-free and
         // refuses cross-root or ambiguous mutations before any side effect:
         // transactions hold locks and a journal only for the primary root.
-        let location = storage.resolve_task_location(id);
-        match location {
-            Ok(ref location) if !location.is_in_root(&storage.root_path) => {
-                return Err(LoTaRError::ValidationError(format!(
-                    "Task '{}' is stored in workspace tasks root {} and cannot be modified from {}; run the command inside that workspace",
-                    id,
-                    location.root.display(),
-                    storage.root_path.display()
-                )));
-            }
-            Ok(_) => {}
-            Err(TaskLookupError::NotFound(_)) => {
-                return Err(LoTaRError::TaskNotFound(id.to_string()));
-            }
-            Err(err) => return Err(LoTaRError::ValidationError(err.to_string())),
-        }
+        let location = Self::updatable_location(storage, id)?;
 
         // Coordinated transaction (DEV-55): sprint memberships, task fields,
         // and any auto-populated project config validate fully and publish
@@ -1442,7 +1450,7 @@ impl TaskService {
         let changes_relationships = patch.relationships.is_some() || relationship_delta.is_some();
         // Under both locks the task is read from a parse made before them
         // (DEV-815); a plain update parses it under its project lock alone.
-        if changes_relationships && let Ok(location) = &location {
+        if changes_relationships {
             cache.preload_task(&location.file);
         }
         // Looked up before the locks: the holder's records can be busy for
