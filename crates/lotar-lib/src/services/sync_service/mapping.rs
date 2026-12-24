@@ -13,10 +13,19 @@ pub(super) fn map_issue_to_local_fields(
     let mut out = LocalFieldValues::default();
 
     // Labels that stand for a type, priority or status are not tags.
-    let consumed_labels = scalar_field_labels(remote);
+    let consumed_labels = scalar_field_labels_where(remote, config, |_, _| true);
 
     for (local_key, mapping) in &remote.mapping {
-        let detail = normalize_mapping_detail(local_key, mapping);
+        let mut detail = normalize_mapping_detail(local_key, mapping);
+        // Of all labels, only one that stands for a value of this field sets
+        // it; without one the task keeps its value (DEV-1758).
+        if has_configured_names(local_key) && maps_to_labels(local_key, &detail) {
+            let names = config.map(|config| unmapped_names(config, local_key, &detail)).unwrap_or_default();
+            detail.values.extend(names.into_iter().map(|name| (name.clone(), name)));
+            if detail.values.is_empty() {
+                continue;
+            }
+        }
         let remote_field = detail.field.clone().unwrap_or_else(|| local_key.to_string());
         let remote_value = read_remote_value(provider, issue, &remote_field);
         let existing_value = existing.and_then(|task| local_value_for_field(task, local_key));
@@ -43,13 +52,8 @@ fn maps_to_labels(local_key: &str, detail: &SyncFieldMappingDetail) -> bool {
 }
 
 /// Lower-case labels that the `values` of scalar fields (type, priority,
-/// status) mapped to `labels` stand for.
-fn scalar_field_labels(remote: &SyncRemoteConfig) -> HashSet<String> {
-    scalar_field_labels_where(remote, None, |_, _| true)
-}
-
-/// With `config`, also the configured names that `values` leaves out: a push
-/// sends those as they are.
+/// status) mapped to `labels` stand for. With `config`, also the configured
+/// names that `values` leaves out: a push sends those as they are.
 fn scalar_field_labels_where(
     remote: &SyncRemoteConfig,
     config: Option<&crate::config::types::ResolvedConfig>,
@@ -60,14 +64,26 @@ fn scalar_field_labels_where(
         let detail = normalize_mapping_detail(local_key, mapping);
         if is_scalar_local_field(local_key) && maps_to_labels(local_key, &detail) && include(local_key, &detail) {
             labels.extend(detail.values.values().map(|label| label.to_ascii_lowercase()));
-            // `set` sends its own label, never the task's value.
-            if let Some(config) = config.filter(|_| detail.set.is_none()) {
-                let unmapped = configured_names(config, local_key).into_iter().filter(|name| lookup_mapping_value(&detail.values, name).is_none());
-                labels.extend(unmapped.map(|name| name.to_ascii_lowercase()));
+            if let Some(config) = config {
+                labels.extend(unmapped_names(config, local_key, &detail).into_iter().map(|name| name.to_ascii_lowercase()));
             }
         }
     }
     labels
+}
+
+/// The configured names that stand for themselves as labels, because `values`
+/// leaves them out. None with `set`: it sends its own label, never the task's value.
+fn unmapped_names(config: &crate::config::types::ResolvedConfig, local_key: &str, detail: &SyncFieldMappingDetail) -> Vec<String> {
+    if detail.set.is_some() {
+        return Vec::new();
+    }
+    configured_names(config, local_key).into_iter().filter(|name| lookup_mapping_value(&detail.values, name).is_none()).collect()
+}
+
+/// Whether the project's config lists the values of this field.
+fn has_configured_names(local_key: &str) -> bool {
+    matches!(local_key, "status" | "task_type" | "type" | "priority")
 }
 
 /// The values the project allows for a status, type or priority.

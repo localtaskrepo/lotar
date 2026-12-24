@@ -186,6 +186,8 @@ When the local field is empty and has no `default`, `when_empty` decides what a 
 
 A push replaces the whole label list of an issue. When it sends no tags, because `tags` isn't mapped to `labels` or the task has none and skips them, but another field, such as `priority`, maps to `labels`, the push keeps the labels already on the issue and replaces only that field's own labels: those listed in its `values` and, for `status`, `type` and `priority`, the project's configured names that `values` leaves out (all of them without `values`), in upper or lower case. A mapping with `set` replaces only the labels in its `values`. A custom field mapped to `labels` while `tags` is not replaces the whole list, as tags do. If the issue can't be read first, the push leaves the labels out and warns.
 
+When `status`, `type` or `priority` maps to `labels`, a pull takes the first label that is one of that field's own labels, as described above, in upper or lower case. When the issue has none, the task keeps its value, and a new task gets the project's default. If `tags` also maps to `labels`, the field's own labels don't become tags.
+
 A [version field](./config.md#version-fields) maps to Jira's `fixVersions` or `versions`, or to a GitHub milestone:
 
 ```yaml

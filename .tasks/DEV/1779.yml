@@ -1,16 +1,16 @@
 title: The CLI prints what automation rules changed after each command
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-25T00:40:13.416700+00:00
-modified: 2026-12-25T01:31:40.123600+00:00
+modified: 2026-12-25T01:38:40.144445+00:00
 effort: 3.65pt
 relationships:
   related:
   - standards:STD-1385
   - DEV-1480
+  - DEV-1523
 comments:
 - date: 2026-12-25T00:58:44.827177+00:00
   author: claude
@@ -90,17 +90,27 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51699870744, on `bc4a15cf08e0` before a clean rebase'
+- date: 2026-12-25T01:38:01.305411+00:00
+  author: automation
+  text: DEV-1779 is on main (`@localtaskrepo/lotar` at `1d4c0fc1a`, `step lotar` at `d513019d5`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 1d4c0fc1ab192f744a887a33201af823a9c81ead
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A238984961b9f754f996dd0b7d3997108f389686a3ac3f26994e9949bd7b73dd3
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acab6fcd7e156830fa760578874ea8b021004f86f92621f885da11d3f40334fea
+releases:
+- 34
 description: |-
   Agreed in retro STD-1385 (2026-W52) by the STD-1179, DEV-1480 and chief of staff threads. STD-1179's agent re-added a triaged tag by hand that the rule 'drops triaged when a ticket leaves HelpNeeded' had removed; the chief of staff couldn't tell whether staff-connector answer or a rule moved STD-1360 to @fix, so it set Todo itself.
 
   ## Done when
   - [x] After a lotar command (status, assignee, task edit, comment, add), each change an automation rule made to the ticket is printed: rule name, field, old and new value.
   - [x] Commands whose rules change nothing print nothing extra.
-tags:
-- live-pending
 history:
 - at: 2026-12-25T00:40:43.361893+00:00
   actor: claude
@@ -166,4 +176,37 @@ history:
   - field: tags
     old: ''
     new: live-pending
+- at: 2026-12-25T01:37:54.591374+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-25T01:38:08.556066+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-25T01:38:19.917248+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: live-closing
+- at: 2026-12-25T01:38:26.174758+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-25T01:38:37.730341+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-25T01:38:40.144445+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-closing
+    new: ''
 fix_provider: claude

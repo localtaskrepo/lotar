@@ -1,11 +1,11 @@
 title: lotar pull sets priority, type or status to the issue's first label when that field maps to labels without values
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-24T18:21:22.233940+00:00
-modified: 2026-12-25T01:33:33.543426+00:00
+modified: 2026-12-25T01:38:29.193810+00:00
 effort: 2.29pt
 relationships:
   depends_on:
@@ -44,6 +44,19 @@ comments:
       reason: the merge runs them
     next: Review, then merge after DEV-1752
   job: job-20261224T183055.151Z-376
+- date: 2026-12-25T01:37:54.644440+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `745c4331a` (diff of `mapping.rs`, `provider_tests.rs`, `docs/help/sync.md`, `docs/developers/sync.md`), the ticket, DEV-1752, AGENTS.md, recent main commits to those files.
+    - **Done when:** all four points are covered. GitHub and Jira each get `High` from the labels `ui`, `High`, for priority, type and status. Without such a label the task keeps its value. The label is not also a tag. The help doc says so.
+    - **Failing first:** with `mapping.rs` from `b203e0c7a` in a scratch copy, all 3 new tests fail, and with the fix they pass.
+    - **Reran:** `cargo nextest run --cargo-profile dev -E 'test(/sync/) | test(/help/)'` gave 165 passed. `npm run lint` passed.
+    - **DEV-1752 copy:** `846abf958` is now on `main`. The code in `b203e0c7a` is the same as in it (same diff hash). Only its `.tasks` ticket changes differ. `git merge-tree --merge-base b203e0c7a main 745c4331a` shows no conflict, so a rebase lands only `745c4331a`.
+    - **Behaviour note:** a mapping with neither `values` nor a readable config now leaves the field alone instead of taking the first label. This fits the ticket, so there is no finding.
+    - **Findings:** none, and no tickets filed.
+  job: job-20261225T013317.734Z-70
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abfa23c9204ccd6e45335061f66f1504d2a37e92a2623915abc3ec19c46e8e4fc
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1981e63b5f3294d62011049f4d04184540f296dca2e130fe0011b53dd5232a87
@@ -134,4 +147,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1981e63b5f3294d62011049f4d04184540f296dca2e130fe0011b53dd5232a87
+- at: 2026-12-25T01:38:23.966611+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: sync, spare
+    new: sync, spare, review-passed
+- at: 2026-12-25T01:38:29.193810+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: sync, spare, review-passed
+    new: sync, spare
 fix_provider: claude

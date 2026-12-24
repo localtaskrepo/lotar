@@ -1,16 +1,46 @@
 title: Test a_takeover_continues_the_stopped_processes fails on Linux when SIGSTOP lands while the shell starts sleep
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-24T20:25:22.014999+00:00
-modified: 2026-12-25T01:34:17.441972+00:00
+modified: 2026-12-25T01:45:22.872535+00:00
 effort: 2.30pt
 relationships:
   related:
   - DEV-1762
   - DEV-1249
+  - DEV-1782
+comments:
+- date: 2026-12-25T01:45:10.528346+00:00
+  author: claude
+  text: |-
+    The takeover test no longer depends on where SIGSTOP lands: 0 misses in 5,000 tries on Linux, 99 with the old loop.
+
+    - **Change:** the build writes a `ready` file, then waits in the shell's own `read`, which starts no process. The test sends the line it waits for while it is stopped, so only the takeover's SIGCONT lets it end.
+    - **Linux numbers:** a small Rust program with the same spawn and stop step, in `rust:slim` (dash, kernel 7.0.14).
+    - **Still catches the fault:** with the SIGCONT removed from `continue_stopped`, the test fails with `timed out waiting for the build to run to its end`. Undone.
+    - **`load_pause.rs`:** `a_paused_job_stops_and_resumes_its_processes` had the same race and is changed the same way. The other two pause tests stop shells that sit in one long `sleep` or in `wait`: not changed.
+    - **`orphans.rs`:** no test there sends SIGSTOP.
+    - **Found:** this race does show a fault in lotar, unlike the ticket's "Cause" says. A takeover continues only the stopped child; the shell then takes its own pending stop and stays stopped for good (99 of 99). Filed as [DEV-1782](https://lotar.pyxzl.net/task/DEV-1782), not fixed here.
+    - **Overlap with `main`:** none.
+  report:
+    commits:
+    - hash: 6655bb1e770c44130ea857ee5e0d7d1693433efb
+      what: both SIGSTOP tests stop a shell that waits in its own read
+    checks:
+    - command: cargo nextest run --cargo-profile dev (dev1188_orphaned_processes_test, load_pause; macOS)
+      result: passed
+    - command: npm run lint (its parts run separately)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: the changed Rust tests themselves on Linux
+      result: not_run
+      reason: only the spawn and stop step ran there, in a container; the merge runs them on GitHub Actions
+    next: Review, then merge
+  job: job-20261225T013329.276Z-71
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7221dfa3526b56664a042c8f5905bef84504c4e9e377115ee0b62a85456edbb8
 description: |-
@@ -23,11 +53,11 @@ description: |-
   - The failure comes before the takeover runs, so it shows no fault in lotar. This is no wall-clock budget: the `wall-clock` group would not fix it.
 
   ## Done when
-  - [ ] The test no longer depends on where in the loop SIGSTOP lands. For example, the build first writes a ready file and waits in a way that starts no process, or the wait accepts a stopped child.
-  - [ ] It still proves what DEV-1249 asks: a stopped process in the job's worktree, outside the runner's tree, runs to its end after `recover_orphaned_jobs`.
-  - [ ] It still fails when `continue_stopped` does nothing (try it once, then undo).
-  - [ ] The stop step runs at least 1,000 times on Linux without a miss; the comment gives the numbers.
-  - [ ] Other tests that send SIGSTOP to a shell loop (`load_pause.rs`, `orphans.rs`) are checked for the same race; the comment says which were changed.
+  - [x] The test no longer depends on where in the loop SIGSTOP lands. For example, the build first writes a ready file and waits in a way that starts no process, or the wait accepts a stopped child.
+  - [x] It still proves what DEV-1249 asks: a stopped process in the job's worktree, outside the runner's tree, runs to its end after `recover_orphaned_jobs`.
+  - [x] It still fails when `continue_stopped` does nothing (try it once, then undo).
+  - [x] The stop step runs at least 1,000 times on Linux without a miss; the comment gives the numbers.
+  - [x] Other tests that send SIGSTOP to a shell loop (`load_pause.rs`, `orphans.rs`) are checked for the same race; the comment says which were changed.
 tags:
 - ci
 - spare
@@ -59,3 +89,43 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7221dfa3526b56664a042c8f5905bef84504c4e9e377115ee0b62a85456edbb8
+- at: 2026-12-25T01:44:19.362132+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1782"]}'
+- at: 2026-12-25T01:45:04.537833+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T01:45:05.187439+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T01:45:06.110726+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T01:45:07.050286+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T01:45:07.722089+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T01:45:22.872535+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

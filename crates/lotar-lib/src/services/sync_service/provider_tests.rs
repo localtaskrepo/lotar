@@ -845,7 +845,9 @@ mod empty_fields {
         };
         let issue = std::sync::Mutex::new(issue);
         MockApi::start(move |request| {
-            if request.path.contains("issuetype") || request.path.contains("/project/") {
+            // Not the query: a pull of the issue lists `issuetype` in `fields`.
+            let path = request.path.split('?').next().unwrap_or_default();
+            if path.contains("issuetype") || path.contains("/project/") {
                 return ok(json!({"id": "1", "issueTypes": []}));
             }
             let mut issue = issue.lock().unwrap();
@@ -900,7 +902,7 @@ mod empty_fields {
             .collect()
     }
 
-    fn pulled_description(resolver: &TasksDirectoryResolver, remote: &SyncRemoteConfig, api: &MockApi, id: &str) -> Option<String> {
+    fn pull(resolver: &TasksDirectoryResolver, remote: &SyncRemoteConfig, api: &MockApi, id: &str) -> TaskDTO {
         let mut recorder = recorder(SyncDirection::Pull, false);
         let mut journal = SyncJournal::open(&resolver.path, false).unwrap();
         perform_pull(
@@ -911,7 +913,11 @@ mod empty_fields {
             SyncSinks { recorder: &mut recorder, warnings: &mut Vec::new(), journal: &mut journal },
         )
         .unwrap();
-        TaskService::get(&Storage::new(&resolver.path), id, None).unwrap().description.filter(|text| !text.is_empty())
+        TaskService::get(&Storage::new(&resolver.path), id, None).unwrap()
+    }
+
+    fn pulled_description(resolver: &TasksDirectoryResolver, remote: &SyncRemoteConfig, api: &MockApi, id: &str) -> Option<String> {
+        pull(resolver, remote, api, id).description.filter(|text| !text.is_empty())
     }
 
     #[test]
@@ -1040,6 +1046,60 @@ mod empty_fields {
             let id = task(&resolver, provider, true, TaskCreate::default());
             let api = issue_api(provider, "", &["ui", "Low"]);
             assert_eq!(push(&resolver, &remote, &api, &id), vec![json!({"labels": ["lotar", "ui", "Low"]})], "{provider:?}");
+        }
+    }
+
+    /// The value of a field in a pulled task.
+    fn field_of(task: &TaskDTO, key: &str) -> String {
+        match key {
+            "priority" => task.priority.to_string(),
+            "status" => task.status.to_string(),
+            _ => task.task_type.to_string(),
+        }
+    }
+
+    /// DEV-1758: not the first label, but the one that is a configured name, sets the field.
+    #[test]
+    fn a_pull_without_values_takes_the_label_that_is_a_configured_name() {
+        for provider in PROVIDERS {
+            for (key, label, value) in [("priority", "high", "High"), ("status", "Done", "Done"), ("type", "Bug", "Bug"), ("task_type", "Bug", "Bug")] {
+                let partial = SyncFieldMappingDetail { values: [("Other".to_string(), "x:other".to_string())].into(), ..detail("labels", None, &[]) };
+                for mapping in [detail("labels", None, &[]), partial] {
+                    let (_temp, resolver, remote) = mapped(provider, vec![(key, mapping), ("tags", detail("labels", None, &[]))]);
+                    let id = task(&resolver, provider, true, TaskCreate::default());
+                    let pulled = pull(&resolver, &remote, &issue_api(provider, "", &["ui", label]), &id);
+                    assert_eq!(field_of(&pulled, key), value, "{provider:?} {key}");
+                    assert_eq!(pulled.tags, ["ui"], "{provider:?} {key}: its label is no tag");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_pull_without_a_configured_label_keeps_the_value() {
+        let create = || TaskCreate { priority: Some("High".into()), status: Some("Done".into()), task_type: Some("Bug".into()), ..Default::default() };
+        for provider in PROVIDERS {
+            for key in ["priority", "status", "type", "task_type"] {
+                let (_temp, resolver, remote) = mapped(provider, vec![(key, detail("labels", None, &[])), ("tags", detail("labels", None, &[]))]);
+                let id = task(&resolver, provider, true, create());
+                let before = field_of(&TaskService::get(&Storage::new(&resolver.path), &id, None).unwrap(), key);
+                let pulled = pull(&resolver, &remote, &issue_api(provider, "", &["ui", "api"]), &id);
+                assert_eq!(field_of(&pulled, key), before, "{provider:?} {key}");
+                assert_eq!(pulled.tags, ["ui", "api"], "{provider:?} {key}");
+            }
+        }
+    }
+
+    /// A push of such a field never sends the task's value, so no configured name is its label.
+    #[test]
+    fn a_pull_with_a_fixed_label_keeps_the_value_and_the_tag() {
+        for provider in PROVIDERS {
+            let fixed = SyncFieldMappingDetail { set: Some("lotar".into()), ..detail("labels", None, &[]) };
+            let (_temp, resolver, remote) = mapped(provider, vec![("priority", fixed), ("tags", detail("labels", None, &[]))]);
+            let id = task(&resolver, provider, true, TaskCreate { priority: Some("High".into()), ..Default::default() });
+            let pulled = pull(&resolver, &remote, &issue_api(provider, "", &["ui", "Low"]), &id);
+            assert_eq!(field_of(&pulled, "priority"), "High", "{provider:?}");
+            assert_eq!(pulled.tags, ["ui", "Low"], "{provider:?}");
         }
     }
 

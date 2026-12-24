@@ -1,17 +1,17 @@
 title: The Blocked quick filter guesses the status by name instead of reading issue.blocked_states
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-25T00:48:47.722794+00:00
-modified: 2026-12-25T01:12:21.766372+00:00
+modified: 2026-12-25T01:47:54.472661+00:00
 effort: 2.30pt
 relationships:
   related:
   - DEV-1780
   - DEV-1480
   - DEV-1776
+  - DEV-1523
 comments:
 - date: 2026-12-25T01:06:10.517115+00:00
   author: claude
@@ -67,6 +67,54 @@ comments:
     - **UI:** read the before/after shots (tasks 1440 light, 390 dark): only change is the Blocked chip. Own run on a scratch workspace (`blocked_states: [OnHold, Parked]`, an `Unblocked` task): chip gives `status=OnHold,Parked`, 2 rows, chip active, layout fine.
     - **Findings:** none; no tickets filed.
   job: job-20261225T010842.392Z-7
+- date: 2026-12-25T01:45:56.086093+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1781` is in `main`.
+
+    - Rebased `agent/DEV-1781` onto `main` (`211abeddaf28`): `60ca3a94e392`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 19 min on `60ca3a94e392`: https://github.com/localtaskrepo/lotar/actions/runs/51699917790
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1781` onto `main` (`1d4c0fc1ab19`): `ecf86c9e69e2`
+    - The CI run passed on `60ca3a94e392`, and the rebase onto `main` was clean: `ecf86c9e69e2` landed without a new run
+    - Fast-forwarded `main` to `ecf86c9e69e2`
+    - Amended the pending `.tasks` changes into the merged commit: `3b7669ca8501`
+    - Pushed 4 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[status-name:SmartListChips]`
+  report:
+    commits:
+    - hash: c915f18d6
+      what: DEV-1780 Remaining hardcoded HelpNeeded and Blocked spots read the configured status roles
+    - hash: 37268db23
+      what: DEV-1760 lotar due-date 1 -1d is refused as an unknown option, though the help lists -1d as a date
+    - hash: 1d4c0fc1a
+      what: DEV-1779 The CLI prints what automation rules changed after each command
+    - hash: 3b7669ca8
+      what: DEV-1781 The Blocked quick filter guesses the status by name instead of reading issue.blocked_states
+    - hash: d513019d5
+      what: DEV-1770 Test the_first_of_two_variables_decides fails when the scratch folder's name contains 9456
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51699917790, on `60ca3a94e392` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51699917790, on `60ca3a94e392` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51699917790, on `60ca3a94e392` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-25T01:47:34.011311+00:00
+  author: automation
+  text: DEV-1781 is on main (`@localtaskrepo/lotar` at `3b7669ca8`, `step lotar` at `d513019d5`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 3b7669ca8501d187dc2b088731f663640e810082
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4a6ab87b862760f21c8da109fc40249e9cc9cde387bee9cf253a8439e869428e
 - attachment: board-after-dark-1440.c29426e37b44ddc1705ef0fc45d18e6e.png
@@ -142,6 +190,8 @@ references:
 - attachment: tasks-before-light-1920.c95f4d0825bfc795f6f6b2363391b28f.png
 - attachment: tasks-before-light-390.671d5216dd536e6e932fdcee3f7e1687.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A779814f014b30725011054b3db7128e870129972f1c2e1d204e33868264379a2
+releases:
+- 34
 description: |-
   Found in DEV-1780. `view/components/SmartListChips.vue` `isBlockedLike` shows the "Blocked" chip for the first status whose name contains "blocked". AGENTS.md (owner 2026-12-19, DEV-1480) forbids guessing a status role from its name.
 
@@ -245,5 +295,44 @@ history:
     new: '@merge'
   - field: tags
     old: health, ui, spare, review-passed
+    new: health, ui, spare
+- at: 2026-12-25T01:45:57.440181+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, ui, spare
+    new: health, ui, spare, live-pending
+- at: 2026-12-25T01:47:33.086917+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-25T01:47:35.771623+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-25T01:47:37.370386+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, ui, spare, live-pending
+    new: health, ui, spare, live-closing
+- at: 2026-12-25T01:47:44.949764+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-25T01:47:53.834032+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-25T01:47:54.472661+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, ui, spare, live-closing
     new: health, ui, spare
 fix_provider: claude

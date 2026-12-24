@@ -160,6 +160,7 @@ mapping:
 - Pull:
   - Only mapped fields are updated locally.
   - Unmapped local fields remain untouched.
+  - `status`, `type` or `priority` mapped to `labels` takes the first label that is in `values` or, unless the mapping has `set`, is a configured name that `values` leaves out. Without one the task keeps its value. A `tags` mapping to `labels` leaves these labels out.
 - Push:
   - Only mapped fields are updated remotely.
   - Unmapped remote fields remain untouched.

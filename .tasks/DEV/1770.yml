@@ -1,17 +1,18 @@
 title: Test the_first_of_two_variables_decides fails when the scratch folder's name contains 9456
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-24T20:25:26.517702+00:00
-modified: 2026-12-25T01:11:43.362903+00:00
+modified: 2026-12-25T01:50:29.845785+00:00
 effort: 2.30pt
 relationships:
   related:
   - DEV-1762
   - DEV-1680
   - DEV-1684
+  - DEV-1523
 comments:
 - date: 2026-12-24T20:32:32.013467+00:00
   author: claude
@@ -50,9 +51,61 @@ comments:
     - I did not redo the mutation check or the `9456`/`9123` folder check. I relied on the fix agent's report; `LOTAR_SERVER_PORT` winning gives 9456 ≠ 9123, so the assertion catches it.
     - No other tickets filed.
   job: job-20261225T011119.300Z-34
+- date: 2026-12-25T01:45:23.764226+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1770` is in `main`.
+
+    - Rebased `agent/DEV-1770` onto `main` (`c915f18d64a6`): `b8c051c11193`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 22 min on `b8c051c11193`: https://github.com/localtaskrepo/lotar/actions/runs/51700040233
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1770` onto `main` (`3b7669ca8501`): `6a176ac8cdf1`
+    - The CI run passed on `b8c051c11193`, and the rebase onto `main` was clean: `6a176ac8cdf1` landed without a new run
+    - Fast-forwarded `main` to `6a176ac8cdf1`
+    - Amended the pending `.tasks` changes into the merged commit: `d513019d53ff`
+    - Pushed 4 commits to `origin/main` (on the second try; the first was refused); the first try printed last:
+    ```
+    ✓ Rust: formatting and clippy
+    ✓ Frontend: typecheck, oxlint, ESLint and Prettier
+    To github.com:localtaskrepo/lotar.git
+     ! [remote rejected]     main -> main (cannot lock ref 'refs/heads/main': is at 3b7669ca8501d187dc2b088731f663640e810082 but expected 1d4c0fc1ab192f744a887a33201af823a9c81ead)
+    error: failed to push some refs to 'github.com:localtaskrepo/lotar.git'
+    ```
+  report:
+    commits:
+    - hash: 37268db23
+      what: DEV-1760 lotar due-date 1 -1d is refused as an unknown option, though the help lists -1d as a date
+    - hash: 1d4c0fc1a
+      what: DEV-1779 The CLI prints what automation rules changed after each command
+    - hash: 3b7669ca8
+      what: DEV-1781 The Blocked quick filter guesses the status by name instead of reading issue.blocked_states
+    - hash: d513019d5
+      what: DEV-1770 Test the_first_of_two_variables_decides fails when the scratch folder's name contains 9456
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51700040233, on `b8c051c11193` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51700040233, on `b8c051c11193` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51700040233, on `b8c051c11193` before a clean rebase'
+- date: 2026-12-25T01:48:00.740852+00:00
+  author: automation
+  text: DEV-1770 is on main (`@localtaskrepo/lotar` at `d513019d5`, `step lotar` at `d513019d5`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: d513019d53ffbabe26c18f437cecf463c4028e8a
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A63a77c2bfe4b571cf72f347066ebee7b96142f8333d5c396e62bd3c5222b28c8
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8519845a8a7cd0603a5cbd34d0a38c75038b12115274d63262e5c3facbbf7fbd
+releases:
+- 34
 description: |-
   `dev1680_unreadable_env_test::the_first_of_two_variables_decides_also_when_unreadable` fails now and then by chance.
 
@@ -70,6 +123,7 @@ tags:
 - ci
 - spare
 - small-diff
+- live-pending
 history:
 - at: 2026-12-24T20:25:34.994151+00:00
   actor: claude
@@ -141,4 +195,38 @@ history:
   - field: tags
     old: ci, spare, small-diff, review-passed
     new: ci, spare, small-diff
+- at: 2026-12-25T01:45:26.238804+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ci, spare, small-diff
+    new: ci, spare, small-diff, live-pending
+- at: 2026-12-25T01:48:00.092186+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-25T01:48:01.203473+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-25T01:48:02.156354+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ci, spare, small-diff, live-pending
+    new: ci, spare, small-diff, live-closing
+- at: 2026-12-25T01:48:04.626525+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-25T01:50:29.845785+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ci, spare, small-diff, live-closing
+    new: ci, spare, small-diff, live-pending
 fix_provider: claude
