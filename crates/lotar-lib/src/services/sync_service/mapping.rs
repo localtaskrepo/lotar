@@ -12,24 +12,8 @@ pub(super) fn map_issue_to_local_fields(
 ) -> LocalFieldValues {
     let mut out = LocalFieldValues::default();
 
-    // Collect label values consumed by scalar field mappings (type, priority, status)
-    // so we can exclude them when mapping labels to tags
-    let mut consumed_labels: HashSet<String> = HashSet::new();
-    for (local_key, mapping) in &remote.mapping {
-        if !is_scalar_local_field(local_key) {
-            continue;
-        }
-        let detail = normalize_mapping_detail(local_key, mapping);
-        let remote_field = detail.field.clone().unwrap_or_else(|| local_key.to_string());
-        // Only track consumption from labels field
-        if !matches!(remote_field.to_ascii_lowercase().as_str(), "labels") {
-            continue;
-        }
-        // All mapped remote values are consumed
-        for remote_val in detail.values.values() {
-            consumed_labels.insert(remote_val.to_ascii_lowercase());
-        }
-    }
+    // Labels that stand for a type, priority or status are not tags.
+    let consumed_labels = scalar_field_labels(remote);
 
     for (local_key, mapping) in &remote.mapping {
         let detail = normalize_mapping_detail(local_key, mapping);
@@ -51,6 +35,29 @@ pub(super) fn map_issue_to_local_fields(
         }
     }
     out
+}
+
+/// Lower-case labels that the `values` of scalar fields (type, priority,
+/// status) mapped to `labels` stand for.
+fn scalar_field_labels(remote: &SyncRemoteConfig) -> HashSet<String> {
+    let mut labels = HashSet::new();
+    for (local_key, mapping) in &remote.mapping {
+        let detail = normalize_mapping_detail(local_key, mapping);
+        if is_scalar_local_field(local_key) && detail.field.as_deref().unwrap_or(local_key).eq_ignore_ascii_case("labels") {
+            labels.extend(detail.values.values().map(|label| label.to_ascii_lowercase()));
+        }
+    }
+    labels
+}
+
+/// A label push replaces the issue's whole list. When an update skips the
+/// empty tags but another field still pushes labels, the issue's own labels
+/// must stay: returns the labels that push may replace (DEV-1738).
+pub(super) fn replaceable_labels_when_tags_skipped(remote: &SyncRemoteConfig, task: &TaskDTO) -> Option<HashSet<String>> {
+    let detail = normalize_mapping_detail("tags", remote.mapping.get("tags")?);
+    let field = detail.field.as_deref().unwrap_or("tags");
+    let skipped = apply_mapping_for_push(remote.provider, field, local_value_for_field(task, "tags"), &detail, SyncOperation::Update).is_none();
+    (skipped && field.eq_ignore_ascii_case("labels")).then(|| scalar_field_labels(remote))
 }
 
 /// When several local statuses map to one remote value and the task has
@@ -228,6 +235,7 @@ pub(super) fn apply_mapping_for_push(
     remote_field: &str,
     local_value: Option<FieldValue>,
     detail: &SyncFieldMappingDetail,
+    op: SyncOperation,
 ) -> Option<FieldValue> {
     if let Some(set) = detail.set.as_ref() {
         return Some(FieldValue::String(set.clone()));
@@ -245,7 +253,11 @@ pub(super) fn apply_mapping_for_push(
     let empty = value.as_ref().map(|v| v.is_empty()).unwrap_or(true);
     if empty {
         return match detail.when_empty {
-            Some(SyncWhenEmpty::Clear) => Some(if is_list { FieldValue::List(Vec::new()) } else { FieldValue::String(String::new()) }),
+            Some(SyncWhenEmpty::Clear) => Some(if is_list { FieldValue::List(detail.add.clone()) } else { FieldValue::String(String::new()) }),
+            // A new issue has no items the added ones could replace.
+            Some(SyncWhenEmpty::Skip) | None if is_list && !detail.add.is_empty() && matches!(op, SyncOperation::Create) => {
+                Some(FieldValue::List(detail.add.clone()))
+            }
             Some(SyncWhenEmpty::Skip) | None => None,
         };
     }

@@ -775,6 +775,203 @@ mod versions {
     }
 }
 
+/// DEV-1738: what a push sends when the local field is empty.
+mod empty_fields {
+    use super::*;
+
+    const PROVIDERS: [SyncProvider; 2] = [SyncProvider::Github, SyncProvider::Jira];
+
+    fn detail(field: &str, when_empty: Option<SyncWhenEmpty>, add: &[&str]) -> SyncFieldMappingDetail {
+        SyncFieldMappingDetail { field: Some(field.into()), when_empty, add: add.iter().map(|item| item.to_string()).collect(), ..Default::default() }
+    }
+
+    /// Workspace whose remote has the given mapping.
+    fn mapped(provider: SyncProvider, mapping: Vec<(&str, SyncFieldMappingDetail)>) -> (tempfile::TempDir, TasksDirectoryResolver, SyncRemoteConfig) {
+        let (temp, resolver, mut remote) = workspace(provider);
+        for (local, detail) in mapping {
+            remote.mapping.insert(local.into(), SyncFieldMapping::Detailed(detail));
+        }
+        (temp, resolver, remote)
+    }
+
+    fn description_field(provider: SyncProvider) -> &'static str {
+        if provider == SyncProvider::Github { "body" } else { "description" }
+    }
+
+    /// Remote with one issue. Writes change it, so a later pull reads what was pushed.
+    fn issue_api(provider: SyncProvider, text: &str, labels: &[&str]) -> MockApi {
+        let issue = match provider {
+            SyncProvider::Github => {
+                json!({"number": 7, "title": "T", "body": text, "state": "open", "labels": labels.iter().map(|name| json!({"name": name})).collect::<Vec<_>>()})
+            }
+            SyncProvider::Jira => {
+                json!({"key": "ENG-7", "fields": {"summary": "T", "description": jira_text_to_adf(text), "labels": labels, "assignee": null, "customfield_1": null}})
+            }
+        };
+        let issue = std::sync::Mutex::new(issue);
+        MockApi::start(move |request| {
+            if request.path.contains("issuetype") || request.path.contains("/project/") {
+                return ok(json!({"id": "1", "issueTypes": []}));
+            }
+            let mut issue = issue.lock().unwrap();
+            if request.method != "GET" {
+                let sent: JsonValue = serde_json::from_str(&request.body).unwrap();
+                match provider {
+                    // GitHub answers an emptied body as null.
+                    SyncProvider::Github => {
+                        for (field, value) in sent.as_object().unwrap() {
+                            issue[field] = if value == "" { JsonValue::Null } else { value.clone() };
+                        }
+                    }
+                    SyncProvider::Jira => {
+                        for (field, value) in sent["fields"].as_object().unwrap() {
+                            issue["fields"][field] = value.clone();
+                        }
+                    }
+                }
+            }
+            ok(issue.clone())
+        })
+    }
+
+    fn task(resolver: &TasksDirectoryResolver, provider: SyncProvider, linked: bool, create: TaskCreate) -> String {
+        let mut storage = Storage::new(&resolver.path);
+        let create = TaskCreate { title: "T".into(), project: Some("TEST".into()), ..create };
+        let id = TaskService::create(&mut storage, create).unwrap().id;
+        if linked {
+            let reference = if provider == SyncProvider::Jira { "ENG-7" } else { "org/repo#7" };
+            attach_sync_reference(&mut storage, &id, provider_label(&provider), reference).unwrap();
+        }
+        id
+    }
+
+    /// Pushes the task; returns the fields of each write so far.
+    fn push(resolver: &TasksDirectoryResolver, remote: &SyncRemoteConfig, api: &MockApi, id: &str) -> Vec<JsonValue> {
+        let mut recorder = recorder(SyncDirection::Push, false);
+        let mut journal = SyncJournal::open(&resolver.path, false).unwrap();
+        perform_push(
+            SyncTarget { resolver, remote, task_id: Some(id), dry_run: false },
+            Some("TEST"),
+            Some(&api.client(remote.provider)),
+            SyncSinks { recorder: &mut recorder, warnings: &mut Vec::new(), journal: &mut journal },
+        )
+        .unwrap();
+        let writes = api.requests().into_iter().filter(|request| request.method != "GET");
+        writes
+            .map(|request| {
+                let sent: JsonValue = serde_json::from_str(&request.body).unwrap();
+                if remote.provider == SyncProvider::Jira { sent["fields"].clone() } else { sent }
+            })
+            .collect()
+    }
+
+    fn pulled_description(resolver: &TasksDirectoryResolver, remote: &SyncRemoteConfig, api: &MockApi, id: &str) -> Option<String> {
+        let mut recorder = recorder(SyncDirection::Pull, false);
+        let mut journal = SyncJournal::open(&resolver.path, false).unwrap();
+        perform_pull(
+            SyncTarget { resolver, remote, task_id: Some(id), dry_run: false },
+            "TEST",
+            None,
+            &api.client(remote.provider),
+            SyncSinks { recorder: &mut recorder, warnings: &mut Vec::new(), journal: &mut journal },
+        )
+        .unwrap();
+        TaskService::get(&Storage::new(&resolver.path), id, None).unwrap().description.filter(|text| !text.is_empty())
+    }
+
+    #[test]
+    fn clear_empties_the_remote_description_once_and_a_pull_leaves_it_empty() {
+        for provider in PROVIDERS {
+            let field = description_field(provider);
+            let (_temp, resolver, remote) = mapped(provider, vec![("description", detail(field, Some(SyncWhenEmpty::Clear), &[]))]);
+            let id = task(&resolver, provider, true, TaskCreate { description: Some("Old text".into()), ..Default::default() });
+            TaskService::update(&mut Storage::new(&resolver.path), &id, TaskUpdate { description: Some(String::new()), ..Default::default() }).unwrap();
+            let api = issue_api(provider, "Old text", &[]);
+
+            let empty = if provider == SyncProvider::Jira { jira_text_to_adf("") } else { json!("") };
+            assert_eq!(push(&resolver, &remote, &api, &id), vec![json!({ field: empty })], "{provider:?}");
+            assert_eq!(pulled_description(&resolver, &remote, &api, &id), None, "{provider:?}");
+            assert_eq!(push(&resolver, &remote, &api, &id).len(), 1, "{provider:?}: already empty");
+        }
+    }
+
+    #[test]
+    fn skip_leaves_the_remote_description() {
+        for provider in PROVIDERS {
+            for when_empty in [None, Some(SyncWhenEmpty::Skip)] {
+                let (_temp, resolver, remote) = mapped(provider, vec![("description", detail(description_field(provider), when_empty, &[]))]);
+                let id = task(&resolver, provider, true, TaskCreate::default());
+                let api = issue_api(provider, "Old text", &[]);
+                assert!(push(&resolver, &remote, &api, &id).is_empty(), "{provider:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn clear_sends_nothing_for_a_jira_field_that_is_already_empty() {
+        let clear = Some(SyncWhenEmpty::Clear);
+        let (_temp, resolver, remote) =
+            mapped(SyncProvider::Jira, vec![("assignee", detail("assignee", clear.clone(), &[])), ("description", detail("customfield_1", clear, &[]))]);
+        let id = task(&resolver, SyncProvider::Jira, true, TaskCreate::default());
+        let api = issue_api(SyncProvider::Jira, "", &[]);
+        assert_eq!(push(&resolver, &remote, &api, &id), Vec::<JsonValue>::new());
+    }
+
+    #[test]
+    fn a_new_issue_gets_the_add_labels_without_tags() {
+        for provider in PROVIDERS {
+            for when_empty in [None, Some(SyncWhenEmpty::Skip), Some(SyncWhenEmpty::Clear)] {
+                let (_temp, resolver, remote) = mapped(provider, vec![("tags", detail("labels", when_empty, &["lotar"]))]);
+                let id = task(&resolver, provider, false, TaskCreate::default());
+                let api = issue_api(provider, "", &[]);
+                assert_eq!(push(&resolver, &remote, &api, &id)[0]["labels"], json!(["lotar"]), "{provider:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn an_update_without_tags_keeps_remote_labels_unless_cleared() {
+        for provider in PROVIDERS {
+            for (when_empty, sent) in [(None, vec![]), (Some(SyncWhenEmpty::Skip), vec![]), (Some(SyncWhenEmpty::Clear), vec![json!({"labels": ["lotar"]})])] {
+                let (_temp, resolver, remote) = mapped(provider, vec![("tags", detail("labels", when_empty, &["lotar"]))]);
+                let id = task(&resolver, provider, true, TaskCreate::default());
+                let api = issue_api(provider, "", &["ui", "lotar"]);
+                assert_eq!(push(&resolver, &remote, &api, &id), sent, "{provider:?}");
+            }
+        }
+    }
+
+    fn priority_labels() -> SyncFieldMappingDetail {
+        let values = [("Low", "p:low"), ("Medium", "p:medium"), ("High", "p:high")];
+        SyncFieldMappingDetail { values: values.into_iter().map(|(local, label)| (local.into(), label.into())).collect(), ..detail("labels", None, &[]) }
+    }
+
+    /// The priority label changes; labels no mapping knows stay.
+    #[test]
+    fn another_field_mapped_to_labels_keeps_the_labels_of_skipped_tags() {
+        for provider in PROVIDERS {
+            let (_temp, resolver, remote) = mapped(provider, vec![("priority", priority_labels()), ("tags", detail("labels", None, &["lotar"]))]);
+            let id = task(&resolver, provider, true, TaskCreate { priority: Some("High".into()), ..Default::default() });
+            let api = issue_api(provider, "", &["ui", "P:Low"]);
+            assert_eq!(push(&resolver, &remote, &api, &id), vec![json!({"labels": ["p:high", "ui"]})], "{provider:?}");
+            assert_eq!(push(&resolver, &remote, &api, &id).len(), 1, "{provider:?}: nothing left to push");
+        }
+    }
+
+    /// Without the issue's labels, a push can't tell which it would remove.
+    #[test]
+    fn labels_are_left_out_when_the_issue_cannot_be_read() {
+        for provider in PROVIDERS {
+            let title = if provider == SyncProvider::Jira { "summary" } else { "title" };
+            let mapping = vec![("title", detail(title, None, &[])), ("priority", priority_labels()), ("tags", detail("labels", None, &[]))];
+            let (_temp, resolver, remote) = mapped(provider, mapping);
+            let id = task(&resolver, provider, true, TaskCreate::default());
+            let api = MockApi::start(|request| if request.method == "GET" { (500, json!({"message": "down"})) } else { ok(json!({})) });
+            assert_eq!(push(&resolver, &remote, &api, &id), vec![json!({ title: "T" })], "{provider:?}");
+        }
+    }
+}
+
 mod push_tags {
     use super::*;
 

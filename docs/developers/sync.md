@@ -140,7 +140,9 @@ auth_profiles:
 - `set` overwrites the remote value with a constant.
 - `default` applies only when the local value is empty.
 - `add` appends to list fields (e.g., tags/labels).
-- `when_empty: clear` removes the remote value when the local field is empty.
+- `when_empty: clear` removes the remote value when the local field is empty. `skip`, the default, sends nothing.
+- `add` with an empty local field: creating an issue pushes the `add` items; an update pushes them only under `clear`, where they replace the list. Under `skip` an update leaves the list alone, since pushing the `add` items would remove the others.
+- Under `skip`, when tags are empty but a scalar field also maps to `labels`, an update merges with the labels on the issue and replaces only the labels in scalar fields' `values`. If fetching the issue fails, labels are left out of that push, with a warning.
 
 Shorthand is allowed for basic mappings:
 

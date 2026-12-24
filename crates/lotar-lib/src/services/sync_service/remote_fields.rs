@@ -92,7 +92,8 @@ pub(super) fn read_github_field(issue: &JsonValue, field: &str) -> Option<FieldV
     let field_lower = field.to_ascii_lowercase();
     match field_lower.as_str() {
         "title" => issue.get("title").and_then(|v| v.as_str()).map(|v| FieldValue::String(v.to_string())),
-        "body" | "description" => issue.get("body").and_then(|v| v.as_str()).map(|v| FieldValue::String(v.to_string())),
+        // GitHub returns an empty body as null.
+        "body" | "description" => issue.get("body").map(|v| FieldValue::String(v.as_str().unwrap_or_default().to_string())),
         "state" | "status" => issue.get("state").and_then(|v| v.as_str()).map(|v| FieldValue::String(v.to_string())),
         "labels" => issue.get("labels").and_then(github_labels_to_list),
         "assignees" => issue.get("assignees").and_then(github_assignees_to_list),

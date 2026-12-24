@@ -87,7 +87,7 @@ pub(super) fn build_jira_payload(
         let detail = normalize_mapping_detail(local_key, mapping);
         let remote_field = detail.field.clone().unwrap_or_else(|| local_key.to_string());
         let value = local_value_for_field(task, local_key);
-        let mapped = apply_mapping_for_push(remote.provider, &remote_field, value, &detail);
+        let mapped = apply_mapping_for_push(remote.provider, &remote_field, value, &detail, op);
         let Some(value) = mapped else {
             continue;
         };
@@ -144,7 +144,7 @@ pub(super) fn build_github_payload(
         let detail = normalize_mapping_detail(local_key, mapping);
         let remote_field = detail.field.clone().unwrap_or_else(|| local_key.to_string());
         let value = local_value_for_field(task, local_key);
-        let mapped = apply_mapping_for_push(remote.provider, &remote_field, value, &detail);
+        let mapped = apply_mapping_for_push(remote.provider, &remote_field, value, &detail, op);
         let Some(value) = mapped else {
             continue;
         };
@@ -247,7 +247,8 @@ pub(super) fn apply_github_field(payload: &mut GithubIssuePayload, field: &str, 
     let field_lower = field.to_ascii_lowercase();
     match field_lower.as_str() {
         "title" => payload.title = value.to_string_value(),
-        "body" | "description" => payload.body = value.to_string_value(),
+        // An empty body clears the issue's text; `None` leaves it.
+        "body" | "description" => payload.body = Some(value.to_string_value().unwrap_or_default()),
         "state" | "status" => payload.state = value.to_string_value(),
         "state_reason" => payload.state_reason = value.to_string_value(),
         "labels" => {
@@ -317,6 +318,8 @@ pub(super) fn filter_jira_payload_against_issue(issue: &JsonValue, payload: &mut
             (Some(desired), Some(current)) => field_values_match(desired, current),
             _ => false,
         };
+        // Jira reads an empty field as null, not as an empty value.
+        let matches = matches || [&desired, &current].into_iter().all(|side| side.as_ref().is_none_or(FieldValue::is_empty));
         if !matches {
             changed.push(field.clone());
             next.insert(field.clone(), value.clone());

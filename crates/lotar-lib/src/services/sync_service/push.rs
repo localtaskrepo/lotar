@@ -83,9 +83,17 @@ pub(super) fn perform_push(target: SyncTarget<'_>, project: Option<&str>, client
                 }
                 let client = require_sync_client(client)?;
                 let target = PushTarget::for_reference(remote, &reference)?;
-                match payload.diff_against_remote(client, &target, &changed_fields) {
+                let replaceable = replaceable_labels_when_tags_skipped(remote, &task);
+                match payload.diff_against_remote(client, &target, &changed_fields, replaceable.as_ref()) {
                     Ok(fields) => changed_fields = fields,
-                    Err(err) => warnings.push(format!("{} issue {} fetch failed; skipping diff: {}", label, reference, err)),
+                    Err(err) => {
+                        warnings.push(format!("{} issue {} fetch failed; skipping diff: {}", label, reference, err));
+                        // Sent unseen, these labels would remove the issue's others.
+                        if replaceable.is_some() && payload.drop_labels() {
+                            warnings.push(format!("{} issue {}: labels not pushed, to keep the ones it has", label, reference));
+                            changed_fields = payload.field_names();
+                        }
+                    }
                 }
                 if payload.is_empty() {
                     skipped(recorder, &reference, "No changes to push");
@@ -256,6 +264,13 @@ pub(super) struct LookupCache {
     pub(super) jira_versions: Option<Result<Vec<String>, String>>,
 }
 
+/// The pushed labels plus the issue's current ones that are not `replaceable`.
+fn with_kept_labels(mut pushed: Vec<String>, current: Option<FieldValue>, replaceable: &HashSet<String>) -> Vec<String> {
+    let current = current.map(|labels| labels.to_list_value()).unwrap_or_default();
+    pushed.extend(current.into_iter().filter(|label| !replaceable.contains(&label.to_ascii_lowercase())));
+    dedupe_list(pushed)
+}
+
 /// Provider payload for one push; the orchestration in `perform_push` is
 /// shared and these adapters only translate to provider requests (DEV-117).
 pub(super) enum PushPayload {
@@ -293,18 +308,46 @@ impl PushPayload {
     }
 
     /// Drop fields that already match the remote issue; returns the fields
-    /// still to push.
-    pub(super) fn diff_against_remote(&mut self, client: &SyncClient, target: &PushTarget, changed_fields: &[String]) -> LoTaRResult<Vec<String>> {
+    /// still to push. With `replaceable`, pushed labels replace only those and
+    /// the issue's other labels stay.
+    pub(super) fn diff_against_remote(
+        &mut self,
+        client: &SyncClient,
+        target: &PushTarget,
+        changed_fields: &[String],
+        replaceable: Option<&HashSet<String>>,
+    ) -> LoTaRResult<Vec<String>> {
         match (self, target) {
             (PushPayload::Jira(payload), PushTarget::Jira { key }) => {
                 let issue = jira_fetch_issue(client, key, changed_fields)?;
+                if let (Some(replaceable), Some(JsonValue::Array(labels))) = (replaceable, payload.fields.get_mut("labels")) {
+                    let pushed = labels.iter().filter_map(|label| label.as_str().map(str::to_string)).collect();
+                    let merged = with_kept_labels(pushed, read_jira_field(&issue, "labels"), replaceable);
+                    *labels = merged.into_iter().map(JsonValue::String).collect();
+                }
                 Ok(filter_jira_payload_against_issue(&issue, payload))
             }
             (PushPayload::Github(payload), PushTarget::Github { repo, number }) => {
                 let issue = github_fetch_issue(client, repo, *number)?;
+                if let Some(replaceable) = replaceable
+                    && payload.labels_explicit
+                {
+                    payload.labels = with_kept_labels(std::mem::take(&mut payload.labels), read_github_field(&issue, "labels"), replaceable);
+                }
                 Ok(filter_github_payload_against_issue(&issue, payload))
             }
             _ => unreachable!("payload and target are built for the same provider"),
+        }
+    }
+
+    /// Leave the labels out of the push; returns whether there were any.
+    fn drop_labels(&mut self) -> bool {
+        match self {
+            PushPayload::Jira(payload) => payload.fields.remove("labels").is_some(),
+            PushPayload::Github(payload) => {
+                payload.labels.clear();
+                std::mem::take(&mut payload.labels_explicit)
+            }
         }
     }
 

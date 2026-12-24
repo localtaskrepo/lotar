@@ -158,7 +158,7 @@ Each key under `mapping` is a local field: `title`, `description`, `status`, `pr
 | `values` | Translate values: local value on the left, remote value on the right. Pull uses the same list the other way round. |
 | `set` | Always push this value. |
 | `default` | Push this value when the local field is empty. |
-| `add` | Extra items to push into a list field, such as labels. |
+| `add` | Extra items to push into a list field, such as labels. For an empty local field, see below. |
 | `when_empty` | `clear` empties the other side when this side is empty. `skip` (the default) leaves it alone. |
 
 ```yaml
@@ -176,6 +176,15 @@ mapping:
     field: assignee
     when_empty: clear
 ```
+
+When the local field is empty and has no `default`, `when_empty` decides what a push sends:
+
+| Push | `skip` or no `when_empty` | `clear` |
+| --- | --- | --- |
+| Creates an issue | the `add` items | the `add` items |
+| Updates an issue | nothing: the field stays as it is, and the `add` items are not added | the `add` items; everything else in the field is removed |
+
+A push replaces the whole label list of an issue. When a task without tags skips them but another field, such as `priority`, also maps to `labels`, the push keeps the labels already on the issue and replaces only those listed in that field's `values`. If the issue can't be read first, the push leaves the labels out and warns.
 
 A [version field](./config.md#version-fields) maps to Jira's `fixVersions` or `versions`, or to a GitHub milestone:
 

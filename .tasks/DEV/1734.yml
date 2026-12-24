@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-24T14:21:35.675664+00:00
-modified: 2026-12-24T14:51:53.777414+00:00
+modified: 2026-12-24T15:52:59.140483+00:00
 effort: 2.30pt
 relationships:
   related:
@@ -54,6 +54,35 @@ comments:
     - Reran: `cargo nextest run -p lotar-tasks -E 'test(/reference_service/)'` 15/15, `cargo nextest run --workspace -E 'test(/reference/)'` 101/101, `npm run lint` passed
     - `worktree.ts create` ran without errors. No UI change, no stray files, no findings
   job: job-20261224T143741.361Z-128
+- date: 2026-12-24T15:52:58.001492+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1734` is in `main`.
+
+    - Rebased `agent/DEV-1734` onto `main` (`83b2d92cad90`): `7e965d8bcc78`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `7e965d8bcc78`: https://github.com/localtaskrepo/lotar/actions/runs/51616540689
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1734` onto `main` (`89b2868a56c3`): `00a773243a14`
+    - The CI run passed on `7e965d8bcc78`, and the rebase onto `main` was clean: `00a773243a14` landed without a new run
+    - Fast-forwarded `main` to `00a773243a14`
+    - Amended the pending `.tasks` changes into the merged commit: `84ba6398f6ed`
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: 89b2868a5
+      what: DEV-1721 release add, move and remove stop at an unknown ticket after they already changed the others
+    - hash: 84ba6398f
+      what: DEV-1734 reference add code accepts line 0, a range past the end and an anchor without a line, and saves another place
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51616540689, on `7e965d8bcc78` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51616540689, on `7e965d8bcc78` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51616540689, on `7e965d8bcc78` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab4e043ee347578834a8a0736618d262bffb3361da6b2f6a0a39b6182ebe5ce0a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa8e6ff618d6c17bcd1f6f6287471771e021175247d12fd879e91544304833bba
@@ -82,6 +111,7 @@ description: |-
   - [ ] A test that fails before the fix covers the refused forms.
 tags:
 - spare
+- live-pending
 history:
 - at: 2026-12-24T14:21:36.998998+00:00
   actor: claude
@@ -147,4 +177,10 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-24T15:52:59.140483+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
 fix_provider: claude
