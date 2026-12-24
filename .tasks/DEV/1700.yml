@@ -1,0 +1,41 @@
+title: POST /api/automation/set creates a project that doesn't exist
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+created: 2026-12-24T05:06:51.885122+00:00
+modified: 2026-12-24T05:07:00.542114+00:00
+effort: 2.36pt
+relationships:
+  depends_on:
+  - DEV-1695
+  related:
+  - DEV-1695
+description: |-
+  Saving automation rules for an unknown project over REST creates its folder. DEV-1695 fixed the same for config set.
+
+  **Reproduced** on `6a903f514` (branch `agent/DEV-1695`), scratch workspace with only AUTH: `POST /api/automation/set {"project":"GHOSTB","yaml":"automation:\n  rules: []\n"}` answers `updated: true` and creates `.tasks/GHOSTB/automation.yml`.
+
+  **Where:** the route in `crates/lotar-lib/src/routes/automation.rs` passes the project unchecked to `AutomationService::set`. `ConfigService::existing_project` (DEV-1695) is the shared check.
+
+  ## Done when
+  - [ ] An unknown project is refused with 400 and a clear error, and nothing is created.
+  - [ ] A project's full name changes the existing project (`FRONTEND` changes `FRON`).
+  - [ ] Without a project, the global rules are still saved.
+  - [ ] A test that failed before the fix covers it, and `docs/openapi.json` matches.
+history:
+- at: 2026-12-24T05:06:52.566318+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1695"]}'
+- at: 2026-12-24T05:06:53.178498+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.36pt
+- at: 2026-12-24T05:07:00.542114+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1695"]}'

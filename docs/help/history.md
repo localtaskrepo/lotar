@@ -41,7 +41,7 @@ lotar task diff 12 --commit abcdef1
 
 Flags:
 - `--commit <sha>` pins the comparison to a specific commit; otherwise the latest commit for the task file is used.
-- `--fields` emits a structured YAML-aware delta covering `title`, `status`, `priority`, `task_type`, `assignee`, `reporter`, `due_date`, `effort`, `tags`, `description`, `relationships`, `custom_fields`, `sprints`, and `releases`. The command compares the selected commit with the next older commit in `lotar task history`, also when the file moved in between; when one side is missing (the task's first commit has nothing before it) it falls back to dumping the JSON object for inspection. A commit that isn't in the task's history (it didn't touch the task file, or is a merge commit) is an error.
+- `--fields` emits a structured YAML-aware delta covering `title`, `status`, `priority`, `task_type`, `assignee`, `reporter`, `due_date`, `effort`, `tags`, `description`, `relationships`, `custom_fields`, `sprints`, and `releases`, plus `deleted` or `restored` when the commit deleted or restored the task. The command compares the selected commit with the next older commit in `lotar task history`, also when the file moved in between; when one side is missing (the task's first commit has nothing before it) it falls back to dumping the JSON object for inspection. A commit that isn't in the task's history (it didn't touch the task file, or is a merge commit) is an error.
 - Raw patch mode prints the git diff exactly; JSON output always wraps the payload with `{status, action, id, project, commit, patch}`.
 
 ### history-by-field

@@ -12,9 +12,22 @@ pub struct FieldChange {
     pub new: Value,
 }
 
-/// The changed fields from `prev` to `cur`, in the order both commands list them.
+impl FieldChange {
+    /// A removed task file, or a soft-deleted task.
+    pub fn deleted() -> Self {
+        Self { field: "deleted", old: Value::Bool(true), new: Value::Null }
+    }
+}
+
+/// The changed fields from `prev` to `cur`, in the order both commands list
+/// them. A soft deletion or its undoing comes first (DEV-1666).
 pub fn field_changes(prev: &Task, cur: &Task) -> Vec<FieldChange> {
-    changes([
+    let deletion = match (&prev.deleted_at, &cur.deleted_at) {
+        (None, Some(_)) => Some(FieldChange::deleted()),
+        (Some(_), None) => Some(FieldChange { field: "restored", old: Value::Null, new: Value::Bool(true) }),
+        _ => None,
+    };
+    let fields = changes([
         ("title", json!(prev.title), json!(cur.title)),
         ("status", json!(prev.status.to_string()), json!(cur.status.to_string())),
         ("priority", json!(prev.priority.to_string()), json!(cur.priority.to_string())),
@@ -29,7 +42,8 @@ pub fn field_changes(prev: &Task, cur: &Task) -> Vec<FieldChange> {
         ("custom_fields", json!(prev.custom_fields), json!(cur.custom_fields)),
         ("sprints", json!(prev.sprints), json!(cur.sprints)),
         ("releases", json!(prev.releases), json!(cur.releases)),
-    ])
+    ]);
+    deletion.into_iter().chain(fields).collect()
 }
 
 /// The changed comments and references, which only the changelog lists.

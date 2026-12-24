@@ -18,7 +18,7 @@ lotar --format json changelog
   - With a ref: changes between <ref>..HEAD.
 - It reads the git repository that holds the tasks directory, also when `--tasks-dir` or `LOTAR_TASKS_DIR` points outside the current folder.
 - When the tasks directory is in no git repository it prints a notice and returns empty, even if the current folder is in one.
-- Compared fields: `title`, `status`, `priority`, `task_type`, `assignee`, `reporter`, `due_date`, `effort`, `tags`, `description`, `relationships`, `custom_fields`, `sprints` and `releases` (the same as [`lotar task diff --fields`](./history.md#diff)), plus `comments` and `references`. A new task shows `created`, a removed file `deleted`. A task file in which only something else changed, such as `modified` or `history`, is left out.
+- Compared fields: `title`, `status`, `priority`, `task_type`, `assignee`, `reporter`, `due_date`, `effort`, `tags`, `description`, `relationships`, `custom_fields`, `sprints` and `releases` (the same as [`lotar task diff --fields`](./history.md#diff)), plus `comments` and `references`. A new task shows `created`. A task deleted with `lotar task delete` shows `deleted`, the same as a removed file, and one brought back with `lotar task restore` shows `restored`; other changes in the same file are listed after it. A task file in which only something else changed, such as `modified` or `history`, is left out.
 - Text output keeps each task on one line, so long values are a short note: `description: changed`, `comments: +1`, `references: -1`, or `comments: changed` when the number stays the same. `relationships` and `custom_fields` longer than 80 characters show as `changed` too. JSON output has the full old and new values.
 
 ## JSON Example

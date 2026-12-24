@@ -1,11 +1,10 @@
 title: 'lotar list ''-assignee:mallox merge'' says no tasks found: a quoted query that starts with an excluded filter is read as a short flag'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-23T19:25:47.275830+00:00
-modified: 2026-12-23T23:54:25.661153+00:00
+modified: 2026-12-24T03:26:07.813671+00:00
 effort: 2.30pt
 relationships:
   blocks:
@@ -14,6 +13,7 @@ relationships:
   - DEV-1674
   - DEV-1627
   - DEV-1699
+  - DEV-1523
 comments:
 - date: 2026-12-23T21:50:57.651735+00:00
   author: claude
@@ -61,9 +61,57 @@ comments:
     - **Main:** the last change to `preprocess.rs` on main is DEV-1627 (`898cb3de0`), and the fix builds on it.
     - **Minor, filed:** [DEV-1699](https://lotar.pyxzl.net/task/DEV-1699). `'-quarter=Q1 merge'` (an excluded custom field starting with `q`, with text after it) is still read as `-q`. It depends on this ticket.
   job: job-20261223T235020.283Z-808
+- date: 2026-12-24T03:23:11.632464+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1676` is in `main`.
+
+    - Rebased `agent/DEV-1676` onto `main` (`aab15799f4da`): `8b98b30008ea`
+    - Waited 3 h 3 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 15 min on `8b98b30008ea`: https://github.com/localtaskrepo/lotar/actions/runs/51469570435
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1676` onto `main` (`470dbdd6a664`): `d53cf2f86253`
+    - The CI run passed on `8b98b30008ea`, and the rebase onto `main` was clean: `d53cf2f86253` landed without a new run
+    - Fast-forwarded `main` to `d53cf2f86253`
+    - Amended the pending `.tasks` changes into the merged commit: `e1f6010a58db`
+    - Pushed 5 commits to `origin/main`
+  report:
+    commits:
+    - hash: 53b4bd755
+      what: DEV-1679 A guessed tag or CODEOWNERS owner that isn't allowed stops lotar add and lotar status instead of being skipped
+    - hash: 0d4c30fe6
+      what: 'DEV-1680 Unreadable LOTAR_* variables are ignored without a warning: LOTAR_AUTO_IDENTITY=0 leaves identity detection on'
+    - hash: 8c9c31f67
+      what: DEV-1685 A question option can set a tag the project doesn't allow, and the answer saves it
+    - hash: 470dbdd6a
+      what: DEV-1694 An unknown --project silently uses another project with the same first four letters
+    - hash: e1f6010a5
+      what: 'DEV-1676 lotar list ''-assignee:mallox merge'' says no tasks found: a quoted query that starts with an excluded filter is read as a short flag'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51469570435, on `8b98b30008ea` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51469570435, on `8b98b30008ea` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51469570435, on `8b98b30008ea` before a clean rebase'
+- date: 2026-12-24T03:26:03.619461+00:00
+  author: automation
+  text: DEV-1676 is on main (`@localtaskrepo/lotar` at `e1f6010a5`, `step lotar` at `e1f6010a5`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: e1f6010a58db4819f9b696a24f343d864eff511c
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A57bdf7a512da994e3ef3611079446b1003b42b7cddeee2794a351cb934b19be3
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1ab679cd34509b050480b8249c4b2fec4ec9fa7ca802eda3bb6eb114f3e6754b
+releases:
+- 34
 description: |-
   When a quoted `lotar list` query starts with an excluded filter and more text follows, the leading `-s`, `-t`, `-a`… is read as a short flag. Most cases fail with a confusing error. `-assignee:` finds nothing and exits 0, which looks as if no such ticket exists.
 
@@ -203,5 +251,44 @@ history:
     new: '@merge'
   - field: tags
     old: spare, review-passed
+    new: spare
+- at: 2026-12-24T03:23:16.480092+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2026-12-24T03:26:03.258268+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-24T03:26:04.037395+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-24T03:26:04.517926+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-24T03:26:05.730615+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-24T03:26:07.488264+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-24T03:26:07.813671+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
     new: spare
 fix_provider: claude

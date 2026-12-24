@@ -311,5 +311,74 @@ mod git_required {
             let temp = repo_with_edit("", "modified: 2024-02-02T00:00:00Z\nhistory:\n- at: 2024-02-02T00:00:00Z\n  actor: alice\n  changes: []\n");
             assert_eq!(items(temp.path(), None), Vec::<Value>::new());
         }
+
+        const DELETED: &str = "deleted_at: 2024-02-02T00:00:00Z\n";
+
+        /// The changes and the text line of TEST-1, the same in the working
+        /// tree and, once committed, for a ref (DEV-1666).
+        fn assert_changes(temp: &tempfile::TempDir, changes: &Value, text: &str) {
+            let root = temp.path();
+            for since in [None, Some("HEAD~1")] {
+                if since.is_some() {
+                    commit(root);
+                }
+                let found = items(root, since);
+                assert_eq!(found.len(), 1, "{since:?}: {found:?}");
+                assert_eq!(&found[0]["changes"], changes, "{since:?}");
+                let mut args = vec!["changelog", "--global"];
+                args.extend(since);
+                assert_eq!(stdout(root, &args).trim(), text, "{since:?}");
+            }
+        }
+
+        #[test]
+        fn a_soft_deleted_task_shows_like_a_removed_file() {
+            let changes = json!([{"field": "deleted", "old": true, "new": null}]);
+            let text = "TEST-1  deleted: true → ∅";
+            let removed = repo_with_edit("", "");
+            fs::remove_file(removed.path().join(".tasks/TEST/1.yml")).unwrap();
+            assert_changes(&removed, &changes, text);
+
+            let soft = repo_with_edit("", "");
+            crate::common::lotar_cmd().unwrap().current_dir(soft.path()).args(["task", "delete", "TEST-1", "--yes"]).assert().success();
+            assert_changes(&soft, &changes, text);
+        }
+
+        #[test]
+        fn a_restored_task_shows_as_restored() {
+            let temp = repo_with_edit(DELETED, DELETED);
+            crate::common::lotar_cmd().unwrap().current_dir(temp.path()).args(["task", "restore", "TEST-1"]).assert().success();
+            assert_changes(&temp, &json!([{"field": "restored", "old": null, "new": true}]), "TEST-1  restored: ∅ → true");
+        }
+
+        #[test]
+        fn a_deletion_keeps_the_other_changes() {
+            let temp = repo_with_edit("", &format!("assignee: alice\n{DELETED}"));
+            let changes = json!([{"field": "deleted", "old": true, "new": null}, {"field": "assignee", "old": null, "new": "alice"}]);
+            assert_changes(&temp, &changes, r#"TEST-1  deleted: true → ∅; assignee: ∅ → "alice""#);
+        }
+
+        #[test]
+        fn a_task_created_and_deleted_shows_both() {
+            let temp = repo_with_edit("", "");
+            write(&temp.path().join(".tasks/TEST/2.yml"), DELETED);
+            let found = items(temp.path(), None);
+            assert_eq!(found[0]["id"], "TEST-2");
+            assert_eq!(found[0]["changes"], json!([{"field": "created", "old": null, "new": "One"}, {"field": "deleted", "old": true, "new": null}]));
+        }
+
+        #[test]
+        fn a_changed_deletion_time_is_left_out() {
+            let temp = repo_with_edit(DELETED, "deleted_at: 2024-03-03T00:00:00Z\n");
+            assert_eq!(items(temp.path(), None), Vec::<Value>::new());
+        }
+
+        #[test]
+        fn task_diff_fields_shows_a_deletion() {
+            let temp = repo_with_edit("", DELETED);
+            commit(temp.path());
+            let json: Value = serde_json::from_str(&stdout(temp.path(), &["--format", "json", "task", "diff", "TEST-1", "--fields"])).unwrap();
+            assert_eq!(json["diff"], json!({"deleted": {"old": true, "new": null}}));
+        }
     }
 }

@@ -124,8 +124,12 @@ impl CommandHandler for ChangelogHandler {
                             changes.extend(attached_changes(prev, cur));
                             changes
                         }
-                        (Some(cur), None) => vec![FieldChange { field: "created", old: Value::Null, new: Value::from(cur.title.as_str()) }],
-                        (None, Some(_)) => vec![FieldChange { field: "deleted", old: Value::Bool(true), new: Value::Null }],
+                        (Some(cur), None) => {
+                            let mut changes = vec![FieldChange { field: "created", old: Value::Null, new: Value::from(cur.title.as_str()) }];
+                            changes.extend(cur.deleted_at.is_some().then(FieldChange::deleted));
+                            changes
+                        }
+                        (None, Some(_)) => vec![FieldChange::deleted()],
                         (None, None) => continue,
                     };
 

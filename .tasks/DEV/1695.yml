@@ -1,18 +1,21 @@
 title: MCP and REST config set create a project that doesn't exist, the CLI refuses
-status: Todo
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-23T23:28:47.069976+00:00
-modified: 2026-12-23T23:47:25.980409+00:00
+modified: 2026-12-24T05:30:01.938909+00:00
 effort: 2.36pt
 relationships:
+  blocks:
+  - DEV-1700
   related:
   - DEV-1049
   - DEV-1100
   - DEV-1688
   - DEV-1694
+  - DEV-1700
 comments:
 - date: 2026-12-23T23:47:25.805853+00:00
   author: claude
@@ -21,6 +24,56 @@ comments:
 
     - An unknown name next to a project with the same prefix is now "not found", and the hint adds a free `--prefix`.
     - `resolve_project_input` no longer returns a project with a different name, so a shared check in the service can rely on it.
+- date: 2026-12-24T05:07:00.834412+00:00
+  author: claude
+  text: |-
+    MCP and REST now refuse config changes for a project that doesn't exist, and create nothing, like the CLI.
+
+    - One check, `ConfigService::existing_project`, now serves the CLI, MCP `config_set` and `POST /api/config/set`. The error reads `Project 'GHOST' not found. Hint: create it first with …`.
+    - A missing default project is refused the same way.
+    - `FRONTEND` changes `FRON`, no second project appears.
+    - Also covered: `POST /api/agents/profiles` had the same hole, as it saves through the same code.
+    - Two small changes: a `default.project` holding a full name now finds its project, also in the CLI. Over MCP and REST, a global config that can't be read is now an error when no project is given, instead of falling back to the first project.
+    - Tests: `dev1695_config_set_unknown_project_test.rs`, 4 tests, all failed on the old code. 13 older tests relied on the bug to create their project; they now create the folder first.
+    - Preferences: the smoke specs that save settings in the UI pass.
+    - Docs: `docs/openapi.json`, `config.md`, `mcp-tools.md` and both API references.
+    - Found: `POST /api/automation/set` still creates unknown projects, filed as [DEV-1700](https://lotar.pyxzl.net/task/DEV-1700).
+    - No overlap with main (no new commits there).
+  report:
+    commits:
+    - hash: 6a903f514
+      what: shared project check for config set in CLI, MCP and REST
+    checks:
+    - command: npm run lint (its parts, run separately)
+      result: passed
+    - command: 'cargo nextest: 1077 config, project, MCP, REST and hub tests'
+      result: passed
+    - command: 'smoke: 8 spec files that save config (38 tests)'
+      result: passed
+    - command: npm run test:changed
+      result: not_run
+      reason: --list maps no UI or smoke spec to these files
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261224T045623.130Z-1
+- date: 2026-12-24T05:29:43.717772+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `6a903f514` (only commit on `main..HEAD`, no newer ticket branch): one check `ConfigService::existing_project` in `config_service.rs` now serves CLI `config set`, MCP `config_set`, `POST /api/config/set` and `POST /api/agents/profiles`; `create_project` alone bypasses it via `set_in_scope`.
+    - Done when: unknown project and missing default refused, nothing created; `FRONTEND` resolves to `FRON`; UI callers (`ConfigView.vue`, `ScanView.vue`, sync dialog) pass existing prefixes; `docs/openapi.json`, `config.md`, `mcp-tools.md`, both API references updated.
+    - Failing-first: applied only the test diff onto `main` in a scratch worktree, all 4 `dev1695_` tests failed; on the branch they pass.
+    - Reran: `cargo nextest run --cargo-profile dev --workspace -E 'test(/^(dev1695_|dev1049_|dev1694_|config_…|dev71_…|dev209_…|dev811_…)/)'` 211 passed; `cargo clippy --workspace --all-targets` no warnings; `rustfmt --check` and `prettier --check` on changed files clean. Smoke not rerun (no UI change).
+    - Note, not filed: `add_agent_profile` without project and without default now picks the first project (like `config set`) instead of erroring; consistent, so left as is.
+    - `POST /api/automation/set` gap is already [DEV-1700](https://lotar.pyxzl.net/task/DEV-1700).
+    - `worktree.ts create` ran fine; no files changed by this review.
+  job: job-20261224T052651.656Z-7
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa23609223123b2aa1476376e9c2ee0e914e0ce65f5e0987ead89d0f29b200b0d
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa7adf645c9209353a328db027c9288f723345304f3308c535ffd1647c29a9cf7
 description: |-
   Over MCP and REST, setting config for a project that doesn't exist creates it. The CLI refuses since DEV-1049.
 
@@ -71,3 +124,57 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1694"]}'
+- at: 2026-12-24T04:59:44.630836+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T05:00:37.155907+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa23609223123b2aa1476376e9c2ee0e914e0ce65f5e0987ead89d0f29b200b0d
+- at: 2026-12-24T05:06:52.566185+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1700"]}'
+- at: 2026-12-24T05:07:00.541976+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1700"]}'
+- at: 2026-12-24T05:07:49.830765+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-24T05:27:22.203373+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa7adf645c9209353a328db027c9288f723345304f3308c535ffd1647c29a9cf7
+- at: 2026-12-24T05:29:57.231486+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-24T05:30:01.938909+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude
