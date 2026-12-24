@@ -69,12 +69,29 @@ REST and MCP also accept the whole query as one `query` parameter, written exact
 Rules, the same as in the web UI:
 
 - Values of one filter are ORed (`status:todo,done`, or `status:todo status:done`); different filters are ANDed. There is no OR across different filters; for any of several search words, see [Search text](#search-text).
-- A minus in front of any filter leaves out the tasks that match it: `-status:done` (not done), `-tag:wip,draft` (neither tag), `-has:tag` (no tags), `-mine:true`. An excluded type the project doesn't have holds no task, so `-type:epic` lists every task there instead of failing. In `lotar list` they work as plain arguments (`lotar list -status:done --page-size 50`), and a quoted query may start with one (`lotar list '-status:done login'`). A minus on a word (`-oauth`) excludes search text; quote it with other words (`lotar list 'login -oauth'`) so it is not read as a flag. `q=`, `order=`, `sort_by=`, `deletion=` and `archived=` cannot be excluded.
+- A minus in front of any filter leaves out the tasks that match it: `-status:done` (not done), `-tag:wip,draft` (neither tag), `-has:tag` (no tags), `-mine:true`. An excluded status, priority or type the project doesn't have is no error: `-status:wontdo` or `-type:epic` leaves out only tasks that still hold that value, usually none. In `lotar list` they work as plain arguments (`lotar list -status:done --page-size 50`), and a quoted query may start with one (`lotar list '-status:done login'`). A minus on a word (`-oauth`) excludes search text; quote it with other words (`lotar list 'login -oauth'`) so it is not read as a flag. `q=`, `order=`, `sort_by=`, `deletion=` and `archived=` cannot be excluded.
 - `key:value` adds to a list filter; `key=value` replaces it. Quote values with spaces: `status:"In Progress"`.
 - Keys are case-insensitive. A word with a colon whose key is not in the table, such as `title:login`, stays search text. When nothing matches, `lotar list` names such a key if it is no text prefix either, with the closest filter or declared custom field (`asignee:bob`: did you mean `assignee:`?). For an excluded word that looks like a misspelled filter (`lotar list -- '-asignee:bob'`), it does so also when tickets are found. JSON output has no hint.
 - A custom field whose name is also a key above must be quoted: `field:"due"=friday`.
 - `@me` (in `assignee:` or `mine:`) fails with an error when no identity is configured, rather than listing nothing.
 - A malformed term such as `owner=` or an unclosed quote is an error.
+
+## Unknown values
+
+What happens to a status, priority or type the project doesn't have:
+
+| Query | `lotar list` | REST, MCP, automation, budget planner, other commands |
+| --- | --- | --- |
+| Next to a known value of the same filter: `status:todo,review`, `--status todo --status review` | lists the known ones, exits 0 and warns on stderr with the skipped value and the valid ones | error |
+| No known value in the filter: `status:review` | error | error |
+| Excluded: `-status:review` | no error or warning; leaves out only tasks that still hold it | the same |
+
+```bash
+lotar list status:todo,review
+# ⚠️  Skipped status 'review': not enabled for this project. Valid statuses: Todo, InProgress, Done
+```
+
+With `--format json` the warning is JSON on stderr too, so stdout stays one valid document. Each filter counts on its own: `status:todo priority:p9` is an error in a project without P9.
 
 ## Version fields
 
@@ -120,7 +137,7 @@ Flags set the same filters as the query and combine with it: list filters add up
 | --- | --- |
 | Query | `--search/-q '<query>'`: the query as a flag (repeatable) |
 | Project or workspace | `--project/-p`, `--tasks-dir`, `--all-repos` ([every registered repo](#all-registered-repos)) |
-| Values | `--status/-s`, `--priority/-P`, `--type/-t`, `--tag/-i`, `--sprint` (repeat a flag for several values), `--assignee/-a` (`@me`, `__none__`) |
+| Values | `--status/-s`, `--priority/-P`, `--type/-t`, `--tag/-i`, `--sprint` (repeat a flag for several values; all but `--tag` also take a comma list: `--status todo,done`), `--assignee/-a` (`@me`, `__none__`) |
 | Dates | `--due <bucket>`, `--due-within <days>`, `--recent 7d` (any days or weeks) |
 | Missing or present | `--needs effort,due`, `--has attachment,image,link,tag,question,sprint,waiting` |
 | Effort | `--effort-min 2h`, `--effort-max 1d` |
@@ -144,7 +161,7 @@ lotar list --all-repos 'status:todo "login redirect"'
 - **Which repo:** text output ends the common columns with `repo: <name>`; in JSON each task has a `repo` field. This folder goes by the name it is registered under, else `.`. A folder registered under several names counts once.
 - **A registered path without a `.tasks` folder** is read as a tasks folder itself: only the tickets in it are listed, not those of the folders next to it. A warning names it when it has no `config.yml` either.
 - **This folder** is the one you are in, or the one `--tasks-dir` names; its `repos` setting and your home config's apply.
-- **Values differ per repo:** a status, priority or type that a repo doesn't configure matches nothing there, and an exclusion such as `-status:shipped` leaves out nothing there. One that no repo configures is an error. A filter on a custom field a repo doesn't declare matches nothing there either.
+- **Values differ per repo:** a status, priority or type that a repo doesn't configure matches nothing there, and an exclusion such as `-status:shipped` leaves out nothing there. One that no repo configures is skipped with a warning next to a known value, and an error on its own ([Unknown values](#unknown-values)). A filter on a custom field a repo doesn't declare matches nothing there either.
 - **`--project`** (or `project:`) lists only that project's tickets, from whichever repos hold it.
 - **Sorting** by `priority` or `status` follows this folder's order; values only other repos have rank after it. Sprint and release numbers belong to each repo, so `sprint:4` finds sprint 4 of every repo.
 - **Left-out repos:** a registered folder that is missing or can't be read is named in a warning on stderr, and the others are still listed. JSON has the warnings in a `warnings` list instead (empty without any). When no other repo is registered, a warning says that only this folder was listed.
@@ -207,7 +224,7 @@ lotar list --all-repos '"rate limit"' --page-size 50
 lotar list --tasks-dir /repos/infra/.tasks --project INFRA
 ```
 
-The examples assume the named status/priority values and custom fields exist in your configuration. A status filter also accepts a status that no project configures any more while tasks still hold it (`lotar list status:InProgress` after renaming the workflow), so those tasks can be found and moved to a current status; other unknown values are errors. A query without a project spans every project, so it also takes a status only some projects configure (`lotar list status:Blocked` finds every Blocked task); a query for one project takes only that project's statuses. A custom field named `sprint` is separate from the task's numeric `sprints` membership.
+The examples assume the named status/priority values and custom fields exist in your configuration. A status filter also accepts a status that no project configures any more while tasks still hold it (`lotar list status:InProgress` after renaming the workflow), so those tasks can be found and moved to a current status; for other unknown values see [Unknown values](#unknown-values). A query without a project spans every project, so it also takes a status only some projects configure (`lotar list status:Blocked` finds every Blocked task); a query for one project takes only that project's statuses. A custom field named `sprint` is separate from the task's numeric `sprints` membership.
 
 ## Performance & etiquette
 

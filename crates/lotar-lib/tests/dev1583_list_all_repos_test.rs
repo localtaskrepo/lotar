@@ -132,13 +132,12 @@ fn a_value_one_repo_lacks_matches_nothing_there_and_one_no_repo_has_is_an_error(
     assert_eq!(found(&app, &["priority:urgent"]), ["ops/APP-1"]);
     assert!(found(&app, &["status:shipped", "priority:urgent"]).is_empty());
     assert_eq!(found(&app, &["-status:shipped", "-status:done"]), ["ops/APP-1", "ops/OPS-1", "main/APP-1"]);
-    for (query, error) in [
-        ("status:bogus", "Status validation failed"),
-        ("status:todo,bogus", "Status validation failed"),
-        ("priority:bogus", "Priority validation failed"),
-        ("type:bogus", "Task type validation failed"),
-        ("-status:bogus", "bogus"),
-    ] {
+    // Next to a known value or excluded, it is no error (DEV-1776).
+    assert_eq!(found(&app, &["status:todo,bogus"]), ["ops/OPS-1", "main/APP-1"]);
+    assert_eq!(found(&app, &["-status:bogus"]).len(), 5);
+    for (query, error) in
+        [("status:bogus", "Status validation failed"), ("priority:bogus", "Priority validation failed"), ("type:bogus", "Task type validation failed")]
+    {
         let (ok, text) = lotar_at(&app).text(&["list", "--all-repos", query]);
         assert!(!ok && text.contains(error), "{query}: {text}");
     }

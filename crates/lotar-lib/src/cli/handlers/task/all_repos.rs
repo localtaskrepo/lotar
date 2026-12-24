@@ -84,6 +84,11 @@ impl AllRepos {
         Ok(configs)
     }
 
+    /// See [`TaskQueryInput::skip_unknown_values`].
+    pub(super) fn skip_unknown_values(&self, input: &mut TaskQueryInput) -> Option<String> {
+        input.skip_unknown_values(&self.folders)
+    }
+
     pub(super) fn run(&self, input: &TaskQueryInput) -> LoTaRResult<Vec<RepoTask>> {
         let now = Timestamp::now();
         let found = task_list::run_in_folders(input, &self.folders, |index, mut query| {

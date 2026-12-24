@@ -565,8 +565,10 @@ fn project_scoped_enum_validation_rest_and_mcp() {
     assert!(rest_ids_from_json(&body).is_empty(), "both tasks are excluded: {body}");
     let (status, _) = rest_json(&api, &[("status", "Nowhere")]);
     assert_eq!(status, 400, "a status no project defines is still rejected");
-    let (status, _) = rest_json(&api, &[("query", "-status=Nowhere")]);
-    assert_eq!(status, 400, "a status no project defines is still rejected in an exclusion");
+    // Excluding a status no project defines excludes nothing (DEV-1776).
+    let (status, body) = rest_json(&api, &[("query", "-status=Nowhere")]);
+    assert_eq!(status, 200, "{body}");
+    assert_ids(&rest_ids_from_json(&body), &["PA-1".to_string(), "PB-1".to_string()]);
 
     // MCP parity: same project-scoped validation.
     let payload = mcp_result("task/list", json!({"project": "PA", "status": "Special"})).expect("project-scoped status must validate over MCP");

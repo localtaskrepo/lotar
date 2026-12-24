@@ -1,15 +1,18 @@
 title: The Blocked quick filter guesses the status by name instead of reading issue.blocked_states
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-25T00:48:47.722794+00:00
-modified: 2026-12-25T00:48:58.017298+00:00
+modified: 2026-12-25T00:59:27.742376+00:00
 effort: 2.30pt
 relationships:
   related:
   - DEV-1780
   - DEV-1480
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4a6ab87b862760f21c8da109fc40249e9cc9cde387bee9cf253a8439e869428e
 description: |-
   Found in DEV-1780. `view/components/SmartListChips.vue` `isBlockedLike` shows the "Blocked" chip for the first status whose name contains "blocked". AGENTS.md (owner 2026-12-19, DEV-1480) forbids guessing a status role from its name.
 
@@ -25,6 +28,7 @@ description: |-
 tags:
 - health
 - ui
+- spare
 custom_fields:
   finding: status-name:SmartListChips
 history:
@@ -38,3 +42,25 @@ history:
   changes:
   - field: effort
     new: 2.30pt
+- at: 2026-12-25T00:58:00.252566+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, ui
+    new: health, ui, spare
+- at: 2026-12-25T00:58:00.482245+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-25T00:59:26.571395+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-25T00:59:27.742376+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4a6ab87b862760f21c8da109fc40249e9cc9cde387bee9cf253a8439e869428e

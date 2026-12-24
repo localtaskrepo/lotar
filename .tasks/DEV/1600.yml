@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-22T23:08:41.030542+00:00
-modified: 2026-12-25T00:38:13.165494+00:00
+modified: 2026-12-25T00:58:05.743177+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -522,6 +522,35 @@ comments:
     - Done when "95 % within 1 s" still waits for a live run after the release. The ticket has tag `continues`, so this is not blocking.
     - No UI change, no stray files, no minor findings, no tickets filed.
   job: job-20261225T003527.746Z-41
+- date: 2026-12-25T00:58:04.019981+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1600` is in `main`.
+
+    - Rebased `agent/DEV-1600` onto `main` (`f322a26b6661`): `97580a71144b`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 15 min on `97580a71144b`: https://github.com/localtaskrepo/lotar/actions/runs/51695932832
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1600` onto `main` (`f7276cba5fbf`): `d89c2f1d8999`
+    - The CI run passed on `97580a71144b`, and the rebase onto `main` was clean: `d89c2f1d8999` landed without a new run
+    - Fast-forwarded `main` to `d89c2f1d8999`
+    - Amended the pending `.tasks` changes into the merged commit: `ad392bc013c2`
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: f7276cba5
+      what: DEV-1759 The same tag is saved twice on a ticket, and lotar stats tags counts that ticket twice
+    - hash: ad392bc01
+      what: DEV-1600 GET /api/status often takes 5 to 33 s on the standards server, while other requests take under 2 s
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51695932832, on `97580a71144b` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51695932832, on `97580a71144b` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51695932832, on `97580a71144b` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A20675fd6adfff723cf008a3fd9a27f7e6bd865831b5eb60b740ab3960aa678b0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A761327f562477bd72627b3aed9935600a2fb82f7ee547e22cd046f3b917d6cdc
@@ -566,6 +595,7 @@ tags:
 - backend
 - spare
 - continues
+- live-pending
 history:
 - at: 2026-12-22T23:08:43.703217+00:00
   actor: claude
@@ -973,4 +1003,10 @@ history:
   - field: tags
     old: backend, spare, continues, review-passed
     new: backend, spare, continues
+- at: 2026-12-25T00:58:05.743177+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, spare, continues
+    new: backend, spare, continues, live-pending
 fix_provider: claude

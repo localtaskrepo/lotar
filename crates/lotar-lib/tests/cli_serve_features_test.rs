@@ -802,7 +802,9 @@ fn hub_exclusion_of_a_status_one_folder_lacks_keeps_that_folders_tickets() {
     let not_todo = hub_json(&serve, "GET", "/api/tasks/list?query=-status%3ATodo", None, 200);
     assert_eq!(not_todo["data"]["tasks"][0]["id"], "SECOND-1");
     assert_eq!(not_todo["data"]["total"], 1, "{not_todo}");
-    hub_json(&serve, "GET", "/api/tasks/list?query=-status%3ABogus", None, 400);
+    // One no folder knows excludes nothing either (DEV-1776).
+    let all = hub_json(&serve, "GET", "/api/tasks/list?query=-status%3ABogus", None, 200);
+    assert_eq!(all["data"]["total"], 2, "{all}");
     assert!(serve.stop().success());
 }
 
@@ -817,7 +819,8 @@ fn hub_exclusion_counts_for_a_folder_the_positive_filters_skip() {
     let help = hub_json(&serve, "GET", "/api/tasks/list?status=HelpNeeded&query=-status%3ADone%20-status%3AShipped", None, 200);
     assert_eq!(help["data"]["total"], 1, "{help}");
     assert_eq!(help["data"]["tasks"][0]["id"], "FIRST-2");
-    hub_json(&serve, "GET", "/api/tasks/list?status=HelpNeeded&query=-status%3ABogus", None, 400);
+    let unknown = hub_json(&serve, "GET", "/api/tasks/list?status=HelpNeeded&query=-status%3ABogus", None, 200);
+    assert_eq!(unknown["data"]["total"], 1, "{unknown}");
     assert!(serve.stop().success());
 }
 

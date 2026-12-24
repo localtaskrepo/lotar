@@ -308,6 +308,14 @@ impl TaskQueryInput {
     /// project-only values work. Explicit invalid values are errors; nothing
     /// is silently dropped.
     pub fn resolve(self, base: &ResolvedConfig, tasks_root: &Path) -> Result<TaskQuery, TaskQueryError> {
+        self.resolve_as(base, tasks_root, false)
+    }
+
+    /// [`Self::resolve`]; an `excluded` filter takes a status, priority or
+    /// type its project doesn't have as written, so a shared exclusion such as
+    /// `-status:wontdo` works in every project (DEV-1525, DEV-1776). It leaves
+    /// out only the tasks that hold the value all the same.
+    fn resolve_as(self, base: &ResolvedConfig, tasks_root: &Path, excluded: bool) -> Result<TaskQuery, TaskQueryError> {
         if let Some(text) = self.text.as_deref() {
             crate::utils::text_search::SearchQuery::validate(text)?;
         }
@@ -326,18 +334,18 @@ impl TaskQueryInput {
         };
         for raw in &self.status {
             let status = match crate::types::TaskStatus::parse_with_config(raw, &config) {
-                Ok(status) => status,
                 // A status removed from the configuration still finds the
                 // tasks that hold it, so they can be migrated (DEV-271).
-                Err(message) => stored_status(tasks_root, filter.project.as_deref(), raw, message).map_err(|message| invalid_enum("status", raw, message))?,
+                Err(message) if !excluded => stored_status(tasks_root, filter.project.as_deref(), raw, message),
+                parsed => parsed,
             };
-            filter.status.push(status);
+            filter.status.push(enum_value("status", raw, status, excluded)?);
         }
         for raw in &self.priority {
-            filter.priority.push(crate::types::Priority::parse_with_config(raw, &config).map_err(|message| invalid_enum("priority", raw, message))?);
+            filter.priority.push(enum_value("priority", raw, crate::types::Priority::parse_with_config(raw, &config), excluded)?);
         }
         for raw in &self.task_type {
-            filter.task_type.push(crate::types::TaskType::parse_with_config(raw, &config).map_err(|message| invalid_enum("type", raw, message))?);
+            filter.task_type.push(enum_value("type", raw, crate::types::TaskType::parse_with_config(raw, &config), excluded)?);
         }
 
         if let Some(raw) = self.assignee.as_deref().map(str::trim) {
@@ -431,12 +439,9 @@ impl TaskQueryInput {
         // the requested project's configuration, as the main query's do.
         let mut exclude = Vec::with_capacity(self.exclude.len());
         for mut exclusion in self.exclude {
-            if !exclusion.keep_known_types(&config, tasks_root) {
-                continue;
-            }
             exclusion.deletion = DeletionFilter::All;
             exclusion.archived = filter.archived;
-            exclude.push(exclusion.resolve(&config, tasks_root)?);
+            exclude.push(exclusion.resolve_as(&config, tasks_root, true)?);
         }
 
         let releases = if self.releases.is_empty() {
@@ -453,19 +458,68 @@ impl TaskQueryInput {
 }
 
 impl TaskQueryInput {
-    /// Drop the types of this exclusion that its project doesn't have: no
-    /// task there holds one, so a shared exclusion such as `-type:epic` works
-    /// in every project (DEV-1525). False when no named type is left: the
-    /// exclusion matches nothing and is left out.
-    fn keep_known_types(&mut self, base: &ResolvedConfig, tasks_root: &Path) -> bool {
-        if self.task_type.is_empty() {
-            return true;
+    /// Drop the statuses, priorities and types that none of `folders` has from
+    /// each list that also names one they have, and say which (DEV-1776). A
+    /// list without a known value stays, for [`Self::resolve`] to refuse. Only
+    /// for callers that show the warning to whoever wrote the query: elsewhere
+    /// a search must not narrow unnoticed.
+    pub fn skip_unknown_values(&mut self, folders: &[QueryFolder]) -> Option<String> {
+        use crate::types::{Priority, TaskStatus, TaskType};
+        if [&self.status, &self.priority, &self.task_type].iter().all(|values| values.len() < 2) {
+            return None;
         }
-        let project = self.project.as_deref().map(str::trim).filter(|p| !p.is_empty());
-        let config = query_config(project, base, tasks_root);
-        self.task_type.retain(|raw| crate::types::TaskType::parse_with_config(raw, &config).is_ok());
-        !self.task_type.is_empty()
+        let configs: Vec<ResolvedConfig> = folders.iter().map(|folder| query_config(folder.project.as_deref(), &folder.config, &folder.root)).collect();
+        // The configurations first: only a status none of them has is looked up in the tasks.
+        let known_status = |raw: &str| {
+            configs.iter().any(|config| TaskStatus::parse_with_config(raw, config).is_ok())
+                || folders.iter().any(|folder| stored_status(&folder.root, folder.project.as_deref(), raw, String::new()).is_ok())
+        };
+        let known_priority = |raw: &str| configs.iter().any(|config| Priority::parse_with_config(raw, config).is_ok());
+        let known_type = |raw: &str| configs.iter().any(|config| TaskType::parse_with_config(raw, config).is_ok());
+        let place = if folders.len() == 1 { "for this project" } else { "in any listed repo" };
+        let warning = |field: &str, plural: &str, skipped: Vec<String>, valid: Vec<&str>| {
+            let skipped: Vec<String> = skipped.iter().map(|value| format!("'{value}'")).collect();
+            format!("Skipped {field} {}: not enabled {place}. Valid {plural}: {}", skipped.join(", "), distinct(valid).join(", "))
+        };
+
+        let mut warnings = Vec::new();
+        let skipped = skip_unknown(&mut self.status, known_status);
+        if !skipped.is_empty() {
+            let valid = configs.iter().flat_map(|config| &config.issue_states.values).map(TaskStatus::as_str).collect();
+            warnings.push(warning("status", "statuses", skipped, valid));
+        }
+        let skipped = skip_unknown(&mut self.priority, known_priority);
+        if !skipped.is_empty() {
+            let valid = configs.iter().flat_map(|config| &config.issue_priorities.values).map(Priority::as_str).collect();
+            warnings.push(warning("priority", "priorities", skipped, valid));
+        }
+        let skipped = skip_unknown(&mut self.task_type, known_type);
+        if !skipped.is_empty() {
+            let valid = configs.iter().flat_map(|config| &config.issue_types.values).map(TaskType::as_str).collect();
+            warnings.push(warning("type", "types", skipped, valid));
+        }
+        (!warnings.is_empty()).then(|| warnings.join(". "))
     }
+}
+
+/// Take the values that aren't `known` out of `values`, each once; none when
+/// no value is known. A blank one stays: it is an error, not a value to skip.
+fn skip_unknown(values: &mut Vec<String>, known: impl Fn(&str) -> bool) -> Vec<String> {
+    if values.len() < 2 {
+        return Vec::new();
+    }
+    let (kept, skipped): (Vec<String>, Vec<String>) = values.iter().cloned().partition(|raw| raw.trim().is_empty() || known(raw));
+    if kept.is_empty() {
+        return Vec::new();
+    }
+    *values = kept;
+    distinct(skipped.iter().map(|value| value.trim()).collect()).into_iter().map(str::to_string).collect()
+}
+
+/// `values` without those that repeat an earlier one in another spelling.
+fn distinct(values: Vec<&str>) -> Vec<&str> {
+    let mut seen = BTreeSet::new();
+    values.into_iter().filter(|value| seen.insert(crate::types::canonical_key(value))).collect()
 }
 
 /// The configuration a query's values resolve against: its project's, else `base`.
@@ -501,8 +555,8 @@ impl<T> FolderTask<T> {
 
 /// Query several tasks folders as one list in one order, `run` answering each
 /// folder's part. A status, priority or type a folder doesn't know matches no
-/// task there, and an exclusion it doesn't know excludes none (DEV-1448); one
-/// that no folder knows is an error, as in a single folder. So is a query
+/// task there (DEV-1448); one that no folder knows is an error, as in a single
+/// folder. An excluded one excludes only tasks that hold it. So is a query
 /// every folder refuses for another reason, such as an unknown field.
 pub fn run_in_folders<T: task_query::TaskSortFields + crate::utils::text_search::Searchable>(
     input: &TaskQueryInput,
@@ -734,13 +788,14 @@ fn dto_matches_list_filter<T: task_query::TaskQueryView>(storage: &Storage, id: 
             return false;
         }
     }
-    if !filter.status.is_empty() && !filter.status.contains(task.status_ref()) {
+    // Any case: an exclusion may hold a value as the user wrote it.
+    if !filter.status.is_empty() && !filter.status.iter().any(|status| status.eq_ignore_case(task.status_ref().as_str())) {
         return false;
     }
-    if !filter.priority.is_empty() && !filter.priority.contains(task.priority_ref()) {
+    if !filter.priority.is_empty() && !filter.priority.iter().any(|priority| priority.eq_ignore_case(task.priority_ref().as_str())) {
         return false;
     }
-    if !filter.task_type.is_empty() && !filter.task_type.contains(task.task_type_ref()) {
+    if !filter.task_type.is_empty() && !filter.task_type.iter().any(|ty| ty.eq_ignore_case(task.task_type_ref().as_str())) {
         return false;
     }
     if let Some(text) = filter.text_query.as_deref() {
@@ -807,8 +862,13 @@ pub fn apply_field_filters<T: task_query::TaskQueryView>(tasks: &mut Vec<(String
     });
 }
 
-fn invalid_enum(field: &'static str, value: &str, message: String) -> TaskQueryError {
-    TaskQueryError::InvalidEnum { field, value: value.trim().to_string(), message }
+/// The parsed value of an enum filter. An excluded value the configuration
+/// lacks stays as written.
+fn enum_value<T: for<'a> From<&'a str>>(field: &'static str, raw: &str, parsed: Result<T, String>, excluded: bool) -> Result<T, TaskQueryError> {
+    match parsed {
+        Err(_) if excluded && !raw.trim().is_empty() => Ok(T::from(raw)),
+        parsed => parsed.map_err(|message| TaskQueryError::InvalidEnum { field, value: raw.trim().to_string(), message }),
+    }
 }
 
 /// Strict `deletion` value (DEV-92): blank or absent means `active`;

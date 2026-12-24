@@ -1,24 +1,59 @@
 title: The CLI prints what automation rules changed after each command
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-25T00:40:13.416700+00:00
-modified: 2026-12-25T00:41:36.643393+00:00
+modified: 2026-12-25T00:58:56.339077+00:00
 effort: 3.65pt
 relationships:
   related:
   - standards:STD-1385
   - DEV-1480
+comments:
+- date: 2026-12-25T00:58:44.827177+00:00
+  author: claude
+  text: |-
+    **After each command, the CLI now prints what automation rules changed.**
+
+    - Example: `Automation rule 'Review' changed DEV-1: assignee ana → @review`. Nothing extra when no rule changed anything.
+    - Works whether the rules run in the command or in the running `lotar serve`; that server needs this build too.
+    - `--format json` and REST answers (all but GET) carry the same list as `rule_changes`.
+    - Also listed: comments and sprints a rule set, and tickets the command unblocked.
+    - Limit: a rule's `run` with `wait: false` isn't waited for, so its changes aren't listed. A change someone else makes while a rule works on the ticket is listed under that rule.
+    - Overlap with main: none in the changed files; the merge is clean.
+    - No guidance correction needed.
+  report:
+    commits:
+    - hash: 099de5ddb
+      what: CLI, JSON and REST name what automation rules changed
+    checks:
+    - command: npm run lint (its seven parts, run in parallel)
+      result: passed
+    - command: nextest dev1779 (command-run and served rules)
+      result: passed
+    - command: nextest automation, instance, comment, help, openapi, dev1648, dev1692 (635)
+      result: passed
+      reason: only the two new tests failed, on their expected values; fixed since
+    - command: nextest cli, mcp, web_api, sprint, relationship (1060)
+      result: passed
+      reason: 3 failed as stale binary while test:changed rebuilt it; their files pass on a rerun
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review and merge agent/DEV-1779
+  job: job-20261225T004044.905Z-34
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A238984961b9f754f996dd0b7d3997108f389686a3ac3f26994e9949bd7b73dd3
 description: |-
   Agreed in retro STD-1385 (2026-W52) by the STD-1179, DEV-1480 and chief of staff threads. STD-1179's agent re-added a triaged tag by hand that the rule 'drops triaged when a ticket leaves HelpNeeded' had removed; the chief of staff couldn't tell whether staff-connector answer or a rule moved STD-1360 to @fix, so it set Todo itself.
 
   ## Done when
-  - [ ] After a lotar command (status, assignee, task edit, comment, add), each change an automation rule made to the ticket is printed: rule name, field, old and new value.
-  - [ ] Commands whose rules change nothing print nothing extra.
+  - [x] After a lotar command (status, assignee, task edit, comment, add), each change an automation rule made to the ticket is printed: rule name, field, old and new value.
+  - [x] Commands whose rules change nothing print nothing extra.
 history:
 - at: 2026-12-25T00:40:43.361893+00:00
   actor: claude
@@ -41,3 +76,18 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A238984961b9f754f996dd0b7d3997108f389686a3ac3f26994e9949bd7b73dd3
+- at: 2026-12-25T00:58:38.243096+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+- at: 2026-12-25T00:58:56.339077+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

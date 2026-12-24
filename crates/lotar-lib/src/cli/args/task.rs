@@ -1001,17 +1001,17 @@ pub struct TaskSearchArgs {
     #[arg(long, short = 'a')]
     pub assignee: Option<String>,
 
-    /// Filter by status (can be used multiple times)
+    /// Filter by status (repeatable or comma-separated)
     #[arg(long, short = 's')]
     #[serde(default)]
     pub status: Vec<String>,
 
-    /// Filter by priority (can be used multiple times)
+    /// Filter by priority (repeatable or comma-separated)
     #[arg(long, short = 'P')]
     #[serde(default)]
     pub priority: Vec<String>,
 
-    /// Filter by type (can be used multiple times)
+    /// Filter by type (repeatable or comma-separated)
     #[arg(long = "type", short = 't')]
     #[serde(default, alias = "type")]
     pub task_type: Vec<String>,

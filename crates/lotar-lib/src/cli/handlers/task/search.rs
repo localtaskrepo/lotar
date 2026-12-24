@@ -7,7 +7,7 @@ use crate::cli::handlers::{CommandHandler, custom_field_key};
 use crate::cli::project::ProjectResolver;
 use crate::config::types::ResolvedConfig;
 use crate::errors::LoTaRResult;
-use crate::services::task_list::{FieldSum, TaskQueryInput, sum_field};
+use crate::services::task_list::{FieldSum, QueryFolder, TaskQueryInput, sum_field};
 use crate::storage::DeletionFilter;
 use crate::storage::layout::ArchiveFilter;
 use crate::utils::text_search::{SearchQuery, Searchable};
@@ -32,10 +32,15 @@ impl CommandHandler for SearchHandler {
         Self::settle_q_arguments(&mut args, || scope_configs(project_prefix.as_deref(), resolver))?;
         let mut input = Self::query_input(&args, project_prefix)?;
         Self::sort_by_flag(&args, &mut input, &[&ctx.config])?;
+        let folder = QueryFolder { root: resolver.path.clone(), config: ctx.config.clone(), project: input.project.clone() };
+        let skipped = input.skip_unknown_values(&[folder]);
         // Enums and fields validate against the context's configuration (the
         // detected project's when there is one), as the CLI always has.
         let query = input.resolve(&ctx.config, resolver.path.as_path()).map_err(|e| e.cli_message())?;
         Self::check_sums(&mut args, || scope_configs(query.filter.project.as_deref(), resolver))?;
+        if let Some(warning) = skipped {
+            renderer.emit_warning(warning);
+        }
 
         renderer.log_debug("list: executing search");
         let tasks = crate::services::task_list::run(&ctx.storage, &query, Timestamp::now());
@@ -89,10 +94,14 @@ impl SearchHandler {
         }
         Self::sort_by_flag(&args, &mut input, &repos.configs())?;
         Self::check_sums(&mut args, || repos.project_configs())?;
+        let skipped = repos.skip_unknown_values(&mut input);
         let rows_of = |repos: &AllRepos, input: &TaskQueryInput| -> LoTaRResult<Vec<ListRow>> {
             Ok(repos.run(input)?.into_iter().map(|found| ListRow { repo: Some(found.repo), id: found.id, task: found.task }).collect())
         };
         let rows = rows_of(&repos, &input)?;
+        if let Some(warning) = skipped {
+            renderer.emit_warning(warning);
+        }
         let search = input.text.as_deref().map(SearchQuery::parse);
         // Every repo again, also those a `project` filter left out.
         Self::warn_missing_ids(search.as_ref(), &rows, renderer, |input| rows_of(&AllRepos::open(resolver, None)?, &input));
@@ -187,12 +196,20 @@ impl SearchHandler {
     /// web search-box syntax (DEV-231), which adds to list filters and wins
     /// for single values.
     fn query_input(args: &TaskSearchArgs, project: Option<String>) -> LoTaRResult<TaskQueryInput> {
+        // Comma lists, as in the query. A blank flag stays, to be refused.
+        let list = |values: &[String]| -> Vec<String> {
+            let parts = |value: &String| -> Vec<String> {
+                let parts: Vec<String> = value.split(',').map(str::trim).filter(|part| !part.is_empty()).map(str::to_string).collect();
+                if parts.is_empty() { vec![value.clone()] } else { parts }
+            };
+            values.iter().flat_map(parts).collect()
+        };
         let csv = |values: &[String]| (!values.is_empty()).then(|| values.join(","));
         let mut input = TaskQueryInput {
             project,
-            status: args.status.clone(),
-            priority: args.priority.clone(),
-            task_type: args.task_type.clone(),
+            status: list(&args.status),
+            priority: list(&args.priority),
+            task_type: list(&args.task_type),
             tags: args.tag.clone(),
             sprints: args.sprint.clone(),
             assignee: args.assignee.clone(),
