@@ -1153,7 +1153,8 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
 
                         const row = page.getByTestId('agent-history-job').first();
                         await expect.poll(() => row.textContent(), { timeout: 20_000 }).toContain('✓ Done');
-                        expect(await row.textContent()).toContain('Dialog started job');
+                        // Polled: the ticket title loads after the job row (DEV-1739).
+                        await expect.poll(() => row.textContent(), { timeout: 20_000 }).toContain('Dialog started job');
                         expect(await dialog.count()).toBe(0);
                     });
                     const jobs = await fetchJobsViaApi(server.url, task.id);

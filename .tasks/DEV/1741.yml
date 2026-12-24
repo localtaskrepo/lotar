@@ -1,11 +1,10 @@
 title: 'Docs out of date: automation tracker counts (third time), crate table'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-24T15:11:36.167595+00:00
-modified: 2026-12-24T15:53:56.275123+00:00
+modified: 2026-12-24T16:26:27.992595+00:00
 effort: 3.81pt
 relationships:
   related:
@@ -52,6 +51,36 @@ comments:
     - `docs/developers/agent-automation-tracker.md`
     - `docs/developers/main.md`
   job: job-20261224T155342.426Z-196
+- date: 2026-12-24T16:24:10.722166+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1741` is in `main`.
+
+    - Rebased `agent/DEV-1741` onto `main` (`9a766b5e6b32`): `ed646d02f5ec`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `ed646d02f5ec`: https://github.com/localtaskrepo/lotar/actions/runs/51621901110
+    - Fast-forwarded `main` to `ed646d02f5ec`
+    - Amended the pending `.tasks` changes into the merged commit: `3ee434475025`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[docs:lotar]`
+  report:
+    commits:
+    - hash: 3ee434475
+      what: 'DEV-1741 Docs out of date: automation tracker counts (third time), crate table'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51621901110'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51621901110'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51621901110'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-24T16:26:20.800972+00:00
+  author: automation
+  text: DEV-1741 is on main (`@localtaskrepo/lotar` at `3ee434475`) and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1f97fcf1eb0c6f568c95c486db541b61efd63d57f3a20cc010f2d8d39b9ccc9b
 description: |-
@@ -134,5 +163,34 @@ history:
     new: '@merge'
   - field: tags
     old: health, spare, docs-only, review-passed
+    new: health, spare
+- at: 2026-12-24T16:24:14.970971+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, live-pending
+- at: 2026-12-24T16:26:21.393299+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-closing
+- at: 2026-12-24T16:26:22.518497+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-24T16:26:27.784753+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-24T16:26:27.992595+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-closing
     new: health, spare
 fix_provider: claude
