@@ -1,11 +1,11 @@
 title: GET /api/status often takes 5 to 33 s on the standards server, while other requests take under 2 s
-status: Merging
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
+assignee: '@fix-fable'
 created: 2026-12-22T23:08:41.030542+00:00
-modified: 2026-12-24T07:46:10.706142+00:00
+modified: 2026-12-24T12:56:09.952572+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -304,6 +304,12 @@ comments:
 - date: 2026-12-24T07:46:10.706142+00:00
   author: automation
   text: Merged. Waiting for the first lotar next build that holds `1f9cc8b1f` (`brew upgrade lotar-next`, hourly).
+- date: 2026-12-24T12:56:08.670403+00:00
+  author: automation
+  text: 'Live step incomplete. Run the remaining after-install checks in the ticket and confirm their results Revisions: `@localtaskrepo/lotar` at `1f9cc8b1f`, `step lotar` at `beedc32d8`.'
+- date: 2026-12-24T12:56:08.957071+00:00
+  author: automation
+  text: 'Live failure handed to @fix-fable: the same failure came back after @fix (owner 2026-12-19, STD-1179). The live check delivers again once its fix is merged or it is back in the queue.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A20675fd6adfff723cf008a3fd9a27f7e6bd865831b5eb60b740ab3960aa678b0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A761327f562477bd72627b3aed9935600a2fb82f7ee547e22cd046f3b917d6cdc
@@ -566,4 +572,13 @@ history:
   - field: tags
     old: backend, spare, live-pending, continues, review-passed
     new: backend, spare, live-pending, continues
+- at: 2026-12-24T12:56:09.952572+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+  - field: assignee
+    old: '@merge'
+    new: '@fix-fable'
 fix_provider: claude

@@ -1,0 +1,62 @@
+title: In a git worktree lotar show doesn't find another repo's ticket, the main checkout does
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-24T12:40:11.952645+00:00
+modified: 2026-12-24T12:45:48.292165+00:00
+effort: 2.36pt
+relationships:
+  related:
+  - DEV-1724
+  - DEV-1542
+description: |-
+  In a git worktree, `lotar show DEV-1665` answers `not found` for a ticket of another registered repo, while the same command in that repo's main checkout reads it (DEV-1542). Agents work in worktrees, so they miss that lookup whenever they leave out `--tasks-dir`.
+
+  **Seen** (0.18.0-next.10, 2026-12-24):
+
+  ```text
+  $ cd ~/Development/local && lotar show DEV-1665 --brief
+  From repo lotar: /Users/mallox/Development/@localtaskrepo/lotar/.tasks
+  $ cd /Volumes/Builds/worktrees/gairola/G-80 && lotar show DEV-1665 --brief
+  ❌ Task 'DEV-1665' not found
+  $ lotar show lotar:DEV-1665 --brief
+  ❌ Task 'lotar:DEV-1665' not found: repo 'lotar' is not registered in the repos setting
+  ```
+
+  `task relationships`, `task timeline` and the refusal of `status` (it should name the right `--tasks-dir`) fail the same way. With `--tasks-dir <main checkout>/.tasks` all work. A `standards` worktree works too: its own `config.yml` has the `repos` setting. Found in spare pass DEV-1724; it reproduces in worktrees of `local` and `gairola`, and I didn't count how often agents hit it on this version.
+
+  ## Cause
+
+  From reading the code, not from a debugger: `repos` in `crates/lotar-core/src/config/instance.rs` adds the hub's `repos` only when `layer_root` finds a hub that serves the tasks folder. `hub_layer_root` compares the folder's own path with the served ones, and a worktree's `.tasks` has another path than the main checkout's. `crates/lotar-core/src/workspace.rs` (`commondir`, about line 285) already finds a worktree's main repository.
+
+  ## Done when
+
+  - [ ] A failing test comes first: a hub, a served repo that has no `repos` of its own, and a linked git worktree of that repo.
+  - [ ] In such a worktree, without `--tasks-dir`, `show`, `task timeline` and `task relationships` read a ticket of another registered repo, as `<ID>` and as `<repo>:<ID>`, as they do in the main checkout.
+  - [ ] `status`, `assignee`, `comment` and `task edit` there still refuse it and write nothing; the error names the repo and its `--tasks-dir`.
+  - [ ] `lotar list --all-repos` in the worktree covers the same registered repos as in the main checkout, and lists this repo's tickets once, not from both folders.
+  - [ ] When the worktree's own config, the main checkout's hub and the home config register the same repo name, the order stays as today: own config, then hub, then home.
+  - [ ] A ticket of the repo's own project is still read from the worktree's folder. Only the repo registry comes from the main checkout; other settings in a worktree don't change.
+  - [ ] No git repository, a main checkout that is gone or has no tasks folder, or no hub: as today, without a new error.
+  - [ ] `docs/help/task.md` (Tasks in another repo) says it works in a worktree.
+tags:
+- spare
+history:
+- at: 2026-12-24T12:40:29.046995+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.36pt
+- at: 2026-12-24T12:45:47.850734+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-24T12:45:48.292165+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

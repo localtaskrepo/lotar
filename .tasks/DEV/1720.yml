@@ -1,15 +1,47 @@
 title: 'Sprint burndown runs until the last ticket edit: a sprint closed in June gets a 206-day chart, and an overdue sprint''s ideal line slides'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-24T11:54:16.408053+00:00
-modified: 2026-12-24T12:35:02.355867+00:00
+modified: 2026-12-24T12:42:28.058569+00:00
 effort: 2.36pt
 relationships:
   related:
   - DEV-1716
+  - DEV-1706
+comments:
+- date: 2026-12-24T12:41:49.581528+00:00
+  author: claude
+  text: |-
+    A burndown now ends with its sprint, and the ideal line reaches 0 on the planned end and stays there.
+
+    - **Your example:** the sprint closed in June shows 5 rows and `Ideal horizon: 4 days` (was 206), also after a later comment. The sprint planned to 2026-12-18 shows ideal 0 from that day, with rows up to today.
+    - **Where:** `resolve_burndown_window` in `sprint_timing.rs`, `generate_burndown_series` in `sprint_reports.rs`. CLI, REST, MCP and web read the same series; the payload shape is unchanged.
+    - **Closed sprints keep their values:** only what was finished before the close time counts. A later re-estimate, or an edit to a ticket created as Done, is ignored too.
+    - **Date-only close:** `sprint close --at 2026-06-05` means the start of that day, so tickets finished during June 5 stay open in the chart.
+    - **One-day sprint:** the only row is the planned end, so its ideal is 0 and the horizon 0 days (the ideal was the full total before).
+    - **After the planned end, within `overdue_after`:** the chart also runs to today.
+    - **Tests:** 6 new ones in `dev1720_burndown_window_test.rs`, all failing on the old code. `docs/help/sprints.md` says where the chart ends.
+    - **Overlap with main:** none; `beedc32d8` (DEV-1706) touches other files and merges cleanly.
+  report:
+    commits:
+    - hash: bd82df453
+      what: burndown window and ideal line
+    checks:
+    - command: npm run lint (all parts, run separately)
+      result: passed
+    - command: 'nextest: dev1720, sprint, dev21, dev1636, dev82, help (282 tests)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261224T115514.802Z-301
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acf159bdb834dcda514b00849438ec416eac1b38cbfa2a41735f9a69e03e7bfb5
 description: |-
@@ -80,3 +112,18 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acf159bdb834dcda514b00849438ec416eac1b38cbfa2a41735f9a69e03e7bfb5
+- at: 2026-12-24T12:42:16.287460+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1706"]}'
+- at: 2026-12-24T12:42:28.058569+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

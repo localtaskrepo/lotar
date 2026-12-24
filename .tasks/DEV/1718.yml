@@ -1,11 +1,11 @@
 title: The job prompt and the lotar-workflow skill don't name task edit --check and --append, so agents rewrite whole descriptions
-status: Reviewing
+status: Merging
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@review-light'
+assignee: '@merge'
 created: 2026-12-24T11:51:08.589182+00:00
-modified: 2026-12-24T11:56:53.302332+00:00
+modified: 2026-12-24T12:53:28.003140+00:00
 effort: 3.88pt
 relationships:
   blocks:
@@ -47,8 +47,20 @@ comments:
       reason: the merge runs them
     next: Review, then merge
   job: job-20261224T115206.721Z-299
+- date: 2026-12-24T12:37:36.169763+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read `b8d914a18`: prompt line `task edit <ID> --check <N|text> --append <text>`, skill table row (CLI and MCP; `description_check`/`description_append` exist, per `dev1553_description_edit_test.rs`), and the sentence on `-D` vs these options.
+    - Prompt is 2,599 of 2,600 characters; the other shortenings keep every rule.
+    - Reran the prompt tests (3 passed). Test asserts the new line.
+    - Predicts, Must not change, Check on (DEV-1725, 2026-12-31) are in the fix comment.
+    - Minor, not filed: "a real failure" was dropped from the sandbox section; the meaning stays.
+  job: job-20261224T115653.526Z-303
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae131eb043f82c05c37e426dfaf28fc85878a4416231c3ec5ee8d3983c149a6b5
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aed5b8c89239b37b64e62451ca3b6dcaa4f3f500f12d82209f52edb723bf1e9ae
 description: |-
   `lotar task edit` can tick one checkbox (`--check <N|text>`) and add text (`--append <text>`) since DEV-1553. Agents learn the commands from the job prompt and the skill, and neither names these options.
 
@@ -73,6 +85,7 @@ description: |-
 tags:
 - spare
 - small-diff
+- job-paused
 history:
 - at: 2026-12-24T11:51:09.958520+00:00
   actor: claude
@@ -138,4 +151,33 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-light'
+- at: 2026-12-24T12:37:21.635771+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aed5b8c89239b37b64e62451ca3b6dcaa4f3f500f12d82209f52edb723bf1e9ae
+- at: 2026-12-24T12:38:01.554798+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare, small-diff
+    new: spare, small-diff, review-passed
+- at: 2026-12-24T12:38:05.217053+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light'
+    new: '@merge'
+  - field: tags
+    old: spare, small-diff, review-passed
+    new: spare, small-diff
+- at: 2026-12-24T12:53:28.003140+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, small-diff
+    new: spare, small-diff, job-paused
 fix_provider: claude

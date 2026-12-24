@@ -1,17 +1,78 @@
 title: lotar show --comment 1-9 fails with one error per number past the last comment
-status: Todo
+status: Merging
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-24T11:54:32.076658+00:00
-modified: 2026-12-24T11:58:33.850047+00:00
+modified: 2026-12-24T13:00:10.056866+00:00
 effort: 3.88pt
 relationships:
   related:
   - DEV-1708
   - DEV-1554
   - DEV-1719
+  - DEV-1724
+  - DEV-1710
+comments:
+- date: 2026-12-24T12:54:41.573214+00:00
+  author: claude
+  text: |-
+    `lotar show --comment 1-9` now prints the comments that exist and exits 0, instead of one error per missing number.
+
+    - **Range with gaps**: one line on stderr says what there is, such as `DEV-1708: it has comments #1 to #2`.
+    - **Range without any comment**: one error and exit 1, such as `DEV-1723 has no comment in 1-9: it has no comments`. Each empty range has its own; the other comments still print.
+    - **Number given alone** (`9`, or the 9 in `1-3,9`): same error and exit 1 as before, also when it is inside a range too.
+    - **JSON**: same shape; `not_found` holds only numbers given alone. The stderr lines are JSON too.
+    - **Tests**: new `dev1723_show_comment_range_test.rs` covers these cases, `view`, `task show` and another registered repo. Two assertions in `dev1554_show_several_test.rs` now list their numbers singly, because they checked the old range errors; the refusals of backwards and too long ranges are tested there, unchanged.
+    - **Tried** the new build on DEV-1710, DEV-1708 and DEV-1723.
+    - **Docs**: `docs/help/task.md` and `lotar show --help`.
+    - **Built on DEV-1708**, which is still merging: the branch also holds its reviewed commit as `342a697f3` (from `8015df6b4`). Review only `29f40614b`. A rebase drops the copy once DEV-1708 is on `main`.
+    - **Overlap**: `main` has nothing newer on these files, and no other open branch changes them.
+  report:
+    commits:
+    - hash: 29f40614b
+      what: ranges in lotar show --comment may run past the last comment
+    checks:
+    - command: npm run lint (its parts, run in parallel)
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev1723_|^dev1708_|^dev1554_|show|help|skill/)'
+      result: passed
+      reason: 143 tests
+    - command: npm run test:changed
+      result: passed
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review 29f40614b; DEV-1708 merges first
+  job: job-20261224T115834.057Z-307
+- date: 2026-12-24T12:59:55.749625+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Reviewed** `29f40614b` against `main` (`beedc32d8`). `342a697f3` is DEV-1708's reviewed commit (same `git patch-id` as `8015df6b4`). DEV-1708 is now Merging, so a rebase drops the copy.
+    - **Done when, all met:**
+      - Ranges print the comments they hold, and missing numbers give no error.
+      - One stderr line (`it has comments #1 to #3, #5`) when a range leaves numbers out.
+      - An empty range gives one error each and exit 1, and the other comments still print.
+      - A number given alone keeps today's error, even when it is also inside a range.
+      - JSON keeps its shape. `not_found` lists only numbers given alone, and stderr lines are JSON.
+      - Backwards and over-1000 ranges are refused unchanged.
+      - `view`, `task show` and a ticket of another registered repo behave the same.
+      - Docs and `--help` are updated.
+    - **Code:** `show_listed` in `crates/lotar-lib/src/cli/handlers/task/show.rs`. The `--last` path keeps "No comments for", and it is suppressed in JSON by `emit_info`. The `which_comments` grouping is correct.
+    - **Reran:**
+      - `cargo nextest run --cargo-profile dev -p lotar-lib -E 'test(/^dev1723_|^dev1554_|^dev1708_|^dev282_/)'`: 29 passed.
+      - `cargo clippy --all-targets -D warnings`: clean.
+      - `rustfmt --check` and `prettier --check` on the changed files: clean.
+    - **Manual:** the new build on DEV-1723: `--comment 1-9` (exit 0 plus an info line), `5-9,1` (prints #1, one error, exit 1), JSON `5-9` (valid JSON, exit 1), `9-1` (refused).
+    - **Not rerun:** `npm run test:changed`, the full suites and smoke (the merge runs them). I did not check that the new test fails on the old code; this is a feature, and on the old code `1-30` gives exit 1.
+    - **Findings:** none. No tickets filed.
+  job: job-20261224T125448.309Z-2
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab71e122558b9ddad74c3232b020e5a0a6636fb28095acab375909fafef6ed349
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A65384273f8c56d87a9b49226767ea865ce63be1df998853c917dc44ce3ed49d3
 description: |-
   Agents who don't know how many comments a ticket has ask for a wide range, such as `--comment 1-9` or `1-30`. `lotar show` prints the comments that exist, but also one error line per missing number, and exits with code 1. The errors bury the answer and make the call look failed.
 
@@ -57,3 +118,57 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-24T12:40:31.324763+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1724"]}'
+- at: 2026-12-24T12:50:30.603840+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T12:50:31.839308+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab71e122558b9ddad74c3232b020e5a0a6636fb28095acab375909fafef6ed349
+- at: 2026-12-24T12:54:41.761337+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1710"]}'
+- at: 2026-12-24T12:54:48.120552+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-24T12:56:59.496548+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A65384273f8c56d87a9b49226767ea865ce63be1df998853c917dc44ce3ed49d3
+- at: 2026-12-24T13:00:09.824439+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, review-passed
+- at: 2026-12-24T13:00:10.056866+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, spare, review-passed
+    new: cli, spare
+fix_provider: claude

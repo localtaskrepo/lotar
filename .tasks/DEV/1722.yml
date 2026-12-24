@@ -1,15 +1,63 @@
 title: lotar release release on a release that is already out overwrites its release date with now
-status: Todo
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-24T11:54:18.357538+00:00
-modified: 2026-12-24T11:58:32.466108+00:00
+modified: 2026-12-24T12:57:57.714037+00:00
 effort: 2.36pt
 relationships:
   related:
   - DEV-1716
+  - DEV-1721
+comments:
+- date: 2026-12-24T12:53:54.222561+00:00
+  author: claude
+  text: |-
+    Releasing a release that is already out now keeps its date, unless you give a new one.
+
+    - **No `--at`:** nothing is written. The CLI says `Release #1 (1.0.0) is unchanged: released 2026-01-01.`; REST and MCP answer `changed: false`.
+    - **With `--at`:** the given date replaces the old one, as before.
+    - **Two calls at once:** the check now runs under the releases lock in `release_service.rs`, so the first date stays. A test with 8 calls at once covers it.
+    - **`released` automation event:** still fires once; the existing test now also releases twice without a date.
+    - **Tests:** the new CLI, REST/MCP and simultaneous-call tests failed before the fix.
+    - **Also changed:** `lotar release update` and a repeated `--at` that change nothing on a released release name the date too, as they share the message.
+    - **Docs:** `docs/help/releases.md`, `docs/help/mcp-tools.md`, `docs/openapi.json`, and the CLI and MCP help texts.
+    - **Overlap:** DEV-1721 (`57bd94290`) works on the same service file; a trial merge of both branches has no conflict. `main` has nothing newer.
+  report:
+    commits:
+    - hash: 0804a2630
+      what: keep the date when a released release is released again without --at
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: 'cargo nextest run: release, lifecycle, MCP, help and openapi tests (291)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261224T115832.677Z-306
+- date: 2026-12-24T12:57:46.244927+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read `0804a2630` against "Done when": `mark_released` now builds its patch from the stored release inside the releases lock (`update_with` in `crates/lotar-tasks/src/services/release_service.rs`), so a released release keeps its date without `at`, nothing is written, and `changed: false` comes back; a given `at` still wins.
+    - `released` event: `shipped` still fires only on planned → released; `dev1038` test now releases twice without a date and still sees one comment.
+    - Web UI shows "Mark released" only for planned releases, so its fixed toast isn't affected.
+    - Docs agree: `docs/help/releases.md`, `docs/help/mcp-tools.md`, `docs/openapi.json`, CLI and MCP help texts. No REST shape change.
+    - Failing first: with main's `release_service.rs` put in, all 3 new tests fail; restored afterwards (`git status` clean).
+    - Reran: `cargo nextest run -E 'test(/^dev393_releases_test::/) | test(/^dev1038_lifecycle_automation_events_test::/)'` 20 passed; `npm run lint` passed.
+    - No stray files; no other branch with this fix. No findings filed.
+  job: job-20261224T125403.044Z-1
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A56d42ae037872bb3baf4447d50873fdf9bdbe662e008981abce97e38a0dfd4c3
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afed03cb7393cf6f89b31bda9e4fd45e5a789b4923d37019659c52068c0570897
 description: |-
   Running `lotar release release 1.0.0` a second time replaces the recorded release date with the present time and answers `Released release #1`. A repeated command, for example an agent retrying the release steps, so moves a release from January to today. `release reopen` on a planned release already answers `is unchanged`. Found in the spare pass DEV-1716 (2026-12-24, build of `58b16e97e`).
 
@@ -29,11 +77,11 @@ description: |-
 
   ## Done when
 
-  - [ ] Released already and no `--at` / `at`: the date stays, nothing is written, the CLI says `is unchanged` and names the date, and REST and MCP answer `changed: false`.
-  - [ ] Released already with `--at` / `at`: the given date wins, as now.
-  - [ ] Planned: marked released now or at `--at`, as now, and the `released` automation event fires once.
-  - [ ] The check happens under the releases lock, so two calls at once keep the first date.
-  - [ ] Tests, failing first, for the CLI and REST. `docs/help/releases.md` and `docs/help/mcp-tools.md` say it.
+  - [x] Released already and no `--at` / `at`: the date stays, nothing is written, the CLI says `is unchanged` and names the date, and REST and MCP answer `changed: false`.
+  - [x] Released already with `--at` / `at`: the given date wins, as now.
+  - [x] Planned: marked released now or at `--at`, as now, and the `released` automation event fires once.
+  - [x] The check happens under the releases lock, so two calls at once keep the first date.
+  - [x] Tests, failing first, for the CLI and REST. `docs/help/releases.md` and `docs/help/mcp-tools.md` say it.
 tags:
 - backend
 - spare
@@ -59,3 +107,57 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-24T12:49:34.629961+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T12:49:35.790885+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A56d42ae037872bb3baf4447d50873fdf9bdbe662e008981abce97e38a0dfd4c3
+- at: 2026-12-24T12:51:12.916752+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1721"]}'
+- at: 2026-12-24T12:53:54.027964+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -5 lines
+- at: 2026-12-24T12:54:02.791547+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-24T12:55:47.716976+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afed03cb7393cf6f89b31bda9e4fd45e5a789b4923d37019659c52068c0570897
+- at: 2026-12-24T12:57:57.506186+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, spare
+    new: backend, spare, review-passed
+- at: 2026-12-24T12:57:57.714037+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: backend, spare, review-passed
+    new: backend, spare
+fix_provider: claude

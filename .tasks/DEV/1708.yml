@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-24T10:22:44.043412+00:00
-modified: 2026-12-24T12:30:41.243660+00:00
+modified: 2026-12-24T12:40:31.324512+00:00
 effort: 3.88pt
 relationships:
   blocks:
@@ -20,6 +20,7 @@ relationships:
   - DEV-1723
   - DEV-1719
   - DEV-1718
+  - DEV-1724
 comments:
 - date: 2026-12-24T11:17:55.179179+00:00
   author: claude
@@ -197,4 +198,9 @@ history:
   - field: tags
     old: cli, spare, review-passed
     new: cli, spare
+- at: 2026-12-24T12:40:31.324512+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1724"]}'
 fix_provider: claude

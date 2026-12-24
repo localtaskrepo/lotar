@@ -1,11 +1,11 @@
 title: A ticket created without a type becomes an Epic over REST and MCP, but a Feature in the CLI
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-24T11:10:58.418090+00:00
-modified: 2026-12-24T11:57:05.541007+00:00
+modified: 2026-12-24T12:47:25.800961+00:00
 effort: 2.34pt
 relationships:
   related:
@@ -42,8 +42,22 @@ comments:
       reason: the merge runs it
     next: Review by an agent on another model
   job: job-20261224T111314.066Z-277
+- date: 2026-12-24T12:47:14.137402+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** commit `0a5a2142b` (only commit over `main`), the ticket's Done when, the fix comment, DEV-1697, and the last commits on `main` to the touched files. The branch merges cleanly with `main` `beedc32d8`.
+    - **Done when:** met. One shared rule, `default_task_type_for_new` in `crates/lotar-core/src/utils/task_intel.rs:113`. The CLI (`cli/handlers/mod.rs:181`) and `TaskService::create` (`task_service.rs:691`) both call it. An explicit type still wins. `docs/help/add.md` and `docs/help/mcp-tools.md` state the rule.
+    - **Read and move paths:** `effective_default_task_type` now prefers Feature too. This was decided on purpose, as the ticket asked. A test shows that reading a file without a type leaves the file unchanged.
+    - **Failing test before the fix:** confirmed. I ran `dev1715_default_type_test.rs` on `58b16e97e` in a scratch worktree: 4 of 6 tests failed (`agile`, a project without Feature, reading, branch alias). The other 2 passed, as expected.
+    - **Reruns on the branch:** `npm run lint` passed. `cargo nextest run --cargo-profile dev -E 'test(/dev1715_default_type_test::/) | test(/task_creation_file_format_test::/) | test(/task_view_defaults_tests/) | test(/task_move/) | test(/task_intel/) | test(/branch/)'`: 59 passed.
+    - **Side changes checked:** removing `ensure_leading_uppercase` leaves no callers. The forwarded-write path (`instance_writes.rs:310`) gains the same branch-alias check. The UI doesn't pick the first type itself.
+    - **Findings:** none. No tickets filed. Not run: smoke and the full suites, which the merge runs.
+  job: job-20261224T115705.820Z-304
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adc7d760ab152d61ee0c98d234f3b3f6eb5376fb565a3d7453a398edfb5702be2
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af23ba4191f2ca5827562ef94d7eea74f0affd3622eb07011b17d9a813d9b5add
 description: |-
   A ticket created without a type gets a different type depending on the way in: the CLI uses Feature when the project has it, REST and MCP use the first type in `issue.types`. In a project made with the `agile` template that is Epic, and lotar starts no agent job for an Epic.
 
@@ -108,4 +122,27 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-24T12:39:09.612177+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af23ba4191f2ca5827562ef94d7eea74f0affd3622eb07011b17d9a813d9b5add
+- at: 2026-12-24T12:47:14.592870+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: api, spare
+    new: api, spare, review-passed
+- at: 2026-12-24T12:47:25.800961+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: api, spare, review-passed
+    new: api, spare
 fix_provider: claude

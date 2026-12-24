@@ -1,15 +1,50 @@
 title: release add, move and remove stop at an unknown ticket after they already changed the others
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-24T11:54:17.410478+00:00
-modified: 2026-12-24T11:58:30.324379+00:00
+modified: 2026-12-24T12:51:23.024572+00:00
 effort: 2.36pt
 relationships:
   related:
   - DEV-1716
+  - DEV-1722
+comments:
+- date: 2026-12-24T12:51:12.517417+00:00
+  author: claude
+  text: |-
+    `release add`, `move` and `remove` now check every ticket first: an unknown, deleted or archived one changes nothing, over CLI, REST and MCP.
+
+    - **Errors:** a refused ticket gives the same message as before. `--force-archived` still lets archived tickets through, and tickets already as asked still count as unchanged.
+    - **Failure after the checks** (for example a full disk or an automation rule that refuses): the message names what was already changed: `Stopped at X after changing A, B: <cause>`. REST adds the reason `partly_changed` with the list.
+    - **Also fixed:** the MCP release tools rejected `force_archived`, although their own error recommended it. They accept it now.
+    - **Tests:** `crates/lotar-lib/tests/dev1721_release_checks_all_tickets_first_test.rs` has 4 tests; the 3 for the changed behaviour failed before the fix.
+    - **Docs:** `docs/help/releases.md` says a refused ticket changes nothing; `errors.md`, `mcp-tools.md`, `docs/openapi.json` and `view/api/types.ts` match.
+    - **Overlap:** none with `main`. DEV-1722 edits other lines of `docs/help/releases.md` and `mcp-tools.md`, and other functions in `release_service.rs`.
+    - No durable guidance finding.
+  report:
+    commits:
+    - hash: 57bd942905b0c693243464de0dcb013c64792015
+      what: check every ticket before release add, move and remove write
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run (dev1721, release, mcp, openapi, routes, task_service, archive and storage_safety tests; 312)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review the commit, then merge
+  job: job-20261224T115830.888Z-305
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aebbdaa3f7b42c364f37d068dff9192ec42b014273b46f17b5ef8743c32e5b8a0
 description: |-
   `lotar release add 1 APP-1 APP-99` fails with `Task APP-99 not found.`, but APP-1 is in the release afterwards and nothing says so. `release move` is worse: it has already replaced APP-1's other releases. Sprint commands check all tickets first and change nothing. Found in the spare pass DEV-1716 (2026-12-24, build of `58b16e97e`).
 
@@ -60,3 +95,29 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-24T12:41:31.818460+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T12:41:33.787476+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aebbdaa3f7b42c364f37d068dff9192ec42b014273b46f17b5ef8743c32e5b8a0
+- at: 2026-12-24T12:51:12.916589+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1722"]}'
+- at: 2026-12-24T12:51:23.024572+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

@@ -1,11 +1,10 @@
 title: lotar serve ignores server.serve from --config, while config show lists it
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-24T08:14:13.790345+00:00
-modified: 2026-12-24T12:12:07.026447+00:00
+modified: 2026-12-24T12:43:42.769307+00:00
 effort: 2.34pt
 relationships:
   depends_on:
@@ -15,6 +14,8 @@ relationships:
   - DEV-1705
   - DEV-1703
   - DEV-1712
+  - DEV-1720
+  - DEV-1523
 comments:
 - date: 2026-12-24T10:03:16.045984+00:00
   author: claude
@@ -69,9 +70,55 @@ comments:
       result: not_run
       reason: the merge runs them
   job: job-20261224T100323.578Z-169
+- date: 2026-12-24T12:39:23.636500+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1706` is in `main`.
+
+    - Rebased `agent/DEV-1706` onto `main` (`1b76e9f73481`): `3f6846b690de`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `3f6846b690de`: https://github.com/localtaskrepo/lotar/actions/runs/51584241204
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1706` onto `main` (`c291804101c6`): `90c9e60ee2ee`
+    - The CI run passed on `3f6846b690de`, and the rebase onto `main` was clean: `90c9e60ee2ee` landed without a new run
+    - Fast-forwarded `main` to `90c9e60ee2ee`
+    - Amended the pending `.tasks` changes into the merged commit: `beedc32d89ce`
+    - Pushed 3 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[config:server_serve-layers]`
+  report:
+    commits:
+    - hash: 6ae3fd1fa
+      what: DEV-1705 lotar serve ignores web_ui_path from --config and the home config
+    - hash: c29180410
+      what: DEV-1709 lotar's merge starts the merge agent when git push is refused once, though the same push passes on a second try
+    - hash: beedc32d8
+      what: DEV-1706 lotar serve ignores server.serve from --config, while config show lists it
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51584241204, on `3f6846b690de` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51584241204, on `3f6846b690de` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51584241204, on `3f6846b690de` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-24T12:43:31.595989+00:00
+  author: automation
+  text: DEV-1706 is on main (`@localtaskrepo/lotar` at `beedc32d8`, `step lotar` at `beedc32d8`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: beedc32d89ce5985573b89b9f607cadf90576a02
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae21a5d3c329aa171f7cd99f4d3318c04e87df3273284d5241779625b86fcc00a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaac18e0a3138c927a791f8321ca303025fdecaa923b7f131a146f8ef1f98b733
+releases:
+- 34
 description: |-
   Found reviewing DEV-1704: `config show` now prints `server.serve` from `--config` and env as `(cli)`/`(env)` (`folder_settings` in `crates/lotar-core/src/config/source_labels.rs`), but `served_folders` in `crates/lotar-core/src/config/instance.rs:326` reads only the folder's own file and the home config. Seen in the code, not run. Like DEV-1705 for web_ui_path.
   Check: `lotar --config server_serve=all serve` serves the registered repos, or `config show` stops listing a value serve ignores.
@@ -161,4 +208,48 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1712"]}'
+- at: 2026-12-24T12:39:26.074951+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, live-pending
+- at: 2026-12-24T12:42:16.287074+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1720"]}'
+- at: 2026-12-24T12:43:31.234843+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-24T12:43:31.980826+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-24T12:43:32.558581+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-closing
+- at: 2026-12-24T12:43:33.934760+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-24T12:43:42.526762+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-24T12:43:42.769307+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-closing
+    new: health, spare
 fix_provider: claude

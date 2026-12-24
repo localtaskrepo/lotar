@@ -1,0 +1,33 @@
+title: lotar agent list-jobs --ticket says no job logs for a ticket of another repo that has jobs
+status: Todo
+priority: Low
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-24T12:40:20.604683+00:00
+modified: 2026-12-24T12:45:53.680592+00:00
+effort: 3.88pt
+relationships:
+  related:
+  - DEV-1724
+  - DEV-1542
+description: "`lotar agent list-jobs --ticket DEV-1719` run in another repo answers `No job logs found for DEV-1719.`, although that ticket has a job in its own repo. An agent that checks why a ticket stalled can take that for \"no job ever ran\".\n\n**Seen** (0.18.0-next.10, 2026-12-24):\n\n```text\n$ cd ~/Development/local && lotar agent list-jobs --ticket DEV-1719\nℹ️  No job logs found for DEV-1719.\n$ cd ~/Development/@localtaskrepo/lotar && lotar agent list-jobs --ticket DEV-1719\njob-20261224T115223.270Z-300\tDEV-1719\tcompleted\tt3\n```\n\n**How often:** about 19 Claude sessions of the `local` repo from 2026-12-22 to 12-24 looked for the jobs of another repo's ticket this way, mostly while checking a stalled ticket. Nearly all used `list-jobs | grep <ID>`, which can't give a hint, so this helps only those that use `--ticket` (spare pass DEV-1724). `lotar show <ID>` already reads such a ticket (DEV-1542).\n\nWhere: `crates/lotar-lib/src/cli/handlers/agent/run.rs` (`list-jobs`). The lookup exists: `external_tasks::candidates` and `tasks_dir` in `crates/lotar-tasks/src/services/external_tasks.rs`.\n\n## Done when\n\n- [ ] A failing test comes first.\n- [ ] `lotar agent list-jobs --ticket <ID>` lists the jobs of a ticket whose project is in no tasks folder here and in exactly one registered repo. Text output starts with the `From repo <name>: <tasks folder>` line that `lotar show` prints; JSON on stdout stays valid and keeps its fields.\n- [ ] `--ticket <repo>:<ID>` works too.\n- [ ] The queue notices (pauses, memory and disk hold) and `running` or `unknown` are those of the repo the jobs come from.\n- [ ] A project in this tasks folder always wins: a local ticket without jobs says `No job logs found` as today, without a look elsewhere.\n- [ ] The project is in several registered repos: an error names them and suggests `<repo>:<ID>`. In none: as today. A registered folder that is missing or unreadable doesn't break the command.\n- [ ] Without `--ticket`, `list-jobs` lists only this repo's jobs, as today.\n- [ ] `docs/help/agent.md` (`list-jobs`) and `docs/help/task.md` (Tasks in another repo) say so.\n- [ ] The job prompt or skill `lotar-workflow` (`docs/help/skills/lotar-workflow`) names `lotar agent list-jobs --ticket <ID>` for a ticket's jobs, also in another repo, if it doesn't yet.\n\nNot part of this: `agent logs`, `agent status`, `agent queue`, cancelling jobs in another repo, the REST API and MCP."
+tags:
+- spare
+history:
+- at: 2026-12-24T12:40:28.851418+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.88pt
+- at: 2026-12-24T12:45:53.381095+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-24T12:45:53.680592+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

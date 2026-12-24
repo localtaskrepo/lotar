@@ -1,18 +1,92 @@
 title: REST and MCP save tags the project's issue.tags list doesn't allow, the CLI refuses them
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-24T11:10:56.149066+00:00
-modified: 2026-12-24T12:26:19.610734+00:00
+modified: 2026-12-24T13:00:54.037465+00:00
 effort: 2.34pt
 relationships:
   related:
   - DEV-1685
   - DEV-1697
+comments:
+- date: 2026-12-24T12:48:26.443033+00:00
+  author: claude
+  text: |-
+    REST and MCP now refuse a new tag that the project's `issue.tags` list doesn't allow, as the CLI does. Nothing is saved then.
+
+    - **Error:** REST answers 400, MCP invalid params (`-32602`). The text names the valid tags and a close match: "Tag 'bakend' is not allowed in this project. Valid tags: backend, ui. Did you mean 'backend'?"
+    - **Still accepted:** any tag with the wildcard `*` (the default), a tag the ticket already has, and the project's default tags on a ticket without tags.
+    - **Not checked:** labels from a sync pull, and the start tag the budget planner sets (the part that starts agent jobs when budget is free). `lotar scan` is unchanged.
+    - **Task panel:** it shows the error and goes back to the saved tags. With a closed list, the tag dialog no longer suggests tags the server would refuse, such as an old tag another ticket still has.
+    - **Also fixed:** the "isn't configured" hint in that dialog was one letter behind the typing.
+    - **Small leftover:** if the page still has an old tag list, the dialog suggests the refused tag again until a reload. Choosing it shows the same error.
+    - **Overlap with main:** none in these files; a trial merge is clean.
+
+    Screenshots, an old tag typed in the dialog:
+    - before: [dark 1440](attachment:tag-suggestions-before-dark-1440.81921c40e8e7340a86435d1cbdc749d8.png), [dark 1920](attachment:tag-suggestions-before-dark-1920.0eb6a4fc64911c9200c24eac6c7be8f6.png), [dark 390](attachment:tag-suggestions-before-dark-390.1e40f489de7cc44dde0e576fbfdca232.png), [light 1440](attachment:tag-suggestions-before-light-1440.b3cb60000c970634ba1ec2a2d10cacbf.png), [light 1920](attachment:tag-suggestions-before-light-1920.d0873b45d473bf627eac6bd3206219f8.png), [light 390](attachment:tag-suggestions-before-light-390.ae0c8384ae790cfee26286d835c5d706.png)
+    - after: [dark 1440](attachment:tag-suggestions-after-dark-1440.3792843ef0aa3398a6a449e6eb2368ba.png), [dark 1920](attachment:tag-suggestions-after-dark-1920.6aa2f4fbb68f03d38717129e15a95e38.png), [dark 390](attachment:tag-suggestions-after-dark-390.59d1ef36750a2260fc9f40f9d9a80b98.png), [light 1440](attachment:tag-suggestions-after-light-1440.8e478565e3c244398cb9ac416d726ceb.png), [light 1920](attachment:tag-suggestions-after-light-1920.7679ba3716ae2d3e45fa02770ab9b969.png), [light 390](attachment:tag-suggestions-after-light-390.1b63c6ce4cbee8244ae314841c994539.png)
+
+    Screenshots, a refused tag:
+    - before (saved): [dark 1440](attachment:tag-refused-before-dark-1440.840f56ffaef74717bc1c8c13aed233fd.png), [dark 1920](attachment:tag-refused-before-dark-1920.daa6dbb344c3c50204313d7d6be44428.png), [dark 390](attachment:tag-refused-before-dark-390.797d3cfa8b0f45b31934beadfad23c8f.png), [light 1440](attachment:tag-refused-before-light-1440.587c01e35abe801f9866f9dabebfb3fe.png), [light 1920](attachment:tag-refused-before-light-1920.3cc7c350de0a0e4205ccab78f35f5bc4.png), [light 390](attachment:tag-refused-before-light-390.ff34af50f65bcd0daff7b2adaea0a9c3.png)
+    - after (error shown): [dark 1440](attachment:tag-refused-after-dark-1440.719cc3a81474a4fe4792d305e611401c.png), [dark 1920](attachment:tag-refused-after-dark-1920.bbd9797e826e2817a2ce7a5b88d9d349.png), [dark 390](attachment:tag-refused-after-dark-390.01c7ed50cbed1f17c6a4e49741328ed6.png), [light 1440](attachment:tag-refused-after-light-1440.6ed3737ee87e5b77d7bed0bb48944430.png), [light 1920](attachment:tag-refused-after-light-1920.e8b7b3039131bbe031dbae0e647e0317.png), [light 390](attachment:tag-refused-after-light-390.4db03cfc44019dfd93e61db309dfa70b.png)
+  report:
+    commits:
+    - hash: d44375d36
+      what: the tag check, tests and docs
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: 'cargo nextest run (198 tests: dev1713, MCP, label pull, planner)'
+      result: passed
+    - command: 'cargo nextest run (1122 related tests: scan, sync, REST, automation)'
+      result: passed
+      reason: 1120 at first; the 2 failures were test data, fixed and passed in the later 198-test run
+    - command: npm run test:smoke:quick:agent -- smoke/tests/ui.edit-tags.smoke.spec.ts
+      result: passed
+      reason: its new test fails on the old build
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: review, then merge
+  job: job-20261224T111310.336Z-275
+- date: 2026-12-24T13:00:49.097002+00:00
+  author: automation
+  text: 'Screenshot check passed: 24 shots, 2 views; the review starts (STD-1041)'
+  job: job-20261224T130008.287Z-7
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab78bf92ef36c0ea3c15fe12382b0b059a15634c877d70f0d84b68ad2a8eef685
+- attachment: tag-refused-after-dark-1440.719cc3a81474a4fe4792d305e611401c.png
+- attachment: tag-refused-after-dark-1920.bbd9797e826e2817a2ce7a5b88d9d349.png
+- attachment: tag-refused-after-dark-390.01c7ed50cbed1f17c6a4e49741328ed6.png
+- attachment: tag-refused-after-light-1440.6ed3737ee87e5b77d7bed0bb48944430.png
+- attachment: tag-refused-after-light-1920.e8b7b3039131bbe031dbae0e647e0317.png
+- attachment: tag-refused-after-light-390.4db03cfc44019dfd93e61db309dfa70b.png
+- attachment: tag-refused-before-dark-1440.840f56ffaef74717bc1c8c13aed233fd.png
+- attachment: tag-refused-before-dark-1920.daa6dbb344c3c50204313d7d6be44428.png
+- attachment: tag-refused-before-dark-390.797d3cfa8b0f45b31934beadfad23c8f.png
+- attachment: tag-refused-before-light-1440.587c01e35abe801f9866f9dabebfb3fe.png
+- attachment: tag-refused-before-light-1920.3cc7c350de0a0e4205ccab78f35f5bc4.png
+- attachment: tag-refused-before-light-390.ff34af50f65bcd0daff7b2adaea0a9c3.png
+- attachment: tag-suggestions-after-dark-1440.3792843ef0aa3398a6a449e6eb2368ba.png
+- attachment: tag-suggestions-after-dark-1920.6aa2f4fbb68f03d38717129e15a95e38.png
+- attachment: tag-suggestions-after-dark-390.59d1ef36750a2260fc9f40f9d9a80b98.png
+- attachment: tag-suggestions-after-light-1440.8e478565e3c244398cb9ac416d726ceb.png
+- attachment: tag-suggestions-after-light-1920.7679ba3716ae2d3e45fa02770ab9b969.png
+- attachment: tag-suggestions-after-light-390.1b63c6ce4cbee8244ae314841c994539.png
+- attachment: tag-suggestions-before-dark-1440.81921c40e8e7340a86435d1cbdc749d8.png
+- attachment: tag-suggestions-before-dark-1920.0eb6a4fc64911c9200c24eac6c7be8f6.png
+- attachment: tag-suggestions-before-dark-390.1e40f489de7cc44dde0e576fbfdca232.png
+- attachment: tag-suggestions-before-light-1440.b3cb60000c970634ba1ec2a2d10cacbf.png
+- attachment: tag-suggestions-before-light-1920.d0873b45d473bf627eac6bd3206219f8.png
+- attachment: tag-suggestions-before-light-390.ae0c8384ae790cfee26286d835c5d706.png
 description: |-
   REST and MCP save any tag on a ticket, also one the project's `issue.tags` list doesn't allow. The CLI refuses the same tag.
 
@@ -32,15 +106,16 @@ description: |-
   - The task panel's tag editor lets people type their own tag, so it must show the refusal.
 
   ## Done when
-  - [ ] REST `tasks/add` and `tasks/update` answer 400 for a newly added tag outside `issue.tags`, name the valid tags and save nothing. MCP `task_create` and `task_update` return an invalid-params error the same way.
-  - [ ] With the wildcard `*` (the default) every tag is still accepted.
-  - [ ] A tag the ticket already has stays accepted in an update.
-  - [ ] `lotar scan` and sync pulls behave as before.
-  - [ ] The task panel shows the error and keeps the saved tags.
-  - [ ] A test that failed before the fix covers REST and MCP, and `docs/help/api-quick-reference.md` and `docs/help/mcp-tools.md` name the check.
+  - [x] REST `tasks/add` and `tasks/update` answer 400 for a newly added tag outside `issue.tags`, name the valid tags and save nothing. MCP `task_create` and `task_update` return an invalid-params error the same way.
+  - [x] With the wildcard `*` (the default) every tag is still accepted.
+  - [x] A tag the ticket already has stays accepted in an update.
+  - [x] `lotar scan` and sync pulls behave as before.
+  - [x] The task panel shows the error and keeps the saved tags.
+  - [x] A test that failed before the fix covers REST and MCP, and `docs/help/api-quick-reference.md` and `docs/help/mcp-tools.md` name the check.
 tags:
 - api
 - spare
+- ui
 history:
 - at: 2026-12-24T11:10:56.695589+00:00
   actor: claude
@@ -79,3 +154,147 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab78bf92ef36c0ea3c15fe12382b0b059a15634c877d70f0d84b68ad2a8eef685
+- at: 2026-12-24T12:48:04.611381+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+  - field: tags
+    old: api, spare
+    new: api, spare, ui
+- at: 2026-12-24T12:48:05.039580+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tag-refused-after-dark-1440.719cc3a81474a4fe4792d305e611401c.png
+- at: 2026-12-24T12:48:05.170160+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tag-refused-after-dark-1920.bbd9797e826e2817a2ce7a5b88d9d349.png
+- at: 2026-12-24T12:48:05.297118+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tag-refused-after-dark-390.01c7ed50cbed1f17c6a4e49741328ed6.png
+- at: 2026-12-24T12:48:05.427306+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tag-refused-after-light-1440.6ed3737ee87e5b77d7bed0bb48944430.png
+- at: 2026-12-24T12:48:05.558183+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tag-refused-after-light-1920.e8b7b3039131bbe031dbae0e647e0317.png
+- at: 2026-12-24T12:48:05.696124+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tag-refused-after-light-390.4db03cfc44019dfd93e61db309dfa70b.png
+- at: 2026-12-24T12:48:05.837524+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tag-refused-before-dark-1440.840f56ffaef74717bc1c8c13aed233fd.png
+- at: 2026-12-24T12:48:05.978032+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tag-refused-before-dark-1920.daa6dbb344c3c50204313d7d6be44428.png
+- at: 2026-12-24T12:48:06.110026+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tag-refused-before-dark-390.797d3cfa8b0f45b31934beadfad23c8f.png
+- at: 2026-12-24T12:48:06.237989+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tag-refused-before-light-1440.587c01e35abe801f9866f9dabebfb3fe.png
+- at: 2026-12-24T12:48:06.375560+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tag-refused-before-light-1920.3cc7c350de0a0e4205ccab78f35f5bc4.png
+- at: 2026-12-24T12:48:06.498643+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tag-refused-before-light-390.ff34af50f65bcd0daff7b2adaea0a9c3.png
+- at: 2026-12-24T12:48:06.625047+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tag-suggestions-after-dark-1440.3792843ef0aa3398a6a449e6eb2368ba.png
+- at: 2026-12-24T12:48:06.749645+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tag-suggestions-after-dark-1920.6aa2f4fbb68f03d38717129e15a95e38.png
+- at: 2026-12-24T12:48:06.894457+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tag-suggestions-after-dark-390.59d1ef36750a2260fc9f40f9d9a80b98.png
+- at: 2026-12-24T12:48:07.034086+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tag-suggestions-after-light-1440.8e478565e3c244398cb9ac416d726ceb.png
+- at: 2026-12-24T12:48:07.171514+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tag-suggestions-after-light-1920.7679ba3716ae2d3e45fa02770ab9b969.png
+- at: 2026-12-24T12:48:07.302012+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tag-suggestions-after-light-390.1b63c6ce4cbee8244ae314841c994539.png
+- at: 2026-12-24T12:48:07.445238+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tag-suggestions-before-dark-1440.81921c40e8e7340a86435d1cbdc749d8.png
+- at: 2026-12-24T12:48:07.594327+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tag-suggestions-before-dark-1920.0eb6a4fc64911c9200c24eac6c7be8f6.png
+- at: 2026-12-24T12:48:07.749938+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tag-suggestions-before-dark-390.1e40f489de7cc44dde0e576fbfdca232.png
+- at: 2026-12-24T12:48:07.888750+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tag-suggestions-before-light-1440.b3cb60000c970634ba1ec2a2d10cacbf.png
+- at: 2026-12-24T12:48:08.024517+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tag-suggestions-before-light-1920.d0873b45d473bf627eac6bd3206219f8.png
+- at: 2026-12-24T12:48:08.157477+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tag-suggestions-before-light-390.ae0c8384ae790cfee26286d835c5d706.png
+- at: 2026-12-24T12:48:40.533845+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-24T13:00:54.037465+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+fix_provider: claude

@@ -48,6 +48,7 @@ Do not call both transports for each operation or repeatedly dump every schema.
 | Create one that waits for another | `task_create` with `relationships.depends_on` | `add "Outcome" -p "$PROJECT" --status "$WAITING" --depends-on "$OTHER_ID"` |
 | Report a found problem once | `task_create` with `finding` | `add "Problem" -p "$PROJECT" --finding "<stable key>" -D "What you saw"` |
 | Progress | `task_comment_add` with `id`, `text` | `comment "$TASK_ID" -m "Outcome; evidence; next step"` |
+| Tick a checkbox, add to the description | `task_update` with `id`, `patch.description_check`, `patch.description_append` | `task edit "$TASK_ID" --check <N\|text> --append <text>` |
 | Report a review | `task_comment_add` with `id`, `text`, `review.verdict`, `review.commit` | `comment "$TASK_ID" --review block --commit "$SHA" --blocker "path:12: what breaks" "Summary"` |
 | Ask a choice | `task_comment_add` with `id`, `text`, `question.options` | `comment "$TASK_ID" --question "Which?" --option "a: First" --option "b: Second" --recommend a` |
 | Hand off | `task_comment_add` with `report` | `comment "$TASK_ID" -m "Outcome" --commit "<sha>: <what>" --dropped "<sha>: <why>" --check "<cmd>=passed\|failed\|not_run: <why>" --next "<step>"` |
@@ -64,7 +65,9 @@ Set `STATUS` (and `WAITING`, the project's waiting state such as `Blocked`) to a
 configured value before transitioning. Give a new ticket its links when you create
 it, not in a second command: rules that run when it is created already see them. Use LoTaR mutations rather
 than editing task YAML directly, preserving validation and history. Leave fields
-outside your scope untouched; on uncertain failures, inspect state before retrying
+outside your scope untouched. To tick a checkbox or add text, use `--check` and `--append` rather
+than rewriting the description with `-D`: that replaces all of it, also an edit someone made
+in between. On uncertain failures, inspect state before retrying
 non-idempotent creates/comments so you do not duplicate them.
 
 If MCP rejects a value present in the resolved project config, retain the error
