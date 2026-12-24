@@ -224,12 +224,96 @@ fn check_out_over_clones(worktree: &std::path::Path) -> LoTaRResult<()> {
 /// Lockfiles whose folder gets a `node_modules` (DEV-1257).
 const NODE_LOCKFILES: &[&str] = &["package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock", "bun.lockb"];
 
+/// What a lockfile installs in the workspace folders below its own (DEV-1711).
+#[derive(Default)]
+struct WorkspaceInstalls {
+    /// The workspace folders that can have their own `node_modules`.
+    folders: std::collections::BTreeSet<std::path::PathBuf>,
+    /// The packages an install puts there: each is at one of its paths.
+    packages: Vec<Vec<std::path::PathBuf>>,
+}
+
+impl WorkspaceInstalls {
+    /// The workspaces the npm and pnpm lockfiles `names` in `dir` list, with
+    /// paths relative to it. Yarn's and Bun's aren't read.
+    fn read(dir: &std::path::Path, names: &[&str]) -> Self {
+        let mut installs = Self::default();
+        for name in names {
+            let Ok(content) = fs::read_to_string(dir.join(name)) else { continue };
+            match *name {
+                "package-lock.json" | "npm-shrinkwrap.json" => installs.add_npm(&content),
+                "pnpm-lock.yaml" => installs.add_pnpm(&content),
+                _ => {}
+            }
+        }
+        installs
+    }
+
+    /// npm hoists packages to the root and names each by its path:
+    /// `infra/node_modules/typescript` is one whose version conflicts there.
+    fn add_npm(&mut self, content: &str) {
+        let Ok(lock) = serde_json::from_str::<serde_json::Value>(content) else { return };
+        for (path, package) in lock.get("packages").and_then(|packages| packages.as_object()).into_iter().flatten() {
+            let Some((folder, _)) = path.split_once("/node_modules/").filter(|(folder, _)| is_workspace_folder(folder)) else { continue };
+            self.folders.insert(folder.into());
+            // An install may leave these out.
+            let set = |key: &str| package.get(key).and_then(|value| value.as_bool()) == Some(true);
+            if !set("optional") && !set("extraneous") {
+                self.packages.push(vec![path.into()]);
+            }
+        }
+    }
+
+    /// pnpm links each workspace folder's dependencies in its own
+    /// `node_modules`. With `nodeLinker: hoisted` or `dedupeDirectDeps` one
+    /// can be in the root's instead, unless the root has another version.
+    fn add_pnpm(&mut self, content: &str) {
+        use serde::Deserialize;
+        // pnpm's own version can come first, as a document of its own.
+        for document in serde_yaml_ng::Deserializer::from_str(content) {
+            let Ok(lock) = serde_yaml_ng::Value::deserialize(document) else { return };
+            let Some(importers) = lock.get("importers").and_then(|importers| importers.as_mapping()) else { continue };
+            let dependencies = |importer: &serde_yaml_ng::Value, kinds: &[&str]| -> std::collections::BTreeMap<String, serde_yaml_ng::Value> {
+                let listed = kinds.iter().filter_map(|kind| importer.get(*kind)?.as_mapping());
+                listed.flatten().filter_map(|(name, at)| Some((name.as_str()?.to_string(), at.get("version").unwrap_or(at).clone()))).collect()
+            };
+            let root = importers.get(".").map(|root| dependencies(root, &["dependencies", "devDependencies", "optionalDependencies"])).unwrap_or_default();
+            for (folder, importer) in importers {
+                let Some(folder) = folder.as_str().filter(|folder| is_workspace_folder(folder)) else { continue };
+                self.folders.insert(folder.into());
+                for (name, version) in dependencies(importer, &["dependencies", "devDependencies"]) {
+                    let in_root = std::path::Path::new("node_modules").join(&name);
+                    let mut paths = vec![std::path::Path::new(folder).join(&in_root)];
+                    if root.get(&name).is_none_or(|at| *at == version) {
+                        paths.push(in_root);
+                    }
+                    self.packages.push(paths);
+                }
+            }
+        }
+    }
+
+    /// The first package that `dir`'s install lacks.
+    fn missing_in(&self, dir: &std::path::Path) -> Option<&std::path::Path> {
+        let absent = |path: &std::path::PathBuf| fs::symlink_metadata(dir.join(path)).is_err();
+        self.packages.iter().find(|paths| paths.iter().all(absent)).and_then(|paths| paths.first()).map(std::path::PathBuf::as_path)
+    }
+}
+
+/// Whether a lockfile's path names a folder below the lockfile's own, not
+/// that one (`.`) or one outside it (`../shared`).
+fn is_workspace_folder(path: &str) -> bool {
+    !path.is_empty() && std::path::Path::new(path).components().all(|part| matches!(part, std::path::Component::Normal(name) if name != "node_modules"))
+}
+
 /// A new worktree's `node_modules` start as copy-on-write clones (DEV-1257):
 /// per folder with a tracked lockfile, from the main checkout when its
 /// lockfiles equal the new worktree's and it is on the same volume, else
 /// from the earlier worktree of the repository that fits, the newest
 /// install first (DEV-1331: worktrees on another volume than the main
-/// checkout). Any other folder is left for the install (the agent's, or
+/// checkout). The workspace folders the lockfile fills come along from the
+/// same source, and a source lacking a package there doesn't fit (DEV-1711).
+/// Any other folder is left for the install (the agent's, or
 /// `agent.merge.install`), as is one whose clone fails. Returns the note
 /// for the job log; `None` without lockfiles.
 pub(super) fn clone_dependencies(repo_root: &std::path::Path, worktree: &std::path::Path) -> Option<String> {
@@ -260,6 +344,7 @@ pub(super) fn clone_dependencies(repo_root: &std::path::Path, worktree: &std::pa
             left.push(format!("`{shown}` (has node_modules already)"));
             continue;
         }
+        let workspaces = WorkspaceInstalls::read(&worktree.join(&folder), &lockfiles);
         // Why `source` can't give this folder its node_modules, if it can't.
         let unfit = |source: &std::path::Path| {
             let from = source.join(&folder).join("node_modules");
@@ -271,7 +356,7 @@ pub(super) fn clone_dependencies(repo_root: &std::path::Path, worktree: &std::pa
             } else if !same_volume(&from, &worktree.join(&folder)) {
                 Some("it is on another volume".to_string())
             } else {
-                None
+                workspaces.missing_in(&source.join(&folder)).map(|package| format!("it lacks {}", folder.join(package).display()))
             }
         };
         let source = match unfit(repo_root) {
@@ -292,10 +377,27 @@ pub(super) fn clone_dependencies(repo_root: &std::path::Path, worktree: &std::pa
                 continue;
             }
         };
-        match clonefile(&source.join(&folder).join("node_modules"), &to) {
-            Ok(()) => cloned.push(format!("`{shown}` from {named}")),
+        let mut made = Vec::new();
+        let mut nested = Vec::new();
+        let result = clone_new(&source.join(&folder).join("node_modules"), &to, &mut made).and_then(|()| {
+            for workspace in &workspaces.folders {
+                let path = folder.join(workspace);
+                let (from, to) = (source.join(&path).join("node_modules"), worktree.join(&path).join("node_modules"));
+                if fs::metadata(&from).is_ok_and(|meta| meta.is_dir()) && worktree.join(&path).is_dir() && fs::symlink_metadata(&to).is_err() {
+                    clone_new(&from, &to, &mut made)?;
+                    nested.push(format!("`{}`", path.display()));
+                }
+            }
+            Ok(())
+        });
+        match result {
+            Ok(()) if nested.is_empty() => cloned.push(format!("`{shown}` from {named}")),
+            Ok(()) => cloned.push(format!("`{shown}` (and its workspaces {}) from {named}", nested.join(", "))),
             Err(err) => {
-                let _ = fs::remove_dir_all(&to);
+                // Without all of them the install must run anyway.
+                for dir in made {
+                    let _ = fs::remove_dir_all(dir);
+                }
                 left.push(format!("`{shown}` (the clone from {named} failed: {err})"));
             }
         }
@@ -308,6 +410,12 @@ pub(super) fn clone_dependencies(repo_root: &std::path::Path, worktree: &std::pa
         note.push(format!("No node_modules cloned, the install fills them: {}.", left.join(", ")));
     }
     Some(note.join(" "))
+}
+
+/// Clones `from` to `to`, noted in `made` first: a failed clone can leave a part.
+fn clone_new(from: &std::path::Path, to: &std::path::Path, made: &mut Vec<std::path::PathBuf>) -> std::io::Result<()> {
+    made.push(to.to_path_buf());
+    clonefile(from, to)
 }
 
 /// `link` (a worktree's `target`) to `dir`, whose parent it makes.

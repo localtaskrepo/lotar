@@ -1792,6 +1792,94 @@ fn a_new_worktree_clones_node_modules_where_the_lockfile_matches() {
     assert!(root.join("node_modules/dep/index.js").exists(), "the source stays");
 }
 
+/// A job in a repository with the workspace `infra`. The main checkout and the
+/// newer of two earlier worktrees have an install without
+/// `infra/node_modules`; the older one has it when `infra_has`. Returns the
+/// new worktree and the job's note on its `node_modules`.
+fn run_workspace_clone_job(name: &str, lockfile: &str, infra_has: bool) -> (TestFixtures, std::path::PathBuf, String) {
+    common::require_git();
+    let (fixture, ticket) = setup("exit 0", true);
+    let root = fixture.get_temp_path();
+    fs::write(root.join(".gitignore"), "node_modules/\n").unwrap();
+    fs::create_dir_all(root.join("infra")).unwrap();
+    fs::write(root.join("infra/package.json"), "{}\n").unwrap();
+    fs::write(root.join(name), lockfile).unwrap();
+    git(root, &["add", ".gitignore", "infra/package.json", name]);
+    git(root, &["commit", "-m", "Add a workspace"]);
+    for (tree, nested, age) in [("complete", infra_has, 100), ("gap", false, 0)] {
+        let tree_dir = root.join("earlier").join(tree);
+        git(root, &["worktree", "add", "-q", "-b", tree, tree_dir.to_str().unwrap()]);
+        for dir in ["node_modules/typescript", "infra/node_modules/typescript"].into_iter().take(if nested { 2 } else { 1 }) {
+            fs::create_dir_all(tree_dir.join(dir)).unwrap();
+            fs::write(tree_dir.join(dir).join("index.js"), tree).unwrap();
+        }
+        let installed = std::time::SystemTime::now() - Duration::from_secs(age);
+        fs::File::open(tree_dir.join("node_modules")).unwrap().set_modified(installed).unwrap();
+    }
+    fs::create_dir_all(root.join("node_modules/typescript")).unwrap();
+    let job = run_build_output_job(&fixture, &ticket);
+    assert_eq!(job.status, "completed", "{:?}", job.last_message);
+    let note = job_note(&job, "ode_modules").unwrap();
+    (fixture, job.worktree_path.unwrap().into(), note)
+}
+
+const NPM_WORKSPACE_LOCK: &str = r#"{"lockfileVersion": 3, "packages": {
+  "": {"workspaces": ["infra"]}, "infra": {}, "node_modules/infra": {"link": true, "resolved": "infra"},
+  "node_modules/typescript": {"version": "7.0.0"}, "infra/node_modules/typescript": {"version": "6.0.0"},
+  "infra/node_modules/fsevents": {"version": "2.3.3", "optional": true},
+  "../shared/node_modules/typescript": {"version": "5.0.0"}
+}}
+"#;
+
+/// pnpm 12 writes its own version as a document before the lockfile's.
+const PNPM_WORKSPACE_LOCK: &str = "---
+lockfileVersion: '9.0'
+importers:
+  .:
+    configDependencies: {}
+---
+lockfileVersion: '9.0'
+importers:
+  .:
+    dependencies:
+      typescript: {specifier: ^7.0.0, version: 7.0.0}
+  infra:
+    dependencies:
+      typescript: {specifier: ^6.0.0, version: 6.0.0}
+    optionalDependencies:
+      fsevents: {specifier: 2.3.3, version: 2.3.3}
+";
+
+/// DEV-1711: a workspace folder's own `node_modules` come along from the
+/// root's source, and a source without a package the lockfile puts there is
+/// passed over, the main checkout and the newest install included.
+#[test]
+fn a_new_worktree_clones_the_node_modules_of_workspace_folders() {
+    for (name, lockfile) in [("package-lock.json", NPM_WORKSPACE_LOCK), ("pnpm-lock.yaml", PNPM_WORKSPACE_LOCK)] {
+        let (_fixture, worktree, note) = run_workspace_clone_job(name, lockfile, true);
+        if cfg!(target_os = "macos") {
+            for dir in ["node_modules", "infra/node_modules"] {
+                let from = fs::read_to_string(worktree.join(dir).join("typescript/index.js")).unwrap_or_default();
+                assert_eq!(from, "complete", "{name}: {dir}: {note}");
+            }
+            assert!(note.contains("`.` (and its workspaces `infra`) from "), "{name}: {note}");
+        } else {
+            assert!(!worktree.join("node_modules").exists(), "{name}: no full copy without clonefile");
+        }
+    }
+}
+
+/// DEV-1711: with no complete source nothing is cloned, so the gap isn't
+/// passed on; the note names what is missing.
+#[test]
+fn a_source_without_a_workspace_folders_packages_is_not_cloned() {
+    for (name, lockfile) in [("package-lock.json", NPM_WORKSPACE_LOCK), ("pnpm-lock.yaml", PNPM_WORKSPACE_LOCK)] {
+        let (_fixture, worktree, note) = run_workspace_clone_job(name, lockfile, false);
+        assert!(!worktree.join("node_modules").exists(), "{name}: {note}");
+        assert!(note.contains("`.` (not from the main checkout: it lacks infra/node_modules/typescript; "), "{name}: {note}");
+    }
+}
+
 /// DEV-1634: a new worktree's tracked ticket files are clones of an earlier
 /// checkout's (a clone keeps the modification time), and the worktree is
 /// still what git checks out: a file that differs there comes from the
