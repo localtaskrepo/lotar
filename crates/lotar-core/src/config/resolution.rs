@@ -145,6 +145,12 @@ pub fn configure_cli_overrides(pairs: &[(String, String)]) -> Result<(), ConfigE
         // (including exceptions such as `default.strict_members` and
         // `issue.tags`).
         let canonical = canonicalize_field_name(key, true)?;
+        // Other processes must find it too, so nothing reads it from here (DEV-1706).
+        if canonical == "instance" {
+            return Err(ConfigError::ParseError(
+                "'instance' counts only in the tasks folder's own config.yml: set it with lotar config set instance <path> --global".to_string(),
+            ));
+        }
         if let Some(existing) = normalized.get(&canonical)
             && existing != raw_value.trim()
         {

@@ -1,11 +1,11 @@
 title: lotar show refuses --last with --brief or with several tickets, and agents try both
-status: Reviewing
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-24T10:22:44.043412+00:00
-modified: 2026-12-24T11:56:41.798997+00:00
+modified: 2026-12-24T12:30:41.243660+00:00
 effort: 3.88pt
 relationships:
   blocks:
@@ -57,8 +57,22 @@ comments:
       reason: the merge runs the full suites
     next: Review
   job: job-20261224T102958.005Z-184
+- date: 2026-12-24T12:30:21.132987+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `8015df6b4` (the only commit on `main..HEAD`, no newer rework branch), the ticket's Done when, the fix comment, DEV-1554's refusals. No commit on `main` since then touches the changed files.
+    - **Done when:** each point holds. `--brief --last N` keeps the newest N comments whole (text and JSON), and `--last` with several IDs prints `ID  title` and the comments, or `No comments for <ID>.`. A missing ID gives the same stderr and exit 1, and the others still print. JSON with several IDs keeps `tasks` and `not_found`; one ID with `--last` alone still goes to `show_comments`, unchanged. `--comment` is still refused, and its message names only `--comment`. Another registered repo is covered.
+    - **Code:** `newest_from` in `crates/lotar-lib/src/cli/handlers/task/show.rs` skips deleted comments, gives all of them when N is past the end, and gives none when there are no comments. `render_task_text` went from `pub` to private, which is safe: nothing else calls it.
+    - **Skill change:** the Predicts, Must not change and Check on lines are in the fix comment. The diff keeps `--comment` to one ticket in both skills.
+    - **Reran:** `cargo nextest run --cargo-profile dev -p lotar-lib -E 'test(/^dev1708_show_last_test::/) | test(/^dev1554_show_several_test::/) | test(/show/)'` (84 passed), `cargo clippy -p lotar-lib --all-targets -D warnings`, `rustfmt --check` on the changed Rust files, and `lotar show --help`. I also tried the debug build by hand on a scratch workspace: several IDs with a missing one, `--brief --last 1`, and `--comment` with two IDs.
+    - **Not rerun:** `npm run lint`, `npm run test:changed`, and the full suites and smoke, which the merge runs.
+    - **Findings:** none. No tickets filed.
+  job: job-20261224T111812.083Z-285
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac0083f10b57f5dff974fb0518f6df1e0ac9a8979ad92ea6311f738902235cc5b
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A701bfff137936597c83394e76a7f524375df9291c3ab075178c6be8545c16751
 description: |-
   Agents want the short view of a ticket plus its newest comments, or the newest comments of several tickets, in one call. `lotar show` refuses both, so the call is lost and they ask again. On 2026-12-24 between 03:32 and 09:54 this happened in 12 Claude sessions on tickets of 7 projects.
 
@@ -160,4 +174,27 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1718"]}'
+- at: 2026-12-24T12:28:04.405866+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A701bfff137936597c83394e76a7f524375df9291c3ab075178c6be8545c16751
+- at: 2026-12-24T12:30:40.529498+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, review-passed
+- at: 2026-12-24T12:30:41.243660+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, spare, review-passed
+    new: cli, spare
 fix_provider: claude

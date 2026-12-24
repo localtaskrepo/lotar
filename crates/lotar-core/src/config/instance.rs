@@ -43,6 +43,15 @@ pub struct Recorded {
     /// The instance serving it when it started (see [`start_layer`]), whose
     /// `repos` its `server.serve` names may come from.
     pub layer: Option<PathBuf>,
+    /// The folders it serves, its own first, when `--config` had a say in
+    /// them ([`start_overridden`]), so no config file tells (DEV-1706).
+    pub folders: Option<Vec<PathBuf>>,
+}
+
+/// What the instance's start decided about the folders it serves.
+struct Start {
+    layer: Option<PathBuf>,
+    folders: Option<Vec<PathBuf>>,
 }
 
 /// Names the instance that last served a tasks folder, from what that
@@ -84,7 +93,7 @@ pub fn register(root: &Path, folders: impl IntoIterator<Item = PathBuf>) {
 
 /// The instance's tasks folder: the registered one, else [`INSTANCE_DIR_ENV`].
 pub fn root() -> Option<PathBuf> {
-    if let Some(root) = registered().read().ok().and_then(|guard| guard.clone()) {
+    if let Some(root) = registered_root() {
         return Some(root);
     }
     let raw = std::env::var_os(INSTANCE_DIR_ENV)?;
@@ -107,7 +116,7 @@ pub fn registered_layer() -> Option<PathBuf> {
 pub fn start_layer(primary: &Path) -> Option<PathBuf> {
     let root = root()?;
     let folder = canonical(primary);
-    (root != folder && served(&root, own_layer(&root).as_deref()).contains(&folder)).then_some(root)
+    (root != folder && served(&root, &own_start(&root, &folder)).contains(&folder)).then_some(root)
 }
 
 /// The instance a folder's lookup starts at, with the layer its
@@ -115,43 +124,70 @@ pub fn start_layer(primary: &Path) -> Option<PathBuf> {
 /// instance and layer from the record the finder holds for `tasks_dir`
 /// itself (DEV-1314: the instance's own record can name another instance
 /// since). Either must still serve it to count.
-fn root_for(tasks_dir: &Path) -> Option<(PathBuf, Option<PathBuf>)> {
+fn root_for(tasks_dir: &Path) -> Option<(PathBuf, Start)> {
     if let Some(root) = root() {
-        let layer = own_layer(&root);
-        return Some((root, layer));
+        let start = own_start(&root, tasks_dir);
+        return Some((root, start));
     }
     let found = FINDER.get()?(tasks_dir)?;
     let root = found.instance.is_dir().then(|| canonical(&found.instance))?;
-    Some((root, existing(found.layer)))
+    let folders = match record_of(&root, &root) {
+        Some(own) => own.folders,
+        None => found.folders,
+    };
+    Some((root, Start { layer: existing(found.layer), folders }))
+}
+
+/// The record the finder holds for `folder`, when it names `root`.
+fn record_of(root: &Path, folder: &Path) -> Option<Recorded> {
+    FINDER.get()?(folder).filter(|found| canonical(&found.instance) == root)
 }
 
 fn existing(path: Option<PathBuf>) -> Option<PathBuf> {
     path.filter(|path| path.is_dir()).map(|path| canonical(&path))
 }
 
-/// The layer `root` started with: this process's, its [`start_layer`] here,
-/// else the one its own record names.
-fn own_layer(root: &Path) -> Option<PathBuf> {
-    if registered().read().ok().and_then(|guard| guard.clone()).as_deref() == Some(root) {
-        return registered_layer();
-    }
-    start_layer(root).or_else(|| {
-        let found = FINDER.get()?(root)?;
-        if canonical(&found.instance) != root {
-            return None;
-        }
-        existing(found.layer)
-    })
+fn registered_root() -> Option<PathBuf> {
+    registered().read().ok()?.clone()
 }
 
-/// The folders `root` serves, itself first, its `server.serve` names
-/// resolved with `layer`; empty when it is no hub.
-fn served(root: &Path, layer: Option<&Path>) -> Vec<PathBuf> {
-    let key = (root.to_path_buf(), layer.map(Path::to_path_buf));
+/// How `root` started. The layer: this process's, its [`start_layer`] here,
+/// else the one its own record names. The folders: from its own record, the
+/// latest, else the one for `tasks_dir` (another server can hold its own).
+fn own_start(root: &Path, tasks_dir: &Path) -> Start {
+    if registered_root().as_deref() == Some(root) {
+        return Start { layer: registered_layer(), folders: None };
+    }
+    let (recorded, folders) = match record_of(root, root) {
+        Some(own) => (own.layer, own.folders),
+        None => (None, record_of(root, tasks_dir).and_then(|found| found.folders)),
+    };
+    Start { layer: start_layer(root).or_else(|| existing(recorded)), folders }
+}
+
+/// Whether `--config` has a say in the folders a server started by this
+/// process serves: other processes can't resolve them from the config files.
+pub fn start_overridden() -> bool {
+    crate::config::resolution::active_cli_layer().is_some_and(|(_, keys)| keys.has("server_serve") || keys.has("repos"))
+}
+
+fn cli_config() -> Option<GlobalConfig> {
+    crate::config::resolution::active_cli_layer().map(|(config, _)| config)
+}
+
+/// The folders `root` serves, itself first: those its `start` recorded, else
+/// its `server.serve` names resolved with the start's layer; empty when it is
+/// no hub.
+fn served(root: &Path, start: &Start) -> Vec<PathBuf> {
+    if let Some(folders) = &start.folders {
+        // A server on its own folder alone is no hub.
+        return if folders.len() > 1 { folders.clone() } else { Vec::new() };
+    }
+    let key = (root.to_path_buf(), start.layer.clone());
     if let Some(folders) = served_cache().read().ok().and_then(|cache| cache.get(&key).cloned()) {
         return folders;
     }
-    let folders: Vec<PathBuf> = folders_with(root, layer).ok().flatten().unwrap_or_default().into_iter().map(|(_, path)| path).collect();
+    let folders: Vec<PathBuf> = folders_with(root, start.layer.as_deref(), None).ok().flatten().unwrap_or_default().into_iter().map(|(_, path)| path).collect();
     if let Ok(mut cache) = served_cache().write() {
         cache.insert(key, folders.clone());
     }
@@ -160,19 +196,19 @@ fn served(root: &Path, layer: Option<&Path>) -> Vec<PathBuf> {
 
 /// The instance that serves `tasks_dir`, which may be the instance's own folder.
 pub fn serving(tasks_dir: &Path) -> Option<PathBuf> {
-    let (root, layer) = root_for(tasks_dir)?;
+    let (root, start) = root_for(tasks_dir)?;
     let folder = canonical(tasks_dir);
-    served(&root, layer.as_deref()).contains(&folder).then_some(root)
+    served(&root, &start).contains(&folder).then_some(root)
 }
 
 /// The other folders the instance that serves `tasks_dir` serves, its own
 /// first; empty when no instance serves it (DEV-1164).
 pub fn other_served(tasks_dir: &Path) -> Vec<PathBuf> {
-    let Some((root, layer)) = root_for(tasks_dir) else {
+    let Some((root, start)) = root_for(tasks_dir) else {
         return Vec::new();
     };
     let folder = canonical(tasks_dir);
-    let folders = served(&root, layer.as_deref());
+    let folders = served(&root, &start);
     if !folders.contains(&folder) {
         return Vec::new();
     }
@@ -188,10 +224,10 @@ pub fn home_lowest(tasks_dir: &Path) -> bool {
 
 /// The instance that serves `tasks_dir` from another folder.
 pub fn hub_layer_root(tasks_dir: &Path) -> Option<PathBuf> {
-    let (root, layer) = root_for(tasks_dir)?;
+    let (root, start) = root_for(tasks_dir)?;
     let folder = canonical(tasks_dir);
     // The instance's own folder first: finding what it serves reads its repos.
-    (root != folder && served(&root, layer.as_deref()).contains(&folder)).then_some(root)
+    (root != folder && served(&root, &start).contains(&folder)).then_some(root)
 }
 
 /// The instance whose config is a layer of `tasks_dir`'s: one that serves it
@@ -308,26 +344,28 @@ pub fn layer_keys(tasks_dir: &Path) -> crate::config::resolution::LayerKeys {
 
 /// The folders a hub on `primary` serves, by registered name (`.` for
 /// `primary`, first), canonical; `None` when `server.serve` selects none.
-/// The server folder's `server.serve` wins over the home one. It names repos
-/// the home config, the [`start_layer`] and the server folder's config
-/// register; the hub records its start layer, so a shell checking the hub
-/// later resolves the same names (DEV-1304).
+/// `--config`'s `server.serve` wins over the server folder's, which wins over
+/// the home one. It names repos the home config, the [`start_layer`], the
+/// server folder's config and `--config` register; the hub records its start
+/// layer, so a shell checking the hub later resolves the same names
+/// (DEV-1304), and the folders themselves when `--config` had a say.
 pub fn served_folders(primary: &Path) -> Result<Option<Vec<(String, PathBuf)>>, String> {
-    folders_with(primary, start_layer(primary).as_deref())
+    folders_with(primary, start_layer(primary).as_deref(), cli_config())
 }
 
-fn folders_with(primary: &Path, layer: Option<&Path>) -> Result<Option<Vec<(String, PathBuf)>>, String> {
+fn folders_with(primary: &Path, layer: Option<&Path>, cli: Option<GlobalConfig>) -> Result<Option<Vec<(String, PathBuf)>>, String> {
     let home = persistence::load_home_config().unwrap_or_default();
     let local = match persistence::load_global_config(Some(primary)) {
         Ok(config) => config,
         Err(ConfigError::FileNotFound(_)) => GlobalConfig::default(),
         Err(err) => return Err(format!("Cannot load config at {}: {err}", primary.display())),
     };
-    let mut names = match local.server_serve.or(home.server_serve) {
+    let selected = cli.as_ref().and_then(|config| config.server_serve.clone());
+    let mut names = match selected.or(local.server_serve).or(home.server_serve) {
         None => return Ok(None),
         Some(ServeFolders::Names(names)) => names,
         // A named instance's repos are its own to serve (DEV-1303).
-        Some(ServeFolders::All(_)) => repo_entries(primary, layer).into_keys().collect(),
+        Some(ServeFolders::All(_)) => repo_entries(primary, layer, cli.clone()).into_keys().collect(),
     };
     if names.is_empty() {
         return Ok(None);
@@ -336,7 +374,7 @@ fn folders_with(primary: &Path, layer: Option<&Path>) -> Result<Option<Vec<(Stri
     names.dedup();
     let primary = primary.canonicalize().map_err(|err| format!("{}: {err}", primary.display()))?;
     // Names and paths come from the same registry, without a named instance's repos (DEV-1303).
-    let entries = repo_entries(&primary, layer);
+    let entries = repo_entries(&primary, layer, cli);
     let mut folders = vec![(".".to_string(), primary.clone())];
     for name in names {
         let path = entry_tasks_dir(&entries, &name)?;
@@ -388,8 +426,9 @@ struct RepoEntry {
     base: PathBuf,
 }
 
-/// The registry of `local_root` with `instance`'s registrations between home's and its own.
-fn repo_entries(local_root: &Path, instance: Option<&Path>) -> BTreeMap<String, RepoEntry> {
+/// The registry of `local_root` with `instance`'s registrations between
+/// home's and its own, and those of `--config` (`cli`) on top.
+fn repo_entries(local_root: &Path, instance: Option<&Path>, cli: Option<GlobalConfig>) -> BTreeMap<String, RepoEntry> {
     let base = |root: &Path| root.parent().unwrap_or(root).to_path_buf();
     let mut repos = BTreeMap::new();
     let mut add = |config: GlobalConfig, root: &Path| {
@@ -408,21 +447,25 @@ fn repo_entries(local_root: &Path, instance: Option<&Path>) -> BTreeMap<String, 
     if let Ok(config) = persistence::load_global_config(Some(local_root)) {
         add(config, local_root);
     }
+    if let Some(cli) = cli {
+        // A hub's `--config` paths start at its own repository, also for a folder it serves.
+        add(cli, registered_root().as_deref().unwrap_or(local_root));
+    }
     repos
 }
 
 /// Registered repos for the tasks folder `local_root`: the home config's,
-/// then its instance's, then the workspace's own; a later one wins for the
-/// same name.
+/// then its instance's, then the workspace's own, then `--config`'s; a later
+/// one wins for the same name.
 pub fn repos(local_root: &Path) -> BTreeMap<String, String> {
-    repo_entries(local_root, layer_root(local_root).as_deref()).into_iter().map(|(name, entry)| (name, entry.raw)).collect()
+    repo_entries(local_root, layer_root(local_root).as_deref(), cli_config()).into_iter().map(|(name, entry)| (name, entry.raw)).collect()
 }
 
 /// The tasks folder of registered repo `name`. A relative path starts at
 /// the repository whose config registers it (the home config's at the
 /// repository that holds `local_root`).
 pub fn repo_tasks_dir(local_root: &Path, name: &str) -> Result<PathBuf, String> {
-    entry_tasks_dir(&repo_entries(local_root, layer_root(local_root).as_deref()), name)
+    entry_tasks_dir(&repo_entries(local_root, layer_root(local_root).as_deref(), cli_config()), name)
 }
 
 fn entry_tasks_dir(entries: &BTreeMap<String, RepoEntry>, name: &str) -> Result<PathBuf, String> {
@@ -497,7 +540,7 @@ mod tests {
         let folder = canonical(tasks_dir);
         let records = RECORDS.read().unwrap();
         let (_, instance, layer) = records.iter().find(|(served, _, _)| *served == folder)?;
-        Some(Recorded { instance: instance.clone(), layer: layer.clone() })
+        Some(Recorded { instance: instance.clone(), layer: layer.clone(), folders: None })
     }
 
     /// Record that `hub`, started with `layer`, serves `served`; forget what

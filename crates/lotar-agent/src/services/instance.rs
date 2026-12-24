@@ -19,6 +19,9 @@ struct InstanceRecord {
     url: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     layer: Option<PathBuf>,
+    /// `--config` had a say in `folders`, so they count as recorded (DEV-1706).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    overridden: bool,
 }
 
 fn record_path(tasks_dir: &Path) -> PathBuf {
@@ -51,6 +54,7 @@ fn write_records(folders: &[PathBuf], url: Option<&str>, only_unheld: bool) -> s
         folders: folders.clone(),
         url: url.map(str::to_string),
         layer: crate::config::instance::registered_layer(),
+        overridden: crate::config::instance::start_overridden(),
     };
     let text = serde_json::to_vec(&record).map_err(std::io::Error::other)?;
     for folder in &folders {
@@ -93,10 +97,11 @@ fn record(tasks_dir: &Path) -> Option<InstanceRecord> {
 /// instance that served `tasks_dir`, also once it stopped: how a shell finds
 /// the instance's config and shared rules without `LOTAR_INSTANCE_DIR`
 /// (DEV-1304). The instance's `server.serve` decides whether it still serves
-/// the folder.
+/// the folder, or the recorded folders when it started with `--config` for them.
 pub fn recorded_instance(tasks_dir: &Path) -> Option<crate::config::instance::Recorded> {
     let record = record(tasks_dir)?;
-    Some(crate::config::instance::Recorded { instance: record.folders.into_iter().next()?, layer: record.layer })
+    let instance = record.folders.first()?.clone();
+    Some(crate::config::instance::Recorded { instance, layer: record.layer, folders: record.overridden.then_some(record.folders) })
 }
 
 /// The address of the running instance that serves `tasks_dir`, when this
@@ -140,6 +145,7 @@ mod tests {
             folders: vec![first.canonicalize().unwrap(), second.canonicalize().unwrap()],
             url: Some("http://127.0.0.1:1".into()),
             layer: None,
+            overridden: false,
         };
         std::fs::write(record_path(&second), serde_json::to_vec(&gone).unwrap()).unwrap();
         assert_eq!(worker_folders(&second), std::slice::from_ref(&second), "its instance is gone");
@@ -169,8 +175,14 @@ mod tests {
         let mut other = std::process::Command::new("sleep").arg("30").spawn().unwrap();
         let other_pid = other.id();
         let started = crate::services::agent_active_jobs::process_started(other_pid);
-        let record =
-            InstanceRecord { pid: other_pid, started, folders: vec![a.canonicalize().unwrap()], url: Some("http://127.0.0.1:48542".into()), layer: None };
+        let record = InstanceRecord {
+            pid: other_pid,
+            started,
+            folders: vec![a.canonicalize().unwrap()],
+            url: Some("http://127.0.0.1:48542".into()),
+            layer: None,
+            overridden: false,
+        };
         std::fs::write(record_path(&a), serde_json::to_vec(&record).unwrap()).unwrap();
         assert_eq!(instance_url(&a).as_deref(), Some("http://127.0.0.1:48542"));
         reclaim_instance(&folders, Some(hub)).unwrap();

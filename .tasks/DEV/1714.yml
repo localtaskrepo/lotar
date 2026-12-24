@@ -1,15 +1,46 @@
 title: lotar list mine:false lists your own tickets, the same as mine:true, and any other value does too
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-24T11:10:57.483436+00:00
-modified: 2026-12-24T12:27:03.421491+00:00
+modified: 2026-12-24T12:35:16.068815+00:00
 effort: 2.34pt
 relationships:
   related:
   - DEV-1697
+comments:
+- date: 2026-12-24T12:35:02.064931+00:00
+  author: claude
+  text: |-
+    `mine:false` now lists the tickets that are not yours, and a wrong value such as `mine:banana` is an error.
+
+    - **Works the same** in the CLI, REST, MCP and the web search box: `mine:no` equals `-mine:true`, and `-mine:no` equals `mine:true`. Unassigned tickets count as not yours.
+    - **Error:** `Invalid mine value 'banana'. Use true, yes, false or no` (REST: 400). `mine:1` also worked by accident before and is now an error.
+    - **Both together** (`mine:true mine:false`) find nothing, as `mine:true -mine:true` already did.
+    - **CLI arguments:** `crates/lotar-lib/src/cli/preprocess.rs` needed a change too, so `-mine:no` and `-mine:banana` are read as filters and not as the flag `-m`.
+    - **Tests:** 16 new shared cases in `search_syntax_cases.json`, one CLI/REST/MCP test and one search box test. The new tests failed before the fix.
+    - **Not changed:** the web filter help still says only `true: tasks assigned to you`, and the box suggests only `mine:true`. Both are correct but don't mention `false`.
+    - **Overlap with main:** none; it merges cleanly.
+  report:
+    commits:
+    - hash: cb22d0e0a
+      what: 'mine: takes true, yes, false or no; anything else is an error'
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest run (dev231, search_syntax, preprocess, task_query)
+      result: passed
+    - command: npm run test:ui -- FilterBar useFilter
+      result: passed
+    - command: npm test and npm run smoke (full suites)
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261224T111312.324Z-276
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab2ce82d627b583d59ed1e97c5954f9fec7c52819757e5ad60875bcd7f002a73a
 description: |-
@@ -28,11 +59,12 @@ description: |-
   - `crates/lotar-core/tests/fixtures/search_syntax_cases.json` pins `mine:yes`, which should stay valid.
 
   ## Done when
-  - [ ] `mine:true` and `mine:yes` (also `me:`) list your tickets, as now.
-  - [ ] `mine:false` and `mine:no` list the tickets not assigned to you, the same as `-mine:true`. `-mine:false` equals `mine:true`.
-  - [ ] Any other value is an error that names the accepted ones, in the CLI, REST (400) and MCP, and the web search box marks it as it does other invalid terms.
-  - [ ] The CLI, REST, MCP and the web UI agree, through the shared fixture cases. A test that failed before the fix covers it.
-  - [ ] `docs/help/list.md` lists the accepted values.
+  - [x] `mine:true` and `mine:yes` (also `me:`) list your tickets, as now.
+  - [x] `mine:false` and `mine:no` list the tickets not assigned to you, the same as `-mine:true`. `-mine:false` equals `mine:true`.
+  - [x] Any other value is an error that names the accepted ones, in the CLI, REST (400) and MCP, and the web search box marks it as it does other invalid terms.
+  - [x] The CLI, REST, MCP and the web UI agree, through the shared fixture cases. A test that failed before the fix covers it.
+  - [x] `docs/help/list.md` lists the accepted values.
+  - [x] `mine:true mine:false` together find nothing, as `mine:true -mine:true` does: different filters are ANDed.
 tags:
 - cli
 - spare
@@ -69,3 +101,18 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab2ce82d627b583d59ed1e97c5954f9fec7c52819757e5ad60875bcd7f002a73a
+- at: 2026-12-24T12:35:01.928031+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -5 lines
+- at: 2026-12-24T12:35:16.068815+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

@@ -1278,6 +1278,62 @@ fn hub_server_folder_serve_wins_over_home_including_an_empty_list() {
     assert!(serve.stop().success());
 }
 
+/// DEV-1706: serve uses the `server.serve` and `repos` `config show` prints when
+/// `--config` sets them, and a shell in a served folder finds the hub from its record.
+#[test]
+fn hub_serves_the_folders_config_overrides_select() {
+    let (temp, primary, second) = hub_workspace();
+    let config = primary.join(".tasks/config.yml");
+    let queue = temp.path().join("queue");
+    let shell = |cwd: &std::path::Path, args: &[&str]| {
+        let mut cmd = crate::common::lotar_cmd().unwrap();
+        cmd.current_dir(cwd).env_remove("LOTAR_TASKS_DIR").env_remove("LOTAR_INSTANCE_DIR").env("LOTAR_AGENT_QUEUE_DIR", &queue).args(args);
+        String::from_utf8(cmd.assert().success().get_output().stdout.clone()).unwrap()
+    };
+    let total = |overrides: &[&str]| {
+        let start = try_spawn_serve_with(&primary, &[overrides, HUB_ARGS].concat(), |cmd| {
+            cmd.env("LOTAR_AGENT_QUEUE_DIR", &queue).env_remove("LOTAR_INSTANCE_DIR");
+        });
+        let ServeStart::Ready(mut serve) = start else { panic!("serve did not start with {overrides:?}") };
+        let total = hub_json(&serve, "GET", "/api/tasks/list", None, 200)["data"]["total"].clone();
+        assert!(serve.stop().success());
+        total
+    };
+    let has_instance = || shell(&second, &["config", "show"]).contains("Instance config:");
+    let serve_all = ["--config", "server_serve=all"];
+    let registered = ["--config", "server_serve=all", "--config", "repos={second: ../second}"];
+
+    std::fs::write(&config, "repos:\n  second: ../second\n").unwrap();
+    assert_eq!(total(&[]), 1, "no selection");
+    assert!(!has_instance());
+    assert!(shell(&primary, &[&serve_all[..], &["config", "show", "--explain"]].concat()).contains("serve: all # (cli)"));
+    assert_eq!(total(&serve_all), 2, "--config server.serve");
+    assert!(has_instance(), "the record names what the hub served");
+    assert_eq!(total(&[]), 1, "restarted without it");
+    assert!(!has_instance(), "the hub's newer record wins over the served folder's");
+
+    std::fs::write(&config, "").unwrap();
+    assert!(shell(&primary, &[&registered[..], &["config", "show", "--explain"]].concat()).contains("repos: # (cli)\n  second: ../second"));
+    assert_eq!(total(&registered), 2, "--config repos");
+    assert!(has_instance());
+
+    std::fs::write(&config, HUB_CONFIG).unwrap();
+    assert_eq!(total(&["--config", "server_serve=[]"]), 1, "--config turns the folder's hub off");
+    assert!(!has_instance());
+}
+
+/// DEV-1706: only the folder's own config names its instance, so `--config` can't.
+#[test]
+fn config_override_refuses_instance() {
+    let (_temp, primary, _second) = hub_workspace();
+    let mut cmd = crate::common::lotar_cmd().unwrap();
+    let output = cmd.current_dir(&primary).env_remove("LOTAR_TASKS_DIR").args(["--config", "instance=../second", "config", "show"]).output().unwrap();
+    assert!(!output.status.success());
+    let text = [output.stdout, output.stderr].concat();
+    let text = String::from_utf8_lossy(&text);
+    assert!(text.contains("'instance' counts only in the tasks folder's own config.yml"), "{text}");
+}
+
 #[test]
 fn hub_unregistered_repo_name_fails_startup() {
     let (_temp, primary, _second) = hub_workspace();

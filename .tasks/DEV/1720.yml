@@ -1,15 +1,17 @@
 title: 'Sprint burndown runs until the last ticket edit: a sprint closed in June gets a 206-day chart, and an overdue sprint''s ideal line slides'
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-24T11:54:16.408053+00:00
-modified: 2026-12-24T11:55:14.448377+00:00
+modified: 2026-12-24T12:35:02.355867+00:00
 effort: 2.36pt
 relationships:
   related:
   - DEV-1716
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acf159bdb834dcda514b00849438ec416eac1b38cbfa2a41735f9a69e03e7bfb5
 description: |-
   A sprint's burndown runs until its tickets were last touched, not until the sprint ended. A sprint closed in June shows a 206-day chart in December once someone comments on one of its tickets, and its ideal line is flat. For an overdue sprint the ideal line slides along, so the chart hides that the sprint is late. Found in the spare pass DEV-1716 (2026-12-24, build of `58b16e97e`).
 
@@ -67,3 +69,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-24T12:35:01.015294+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T12:35:02.355867+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acf159bdb834dcda514b00849438ec416eac1b38cbfa2a41735f9a69e03e7bfb5

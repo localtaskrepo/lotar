@@ -1,11 +1,10 @@
 title: lotar's merge starts the merge agent when git push is refused once, though the same push passes on a second try
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-24T10:22:45.431499+00:00
-modified: 2026-12-24T12:12:07.026682+00:00
+modified: 2026-12-24T12:32:34.992881+00:00
 effort: 2.36pt
 relationships:
   related:
@@ -16,6 +15,7 @@ relationships:
   - DEV-1429
   - DEV-1710
   - DEV-1712
+  - DEV-1523
 comments:
 - date: 2026-12-24T11:25:06.424891+00:00
   author: claude
@@ -83,9 +83,50 @@ comments:
       - Not rerun: `npm run test:changed` (the branch changes no UI) and the full suites (the merge runs them)
     - **Findings:** none blocking and no minor ones, so no tickets filed. No UI, no instruction changes.
   job: job-20261224T112516.960Z-287
+- date: 2026-12-24T12:27:30.631791+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1709` is in `main`.
+
+    - Rebased `agent/DEV-1709` onto `main` (`1b76e9f73481`): `bec3993daa9e`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `bec3993daa9e`: https://github.com/localtaskrepo/lotar/actions/runs/51582680379
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1709` onto `main` (`6ae3fd1fa5f1`): `6aba89e35f2b`
+    - The CI run passed on `bec3993daa9e`, and the rebase onto `main` was clean: `6aba89e35f2b` landed without a new run
+    - Fast-forwarded `main` to `6aba89e35f2b`
+    - Amended the pending `.tasks` changes into the merged commit: `c291804101c6`
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: 6ae3fd1fa
+      what: DEV-1705 lotar serve ignores web_ui_path from --config and the home config
+    - hash: c29180410
+      what: DEV-1709 lotar's merge starts the merge agent when git push is refused once, though the same push passes on a second try
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51582680379, on `bec3993daa9e` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51582680379, on `bec3993daa9e` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51582680379, on `bec3993daa9e` before a clean rebase'
+- date: 2026-12-24T12:32:27.522099+00:00
+  author: automation
+  text: DEV-1709 is on main (`@localtaskrepo/lotar` at `c29180410`, `step lotar` at `c29180410`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: c291804101c60336026e303623ce650a54f127ea
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3f538b5cfb454b8e8cf1a9b5950d2612088fecd182ec4b4a5860d6c9a9ff4aa9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab9eccd7e6441ba611493571bca27247e5f1c4361507501299895de12378ed3e0
+releases:
+- 34
 description: |-
   When the pre-push hook or the connection fails once, lotar hands landed work to the merge agent, which mostly just pushes again. From 2026-12-17 to 2026-12-24 a refused push started the merge agent 8 times. In the 7 cases where the agent wrote down what it did, its push passed without a code change.
 
@@ -194,4 +235,43 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1712"]}'
+- at: 2026-12-24T12:27:31.880889+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent, spare
+    new: agent, spare, live-pending
+- at: 2026-12-24T12:32:27.227622+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-24T12:32:27.837059+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-24T12:32:28.247924+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, spare, live-pending
+    new: agent, spare, live-closing
+- at: 2026-12-24T12:32:29.325239+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-24T12:32:34.791362+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-24T12:32:34.992881+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, spare, live-closing
+    new: agent, spare
 fix_provider: claude

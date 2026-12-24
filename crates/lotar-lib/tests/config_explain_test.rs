@@ -634,16 +634,17 @@ fn config_show_prints_every_settable_field_that_is_set() {
         };
         let views: [&[&str]; 4] = [&[], &["--explain"], &["--full"], &["--full", "--explain"]];
 
-        // `--config`, in the global view and in a project's.
+        // `--config`, in the global view and in a project's; it refuses `instance` (DEV-1706).
+        let overrides: Vec<_> = rows(true).into_iter().filter(|(flat, ..)| *flat != "instance").collect();
         let fixtures = TestFixtures::new();
         let root = fixtures.get_temp_path();
         std::fs::create_dir_all(root.join(".tasks/ENG")).unwrap();
         std::fs::write(root.join(".tasks/ENG/config.yml"), "").unwrap();
         for view in views {
-            let stdout = show(root, &rows(true), view);
-            assert_eq!(missing_fields(&stdout, &rows(true)), Vec::<String>::new(), "--config, {view:?}\n{stdout}");
-            let stdout = show(root, &rows(true), &[&["--project", "ENG"], view].concat());
-            assert_eq!(missing_fields(&stdout, &rows(true)), Vec::<String>::new(), "--config, project, {view:?}\n{stdout}");
+            let stdout = show(root, &overrides, view);
+            assert_eq!(missing_fields(&stdout, &overrides), Vec::<String>::new(), "--config, {view:?}\n{stdout}");
+            let stdout = show(root, &overrides, &[&["--project", "ENG"], view].concat());
+            assert_eq!(missing_fields(&stdout, &overrides), Vec::<String>::new(), "--config, project, {view:?}\n{stdout}");
         }
 
         // The folder's file, then the project's.
