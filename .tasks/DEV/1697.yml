@@ -1,12 +1,71 @@
 title: 'Spare pass (2026-12-22, round 14): repo health and quality for @localtaskrepo/lotar'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-23T23:35:24.193325+00:00
-modified: 2026-12-23T23:35:32.289788+00:00
+modified: 2026-12-24T11:11:23.768004+00:00
 effort: 1.67pt
+relationships:
+  related:
+  - DEV-123
+  - DEV-1423
+  - DEV-1468
+  - DEV-1579
+  - DEV-1613
+  - DEV-1712
+  - DEV-1713
+  - DEV-1714
+  - DEV-1715
+comments:
+- date: 2026-12-24T11:11:08.586720+00:00
+  author: claude
+  text: |-
+    Spare pass done: three confirmed bugs filed. No code changed, so there is nothing to commit.
+
+    - DEV-1713 (Medium): REST and MCP save tags the project's `issue.tags` list doesn't allow. The CLI refuses them.
+    - DEV-1714 (Medium): `mine:false` lists your own tickets, the same as `mine:true`. So does any other value.
+    - DEV-1715 (Medium): a ticket created without a type becomes an Epic over REST and MCP in an `agile` project, but a Feature in the CLI. lotar starts no agent for an Epic.
+
+    **Seen, not filed**
+    - `config show`, over the CLI, REST and MCP, answers for a project that doesn't exist with inherited settings instead of an error.
+    - `lotar edit --dry-run` prints internal text such as `type=TaskType("Bug")`.
+    - `AGENTS.md` is just over 8 KB. Worktree DEV-1468 has 5 uncommitted changes, untouched since 2026-12-19. Worktrees DEV-1423, DEV-1579 and DEV-1613 are merged and clean; DEV-1712 covers merged worktrees. I left them all alone.
+    - Newer versions of `dompurify`, `jscpd`, `jsdom`, `knip`, `vite`, `vue-router`, `vue-tsc` and `mermaid` (13): for the monthly dependency pass. TypeScript 7 waits in DEV-123.
+    - CI on `main` is green for `b76133d77`.
+
+    **Looked at this round**: list filters and sorting, project templates, ticket edits, defaults, and wrong input to REST reads. Help pages were compared with the code only for the areas with findings; test coverage wasn't measured.
+
+    Filed: DEV-1713, DEV-1714, DEV-1715
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: npx knip --max-issues 22
+      result: passed
+    - command: GitHub Dependabot, code scanning and secret scanning alerts
+      result: passed
+      reason: none open
+    - command: node scripts/repos.ts --offline lotar
+      result: failed
+      reason: AGENTS.md size and 4 old worktrees
+    - command: scratch workspace reproduction of the three findings
+      result: passed
+      reason: built from b76133d77
+    - command: scripts/scorecard.ts
+      result: not_run
+      reason: it measures ticket flow, not this repo's code
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+    next: The planner picks up DEV-1713, DEV-1714 and DEV-1715
+  job: job-20261224T110655.650Z-148
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abaa2d3aeee0087f952c95a47d863126f0a87067975c46d0f397583b09f390d0f
 description: |-
   Spare-work pass (repo) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -38,3 +97,28 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-24T11:07:24.991761+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T11:07:28.436041+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abaa2d3aeee0087f952c95a47d863126f0a87067975c46d0f397583b09f390d0f
+- at: 2026-12-24T11:11:08.922936+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-1423","DEV-1468","DEV-1579","DEV-1613","DEV-1712","DEV-1713","DEV-1714","DEV-1715"]}'
+- at: 2026-12-24T11:11:23.768004+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

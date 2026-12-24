@@ -5,11 +5,12 @@ type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-24T10:41:10.740922+00:00
-modified: 2026-12-24T10:45:02.283690+00:00
+modified: 2026-12-24T11:11:08.923090+00:00
 effort: 1.67pt
 relationships:
   related:
   - local:LOCA-1493
+  - DEV-1697
 comments:
 - date: 2026-12-24T10:41:20.648668+00:00
   author: claude
@@ -62,3 +63,8 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-24T11:11:08.923090+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1697"]}'

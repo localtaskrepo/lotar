@@ -5,11 +5,12 @@ type: Feature
 reporter: claude
 assignee: mallox
 created: 2026-12-23T02:02:14.202854+00:00
-modified: 2026-12-23T05:36:52.249594+00:00
+modified: 2026-12-24T11:11:08.922461+00:00
 effort: 3.96pt
 relationships:
   related:
   - DEV-1577
+  - DEV-1697
 comments:
 - date: 2026-12-23T04:57:03.168124+00:00
   author: claude
@@ -374,4 +375,9 @@ history:
   - field: assignee
     old: '@triage'
     new: mallox
+- at: 2026-12-24T11:11:08.922461+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1697"]}'
 fix_provider: claude

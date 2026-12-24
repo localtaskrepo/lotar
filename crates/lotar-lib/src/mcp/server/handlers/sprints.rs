@@ -14,11 +14,11 @@ use crate::api_types::{
 };
 use crate::config::resolution;
 use crate::errors::{LoTaRError, LoTaRResult};
-use crate::services::sprint_assignment::{self, SprintBacklogOptions};
+use crate::services::sprint_assignment::{self, SprintBacklogOptions, SprintReference};
 use crate::services::sprint_integrity;
 use crate::services::sprint_metrics::SprintBurndownMetric;
 use crate::services::sprint_reports::{compute_sprint_burndown, compute_sprint_summary};
-use crate::services::sprint_service::{SprintService, sprint_from_create_request, sprint_record_to_list_item};
+use crate::services::sprint_service::{SprintRecord, SprintService, sprint_from_create_request, sprint_record_to_list_item};
 use crate::services::sprint_velocity::{DEFAULT_VELOCITY_WINDOW, VelocityComputation, VelocityOptions, compute_velocity};
 use crate::storage::manager::Storage;
 use crate::workspace::TasksDirectoryResolver;
@@ -59,7 +59,9 @@ fn parse_sprint_reference(params: &Value) -> Result<Option<String>, &'static str
     }
 }
 
-fn parse_sprint_id(params: &Value) -> Result<u32, &'static str> {
+/// The one sprint a tool call names: `sprint_id` (a number) wins over `sprint`
+/// (a number, `#N` or a keyword).
+fn parse_required_sprint(params: &Value) -> Result<SprintReference, &'static str> {
     if let Some(raw) = params.get("sprint_id") {
         match raw {
             Value::Null => {}
@@ -67,7 +69,7 @@ fn parse_sprint_id(params: &Value) -> Result<u32, &'static str> {
                 if let Some(value) = num.as_u64().and_then(|v| u32::try_from(v).ok())
                     && value > 0
                 {
-                    return Ok(value);
+                    return Ok(SprintReference::Id(value));
                 }
                 return Err("sprint_id must be a positive integer");
             }
@@ -80,7 +82,7 @@ fn parse_sprint_id(params: &Value) -> Result<u32, &'static str> {
                 if let Ok(value) = normalized.parse::<u32>()
                     && value > 0
                 {
-                    return Ok(value);
+                    return Ok(SprintReference::Id(value));
                 }
                 return Err("sprint_id must be a positive integer");
             }
@@ -88,17 +90,37 @@ fn parse_sprint_id(params: &Value) -> Result<u32, &'static str> {
         }
     }
 
-    match params.get("sprint") {
-        Some(Value::Number(num)) => num.as_u64().and_then(|v| u32::try_from(v).ok()).filter(|v| *v > 0).ok_or("sprint must be a positive integer"),
-        Some(Value::String(text)) => {
-            let trimmed = text.trim();
-            if trimmed.is_empty() {
-                return Err("Missing sprint id");
-            }
-            trimmed.strip_prefix('#').unwrap_or(trimmed).parse::<u32>().ok().filter(|v| *v > 0).ok_or("sprint must be a positive integer")
-        }
-        _ => Err("Missing sprint id"),
+    const INVALID: &str = "sprint must be a positive number, '#N' or a keyword (active, next, previous)";
+    let reference = match params.get("sprint") {
+        Some(Value::Number(num)) => num.as_u64().and_then(|v| u32::try_from(v).ok()).map(SprintReference::Id).ok_or(INVALID)?,
+        Some(Value::String(text)) if !text.trim().is_empty() => text.parse().map_err(|_| INVALID)?,
+        _ => return Err("Missing sprint id"),
+    };
+    if reference == SprintReference::Id(0) { Err(INVALID) } else { Ok(reference) }
+}
+
+/// The number of the sprint a tool call names, keywords resolved.
+fn required_sprint_id(req: &JsonRpcRequest, reference: SprintReference, storage: &Storage) -> Result<u32, Box<JsonRpcResponse>> {
+    if let SprintReference::Id(id) = reference {
+        return Ok(id);
     }
+    let records = SprintService::list(storage).map_err(|error| Box::new(internal_error(req.id.clone(), format!("Failed to load sprints: {error}"))))?;
+    reference.resolve(&records).map_err(|error| Box::new(err(req.id.clone(), -32602, &error.to_string(), None)))
+}
+
+/// The tasks folder, its storage and the sprint a reading tool names.
+fn requested_sprint(req: &JsonRpcRequest) -> Result<(TasksDirectoryResolver, Storage, SprintRecord), Box<JsonRpcResponse>> {
+    let reference = parse_required_sprint(&req.params).map_err(|msg| Box::new(err(req.id.clone(), -32602, msg, None)))?;
+    let resolver = resolve_tasks_dir(&req.id)?;
+    let storage = Storage::new(&resolver.path);
+    let sprint_id = required_sprint_id(req, reference, &storage)?;
+    let record = SprintService::get(&storage, sprint_id).map_err(|error| {
+        Box::new(match error {
+            LoTaRError::SprintNotFound(_) => err(req.id.clone(), -32004, &format!("Sprint #{} not found", sprint_id), None),
+            error => internal_error(req.id.clone(), error.to_string()),
+        })
+    })?;
+    Ok((resolver, storage, record))
 }
 
 pub(crate) fn handle_sprint_list(req: JsonRpcRequest) -> JsonRpcResponse {
@@ -192,23 +214,7 @@ pub(crate) fn handle_sprint_list(req: JsonRpcRequest) -> JsonRpcResponse {
 }
 
 pub(crate) fn handle_sprint_get(req: JsonRpcRequest) -> JsonRpcResponse {
-    let sprint_id = match parse_sprint_id(&req.params) {
-        Ok(id) => id,
-        Err(msg) => return err(req.id, -32602, msg, None),
-    };
-
-    let resolver = try_rpc!(resolve_tasks_dir(&req.id));
-
-    let storage = Storage::new(&resolver.path);
-    let record = match SprintService::get(&storage, sprint_id) {
-        Ok(record) => record,
-        Err(crate::errors::LoTaRError::SprintNotFound(_)) => {
-            return err(req.id, -32004, &format!("Sprint #{} not found", sprint_id), None);
-        }
-        Err(error) => {
-            return internal_error(req.id, error.to_string());
-        }
-    };
+    let (_, _, record) = try_rpc!(requested_sprint(&req));
 
     let item = sprint_record_to_list_item(&record, Timestamp::now());
     let payload = json!({"status": "ok", "sprint": item});
@@ -250,12 +256,14 @@ pub(crate) fn handle_sprint_create(req: JsonRpcRequest) -> JsonRpcResponse {
 }
 
 pub(crate) fn handle_sprint_update(req: JsonRpcRequest) -> JsonRpcResponse {
-    let sprint_id = match parse_sprint_id(&req.params) {
-        Ok(id) => id,
+    let reference = match parse_required_sprint(&req.params) {
+        Ok(reference) => reference,
         Err(msg) => return err(req.id, -32602, msg, None),
     };
 
     let resolver = try_rpc!(resolve_tasks_dir(&req.id));
+    let mut storage = Storage::new(&resolver.path);
+    let sprint_id = try_rpc!(required_sprint_id(&req, reference, &storage));
 
     let mut params = req.params.clone();
     if let Value::Object(ref mut obj) = params {
@@ -266,7 +274,6 @@ pub(crate) fn handle_sprint_update(req: JsonRpcRequest) -> JsonRpcResponse {
         Err(error) => return err(req.id, -32602, &format!("Invalid params: {}", error), None),
     };
 
-    let mut storage = Storage::new(&resolver.path);
     let patch = crate::services::sprint_service::SprintMetadataPatch::from_request(&body);
 
     let result: LoTaRResult<SprintUpdateResponse> = write(&resolver.path, "/api/sprints/update", &body, || {
@@ -285,23 +292,7 @@ pub(crate) fn handle_sprint_update(req: JsonRpcRequest) -> JsonRpcResponse {
 }
 
 pub(crate) fn handle_sprint_summary(req: JsonRpcRequest) -> JsonRpcResponse {
-    let sprint_id = match parse_sprint_id(&req.params) {
-        Ok(id) => id,
-        Err(msg) => return err(req.id, -32602, msg, None),
-    };
-
-    let resolver = try_rpc!(resolve_tasks_dir(&req.id));
-
-    let storage = Storage::new(&resolver.path.clone());
-    let record = match SprintService::get(&storage, sprint_id) {
-        Ok(record) => record,
-        Err(crate::errors::LoTaRError::SprintNotFound(_)) => {
-            return err(req.id, -32004, &format!("Sprint #{} not found", sprint_id), None);
-        }
-        Err(error) => {
-            return internal_error(req.id, error.to_string());
-        }
-    };
+    let (resolver, storage, record) = try_rpc!(requested_sprint(&req));
 
     let resolved_config = match resolution::load_and_merge_configs(Some(resolver.path.as_path())) {
         Ok(cfg) => cfg,
@@ -315,23 +306,7 @@ pub(crate) fn handle_sprint_summary(req: JsonRpcRequest) -> JsonRpcResponse {
 }
 
 pub(crate) fn handle_sprint_burndown(req: JsonRpcRequest) -> JsonRpcResponse {
-    let sprint_id = match parse_sprint_id(&req.params) {
-        Ok(id) => id,
-        Err(msg) => return err(req.id, -32602, msg, None),
-    };
-
-    let resolver = try_rpc!(resolve_tasks_dir(&req.id));
-
-    let storage = Storage::new(&resolver.path.clone());
-    let record = match SprintService::get(&storage, sprint_id) {
-        Ok(record) => record,
-        Err(crate::errors::LoTaRError::SprintNotFound(_)) => {
-            return err(req.id, -32004, &format!("Sprint #{} not found", sprint_id), None);
-        }
-        Err(error) => {
-            return internal_error(req.id, error.to_string());
-        }
-    };
+    let (resolver, storage, record) = try_rpc!(requested_sprint(&req));
 
     let resolved_config = match resolution::load_and_merge_configs(Some(resolver.path.as_path())) {
         Ok(cfg) => cfg,
@@ -428,7 +403,7 @@ fn write<B: serde::Serialize, T: serde::de::DeserializeOwned>(
 /// references.
 struct MembershipRequest {
     storage: Storage,
-    records: Vec<crate::services::sprint_service::SprintRecord>,
+    records: Vec<SprintRecord>,
     cleanup_missing: bool,
     tasks: Vec<String>,
     sprint_ref: Option<String>,
@@ -628,32 +603,14 @@ pub(crate) fn handle_sprint_remove(req: JsonRpcRequest) -> JsonRpcResponse {
 }
 
 pub(crate) fn handle_sprint_delete(req: JsonRpcRequest) -> JsonRpcResponse {
-    let resolver = try_rpc!(resolve_tasks_dir(&req.id));
-    let mut storage = Storage::new(&resolver.path.clone());
-
-    let sprint_id = match req.params.get("sprint_id") {
-        Some(Value::Number(num)) => num.as_u64().and_then(|value| u32::try_from(value).ok()),
-        Some(Value::String(text)) => {
-            let trimmed = text.trim();
-            if trimmed.is_empty() { None } else { trimmed.strip_prefix('#').unwrap_or(trimmed).parse::<u32>().ok() }
-        }
-        Some(Value::Null) | None => None,
-        _ => return err(req.id, -32602, "sprint_id must be a positive integer", None),
-    }
-    .or_else(|| match req.params.get("sprint") {
-        Some(Value::Number(num)) => num.as_u64().and_then(|value| u32::try_from(value).ok()),
-        Some(Value::String(text)) => {
-            let trimmed = text.trim();
-            if trimmed.is_empty() { None } else { trimmed.strip_prefix('#').unwrap_or(trimmed).parse::<u32>().ok() }
-        }
-        Some(Value::Null) | None => None,
-        _ => None,
-    });
-
-    let sprint_id = match sprint_id {
-        Some(id) => id,
-        None => return err(req.id, -32602, "Missing or invalid sprint id", None),
+    let sprint_id = match parse_required_sprint(&req.params) {
+        Ok(SprintReference::Id(id)) => id,
+        Ok(_) => return err(req.id, -32602, "sprint_delete takes no keyword; pass the sprint's number, such as '#1'", None),
+        Err(msg) => return err(req.id, -32602, msg, None),
     };
+
+    let resolver = try_rpc!(resolve_tasks_dir(&req.id));
+    let mut storage = Storage::new(&resolver.path);
 
     let cleanup_missing = req.params.get("cleanup_missing").and_then(|v| v.as_bool()).unwrap_or(false);
 

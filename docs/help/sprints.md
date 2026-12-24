@@ -8,6 +8,21 @@ Manage sprint definitions, lifecycle, and task membership directly from the CLI.
 lotar sprint <command> [OPTIONS]
 ```
 
+## Naming a sprint
+
+Every command that takes a sprint accepts its number (`3`) or `#3` (quote it in a shell: `'#3'`). A keyword works too, except where noted:
+
+| Keyword | Sprint |
+| --- | --- |
+| `active` | the one sprint that is active or overdue |
+| `next` | the next higher number after the active sprint |
+| `previous` (`prev`) | the next lower number before the active sprint |
+
+- **Number, `#N` or keyword:** `show`, `summary`, `review`, `stats`, `burndown`, `update`, `start`, `close`, `normalize`, `add`, `move`, `remove` and `order --sprint`.
+- **Number or `#N` only:** `delete` and `cleanup-refs`, so they can't hit a sprint you didn't mean.
+
+A keyword that matches no sprint is an error and changes nothing: there is no active sprint, several are active, or the active one is already the latest (`next`) or the earliest (`previous`). Without an active sprint, `lotar sprint start` without an ID picks the next pending one.
+
 ## Override a locked sprint
 
 When a sprint is locked because its lifecycle timestamps are already set, you can manually override them from the CLI. Run the following command to reopen or adjust the recorded window in one step:
@@ -162,7 +177,7 @@ task-list and explicit column sorting remain unchanged.
 
 ## Tips
 
-- Sprint identifiers accept numeric values, `#N`, or keywords such as `next`, `previous`, and `active` wherever a sprint is required. When more tokens follow, add/move/remove take the first positional token as the sprint if it is a keyword, `#N`, or the number of an existing sprint, even when a task has that number too.
+- See [Naming a sprint](#naming-a-sprint) for the forms each command takes. When more tokens follow, add/move/remove take the first positional token as the sprint if it is a keyword, `#N`, or the number of an existing sprint, even when a task has that number too.
 - Use `--format=json` on any sprint command when integrating with scripts; JSON payloads include human-readable reassignment summaries under `messages` alongside the structured `replaced` payload so automation and dashboards can surface forced membership changes immediately.
 - When multiple sprints are active, pass `--sprint <id>` explicitly; the CLI refuses to guess to avoid accidental updates.
 - `lotar sprint start` and `lotar sprint close` honour `--no-warn` when you intentionally overlap sprints or set timestamps far from now. Leaving warnings enabled is useful when you want the CLI to echo the same overdue/future signals that the `sprint_notifications` config feeds to reviews.

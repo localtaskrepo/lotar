@@ -21,7 +21,7 @@ pub(crate) fn handle_start(start_args: &SprintStartArgs, tasks_root: &Path, rend
     let mut context = resolve_sprint_records_context(tasks_root, "starting")?;
 
     let target_id = match start_args.sprint_id {
-        Some(id) => id,
+        Some(reference) => reference.resolve(&context.records)?,
         None => select_sprint_id_for_start(&context.records, start_instant).ok_or_else(|| "No pending sprints ready to start.".to_string())?,
     };
 
@@ -69,7 +69,7 @@ pub(crate) fn handle_close(close_args: &SprintCloseArgs, tasks_root: &Path, rend
     let mut context = resolve_sprint_records_context(tasks_root, "closing")?;
 
     let target_id = match close_args.sprint_id {
-        Some(id) => id,
+        Some(reference) => reference.resolve(&context.records)?,
         None => select_sprint_id_for_close(&context.records).ok_or_else(|| "No active sprints ready to close.".to_string())?,
     };
 

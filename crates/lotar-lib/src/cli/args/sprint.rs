@@ -1,5 +1,16 @@
+use crate::services::sprint_assignment::SprintReference;
 use crate::services::sprint_metrics::SprintBurndownMetric;
 use clap::{Args, Subcommand};
+
+/// A sprint's number, `3` or `#3`, for commands where a keyword could hit a
+/// sprint the user didn't mean.
+fn sprint_number(raw: &str) -> Result<u32, String> {
+    match raw.parse() {
+        Ok(SprintReference::Id(id)) => Ok(id),
+        Ok(_) => Err("this command takes no keyword; pass the sprint's number, such as 3 or #3".to_string()),
+        Err(_) => Err("expected a sprint number, such as 3 or #3".to_string()),
+    }
+}
 
 #[derive(Args, Debug)]
 pub struct SprintArgs {
@@ -150,12 +161,12 @@ pub struct SprintCreateArgs {
 
 #[derive(Args, Debug)]
 pub struct SprintUpdateArgs {
-    /// Numeric sprint identifier (e.g. 1)
+    /// Sprint number, `#N`, or keyword (active, next, previous)
     #[arg(value_name = "SPRINT_ID", required_unless_present = "sprint", conflicts_with = "sprint")]
-    pub sprint_id: Option<u32>,
-    /// Numeric sprint identifier (e.g. 1)
+    pub sprint_id: Option<SprintReference>,
+    /// Sprint number, `#N`, or keyword (active, next, previous)
     #[arg(long = "sprint", value_name = "SPRINT_ID", required_unless_present = "sprint_id", conflicts_with = "sprint_id")]
-    pub sprint: Option<u32>,
+    pub sprint: Option<SprintReference>,
     /// Friendly label for the sprint (e.g. "Sprint 42")
     #[arg(long)]
     pub label: Option<String>,
@@ -206,15 +217,15 @@ impl SprintUpdateArgs {
             || self.actual_closed_at.is_some()
     }
 
-    pub fn resolved_sprint_id(&self) -> u32 {
+    pub fn sprint_reference(&self) -> SprintReference {
         self.sprint.or(self.sprint_id).expect("clap ensures sprint id is provided")
     }
 }
 
 #[derive(Args, Debug, Default)]
 pub struct SprintStartArgs {
-    /// Numeric sprint identifier (e.g. 1). When omitted, the CLI selects the next pending sprint.
-    pub sprint_id: Option<u32>,
+    /// Sprint number, `#N`, or keyword (active, next, previous). When omitted, the CLI selects the next pending sprint.
+    pub sprint_id: Option<SprintReference>,
     /// Timestamp to record as the actual start instant (defaults to now)
     #[arg(long = "at")]
     pub at: Option<String>,
@@ -228,8 +239,8 @@ pub struct SprintStartArgs {
 
 #[derive(Args, Debug, Default)]
 pub struct SprintCloseArgs {
-    /// Numeric sprint identifier (e.g. 1). When omitted, the CLI selects the most recent active sprint.
-    pub sprint_id: Option<u32>,
+    /// Sprint number, `#N`, or keyword (active, next, previous). When omitted, the CLI selects the most recent active sprint.
+    pub sprint_id: Option<SprintReference>,
     /// Timestamp to record as the actual close instant (defaults to now)
     #[arg(long = "at")]
     pub at: Option<String>,
@@ -256,32 +267,32 @@ pub struct SprintListArgs {
 
 #[derive(Args, Debug)]
 pub struct SprintShowArgs {
-    /// Numeric sprint identifier (e.g. 1)
-    pub sprint_id: u32,
+    /// Sprint number, `#N`, or keyword (active, next, previous)
+    pub sprint_id: SprintReference,
 }
 
 #[derive(Args, Debug, Default)]
 pub struct SprintReviewArgs {
-    /// Numeric sprint identifier (e.g. 1). When omitted, the CLI selects the most relevant sprint.
-    pub sprint_id: Option<u32>,
+    /// Sprint number, `#N`, or keyword (active, next, previous). When omitted, the CLI selects the most relevant sprint.
+    pub sprint_id: Option<SprintReference>,
 }
 
 #[derive(Args, Debug, Default)]
 pub struct SprintStatsArgs {
-    /// Numeric sprint identifier (e.g. 1). When omitted, the CLI selects the most relevant sprint.
-    pub sprint_id: Option<u32>,
+    /// Sprint number, `#N`, or keyword (active, next, previous). When omitted, the CLI selects the most relevant sprint.
+    pub sprint_id: Option<SprintReference>,
 }
 
 #[derive(Args, Debug, Default)]
 pub struct SprintSummaryArgs {
-    /// Numeric sprint identifier (e.g. 1). When omitted, the CLI selects the most relevant sprint.
-    pub sprint_id: Option<u32>,
+    /// Sprint number, `#N`, or keyword (active, next, previous). When omitted, the CLI selects the most relevant sprint.
+    pub sprint_id: Option<SprintReference>,
 }
 
 #[derive(Args, Debug, Default)]
 pub struct SprintBurndownArgs {
-    /// Numeric sprint identifier (e.g. 1). When omitted, the CLI selects the most relevant sprint.
-    pub sprint_id: Option<u32>,
+    /// Sprint number, `#N`, or keyword (active, next, previous). When omitted, the CLI selects the most relevant sprint.
+    pub sprint_id: Option<SprintReference>,
     /// Focus the CLI table on tasks, points, or hours
     #[arg(long, value_parser = super::common::choice::<SprintBurndownMetric>(&SprintBurndownMetric::NAMES), default_value = "tasks")]
     pub metric: SprintBurndownMetric,
@@ -312,14 +323,15 @@ pub struct SprintVelocityArgs {
 
 #[derive(Args, Debug, Default)]
 pub struct SprintCleanupRefsArgs {
-    /// Numeric sprint identifier (e.g. 1). When omitted, all missing sprints are cleaned up.
+    /// Sprint number or `#N`; keywords are refused. When omitted, all missing sprints are cleaned up.
+    #[arg(value_parser = sprint_number)]
     pub sprint_id: Option<u32>,
 }
 
 #[derive(Args, Debug, Default)]
 pub struct SprintNormalizeArgs {
-    /// Numeric sprint identifier (e.g. 1). When omitted, all sprints are normalized.
-    pub sprint_id: Option<u32>,
+    /// Sprint number, `#N`, or keyword (active, next, previous). When omitted, all sprints are normalized.
+    pub sprint_id: Option<SprintReference>,
     /// Fail if normalization changes would be applied (default)
     #[arg(long)]
     pub check: bool,
@@ -330,7 +342,7 @@ pub struct SprintNormalizeArgs {
 
 #[derive(Args, Debug, Default)]
 pub struct SprintAddArgs {
-    /// Explicit sprint reference (numeric id, next, previous). When omitted, the command defaults to the active sprint.
+    /// Explicit sprint reference (number, `#N`, active, next, previous). When omitted, the command defaults to the active sprint.
     #[arg(long = "sprint")]
     pub sprint: Option<String>,
     /// Permit adding tasks to a sprint that is already closed.
@@ -353,7 +365,7 @@ pub struct SprintAddArgs {
 
 #[derive(Args, Debug, Default)]
 pub struct SprintMoveArgs {
-    /// Explicit sprint reference (numeric id, next, previous). When omitted, the command defaults to the active sprint.
+    /// Explicit sprint reference (number, `#N`, active, next, previous). When omitted, the command defaults to the active sprint.
     #[arg(long = "sprint")]
     pub sprint: Option<String>,
     /// Permit moving tasks into a sprint that is already closed.
@@ -373,7 +385,7 @@ pub struct SprintMoveArgs {
 
 #[derive(Args, Debug, Default)]
 pub struct SprintRemoveArgs {
-    /// Explicit sprint reference (numeric id, next, previous). When omitted, the command defaults to the active sprint.
+    /// Explicit sprint reference (number, `#N`, active, next, previous). When omitted, the command defaults to the active sprint.
     #[arg(long = "sprint")]
     pub sprint: Option<String>,
     /// Automatically remove dangling sprint references before removing memberships
@@ -390,11 +402,11 @@ pub struct SprintRemoveArgs {
 
 #[derive(Args, Debug, Default)]
 pub struct SprintDeleteArgs {
-    /// Numeric sprint identifier (e.g. 1)
-    #[arg(value_name = "SPRINT_ID", required_unless_present = "sprint", conflicts_with = "sprint")]
+    /// Sprint number or `#N`; keywords are refused
+    #[arg(value_name = "SPRINT_ID", value_parser = sprint_number, required_unless_present = "sprint", conflicts_with = "sprint")]
     pub sprint_id: Option<u32>,
-    /// Numeric sprint identifier (e.g. 1)
-    #[arg(long = "sprint", value_name = "SPRINT_ID", required_unless_present = "sprint_id", conflicts_with = "sprint_id")]
+    /// Sprint number or `#N`; keywords are refused
+    #[arg(long = "sprint", value_name = "SPRINT_ID", value_parser = sprint_number, required_unless_present = "sprint_id", conflicts_with = "sprint_id")]
     pub sprint: Option<u32>,
     /// Confirm deletion; required with JSON output or non-interactive input
     #[arg(long)]

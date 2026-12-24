@@ -1,0 +1,68 @@
+title: REST and MCP save tags the project's issue.tags list doesn't allow, the CLI refuses them
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-24T11:10:56.149066+00:00
+modified: 2026-12-24T11:13:09.970439+00:00
+effort: 2.34pt
+relationships:
+  related:
+  - DEV-1685
+  - DEV-1697
+description: |-
+  REST and MCP save any tag on a ticket, also one the project's `issue.tags` list doesn't allow. The CLI refuses the same tag.
+
+  **Reproduced** on `b76133d77`, scratch project CLN with `issue.tags: [ui]`:
+  - `lotar add "x" --project CLN --tag zzz` fails: "Tag 'zzz' is not allowed in this project. Valid tags: ui."
+  - `POST /api/tasks/add` with `"tags":["zzz"]` creates the ticket with tag `zzz`.
+  - `POST /api/tasks/update` with `"tags":["yyy"]` saves it.
+  - MCP `task_create` with `"tags":["zzz"]` creates the ticket.
+
+  ## Where
+  - `TaskService::create` and the patch code in `crates/lotar-tasks/src/services/task_service.rs` only call `normalize_tags`.
+  - `validate_tag` in `crates/lotar-tasks/src/services/task_validation.rs` is the check the CLI and question options (DEV-1685) use.
+
+  ## Watch out
+  - `scan` creates tickets and sync writes tags from remote labels. Check whether they reach the same service code: a pull must not start failing on a label.
+  - A ticket can already hold a tag that was allowed earlier. Editing its other fields, or adding an allowed tag, must keep working.
+  - The task panel's tag editor lets people type their own tag, so it must show the refusal.
+
+  ## Done when
+  - [ ] REST `tasks/add` and `tasks/update` answer 400 for a newly added tag outside `issue.tags`, name the valid tags and save nothing. MCP `task_create` and `task_update` return an invalid-params error the same way.
+  - [ ] With the wildcard `*` (the default) every tag is still accepted.
+  - [ ] A tag the ticket already has stays accepted in an update.
+  - [ ] `lotar scan` and sync pulls behave as before.
+  - [ ] The task panel shows the error and keeps the saved tags.
+  - [ ] A test that failed before the fix covers REST and MCP, and `docs/help/api-quick-reference.md` and `docs/help/mcp-tools.md` name the check.
+tags:
+- api
+- spare
+history:
+- at: 2026-12-24T11:10:56.695589+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1685"]}'
+- at: 2026-12-24T11:10:57.915010+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.34pt
+- at: 2026-12-24T11:11:08.923193+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1697"]}'
+- at: 2026-12-24T11:13:08.259835+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: api
+    new: api, spare
+- at: 2026-12-24T11:13:09.970439+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

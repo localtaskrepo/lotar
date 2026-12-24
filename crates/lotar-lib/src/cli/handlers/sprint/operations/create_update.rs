@@ -48,7 +48,7 @@ pub(crate) fn handle_update(update_args: &SprintUpdateArgs, tasks_root: &Path, r
 
     let resolved_config = crate::config::resolution::load_and_merge_configs(Some(tasks_root))?;
 
-    let sprint_id = update_args.resolved_sprint_id();
+    let sprint_id = update_args.sprint_reference().resolve(&SprintService::list(&storage)?)?;
 
     let request = SprintUpdateRequest {
         sprint: sprint_id,

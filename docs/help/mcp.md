@@ -100,7 +100,7 @@ The registry binds every advertised tool to its handler; `tools/list` returns ex
 | `task_move` | Move a task to another project under the next free number there; the old ID keeps working everywhere as a redirect. Unknown status/type/priority values fall back to the target's defaults unless set; `dry_run` previews. |
 | `task_list` | Filtered, paginated listing (limit default 50, max 200) with enum hints. |
 | `sprint_list` | List sprints with pagination + integrity hints. |
-| `sprint_get` | Fetch one sprint by id. |
+| `sprint_get` | Fetch one sprint by id or keyword. |
 | `sprint_create` | Create a new sprint record. |
 | `sprint_update` | Update sprint plan/actual metadata. |
 | `sprint_summary` | Sprint summary report (metrics + timeline). |

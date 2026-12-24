@@ -1,11 +1,11 @@
 title: lotar show refuses --last with --brief or with several tickets, and agents try both
-status: Todo
+status: InProgress
 priority: Medium
 type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-24T10:22:44.043412+00:00
-modified: 2026-12-24T10:29:57.530785+00:00
+modified: 2026-12-24T11:14:43.255378+00:00
 effort: 3.88pt
 relationships:
   related:
@@ -13,6 +13,8 @@ relationships:
   - DEV-1594
   - DEV-1562
   - DEV-1691
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac0083f10b57f5dff974fb0518f6df1e0ac9a8979ad92ea6311f738902235cc5b
 description: |-
   Agents want the short view of a ticket plus its newest comments, or the newest comments of several tickets, in one call. `lotar show` refuses both, so the call is lost and they ask again. On 2026-12-24 between 03:32 and 09:54 this happened in 12 Claude sessions on tickets of 7 projects.
 
@@ -64,3 +66,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-24T11:14:41.878845+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T11:14:43.255378+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac0083f10b57f5dff974fb0518f6df1e0ac9a8979ad92ea6311f738902235cc5b

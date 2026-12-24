@@ -1,11 +1,10 @@
 title: 'lotar list ''-quarter=Q1 merge'': an excluded custom field whose name starts with q is read as the -q flag when text follows'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-23T23:53:22.676134+00:00
-modified: 2026-12-24T10:35:03.163883+00:00
+modified: 2026-12-24T10:56:39.556676+00:00
 effort: 2.36pt
 relationships:
   depends_on:
@@ -14,6 +13,8 @@ relationships:
   - DEV-1676
   - DEV-1670
   - DEV-1707
+  - DEV-1687
+  - DEV-1523
 comments:
 - date: 2026-12-24T03:47:05.179436+00:00
   author: claude
@@ -58,9 +59,53 @@ comments:
     - **Reran:** `cargo nextest run --cargo-profile dev -E` for the dev1699, dev1676, preprocess, `cli_arg_deser` and dev5 tests: 36 passed. `cargo clippy -p lotar-lib --all-targets` is clean and `rustfmt --check` passes on the changed files. `worktree.ts create` ran fine.
     - **Findings:** none. No UI change, no stray files, and nothing here is the owner's decision.
   job: job-20261224T101437.407Z-124
+- date: 2026-12-24T10:53:55.105423+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1699` is in `main`.
+
+    - Rebased `agent/DEV-1699` onto `main` (`2f9d3d2833e8`): `c883d87c96b2`
+    - Waited 3 min after CI for the merge of DEV-1687 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 16 min on `c883d87c96b2`: https://github.com/localtaskrepo/lotar/actions/runs/51566639850
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1699` onto `main` (`8a8218d43b4e`): `61b79d220cca`
+    - The CI run passed on `c883d87c96b2`, and the rebase onto `main` was clean: `61b79d220cca` landed without a new run
+    - Fast-forwarded `main` to `61b79d220cca`
+    - Amended the pending `.tasks` changes into the merged commit: `b76133d77974`
+    - Pushed 3 commits to `origin/main`
+  report:
+    commits:
+    - hash: 725a117d0
+      what: DEV-1700 POST /api/automation/set creates a project that doesn't exist
+    - hash: 8a8218d43
+      what: 'DEV-1687 Archived tickets: lotar task at fails and task diff is empty when the commit is given as HEAD~1'
+    - hash: b76133d77
+      what: 'DEV-1699 lotar list ''-quarter=Q1 merge'': an excluded custom field whose name starts with q is read as the -q flag when text follows'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51566639850, on `c883d87c96b2` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51566639850, on `c883d87c96b2` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51566639850, on `c883d87c96b2` before a clean rebase'
+- date: 2026-12-24T10:56:32.374441+00:00
+  author: automation
+  text: DEV-1699 is on main (`@localtaskrepo/lotar` at `b76133d77`, `step lotar` at `b76133d77`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: b76133d7797431116761bf76906a3e102079a51f
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A02b7d0d2089549153c6ebd9adc4997a3104426b1315a270fc4b57b265e52f00a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2b8f25e71823437bf4dc20c7848c3452e97eb4b8e95081b3f5471e97eaa8b5cd
+releases:
+- 34
 description: |-
   Found in the DEV-1676 review. After DEV-1676, `crates/lotar-lib/src/cli/preprocess.rs` `starts_with_exclusion` returns false for any argument that starts with `-q` and holds a space, so `lotar list '-quarter=Q1 merge'` reaches clap as `-q 'uarter=Q1 merge'` and finds nothing. `'-field:quarter=Q1 merge'` and `'merge -quarter=Q1'` work.
 
@@ -151,4 +196,48 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1707"]}'
+- at: 2026-12-24T10:53:56.469301+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1687"]}'
+- at: 2026-12-24T10:54:02.580163+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, live-pending
+- at: 2026-12-24T10:56:32.095449+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-24T10:56:32.720481+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-24T10:56:33.187579+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-pending
+    new: cli, spare, live-closing
+- at: 2026-12-24T10:56:34.203992+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-24T10:56:39.288310+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-24T10:56:39.556676+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-closing
+    new: cli, spare
 fix_provider: claude

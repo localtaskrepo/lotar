@@ -1,11 +1,11 @@
 title: lotar's merge starts the merge agent when git push is refused once, though the same push passes on a second try
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-24T10:22:45.431499+00:00
-modified: 2026-12-24T10:30:02.195357+00:00
+modified: 2026-12-24T11:15:17.610027+00:00
 effort: 2.36pt
 relationships:
   related:
@@ -14,6 +14,8 @@ relationships:
   - DEV-1659
   - DEV-1691
   - DEV-1429
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3f538b5cfb454b8e8cf1a9b5950d2612088fecd182ec4b4a5860d6c9a9ff4aa9
 description: |-
   When the pre-push hook or the connection fails once, lotar hands landed work to the merge agent, which mostly just pushes again. From 2026-12-17 to 2026-12-24 a refused push started the merge agent 8 times. In the 7 cases where the agent wrote down what it did, its push passed without a code change.
 
@@ -69,3 +71,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-24T11:15:15.779842+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T11:15:17.610027+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3f538b5cfb454b8e8cf1a9b5950d2612088fecd182ec4b4a5860d6c9a9ff4aa9

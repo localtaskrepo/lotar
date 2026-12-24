@@ -1,0 +1,56 @@
+title: A ticket created without a type becomes an Epic over REST and MCP, but a Feature in the CLI
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-24T11:10:58.418090+00:00
+modified: 2026-12-24T11:13:13.852519+00:00
+effort: 2.34pt
+relationships:
+  related:
+  - DEV-1697
+description: |-
+  A ticket created without a type gets a different type depending on the way in: the CLI uses Feature when the project has it, REST and MCP use the first type in `issue.types`. In a project made with the `agile` template that is Epic, and lotar starts no agent job for an Epic.
+
+  **Reproduced** on `b76133d77`, project CLN from `lotar config init --workflow=agile` (types Epic, Feature, Bug, Spike, Chore):
+  - `lotar add "cli default" --project CLN` creates a Feature.
+  - `POST /api/tasks/add {"title":"rest default","project":"CLN"}` creates an Epic.
+  - MCP `task_create` with only a title and project creates an Epic.
+
+  ## Where
+  - CLI: `crates/lotar-lib/src/cli/handlers/mod.rs` tries the branch, then Feature, then the first type.
+  - REST and MCP: `TaskService::create` in `crates/lotar-tasks/src/services/task_service.rs` tries the branch, then `effective_default_task_type()` in `crates/lotar-core/src/config/types.rs`, which returns the first type.
+  - `effective_default_task_type()` also fills a missing type when a ticket is read, and is used by `task_move.rs`. Decide on purpose whether those change too; reading an old file without a type must not rewrite it.
+
+  ## Done when
+  - [ ] CLI, REST and MCP give the same type to a ticket created without one: the type from the branch, else Feature when the project allows it, else the first configured type.
+  - [ ] The rule lives in one shared function, not in two copies.
+  - [ ] An explicit type still wins everywhere.
+  - [ ] A test that failed before the fix covers the `agile` types over REST and MCP, and a project without Feature.
+  - [ ] `docs/help/add.md` and `docs/help/mcp-tools.md` state the rule.
+tags:
+- api
+- spare
+history:
+- at: 2026-12-24T11:10:59.077156+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.34pt
+- at: 2026-12-24T11:11:08.923349+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1697"]}'
+- at: 2026-12-24T11:13:13.711068+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: api
+    new: api, spare
+- at: 2026-12-24T11:13:13.852519+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

@@ -1,15 +1,50 @@
 title: New worktrees lack npm workspace folders' own node_modules, so agents run npm ci and lose the shared clone
-status: InProgress
+status: Reviewing
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-24T10:41:04.177841+00:00
-modified: 2026-12-24T10:45:26.162641+00:00
+modified: 2026-12-24T10:59:15.444443+00:00
 effort: 2.36pt
 relationships:
   related:
   - local:LOCA-1493
+comments:
+- date: 2026-12-24T10:58:57.102273+00:00
+  author: claude
+  text: |-
+    New worktrees now get the workspace folders' own `node_modules` too, so gairola's `typecheck` runs without `npm ci`.
+
+    - **Fix** (`build_root.rs`): LoTaR reads the workspaces from the npm or pnpm lockfile and clones their `node_modules` from the same source as the root's.
+    - **Gaps aren't passed on**: a source lacking a package the lockfile puts in a workspace folder is skipped; when no source fits, the job log names what the main checkout lacks. If one clone fails, all of that lockfile's clones are removed, so the install runs in full.
+    - **pnpm**: had the same gap. Its lockfile can hold two YAML documents (foundera's does); both are read. Installs with `nodeLinker: hoisted` or `dedupeDirectDeps`, which leave some folders out, are meant to count as complete; I saw those layouts in real installs, but no test covers them.
+    - **Tests**: two new ones, each for npm and pnpm. Both failed on the old code and pass now.
+    - **Tried with this branch's build** on scratch clones of gairola and foundera, whose main checkout had the gap: both jobs cloned from the complete worktree. gairola: `infra/cloudflare/node_modules` is there and `npm run -s typecheck` passes.
+    - **Disk**: gairola's clones hold 0 MB of their own (876 MB apparent), measured per file. `df` was no use: other sessions changed the volume by gigabytes meanwhile.
+    - **Not covered**: Yarn and Bun workspaces still get only the root's `node_modules` (stated in `docs/help/agent.md`).
+    - **Still open**: the check with the installed lotar, so the ticket is tagged `continues`.
+    - **Left behind**: my scratch folder `/Volumes/Builds/dev1711-check`; a safety check refused the delete. Nothing in it is needed.
+    - No overlap with main: its two new commits touch none of these files.
+  report:
+    commits:
+    - hash: 034ed7947
+      what: clone workspace folders' node_modules, pass over incomplete sources
+    checks:
+    - command: npm run lint (its seven parts)
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^agent_safety_test::/) or test(/help|docs/)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    - command: check with the installed lotar
+      result: not_run
+      reason: needs a release with this commit
+    next: 'After the merge and once the installed lotar has this commit: start a gairola job and repeat the ticket''s check'
+  job: job-20261224T104107.945Z-199
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad5e5fb73ad3768486b43d84a81e5505020554b8f0a6e6d7d79583a8c2ba1b1a9
 description: |-
@@ -29,12 +64,13 @@ description: |-
 
   ## Done when
 
-  - [ ] A test with an npm workspace whose lockfile nests packages under a workspace folder fails before the fix and passes after: the new worktree has the nested `node_modules`, cloned from the same source as the root's
-  - [ ] A source that lacks a nested folder its lockfile needs isn't used as complete (an earlier worktree without it would pass the gap on)
-  - [ ] pnpm workspaces are checked too (their packages each have a `node_modules` of links)
+  - [x] A test with an npm workspace whose lockfile nests packages under a workspace folder fails before the fix and passes after: the new worktree has the nested `node_modules`, cloned from the same source as the root's
+  - [x] A source that lacks a nested folder its lockfile needs isn't used as complete (an earlier worktree without it would pass the gap on)
+  - [x] pnpm workspaces are checked too (their packages each have a `node_modules` of links)
   - [ ] The check above passes with the installed lotar
 tags:
 - health
+- continues
 custom_fields:
   finding: worktree-size:workspace-node-modules
 history:
@@ -64,3 +100,21 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad5e5fb73ad3768486b43d84a81e5505020554b8f0a6e6d7d79583a8c2ba1b1a9
+- at: 2026-12-24T10:58:54.753838+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +3 -3 lines
+  - field: tags
+    old: health
+    new: health, continues
+- at: 2026-12-24T10:59:15.444443+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

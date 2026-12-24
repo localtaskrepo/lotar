@@ -56,7 +56,8 @@ pub(crate) fn handle_normalize(normalize_args: &SprintNormalizeArgs, tasks_root:
     }
 
     let available: HashSet<u32> = records.iter().map(|record| record.id).collect();
-    let target_ids: Vec<u32> = if let Some(requested) = normalize_args.sprint_id {
+    let target_ids: Vec<u32> = if let Some(reference) = normalize_args.sprint_id {
+        let requested = reference.resolve(&records)?;
         if !available.contains(&requested) {
             return Err(format!("Sprint #{} not found.", requested).into());
         }

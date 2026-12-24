@@ -1,0 +1,58 @@
+title: lotar list mine:false lists your own tickets, the same as mine:true, and any other value does too
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-24T11:10:57.483436+00:00
+modified: 2026-12-24T11:13:12.116287+00:00
+effort: 2.34pt
+relationships:
+  related:
+  - DEV-1697
+description: |-
+  `mine:false` lists the tickets assigned to you, the same as `mine:true`. So does any other value, such as `mine:banana`. `-mine:false` leaves your tickets out.
+
+  **Reproduced** on `b76133d77`, with only WEB-2 assigned to me:
+  - `lotar list mine:false` and `lotar list mine:banana` list WEB-2 only.
+  - `lotar list -mine:false` lists every other ticket.
+  - `GET /api/tasks/list?query=mine:false` and MCP `task_list` with that query give the same wrong result.
+
+  Other filters refuse a wrong value (`due:never`, `archived=maybe`).
+
+  ## Where
+  - `crates/lotar-core/src/utils/search_syntax.rs` turns every value of a flag key into `true`.
+  - `view/composables/useFilterGrammar.ts` does the same for the web UI (`meta.values === 'flag'`).
+  - `crates/lotar-core/tests/fixtures/search_syntax_cases.json` pins `mine:yes`, which should stay valid.
+
+  ## Done when
+  - [ ] `mine:true` and `mine:yes` (also `me:`) list your tickets, as now.
+  - [ ] `mine:false` and `mine:no` list the tickets not assigned to you, the same as `-mine:true`. `-mine:false` equals `mine:true`.
+  - [ ] Any other value is an error that names the accepted ones, in the CLI, REST (400) and MCP, and the web search box marks it as it does other invalid terms.
+  - [ ] The CLI, REST, MCP and the web UI agree, through the shared fixture cases. A test that failed before the fix covers it.
+  - [ ] `docs/help/list.md` lists the accepted values.
+tags:
+- cli
+- spare
+history:
+- at: 2026-12-24T11:10:58.685642+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.34pt
+- at: 2026-12-24T11:11:08.923281+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1697"]}'
+- at: 2026-12-24T11:13:11.924084+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-24T11:13:12.116287+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

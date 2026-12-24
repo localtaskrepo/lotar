@@ -19,7 +19,7 @@ use crate::cli::handlers::sprint::operations::resolve_sprint_records_context;
 pub(crate) fn handle_show(show_args: &SprintShowArgs, tasks_root: &Path, renderer: &OutputRenderer) -> LoTaRResult<()> {
     let storage = Storage::try_open(tasks_root).ok_or_else(|| "No sprints found. Create one before showing details.".to_string())?;
 
-    let record = SprintService::get(&storage, show_args.sprint_id)?;
+    let record = SprintService::get(&storage, show_args.sprint_id.resolve(&SprintService::list(&storage)?)?)?;
 
     let lifecycle = sprint_status::derive_status(&record.sprint, Timestamp::now());
     let summary = SprintSummary::from_record(&record, &lifecycle);
@@ -76,7 +76,7 @@ pub(crate) fn handle_review(review_args: &SprintReviewArgs, tasks_root: &Path, r
     let context = resolve_sprint_records_context(tasks_root, "running a review")?;
 
     let target_id = match review_args.sprint_id {
-        Some(id) => id,
+        Some(reference) => reference.resolve(&context.records)?,
         None => select_sprint_id_for_review(&context.records).ok_or_else(|| "No sprints available for review.".to_string())?,
     };
 
@@ -94,7 +94,7 @@ pub(crate) fn handle_stats(stats_args: &SprintStatsArgs, tasks_root: &Path, rend
     let context = resolve_sprint_records_context(tasks_root, "running stats")?;
 
     let target_id = match stats_args.sprint_id {
-        Some(id) => id,
+        Some(reference) => reference.resolve(&context.records)?,
         None => select_sprint_id_for_review(&context.records).ok_or_else(|| "No sprints available for stats.".to_string())?,
     };
 
@@ -112,7 +112,7 @@ pub(crate) fn handle_summary(summary_args: &SprintSummaryArgs, tasks_root: &Path
     let context = resolve_sprint_records_context(tasks_root, "running summary")?;
 
     let target_id = match summary_args.sprint_id {
-        Some(id) => id,
+        Some(reference) => reference.resolve(&context.records)?,
         None => select_sprint_id_for_review(&context.records).ok_or_else(|| "No sprints available for summary.".to_string())?,
     };
 

@@ -1,11 +1,11 @@
 title: agent usage, agent queue, agent worktree run and sprint order don't accept a bare ticket number
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-23T21:05:09.559765+00:00
-modified: 2026-12-23T23:51:39.441563+00:00
+modified: 2026-12-24T11:13:12.019932+00:00
 effort: 2.30pt
 relationships:
   depends_on:
@@ -24,6 +24,7 @@ comments:
   job: job-20261223T210553.152Z-1822
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3e3fd634e7058e57e553c3979e0536131bc88bc843b73feb125f2c1587a47aef
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A38d8bd9d25125e8e6d77972ed6c47b0534a293ce4e0c25c862a882511300a46b
 description: |-
   Some commands that name a ticket still take only the full ID, while all others accept a number (DEV-1668). Found by reading the code in DEV-1668, not by running each command.
 
@@ -40,8 +41,11 @@ description: |-
 
   ## Done when
 
-  - [ ] A failing test first, then each command above accepts a number by the same rule as `lotar status 3`
-  - [ ] The help pages of these commands say so
+  - [ ] A failing test first, then each command above accepts a number by the same rule as `lotar status 3`: with `--project`, only that project's ticket; otherwise the current or default project's, else the only ticket with that number
+  - [ ] `sprint order` reads the ticket, `--before` and `--after` by that rule; `--sprint 3` stays the sprint
+  - [ ] A number that fits no ticket, or several in other projects, exits 1, names the ID or the matching IDs, and changes and runs nothing
+  - [ ] Full IDs work as before, also those of tickets that are gone
+  - [ ] The help pages of these commands (`docs/help/agent.md`, `docs/help/sprints.md`) and their `--help` texts say so
 tags:
 - spare
 history:
@@ -132,4 +136,20 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-24T11:12:21.101853+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T11:12:25.269519+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A38d8bd9d25125e8e6d77972ed6c47b0534a293ce4e0c25c862a882511300a46b
+- at: 2026-12-24T11:13:12.019932+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -2 lines
 fix_provider: claude

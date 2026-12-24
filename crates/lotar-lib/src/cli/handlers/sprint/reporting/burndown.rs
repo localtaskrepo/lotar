@@ -25,7 +25,7 @@ pub(crate) fn handle_burndown(burndown_args: &SprintBurndownArgs, tasks_root: &P
     }
 
     let target_id = match burndown_args.sprint_id {
-        Some(id) => id,
+        Some(reference) => reference.resolve(&records)?,
         None => select_sprint_id_for_review(&records).ok_or_else(|| "No sprints available for burndown.".to_string())?,
     };
 

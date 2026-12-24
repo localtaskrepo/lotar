@@ -22,11 +22,11 @@ pub(super) fn make_sprint_list_tool() -> Value {
 pub(super) fn make_sprint_get_tool() -> Value {
     json!({
         "name": "sprint_get",
-        "description": "Fetch a sprint by id (sprint_id preferred) and return its computed list item.",
+        "description": "Fetch one sprint by id or keyword (sprint_id preferred for ids) and return its computed list item.",
         "inputSchema": {
             "type": "object",
             "properties": {
-                "sprint": {"type": ["string", "integer", "null"], "description": "Sprint reference like '#1' or a numeric id."},
+                "sprint": {"type": ["string", "integer", "null"], "description": "Sprint reference like '#1', a numeric id, or keyword (next/previous/active)."},
                 "sprint_id": {"type": ["integer", "null"], "minimum": 1, "description": "Numeric sprint identifier."}
             },
             "additionalProperties": false
@@ -64,7 +64,7 @@ pub(super) fn make_sprint_update_tool() -> Value {
         "inputSchema": {
             "type": "object",
             "properties": {
-                "sprint": {"type": ["string", "integer", "null"], "description": "Sprint reference like '#1' or numeric id."},
+                "sprint": {"type": ["string", "integer", "null"], "description": "Sprint reference like '#1', a numeric id, or keyword (next/previous/active)."},
                 "sprint_id": {"type": ["integer", "null"], "minimum": 1, "description": "Numeric sprint id (preferred)."},
                 "label": {"type": ["string", "null"]},
                 "goal": {"type": ["string", "null"]},
@@ -90,7 +90,7 @@ pub(super) fn make_sprint_summary_tool() -> Value {
         "inputSchema": {
             "type": "object",
             "properties": {
-                "sprint": {"type": ["string", "integer", "null"], "description": "Sprint reference like '#1' or numeric id."},
+                "sprint": {"type": ["string", "integer", "null"], "description": "Sprint reference like '#1', a numeric id, or keyword (next/previous/active)."},
                 "sprint_id": {"type": ["integer", "null"], "minimum": 1}
             },
             "additionalProperties": false
@@ -105,7 +105,7 @@ pub(super) fn make_sprint_burndown_tool() -> Value {
         "inputSchema": {
             "type": "object",
             "properties": {
-                "sprint": {"type": ["string", "integer", "null"], "description": "Sprint reference like '#1' or numeric id."},
+                "sprint": {"type": ["string", "integer", "null"], "description": "Sprint reference like '#1', a numeric id, or keyword (next/previous/active)."},
                 "sprint_id": {"type": ["integer", "null"], "minimum": 1}
             },
             "additionalProperties": false
@@ -213,7 +213,7 @@ pub(super) fn make_sprint_delete_tool() -> Value {
             "properties": {
                 "sprint": {
                     "type": ["string", "null"],
-                    "description": "Sprint reference like '#1'."
+                    "description": "Sprint reference like '#1'. Keywords are refused."
                 },
                 "sprint_id": {
                     "type": ["integer", "null"],

@@ -397,32 +397,69 @@ impl SprintBacklogResult {
     }
 }
 
+/// How a user names one sprint: its number, `#N`, or a keyword that counts
+/// from the active sprint.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SprintReference {
+    Id(u32),
+    Active,
+    Next,
+    Previous,
+}
+
+impl std::str::FromStr for SprintReference {
+    type Err = String;
+
+    fn from_str(raw: &str) -> Result<Self, Self::Err> {
+        let trimmed = raw.trim();
+        match trimmed.to_ascii_lowercase().as_str() {
+            "active" => Ok(Self::Active),
+            "next" => Ok(Self::Next),
+            "previous" | "prev" => Ok(Self::Previous),
+            _ => trimmed
+                .strip_prefix('#')
+                .unwrap_or(trimmed)
+                .parse()
+                .map(Self::Id)
+                .map_err(|_| format!("Invalid sprint reference '{raw}'. Expected a number, #N, or a keyword (active, next, previous).")),
+        }
+    }
+}
+
+impl SprintReference {
+    /// The sprint number this names. A keyword that matches no sprint is an
+    /// error; a number is returned as given, whether or not it exists.
+    pub fn resolve(self, records: &[SprintRecord]) -> LoTaRResult<u32> {
+        let keyword = match self {
+            Self::Id(id) => return Ok(id),
+            Self::Active => "active",
+            Self::Next => "next",
+            Self::Previous => "previous",
+        };
+        let base =
+            single_active_sprint(records).map_err(|reason| format!("{reason} '{keyword}' needs exactly one active sprint; pass a sprint number instead."))?;
+        let ids = records.iter().map(|record| record.id);
+        match self {
+            Self::Next => ids.filter(|id| *id > base).min().ok_or_else(|| format!("Sprint #{base} is already the latest sprint.").into()),
+            Self::Previous => ids.filter(|id| *id < base).max().ok_or_else(|| format!("Sprint #{base} is the earliest sprint.").into()),
+            _ => Ok(base),
+        }
+    }
+}
+
+/// The existing sprint `reference` names; without one, the active sprint.
 pub fn resolve_sprint_id(records: &[SprintRecord], reference: Option<&str>) -> LoTaRResult<u32> {
     if records.is_empty() {
         return Err("No sprints found.".into());
     }
-
-    if let Some(token) = reference {
-        let trimmed = token.trim();
-        if trimmed.is_empty() {
-            return resolve_default_sprint(records);
-        }
-        let lowered = trimmed.to_ascii_lowercase();
-        return match lowered.as_str() {
-            "next" => resolve_next_sprint(records),
-            "previous" | "prev" => resolve_previous_sprint(records),
-            "active" => resolve_default_sprint(records),
-            _ => {
-                let normalized = trimmed.strip_prefix('#').unwrap_or(trimmed);
-                let parsed = normalized
-                    .parse::<u32>()
-                    .map_err(|_| format!("Invalid sprint reference '{}'. Expected a numeric identifier or keyword (next/previous).", token))?;
-                records.iter().find(|record| record.id == parsed).map(|record| record.id).ok_or_else(|| format!("Sprint #{} not found.", parsed).into())
-            }
-        };
+    let Some(token) = reference.filter(|token| !token.trim().is_empty()) else {
+        return resolve_default_sprint(records);
+    };
+    let id = token.parse::<SprintReference>()?.resolve(records)?;
+    if !records.iter().any(|record| record.id == id) {
+        return Err(format!("Sprint #{id} not found.").into());
     }
-
-    resolve_default_sprint(records)
+    Ok(id)
 }
 
 /// IDs of sprints currently active or overdue, in record order.
@@ -431,28 +468,17 @@ pub fn active_sprint_ids(records: &[SprintRecord]) -> Vec<u32> {
     records.iter().filter(|record| sprint_status::derive_status(&record.sprint, now).state.is_active_or_overdue()).map(|record| record.id).collect()
 }
 
-pub fn resolve_default_sprint(records: &[SprintRecord]) -> LoTaRResult<u32> {
-    let active = active_sprint_ids(records);
-
-    match active.len() {
-        0 => Err("No active sprint found. Pass the sprint with --sprint <id>.".into()),
-        1 => Ok(active[0]),
-        _ => Err("Multiple active sprints detected. Pass the sprint with --sprint <id>.".into()),
+/// The one active sprint, or why there is no such one.
+fn single_active_sprint(records: &[SprintRecord]) -> Result<u32, &'static str> {
+    match active_sprint_ids(records).as_slice() {
+        [] => Err("No active sprint found."),
+        [id] => Ok(*id),
+        _ => Err("Multiple active sprints detected."),
     }
 }
 
-pub fn resolve_next_sprint(records: &[SprintRecord]) -> LoTaRResult<u32> {
-    let base = resolve_default_sprint(records)?;
-    let mut ids: Vec<u32> = records.iter().map(|record| record.id).collect();
-    ids.sort_unstable();
-    ids.into_iter().find(|id| *id > base).ok_or_else(|| format!("Sprint #{} is already the latest sprint.", base).into())
-}
-
-pub fn resolve_previous_sprint(records: &[SprintRecord]) -> LoTaRResult<u32> {
-    let base = resolve_default_sprint(records)?;
-    let mut ids: Vec<u32> = records.iter().map(|record| record.id).collect();
-    ids.sort_unstable();
-    ids.into_iter().rev().find(|id| *id < base).ok_or_else(|| format!("Sprint #{} is the earliest sprint.", base).into())
+fn resolve_default_sprint(records: &[SprintRecord]) -> LoTaRResult<u32> {
+    single_active_sprint(records).map_err(|reason| format!("{reason} Pass the sprint with --sprint <id>.").into())
 }
 
 pub fn ensure_sprint_is_open(record: &SprintRecord) -> LoTaRResult<()> {

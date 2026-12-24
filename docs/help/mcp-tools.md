@@ -163,7 +163,7 @@ or journal data. Unavailable locks and pending recovery are reported explicitly.
 - **Response:** JSON with `status`, `count`, `total`, `cursor`, `limit`, `hasMore`, `nextCursor` (number or null), `sprints[]`, and optional `missing_sprints`/`integrity`.
 
 ### `sprint_get`
-- **Params:** `sprint` (reference like `#1`, keyword, or numeric id) or `sprint_id` (numeric; preferred).
+- **Params:** `sprint` (reference like `#1`, numeric id, or [keyword](./sprints.md#naming-a-sprint) `active`, `next` or `previous`) or `sprint_id` (numeric; wins over `sprint`). A keyword that matches no sprint is an invalid-params error (`-32602`); an unknown number is a tool error (`isError: true`).
 - **Response:** JSON with `status` and a single `sprint` entry.
 
 ### `sprint_create`
@@ -171,15 +171,15 @@ or journal data. Unavailable locks and pending recovery are reported explicitly.
 - **Response:** JSON with `status`, created `sprint`, plus any warnings/defaults applied.
 
 ### `sprint_update`
-- **Params:** `sprint`/`sprint_id` plus any fields to update (supports clearing capacity/actual timestamps via `null`).
+- **Params:** `sprint`/`sprint_id`, as for `sprint_get` (keywords included), plus any fields to update (supports clearing capacity/actual timestamps via `null`).
 - **Response:** JSON with `status`, updated `sprint`, and any warnings.
 
 ### `sprint_summary`
-- **Params:** `sprint`/`sprint_id`.
+- **Params:** `sprint`/`sprint_id`, as for `sprint_get` (keywords included).
 - **Response:** Same payload as the CLI sprint summary report (status, metrics, timeline).
 
 ### `sprint_burndown`
-- **Params:** `sprint`/`sprint_id`.
+- **Params:** `sprint`/`sprint_id`, as for `sprint_get` (keywords included).
 - **Response:** Same payload as the CLI sprint burndown report (`series[]` etc.).
 
 ### `sprint_velocity`
@@ -197,7 +197,7 @@ or journal data. Unavailable locks and pending recovery are reported explicitly.
 - **Response:** Mirrors `sprint_add` but describes removal results rather than assignments.
 
 ### `sprint_delete`
-- **Params:** `sprint` (reference like `#1`) or `sprint_id` (numeric id), plus optional `cleanup_missing` to scrub dangling references.
+- **Params:** `sprint` (reference like `#1`; keywords are refused) or `sprint_id` (numeric id; wins over `sprint`), plus optional `cleanup_missing` to scrub dangling references.
 - **Behavior:** `force` is not a parameter of this tool — it was previously advertised but ignored, and the schema now rejects it as an unknown property (`-32602`).
 - **Response:** Two content items: a summary sentence and a JSON object containing `deleted`, `sprint_id`, `sprint_label`, `removed_references`, `updated_tasks`, and optional `integrity` data. A failed reference cleanup after the sprint file is gone is an error whose message is `Sprint #N deleted, but cleaning task references failed`, with the cause in `data.message`.
 
