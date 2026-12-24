@@ -165,10 +165,13 @@ impl ReferenceService {
         Self::parse_task_id(task_id)?;
         let trimmed = required_value(code, "Missing code reference", Some("Code reference"))?;
 
-        let (raw_path, start_line, end_line) = Self::split_reference(trimmed);
+        let (raw_path, _, _) = Self::split_reference(trimmed);
         if raw_path.trim().is_empty() {
             return Err(LoTaRError::ValidationError("Reference path is empty".to_string()));
         }
+        // Reading a saved reference is lenient; a new one must name exactly
+        // the lines it saves.
+        let (start_line, end_line) = Self::parse_new_anchor(trimmed)?;
         if let (Some(start), Some(end)) = (start_line, end_line)
             && end < start
         {
@@ -184,6 +187,11 @@ impl ReferenceService {
         }
 
         let snippet = Self::snippet_for_code(repo_root, trimmed, 0, 0).map_err(LoTaRError::ValidationError)?;
+        if let Some(last) = end_line.or(start_line)
+            && last > snippet.total_lines
+        {
+            return Err(LoTaRError::ValidationError(format!("Reference line {last} exceeds file length {}", snippet.total_lines)));
+        }
 
         let normalized = if start_line.is_some() {
             if end_line.is_some() && snippet.highlight_end != snippet.highlight_start {
@@ -486,6 +494,38 @@ impl ReferenceService {
         } else {
             (trimmed.to_string(), None, None)
         }
+    }
+
+    /// Lines of a reference being added: `N`, `N-M`, `LN` or `LN-LM` after
+    /// the `#`, or none without a `#`. Anything else is refused.
+    fn parse_new_anchor(code: &str) -> LoTaRResult<(Option<usize>, Option<usize>)> {
+        let Some((_, anchor)) = code.split_once('#') else {
+            return Ok((None, None));
+        };
+        let anchor = anchor.trim();
+        let (unmarked, marker) = match anchor.strip_prefix('L') {
+            Some(rest) => (rest, "L"),
+            None => (anchor, ""),
+        };
+        let (start, end) = match unmarked.split_once('-') {
+            Some((start, end)) => (Self::parse_line_number(start), Some(end.strip_prefix(marker).and_then(Self::parse_line_number))),
+            None => (Self::parse_line_number(unmarked), None),
+        };
+        let (Some(start), None | Some(Some(_))) = (start, end) else {
+            return Err(LoTaRError::ValidationError(format!("Invalid line anchor '#{anchor}': use #LINE or #LINE-LINE, such as #3, #2-3, #L2 or #L2-L3")));
+        };
+        let end = end.flatten();
+        if start == 0 || end == Some(0) {
+            return Err(LoTaRError::ValidationError(format!("Invalid line anchor '#{anchor}': line numbers start at 1")));
+        }
+        Ok((Some(start), end))
+    }
+
+    /// A run of digits as a line number. One too large for `usize` is past
+    /// the end of any file, so it saturates and fails the length check.
+    fn parse_line_number(text: &str) -> Option<usize> {
+        let digits = !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit());
+        digits.then(|| text.parse().unwrap_or(usize::MAX))
     }
 
     fn extract_numbers(anchor: &str) -> Vec<usize> {
@@ -819,6 +859,93 @@ mod tests {
         let (updated2, removed) = unpack(ReferenceService::detach_code_reference(&mut storage, &task.id, legacy).unwrap());
         assert!(removed);
         assert!(!updated2.references.iter().any(|r| r.code.as_deref() == Some(canonical)));
+    }
+
+    #[test]
+    fn attach_code_reference_refuses_lines_it_would_not_save_as_typed() {
+        let temp = tempfile::tempdir().unwrap();
+        let repo_root = temp.path();
+        fs::create_dir_all(repo_root.join("src")).unwrap();
+        fs::write(repo_root.join("src/a.rs"), "1\n2\n3\n4\n5\n6\n").unwrap();
+        let tasks_dir = repo_root.join(".tasks");
+        fs::create_dir_all(&tasks_dir).unwrap();
+        let mut storage = Storage::new(&tasks_dir);
+        let task =
+            TaskService::create(&mut storage, TaskCreate { title: "Refused anchors".to_string(), project: Some("DEMO".to_string()), ..TaskCreate::default() })
+                .unwrap();
+        let task_file = tasks_dir.join("DEMO/1.yml");
+        let before = fs::read_to_string(&task_file).unwrap();
+
+        let form = "use #LINE or #LINE-LINE";
+        let zero = "line numbers start at 1";
+        for (anchor, expected) in [
+            ("0", zero),
+            ("L0", zero),
+            ("0-3", zero),
+            ("3-0", zero),
+            ("3-99", "line 99 exceeds file length 6"),
+            ("L3-L7", "line 7 exceeds file length 6"),
+            ("99", "line 99 exceeds file length 6"),
+            ("99999999999999999999999", "exceeds file length 6"),
+            ("3-99999999999999999999999", "exceeds file length 6"),
+            ("4-2", "End line must be greater than or equal to start line"),
+            ("foo", form),
+            ("", form),
+            ("L", form),
+            ("3-", form),
+            ("-3", form),
+            ("+3", form),
+            ("1-2-3", form),
+            ("L2-3", form),
+            ("2-L3", form),
+            ("LL2", form),
+            ("3x", form),
+            ("3:5", form),
+        ] {
+            let code = format!("src/a.rs#{anchor}");
+            let err = match ReferenceService::attach_code_reference(&mut storage, repo_root, &task.id, &code) {
+                Err(LoTaRError::ValidationError(message)) => message,
+                other => panic!("{code} should be refused, got {other:?}"),
+            };
+            assert!(err.contains(expected), "{code}: {err}");
+            assert_eq!(fs::read_to_string(&task_file).unwrap(), before, "{code} changed the ticket");
+        }
+
+        for (typed, saved) in [
+            ("src/a.rs", "src/a.rs"),
+            ("src/a.rs#3", "src/a.rs#3"),
+            ("src/a.rs#2-3", "src/a.rs#2-3"),
+            ("src/a.rs#L2", "src/a.rs#2"),
+            ("src/a.rs#L4-L6", "src/a.rs#4-6"),
+            ("src/a.rs#5-5", "src/a.rs#5"),
+        ] {
+            let (updated, added) = unpack(ReferenceService::attach_code_reference(&mut storage, repo_root, &task.id, typed).unwrap());
+            assert!(added, "{typed}");
+            assert_eq!(updated.references.last().and_then(|r| r.code.as_deref()), Some(saved), "{typed}");
+        }
+    }
+
+    #[test]
+    fn saved_code_reference_still_reads_and_detaches_when_the_file_got_shorter() {
+        let temp = tempfile::tempdir().unwrap();
+        let repo_root = temp.path();
+        let file = repo_root.join("a.rs");
+        fs::write(&file, "1\n2\n3\n4\n5\n6\n").unwrap();
+        let tasks_dir = repo_root.join(".tasks");
+        fs::create_dir_all(&tasks_dir).unwrap();
+        let mut storage = Storage::new(&tasks_dir);
+        let task =
+            TaskService::create(&mut storage, TaskCreate { title: "Shorter file".to_string(), project: Some("DEMO".to_string()), ..TaskCreate::default() })
+                .unwrap();
+        let (_, added) = unpack(ReferenceService::attach_code_reference(&mut storage, repo_root, &task.id, "a.rs#2-6").unwrap());
+        assert!(added);
+
+        fs::write(&file, "1\n2\n3\n").unwrap();
+        let snippet = ReferenceService::snippet_for_code(repo_root, "a.rs#2-6", 0, 0).unwrap();
+        assert_eq!((snippet.highlight_start, snippet.highlight_end), (2, 3));
+        let (updated, removed) = unpack(ReferenceService::detach_code_reference(&mut storage, &task.id, "a.rs#2-6").unwrap());
+        assert!(removed);
+        assert!(updated.references.is_empty());
     }
 
     #[test]
