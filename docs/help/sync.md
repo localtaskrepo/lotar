@@ -214,7 +214,7 @@ A push compares each mapped field with the issue and sends only what differs. In
 **GitHub**
 
 - An issue is either `open` or `closed`, so map every local status to one of the two.
-- Assignees and labels are lists. Map `assignee` to `assignees` and `tags` to `labels`.
+- Assignees and labels are lists. Map `assignee` to `assignees` and `tags` to `labels`. A pull saves labels as they are, also ones the project's `issue.tags` doesn't list.
 - An issue has one milestone. A push finds the repository milestone whose title matches the local value, ignoring a leading `v`, and sets it. When there is none, it skips the milestone with a warning: create the milestone on GitHub first. With a list of versions, the first one is pushed.
 
 ## Results and reports

@@ -1,11 +1,10 @@
 title: 'Smoke: Run agent dialog test reads the job row before the ticket title loads'
-status: Merging
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-24T15:01:34.187517+00:00
-modified: 2026-12-24T15:59:09.518782+00:00
+modified: 2026-12-24T16:32:59.156712+00:00
 effort: 1.71pt
 relationships:
   related:
@@ -42,6 +41,41 @@ comments:
     - Read `cdc8fbb7f`: one test line in `smoke/tests/ui.agent-jobs.smoke.spec.ts:1156` now polls for `Dialog started job` (20 s) instead of reading once. Matches the ticket's Check and Done.
     - Only the test changed; no stray files. Checks not rerun (timing race, the fix agent's 23/23 run is the evidence).
   job: job-20261224T151759.311Z-168
+- date: 2026-12-24T16:28:24.866363+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1739` is in `main`.
+
+    - Rebased `agent/DEV-1739` onto `main` (`9a766b5e6b32`): `312aaad7c5c0`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `312aaad7c5c0`: https://github.com/localtaskrepo/lotar/actions/runs/51622362634
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1739` onto `main` (`3ee434475025`): `17e059fe59ee`
+    - The CI run passed on `312aaad7c5c0`, and the rebase onto `main` was clean: `17e059fe59ee` landed without a new run
+    - Fast-forwarded `main` to `17e059fe59ee`
+    - Amended the pending `.tasks` changes into the merged commit: `00480e6ac30f`
+    - Pushed 2 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[smoke:ui.agent-jobs]`
+  report:
+    commits:
+    - hash: 3ee434475
+      what: 'DEV-1741 Docs out of date: automation tracker counts (third time), crate table'
+    - hash: 00480e6ac
+      what: 'DEV-1739 Smoke: Run agent dialog test reads the job row before the ticket title loads'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51622362634, on `312aaad7c5c0` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51622362634, on `312aaad7c5c0` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51622362634, on `312aaad7c5c0` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-24T16:32:44.715189+00:00
+  author: automation
+  text: DEV-1739 is on main (`@localtaskrepo/lotar` at `00480e6ac`) and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A10973dbf755f1022f25340eca441e5926c41f3cc8f17a40f9638e6f961fd47b2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5b90982c3d924d29ddcf4e20d268c05cfc423ddb0ba116e363b08337d82ac76f
@@ -127,5 +161,34 @@ history:
     new: '@merge'
   - field: tags
     old: health, spare, small-diff, review-passed
+    new: health, spare, small-diff
+- at: 2026-12-24T16:28:26.305242+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare, small-diff
+    new: health, spare, small-diff, live-pending
+- at: 2026-12-24T16:32:48.638407+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, small-diff, live-pending
+    new: health, spare, small-diff, live-closing
+- at: 2026-12-24T16:32:50.850522+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-24T16:32:58.797559+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-24T16:32:59.156712+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, small-diff, live-closing
     new: health, spare, small-diff
 fix_provider: claude

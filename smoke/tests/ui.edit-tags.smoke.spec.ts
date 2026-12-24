@@ -80,3 +80,60 @@ describe.concurrent('UI edit-tags row action', () => {
         }
     });
 });
+
+// DEV-1713: a project that lists its tags takes no others.
+describe.concurrent('UI tags of a project with a closed tag list', () => {
+    const CLOSED_LIST = 'default:\n  project: DEMO\nissue:\n  tags: [backend, ui]\n';
+
+    it('suggests only listed tags, shows a refused one and keeps the saved tags', async ({ expect }) => {
+        const workspace = await SmokeWorkspace.create();
+        try {
+            await workspace.write('.tasks/config.yml', 'default:\n  project: DEMO\n');
+            const task = await workspace.addTask('Closed tag list', { args: ['--tag', 'ui'] });
+            await workspace.addTask('Holds a former tag', { args: ['--tag', 'legacy'] });
+            await workspace.write('.tasks/config.yml', CLOSED_LIST);
+            const server = await startLotarServer(workspace);
+            try {
+                await withPage(server.url, async (page) => {
+                    const input = page.locator('#task-panel-tags-input');
+                    const labels = page.getByTestId('tag-dialog-current').locator('.task-panel__tag-label');
+                    const openDialog = async () => {
+                        await page.goto(`${server.url}/task/${task.id}`);
+                        await page.getByTestId('tags-add').click();
+                        await expect.poll(() => labels.allTextContents()).toEqual(['ui']);
+                    };
+
+                    await openDialog();
+                    await input.fill('legacy');
+                    await page.locator('.task-panel__tag-hint', { hasText: 'isn’t configured' }).waitFor();
+                    expect(await page.locator('.task-panel__tag-suggestion').count()).toBe(0);
+
+                    // A page loaded before the list was closed still takes any tag.
+                    await page.route('**/api/config/show*', async (route) => {
+                        const response = await route.fetch();
+                        const body = (await response.json()) as { data: { tags: string[] } };
+                        body.data.tags = ['*'];
+                        await route.fulfill({ response, json: body });
+                    });
+                    await openDialog();
+                    await input.fill('bakend');
+                    await input.press('Enter');
+                    await page
+                        .locator('.toast-card', { hasText: "Tag 'bakend' is not allowed in this project" })
+                        .waitFor({ timeout: 10_000 });
+                    await expect.poll(() => labels.allTextContents()).toEqual(['ui']);
+                    expect(await workspace.readTaskYaml(task.id)).not.toContain('bakend');
+
+                    await input.fill('backend');
+                    await input.press('Enter');
+                    await expect.poll(() => workspace.readTaskYaml(task.id)).toContain('backend');
+                    await expect.poll(() => labels.allTextContents()).toEqual(['ui', 'backend']);
+                });
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
+});

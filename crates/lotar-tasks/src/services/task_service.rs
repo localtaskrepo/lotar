@@ -352,6 +352,10 @@ pub struct TaskUpdateContext {
     /// Save the assignee and reporter as given, without the check of their
     /// names (DEV-1653): they come from another system, or lotar chose them.
     pub any_person: bool,
+    /// Save the tags as given, without the check against the project's
+    /// `issue.tags` (DEV-1713): they come from another system, or lotar
+    /// chose them.
+    pub any_tag: bool,
 }
 
 impl TaskUpdateContext {
@@ -366,6 +370,7 @@ impl TaskUpdateContext {
             emit_api_event: true,
             keep_assignee: false,
             any_person: true,
+            any_tag: true,
         }
     }
 }
@@ -382,6 +387,7 @@ impl Default for TaskUpdateContext {
             emit_api_event: false,
             keep_assignee: false,
             any_person: false,
+            any_tag: false,
         }
     }
 }
@@ -438,6 +444,10 @@ pub struct CreateOptions {
     /// Save the assignee and reporter as given, without the check of their
     /// names (DEV-1653): they come from another system, or lotar chose them.
     pub any_person: bool,
+    /// Save the tags as given, without the check against the project's
+    /// `issue.tags` (DEV-1713): they come from another system, or lotar
+    /// chose them.
+    pub any_tag: bool,
 }
 
 /// Execution context for comment mutations, shared by every surface so
@@ -660,6 +670,9 @@ impl TaskService {
         if !options.any_person {
             validation::PersonCheck { config: &config, tasks_dir: Some(&storage.root_path), project: Some(&project), on_ticket: [None, None] }
                 .check_both(assignee.as_deref(), reporter.as_deref())?;
+        }
+        if !options.any_tag {
+            validation::check_added_tags(&tags, &[], &config)?;
         }
         let parsed_status = match status.as_deref() {
             Some(raw) => Some(validation::parse_status(raw, &config)?),
@@ -1512,6 +1525,11 @@ impl TaskService {
                 on_ticket: [existing.assignee.as_deref(), existing.reporter.as_deref()],
             }
             .check_both(patch.assignee.as_deref(), patch.reporter.as_deref())?;
+        }
+        if let Some(tags) = patch.tags.as_deref().filter(|_| !context.any_tag) {
+            // A task stored without tags shows the default ones (see `ensure_task_defaults`), so a client sends them back.
+            let held = if existing.tags.is_empty() { &config.default_tags } else { &existing.tags };
+            validation::check_added_tags(tags, held, &config)?;
         }
 
         if context.enforce_review_owner {

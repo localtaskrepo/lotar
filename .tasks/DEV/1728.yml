@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-24T12:40:11.952645+00:00
-modified: 2026-12-24T16:10:11.642208+00:00
+modified: 2026-12-24T16:45:26.822209+00:00
 effort: 2.36pt
 relationships:
   related:
@@ -45,6 +45,7 @@ comments:
   job: job-20261224T155828.244Z-150
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A43efcd72aad6fc2138068d5afa4d7baf8d1c12abbfccac7383d7cd14d5b9e8df
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3d150dc20a953a8660ebd4572e848a35345fd6867d3aa3cb3bb6d71d1793488e
 description: |-
   In a git worktree, `lotar show DEV-1665` answers `not found` for a ticket of another registered repo, while the same command in that repo's main checkout reads it (DEV-1542). Agents work in worktrees, so they miss that lookup whenever they leave out `--tasks-dir`.
 
@@ -124,4 +125,9 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-24T16:45:26.822209+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3d150dc20a953a8660ebd4572e848a35345fd6867d3aa3cb3bb6d71d1793488e
 fix_provider: claude

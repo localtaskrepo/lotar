@@ -5,13 +5,14 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-24T11:10:56.149066+00:00
-modified: 2026-12-24T15:56:31.234988+00:00
+modified: 2026-12-24T16:46:53.464783+00:00
 effort: 2.34pt
 relationships:
   related:
   - DEV-1685
   - DEV-1697
   - DEV-1715
+  - DEV-1742
 comments:
 - date: 2026-12-24T12:48:26.443033+00:00
   author: claude
@@ -354,4 +355,9 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A61255cb64c6ed26212e753df1a256c1e5d5d9391014fc882cb6c529ae045af10
+- at: 2026-12-24T16:46:53.464783+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1742"]}'
 fix_provider: claude

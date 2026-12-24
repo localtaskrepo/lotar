@@ -88,7 +88,6 @@
                   ref="tagDialogInputRef"
                   v-model="tagsInput"
                   placeholder="Search or add tag"
-                  @input="onTagInputChange"
                   @keydown="onTagInputKeydown($event, closeTagDialog)"
                 />
               </label>
@@ -146,7 +145,7 @@
 
 <script setup lang="ts">
 import { tagAttrsForProject } from '../../composables/useTagColors'
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import IconGlyph from '../IconGlyph.vue'
 import UiButton from '../UiButton.vue'
 import UiCard from '../UiCard.vue'
@@ -178,8 +177,11 @@ const TAG_SUGGESTION_LIMIT = 8
 const normalizedConfigured = computed(() => uniqueNormalizedTags(props.configuredTags))
 const normalizedKnown = computed(() => uniqueNormalizedTags(props.knownTags))
 
+// With a closed list the server refuses any other tag, also one another task still has (DEV-1713).
 const tagCandidates = computed(() =>
-  uniqueNormalizedTags([...normalizedConfigured.value, ...normalizedKnown.value]).sort((a, b) => a.localeCompare(b)),
+  uniqueNormalizedTags(
+    props.allowCustomTags ? [...normalizedConfigured.value, ...normalizedKnown.value] : normalizedConfigured.value,
+  ).sort((a, b) => a.localeCompare(b)),
 )
 
 const availableTags = computed(() => {
@@ -258,8 +260,9 @@ function handleTagDialogSubmit() {
   commitTagInput()
 }
 
-function onTagInputChange() {
-  const value = tagsInput.value.trim()
+// Watched, not on the input event: that fires before the model has the new text.
+watch(tagsInput, (input) => {
+  const value = input.trim()
   if (!value) {
     tagHint.value = ''
     return
@@ -278,7 +281,7 @@ function onTagInputChange() {
   } else {
     tagHint.value = ''
   }
-}
+})
 
 function onTagInputKeydown(event: KeyboardEvent, close?: () => void) {
   handleTagSuggestKeydown(event, {

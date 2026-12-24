@@ -52,6 +52,17 @@ pub fn validate_tag(tag: &str, config: &ResolvedConfig) -> Result<String, String
     Err(format!("Tag '{tag}' is not allowed in this project. Valid tags: {}.{suggestion}", allowed.join(", ")))
 }
 
+/// Check the tags a write adds; those the task already holds pass, so a
+/// ticket with a tag the project no longer lists stays editable.
+pub fn check_added_tags(tags: &[String], held: &[String], config: &ResolvedConfig) -> LoTaRResult<()> {
+    for tag in tags.iter().map(|tag| tag.trim()).filter(|tag| !tag.is_empty()) {
+        if !held.iter().any(|held| held.trim() == tag) {
+            validate_tag(tag, config).map_err(LoTaRError::ValidationError)?;
+        }
+    }
+    Ok(())
+}
+
 /// Validate a custom field name against project configuration, returning the
 /// canonical configured name when recognized.
 pub fn validate_custom_field_name(field_name: &str, config: &ResolvedConfig) -> Result<String, String> {

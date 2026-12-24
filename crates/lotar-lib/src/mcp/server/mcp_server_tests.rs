@@ -1213,7 +1213,7 @@ fn tools_call_task_update_null_clears_clearable_scalars() {
                 "assignee": "alice",
                 "effort": "3d",
                 "description": "to be cleared",
-                "tags": ["keepme"]
+                "tags": ["cli"]
             }
         }),
     });

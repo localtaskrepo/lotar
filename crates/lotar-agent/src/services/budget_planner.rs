@@ -956,7 +956,7 @@ fn holds(provider: &str, overviews: &[crate::api_types::AgentQueueOverview]) -> 
 fn start(folder: &Path, id: &str, how: &AgentPlannerStart) -> AgentResult<()> {
     let mut storage = Storage::new(folder);
     let task = TaskService::get(&storage, id, None)?;
-    let context = || TaskUpdateContext { emit_api_event: true, ..TaskUpdateContext::default() };
+    let context = || TaskUpdateContext { emit_api_event: true, any_tag: true, ..TaskUpdateContext::default() };
     let mut patch = TaskUpdate::default();
     if let Some(tag) = &how.tag {
         let mut tags: Vec<String> = task.tags.iter().filter(|existing| !existing.eq_ignore_ascii_case(tag)).cloned().collect();
@@ -978,7 +978,8 @@ mod tests {
     use super::*;
 
     /// A changed reading re-plans only in the queue worker (after `serve`):
-    /// another process may exit in the middle of the plan's starts.
+    /// another process may exit in the middle of the plan's starts. The start
+    /// tag needs no place in `issue.tags` (DEV-1713).
     #[test]
     fn a_reading_re_plans_only_in_the_queue_worker() {
         let dir = tempfile::tempdir().unwrap();
@@ -986,7 +987,7 @@ mod tests {
         std::fs::create_dir_all(&tasks_dir).unwrap();
         std::fs::write(
             tasks_dir.join("config.yml"),
-            "default:\n  project: TEST\nagent:\n  planner:\n    claude:\n      eligible: \"tag:ready\"\n      start:\n        tag: go\n",
+            "default:\n  project: TEST\nissue:\n  tags: [ready]\nagent:\n  planner:\n    claude:\n      eligible: \"tag:ready\"\n      start:\n        tag: go\n",
         )
         .unwrap();
         // nextest runs each test in a process of its own.

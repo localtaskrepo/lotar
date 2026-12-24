@@ -464,6 +464,36 @@ mod targeted_pull {
         assert_eq!(one.summary.updated, 1);
     }
 
+    /// DEV-1713: a remote's labels are saved whatever `issue.tags` lists.
+    #[test]
+    fn a_label_outside_the_tag_list_is_pulled() {
+        let (_temp, resolver, remote) = workspace(SyncProvider::Jira);
+        let mut remote = titled_remote(remote);
+        remote.mapping.insert("tags".into(), SyncFieldMapping::Simple("labels".into()));
+        std::fs::create_dir_all(resolver.path.join("TEST")).unwrap();
+        std::fs::write(resolver.path.join("TEST/config.yml"), "project:\n  name: TEST\nissue:\n  tags: [ui]\n").unwrap();
+        let mut storage = Storage::new(&resolver.path);
+        let task = task_with_reference(&resolver, None);
+        attach_sync_reference(&mut storage, &task.id, "jira", "ENG-7").unwrap();
+        let issue = |key: &str| json!({"id": key, "key": key, "fields": {"summary": "Remote", "labels": ["remote-only"]}});
+        let api = MockApi::start(move |_| ok(json!({"issues": [issue("ENG-7"), issue("ENG-8")], "isLast": true})));
+        let mut recorder = recorder(SyncDirection::Pull, false);
+        let mut journal = SyncJournal::open(&resolver.path, false).unwrap();
+        perform_pull(
+            SyncTarget { resolver: &resolver, remote: &remote, task_id: None, dry_run: false },
+            "TEST",
+            None,
+            &api.client(SyncProvider::Jira),
+            SyncSinks { recorder: &mut recorder, warnings: &mut Vec::new(), journal: &mut journal },
+        )
+        .unwrap();
+
+        assert_eq!((recorder.summary.updated, recorder.summary.created, recorder.summary.failed), (1, 1, 0));
+        for id in ["TEST-1", "TEST-2"] {
+            assert_eq!(TaskService::get(&storage, id, None).unwrap().tags, ["remote-only"], "{id}");
+        }
+    }
+
     /// DEV-1694: the next pull finds the project by the same name.
     #[test]
     fn a_pull_records_the_name_of_the_project_it_starts() {

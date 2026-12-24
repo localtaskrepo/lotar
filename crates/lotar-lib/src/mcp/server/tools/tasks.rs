@@ -2,6 +2,9 @@
 
 use super::*;
 
+/// Which tags a task takes, for the parameter descriptions.
+const TAG_VALUES: &str = "Where the project's issue.tags lists tags without the wildcard *, a tag outside the list is refused unless the task already has it.";
+
 /// What a reporter or assignee takes, for the parameter descriptions.
 pub(super) const PERSON_VALUES: &str =
     "A username, an email address, @me, @<agent profile>, or a name lotar already knows (such as one in the project's members); anything else is refused.";
@@ -45,7 +48,7 @@ pub(super) fn make_task_create_tool(enum_hints: Option<&EnumHints>) -> Value {
         }),
     );
     properties.insert("effort".into(), json!({"type": ["string", "null"]}));
-    properties.insert("tags".into(), json!({"type": "array", "items": {"type": "string"}}));
+    properties.insert("tags".into(), json!({"type": "array", "items": {"type": "string"}, "description": TAG_VALUES}));
     properties.insert(
         "acceptance_criteria".into(),
         json!({
@@ -240,7 +243,7 @@ pub(super) fn make_task_update_tool(enum_hints: Option<&EnumHints>) -> Value {
         json!({
             "type": ["array", "null"],
             "items": {"type": "string"},
-            "description": "Replaces the list; null or [] clears."
+            "description": format!("Replaces the list; null or [] clears. {TAG_VALUES}")
         }),
     );
     patch_properties.insert(
@@ -649,7 +652,7 @@ pub(super) fn make_task_bulk_update_tool(enum_hints: Option<&EnumHints>) -> Valu
         json!({
             "type": ["array", "null"],
             "items": {"type": "string"},
-            "description": "Replaces the list; null or [] clears."
+            "description": format!("Replaces the list; null or [] clears. {TAG_VALUES}")
         }),
     );
     patch_properties.insert(

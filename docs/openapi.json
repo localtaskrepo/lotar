@@ -6141,6 +6141,7 @@
             "items": {
               "type": "string"
             },
+            "description": "Where the project's issue.tags lists tags without the wildcard *, a tag outside the list is refused (400) and nothing is saved.",
             "default": []
           },
           "acceptance_criteria": {
@@ -6235,7 +6236,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Replaces the list; null or [] clears."
+            "description": "Replaces the list; null or [] clears. Where the project's issue.tags lists tags without the wildcard *, a tag outside the list is refused (400) and nothing is saved, unless the task already has the tag."
           },
           "acceptance_criteria": {
             "type": ["array", "null"],
@@ -6321,7 +6322,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Replaces the list; null or [] clears."
+            "description": "Replaces the list; null or [] clears. Where the project's issue.tags lists tags without the wildcard *, a tag outside the list is refused (400) and nothing is saved, unless the task already has the tag."
           },
           "acceptance_criteria": {
             "type": ["array", "null"],
