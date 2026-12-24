@@ -179,7 +179,7 @@ fn is_metadata_block(value: &str) -> bool {
     let mut tags = false;
     value.split(',').all(|part| {
         if let Some((key, value)) = part.split_once('=') {
-            tags = key.trim().eq_ignore_ascii_case("tags");
+            tags = ["tag", "tags"].iter().any(|name| key.trim().eq_ignore_ascii_case(name));
             !key.trim().is_empty()
                 && key.trim().chars().all(|c| c.is_alphanumeric() || c == '_' || c == '-')
                 && !value.trim().is_empty()
@@ -407,37 +407,30 @@ pub fn parse_inline_attributes(line: &str) -> InlineAttrs {
 
     let mut out = InlineAttrs::default();
     for a in attrs {
-        // Allow comma-separated pairs within a single [ ... ]
+        // Allow comma-separated pairs within a single [ ... ]. A part without a key
+        // is one more value of the key before it; is_metadata_block allows that
+        // only after tag or tags.
+        let mut key = String::new();
         for part in a.split(',') {
-            let part = part.trim();
-            if part.is_empty() {
-                continue;
-            }
-            let (k, v) = if let Some((k, v)) = part.split_once('=') {
-                (k.trim().to_lowercase(), v.trim().to_string())
-            } else {
-                // Single flag form [tag=foo] is preferred; if bare token present, skip
-                continue;
+            let value = match part.split_once('=') {
+                Some((k, value)) => {
+                    key = k.trim().to_lowercase();
+                    value
+                }
+                None => part,
             };
-            match k.as_str() {
+            let v = value.trim().to_string();
+            match key.as_str() {
                 "assignee" | "assign" => out.assignee = Some(v),
                 "priority" => out.priority = Some(v),
                 "type" => out.task_type = Some(v),
                 "effort" => out.effort = Some(v),
                 "due" | "due_date" => out.due = Some(v),
                 "tag" => out.tags.push(v),
-                "tags" => {
-                    // Split on commas or whitespace
-                    for t in v.split(|c: char| c == ',' || c.is_whitespace()) {
-                        let t = t.trim();
-                        if !t.is_empty() {
-                            out.tags.push(t.to_string());
-                        }
-                    }
-                }
+                "tags" => out.tags.extend(v.split_whitespace().map(str::to_string)),
                 // ticket indicates an existing key; ignore here (handled elsewhere)
                 "ticket" => {}
-                _ => out.fields.push((k.to_string(), v)),
+                _ => out.fields.push((key.clone(), v)),
             }
         }
     }

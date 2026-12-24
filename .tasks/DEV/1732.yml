@@ -3,8 +3,9 @@ status: Todo
 priority: Low
 type: Chore
 reporter: claude
+assignee: '@fix'
 created: 2026-12-24T14:21:24.053082+00:00
-modified: 2026-12-24T14:21:44.846804+00:00
+modified: 2026-12-24T15:13:44.411596+00:00
 effort: 1.69pt
 relationships:
   depends_on:
@@ -20,6 +21,7 @@ description: |-
 tags:
 - docs
 - ui
+- spare
 history:
 - at: 2026-12-24T14:21:24.931188+00:00
   actor: claude
@@ -46,3 +48,14 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1712"]}'
+- at: 2026-12-24T15:13:44.255349+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: docs, ui
+    new: docs, ui, spare
+- at: 2026-12-24T15:13:44.411596+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

@@ -4,7 +4,7 @@ priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-17T15:11:14.865706+00:00
-modified: 2026-12-21T08:04:38.623348+00:00
+modified: 2026-12-24T15:11:36.957112+00:00
 relationships:
   blocks:
   - DEV-1428
@@ -15,6 +15,7 @@ relationships:
   - DEV-1428
   - DEV-1429
   - DEV-1425
+  - DEV-1741
 comments:
 - date: 2026-12-17T15:12:00.007967+00:00
   author: claude
@@ -261,4 +262,9 @@ history:
   changes:
   - field: releases
     new: '#21'
+- at: 2026-12-24T15:11:36.957112+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1741"]}'
 fix_provider: claude

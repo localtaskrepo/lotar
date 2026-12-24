@@ -1,14 +1,41 @@
 title: 'Smoke: Run agent dialog test reads the job row before the ticket title loads'
-status: Todo
+status: Reviewing
 priority: Medium
 type: Chore
 reporter: claude
+assignee: '@review-light'
 created: 2026-12-24T15:01:34.187517+00:00
-modified: 2026-12-24T15:01:35.532757+00:00
+modified: 2026-12-24T15:17:58.909251+00:00
 effort: 1.71pt
 relationships:
   related:
   - DEV-1712
+comments:
+- date: 2026-12-24T15:17:49.696562+00:00
+  author: claude
+  text: |-
+    The Run agent dialog smoke test now waits for the ticket title instead of reading it once.
+
+    - Cause: `AgentJobs.vue` shows the job row first and fetches the ticket title in a separate request (`loadTicket`), so `✓ Done` can appear before the title.
+    - Fix: `smoke/tests/ui.agent-jobs.smoke.spec.ts` polls for `Dialog started job` (up to 20 s). Only the test changed.
+    - `npm run test:changed` ran the whole spec file: 23 of 23 passed. I did not reproduce the CI failure locally; it was a one-off timing race.
+    - No overlap with `main`: the branch merges cleanly.
+  report:
+    commits:
+    - hash: cdc8fbb7f
+      what: poll for the ticket title in the Run agent dialog smoke test
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261224T150532.906Z-156
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A10973dbf755f1022f25340eca441e5926c41f3cc8f17a40f9638e6f961fd47b2
 description: |-
   Found: CI run https://github.com/localtaskrepo/lotar/actions/runs/51606818365 (DEV-1712 merge) failed once in `smoke/tests/ui.agent-jobs.smoke.spec.ts` > 'starts a job from the Run agent dialog and shows the ticket it ran on': `expected '✓ DoneUIAG-1@mocknow' to contain 'Dialog started job'`; the rerun passed. The test polls the row for '✓ Done' (line 1155), then reads the title once (line 1156), before the title has loaded.
 
@@ -17,6 +44,8 @@ description: |-
   Done: the assertion waits for the title; smoke passes.
 tags:
 - health
+- spare
+- small-diff
 custom_fields:
   finding: smoke:ui.agent-jobs
 history:
@@ -30,3 +59,41 @@ history:
   changes:
   - field: effort
     new: 1.71pt
+- at: 2026-12-24T15:05:32.206727+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-24T15:05:32.329670+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-24T15:14:45.739411+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T15:14:48.994796+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A10973dbf755f1022f25340eca441e5926c41f3cc8f17a40f9638e6f961fd47b2
+- at: 2026-12-24T15:17:49.470368+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, small-diff
+- at: 2026-12-24T15:17:58.909251+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light'
+fix_provider: claude

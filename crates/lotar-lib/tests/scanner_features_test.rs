@@ -488,6 +488,7 @@ mod ticket_titles {
     use lotar::api_types::ScanRequest;
     use lotar::services::scan_service::ScanService;
     use lotar::storage::manager::Storage;
+    use lotar::storage::task::Task;
     use lotar::workspace::TasksDirectoryResolver;
 
     const SOURCE: &str = "// TODO: first thing [priority=high]\n\
@@ -496,14 +497,15 @@ mod ticket_titles {
         // TODO: [priority=high]\n\
         // TODO: keep  this   spacing\n";
 
-    fn titles(rest: bool, strip: bool) -> (Vec<String>, String) {
+    fn scan(rest: bool, strip: bool, text: &str) -> (Vec<Task>, String) {
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path().join("workspace");
         let tasks = root.join(".tasks");
         std::fs::create_dir_all(&tasks).unwrap();
         std::fs::write(tasks.join("config.yml"), "default:\n  project: SAFE\n  reporter: tester\n").unwrap();
         let source = root.join("main.rs");
-        std::fs::write(&source, SOURCE).unwrap();
+        std::fs::write(&source, text).unwrap();
+        let count = text.lines().count();
         if rest {
             let resolver = TasksDirectoryResolver::resolve(Some(tasks.to_str().unwrap()), None).unwrap();
             let request = ScanRequest {
@@ -513,27 +515,61 @@ mod ticket_titles {
                 ..Default::default()
             };
             let response = ScanService::run(&resolver, request).unwrap();
-            assert_eq!(response.summary.created, 5, "{:?}", response.entries);
+            assert_eq!(response.summary.created, count, "{:?}", response.entries);
         } else {
             let strip = format!("--strip-attributes={strip}");
             super::common::lotar_cmd().unwrap().current_dir(&root).args(["scan", "main.rs", &strip]).assert().success();
         }
         let storage = Storage::new(&tasks);
-        let task = |n: usize| storage.get(&format!("SAFE-{n}"), "SAFE").unwrap();
-        assert_eq!(task(1).priority.as_str(), "High");
-        ((1..=5).map(|n| task(n).title).collect(), std::fs::read_to_string(&source).unwrap())
+        let tasks = (1..=count).map(|n| storage.get(&format!("SAFE-{n}"), "SAFE").unwrap()).collect();
+        (tasks, std::fs::read_to_string(&source).unwrap())
     }
 
     #[test]
     fn scan_titles_leave_out_attribute_blocks() {
         for rest in [false, true] {
             for strip in [false, true] {
-                let (titles, source) = titles(rest, strip);
+                let (tasks, source) = scan(rest, strip, SOURCE);
+                let titles: Vec<&str> = tasks.iter().map(|task| task.title.as_str()).collect();
                 let case = format!("rest={rest} strip={strip}");
+                assert_eq!(tasks[0].priority.as_str(), "High", "{case}");
+                assert_eq!(tasks[1].tags, ["infra", "login"], "{case}");
                 assert_eq!(titles[..3], ["first thing", "fix the login", "read arr[0] here [not metadata]"], "{case}");
                 assert!(titles[3].starts_with("TODO in ") && titles[3].ends_with("main.rs:4"), "{case}: {}", titles[3]);
                 assert_eq!(titles[4], "keep  this   spacing", "{case}");
                 assert_eq!(source.contains("[priority=high]"), !strip, "{case}: {source}");
+            }
+        }
+    }
+
+    /// DEV-1733: every tag of a comma list reaches the ticket, for `tag` and `tags`.
+    #[test]
+    fn scan_keeps_every_tag_of_a_comma_list() {
+        const TAGS: &str = "// TODO: one [tags=infra,login]\n\
+            // TODO: two [tags=q, r, effort=2h]\n\
+            // TODO: three [tag=a,b]\n\
+            // TODO: four [effort=1h, tag=k,l]\n\
+            // TODO: five [tags=m] [tags=n]\n\
+            // TODO: six [priority=high, note]\n";
+        for rest in [false, true] {
+            for strip in [false, true] {
+                let (tasks, source) = scan(rest, strip, TAGS);
+                let case = format!("rest={rest} strip={strip}");
+                let found: Vec<_> = tasks.iter().map(|task| (task.title.as_str(), task.tags.join(" "), task.effort.as_deref())).collect();
+                let expected = [
+                    ("one", "infra login", None),
+                    ("two", "q r", Some("2.00h")),
+                    ("three", "a b", None),
+                    ("four", "k l", Some("1.00h")),
+                    ("five", "m n", None),
+                    ("six [priority=high, note]", "", None),
+                ]
+                .map(|(title, tags, effort)| (title, tags.to_string(), effort));
+                assert_eq!(found, expected, "{case}");
+                assert_ne!(tasks[5].priority.as_str(), "High", "{case}");
+                assert_eq!(source.contains("[tags=infra,login]"), !strip, "{case}: {source}");
+                assert_eq!(source.contains("[tag=a,b]"), !strip, "{case}: {source}");
+                assert!(source.contains("[priority=high, note]"), "{case}: {source}");
             }
         }
     }

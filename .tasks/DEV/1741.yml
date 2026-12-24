@@ -1,0 +1,42 @@
+title: 'Docs out of date: automation tracker counts (third time), crate table'
+status: Todo
+priority: Medium
+type: Feature
+reporter: claude
+created: 2026-12-24T15:11:36.167595+00:00
+modified: 2026-12-24T15:11:43.292590+00:00
+effort: 3.81pt
+relationships:
+  related:
+  - DEV-1427
+  - DEV-1312
+  - DEV-1429
+  - DEV-1482
+  - DEV-1495
+  - DEV-1516
+  - DEV-1428
+description: |-
+  Doc drift check 2026-12-24 (STD-669), origin/main b0b99f1a3.
+
+  1. docs/developers/agent-automation-tracker.md, hand-kept counts drifted again (fixed by hand in DEV-1312 and DEV-1427): line 72 "67 agent automation integration tests", the file has 69 (#[test]/#[tokio::test], DEV-1482, DEV-1495); line 76 "395 tests across 122 files", smoke/tests has 431 it( across 140 specs; the tables say ui.agent-jobs.smoke.spec.ts has 17 (22) and ui.automation.smoke.spec.ts 7 (8), and list removed tests ("Groups multiple jobs for the same ticket into one card", "Creates a rule through the guided dialog", "Guided dialog shows project-aware suggestions"). Line 54 names lotar due; the command is due-date. Checked with grep -cE on git show origin/main:<file>. Done: the numbers and per-test lists are replaced by the count command (as DEV-1429 did for the Rust total) or a docs test, so the page stops drifting; line 54 says due-date.
+  2. docs/developers/main.md:7-17, Repository layout lists 7 crates; Cargo.toml workspace has 8: crates/lotar-agent-t3 (DEV-1516, aa8ebd321) is missing, and the lotar-agent row still says it holds the runners. Done: a row for lotar-agent-t3 as docs/help/agent.md:268 says (the T3 Code runner behind lotar-lib's t3 feature, on by default), lotar-agent's row corrected.
+tags:
+- health
+custom_fields:
+  finding: docs:lotar
+history:
+- at: 2026-12-24T15:11:37.501578+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1312","DEV-1429","DEV-1482","DEV-1495","DEV-1516"]}'
+- at: 2026-12-24T15:11:38.186329+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.81pt
+- at: 2026-12-24T15:11:43.292590+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1428"]}'

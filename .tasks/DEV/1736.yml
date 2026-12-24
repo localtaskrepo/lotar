@@ -1,11 +1,11 @@
 title: lotar pull from a GitHub remote with a filter such as label:bug finds no issues and reports success
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-24T14:32:08.024695+00:00
-modified: 2026-12-24T14:43:28.048572+00:00
+modified: 2026-12-24T15:08:56.593048+00:00
 effort: 2.30pt
 relationships:
   related:
@@ -42,8 +42,22 @@ comments:
       reason: the merge runs them
     next: Review, then merge
   job: job-20261224T143505.136Z-117
+- date: 2026-12-24T15:08:42.677066+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `162c3b990` (only commit on `main..HEAD`), the ticket's Done when, the fix comment, `docs/help/sync.md`, `docs/developers/sync.md`.
+    - **Both surfaces:** `github_build_search_query` is the one query builder for pull (`github.rs:65`) and `sync check` (`github.rs:76`); no `state:all` is added any more, and a user-written `state:all` (any case, `state:"all"`) is dropped; quoted labels stay intact.
+    - **Unchanged:** `state:open`, `state:closed`, `is:open` pass through as before (table test in `mapping.rs:380`).
+    - **Failing test first:** the new table test and the two HTTP tests in `provider_tests.rs` assert no `state` in the query; the old code added `state:all`, so they failed before. Old test replaced.
+    - **Docs:** both pages say a filter without a state term reads open and closed issues.
+    - **Reran:** `cargo nextest run --cargo-profile dev -p lotar-lib -E 'test(/sync/)'` 94 passed; `cargo clippy -p lotar-lib --all-targets -- -D warnings` clean; `rustfmt --check` on the 3 files clean. `worktree.ts create` ran. Working tree left clean.
+    - **Findings:** none; no UI change, no stray files. No tickets filed.
+  job: job-20261224T144245.715Z-134
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae4a98aa3cb6fe96f93b17b27c7c7e2c5da6967bab4a27b272de19c5bdad26459
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afbf461aef1c549906a4e4813534c2d165e6e3519892aae96061003b0fcd90f9f
 description: |-
   Found in the spare pass DEV-1735.
 
@@ -122,4 +136,27 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1737"]}'
+- at: 2026-12-24T15:07:49.118076+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afbf461aef1c549906a4e4813534c2d165e6e3519892aae96061003b0fcd90f9f
+- at: 2026-12-24T15:08:56.414715+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-24T15:08:56.593048+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
 fix_provider: claude

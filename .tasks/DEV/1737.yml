@@ -1,11 +1,11 @@
 title: lotar push skips a title or description edit that only changes upper and lower case, and the next pull undoes it
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-24T14:32:08.846390+00:00
-modified: 2026-12-24T14:43:36.704963+00:00
+modified: 2026-12-24T15:12:01.424981+00:00
 effort: 2.30pt
 relationships:
   related:
@@ -45,8 +45,37 @@ comments:
       reason: tested against the local mock API
     next: review
   job: job-20261224T143519.319Z-118
+- date: 2026-12-24T15:11:32.585912+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read `76c9304ab` (only commit on `agent/DEV-1737`), the ticket, DEV-1738, and the recent main history of `payloads.rs` and `fields.rs`. Nothing on main changes what the fix relies on.
+    - **Done when:** every point is met. GitHub title and body, plus Jira `summary`, `description` and custom text fields, now go through `text_values_match` (`fields.rs:54`), which keeps case. Names still use `field_values_match`. That covers labels, status, people, types, priorities, versions and anything mapped through `values` (`is_jira_text_field`, `payloads.rs:141`).
+    - **Pull then push:** sends nothing. `to_string_value` trims, CRLF becomes LF, and a title is put on one line with `single_line_title`, the same way a pull does it. A Jira description is compared after the ADF round trip.
+    - **Tests:** I ran the three `text_case` tests against main's `fields.rs` and `payloads.rs` and all three failed. With the fix they pass. I restored the files afterwards, and the tree is clean.
+    - **Docs:** `docs/help/sync.md` and `docs/developers/sync.md` match the code.
+    - No stray files and no second copy of the fix. No UI changes, so no screenshot review. No minor findings to file.
+  report:
+    checks:
+    - command: cargo nextest run --cargo-profile dev --workspace -E 'test(/sync/)'
+      result: passed
+      reason: 102 tests
+    - command: text_case tests against main's fields.rs and payloads.rs
+      result: failed
+      reason: all 3 fail before the fix, as required
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: not_run
+      reason: Rust and docs only, no UI specs reach it
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: the merge runs them
+  job: job-20261224T144336.918Z-135
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3e609f938b2e44f4dcebbccf3cb1465e16d2648c73be90c34b9736e81fe17f43
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7daa6b101d596ca865db3120e8dd51b23c66828b25099d5d19d18c9d95e50359
 description: |-
   Found in the spare pass DEV-1735, reproduced with the installed `lotar` 0.18.0-next.11 against a local mock GitHub server.
 
@@ -110,4 +139,27 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-24T15:08:59.638234+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7daa6b101d596ca865db3120e8dd51b23c66828b25099d5d19d18c9d95e50359
+- at: 2026-12-24T15:12:00.862109+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-24T15:12:01.424981+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
 fix_provider: claude

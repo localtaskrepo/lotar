@@ -1,0 +1,40 @@
+title: lotar push with priority or type mapped to labels and no tags mapping replaces all of an issue's labels
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-24T15:13:02.833997+00:00
+modified: 2026-12-24T15:13:17.393175+00:00
+effort: 2.30pt
+relationships:
+  depends_on:
+  - DEV-1738
+  related:
+  - DEV-1738
+description: |-
+  Found in the review of DEV-1738.
+
+  `replaceable_labels_when_tags_skipped` in `crates/lotar-lib/src/services/sync_service/mapping.rs` returns `None` when `tags` has no mapping, so an update that pushes only a `priority` (or `type`, `status`) label to `labels` still replaces the issue's whole label list, on GitHub and Jira. Labels set on the issue that no mapping knows are removed.
+
+  ## Done when
+  - [ ] With no `tags` mapping, a push that sends labels for a scalar field keeps the issue's other labels and replaces only those in that field's `values`, for GitHub and Jira.
+  - [ ] A test that fails before the fix covers it.
+  - [ ] `docs/help/sync.md` says so.
+tags:
+- sync
+history:
+- at: 2026-12-24T15:13:05.053386+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1738"]}'
+- at: 2026-12-24T15:13:06.883179+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.30pt
+- at: 2026-12-24T15:13:17.393175+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1738"]}'

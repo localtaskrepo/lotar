@@ -5,13 +5,14 @@ type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-17T15:11:51.597763+00:00
-modified: 2026-12-19T18:15:04.651952+00:00
+modified: 2026-12-24T15:11:43.292408+00:00
 due_date: 2026-12-24
 relationships:
   depends_on:
   - DEV-1427
   related:
   - DEV-1427
+  - DEV-1741
 comments:
 - date: 2026-12-19T18:14:54.009135+00:00
   author: claude
@@ -22,6 +23,9 @@ comments:
     - Pre-check on main: `docs/help/skills/lotar-workflow/SKILL.md:51` now has `--dropped "<sha>: <why>"`. Finding 1 is fixed.
     - Heads-up: `docs/developers/agent-automation-tracker.md:72` says 67 tests, but `crates/lotar-lib/tests/agent_automation_integration_test.rs` now has 69 (`grep -cE '^[[:space:]]*#\[(tokio::)?test' …`). The 66 is gone, but the next run will probably report the count again (new drift, not this one).
   job: job-20261219T181400.703Z-2
+- date: 2026-12-24T15:11:42.779373+00:00
+  author: claude
+  text: 'Doc drift run 2026-12-24 (STD-669): point 1 holds (docs/help/skills/lotar-workflow/SKILL.md:54 has --dropped). Point 2: the old 66 is gone, but its replacement 67 is stale again (69); that count, and the smoke counts, are now DEV-1741, which asks for a count command instead of hand-kept numbers. This check can close on point 1.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3541833fc86540a51e98960ed9d5147598e352c9859c062fdba8d48ed0a7b69f
 description: 'DEV-1427 added `--dropped` to the Hand off line in docs/help/skills/lotar-workflow/SKILL.md. Check: the next doc drift run after DEV-1427 lands (STD-669 style) no longer reports SKILL.md:51 or the 66-test count in docs/developers/agent-automation-tracker.md. Done when that run is clean on both.'
@@ -67,4 +71,9 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-24T15:11:43.292408+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1741"]}'
 fix_provider: claude

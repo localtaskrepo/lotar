@@ -1,11 +1,10 @@
 title: 'Worktrees of merged tickets stay until the production deploy: 87 on the Builds volume'
-status: Merging
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-24T10:41:10.740922+00:00
-modified: 2026-12-24T15:02:56.533046+00:00
+modified: 2026-12-24T15:06:22.996682+00:00
 effort: 1.67pt
 relationships:
   blocks:
@@ -22,6 +21,8 @@ relationships:
   - DEV-1739
   - DEV-1740
   - DEV-1714
+  - DEV-1720
+  - DEV-1523
 comments:
 - date: 2026-12-24T10:41:20.648668+00:00
   author: claude
@@ -121,10 +122,22 @@ comments:
       reason: CI https://github.com/localtaskrepo/lotar/actions/runs/51606818365 on 2c2836021, 2nd attempt; 1st had 1 flaky failure, filed DEV-1739
     next: Delivery from repos.json; then DEV-1740 checks the real worktrees
   job: job-20261224T142349.200Z-98
+- date: 2026-12-24T15:06:13.440506+00:00
+  author: automation
+  text: DEV-1712 is on main (`@localtaskrepo/lotar` at `b0b99f1a3`, `step lotar` at `01041a0a4`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: b0b99f1a3bf1c7a8b7654886645688514f629e10
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A64a1df1762a910c4f226162f668ea7c750d871629a45fa32e729004d1e9f9b4b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A994f2e95db8a20d9f8817ebab6130941ad96f08db22020442f95ba6102f6eeb8
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A971ce545039164930dd595da898398486cbbd340365d56c9ece5d061f4aa6a51
+releases:
+- 34
 description: |-
   On 2026-12-24, 50 foundera and 43 gairola worktrees belonged to tickets in `Merging`. The work of nearly all of them is on `main` and pushed; the tickets wait for a production deploy (foundera FND-173, gairola G-153). `cleanup_on_done` removes a worktree only when its ticket is done, so they pile up for as long as a deploy waits, each with its `.tasks` copy and often a full `node_modules` (local LOCA-1493: `disk:builds`).
 
@@ -143,7 +156,6 @@ description: |-
 tags:
 - health
 - spare
-- live-pending
 custom_fields:
   finding: worktree-size:landed-waiting
 history:
@@ -283,4 +295,42 @@ history:
   - field: tags
     old: health, spare
     new: health, spare, live-pending
+- at: 2026-12-24T15:06:12.971688+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1720"]}'
+- at: 2026-12-24T15:06:13.152735+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-24T15:06:13.720543+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-24T15:06:14.089988+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-closing
+- at: 2026-12-24T15:06:17.470472+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-24T15:06:22.751379+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-24T15:06:22.996682+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-closing
+    new: health, spare
 fix_provider: claude
