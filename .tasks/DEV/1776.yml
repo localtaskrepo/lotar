@@ -1,16 +1,53 @@
 title: lotar list refuses the whole search when one listed status is unknown, and --status takes no comma list
-status: Todo
+status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-24T21:19:45.640057+00:00
-modified: 2026-12-24T21:22:18.068364+00:00
+modified: 2026-12-24T23:18:11.269040+00:00
 effort: 3.69pt
 relationships:
   related:
   - DEV-1766
   - DEV-1525
+comments:
+- date: 2026-12-24T23:17:54.338386+00:00
+  author: claude
+  text: |-
+    `lotar list` now lists the statuses, types and priorities a project has and warns about the others, instead of failing.
+
+    - **Warning:** one on stderr, for example `Skipped status 'Review': not enabled for this project. Valid statuses: Todo, ...`. JSON on stdout stays valid. No known value in a filter: the same error as before.
+    - **Flags:** `--status`, `--type` and `--priority` take comma lists, also in `lotar task list`.
+    - **Exclusions:** `-status:wontdo` or `-priority:p9` in a project without it is no error in the CLI, REST, MCP, automation and planner. It gives no warning, as for types today, so a typo there goes unnoticed.
+    - **One difference from the old type rule:** if tickets still hold a removed value, excluding it leaves them out. Before, `-type:spike` still listed such tickets.
+    - **`--all-repos`:** a value no repo has gets the warning, or the error when it stands alone. The warning is on stderr, not in the JSON `warnings` list.
+    - **Still strict:** an unknown value in a positive list fails in REST, MCP, automation and planner searches.
+    - **Existing tests changed:** three in `cli_serve_features_test.rs` and `dev1583_list_all_repos_test.rs` expected errors this ticket removes.
+    - **Where:** `crates/lotar-tasks/src/services/task_list.rs`, `cli/handlers/task/search.rs`, `docs/help/list.md` (section "Unknown values"); new tests in `dev1776_unknown_list_values_test.rs`.
+    - **Overlap:** none, `main` has no newer commits and no other thread was running.
+    - No durable guidance finding.
+  report:
+    commits:
+    - hash: b04ffd661
+      what: lotar list skips unknown values with a warning; value flags take comma lists
+    checks:
+    - command: npm run lint (its parts, run separately)
+      result: passed
+    - command: 'cargo nextest: lotar-tasks, list, search, planner, automation, serve (685 tests)'
+      result: passed
+    - command: 'cargo nextest: help, docs, release, stats, sprint, mcp (365 tests)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI spec reaches the change
+    - command: full suites and smoke
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261224T231043.643Z-112
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7b94ced66f515afdc29df89853e4f0948cb326848e90ac4beefd63cd4a9f9082
 description: |-
   Agents work in several repos whose statuses differ. They list the open statuses they know, one of them doesn't exist in this project, and `lotar list` prints only an error. The call is lost and they ask again.
 
@@ -28,15 +65,15 @@ description: |-
 
   ## Done when
 
-  - [ ] `lotar list` with several statuses, types or priorities, at least one of them known, lists the tickets of the known ones and exits 0. This holds for `status:A,B`, repeated filters and repeated flags
-  - [ ] It then prints one warning on stderr that names the unknown value and the valid ones, so `--format json` output on stdout stays valid
-  - [ ] When none of the listed values is known, the error and exit code are today's
-  - [ ] An excluded status or priority the project lacks excludes nothing, as an excluded type does today, in every place that runs the query (CLI, REST, MCP, planner)
-  - [ ] `--status`, `--type` and `--priority` of `lotar list` and `lotar task list` take comma lists, the same as their query filters
-  - [ ] A status no project configures any more, but tickets still hold, is still found
-  - [ ] With `--all-repos`, a value that no repo has is handled the same: a warning next to a known value, an error alone
-  - [ ] REST, MCP, automation and planner searches still refuse an unknown value in a positive list
-  - [ ] Tests cover each case; `docs/help/list.md` says which values are skipped and which are errors
+  - [x] `lotar list` with several statuses, types or priorities, at least one of them known, lists the tickets of the known ones and exits 0. This holds for `status:A,B`, repeated filters and repeated flags
+  - [x] It then prints one warning on stderr that names the unknown value and the valid ones, so `--format json` output on stdout stays valid
+  - [x] When none of the listed values is known, the error and exit code are today's
+  - [x] An excluded status or priority the project lacks excludes nothing, as an excluded type does today, in every place that runs the query (CLI, REST, MCP, planner)
+  - [x] `--status`, `--type` and `--priority` of `lotar list` and `lotar task list` take comma lists, the same as their query filters
+  - [x] A status no project configures any more, but tickets still hold, is still found
+  - [x] With `--all-repos`, a value that no repo has is handled the same: a warning next to a known value, an error alone
+  - [x] REST, MCP, automation and planner searches still refuse an unknown value in a positive list
+  - [x] Tests cover each case; `docs/help/list.md` says which values are skipped and which are errors
 tags:
 - cli
 - spare
@@ -57,3 +94,29 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-24T23:11:23.578291+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T23:11:36.483590+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7b94ced66f515afdc29df89853e4f0948cb326848e90ac4beefd63cd4a9f9082
+- at: 2026-12-24T23:17:53.433174+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +9 -9 lines
+- at: 2026-12-24T23:18:11.269040+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

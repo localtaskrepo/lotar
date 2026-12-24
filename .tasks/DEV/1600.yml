@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-22T23:08:41.030542+00:00
-modified: 2026-12-24T21:56:52.844680+00:00
+modified: 2026-12-24T23:16:59.110033+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -422,6 +422,7 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1573e9ee7108337c71f662345774c021375fe2b94531cb2a07b09229a150fa6c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab778de0361826bb1c7a44e83b1f4b2f2cd2feddd58f3e4d88ab1f27c352aca02
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acce3759d1381dca85669f4b470f612c110e7967089c82d2aebda4b2b15a646b8
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae2983a864dfce45c8d72c0f7ac2902a174aaac94f83c9cd3d21e5ecabea1369f
 description: |-
   `GET /api/status` on the standards server often takes 5 to 33 s while other requests to the same process answer in under 2 s. staff's stall alarm (STAF-191) gave a feed 5 s and so missed 52 looks at the queues; it now waits 45 s, but the status page still gives up after 5 s and shows no feed.
 
@@ -748,4 +749,9 @@ history:
   - field: tags
     old: backend, spare, continues
     new: backend, spare
+- at: 2026-12-24T23:16:59.110033+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae2983a864dfce45c8d72c0f7ac2902a174aaac94f83c9cd3d21e5ecabea1369f
 fix_provider: claude

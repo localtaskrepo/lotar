@@ -1,17 +1,17 @@
 title: 'Refactor: dequeue_startable''s per-entry decision as one function that returns keep or take'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-24T19:08:33.159672+00:00
-modified: 2026-12-24T22:29:30.620900+00:00
+modified: 2026-12-24T23:01:19.877099+00:00
 effort: 5.20pt
 relationships:
   related:
   - DEV-1530
   - DEV-1753
   - DEV-964
+  - DEV-1523
 comments:
 - date: 2026-12-24T21:18:39.363876+00:00
   author: claude
@@ -57,9 +57,48 @@ comments:
     - **Not rerun:** I didn't check that the 2 new tests pass on the old code, as the fix agent says they do. They are coverage tests for a refactor, so they don't need to fail first.
     - **Findings:** none. No tickets filed.
   job: job-20261224T222715.020Z-55
+- date: 2026-12-24T22:56:55.943960+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1765` is in `main`.
+
+    - Rebased `agent/DEV-1765` onto `main` (`0dfb9cf0539e`): `3ba2083107e3`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 15 min on `3ba2083107e3`: https://github.com/localtaskrepo/lotar/actions/runs/51679821946
+    - Fast-forwarded `main` to `3ba2083107e3`
+    - Amended the pending `.tasks` changes into the merged commit: `e2506faeb194`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[code-health:2026-W52]`
+  report:
+    commits:
+    - hash: e2506faeb
+      what: 'DEV-1765 Refactor: dequeue_startable''s per-entry decision as one function that returns keep or take'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51679821946'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51679821946'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51679821946'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-24T23:01:06.979232+00:00
+  author: automation
+  text: DEV-1765 is on main (`@localtaskrepo/lotar` at `e2506faeb`, `step lotar` at `e2506faeb`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: e2506faeb194388d5a65867acae811aa6b58bba5
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae6e921373abade4120b0ee046b197703d95bdfd2e09c49141aa47e4537931f13
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3b3e40e080057d532903196dbd2054fa4bdccf0b40ba6df7ea7c6514915a58fd
+releases:
+- 34
 description: |-
   Found: crates/lotar-agent/src/services/agent_queue_service.rs (8165 lines, about 4000 before #[cfg(test)] at 3986) had 136 commits in 90 days, the most of any live source file. fn dequeue_startable (lines 2906-3077, 172 lines, nesting 6) makes the whole per-entry decision inline inside the with_locked_queue closure: 10 branches end in `keep.push(entry); continue;`, with shared mutable round state between them (slots, provider_slots, pauses and state.pauses, retry_due, busy, merge_waits). git log -L: 33 commits changed it in 90 days (DEV-964, 986, 1007, 1137, 1192, 1203, 1243, 1266, 1382 and others).
   Why it matters: each queue rule (holds, retries, provider probes, check lock, agent hosts, queue: first) added another keep branch mid-loop. A branch that forgets keep.push(entry) before continue silently drops a queued entry, and nothing in the types prevents it. entries_waits (line 1941, 153 lines) repeats the same chain for the listing's reasons; 20 of the 33 commits changed both. Sharing a typed wait reason with it is a later step, out of scope here.
@@ -133,5 +172,44 @@ history:
     new: '@merge'
   - field: tags
     old: health, spare, review-passed
+    new: health, spare
+- at: 2026-12-24T22:56:58.454269+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, live-pending
+- at: 2026-12-24T23:01:06.574427+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-24T23:01:07.408275+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-24T23:01:08.377705+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-closing
+- at: 2026-12-24T23:01:09.664810+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-24T23:01:19.611445+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-24T23:01:19.877099+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-closing
     new: health, spare
 fix_provider: claude

@@ -1,11 +1,11 @@
 title: Rust coverage report is lost in 11 of 18 CI runs, while the Coverage workflow shows green
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-24T20:25:14.922380+00:00
-modified: 2026-12-24T22:48:32.282143+00:00
+modified: 2026-12-24T23:10:35.696220+00:00
 effort: 2.30pt
 relationships:
   related:
@@ -45,8 +45,21 @@ comments:
       reason: runs after the push to main
     next: Review, then merge; the next Coverage run on main should upload coverage-rust
   job: job-20261224T224000.726Z-73
+- date: 2026-12-24T23:10:23.346319+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `b7c57ee8f` (only commit on `main..HEAD`): `package.json` `coverage:rust`, `.github/workflows/coverage.yml`, `docs/developers/testing.md`. Every "Done when" point is met; still report-only.
+    - `cargo llvm-cov clean --workspace` before `--no-report` is right: `--no-report` doesn't clean old `.profraw` files itself.
+    - Reran the exact `coverage:rust` script under `sh` in a scratch crate (cargo-llvm-cov 0.9.4): all pass → exit 0 with HTML, `lcov.info`, summary; one failing test → all three reports, exit 100.
+    - One garbage `.profraw` → report prints the total, warns naming the file; the workflow's `grep -c '^warning: .*\.profraw: '` counts 1. All files garbage → `no profile can be merged`, exit 1.
+    - `npm run lint:workflows` passed; `dev291_workflow_hardening_test` (reads `coverage.yml`) 3/3 passed.
+    - Not rerun: the full lotar coverage run and the workflow on GitHub (runs after push to `main`). No findings, no tickets filed.
+  job: job-20261224T230913.956Z-108
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7bb61bb63b374d2e126b530ba08705f680ec6b637daddddeb16daa42f38607c3
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3843a2f692f64d94fa14a99f9a40b096023d8ee59b53e641ae95e415827b3935
 description: |-
   Most pushes to `main` give no Rust coverage report. The job has `continue-on-error: true`, so the workflow still shows success and nobody sees the loss.
 
@@ -145,4 +158,27 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-24T23:09:23.662896+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3843a2f692f64d94fa14a99f9a40b096023d8ee59b53e641ae95e415827b3935
+- at: 2026-12-24T23:10:34.853303+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ci, spare
+    new: ci, spare, review-passed
+- at: 2026-12-24T23:10:35.696220+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ci, spare, review-passed
+    new: ci, spare
 fix_provider: claude

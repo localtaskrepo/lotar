@@ -118,17 +118,51 @@ jobs:
       - name: Build web assets
         run: npm run build:web
 
+      # Exit code 100 is nextest's "a test failed": the reports exist anyway.
+      # Any other code means there is no complete report.
       - name: Run nextest with coverage
-        run: npm run coverage:rust
-
-      - name: Write summary
-        if: always()
+        id: coverage
         run: |
+          code=0
+          npm run coverage:rust || code=$?
+          echo "exit=$code" >> "$GITHUB_OUTPUT"
+          exit "$code"
+
+      # The job may fail without failing the workflow, so the summary says what
+      # the report lacks: failed tests, or profile files llvm-profdata skipped.
+      - name: Write summary
+        if: ${{ !cancelled() && steps.coverage.outcome != 'skipped' }}
+        env:
+          COVERAGE_EXIT: ${{ steps.coverage.outputs.exit }}
+        run: |
+          log="$RUNNER_TEMP/coverage-report.log"
+          total=''
+          if [ "$COVERAGE_EXIT" = 0 ] || [ "$COVERAGE_EXIT" = 100 ]; then
+            total=$(cargo llvm-cov report --workspace --failure-mode all --summary-only 2> "$log" | tail -n 1)
+            cat "$log" >&2
+          fi
+          notes=''
+          if [ -z "$total" ]; then
+            notes="No complete report: \`npm run coverage:rust\` failed with exit code $COVERAGE_EXIT, see the job log."
+          else
+            if [ "$COVERAGE_EXIT" = 100 ]; then
+              notes='Tests failed, see the job log. '
+            fi
+            skipped=$(grep -c '^warning: .*\.profraw: ' "$log" || true)
+            if [ "$skipped" -gt 0 ]; then
+              notes="${notes}Damaged profile files skipped: $skipped."
+            fi
+          fi
           {
             echo '### Rust coverage'
-            echo '```'
-            cargo llvm-cov report --workspace --summary-only | tail -n 1
-            echo '```'
+            if [ -n "$notes" ]; then
+              echo "$notes"
+            fi
+            if [ -n "$total" ]; then
+              echo '```'
+              echo "$total"
+              echo '```'
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload Rust coverage report
