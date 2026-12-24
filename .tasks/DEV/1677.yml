@@ -1,11 +1,11 @@
 title: lotar add and lotar comment refuse or misread text that starts with a dash
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-23T19:25:53.997576+00:00
-modified: 2026-12-24T10:04:29.282031+00:00
+modified: 2026-12-24T10:04:44.718838+00:00
 effort: 2.30pt
 relationships:
   related:
@@ -101,7 +101,6 @@ description: |-
   - [ ] `--name=value with spaces` keeps Clap's error when `name` is an option with a bad value, or a typo of one (`--mesage="two words"`: one mistake, two from eight letters on, as in the search syntax). Saving those would store a typo as the comment.
 tags:
 - spare
-- review-passed
 history:
 - at: 2026-12-23T19:25:59.796338+00:00
   actor: claude
@@ -215,4 +214,16 @@ history:
   - field: tags
     old: spare
     new: spare, review-passed
+- at: 2026-12-24T10:04:44.718838+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
 fix_provider: claude

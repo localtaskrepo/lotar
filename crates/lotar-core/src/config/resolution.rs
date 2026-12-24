@@ -604,14 +604,12 @@ impl LayerKeys {
     }
 
     /// Whether the layer set this field. Struct-valued fields count as set
-    /// when any of their flat sub-fields is (`sprints_defaults_length`, a
-    /// section's keyed fields).
+    /// when any of their flat sub-fields is (a section's keyed fields).
     pub fn has(&self, field: &str) -> bool {
         if self.0.contains(field) {
             return true;
         }
-        let keyed = field == "sprints" || keyed_path(field).is_some();
-        keyed && self.0.iter().any(|key| key.strip_prefix(field).is_some_and(|rest| rest.starts_with('_')))
+        keyed_path(field).is_some() && self.0.iter().any(|key| key.strip_prefix(field).is_some_and(|rest| rest.starts_with('_')))
     }
 }
 
@@ -758,6 +756,26 @@ macro_rules! merge_global_layer {
     };
 }
 
+/// The `sprints` section merges key by key: a layer that sets one key leaves
+/// the others to the layers below (DEV-1703).
+fn merge_sprints(defaults: &mut SprintDefaultsConfig, notifications: &mut SprintNotificationsConfig, layer: SprintConfig, keys: &LayerKeys) {
+    let built_in = SprintConfig::default();
+    macro_rules! take {
+        ($($target:ident.$field:ident: $flat:literal),+ $(,)?) => {$(
+            if keys.has($flat) || layer.$target.$field != built_in.$target.$field {
+                $target.$field = layer.$target.$field;
+            }
+        )+};
+    }
+    take!(
+        defaults.capacity_points: "sprints_defaults_capacity_points",
+        defaults.capacity_hours: "sprints_defaults_capacity_hours",
+        defaults.length: "sprints_defaults_length",
+        defaults.overdue_after: "sprints_defaults_overdue_after",
+        notifications.enabled: "sprints_notifications_enabled",
+    );
+}
+
 /// Merge a lower-precedence-aware layer: a field is taken from
 /// `override_config` when it differs from the built-in default.
 pub fn merge_global_config(base: &mut GlobalConfig, override_config: GlobalConfig) {
@@ -771,7 +789,7 @@ pub fn merge_global_config_with(base: &mut GlobalConfig, layer: GlobalConfig, ke
     let defaults = GlobalConfig::default();
     crate::config::section::merge_global(&mut base.agent_section, &layer.agent_section, keys);
     take_fields!(present base <- layer: ui_theme, ui_name, ui_logo, ui_logo_dark, ui_icon, ui_theme_file);
-    take_fields!(set_or_changed base <- layer, keys, defaults: sprints);
+    merge_sprints(&mut base.sprints.defaults, &mut base.sprints.notifications, layer.sprints, keys);
     take_fields!(extend base <- layer: auth_profiles);
     merge_global_layer!(base <- layer, keys, defaults);
 }
@@ -797,10 +815,7 @@ pub fn overlay_global_into_resolved_with(resolved: &mut ResolvedConfig, layer: G
         theme_file: layer.ui_theme_file,
     };
     take_fields!(present ui <- ui_layer: theme, name, logo, logo_dark, icon, theme_file);
-    if keys.has("sprints") || layer.sprints != defaults.sprints {
-        resolved.sprint_defaults = layer.sprints.defaults;
-        resolved.sprint_notifications = layer.sprints.notifications;
-    }
+    merge_sprints(&mut resolved.sprint_defaults, &mut resolved.sprint_notifications, layer.sprints, keys);
     crate::config::section::overlay_resolved(&mut resolved.agent_section, &layer.agent_section, keys);
     merge_global_layer!(resolved <- layer, keys, defaults);
 }

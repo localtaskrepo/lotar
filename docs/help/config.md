@@ -485,6 +485,7 @@ Automation (defaults inherited from global):
 - `sprints.defaults.capacity_points` / `sprints.defaults.capacity_hours` - Default sprint capacity values used when not provided by the caller.
 - `sprints.defaults.overdue_after` - Default grace period (e.g., `12h`) before overdue warnings trigger.
 - `sprints.notifications.enabled` - Toggle lifecycle warnings for start/close operations (default: true). Global only.
+- The `sprints` section merges key by key: a layer (home config, environment, `--config`) that sets one key leaves the others to the layers below.
 - `scan.signal_words` - Default scanner keywords (default: `["TODO","FIXME","HACK","BUG","NOTE"]`)
 - `scan.ticket_patterns` - Regex patterns used globally for ticket detection
 - `scan.enable_ticket_words` - Promote task type words (e.g., "Feature") to signal words (built-in default: true)

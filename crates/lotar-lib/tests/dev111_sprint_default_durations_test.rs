@@ -162,3 +162,37 @@ fn dev111_out_of_range_sprint_length_does_not_panic_status_reads() {
     assert!(ok, "sprint list must not panic: {out}");
     assert!(out.contains("Huge"), "{out}");
 }
+
+/// DEV-1703: each layer sets one sprints key and leaves the others to the
+/// layers below, in the global view and in a project's.
+#[test]
+fn dev1703_a_layer_replaces_only_the_sprint_keys_it_sets() {
+    let (tmp, tasks_dir) = workspace();
+    fs::create_dir_all(tasks_dir.join("DEMO")).unwrap();
+    fs::write(tasks_dir.join("DEMO/config.yml"), "default:\n  priority: High\n").unwrap();
+    fs::write(
+        tasks_dir.join("config.yml"),
+        "default:\n  project: DEMO\nsprints:\n  defaults:\n    capacity_points: 8\n    length: 4w\n  notifications:\n    enabled: false\n",
+    )
+    .unwrap();
+    let home = TempDir::new().unwrap();
+    fs::write(home.path().join(".lotar"), "sprints:\n  defaults:\n    overdue_after: 12h\n").unwrap();
+
+    for scope in [&[][..], &["--project", "DEMO"]] {
+        let output = crate::common::lotar_cmd()
+            .unwrap()
+            .current_dir(tmp.path())
+            .env("HOME", home.path())
+            .env("LOTAR_IGNORE_HOME_CONFIG", "0")
+            .env("LOTAR_SPRINTS_DEFAULT_CAPACITY_HOURS", "40")
+            .args(["--config", "sprints_defaults_length=2w", "config", "show", "--full"])
+            .args(scope)
+            .output()
+            .unwrap();
+        let out = String::from_utf8_lossy(&output.stdout);
+        assert!(output.status.success(), "{scope:?}: {}", String::from_utf8_lossy(&output.stderr));
+        for line in ["length: 2w", "capacity_hours: 40", "overdue_after: 12h", "capacity_points: 8", "enabled: false"] {
+            assert!(out.contains(line), "{scope:?} lacks `{line}`:\n{out}");
+        }
+    }
+}

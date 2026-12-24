@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-23T19:58:34.608192+00:00
-modified: 2026-12-24T00:00:45.633662+00:00
+modified: 2026-12-24T10:11:32.838240+00:00
 effort: 2.30pt
 relationships:
   related:
@@ -48,6 +48,7 @@ references:
 - file: crates/lotar-lib/src/cli/handlers/task/history.rs
 - file: crates/lotar-lib/tests/task_history_git_test.rs
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afb51f234518f95fd21af12ed2ba3c114508488f27315da0da74b1829ba144596
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A819cd035433c41fbcd8634d31434c1937bf58f5d8b2ec2ac83b2dbf168226162
 description: |-
   For an archived ticket, `lotar task at` fails and `lotar task diff` prints nothing (exit 0) when the commit is given as `HEAD~1` instead of a hash from `lotar task history`. The empty diff reads as "nothing changed". Found in DEV-1683 with a build of `6d1d7bea6`.
 
@@ -196,4 +197,9 @@ history:
     new: Reviewing
   - field: assignee
     new: '@review'
+- at: 2026-12-24T10:11:32.838240+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A819cd035433c41fbcd8634d31434c1937bf58f5d8b2ec2ac83b2dbf168226162
 fix_provider: claude
