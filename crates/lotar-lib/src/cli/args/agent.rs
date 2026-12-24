@@ -162,7 +162,8 @@ pub struct AgentListJobsArgs {
     /// List at most this many jobs, the newest (with --ticket: of that ticket's jobs)
     #[arg(long, short = 'n', default_value = "20")]
     pub limit: usize,
-    /// Only this ticket's jobs (ID or number), including those under its earlier IDs
+    /// Only this ticket's jobs (ID or number), including those under its earlier IDs;
+    /// also a ticket of another registered repo, by its ID or `<repo>:<ID>`
     #[arg(long)]
     pub ticket: Option<String>,
 }

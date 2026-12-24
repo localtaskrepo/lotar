@@ -1,0 +1,65 @@
+title: Help of lotar add and lotar comment is 20 KB each, so agents page through it before most tickets and comments
+status: Todo
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-24T17:11:45.332668+00:00
+modified: 2026-12-24T17:24:33.250808+00:00
+effort: 3.81pt
+relationships:
+  related:
+  - DEV-1730
+  - DEV-1637
+description: |-
+  Agents look up the options of `lotar add` and `lotar comment` before using them, in most repos and nearly every time through `head` or `grep`, because the help is too long to read. A short option list first would answer in one call. Found on 2026-12-24 in the friction pass DEV-1730.
+
+  ## Evidence
+
+  From 1,499 Claude and Codex transcripts changed in the 30 hours before the pass:
+
+  | Help page | Sessions that opened it | Size (`--help` and `-h` alike) |
+  | --- | --- | --- |
+  | `lotar add` | 132 | 282 lines, 20 KB |
+  | `lotar comment` | 99 | 268 lines, 21 KB |
+  | `lotar task edit` | 78 | 35 lines, 2 KB |
+
+  - In the same time about 229 sessions ran a real `lotar add` (rough count).
+  - They mostly searched the `add` page for `finding`, `depends`, `related` and `priority`, and the `comment` page for `--check`, `--next` and `--commit`.
+  - The sessions that opened these pages were almost all lotar's own agent jobs. The job prompt (`crates/lotar-agent/src/services/agent_job_service/prompt.rs`) gave this pass no `lotar add` example.
+
+  ## Fix (suggestion)
+
+  - `lotar add -h` and `lotar comment -h` print a short page: the usage line, one line per option, two or three examples, and a last line that names `--help` for the full page. `--help` starts with the same short list.
+  - Consider the same for other subcommands with a long page, from one source, so the short list can't miss an option.
+  - The job prompt gets one `lotar add` line with the common options (type, priority, tag, related, description from stdin, `--format json`). It names no project's own values, such as its types or tags.
+
+  DEV-1637 (Done) made subcommand help reachable; this one is about its length.
+
+  ## Done when
+
+  - [ ] `lotar add -h` and `lotar comment -h` fit in 60 lines and name every option of the command. A test compares them with the command's real options.
+  - [ ] `--help` starts with that list, and the full text stays available.
+  - [ ] The job prompt shows one `lotar add` line with the common options; its test covers it.
+  - [ ] The help docs are updated where they describe `-h` and `--help`.
+  - [ ] A follow-up check ticket is filed: count the sessions that open the two pages again a few days after the release, against 132 and 99 in 30 hours.
+tags:
+- cli
+- spare
+history:
+- at: 2026-12-24T17:11:47.687796+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.81pt
+- at: 2026-12-24T17:24:33.073837+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-24T17:24:33.250808+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

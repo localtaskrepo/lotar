@@ -1,12 +1,50 @@
 title: 'Spare pass (2026-12-22, round 15): lotar improvements from agent friction'
-status: InProgress
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-24T12:43:16.893251+00:00
-modified: 2026-12-24T17:08:30.755872+00:00
+modified: 2026-12-24T17:12:40.877386+00:00
 effort: 1.69pt
+relationships:
+  related:
+  - DEV-1749
+  - DEV-1750
+  - DEV-1698
+  - DEV-1708
+  - DEV-1712
+  - DEV-1718
+  - DEV-1722
+  - DEV-1723
+  - DEV-1735
+comments:
+- date: 2026-12-24T17:11:55.775161+00:00
+  author: claude
+  text: |-
+    Friction pass done: two tickets filed, no code changed.
+
+    - **DEV-1749 (Bug, Medium):** finished tickets can stay InProgress with "work isn't on main yet", although they have nothing to merge. It happens when `main`'s newest commit is amended with ticket files after a job started from it. Confirmed in git on STAF-257; the times fit DEV-1735, and DEV-1712's merge conflict came from the same kind of amend.
+    - **DEV-1750 (Feature, Medium):** the help pages of `lotar add` and `lotar comment` are 20 KB each. In 30 hours, 132 and 99 agent sessions opened them, mostly to look up a few options. The ticket asks for a short option list first.
+
+    Also on STAF-257: I commented the cause there. It is still InProgress and can be closed.
+
+    Seen, not filed:
+    - One merge went to an agent because another git process held `index.lock` for a moment (DEV-1722). I confirmed only that one case.
+    - Six merges in a week didn't push because `main` held another ticket's unpushed commit, two of them on 2026-12-24 (DEV-1698, DEV-1723). At least DEV-1698 followed an earlier push that had stopped.
+    - Other repeats already have tickets, such as DEV-1708, DEV-1718 and DEV-1723.
+
+    Sources: the two evidence docs, the scorecard, 1,499 Claude and Codex transcripts and the automation comments in all repos. Antigravity sessions and outside sources weren't looked at.
+
+    Filed: DEV-1749, DEV-1750
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/scorecard.ts
+      result: passed
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+    next: the planner picks up DEV-1749 and DEV-1750
+  job: job-20261224T170739.018Z-166
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2ad6c96b609d0f8822ccdc18fe534c3dc36712e9c18fbfb8e49728ee7b4b301e
 description: |-
@@ -50,3 +88,27 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2ad6c96b609d0f8822ccdc18fe534c3dc36712e9c18fbfb8e49728ee7b4b301e
+- at: 2026-12-24T17:11:44.206575+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1749"]}'
+- at: 2026-12-24T17:11:45.682228+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1750"]}'
+- at: 2026-12-24T17:11:56.342556+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1698","DEV-1708","DEV-1712","DEV-1718","DEV-1722","DEV-1723","DEV-1735"]}'
+- at: 2026-12-24T17:12:40.877386+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

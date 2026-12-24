@@ -1,16 +1,87 @@
 title: Tag dialog suggests a tag the project no longer allows until the page reloads
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-24T16:48:58.675552+00:00
-modified: 2026-12-24T16:53:22.541685+00:00
+modified: 2026-12-24T17:30:54.937362+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-1713
-description: 'Left by DEV-1713: when the page still holds an old tag list, the task panel''s tag dialog suggests a tag that issue.tags no longer allows. Choosing it shows the server''s refusal. Done when: the dialog refreshes the allowed tags (or the config change reaches the page) so the refused tag isn''t suggested.'
+comments:
+- date: 2026-12-24T17:30:02.259210+00:00
+  author: claude
+  text: |-
+    An open tag dialog now follows changes to the project's tag list, without a page reload.
+
+    - **Cause:** the task panel loaded the project's config once, when it opened, and ignored the `config_updated` event the server sends.
+    - **Fix:** the panel loads the config again on that event, and after the event stream was interrupted (`view/composables/useTaskPanelState.ts`). Typed text, unsaved edits and the ticket's own tags stay.
+    - **Typed text:** when the list closes while a tag is typed, the "isn't configured" hint appears at once.
+    - **Reload fails:** the panel keeps the last list and tries again at the next change. The server still refuses a removed tag.
+    - **Also follows now:** the panel's other choices from the config (status, priority, type), since they come from the same request.
+    - **Tested with** an edited `config.yml` in the browser. A change saved in the settings page sends the same event; that path wasn't clicked through.
+    - **Overlap with main:** none, a trial merge is clean.
+
+    Screenshots: "ba" is typed, then `bakery` is removed from the list.
+    - before: [dark 1440](attachment:tag-dialog-list-changed-before-dark-1440.e7918dbdc23425d51802f966c46dca4c.png), [dark 1920](attachment:tag-dialog-list-changed-before-dark-1920.3d9220d3a46f347205332f80c42cc8c0.png), [dark 390](attachment:tag-dialog-list-changed-before-dark-390.bc662b641af94535317af33e42bdbda2.png), [light 1440](attachment:tag-dialog-list-changed-before-light-1440.83d6f76291860e473c77fe63c3b56c4c.png), [light 1920](attachment:tag-dialog-list-changed-before-light-1920.646b9a5f2ae19bb0a50388277d2e939b.png), [light 390](attachment:tag-dialog-list-changed-before-light-390.88a58998e5eaac61ef2e1bb157003181.png)
+    - after: [dark 1440](attachment:tag-dialog-list-changed-after-dark-1440.ca0067f395d76e4c95884f4dc32b5fdb.png), [dark 1920](attachment:tag-dialog-list-changed-after-dark-1920.8b9cc28218604d25ff796f5c0c1b6cd4.png), [dark 390](attachment:tag-dialog-list-changed-after-dark-390.893bef3d053f119d22bd72b5e265dd7f.png), [light 1440](attachment:tag-dialog-list-changed-after-light-1440.a1e5344b7b9829e0d59ba7bb85b1cdd4.png), [light 1920](attachment:tag-dialog-list-changed-after-light-1920.b705f7eb0044e82d909cb7ec02313f7b.png), [light 390](attachment:tag-dialog-list-changed-after-light-390.1375151ef50ad5315badebdc205b5151.png)
+  report:
+    commits:
+    - hash: 00a967b5e
+      what: the panel reloads the config, with unit and smoke tests
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 502 UI unit and 15 smoke tests
+    - command: npm run test:smoke:agent -- smoke/tests/ui.edit-tags.smoke.spec.ts
+      result: passed
+      reason: the new test fails without the fix, as do the 5 new unit tests
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: review, then merge
+  job: job-20261224T165322.738Z-252
+- date: 2026-12-24T17:30:49.784142+00:00
+  author: automation
+  text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
+  job: job-20261224T173027.607Z-308
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6df97124120f27f098cad09a3bbaf949c5fe8885fb79b9a6542296f3f2d0f949
+- attachment: tag-dialog-list-changed-after-dark-1440.ca0067f395d76e4c95884f4dc32b5fdb.png
+- attachment: tag-dialog-list-changed-after-dark-1920.8b9cc28218604d25ff796f5c0c1b6cd4.png
+- attachment: tag-dialog-list-changed-after-dark-390.893bef3d053f119d22bd72b5e265dd7f.png
+- attachment: tag-dialog-list-changed-after-light-1440.a1e5344b7b9829e0d59ba7bb85b1cdd4.png
+- attachment: tag-dialog-list-changed-after-light-1920.b705f7eb0044e82d909cb7ec02313f7b.png
+- attachment: tag-dialog-list-changed-after-light-390.1375151ef50ad5315badebdc205b5151.png
+- attachment: tag-dialog-list-changed-before-dark-1440.e7918dbdc23425d51802f966c46dca4c.png
+- attachment: tag-dialog-list-changed-before-dark-1920.3d9220d3a46f347205332f80c42cc8c0.png
+- attachment: tag-dialog-list-changed-before-dark-390.bc662b641af94535317af33e42bdbda2.png
+- attachment: tag-dialog-list-changed-before-light-1440.83d6f76291860e473c77fe63c3b56c4c.png
+- attachment: tag-dialog-list-changed-before-light-1920.646b9a5f2ae19bb0a50388277d2e939b.png
+- attachment: tag-dialog-list-changed-before-light-390.88a58998e5eaac61ef2e1bb157003181.png
+description: |-
+  With the task panel open, a change to the project's `issue.tags` doesn't reach the page. The tag dialog keeps suggesting a tag the project no longer allows, and choosing it shows the server's refusal. Left by DEV-1713.
+
+  ## Cause
+  The task panel (`view/composables/useTaskPanelState.ts`) loads the project's config when it opens and ignores the `config_updated` event the server already sends.
+
+  ## Fix
+  The panel loads the config again on `config_updated`, and when the event stream reconnects after a break.
+
+  ## Done when
+  - [x] Panel or tag dialog open, `issue.tags` changed (settings in another tab, CLI or an edited `config.yml`): the dialog stops suggesting a removed tag and suggests an added one, without a page reload.
+  - [x] The same when the list goes from `*` (any tag) to a closed list: the text already typed gets the "isn't configured" hint. Back to `*`: any tag is accepted again.
+  - [x] A change that arrives while the panel still loads its config, or while the event stream was down, is picked up too.
+  - [x] The reload leaves the rest alone: the ticket's own tags stay (also a removed one), unsaved edits and typed text stay, the pickers don't go empty meanwhile. The server's current config wins over the page's copy.
+  - [x] The reload fails: the panel keeps the last list, shows no error, and tries again at the next change or opening. The server still refuses a removed tag, as DEV-1713 made it.
+  - [x] A smoke test that fails before the fix covers it.
 tags:
 - ui
 - spare
@@ -36,3 +107,125 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-24T17:19:55.726157+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T17:19:57.252016+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6df97124120f27f098cad09a3bbaf949c5fe8885fb79b9a6542296f3f2d0f949
+- at: 2026-12-24T17:20:41.179074+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +15 -1 lines
+- at: 2026-12-24T17:29:47.700996+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tag-dialog-list-changed-after-dark-1440.ca0067f395d76e4c95884f4dc32b5fdb.png
+- at: 2026-12-24T17:29:47.840717+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tag-dialog-list-changed-after-dark-1920.8b9cc28218604d25ff796f5c0c1b6cd4.png
+- at: 2026-12-24T17:29:48.037293+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tag-dialog-list-changed-after-dark-390.893bef3d053f119d22bd72b5e265dd7f.png
+- at: 2026-12-24T17:29:48.188017+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tag-dialog-list-changed-after-light-1440.a1e5344b7b9829e0d59ba7bb85b1cdd4.png
+- at: 2026-12-24T17:29:48.367404+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tag-dialog-list-changed-after-light-1920.b705f7eb0044e82d909cb7ec02313f7b.png
+- at: 2026-12-24T17:29:48.591436+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tag-dialog-list-changed-after-light-390.1375151ef50ad5315badebdc205b5151.png
+- at: 2026-12-24T17:29:48.780167+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tag-dialog-list-changed-before-dark-1440.e7918dbdc23425d51802f966c46dca4c.png
+- at: 2026-12-24T17:29:49.022783+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tag-dialog-list-changed-before-dark-1920.3d9220d3a46f347205332f80c42cc8c0.png
+- at: 2026-12-24T17:29:49.264962+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tag-dialog-list-changed-before-dark-390.bc662b641af94535317af33e42bdbda2.png
+- at: 2026-12-24T17:29:49.490182+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tag-dialog-list-changed-before-light-1440.83d6f76291860e473c77fe63c3b56c4c.png
+- at: 2026-12-24T17:29:49.708838+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tag-dialog-list-changed-before-light-1920.646b9a5f2ae19bb0a50388277d2e939b.png
+- at: 2026-12-24T17:29:49.917694+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tag-dialog-list-changed-before-light-390.88a58998e5eaac61ef2e1bb157003181.png
+- at: 2026-12-24T17:29:52.241098+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-24T17:29:52.590557+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-24T17:29:52.951805+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-24T17:29:53.233775+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-24T17:29:53.569438+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-24T17:29:53.878266+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-24T17:30:26.875902+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-24T17:30:54.937362+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+fix_provider: claude

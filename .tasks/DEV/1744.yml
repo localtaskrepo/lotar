@@ -1,19 +1,78 @@
 title: 'Smoke ui.agent-jobs ''shows why work waits: a memory hold and provider holds'' failed once on CI, passed on rerun'
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-24T16:48:57.934888+00:00
-modified: 2026-12-24T16:53:10.434505+00:00
+modified: 2026-12-24T17:24:18.695798+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-1713
+comments:
+- date: 2026-12-24T17:23:55.366162+00:00
+  author: claude
+  text: |-
+    Fixed: the flaky test had found a real bug. On a phone, the "Waits" line on the Agents page cut off its last count when seven reasons showed at once.
+
+    - **What failed:** CI stopped at line 753, the check that every count fits at 390 px, not at the hold rows. Waiting longer in the test would have hidden the bug.
+    - **Cause:** the line usually has six reasons. If the worker's memory hold is missing at that moment, `fix` waits for a free slot, a seventh reason. Seven need 205 px and 196 px are there. The CI log doesn't show the reasons, so the seventh is inferred; setting it here gives the same error every time.
+    - **Page fix:** `view/features/agents/AgentQueueState.vue`, phone only: slightly narrower gaps and shortest labels, so seven fit. Eight or more can still be cut off.
+    - **Test fix:** `smoke/tests/ui.agent-jobs.smoke.spec.ts` now always sets the seven reasons. It failed before the page fix and passes after it.
+    - **Overlap with main:** none.
+
+    Screenshots with seven reasons:
+    - 390 light: [before](attachment:agents-before-light-390.8e20840e362afc85619b185d7dfbe080.png), [after](attachment:agents-after-light-390.58f58f2cb4cc510f33eea14341ef67f4.png)
+    - 390 dark: [before](attachment:agents-before-dark-390.888aec43c4ff1996db0a280d627581c7.png), [after](attachment:agents-after-dark-390.283dc9a3c7c91db1016ce0876e6e71e9.png)
+    - 1440 light: [before](attachment:agents-before-light-1440.13105badaa099a40a53c1f50b3ff8d99.png), [after](attachment:agents-after-light-1440.13105badaa099a40a53c1f50b3ff8d99.png)
+    - 1440 dark: [before](attachment:agents-before-dark-1440.cc2949a898ab423100af7778816aac65.png), [after](attachment:agents-after-dark-1440.cc2949a898ab423100af7778816aac65.png)
+    - 1920 light: [before](attachment:agents-before-light-1920.60a33e110e0f1a478addb21c476a2961.png), [after](attachment:agents-after-light-1920.60a33e110e0f1a478addb21c476a2961.png)
+    - 1920 dark: [before](attachment:agents-before-dark-1920.0087ec756c44fc0028b5ba64669b8fa8.png), [after](attachment:agents-after-dark-1920.0087ec756c44fc0028b5ba64669b8fa8.png)
+
+    Before and after are identical files at 1440 and 1920, as expected: only the phone layout changed.
+  report:
+    commits:
+    - hash: 70b7c6ec1
+      what: seven wait reasons fit the phone line; the test sets them itself
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: its seven parts run separately, in parallel
+    - command: npm run test:changed -- --no-build
+      result: passed
+      reason: right after npm run build:smoke; 398 unit, 34 smoke
+    - command: smoke 'shows why work waits', repeated
+      result: passed
+      reason: 4 of 4
+    - command: npm run smoke on CI
+      result: not_run
+      reason: the merge runs it
+    next: Review, then merge; the merge's CI smoke is the ticket's check
+  job: job-20261224T165310.626Z-250
+- date: 2026-12-24T17:24:17.653172+00:00
+  author: automation
+  text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
+  job: job-20261224T172406.027Z-284
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af9ba61c57983b7747e395e3afbc7438915059304a200694c361e0553ad88d18b
+- attachment: agents-after-dark-1440.cc2949a898ab423100af7778816aac65.png
+- attachment: agents-after-dark-1920.0087ec756c44fc0028b5ba64669b8fa8.png
+- attachment: agents-after-dark-390.283dc9a3c7c91db1016ce0876e6e71e9.png
+- attachment: agents-after-light-1440.13105badaa099a40a53c1f50b3ff8d99.png
+- attachment: agents-after-light-1920.60a33e110e0f1a478addb21c476a2961.png
+- attachment: agents-after-light-390.58f58f2cb4cc510f33eea14341ef67f4.png
+- attachment: agents-before-dark-1440.cc2949a898ab423100af7778816aac65.png
+- attachment: agents-before-dark-1920.0087ec756c44fc0028b5ba64669b8fa8.png
+- attachment: agents-before-dark-390.888aec43c4ff1996db0a280d627581c7.png
+- attachment: agents-before-light-1440.13105badaa099a40a53c1f50b3ff8d99.png
+- attachment: agents-before-light-1920.60a33e110e0f1a478addb21c476a2961.png
+- attachment: agents-before-light-390.8e20840e362afc85619b185d7dfbe080.png
 description: 'Found: CI run https://github.com/localtaskrepo/lotar/actions/runs/51625055593 attempt 1 on 7dae153ae (DEV-1713 merge, a tag change that doesn''t touch the Agents page) failed: AssertionError expected { all: false, counts: false, … } to match object { head: true, counts: true } at smoke/tests/ui.agent-jobs.smoke.spec.ts:683. Attempt 2, the same commit, passed. main 00480e6ac passed. The spec is already in the wall-clock group. Check: npm run smoke repeated on CI. Done: the test waits for the hold rows instead of reading them once.'
 tags:
 - health
 - spare
+- ui
 custom_fields:
   finding: smoke-flake:ui.agent-jobs-memory-hold
 history:
@@ -38,3 +97,96 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-24T17:18:34.914784+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T17:18:36.345268+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af9ba61c57983b7747e395e3afbc7438915059304a200694c361e0553ad88d18b
+- at: 2026-12-24T17:23:28.063653+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-1440.cc2949a898ab423100af7778816aac65.png
+- at: 2026-12-24T17:23:28.197896+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-1920.0087ec756c44fc0028b5ba64669b8fa8.png
+- at: 2026-12-24T17:23:28.323647+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-390.283dc9a3c7c91db1016ce0876e6e71e9.png
+- at: 2026-12-24T17:23:28.451306+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-light-1440.13105badaa099a40a53c1f50b3ff8d99.png
+- at: 2026-12-24T17:23:28.580770+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-light-1920.60a33e110e0f1a478addb21c476a2961.png
+- at: 2026-12-24T17:23:28.708049+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-light-390.58f58f2cb4cc510f33eea14341ef67f4.png
+- at: 2026-12-24T17:23:28.832506+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-dark-1440.cc2949a898ab423100af7778816aac65.png
+- at: 2026-12-24T17:23:28.957171+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-dark-1920.0087ec756c44fc0028b5ba64669b8fa8.png
+- at: 2026-12-24T17:23:29.088766+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-dark-390.888aec43c4ff1996db0a280d627581c7.png
+- at: 2026-12-24T17:23:29.213464+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-light-1440.13105badaa099a40a53c1f50b3ff8d99.png
+- at: 2026-12-24T17:23:29.337412+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-light-1920.60a33e110e0f1a478addb21c476a2961.png
+- at: 2026-12-24T17:23:29.466306+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-light-390.8e20840e362afc85619b185d7dfbe080.png
+- at: 2026-12-24T17:23:55.117187+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, ui
+- at: 2026-12-24T17:24:05.822144+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-24T17:24:18.695798+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+fix_provider: claude

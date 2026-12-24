@@ -1,17 +1,17 @@
 title: In a git worktree lotar show doesn't find another repo's ticket, the main checkout does
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-24T12:40:11.952645+00:00
-modified: 2026-12-24T16:50:50.300180+00:00
+modified: 2026-12-24T17:16:32.052186+00:00
 effort: 2.36pt
 relationships:
   related:
   - DEV-1724
   - DEV-1542
   - DEV-1736
+  - DEV-1523
 comments:
 - date: 2026-12-24T16:09:54.280646+00:00
   author: claude
@@ -75,9 +75,45 @@ comments:
       result: not_run
       reason: the merge runs them
   job: job-20261224T164321.050Z-159
+- date: 2026-12-24T17:11:10.120820+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1728` is in `main`.
+
+    - Rebased `agent/DEV-1728` onto `main` (`41935f89053d`): `a0a09cd53b52`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 16 min on `a0a09cd53b52`: https://github.com/localtaskrepo/lotar/actions/runs/51629103461
+    - Fast-forwarded `main` to `a0a09cd53b52`
+    - Amended the pending `.tasks` changes into the merged commit: `50f824e0bb32`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 50f824e0b
+      what: DEV-1728 In a git worktree lotar show doesn't find another repo's ticket, the main checkout does
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51629103461'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51629103461'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51629103461'
+- date: 2026-12-24T17:16:18.260551+00:00
+  author: automation
+  text: DEV-1728 is on main (`@localtaskrepo/lotar` at `50f824e0b`, `step lotar` at `50f824e0b`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 50f824e0bb32255670666ca925e321e8f0d7c3fd
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A43efcd72aad6fc2138068d5afa4d7baf8d1c12abbfccac7383d7cd14d5b9e8df
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3d150dc20a953a8660ebd4572e848a35345fd6867d3aa3cb3bb6d71d1793488e
+releases:
+- 34
 description: |-
   In a git worktree, `lotar show DEV-1665` answers `not found` for a ticket of another registered repo, while the same command in that repo's main checkout reads it (DEV-1542). Agents work in worktrees, so they miss that lookup whenever they leave out `--tasks-dir`.
 
@@ -179,5 +215,44 @@ history:
     new: '@merge'
   - field: tags
     old: spare, review-passed
+    new: spare
+- at: 2026-12-24T17:11:19.033943+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2026-12-24T17:16:18.002796+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-24T17:16:18.562944+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-24T17:16:18.932617+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-24T17:16:20.721660+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-24T17:16:31.755230+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-24T17:16:32.052186+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
     new: spare
 fix_provider: claude

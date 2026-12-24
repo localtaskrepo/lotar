@@ -1,0 +1,69 @@
+title: 'A branch made before main''s tip was amended counts as unlanded work: finished tickets stay InProgress and rebases conflict in .tasks'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-24T17:11:43.599779+00:00
+modified: 2026-12-24T17:24:30.847734+00:00
+effort: 2.29pt
+relationships:
+  related:
+  - DEV-1730
+  - DEV-1712
+  - DEV-1735
+description: |-
+  When `main`'s newest commit is amended with ticket files after a job's worktree was made from it, the job's branch keeps the old copy of that commit. lotar then counts another ticket's commit as this ticket's unlanded work. Finished tickets stay InProgress, and merges conflict in ticket files. Found on 2026-12-24 in the friction pass DEV-1730.
+
+  ## What happened on 2026-12-24
+
+  - **STAF-257** (a pass without commits) ended with "STAF-257's work isn't on main yet: merge it first" and stayed InProgress with @fix.
+    - `agent/STAF-257` has no commit of its own. Its tip is `b0fb73c`, the STAF-246 commit that was `main`'s tip when the branch was made.
+    - `main` was amended at 09:01 PST to `2b6cdb2`. The two differ only in `.tasks/STAF/246.yml` and `.tasks/STAF/257.yml`.
+    - `git cherry -v main agent/STAF-257` lists `b0fb73c` with `+`.
+  - **DEV-1735** got the same comment and stayed InProgress for 85 minutes, until it was closed by hand. Its job started at 06:24 PST, while `main`'s tip was `9f5fb4667`; that commit was amended to `de7b03b3a` at 06:31. Its branch is gone, so this cause is inferred from the times.
+  - **DEV-1712**'s merge had rebased onto the same `9f5fb4667`. Its next rebase conflicted in `.tasks/DEV/1731.yml` and went to the merge agent, which solved it with `git rebase --onto main 9f5fb4667`.
+
+  The same "isn't on main yet" comment is on 17 other tickets since 2026-12-08. Their causes weren't checked.
+
+  ## Cause (read in the code, not reproduced in a test)
+
+  - `ticket_work_landed` in `crates/lotar-agent/src/services/agent_job_service/landing.rs` asks `commit_landed` about the branch. The old copy isn't on `main`, and merging it conflicts in the ticket files.
+  - `superseded_removal` in `worktree.rs` doesn't help: it only accepts a commit on `main` whose subject starts with this ticket's ID, and the replaced commit names another ticket.
+  - `rebase` in `merge.rs` runs a plain `git rebase <target>`, which replays the old copy.
+
+  ## Fix (suggestion)
+
+  Recognise a branch commit that is an old copy of a commit on `main`: same author, author date and subject, and the same changes outside the tasks directory. `main`'s reflog may help to confirm it. Leave such commits out when judging whether work landed, and rebase only the commits after them (`--onto`). A commit that differs outside the tasks directory still counts as work.
+
+  ## Done when
+
+  - [ ] Test: a branch made from `main`'s tip, without commits of its own, counts as landed after that tip is amended with ticket files. The job's Done goes through.
+  - [ ] Test: a branch with one commit on top of the old copy still counts as not landed, and lotar's merge rebases and lands only that commit, without a conflict or the merge agent.
+  - [ ] Test: when the old copy differs from `main`'s commit outside the tasks directory, it still counts as unlanded work.
+  - [ ] `docs/help/agent.md` and `docs/help/automation.md` say so where they describe what counts as landed.
+tags:
+- agent
+- spare
+history:
+- at: 2026-12-24T17:11:44.855409+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1735"]}'
+- at: 2026-12-24T17:11:45.424700+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt
+- at: 2026-12-24T17:24:30.715387+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent
+    new: agent, spare
+- at: 2026-12-24T17:24:30.847734+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

@@ -31,6 +31,7 @@ lotar --tasks-dir "$TASKS_DIR" list -p "$PROJECT" '/word|other|third/' --limit 1
 lotar --tasks-dir "$TASKS_DIR" show "$TASK_ID" --brief          # comments cut to one line; takes several IDs
 lotar --tasks-dir "$TASKS_DIR" show "$TASK_ID" --comment 3,5-7  # these comments in full; --last <N>: the newest, also with --brief or several IDs
 lotar --tasks-dir "$TASKS_DIR" task relationships "$TASK_ID"
+lotar --tasks-dir "$TASKS_DIR" agent list-jobs --ticket "$TASK_ID"  # its agent jobs; also for a ticket of another registered repo
 ```
 
 ## Use available tools

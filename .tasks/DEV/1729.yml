@@ -1,16 +1,72 @@
 title: lotar agent list-jobs --ticket says no job logs for a ticket of another repo that has jobs
-status: Todo
+status: Merging
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-24T12:40:20.604683+00:00
-modified: 2026-12-24T12:45:53.680592+00:00
+modified: 2026-12-24T17:30:12.255805+00:00
 effort: 3.88pt
 relationships:
   related:
   - DEV-1724
   - DEV-1542
+comments:
+- date: 2026-12-24T17:23:48.718060+00:00
+  author: claude
+  text: |-
+    `lotar agent list-jobs --ticket <ID>` now lists the jobs of a ticket in another registered repo, also as `<repo>:<ID>`.
+
+    - **Checked on the real case:** the new build, run in `~/Development/local` with `--ticket DEV-1719`, prints `From repo lotar: …`, that repo's queue holds and `job-20261224T115223.270Z-300 … completed`.
+    - **How:** it uses the lookup of `lotar show` (`ReadTarget` in `task/elsewhere.rs`). Everything after it reads that repo's folder: logs, pauses, holds, `running` or `unknown`.
+    - **Several repos hold the project:** an error names them and suggests `<repo>:<ID>`. In none, or a local ticket without jobs: `No job logs found`, as before.
+    - **Also fixed:** a `repos` entry with a relative path (`../other`) hid that repo's job logs, because the log reader refuses paths with `..`. `lotar task timeline` of another repo's ticket uses the same lookup, so the fix covers it too.
+    - **Tests:** the memory hold has no test of its own (it is saved per machine, and only its settings come from the repo); pauses and the disk hold do.
+    - **Docs:** `docs/help/agent.md`, `docs/help/task.md`, and a line in the skill `docs/help/skills/lotar-workflow`.
+    - **Overlap:** none. `main` has no newer commits, and no running thread is on these files.
+
+    Predicts: agents that check a stalled ticket of another repo with `--ticket` see its jobs instead of `No job logs found`.
+    Must not change: `list-jobs` without `--ticket`, and tickets of a project in this folder.
+    Check on: seen in this job (the real case above), so no follow-up ticket.
+  report:
+    commits:
+    - hash: 7267ef658
+      what: list-jobs --ticket reads a ticket of another registered repo; tests, help, skill
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev1729_/)'
+      result: passed
+      reason: 4 tests, all failed before the change
+    - command: nextest for dev1542, 1544, 1690, 1728, 1668, 1637, 837, 604, 518, help and skill tests
+      result: passed
+      reason: 75 tests
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the changed files
+    - command: full suites (npm test, npm run smoke)
+      result: not_run
+      reason: the merge runs them
+    next: Review on another model, then merge
+  job: job-20261224T171522.011Z-173
+- date: 2026-12-24T17:29:55.858740+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `7267ef658` (only commit on `main..HEAD`, `main` has none newer) against the Done when, DEV-1542 and the fix comment, which has its Predicts / Must not change / Check on lines.
+    - **Code:** `list_jobs` in `crates/lotar-lib/src/cli/handlers/agent/run.rs:347` swaps in the other repo's resolver before anything else runs, so the logs, pauses, holds and `running` state all come from there. `ReadTarget::find_unambiguous` (`task/elsewhere.rs:32`) gives the several-repos error. A local project still wins (`external_tasks::qualify`/`candidates`), and a project in no repo still says `No job logs found`.
+    - **`without_parent_steps`:** this also changes `show`, `timeline` and `relationships`. They now print the resolved path for a `../other` entry instead of the raw one, which is harmless.
+    - **Tests:** the new `dev1729_*` tests cover each Done when case, including missing and unreadable folders and no-ticket listing. I didn't rerun them on `main`, but its `list_jobs` reads only the local folder, so they would fail there.
+    - **Reran:** `cargo nextest run -p lotar-lib -E 'test(/^dev1729_|^dev1542_|^dev1728_|list_jobs|timeline|external_task|cross_repo|relationships/)'` passed (52 tests). `cargo clippy -p lotar-lib --all-targets -D warnings`, `rustfmt --check` and `prettier --check` on the changed files also passed.
+    - **Real case:** the branch build, run in `~/Development/local` with `--ticket DEV-1719`, prints `From repo lotar: …`, that repo's holds and `job-20261224T115223.270Z-300 completed`. The JSON output keeps `jobs`, `memory_hold`, `disk_hold` and `pauses`.
+    - **Not run:** `npm run lint` in full, `test:changed` (no UI files changed) and the full suites, which the merge runs.
+    - **Docs:** `agent.md`, `task.md` and the skill line match the behaviour.
+    - No findings, no tickets filed.
+  job: job-20261224T172609.960Z-179
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1dfeebed841a53ff55213b9c026f4cc3c3f066b22fda36950f33f3b5d08e7691
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5b8e54b9d434fa47222974c28001625a5757b26bbd1931004cdee99a45c5a8c7
 description: "`lotar agent list-jobs --ticket DEV-1719` run in another repo answers `No job logs found for DEV-1719.`, although that ticket has a job in its own repo. An agent that checks why a ticket stalled can take that for \"no job ever ran\".\n\n**Seen** (0.18.0-next.10, 2026-12-24):\n\n```text\n$ cd ~/Development/local && lotar agent list-jobs --ticket DEV-1719\nℹ️  No job logs found for DEV-1719.\n$ cd ~/Development/@localtaskrepo/lotar && lotar agent list-jobs --ticket DEV-1719\njob-20261224T115223.270Z-300\tDEV-1719\tcompleted\tt3\n```\n\n**How often:** about 19 Claude sessions of the `local` repo from 2026-12-22 to 12-24 looked for the jobs of another repo's ticket this way, mostly while checking a stalled ticket. Nearly all used `list-jobs | grep <ID>`, which can't give a hint, so this helps only those that use `--ticket` (spare pass DEV-1724). `lotar show <ID>` already reads such a ticket (DEV-1542).\n\nWhere: `crates/lotar-lib/src/cli/handlers/agent/run.rs` (`list-jobs`). The lookup exists: `external_tasks::candidates` and `tasks_dir` in `crates/lotar-tasks/src/services/external_tasks.rs`.\n\n## Done when\n\n- [ ] A failing test comes first.\n- [ ] `lotar agent list-jobs --ticket <ID>` lists the jobs of a ticket whose project is in no tasks folder here and in exactly one registered repo. Text output starts with the `From repo <name>: <tasks folder>` line that `lotar show` prints; JSON on stdout stays valid and keeps its fields.\n- [ ] `--ticket <repo>:<ID>` works too.\n- [ ] The queue notices (pauses, memory and disk hold) and `running` or `unknown` are those of the repo the jobs come from.\n- [ ] A project in this tasks folder always wins: a local ticket without jobs says `No job logs found` as today, without a look elsewhere.\n- [ ] The project is in several registered repos: an error names them and suggests `<repo>:<ID>`. In none: as today. A registered folder that is missing or unreadable doesn't break the command.\n- [ ] Without `--ticket`, `list-jobs` lists only this repo's jobs, as today.\n- [ ] `docs/help/agent.md` (`list-jobs`) and `docs/help/task.md` (Tasks in another repo) say so.\n- [ ] The job prompt or skill `lotar-workflow` (`docs/help/skills/lotar-workflow`) names `lotar agent list-jobs --ticket <ID>` for a ticket's jobs, also in another repo, if it doesn't yet.\n\nNot part of this: `agent logs`, `agent status`, `agent queue`, cancelling jobs in another repo, the REST API and MCP."
 tags:
 - spare
@@ -31,3 +87,47 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-24T17:16:58.322724+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T17:17:25.532299+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1dfeebed841a53ff55213b9c026f4cc3c3f066b22fda36950f33f3b5d08e7691
+- at: 2026-12-24T17:24:08.918851+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-24T17:27:08.104070+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5b8e54b9d434fa47222974c28001625a5757b26bbd1931004cdee99a45c5a8c7
+- at: 2026-12-24T17:29:56.443407+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-24T17:30:12.255805+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude

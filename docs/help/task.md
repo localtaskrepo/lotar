@@ -312,6 +312,9 @@ same JSON as in that repo. A project in a tasks folder of this repo always wins:
 a number it lacks is `not found`, without a look elsewhere. So is a ticket whose
 project is in no registered repo, or in several (the error names them; use
 `<repo>:<ID>`). Registered folders that are missing or unreadable are skipped.
+[`lotar agent list-jobs --ticket <ID>`](./agent.md) lists the agent jobs of such a
+ticket by the same rules, except that a project in no registered repo is no
+error: it says `No job logs found`, as for a local ticket without jobs.
 To search every registered repo at once, use
 [`lotar list --all-repos`](./list.md#all-registered-repos).
 All of this works in a linked git worktree too, without `--tasks-dir`: the repos

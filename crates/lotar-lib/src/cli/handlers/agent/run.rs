@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::cli::handlers::task::context::TaskCommandContext;
+use crate::cli::handlers::task::elsewhere::ReadTarget;
 use crate::config::AgentConfigExt;
 use crate::errors::LoTaRResult;
 
@@ -344,7 +345,13 @@ impl AgentHandler {
     }
 
     pub(super) fn list_jobs(args: &AgentListJobsArgs, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
-        let ticket = args.ticket.as_deref().map(|raw| resolve_ticket(raw.trim(), project, resolver)).transpose()?;
+        // A ticket of another registered repo: everything below reads that repo's folder (DEV-1729).
+        let target = args.ticket.as_deref().map(|raw| ReadTarget::find_unambiguous(raw.trim(), resolver)).transpose()?;
+        let resolver = target.as_ref().map_or(resolver, |target| &target.resolver);
+        let ticket = target.as_ref().map(|target| resolve_ticket(&target.id, project, resolver)).transpose()?;
+        if let Some(target) = &target {
+            target.announce(renderer);
+        }
         // The ticket's current and earlier IDs (DEV-183).
         let ticket_ids = ticket.as_deref().map(|id| crate::services::agent_usage_history::ticket_and_earlier_ids(&resolver.path, id));
         // New jobs that wait for memory (DEV-623) or disk space (DEV-837) have no log yet.

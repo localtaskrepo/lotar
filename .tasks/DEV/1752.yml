@@ -1,0 +1,42 @@
+title: lotar push leaves the old priority, type or status label next to the new one when that field maps to labels without values
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-24T17:19:52.359918+00:00
+modified: 2026-12-24T17:19:59.665683+00:00
+effort: 2.29pt
+relationships:
+  depends_on:
+  - DEV-1742
+  related:
+  - DEV-1742
+description: |-
+  Found in the review of DEV-1742.
+
+  Since DEV-1742, an update that sends no tags keeps the issue's labels and replaces only those in a scalar field's `values` (`replaceable_labels` in `crates/lotar-lib/src/services/sync_service/mapping.rs`). A `priority`, `type` or `status` mapped to `labels` without `values` pushes the raw name, so changing High to Low leaves both `High` and `Low` on the issue. `docs/help/sync.md` documents this as a limit. Before DEV-1742 the whole list was replaced (with no `tags` mapping), which removed the old label.
+
+  Possible fix: without `values`, treat the project's configured names for that field (`issue.priorities`, `issue.types`, `issue.states`) as its labels, matched case-insensitively.
+
+  ## Done when
+  - [ ] With `priority` (and `type`, `status`) mapped to `labels` without `values` and no tags sent, an update replaces the label of the old configured value and keeps labels no mapping knows, for GitHub and Jira.
+  - [ ] A test that fails before the fix covers it.
+  - [ ] `docs/help/sync.md` drops the limit.
+tags:
+- sync
+history:
+- at: 2026-12-24T17:19:52.999663+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1742"]}'
+- at: 2026-12-24T17:19:53.821626+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt
+- at: 2026-12-24T17:19:59.665683+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1742"]}'

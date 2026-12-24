@@ -1,15 +1,50 @@
 title: lotar task move back to an earlier project puts an open ticket into the archive when its stub is archived
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-24T16:55:14.955371+00:00
-modified: 2026-12-24T16:55:51.827268+00:00
+modified: 2026-12-24T17:30:46.094132+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-1743
+comments:
+- date: 2026-12-24T17:30:23.280167+00:00
+  author: claude
+  text: |-
+    A ticket moved back to an earlier project now takes its old number and lands where it belongs: open ones in the normal folder, archived ones in `@archive`.
+
+    - **Fix** (`crates/lotar-tasks/src/services/task_move.rs`): the ticket's own state picks the folder, not the stub's. A ticket from a subfolder returns to that subfolder. `--dry-run` names the same ID.
+    - **One file per number**: the old stub is removed in the same transaction. Transactions could only write files, so `crates/lotar-core/src/storage/transaction.rs` gained `stage_removal`, with rollback and crash recovery.
+    - **Older versions**: if a move crashes halfway, a lotar from before this change refuses its journal as corrupt instead of guessing. The new version recovers it.
+    - **Limit**: a stub restored by a rollback gets default file permissions, with the same content.
+    - **Tests**: three new ones in `dev183_move_test.rs` (open, archived, failed move) failed before the fix and pass now. A new unit test covers the removal's rollback and crash recovery.
+    - **Docs**: `docs/help/task.md` and `docs/developers/task-model.md`.
+    - **Overlap**: none. `main` has nothing newer, and no other agent branch touches the two source files.
+  report:
+    commits:
+    - hash: f1e549d24
+      what: move back lands in the right folder and removes the old stub
+    checks:
+    - command: 'cargo nextest run (dev183_move, transaction, archive, storage_safety, dev15, dev55, dev89: 224 tests)'
+      result: passed
+    - command: npm run lint (its seven parts, run in parallel)
+      result: passed
+    - command: npm run test:changed -- --list
+      result: passed
+      reason: picks no UI or smoke spec for these files
+    - command: npm run test:agent
+      result: not_run
+      reason: the merge runs it
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review
+  job: job-20261224T165552.019Z-255
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A26e582278a9cf4ba0ed4d6e909622e694f278c6355f512db801e18afcff52699
 description: |-
   A ticket that is not archived can disappear into `@archive` when it is moved back to a project it came from. It then is missing from `lotar list` and read-only, while the move reports success. Found in the spare pass DEV-1743 (2026-12-24, `lotar` 0.18.0-next.11; the code on `main` at `41935f890` is the same).
 
@@ -60,3 +95,24 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-24T17:26:07.579355+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T17:26:09.830384+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A26e582278a9cf4ba0ed4d6e909622e694f278c6355f512db801e18afcff52699
+- at: 2026-12-24T17:30:46.094132+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude
