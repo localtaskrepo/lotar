@@ -2942,156 +2942,36 @@ fn dequeue_startable(tasks_dir: &Path, holds: &[Hold]) -> LoTaRResult<Vec<AgentQ
     // entries that still wait for their provider's slot (DEV-1243).
     provider_slots.drop_claims(tasks_dir);
     with_locked_queue(tasks_dir, |state| {
-        let mut slots = match job_slots(tasks_dir, &state.pending, &own_jobs) {
+        let slots = match job_slots(tasks_dir, &state.pending, &own_jobs) {
             Ok(slots) => slots,
             Err(err) => {
                 entries = Err(err);
                 return;
             }
         };
-        // The saved pauses first: only they are changed and saved. The
-        // gate's holds apply beside a saved hold on the same provider: a
-        // saved hold's recheck doesn't start a job over the threshold.
-        let saved = state.pauses.len();
         let mut pauses = state.pauses.clone();
         pauses.extend(gate_holds.iter().cloned());
         let own: HashSet<String> = own_jobs.iter().map(|(ticket, _)| ticket.clone()).chain(state.taken.iter().map(|entry| entry.ticket_id.clone())).collect();
-        // Each pause gives one held entry a try when it is due; an entry
-        // two pauses hold takes it only when both are due ([`try_takes`]).
-        let mut retry_due: Vec<bool> = pauses.iter().map(|pause| pause.try_free(tasks_dir, None, |ticket| own.contains(ticket))).collect();
-        // Tickets with a job here or in another process: their entries wait
-        // without a slot, so the entries after them start meanwhile (DEV-786).
-        let mut busy: Vec<String> =
-            own.iter().cloned().chain(crate::services::agent_active_jobs::list(tasks_dir).into_iter().map(|job| job.ticket_id)).collect();
+        let pending = std::mem::take(&mut state.pending);
+        let mut round = Round {
+            tasks_dir,
+            holds,
+            retry_due: pauses.iter().map(|pause| pause.try_free(tasks_dir, None, |ticket| own.contains(ticket))).collect(),
+            pauses,
+            saved_pauses: &mut state.pauses,
+            busy: own.into_iter().chain(crate::services::agent_active_jobs::list(tasks_dir).into_iter().map(|job| job.ticket_id)).collect(),
+            slots,
+            provider_slots: &mut provider_slots,
+            merge_waits: None,
+            keys: pending.iter().map(entry_key).collect(),
+        };
         let mut take = Vec::new();
         let mut keep = Vec::new();
-        // Whether a merge job that started now would wait for the machine's
-        // check lock, read once a merge entry is first in line to start.
-        let mut merge_waits: Option<bool> = None;
-        let keys: Vec<EntryKey> = state.pending.iter().map(entry_key).collect();
-        for (index, mut entry) in std::mem::take(&mut state.pending).into_iter().enumerate() {
-            // A job paused on a usage limit waits for the reset (DEV-584).
-            // A hold no agent host takes keeps the entry, such as a short
-            // disk for all but merge entries: a hosted job also sets up its
-            // worktree here first (DEV-837, DEV-978).
-            let light = !holds.is_empty() && entry.light(tasks_dir);
-            let job = JobKind { light, merge: !holds.is_empty() && entry.starts_as_merge_job(tasks_dir) };
-            if holds.iter().any(|hold| !hold.host_takes && hold.holds(job)) {
-                keep.push(entry);
-                continue;
+        for (index, entry) in pending.into_iter().enumerate() {
+            match round.decide(index, entry) {
+                Decision::Keep(entry) => keep.push(entry),
+                Decision::Take(entry) => take.push(entry),
             }
-            // A failed start is tried again after its delay (DEV-1207).
-            if entry.retry_waits().is_some() {
-                keep.push(entry);
-                continue;
-            }
-            // A T3 Code thread that held the ticket at its last try, as T3
-            // Code answered recently (DEV-600): once that answer is old, the
-            // entry is tried again and T3 Code asked.
-            if busy.iter().any(|ticket| crate::storage::identity::aliases_match(ticket, &entry.ticket_id))
-                || crate::services::agent_job_service::recent_thread_hold(&entry.ticket_id).is_some()
-            {
-                keep.push(entry);
-                continue;
-            }
-            // A merge that would wait for the check lock waits here, holding
-            // no slot (DEV-1076); a merge taken this round takes it first.
-            // One an agent host takes below takes the host's lock instead,
-            // unless lotar's own merge runs checks here first (DEV-1137).
-            // Asked only once nothing else holds the entry, as the first
-            // merge asked keeps its place in the lock's line (DEV-1192).
-            let merge = entry.takes_check_lock(tasks_dir);
-            let lock_anywhere = merge && entry.waits_for_lock_anywhere(tasks_dir);
-            let ticket_id = entry.ticket_id.clone();
-            let mut lock_waits =
-                || *merge_waits.get_or_insert_with(|| AgentJobService::merge_waits_for_check_lock(tasks_dir, &ticket_id, false, true).is_some());
-            provider_slots.set_first(entry.first);
-            let QueueRoute { scope, fallback, fallback_why, t3_default, .. } = entry_route(tasks_dir, &entry, &pauses, Some(&provider_slots));
-            // A job paused on a usage limit waits for the reset (DEV-584),
-            // unless it moves to its profile's usage fallback (DEV-986).
-            if entry.waiting_until().is_some() && fallback.is_none() {
-                keep.push(entry);
-                continue;
-            }
-            let held: Vec<usize> = pauses.iter().enumerate().filter(|(_, pause)| pause.holds(&scope)).map(|(index, _)| index).collect();
-            let Some(held) = try_takes(&scope, &pauses, &held, &retry_due) else {
-                keep.push(entry);
-                continue;
-            };
-            // A provider full on the Mac leaves its profile's agent host,
-            // whose jobs count against its own `max_jobs` (DEV-1101).
-            let provider_full = provider_slots.wait_reason(&scope.provider).is_some();
-            // A saved usage hold's check is one per provider on the
-            // machine: another tasks folder's job may have taken it.
-            let rechecks: Vec<(usize, String)> = held
-                .iter()
-                .filter(|&&index| pauses[index].reason == PauseReason::Usage)
-                .filter_map(|&index| Some((index, pauses[index].provider.clone()?)))
-                .collect();
-            if let Some(next) = rechecks.iter().find_map(|(_, provider)| provider_slots.recheck_wait(provider)) {
-                for (index, _) in &rechecks {
-                    retry_due[*index] = false;
-                    if *index < saved {
-                        state.pauses[*index].recheck_at = Some(next.clone());
-                    }
-                }
-                keep.push(entry);
-                continue;
-            }
-            // A failing provider's probe is one job on the machine (DEV-1382).
-            if !claim_probes(tasks_dir, &entry.ticket_id, &pauses, &held) {
-                for &index in &held {
-                    retry_due[index] = false;
-                }
-                keep.push(entry);
-                continue;
-            }
-            // The Mac first; when it is full or held, the profile's agent host (DEV-901, DEV-978).
-            let light = entry.light(tasks_dir);
-            let memory_held = holds.iter().any(|hold| hold.holds(job));
-            let mac_free = !memory_held && !provider_full && slots.wait_reason(entry_project(&entry).as_deref(), light).is_none();
-            if merge && mac_free && lock_waits() {
-                keep.push(entry);
-                continue;
-            }
-            let on_mac = mac_free && slots.take(&entry, light);
-            if !on_mac && !reserve_on_host(tasks_dir, &entry) {
-                // A `queue: first` entry that waits only for its provider's
-                // slot keeps the next free one on the machine (DEV-1243).
-                if entry.first && provider_full && !memory_held && slots.wait_reason(entry_project(&entry).as_deref(), light).is_none() {
-                    provider_slots.claim_first(tasks_dir, &entry.ticket_id, &scope.provider);
-                }
-                keep.push(entry);
-                continue;
-            }
-            if !on_mac && lock_anywhere && lock_waits() {
-                #[cfg(feature = "machine")]
-                crate::services::agent_hosts::take_reserved(&entry.ticket_id);
-                keep.push(entry);
-                continue;
-            }
-            if on_mac {
-                provider_slots.reserve(tasks_dir, &entry.ticket_id, &scope.provider);
-            }
-            for (_, provider) in &rechecks {
-                provider_slots.claim_recheck(provider);
-            }
-            for index in held {
-                retry_due[index] = false;
-                if index < saved {
-                    state.pauses[index].mark_try(&entry.ticket_id);
-                }
-            }
-            busy.push(entry.ticket_id.clone());
-            if merge && (on_mac || lock_anywhere) {
-                merge_waits = Some(true);
-            }
-            entry.taken_between = (keys[..index].to_vec(), keys[index + 1..].to_vec());
-            mark_taken(&mut entry);
-            entry.t3_default = t3_default.filter(|_| fallback.is_none());
-            entry.fallback = fallback;
-            entry.fallback_why = fallback_why;
-            take.push(entry);
         }
         state.pending = keep;
         state.taken.extend(take.iter().cloned());
@@ -3099,6 +2979,187 @@ fn dequeue_startable(tasks_dir: &Path, holds: &[Hold]) -> LoTaRResult<Vec<AgentQ
     })?;
     drop(provider_slots);
     entries
+}
+
+/// What a queue pass does with an entry: it stays queued or starts.
+enum Decision {
+    Keep(AgentQueueEntry),
+    Take(AgentQueueEntry),
+}
+
+/// One pass of [`dequeue_startable`] over the queue: what its decisions
+/// read, and what the entries taken so far leave to those after them.
+struct Round<'a> {
+    tasks_dir: &'a Path,
+    holds: &'a [Hold],
+    /// The saved pauses, then the provider gate's holds. These apply beside
+    /// a saved hold on the same provider: a saved hold's recheck doesn't
+    /// start a job over the threshold.
+    pauses: Vec<QueuePause>,
+    /// The queue's own pauses, the first of `pauses`: only they are changed
+    /// and saved.
+    saved_pauses: &'a mut [QueuePause],
+    /// Whether each of `pauses` has a try due, which it gives one held
+    /// entry; an entry two pauses hold takes it only when both are due
+    /// ([`try_takes`]).
+    retry_due: Vec<bool>,
+    /// Tickets with a job here or in another process: their entries wait
+    /// without a slot, so the entries after them start meanwhile (DEV-786).
+    busy: Vec<String>,
+    slots: JobSlots,
+    provider_slots: &'a mut ProviderSlots,
+    /// Whether a merge job that started now would wait for the machine's
+    /// check lock, read once a merge entry is first in line to start.
+    merge_waits: Option<bool>,
+    /// The queue's entries, in order.
+    keys: Vec<EntryKey>,
+}
+
+/// The tries a held entry takes when it starts, as indices into [`Round::pauses`].
+struct Tries {
+    held: Vec<usize>,
+    /// The usage holds among them, each with its provider.
+    rechecks: Vec<(usize, String)>,
+}
+
+impl Round<'_> {
+    /// Whether the entry at `index` starts now. The checks' order matters:
+    /// some claim something for the entry (a probe, a host's place, the
+    /// check lock's line), so they come after those that only read.
+    fn decide(&mut self, index: usize, mut entry: AgentQueueEntry) -> Decision {
+        let tasks_dir = self.tasks_dir;
+        let light = !self.holds.is_empty() && entry.light(tasks_dir);
+        let job = JobKind { light, merge: !self.holds.is_empty() && entry.starts_as_merge_job(tasks_dir) };
+        if self.waits_unrouted(&entry, job) {
+            return Decision::Keep(entry);
+        }
+        let merge = entry.takes_check_lock(tasks_dir);
+        let lock_anywhere = merge && entry.waits_for_lock_anywhere(tasks_dir);
+        self.provider_slots.set_first(entry.first);
+        let QueueRoute { scope, fallback, fallback_why, t3_default, .. } = entry_route(tasks_dir, &entry, &self.pauses, Some(&*self.provider_slots));
+        // A job paused on a usage limit waits for the reset (DEV-584),
+        // unless it moves to its profile's usage fallback (DEV-986).
+        if entry.waiting_until().is_some() && fallback.is_none() {
+            return Decision::Keep(entry);
+        }
+        let Some(tries) = self.claim_tries(&entry.ticket_id, &scope) else {
+            return Decision::Keep(entry);
+        };
+        let Some(on_mac) = self.claim_place(&entry, job, &scope.provider, merge, lock_anywhere) else {
+            return Decision::Keep(entry);
+        };
+        if on_mac {
+            self.provider_slots.reserve(tasks_dir, &entry.ticket_id, &scope.provider);
+        }
+        for (_, provider) in &tries.rechecks {
+            self.provider_slots.claim_recheck(provider);
+        }
+        for index in tries.held {
+            self.retry_due[index] = false;
+            if let Some(pause) = self.saved_pauses.get_mut(index) {
+                pause.mark_try(&entry.ticket_id);
+            }
+        }
+        self.busy.push(entry.ticket_id.clone());
+        if merge && (on_mac || lock_anywhere) {
+            self.merge_waits = Some(true);
+        }
+        entry.taken_between = (self.keys[..index].to_vec(), self.keys[index + 1..].to_vec());
+        mark_taken(&mut entry);
+        entry.t3_default = t3_default.filter(|_| fallback.is_none());
+        entry.fallback = fallback;
+        entry.fallback_why = fallback_why;
+        Decision::Take(entry)
+    }
+
+    /// Whether the entry waits whatever provider it would run on.
+    fn waits_unrouted(&self, entry: &AgentQueueEntry, job: JobKind) -> bool {
+        // A hold no agent host takes keeps the entry, such as a short
+        // disk for all but merge entries: a hosted job also sets up its
+        // worktree here first (DEV-837, DEV-978).
+        self.holds.iter().any(|hold| !hold.host_takes && hold.holds(job))
+            // A failed start is tried again after its delay (DEV-1207).
+            || entry.retry_waits().is_some()
+            || self.busy.iter().any(|ticket| crate::storage::identity::aliases_match(ticket, &entry.ticket_id))
+            // A T3 Code thread that held the ticket at its last try, as T3
+            // Code answered recently (DEV-600): once that answer is old, the
+            // entry is tried again and T3 Code asked.
+            || crate::services::agent_job_service::recent_thread_hold(&entry.ticket_id).is_some()
+    }
+
+    /// The tries of the pauses that hold a job of `scope`, with a failing
+    /// provider's probe claimed for the ticket; `None` while one isn't due.
+    fn claim_tries(&mut self, ticket_id: &str, scope: &JobScope) -> Option<Tries> {
+        let held: Vec<usize> = self.pauses.iter().enumerate().filter(|(_, pause)| pause.holds(scope)).map(|(index, _)| index).collect();
+        let held = try_takes(scope, &self.pauses, &held, &self.retry_due)?;
+        // A saved usage hold's check is one per provider on the
+        // machine: another tasks folder's job may have taken it.
+        let rechecks: Vec<(usize, String)> = held
+            .iter()
+            .filter(|&&index| self.pauses[index].reason == PauseReason::Usage)
+            .filter_map(|&index| Some((index, self.pauses[index].provider.clone()?)))
+            .collect();
+        if let Some(next) = rechecks.iter().find_map(|(_, provider)| self.provider_slots.recheck_wait(provider)) {
+            for (index, _) in &rechecks {
+                self.retry_due[*index] = false;
+                if let Some(pause) = self.saved_pauses.get_mut(*index) {
+                    pause.recheck_at = Some(next.clone());
+                }
+            }
+            return None;
+        }
+        // A failing provider's probe is one job on the machine (DEV-1382).
+        if !claim_probes(self.tasks_dir, ticket_id, &self.pauses, &held) {
+            for &index in &held {
+                self.retry_due[index] = false;
+            }
+            return None;
+        }
+        Some(Tries { held, rechecks })
+    }
+
+    /// Takes the entry's place: `true` for a slot on the Mac, `false` for
+    /// one on its profile's agent host when the Mac is full or held
+    /// (DEV-901, DEV-978); `None` while neither has room.
+    ///
+    /// A merge that would wait for the check lock waits here, holding no
+    /// slot (DEV-1076); a merge taken this round takes it first. One an
+    /// agent host takes, takes the host's lock instead, unless lotar's own
+    /// merge runs checks here first (`lock_anywhere`, DEV-1137).
+    fn claim_place(&mut self, entry: &AgentQueueEntry, job: JobKind, provider: &str, merge: bool, lock_anywhere: bool) -> Option<bool> {
+        // A provider full on the Mac leaves its profile's agent host,
+        // whose jobs count against its own `max_jobs` (DEV-1101).
+        let provider_full = self.provider_slots.wait_reason(provider).is_some();
+        let light = entry.light(self.tasks_dir);
+        let memory_held = self.holds.iter().any(|hold| hold.holds(job));
+        let slot_free = !memory_held && self.slots.wait_reason(entry_project(entry).as_deref(), light).is_none();
+        let mac_free = slot_free && !provider_full;
+        if merge && mac_free && self.lock_waits(&entry.ticket_id) {
+            return None;
+        }
+        let on_mac = mac_free && self.slots.take(entry, light);
+        if !on_mac && !reserve_on_host(self.tasks_dir, entry) {
+            // A `queue: first` entry that waits only for its provider's
+            // slot keeps the next free one on the machine (DEV-1243).
+            if entry.first && provider_full && slot_free {
+                self.provider_slots.claim_first(self.tasks_dir, &entry.ticket_id, provider);
+            }
+            return None;
+        }
+        if !on_mac && lock_anywhere && self.lock_waits(&entry.ticket_id) {
+            #[cfg(feature = "machine")]
+            crate::services::agent_hosts::take_reserved(&entry.ticket_id);
+            return None;
+        }
+        Some(on_mac)
+    }
+
+    /// Whether the ticket's merge would wait for the check lock. Asked only
+    /// once nothing else holds the entry, as the first merge asked keeps its
+    /// place in the lock's line (DEV-1192).
+    fn lock_waits(&mut self, ticket_id: &str) -> bool {
+        *self.merge_waits.get_or_insert_with(|| AgentJobService::merge_waits_for_check_lock(self.tasks_dir, ticket_id, false, true).is_some())
+    }
 }
 
 /// Makes the job of `ticket_id` the probe of each failing provider's hold
@@ -5088,6 +5149,57 @@ mod tests {
         assert!(crate::services::provider_gate::record_success(&tasks_dir, "claude", "TEST-9").is_none(), "only the probe's success ends the hold");
         assert!(crate::services::provider_gate::record_success(&tasks_dir, "claude", &probe).is_some());
         assert!(AgentQueueService::pauses(&tasks_dir).is_empty());
+    }
+
+    /// DEV-1765: one entry a round takes a failing provider's probe. An entry
+    /// that took it and then found no room here keeps it for the round, so
+    /// the entry after it waits, though it has room.
+    #[test]
+    fn an_entry_waits_while_another_took_the_probe_in_the_same_round() {
+        let dir = tempdir().unwrap();
+        let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let tasks_dir = dir.path().join(".tasks");
+        std::fs::create_dir_all(&tasks_dir).unwrap();
+        std::fs::write(
+            tasks_dir.join("config.yml"),
+            "agent:\n  provider_health:\n    failures: 1\nagents:\n  heavy:\n    runner: t3\n    provider: claudeAgent\n  quick:\n    runner: t3\n    provider: claudeAgent\n    light: true\n",
+        )
+        .unwrap();
+        assert!(crate::services::provider_gate::record_failure(&tasks_dir, "claude", "TEST-9", "down").is_some());
+        let file = queue_dir().join("provider-health/claude.json");
+        let mut health: serde_json::Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+        health["hold"]["probe_at"] = "2020-01-01T00:00:00Z".into();
+        std::fs::write(&file, serde_json::to_vec(&health).unwrap()).unwrap();
+        enqueue_as(&tasks_dir, "heavy", "TEST-1");
+        enqueue_as(&tasks_dir, "quick", "TEST-2");
+        let cpu = Hold { waits_for: "CPU".into(), description: "busy".into(), passes_light: true, passes_merge: false, host_takes: true };
+
+        assert!(dequeue_startable(&tasks_dir, std::slice::from_ref(&cpu)).unwrap().is_empty(), "TEST-1 has no room, TEST-2 no probe");
+        let hold = AgentQueueService::pauses(&tasks_dir).into_iter().find(|pause| pause.start_failed).expect("the hold stays");
+        assert_eq!(hold.trying.as_deref(), Some("TEST-1"));
+        let pending: Vec<_> = AgentQueueService::list_pending(&tasks_dir).unwrap().into_iter().map(|entry| entry.ticket_id).collect();
+        assert_eq!(pending, ["TEST-1", "TEST-2"], "both stay queued, in order");
+        let taken: Vec<_> = dequeue_startable(&tasks_dir, &[cpu]).unwrap().into_iter().map(|entry| entry.ticket_id).collect();
+        assert_eq!(taken, ["TEST-2"], "the next round's probe is the entry with room");
+    }
+
+    /// DEV-1765: an entry paused until its usage limit resets (DEV-584) stays
+    /// queued when its profile has no usage fallback.
+    #[test]
+    fn an_entry_without_a_fallback_waits_for_its_usage_reset() {
+        let dir = tempdir().unwrap();
+        let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let tasks_dir = codex_queue(dir.path(), 2, "  provider_gate:\n    max_parallel_jobs: 0\n");
+        let review = |ticket: &str, at: &str| AgentQueueEntry { agent: "review".into(), not_before: Some(at.into()), ..entry(ticket) };
+        AgentQueueService::requeue_first(&tasks_dir, &review("TEST-1", "2099-01-01T00:00:00Z")).unwrap();
+        AgentQueueService::requeue_first(&tasks_dir, &review("TEST-2", "2020-01-01T00:00:00Z")).unwrap();
+
+        let taken: Vec<_> = dequeue_startable(&tasks_dir, &[]).unwrap().into_iter().map(|entry| entry.ticket_id).collect();
+        assert_eq!(taken, ["TEST-2"], "its reset has passed");
+        let pending: Vec<_> = read_state(&tasks_dir).unwrap().pending.into_iter().map(|entry| entry.ticket_id).collect();
+        assert_eq!(pending, ["TEST-1"], "it stays queued until its reset");
     }
 
     /// DEV-1382: `agent.provider_health.failures: 0` counts nothing and holds nothing.

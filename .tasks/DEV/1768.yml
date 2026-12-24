@@ -1,16 +1,52 @@
 title: Rust coverage report is lost in 11 of 18 CI runs, while the Coverage workflow shows green
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-24T20:25:14.922380+00:00
-modified: 2026-12-24T20:27:11.152581+00:00
+modified: 2026-12-24T22:48:32.282143+00:00
 effort: 2.30pt
 relationships:
   related:
   - DEV-1762
   - DEV-1540
+comments:
+- date: 2026-12-24T22:48:18.454556+00:00
+  author: claude
+  text: |-
+    The Rust coverage report now survives a damaged profile file and a failed test, and the run summary says when either happened.
+
+    - **`npm run coverage:rust`** (`package.json`): runs the tests first, then writes HTML, `lcov.info` and the text summary with `--failure-mode all`. A failed test still ends it with exit 100, after the reports. The log names each skipped file.
+    - **Stops without a complete report** when the build fails (exit 101) or no profile can be read (exit 1).
+    - **Run summary** (`.github/workflows/coverage.yml`): shows the total plus one line, such as "Tests failed, see the job log. Damaged profile files skipped: 1." Without a complete report it says so and gives the exit code.
+    - **Still report-only:** no threshold, no gate.
+    - **Checked on lotar itself**, with 210 tests instead of the full suite: a temporary test failed and left a damaged file. All reports were written, the exit code was 100 and the workflow's summary script printed the line above. The test and the coverage build are removed.
+    - **Not covered:** an empty `.profraw` file (0 bytes) is skipped by LLVM without a warning, so it isn't counted. Why files get damaged is still unproven. There is no automated test for this, as CI's test jobs don't install `cargo-llvm-cov`.
+    - `docs/developers/testing.md` updated. No overlap with `main`; no other thread was running.
+  report:
+    commits:
+    - hash: b7c57ee8f
+      what: coverage:rust keeps its reports, and the run summary says what is missing
+    checks:
+    - command: coverage:rust in a scratch crate (clean, damaged, failing, both, build error)
+      result: passed
+    - command: coverage:rust on lotar, tests filtered to lotar-tasks and lotar, one failing test and one damaged file
+      result: passed
+    - command: npm run lint, run part by part
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no spec maps to these files
+    - command: nextest ci_windows_reporting_contract_test, dev291_workflow_hardening_test, dev1412_release_channels_test
+      result: passed
+    - command: Coverage workflow on GitHub
+      result: not_run
+      reason: runs after the push to main
+    next: Review, then merge; the next Coverage run on main should upload coverage-rust
+  job: job-20261224T224000.726Z-73
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7bb61bb63b374d2e126b530ba08705f680ec6b637daddddeb16daa42f38607c3
 description: |-
   Most pushes to `main` give no Rust coverage report. The job has `continue-on-error: true`, so the workflow still shows success and nobody sees the loss.
 
@@ -21,14 +57,14 @@ description: |-
   - `cargo llvm-cov report` 0.9.4 has `--failure-mode <any|all>`, default `any`. In a scratch crate with one damaged `.profraw`, the default fails and `--failure-mode all` warns, skips the file and reports.
 
   ## Done when
-  - [ ] A damaged `.profraw` file no longer stops the text summary, `lcov.info` or the HTML report. The log still names the skipped file.
-  - [ ] When a test fails, `npm run coverage:rust` still writes all three reports, then exits non-zero.
-  - [ ] When no profile can be read at all, the command fails.
-  - [ ] The summary step in `.github/workflows/coverage.yml` prints the total in both cases, and `coverage-rust` is uploaded.
-  - [ ] The run summary says in one line when tests failed or files were skipped, as the workflow itself stays green.
-  - [ ] Coverage stays report-only: no threshold, no gate.
-  - [ ] Checked by hand with one damaged file and with one failing test. `npm run lint:workflows` passes.
-  - [ ] `docs/developers/testing.md` still matches.
+  - [x] A damaged `.profraw` file no longer stops the text summary, `lcov.info` or the HTML report. The log still names the skipped file.
+  - [x] When a test fails, `npm run coverage:rust` still writes all three reports, then exits non-zero.
+  - [x] When no profile can be read at all, the command fails.
+  - [x] The summary step in `.github/workflows/coverage.yml` prints the total in both cases, and `coverage-rust` is uploaded.
+  - [x] The run summary says in one line when tests failed or files were skipped, as the workflow itself stays green.
+  - [x] Coverage stays report-only: no threshold, no gate.
+  - [x] Checked by hand with one damaged file and with one failing test. `npm run lint:workflows` passes.
+  - [x] `docs/developers/testing.md` still matches.
 tags:
 - ci
 - spare
@@ -49,3 +85,64 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-24T22:40:30.666069+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T22:40:34.252291+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7bb61bb63b374d2e126b530ba08705f680ec6b637daddddeb16daa42f38607c3
+- at: 2026-12-24T22:48:12.540073+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-24T22:48:13.496229+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-24T22:48:14.218874+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-24T22:48:15.099256+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-24T22:48:15.827225+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-24T22:48:16.463500+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-24T22:48:17.207124+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-24T22:48:17.922859+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-24T22:48:32.282143+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude
