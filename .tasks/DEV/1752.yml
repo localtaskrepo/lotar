@@ -1,16 +1,50 @@
 title: lotar push leaves the old priority, type or status label next to the new one when that field maps to labels without values
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@review'
 created: 2026-12-24T17:19:52.359918+00:00
-modified: 2026-12-24T17:19:59.665683+00:00
+modified: 2026-12-24T18:21:39.155224+00:00
 effort: 2.29pt
 relationships:
   depends_on:
   - DEV-1742
   related:
   - DEV-1742
+  - DEV-1758
+  - DEV-1748
+  - DEV-1753
+comments:
+- date: 2026-12-24T18:21:23.695480+00:00
+  author: claude
+  text: |-
+    A push that changes priority, type or status now removes the old label, also when the field maps to `labels` without `values`.
+
+    - **Which labels:** the project's configured names (`issue.priorities`, `issue.types`, `issue.states`), upper or lower case. Labels no mapping knows stay, on GitHub and Jira.
+    - **Slightly wider than the ticket:** with a partial `values` list, names it leaves out are pushed as they are and had the same bug, so they are replaced too. A mapping with `set` leaves configured names alone, since it never sends them.
+    - **Limits:** a name no longer in the config stays on the issue, and so do all configured names if the project config can't be read.
+    - **Test:** `a_field_without_values_replaces_its_old_configured_name` failed before the fix (`low` stayed next to `High`).
+    - **Docs:** `docs/help/sync.md` drops the limit; `docs/developers/sync.md` matches.
+    - **Overlap with `main`:** none, `git merge-tree` is clean. The other running threads (DEV-1748, DEV-1753) have different subjects, so I sent them no message.
+    - **Found on the way:** a pull with such a mapping seems to take the issue's first label as the priority. Filed as its own ticket, related to this one.
+  report:
+    commits:
+    - hash: b21287b8d
+      what: a push replaces the old configured name of a field mapped to labels
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(/sync/)'
+      result: passed
+    - command: npm run lint
+      result: passed
+      reason: its scripts run separately, in parallel
+    - command: npm run test:changed
+      result: not_run
+      reason: --list picks no UI or smoke spec for these files
+    next: Review, then merge
+  job: job-20261224T180610.957Z-345
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae47a9160c77ff02e88e3b3738cf9b7e97ba1a38893e54d0ea94046bcbc4e3dd7
 description: |-
   Found in the review of DEV-1742.
 
@@ -24,6 +58,7 @@ description: |-
   - [ ] `docs/help/sync.md` drops the limit.
 tags:
 - sync
+- spare
 history:
 - at: 2026-12-24T17:19:52.999663+00:00
   actor: claude
@@ -40,3 +75,45 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1742"]}'
+- at: 2026-12-24T18:06:09.963589+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: sync
+    new: sync, spare
+- at: 2026-12-24T18:06:10.261654+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-24T18:17:49.174374+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T18:17:50.587710+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae47a9160c77ff02e88e3b3738cf9b7e97ba1a38893e54d0ea94046bcbc4e3dd7
+- at: 2026-12-24T18:21:22.701031+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1758"]}'
+- at: 2026-12-24T18:21:23.920928+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1748","DEV-1753"]}'
+- at: 2026-12-24T18:21:39.155224+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

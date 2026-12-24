@@ -1,0 +1,52 @@
+title: lotar pull sets priority, type or status to the issue's first label when that field maps to labels without values
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-24T18:21:22.233940+00:00
+modified: 2026-12-24T18:30:54.941734+00:00
+effort: 2.29pt
+relationships:
+  related:
+  - DEV-1752
+description: |-
+  Found while fixing DEV-1752, by reading the code; not reproduced with a run.
+
+  With `priority` (or `type`, `status`) mapped to `labels` without `values`, `apply_mapping_for_pull` in `crates/lotar-lib/src/services/sync_service/mapping.rs` returns the whole label list and `apply_local_value` takes its first entry. An issue with labels `ui`, `High` would give the task priority `ui`. With `tags` mapped too, `High` also becomes a tag, because `scalar_field_labels` knows only `values`.
+
+  Possible fix: pick the label that is one of the project's configured names; `configured_names` (DEV-1752) lists them. No such label: keep the task's value.
+
+  ## Done when
+  - [ ] A test pulls an issue labelled `ui`, `High` with `priority` (and `type`, `status`) mapped to `labels` without `values`: the task gets `High`, for GitHub and Jira.
+  - [ ] Without a label that is a configured name, the task keeps its value.
+  - [ ] With `tags` mapped to `labels`, that label is not also added as a tag.
+  - [ ] `docs/help/sync.md` says so.
+tags:
+- sync
+- spare
+custom_fields:
+  finding: sync-pull:scalar-labels-without-values
+history:
+- at: 2026-12-24T18:21:23.641422+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt
+- at: 2026-12-24T18:30:54.520886+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: sync, spare
+    new: sync
+- at: 2026-12-24T18:30:54.794790+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: sync
+    new: sync, spare
+- at: 2026-12-24T18:30:54.941734+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

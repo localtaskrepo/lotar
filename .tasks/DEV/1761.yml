@@ -1,0 +1,51 @@
+title: Due date 'this friday' or 'by friday' typed on a Friday means a week later
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-24T18:21:47.702433+00:00
+modified: 2026-12-24T18:31:09.756845+00:00
+effort: 2.29pt
+relationships:
+  related:
+  - DEV-1748
+description: |-
+  On the named day itself, `this <weekday>` and `by <weekday>` give the date one week later, so a ticket due today gets a due date seven days too late.
+
+  **Reproduced** on Thursday 2026-12-24 with `lotar` 0.18.0-next.11: `lotar due-date 1 "this thursday" --dry-run` says `2026-12-31`. `by <weekday>` takes the same path in the code; I ran it only for a Friday.
+
+  ## Where
+  - `parse_weekday_phrases` in `crates/lotar-core/src/utils/time.rs` sends `next`, `this`, `by` and a bare weekday all to `next_occurrence`, which adds 7 days when the day is today.
+  - The same parser reads scan attributes (`[due=...]`), sprint `--at` values and dates in automation conditions.
+
+  ## Done when
+  - [ ] On the named day, `this <weekday>` and `by <weekday>` give today. On other days they give the same date as now.
+  - [ ] `next <weekday>` stays as it is: on the named day it gives the date a week later.
+  - [ ] A bare weekday (`fri`) stays as it is.
+  - [ ] `docs/help/due-date.md` says what each form gives on the named day.
+  - [ ] A test with a fixed date, not the day it runs on, covers all four forms on the named day and on another day. It fails before the fix.
+tags:
+- spare
+history:
+- at: 2026-12-24T18:21:52.779248+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt
+- at: 2026-12-24T18:21:58.793974+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1748"]}'
+- at: 2026-12-24T18:31:09.614886+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-24T18:31:09.756845+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

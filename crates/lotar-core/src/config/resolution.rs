@@ -25,8 +25,79 @@ fn file_fingerprint(path: &Path) -> String {
     }
 }
 
+/// What a [`ReadOnce`] has read so far.
+#[derive(Default)]
+struct Reads {
+    scopes: usize,
+    keys: HashMap<PathBuf, String>,
+    fingerprints: HashMap<(PathBuf, Option<String>), String>,
+}
+
+thread_local! {
+    static READS: std::cell::RefCell<Reads> = std::cell::RefCell::default();
+}
+
+/// While it lives, this thread checks each folder's config files for a
+/// change once and answers later lookups from the cache without reading
+/// them: a queue overview resolves the configuration several times for each
+/// queued ticket, and each lookup read and hashed every config file
+/// (DEV-1600). For showing state only; a config written through this process
+/// in the scope is still seen. Scopes nest: the outermost one ends it.
+#[must_use]
+pub struct ReadOnce(std::marker::PhantomData<*const ()>);
+
+pub fn read_once() -> ReadOnce {
+    READS.with_borrow_mut(|reads| reads.scopes += 1);
+    ReadOnce(std::marker::PhantomData)
+}
+
+impl Drop for ReadOnce {
+    fn drop(&mut self) {
+        READS.with_borrow_mut(|reads| {
+            reads.scopes -= 1;
+            if reads.scopes == 0 {
+                *reads = Reads::default();
+            }
+        });
+    }
+}
+
+/// The value a [`ReadOnce`] scope holds, else a new one, kept if a scope is open.
+fn once<K: Clone>(key: &K, held: impl Fn(&Reads, &K) -> Option<String>, keep: impl FnOnce(&mut Reads, K, String), read: impl FnOnce() -> String) -> String {
+    if let Some(value) = READS.with_borrow(|reads| held(reads, key)) {
+        return value;
+    }
+    let value = read();
+    READS.with_borrow_mut(|reads| {
+        if reads.scopes > 0 {
+            keep(reads, key.clone(), value.clone());
+        }
+    });
+    value
+}
+
+/// How often the config files were read to check them for a change, for
+/// tests of what reads them (DEV-1600).
+#[cfg(any(test, feature = "test-support"))]
+pub static FINGERPRINT_READS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
 /// Fingerprint of every file the resolution chain reads.
 fn config_fingerprint(tasks_dir: Option<&Path>, project: Option<&str>) -> String {
+    let Some(dir) = tasks_dir else {
+        return read_config_fingerprint(None, project);
+    };
+    let key = (dir.to_path_buf(), project.map(str::to_string));
+    once(
+        &key,
+        |reads, key| reads.fingerprints.get(key).cloned(),
+        |reads, key, value| drop(reads.fingerprints.insert(key, value)),
+        || read_config_fingerprint(tasks_dir, project),
+    )
+}
+
+fn read_config_fingerprint(tasks_dir: Option<&Path>, project: Option<&str>) -> String {
+    #[cfg(any(test, feature = "test-support"))]
+    FINGERPRINT_READS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let root: PathBuf = match tasks_dir {
         Some(p) => p.to_path_buf(),
         None => crate::utils::paths::tasks_root_from(Path::new(".")),
@@ -74,6 +145,13 @@ fn cli_override_state() -> &'static RwLock<Option<CliOverrideLayer>> {
 }
 
 fn cache_key_for(tasks_dir: Option<&Path>) -> String {
+    let Some(dir) = tasks_dir else {
+        return read_cache_key(None);
+    };
+    once(&dir.to_path_buf(), |reads, key| reads.keys.get(key).cloned(), |reads, key, value| drop(reads.keys.insert(key, value)), || read_cache_key(tasks_dir))
+}
+
+fn read_cache_key(tasks_dir: Option<&Path>) -> String {
     // Normalize to an absolute tasks-root path string for cache key
     let root: PathBuf = match tasks_dir {
         Some(p) => p.to_path_buf(),
@@ -113,6 +191,11 @@ fn clear_all_cached_configs() {
     if let Ok(mut guard) = config_cache().write() {
         guard.clear();
     }
+    // The cache key names the `--config` values: a scope of this thread makes it again.
+    READS.with_borrow_mut(|reads| {
+        reads.keys.clear();
+        reads.fingerprints.clear();
+    });
 }
 
 fn set_cli_override_layer(layer: Option<CliOverrideLayer>) {
@@ -921,6 +1004,8 @@ pub fn invalidate_config_cache_for(tasks_dir: Option<&Path>) {
     if let Ok(mut guard) = config_cache().write() {
         guard.retain(|key, _| !key.starts_with(&prefix));
     }
+    // A scope of this thread reads the written files again.
+    READS.with_borrow_mut(|reads| reads.fingerprints.clear());
 }
 
 impl ResolvedConfig {

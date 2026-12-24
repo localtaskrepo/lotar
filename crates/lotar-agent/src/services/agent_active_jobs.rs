@@ -663,13 +663,16 @@ thread_local! {
 /// once and answers from that reading: a queue overview counts the slots of
 /// all folders for each waiting folder (DEV-1611). For showing the queue
 /// only; what starts or ends jobs reads the directories as they are.
-/// Scopes nest: the outermost one ends the reading.
+/// Scopes nest: the outermost one ends the reading. The config files are
+/// checked for a change once in it too (DEV-1600).
 #[must_use]
-pub struct ReadOnce(std::marker::PhantomData<*const ()>);
+pub struct ReadOnce {
+    _config: lotar_core::config::resolution::ReadOnce,
+}
 
 pub fn read_once() -> ReadOnce {
     READS.with_borrow_mut(|reads| reads.scopes += 1);
-    ReadOnce(std::marker::PhantomData)
+    ReadOnce { _config: lotar_core::config::resolution::read_once() }
 }
 
 impl Drop for ReadOnce {

@@ -3,9 +3,9 @@ status: HelpNeeded
 priority: High
 type: Feature
 reporter: claude
-assignee: mallox
+assignee: '@fix'
 created: 2026-12-23T02:02:14.202854+00:00
-modified: 2026-12-24T16:55:26.874319+00:00
+modified: 2026-12-24T18:27:51.482439+00:00
 effort: 3.96pt
 relationships:
   related:
@@ -14,6 +14,7 @@ relationships:
   - DEV-1716
   - DEV-1735
   - DEV-1743
+  - DEV-1748
 comments:
 - date: 2026-12-23T04:57:03.168124+00:00
   author: claude
@@ -65,6 +66,16 @@ comments:
       label: C, one sheet, everything in order from top to bottom
     recommended: a
   job: job-20261223T020217.134Z-1024
+- date: 2026-12-24T18:04:33.138955+00:00
+  author: claude
+  text: 'Recheck: changed since the triage looked on 2026-12-23: DEV-1613, DEV-1577, DEV-1697, DEV-1716, DEV-1735, DEV-1743. The triage looks again (STD-1006).'
+- date: 2026-12-24T18:27:50.980775+00:00
+  author: mallox
+  text: 'Answer: a (A, two columns: jobs and queue left, issues and performance right)'
+  answer:
+    to: 2026-12-23T04:57:04.647387+00:00
+    choice:
+    - a
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A91a4631b3e35a5b2e638cf69d9d732ea8aaa490ea6459701f93709f1e29b5d6f
 - attachment: mockup-a-dark-1440.34e9aadca742f41bacc6d9f7c0895eac.png
@@ -99,6 +110,7 @@ references:
 - attachment: mockup-round2-b-light-1440.7c2ef3737699d558e2accd174cd97b84.png
 - attachment: mockup-round2-c-light-1440.c2661f8cf9e668e380d14403c0adc486.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa54be4d2fc901a6460039f104a6e4779637cf613affc22b47da24756c15f8b68
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0d6de516af778a4eb0a02e4cb0e94b649a3a66f8dbd10741eb021a8c857ac6ac
 description: |-
   Owner 2026-12-22: "on desktop it feels like we're wasting a lot of space and the info could maybe be put into some dialogs or collapsable sections depending on how important they are to see. I think first priority is always, what's running right now, what issues do we have, what's our performance."
 
@@ -398,4 +410,41 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1743"]}'
+- at: 2026-12-24T18:04:33.927372+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, triaged
+    new: ui, triaged, triage-start
+- at: 2026-12-24T18:04:34.131517+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: ui, triaged, triage-start
+    new: ui, triaged
+- at: 2026-12-24T18:14:53.618469+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0d6de516af778a4eb0a02e4cb0e94b649a3a66f8dbd10741eb021a8c857ac6ac
+- at: 2026-12-24T18:15:05.486445+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@triage'
+    new: mallox
+- at: 2026-12-24T18:21:58.792869+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1748"]}'
+- at: 2026-12-24T18:27:51.482439+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
 fix_provider: claude

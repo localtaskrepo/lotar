@@ -1,11 +1,11 @@
 title: config init --copy-from drops the done and waiting statuses, and fails with an agent template
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-24T16:55:16.007504+00:00
-modified: 2026-12-24T17:32:55.594994+00:00
+modified: 2026-12-24T18:40:32.149657+00:00
 effort: 2.29pt
 relationships:
   related:
@@ -42,8 +42,21 @@ comments:
       reason: the merge runs them
     next: Review the branch
   job: job-20261224T165558.318Z-256
+- date: 2026-12-24T18:40:09.528123+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read `b4b581902` (only commit on `main..HEAD`, no newer ticket branch), the ticket's Done when, the fix comment, DEV-1743; main's newer commits don't touch these files.
+    - Done when met: source `issue.states` → states plus all six roles, unset roles stay unset (`replace_statuses` in `builder.rs`); roles-only source → copied if they fit, else fails naming `key: status` and writes nothing (`copy_statuses`); neither → template unchanged.
+    - `automation.yml` decision (ticket left it to the agent, "at least a warning"): kept with a warning that lists the missing statuses; docs in `templates.md` and `config.md` say so.
+    - Reran `cargo nextest run --cargo-profile dev -p lotar-lib -E 'test(/^cli_init_behavior_test::/)'`: 25 passed. `npm run lint`: passed.
+    - Manual repro in a scratch workspace with the branch build: `--copy-from=OLD --workflow agent-team` writes the source's states, done and waiting lists, prints the warning; `list has:waiting` finds the `Ask` ticket; `config validate` reports the rules' unknown statuses, as the fix comment says.
+    - No stray files; no findings, no tickets filed.
+  job: job-20261224T173256.381Z-312
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad41c15070617400098e1cc3bfdd36fcf76310e4293355c173ea1243975f97096
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa4279e084afbe871007da7601a05e861fbb2bdcd9fcd807e211f5a34bd864d5b
 description: |-
   `lotar config init --copy-from` copies a project's statuses but not which of them mean done, waiting, blocked, work, review or merging. The new project then counts finished tickets as open, without a message. Together with an agent template the command fails. Found in the spare pass DEV-1743 (2026-12-24, `lotar` 0.18.0-next.11; the code on `main` at `41935f890` is the same).
 
@@ -115,4 +128,27 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-24T18:36:59.814040+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa4279e084afbe871007da7601a05e861fbb2bdcd9fcd807e211f5a34bd864d5b
+- at: 2026-12-24T18:40:10.443914+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, review-passed
+- at: 2026-12-24T18:40:32.149657+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, spare, review-passed
+    new: cli, spare
 fix_provider: claude

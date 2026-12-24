@@ -1,0 +1,61 @@
+title: lotar due-date 1 -1d is refused as an unknown option, though the help lists -1d as a date
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-24T18:21:46.844880+00:00
+modified: 2026-12-24T18:31:02.674262+00:00
+effort: 2.29pt
+relationships:
+  related:
+  - DEV-1677
+  - DEV-1748
+description: |-
+  `docs/help/due-date.md` lists `-1d` under the supported offsets, but the command reads it as an option.
+
+  **Reproduced** with `lotar` 0.18.0-next.11 in a scratch project; the arguments on `main` (`50f824e0b`) are declared the same way:
+  - `lotar due-date 1 -1d`, `lotar task due-date 1 -1d`, `lotar add X --due -1d` and `lotar edit 1 --due -1d` fail: `unexpected argument '-1' found`.
+  - The tip in the error (`-- -1`) leaves out the `d`.
+  - `lotar due-date 1 -- -1d`, `lotar add X --due=-1d` and `lotar edit 1 --due=-1d` work.
+
+  ## Where
+  - The date arguments in `crates/lotar-lib/src/cli/args/task.rs` and `crates/lotar-lib/src/cli/mod.rs`. Other text options there already use `allow_hyphen_values`.
+  - DEV-1677 solved the same for titles and comments.
+
+  ## Done when
+  - [ ] The four failing commands above accept `-1d`, `-2w`, `-1bd` and `"-1 day"` where the date parser does, and save the same date as the `=` or `--` form.
+  - [ ] A value the date parser doesn't know is refused with the date error or the unknown option error, and nothing is saved.
+  - [ ] Options after the ID keep working: `lotar due-date 1 --clear`, `-n`, `-e`, `--dry-run`, `-p ALP`, and a misspelled `--claer` is still refused.
+  - [ ] `lotar edit 1 --due --title x` doesn't save `--title` as a date.
+  - [ ] The help shows one example with a negative offset.
+  - [ ] A test that failed before the fix covers the four commands.
+tags:
+- spare
+history:
+- at: 2026-12-24T18:21:47.181584+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1677"]}'
+- at: 2026-12-24T18:21:52.661035+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt
+- at: 2026-12-24T18:21:58.793869+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1748"]}'
+- at: 2026-12-24T18:31:02.524343+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-24T18:31:02.674262+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

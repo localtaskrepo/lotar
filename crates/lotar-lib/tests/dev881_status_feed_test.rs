@@ -305,6 +305,40 @@ fn another_folders_feed_leaves_the_kept_logs_and_tickets() {
     assert_eq!(read(&first_dir).0, "after!");
 }
 
+/// DEV-1600: the queue summary resolved the configuration several times for each queued ticket, and each
+/// time read and hashed every config file to see whether the cached one still holds: a feed of 100 queued
+/// tickets opened thousands of files.
+#[test]
+fn a_longer_queue_reads_the_config_files_no_more_often() {
+    use lotar::config::resolution::FINGERPRINT_READS;
+    use lotar::services::agent_queue_service::AgentQueueService;
+    use lotar::services::status_feed;
+    let fixtures = common::TestFixtures::new();
+    let root = fixtures.get_temp_path().canonicalize().unwrap();
+    let _queue = EnvVarGuard::set("LOTAR_AGENT_QUEUE_DIR", &root.join("queue").to_string_lossy());
+    let _worker = EnvVarGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+    let dir = root.join(".tasks");
+    std::fs::create_dir_all(dir.join("TEST")).unwrap();
+    std::fs::write(dir.join("config.yml"), "default:\n  project: TEST\n").unwrap();
+    let enqueue = |numbers: std::ops::Range<u32>| {
+        for number in numbers {
+            let request = serde_json::from_value(json!({"ticket_id": format!("TEST-{number}"), "prompt": "Go", "runner": "command"})).unwrap();
+            AgentQueueService::enqueue(&dir, request).unwrap();
+        }
+    };
+    let reads = || {
+        let before = FINGERPRINT_READS.load(std::sync::atomic::Ordering::Relaxed);
+        let queued = status_feed::build(&dir, "http://127.0.0.1").queue.count;
+        (queued, FINGERPRINT_READS.load(std::sync::atomic::Ordering::Relaxed) - before)
+    };
+    enqueue(1..3);
+    let (few, of_few) = reads();
+    enqueue(3..23);
+    let (many, of_many) = reads();
+    assert_eq!((few, many), (2, 22));
+    assert_eq!(of_many, of_few, "each queued ticket had the config files read again");
+}
+
 /// DEV-1600: a worker's start pass holds a folder's queue lock for seconds. The feed waited for each folder's in turn,
 /// and listed every folder's job records again for each folder with waiting jobs.
 #[test]

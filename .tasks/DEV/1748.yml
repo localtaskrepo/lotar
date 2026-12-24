@@ -1,12 +1,22 @@
 title: 'Spare pass (2026-12-22, round 19): repo health and quality for @localtaskrepo/lotar'
-status: HelpNeeded
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@triage'
 created: 2026-12-24T16:56:04.792720+00:00
-modified: 2026-12-24T17:41:46.630597+00:00
+modified: 2026-12-24T18:22:02.229118+00:00
 effort: 1.71pt
+relationships:
+  related:
+  - DEV-1752
+  - DEV-123
+  - DEV-1423
+  - DEV-1468
+  - DEV-1579
+  - DEV-1613
+  - DEV-1759
+  - DEV-1760
+  - DEV-1761
 comments:
 - date: 2026-12-24T17:29:57.811160+00:00
   author: automation
@@ -29,6 +39,49 @@ comments:
 - date: 2026-12-24T17:41:46.630597+00:00
   author: automation
   text: 'The queued @triage job waits: the T3 Code thread https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3cba04b4d444c353813734c3352545be428a1b7cadd58cbb9b12fd937b3d0aec of the job job-20261224T165605.762Z-257 waits for an answer. Answer it in T3 Code; the job starts once the thread''s turn ends.'
+- date: 2026-12-24T18:21:58.108961+00:00
+  author: claude
+  text: |-
+    Three small bugs found, reproduced and filed. No code changed, nothing to commit.
+
+    - DEV-1759 (Low): the same tag can be saved twice on a ticket (CLI `add`, REST, `default.tags`), and `lotar stats tags` then counts that ticket twice.
+    - DEV-1760 (Low): `lotar due-date 1 -1d` is refused as an unknown option, though the help lists `-1d` as a date.
+    - DEV-1761 (Low): `this friday` or `by friday` typed on a Friday gives the date a week later.
+
+    All were run with the installed `lotar` 0.18.0-next.11 in scratch folders; I read the code for each in this branch (`50f824e0b`).
+
+    Looked at, nothing to file:
+    - **Security:** no open Dependabot, code scanning or secret scanning alerts; `npm audit` and the `cargo deny` advisories are clean.
+    - **Dependencies:** 9 small npm updates and `mermaid` 13 wait for the monthly pass; TypeScript 7 is DEV-123. Outdated Cargo crates weren't listed.
+    - **Docs:** no dead relative links. Every path in `docs/openapi.json` is in the code. A few environment variables in the code are not in the docs; by name they look internal or for tests, I didn't check each.
+    - **Tried without a bug worth a ticket:** `lotar verify`, changelog, git hooks, effort, due filters, ticket history, custom fields and scan.
+    - **`repos.ts`:** `AGENTS.md` is at its 8 KB limit. Worktrees DEV-1423, DEV-1579 and DEV-1613 are merged and safe to remove. DEV-1468 has 5 uncommitted changes and no work since 2026-12-19. I left them alone.
+    - **CI:** the runs on `main` for `50f824e0b` are green.
+
+    Not covered: test coverage, and the `security`, `major-upgrades`, `doc-drift` and `deslop` skills step by step.
+
+    Filed: DEV-1759, DEV-1760, DEV-1761
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check advisories
+      result: passed
+    - command: npx knip
+      result: failed
+      reason: 8 unused exported types, known and within the lint gate's limit
+    - command: node scripts/repos.ts --offline @localtaskrepo/lotar
+      result: failed
+      reason: 5 housekeeping lines, named in the comment
+    - command: node scripts/scorecard.ts --weeks 1
+      result: passed
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+    next: the planner picks up DEV-1759, DEV-1760 and DEV-1761
+- date: 2026-12-24T18:21:59.900354+00:00
+  author: automation
+  text: 'The queued @triage job left the queue without starting: DEV-1748 went Done while it waited.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3cba04b4d444c353813734c3352545be428a1b7cadd58cbb9b12fd937b3d0aec
 description: |-
@@ -98,4 +151,25 @@ history:
   - field: tags
     old: spare-pass, spare, triage-start
     new: spare-pass, spare
+- at: 2026-12-24T18:21:23.920764+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1752"]}'
+- at: 2026-12-24T18:21:58.793450+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-1423","DEV-1468","DEV-1579","DEV-1613","DEV-1759","DEV-1760","DEV-1761"]}'
+- at: 2026-12-24T18:21:59.810154+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Done
+- at: 2026-12-24T18:22:02.229118+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@triage'
 fix_provider: claude

@@ -1,11 +1,10 @@
 title: Web settings text for cleanup_on_done still says only done tickets lose their worktree
-status: Merging
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-24T14:21:24.053082+00:00
-modified: 2026-12-24T17:59:45.527147+00:00
+modified: 2026-12-24T18:03:44.848250+00:00
 effort: 1.69pt
 relationships:
   depends_on:
@@ -14,6 +13,8 @@ relationships:
   - DEV-1712
   - DEV-1754
   - DEV-1729
+  - DEV-1742
+  - DEV-1523
 comments:
 - date: 2026-12-24T16:03:29.597244+00:00
   author: claude
@@ -121,6 +122,16 @@ comments:
       result: passed
       reason: CI https://github.com/localtaskrepo/lotar/actions/runs/51637096045 on 56cc0191a
   job: job-20261224T170657.943Z-265
+- date: 2026-12-24T18:03:30.066314+00:00
+  author: automation
+  text: DEV-1732 is on main (`@localtaskrepo/lotar` at `984f59906`, `step lotar` at `37f47f4f0`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 984f599069a83bb79ebd34d70ab8a0ca58e49d5f
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af0188a85b5a2a53bf430e18a8abf13efe97a29f1cc726e309832badce6bc21e7
 - attachment: agent-cleanup-after-dark-1440.c4928d92349c864dd9f6b7330667b770.webp
@@ -137,6 +148,8 @@ references:
 - attachment: agent-cleanup-before-light-390.45cefbb2bf6fd83877bbc1904a105924.webp
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1859513cb852fefab4278ea84b8310d4497a95450c5ac7539234bb3df4c3c3f2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0deeac950f2eb104274c7bc16e2e3116a7f324e2e00aea7e16862e63b8c666c3
+releases:
+- 34
 description: |-
   Found in the DEV-1712 review: since DEV-1712, `cleanup_on_done` also removes the worktree of an open ticket once a merge job recorded its commit as landed. `view/features/agents/ConfigAgentSection.vue:161` still reads "Remove the worktree after a successful job once its task is in a done state." `docs/help/agent.md` and `config-reference.md` already describe the new behaviour.
 
@@ -147,7 +160,6 @@ tags:
 - docs
 - ui
 - spare
-- live-pending
 history:
 - at: 2026-12-24T14:21:24.931188+00:00
   actor: claude
@@ -260,4 +272,42 @@ history:
   - field: tags
     old: docs, ui, spare
     new: docs, ui, spare, live-pending
+- at: 2026-12-24T18:00:18.889041+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1742"]}'
+- at: 2026-12-24T18:03:29.608827+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-24T18:03:30.465387+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-24T18:03:31.088104+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: docs, ui, spare, live-pending
+    new: docs, ui, spare, live-closing
+- at: 2026-12-24T18:03:32.620192+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-24T18:03:44.534170+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-24T18:03:44.848250+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: docs, ui, spare, live-closing
+    new: docs, ui, spare
 fix_provider: claude

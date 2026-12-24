@@ -1,18 +1,67 @@
 title: Help of lotar add and lotar comment is 20 KB each, so agents page through it before most tickets and comments
-status: InProgress
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-24T17:11:45.332668+00:00
-modified: 2026-12-24T17:54:44.564543+00:00
+modified: 2026-12-24T18:20:41.280367+00:00
 effort: 3.81pt
 relationships:
+  blocks:
+  - DEV-1757
   related:
   - DEV-1730
   - DEV-1637
+comments:
+- date: 2026-12-24T18:00:26.787776+00:00
+  author: claude
+  text: |-
+    `lotar add -h` and `lotar comment -h` now fit on one screen: 46 and 50 lines (2.6 and 4 KB) instead of 282 and 268 (20 KB).
+
+    - **Short list:** usage, one line per option, three examples, and a last line naming `--help`. It comes from the real option definitions, so it can't miss one; a test checks every command.
+    - **All commands with a page:** `-h` does the same for the others, such as `lotar agent -h` (30 lines instead of about 900).
+    - **`--help`:** the same list, then the full page. With both flags, `--help` wins. `lotar help <command>` still prints only the page.
+    - **Job prompt:** one `lotar add` line with type, priority, tag, related, JSON output and the description from stdin. A test runs it. It adds 158 characters to every job, so I raised the prompt's size limit from 2600 to 2760.
+    - **Docs:** `main.md`, `index.md`, `task.md`, `agent.md` and the `lotar-workflow` skill in `docs/help`.
+    - **Also fixed:** the list put `--dry-run` and `--explain` of `lotar add` under "Relationships".
+    - **Overlap with `main`:** none.
+
+    Predicts: fewer sessions open the two pages, and fewer cut them with `head` or `grep`.
+    Must not change: `lotar help <topic>`, the help of subcommands such as `lotar task edit --help`, and the rest of the job prompt.
+    Check on: 2027-01-04, after the 0.18.0 release, in [DEV-1757](https://lotar.pyxzl.net/task/DEV-1757).
+  report:
+    commits:
+    - hash: ff90d92ac
+      what: short -h list, --help starts with it, add line in the job prompt
+    checks:
+    - command: npm run lint (its parts run separately)
+      result: passed
+    - command: 'cargo nextest: help, serve, instruction and dash-text tests (175)'
+      result: passed
+    - command: npm run test:changed (9 smoke files, 76 tests)
+      result: passed
+    - command: full Rust, UI and smoke suites
+      result: not_run
+      reason: the merge runs them
+    next: review
+  job: job-20261224T172433.535Z-287
+- date: 2026-12-24T18:20:17.817808+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `ff90d92ac` (only commit in `main..HEAD`; the branch has nothing newer). Main's 2 newer commits (`984f59906`, `37f47f4f0`) touch sync and settings files, no overlap.
+    - Done when: all 5 hold. `lotar add -h` 46 lines, `comment -h` 50; every other command with a page is ≤ 43 (`agent` 30 instead of 909). `dev1750_short_help_test.rs` checks every option and subcommand of every command against clap's definitions, the 60-line limit, that `--help` = list + page, the examples, and the job prompt's `add` line, which it actually runs.
+    - Must not change: kept. `lotar help add` still prints only the page, `task edit -h`/`--help` unchanged (subcommand help with `Full page: lotar help task`), the rest of the job prompt is the same plus one line.
+    - Follow-up [DEV-1757](https://lotar.pyxzl.net/task/DEV-1757) exists: Blocked, due 2027-01-04, depends on DEV-1750.
+    - Predicts / Must not change / Check on lines are in the fix comment.
+    - Reran: `node ~/Development/standards/scripts/worktree.ts create` (ok); `cargo nextest` for the help, CLI-preprocessing, serve, list and agent-job-service tests: 338 passed; `cargo clippy --workspace --all-targets`: no warnings; `rustfmt --check` and `prettier --check` on the changed files: clean.
+    - No UI change, so no screenshots needed. No findings, no tickets filed.
+  job: job-20261224T180045.632Z-342
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A447062d0fcb592d5e0943083a491a932e4db18263b36c595989ec02b740b2134
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac73cdf207d67b4d13befce9eafc4617bc060cc4e0d002a0675ec4cb474b9d26f
 description: |-
   Agents look up the options of `lotar add` and `lotar comment` before using them, in most repos and nearly every time through `head` or `grep`, because the help is too long to read. A short option list first would answer in one call. Found on 2026-12-24 in the friction pass DEV-1730.
 
@@ -40,11 +89,11 @@ description: |-
 
   ## Done when
 
-  - [ ] `lotar add -h` and `lotar comment -h` fit in 60 lines and name every option of the command. A test compares them with the command's real options.
-  - [ ] `--help` starts with that list, and the full text stays available.
-  - [ ] The job prompt shows one `lotar add` line with the common options; its test covers it.
-  - [ ] The help docs are updated where they describe `-h` and `--help`.
-  - [ ] A follow-up check ticket is filed: count the sessions that open the two pages again a few days after the release, against 132 and 99 in 30 hours.
+  - [x] `lotar add -h` and `lotar comment -h` fit in 60 lines and name every option of the command. A test compares them with the command's real options.
+  - [x] `--help` starts with that list, and the full text stays available.
+  - [x] The job prompt shows one `lotar add` line with the common options; its test covers it.
+  - [x] The help docs are updated where they describe `-h` and `--help`.
+  - [x] A follow-up check ticket is filed: count the sessions that open the two pages again a few days after the release, against 132 and 99 in 30 hours.
 tags:
 - cli
 - spare
@@ -76,3 +125,46 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A447062d0fcb592d5e0943083a491a932e4db18263b36c595989ec02b740b2134
+- at: 2026-12-24T18:00:17.270238+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1757"]}'
+- at: 2026-12-24T18:00:26.518351+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -5 lines
+- at: 2026-12-24T18:00:44.547484+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-24T18:18:32.140336+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac73cdf207d67b4d13befce9eafc4617bc060cc4e0d002a0675ec4cb474b9d26f
+- at: 2026-12-24T18:20:41.042662+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, review-passed
+- at: 2026-12-24T18:20:41.280367+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, spare, review-passed
+    new: cli, spare
+fix_provider: claude

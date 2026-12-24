@@ -1,11 +1,11 @@
 title: The queue worker inherits macOS background priority, also across upgrades, so merge checks and pushes time out
-status: InProgress
+status: Reviewing
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-24T17:52:54.286902+00:00
-modified: 2026-12-24T17:57:50.484440+00:00
+modified: 2026-12-24T18:21:23.921085+00:00
 effort: 2.30pt
 relationships:
   related:
@@ -13,6 +13,50 @@ relationships:
   - DEV-1714
   - DEV-1751
   - standards:STD-1313
+  - DEV-1752
+comments:
+- date: 2026-12-24T18:19:51.665010+00:00
+  author: claude
+  text: |-
+    A queue worker started in macOS's background class now leaves the queue to `lotar serve`, whose worker runs at normal priority.
+
+    **What changes**
+    - Such a worker waits for the server's worker, then exits. This covers queued commands and the hand-on after an upgrade.
+    - It runs the queue itself when no normal-priority server runs, the server is gone for 30 s, or no other worker started within 2 min. So a queued job can start up to about 30 s later than before.
+    - `lotar agent queue` warns about a background worker and says how to replace it (JSON: `worker_background`). `agent queue resume` has `started_by_server` in JSON.
+    - `docs/help/agent.md` has a section on worker priority.
+
+    **Real run** (scratch workspace, `ps -o pri`, server at 31)
+    - Command under `taskpolicy -b`: its worker 4, then the server's worker 31. The job started once.
+    - Upgrade: old worker 4, successor 31. Both tickets started once.
+    - No server: the worker ran the job at 4, with the warning shown.
+
+    **Good to know**
+    - The worker running now is not replaced. It is an older lotar, so the warning can't name it (STD-1313 decides).
+    - Both new tests fail without the fix. One failed once at first: `ps` shows a brief boost (46) for background processes. The test now takes the lowest of several looks. The code reads the base priority, which was right in 101,500 of 101,500 self-reads.
+    - `dev592 serve_starts_the_worker_for_a_queue_left_behind` needed a retry in the last run, then passed 40 of 40 alone. It is already in the `wall-clock` group.
+    - No instruction problem found.
+  report:
+    commits:
+    - hash: 732580a57
+      what: DEV-1753 a queue worker in macOS's background class leaves its queue to the server's worker
+    checks:
+    - command: npm run lint (its parts run separately)
+      result: passed
+    - command: cargo nextest run -p lotar-agent -p lotar-lib (worker, queue, instance, hand-off and docs tests, 209)
+      result: passed
+    - command: the two dev1753 tests, 15 times in a row
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches these files
+    - command: real run with lotar serve and taskpolicy -b
+      result: passed
+    - command: npm run test:agent, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: review, then merge
+  job: job-20261224T175734.593Z-329
 references:
 - code: crates/lotar-agent/src/services/agent_queue_service.rs#3764-3807
 - code: crates/lotar-agent/src/services/agent_queue_service.rs#2095-2108
@@ -47,14 +91,14 @@ description: |-
 
   ## Done when
 
-  - [ ] A worker in the background class that hands its queue on after an upgrade ends up with a successor at the server's priority, when a server runs
-  - [ ] The same holds for a `lotar` command run in the background class that queues a job
-  - [ ] Without a server the queue still runs
-  - [ ] The queued tickets start once, and none is lost while the server takes over the start
-  - [ ] `lotar agent queue` shows a worker in the background class, in text and in JSON
-  - [ ] A test covers the choice of who starts the worker; it fails before the fix
-  - [ ] Run for real on macOS with `taskpolicy -b` in a scratch workspace, with the priorities from `ps -o pri` in the outcome comment
-  - [ ] `docs/help/agent.md` says which priority the worker gets
+  - [x] A worker in the background class that hands its queue on after an upgrade ends up with a successor at the server's priority, when a server runs
+  - [x] The same holds for a `lotar` command run in the background class that queues a job
+  - [x] Without a server the queue still runs
+  - [x] The queued tickets start once, and none is lost while the server takes over the start
+  - [x] `lotar agent queue` shows a worker in the background class, in text and in JSON
+  - [x] A test covers the choice of who starts the worker; it fails before the fix
+  - [x] Run for real on macOS with `taskpolicy -b` in a scratch workspace, with the priorities from `ps -o pri` in the outcome comment
+  - [x] `docs/help/agent.md` says which priority the worker gets
 
   ## Not part of this
 
@@ -115,3 +159,23 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0e5812b2c157acf1fbad4841fbcd28b442c9006c4bfe996d72f6ba812a269ba4
+- at: 2026-12-24T18:19:51.430426+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +8 -8 lines
+- at: 2026-12-24T18:20:11.891411+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-24T18:21:23.921085+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1752"]}'
+fix_provider: claude

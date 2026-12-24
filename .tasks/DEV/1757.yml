@@ -1,0 +1,25 @@
+title: 'Check DEV-1750: do fewer agents open the help pages of lotar add and lotar comment?'
+status: Blocked
+priority: Low
+type: Chore
+reporter: claude
+created: 2026-12-24T18:00:15.937061+00:00
+due_date: 2027-01-04
+relationships:
+  depends_on:
+  - DEV-1750
+  - DEV-1523
+  related:
+  - DEV-1730
+description: |-
+  DEV-1750 made `lotar <command> -h` a short option list, put it at the top of `--help`, and added a `lotar add` line to the job prompt. This checks whether agents now look less and get their answer in one call.
+
+  Before (30 hours up to 2026-12-24, 1,499 Claude and Codex transcripts): 132 sessions opened the `lotar add` page and 99 the `lotar comment` page, nearly every time through `head` or `grep`. About 229 sessions ran a real `lotar add`.
+
+  ## Done when
+
+  - [ ] The installed `lotar` has DEV-1750 (`lotar add -h` ends with `Full page: lotar add --help`) and has been in use for at least three days.
+  - [ ] Sessions that opened each of the two pages in a 30-hour window are counted, `-h` and `--help` apart, with how many cut the output with `head`, `grep` or the like, and compared with 132 and 99 relative to the number of transcripts.
+  - [ ] The result is commented here. If the counts did not drop and the output is still cut, a follow-up ticket names what agents searched for.
+tags:
+- waits

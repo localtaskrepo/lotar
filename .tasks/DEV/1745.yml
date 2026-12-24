@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-24T16:48:58.675552+00:00
-modified: 2026-12-24T17:30:54.937362+00:00
+modified: 2026-12-24T18:40:04.967623+00:00
 effort: 2.29pt
 relationships:
   related:
@@ -66,6 +66,7 @@ references:
 - attachment: tag-dialog-list-changed-before-light-1440.83d6f76291860e473c77fe63c3b56c4c.png
 - attachment: tag-dialog-list-changed-before-light-1920.646b9a5f2ae19bb0a50388277d2e939b.png
 - attachment: tag-dialog-list-changed-before-light-390.88a58998e5eaac61ef2e1bb157003181.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac1a29d7128f3400c83d6b14955e527dfd2c63614e3d7cb0adbd3159109823af6
 description: |-
   With the task panel open, a change to the project's `issue.tags` doesn't reach the page. The tag dialog keeps suggesting a tag the project no longer allows, and choosing it shows the server's refusal. Left by DEV-1713.
 
@@ -228,4 +229,9 @@ history:
   - field: assignee
     old: '@review-shots'
     new: '@review'
+- at: 2026-12-24T18:40:04.967623+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac1a29d7128f3400c83d6b14955e527dfd2c63614e3d7cb0adbd3159109823af6
 fix_provider: claude

@@ -1,0 +1,56 @@
+title: The same tag is saved twice on a ticket, and lotar stats tags counts that ticket twice
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-24T18:21:46.378090+00:00
+modified: 2026-12-24T18:30:56.372675+00:00
+effort: 2.29pt
+relationships:
+  related:
+  - DEV-1748
+description: |-
+  A ticket keeps a tag it is given more than once. `lotar stats tags` and `lotar stats distribution --field tag` then count the ticket once per copy.
+
+  **Reproduced** with `lotar` 0.18.0-next.11 in a scratch project; the code on `main` (`50f824e0b`) is the same:
+  - `lotar add one --tag a --tag a` saves `a, a`.
+  - With that ticket and a second one tagged `a`, `lotar stats tags` says `3  a`.
+  - `POST /api/tasks/add` with `"tags":["x","x"]` and `POST /api/tasks/update` with `"tags":["q","q"]` save both copies.
+  - `default.tags: [a, a]` gives every new ticket `a, a`. The config check only warns about it.
+  - `lotar edit 2 --tag b --tag b` does it right and saves `b` once.
+
+  ## Where
+  - `normalize_tags` in `crates/lotar-core/src/utils/tags.rs` trims and drops empty tags. Its comment says it keeps duplicates on purpose, for callers that rely on counts. Check its callers (`task_service.rs`, `automation_service.rs`, `automation_matching.rs`) before changing it, and correct the comment if no caller does.
+
+  ## Done when
+  - [ ] CLI `add`, REST `tasks/add` and `tasks/update`, and MCP `task_create` and `task_update` save each tag once, at its first position.
+  - [ ] Repeated values in `default.tags` reach a new ticket once.
+  - [ ] Tags that differ only in upper and lower case (`a`, `A`) are both kept, as today.
+  - [ ] `lotar stats tags` and `stats distribution --field tag` count a ticket once per tag, also when its file already holds the tag twice.
+  - [ ] A ticket file with a repeated tag still loads. Reading it doesn't rewrite it.
+  - [ ] A test that failed before the fix covers the CLI, REST and the stats count.
+tags:
+- spare
+history:
+- at: 2026-12-24T18:21:52.555755+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt
+- at: 2026-12-24T18:21:58.793711+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1748"]}'
+- at: 2026-12-24T18:30:56.216615+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-24T18:30:56.372675+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
