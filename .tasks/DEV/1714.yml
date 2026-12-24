@@ -1,15 +1,17 @@
 title: lotar list mine:false lists your own tickets, the same as mine:true, and any other value does too
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-24T11:10:57.483436+00:00
-modified: 2026-12-24T11:13:12.116287+00:00
+modified: 2026-12-24T12:27:03.421491+00:00
 effort: 2.34pt
 relationships:
   related:
   - DEV-1697
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab2ce82d627b583d59ed1e97c5954f9fec7c52819757e5ad60875bcd7f002a73a
 description: |-
   `mine:false` lists the tickets assigned to you, the same as `mine:true`. So does any other value, such as `mine:banana`. `-mine:false` leaves your tickets out.
 
@@ -56,3 +58,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-24T12:27:02.093210+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T12:27:03.421491+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab2ce82d627b583d59ed1e97c5954f9fec7c52819757e5ad60875bcd7f002a73a

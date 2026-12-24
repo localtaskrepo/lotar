@@ -1167,7 +1167,7 @@ impl Merge<'_> {
         let waits = |pid| crate::services::check_gate::gate().waits_below(pid);
         let note = push_head(Some(self.job_id), &root, PUSH_LIMIT, &waits, &|line| self.progress(line))?;
         let count = ours.lines().count();
-        let note = note.map(|note| format!(" ({note})")).unwrap_or_default();
+        let note = note.unwrap_or_default();
         self.done.push(format!("Pushed {count} commit{} to `{upstream}`{note}", if count == 1 { "" } else { "s" }));
         Ok(())
     }
@@ -1269,54 +1269,70 @@ fn head_is_pushed(root: &Path) -> AgentResult<bool> {
 
 /// Push the main checkout's branch, each try within `limit`; time a process
 /// of the push `waits` for the check lock doesn't count (DEV-1673). A try
-/// that runs past it is stopped with its hook's processes. When the remote
-/// has the commit then, it is pushed; else the push is tried once more. A
-/// refused push isn't. What the comment says about a try that timed out.
+/// that runs past it is stopped with its hook's processes. After a failed
+/// try, however it ended, the remote is asked: when it has the commit, it is
+/// pushed; when it has commits the local branch lacks, a second try can't
+/// help; else the push is tried once more (DEV-1709). What the comment says
+/// about a try that failed.
 fn push_head(job_id: Option<&str>, root: &Path, limit: Duration, waits: &dyn Fn(u32) -> bool, progress: &dyn Fn(&str)) -> Result<Option<String>, Stop> {
-    let mut first = None;
+    let mut first: Option<FailedPush> = None;
     loop {
-        let (why, output) = match push_once(job_id, root, limit, waits)? {
-            PushTry::Pushed => return Ok(first.map(|why| format!("on the second try; the first {why}"))),
-            PushTry::Refused(output) => return Err(hand_off(format!("`git push` was refused:\n```\n{}\n```", last_lines(&output, OUTPUT_TAIL_LINES)))),
-            PushTry::NotRun(err) => return Err(hand_off(format!("`git push` could not run: {err}"))),
-            PushTry::TimedOut { why, output } => (why, output),
+        let Some(failed) = push_once(job_id, root, limit, waits)? else {
+            return Ok(first.map(|first| format!(" (on the second try; the first {}); the first try {}", first.why, first.printed())));
         };
-        if remote_has_head(job_id, root)? {
-            return Ok(Some(format!("the push {why}, but the remote has the commit")));
+        let ahead = match ask_remote(job_id, root)? {
+            Remote::HasHead => {
+                let first = first.map(|first| format!("; the first try {} and {}", first.why, first.printed())).unwrap_or_default();
+                return Ok(Some(format!(" (the push {}, but the remote has the commit){first}", failed.why)));
+            }
+            Remote::Ahead { upstream, commits } => format!("`{upstream}` has commits the local branch lacks:\n```\n{commits}\n```\n"),
+            Remote::Other => String::new(),
+        };
+        if let Some(first) = first {
+            return Err(hand_off(format!(
+                "`git push` {} on the first try and {} on the second. {ahead}The second try {}",
+                first.why,
+                failed.why,
+                failed.printed()
+            )));
         }
-        if first.is_some() {
-            let output = last_lines(&output, OUTPUT_TAIL_LINES);
-            let output = if output.is_empty() { "it printed nothing".to_string() } else { format!("its last output:\n```\n{output}\n```") };
-            return Err(hand_off(format!("`git push`, with the pre-push hook, timed out twice; the second try {why}, {output}")));
+        if !ahead.is_empty() {
+            return Err(hand_off(format!("`git push` {}, and a second try can't help: {ahead}The push {}", failed.why, failed.printed())));
         }
-        progress(&format!("`git push` {why}: trying once more"));
-        first = Some(why);
+        progress(&format!("`git push` {}: trying once more", failed.why));
+        if job_id.is_some_and(should_stop_job) {
+            return Err(Stop::Cancelled);
+        }
+        first = Some(failed);
     }
 }
 
-/// How a try to push ended.
-enum PushTry {
-    Pushed,
-    /// The hook or the remote refused it: its output.
-    Refused(String),
-    /// Git couldn't start.
-    NotRun(String),
-    /// Stopped at its limit, with every process it started: how long it
-    /// took, and its output until then.
-    TimedOut {
-        why: String,
-        output: String,
-    },
+/// A try to push that failed.
+struct FailedPush {
+    /// How it ended: refused by the hook, the remote or the connection,
+    /// stopped at its limit with every process it started, or not run.
+    why: String,
+    output: String,
 }
 
-fn push_once(job_id: Option<&str>, root: &Path, limit: Duration, waits: &dyn Fn(u32) -> bool) -> Result<PushTry, Stop> {
+impl FailedPush {
+    /// The end of what the push and its hook printed.
+    fn printed(&self) -> String {
+        let output = last_lines(&self.output, OUTPUT_TAIL_LINES);
+        if output.is_empty() { "printed nothing".to_string() } else { format!("printed last:\n```\n{output}\n```") }
+    }
+}
+
+/// One try to push: `None` when it got through.
+fn push_once(job_id: Option<&str>, root: &Path, limit: Duration, waits: &dyn Fn(u32) -> bool) -> Result<Option<FailedPush>, Stop> {
     use crate::services::process_runner::Ended;
     use crate::services::text::duration_text;
+    let not_run = |err: String| Some(FailedPush { why: format!("could not run ({err})"), output: String::new() });
     let mut push = git_command(root);
     push.args(["push", "--quiet"]).env("GIT_TERMINAL_PROMPT", "0");
     let running = match start_step(push.into_command()) {
         Ok(running) => running,
-        Err(err) => return Ok(PushTry::NotRun(err.to_string())),
+        Err(err) => return Ok(not_run(err.to_string())),
     };
     // Recorded while it runs, so a takeover ends it should this process die (DEV-1188).
     let _marked = job_id.map(|job_id| MarkedCheck::new(job_id, running.pid()));
@@ -1338,27 +1354,48 @@ fn push_once(job_id: Option<&str>, root: &Path, limit: Duration, waits: &dyn Fn(
         })
     });
     Ok(match finished {
-        Err(err) => PushTry::NotRun(err.to_string()),
+        Err(err) => not_run(err.to_string()),
         Ok(finished) => match finished.ended {
-            Ended::Exited(status) if status.success() => PushTry::Pushed,
-            Ended::Exited(_) => PushTry::Refused(finished.stdout.text()),
-            Ended::Stopped(Stop::HandOff(why)) => PushTry::TimedOut { why, output: finished.stdout.text() },
+            Ended::Exited(status) if status.success() => None,
+            Ended::Exited(_) => Some(FailedPush { why: "was refused".to_string(), output: finished.stdout.text() }),
+            Ended::Stopped(Stop::HandOff(why)) => Some(FailedPush { why, output: finished.stdout.text() }),
             Ended::Stopped(stop) => return Err(stop),
         },
     })
 }
 
-/// Whether the upstream branch has `HEAD` by now, asked of the remote: a
-/// push stopped after its transfer didn't update the tracking branch. A
-/// remote that doesn't answer within [`REMOTE_LIMIT`] counts as without it.
-fn remote_has_head(job_id: Option<&str>, root: &Path) -> Result<bool, Stop> {
-    let Ok(branch) = git(root, &["symbolic-ref", "HEAD"]) else { return Ok(false) };
+/// What the upstream branch has after a push that failed.
+enum Remote {
+    /// `HEAD` is there: the push got through.
+    HasHead,
+    /// It has commits that `HEAD` lacks, the first of them in `commits`.
+    Ahead { upstream: String, commits: String },
+    /// Neither, or the remote didn't answer within [`REMOTE_LIMIT`].
+    Other,
+}
+
+/// Asks the remote itself: a push stopped after its transfer didn't update
+/// the tracking branch, and a refused one doesn't say what the remote has.
+fn ask_remote(job_id: Option<&str>, root: &Path) -> Result<Remote, Stop> {
+    let Ok(branch) = git(root, &["symbolic-ref", "HEAD"]) else { return Ok(Remote::Other) };
     let upstream = git(root, &["for-each-ref", "--format=%(upstream:remotename) %(upstream:remoteref)", &branch]).unwrap_or_default();
-    let Some((remote, theirs)) = upstream.split_once(' ').filter(|(remote, theirs)| !remote.is_empty() && !theirs.is_empty()) else { return Ok(false) };
+    let Some((remote, theirs)) = upstream.split_once(' ').filter(|(remote, theirs)| !remote.is_empty() && !theirs.is_empty()) else {
+        return Ok(Remote::Other);
+    };
     let mut fetch = git_command(root);
     fetch.args(["fetch", "--quiet", "--no-tags", remote, theirs]).env("GIT_TERMINAL_PROMPT", "0");
-    let fetched = run_process(job_id, fetch.into_command(), Some(REMOTE_LIMIT), None)?;
-    Ok(matches!(fetched, Ok((true, _))) && head_is_pushed(root).unwrap_or(false))
+    if !matches!(run_process(job_id, fetch.into_command(), Some(REMOTE_LIMIT), None)?, Ok((true, _))) {
+        return Ok(Remote::Other);
+    }
+    if head_is_pushed(root).unwrap_or(false) {
+        return Ok(Remote::HasHead);
+    }
+    let commits = git(root, &["log", "-n", "10", "--format=%h %s", "HEAD..@{u}"]).unwrap_or_default();
+    if commits.is_empty() {
+        return Ok(Remote::Other);
+    }
+    let upstream = git(root, &["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"]).unwrap_or_else(|_| "@{u}".to_string());
+    Ok(Remote::Ahead { upstream, commits })
 }
 
 /// Whether `before..after` changes a lockfile anywhere in the tree.
@@ -1807,20 +1844,96 @@ sh -c 'trap "" TERM; echo $$ > "$0/pid"; while :; do sleep 1; done' "$d" & wait"
         let dir = unpushed_checkout("echo 'running the suite'; echo 'test 7 of 90' >&2; exec sleep 60");
         let Err(Stop::HandOff(why)) = push_within(dir.path(), Duration::from_secs(2)) else { panic!("the push didn't hand off") };
         // Stdout and stderr are separate pipes: either line can come first.
-        assert!(why.contains("timed out twice") && why.contains("running the suite") && why.contains("test 7 of 90"), "{why}");
+        assert!(why.contains("did not finish within 2 s on the second") && why.contains("running the suite") && why.contains("test 7 of 90"), "{why}");
         assert_eq!(pushed(dir.path()), (false, 2));
         let silent = unpushed_checkout("exec sleep 60");
         let Err(Stop::HandOff(why)) = push_within(silent.path(), Duration::from_secs(1)) else { panic!("the push didn't hand off") };
         assert!(why.contains("printed nothing"), "{why}");
     }
 
-    /// DEV-1673: a push the hook refuses isn't tried again.
+    /// DEV-1709: a hook that fails once (a flaky test) gets a second try, and
+    /// the comment quotes what the first one printed.
     #[test]
     #[cfg(unix)]
-    fn a_refused_push_hands_off_at_once() {
-        let dir = unpushed_checkout("echo 'lint failed'; exit 1");
+    fn a_refused_push_is_tried_once_more() {
+        let dir = unpushed_checkout("[ \"$(wc -l < \"$(git rev-parse --show-toplevel)/../tries\")\" -gt 1 ] || { echo 'flaky test failed'; exit 1; }");
+        let note = push_within(dir.path(), Duration::from_secs(60)).expect("the second try pushes").expect("the comment says it was tried twice");
+        assert!(note.contains("on the second try; the first was refused") && note.contains("flaky test failed"), "{note}");
+        assert_eq!(pushed(dir.path()), (true, 2));
+    }
+
+    /// DEV-1709: refused twice hands off with the second try's output.
+    #[test]
+    #[cfg(unix)]
+    fn a_push_refused_twice_hands_off_with_the_second_output() {
+        let dir = unpushed_checkout("echo \"lint failed on try $(wc -l < \"$(git rev-parse --show-toplevel)/../tries\" | tr -d ' ')\"; exit 1");
         let Err(Stop::HandOff(why)) = push_within(dir.path(), Duration::from_secs(60)) else { panic!("the push didn't hand off") };
-        assert!(why.contains("`git push` was refused") && why.contains("lint failed"), "{why}");
+        assert!(why.contains("`git push` was refused on the first try and was refused on the second"), "{why}");
+        assert!(why.contains("lint failed on try 2") && !why.contains("lint failed on try 1"), "{why}");
+        assert_eq!(pushed(dir.path()), (false, 2));
+    }
+
+    /// DEV-1709: a remote that can't be asked doesn't stop the second try.
+    #[test]
+    #[cfg(unix)]
+    fn a_push_whose_remote_cant_be_reached_is_tried_once_more() {
+        let dir = unpushed_checkout("");
+        std::fs::rename(dir.path().join("remote.git"), dir.path().join("away.git")).expect("take the remote away");
+        let back = |_: &str| std::fs::rename(dir.path().join("away.git"), dir.path().join("remote.git")).expect("bring the remote back");
+        let note = push_head(None, &dir.path().join("root"), Duration::from_secs(60), &|_| false, &back).expect("the second try pushes");
+        assert!(note.is_some_and(|note| note.contains("the first was refused")));
+        assert!(pushed(dir.path()).0);
+    }
+
+    /// DEV-1709: a second try can't help when the remote has other commits.
+    #[test]
+    #[cfg(unix)]
+    fn a_push_refused_by_a_remote_that_is_ahead_hands_off_at_once() {
+        let dir = unpushed_checkout("");
+        let run = |cwd: &Path, args: &[&str]| git(cwd, args).unwrap_or_else(|err| panic!("git {args:?}: {err}"));
+        run(dir.path(), &["clone", "--quiet", "-b", "main", "remote.git", "other"]);
+        let other = dir.path().join("other");
+        let commit =
+            ["-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", "commit", "--quiet", "--allow-empty", "-m", "theirs"];
+        run(&other, &commit);
+        run(&other, &["push", "--quiet", "origin", "main"]);
+        let retried = std::cell::Cell::new(false);
+        let ended = push_head(None, &dir.path().join("root"), Duration::from_secs(60), &|_| false, &|_| retried.set(true));
+        let Err(Stop::HandOff(why)) = ended else { panic!("the push didn't hand off: {ended:?}") };
+        assert!(why.contains("`git push` was refused") && why.contains("`origin/main` has commits the local branch lacks") && why.contains("theirs"), "{why}");
+        assert!(!retried.get() && !pushed(dir.path()).0, "no second try");
+    }
+
+    /// DEV-1709: a timeout and a refusal together make two tries, not three.
+    #[test]
+    #[cfg(unix)]
+    fn a_push_that_times_out_and_is_refused_hands_off_after_two_tries() {
+        let first = "[ \"$(wc -l < \"$(git rev-parse --show-toplevel)/../tries\")\" -gt 1 ]";
+        let timed_out = "did not finish within 3 s";
+        for (hook, one, two) in
+            [(format!("{first} || exec sleep 60; exit 1"), timed_out, "was refused"), (format!("{first} || exit 1; exec sleep 60"), "was refused", timed_out)]
+        {
+            let dir = unpushed_checkout(&hook);
+            let Err(Stop::HandOff(why)) = push_within(dir.path(), Duration::from_secs(3)) else { panic!("the push didn't hand off") };
+            assert!(why.contains(&format!("{one} on the first try and {two} on the second")), "{why}");
+            assert_eq!(pushed(dir.path()), (false, 2));
+        }
+    }
+
+    /// DEV-1709: a job cancelled after the first try starts no second one.
+    #[test]
+    #[cfg(unix)]
+    fn a_cancelled_job_does_not_push_a_second_time() {
+        let dir = unpushed_checkout("exit 1");
+        let job = "DEV-1709-cancel";
+        JOB_REGISTRY.lock().expect("registry").jobs.insert(job.to_string(), super::super::test_support::unit_job_state(job));
+        let cancel = |_: &str| {
+            let mut registry = JOB_REGISTRY.lock().expect("registry");
+            registry.jobs.get_mut(job).expect("job").record.status = crate::services::agent_job_service::AgentJobStatus::Cancelled;
+        };
+        let ended = push_head(Some(job), &dir.path().join("root"), Duration::from_secs(60), &|_| false, &cancel);
+        JOB_REGISTRY.lock().expect("registry").jobs.remove(job);
+        assert!(matches!(ended, Err(Stop::Cancelled)), "{ended:?}");
         assert_eq!(pushed(dir.path()), (false, 1));
     }
 

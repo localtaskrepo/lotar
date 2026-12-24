@@ -752,6 +752,25 @@ fn a_fast_forward_left_to_lotar_fails_when_the_finding_check_still_lists_it() {
     assert!(after.text.contains("The merge isn't done: the finding check") && after.text.contains("still lists `[a:x]`"), "{}", after.text);
 }
 
+/// DEV-1709: a push refused once starts no merge agent, and the merge
+/// comment quotes the refusal.
+#[test]
+fn a_push_refused_once_is_pushed_without_an_agent() {
+    let repo = Repo::new(CHECKS);
+    repo.commit_fix("feature.txt", "feature\n");
+    let hook = repo.remote().join("hooks/pre-receive");
+    fs::write(&hook, "#!/bin/sh\n[ -e refused ] && exit 0\ntouch refused\necho 'flaky test failed' >&2\nexit 1\n").expect("write hook");
+    fs::set_permissions(&hook, fs::Permissions::from_mode(0o755)).expect("chmod");
+
+    let (status, prompt) = repo.merge();
+
+    assert_eq!((status.as_str(), prompt), ("completed", None), "no merge agent");
+    assert_eq!(repo.remote_head(), git(repo.root(), &["rev-parse", "HEAD"]), "main is pushed");
+    let comments = repo.comments();
+    let merged = comments.iter().find(|comment| comment.text.contains("Pushed 1 commit")).expect("the merge comment");
+    assert!(merged.text.contains("on the second try; the first was refused") && merged.text.contains("flaky test failed"), "{}", merged.text);
+}
+
 #[test]
 fn a_refused_push_hands_off() {
     let repo = Repo::new(CHECKS);

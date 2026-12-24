@@ -1,16 +1,18 @@
 title: REST and MCP save tags the project's issue.tags list doesn't allow, the CLI refuses them
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-24T11:10:56.149066+00:00
-modified: 2026-12-24T11:13:09.970439+00:00
+modified: 2026-12-24T12:26:19.610734+00:00
 effort: 2.34pt
 relationships:
   related:
   - DEV-1685
   - DEV-1697
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab78bf92ef36c0ea3c15fe12382b0b059a15634c877d70f0d84b68ad2a8eef685
 description: |-
   REST and MCP save any tag on a ticket, also one the project's `issue.tags` list doesn't allow. The CLI refuses the same tag.
 
@@ -66,3 +68,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-24T12:26:16.267996+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T12:26:19.610734+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab78bf92ef36c0ea3c15fe12382b0b059a15634c877d70f0d84b68ad2a8eef685
