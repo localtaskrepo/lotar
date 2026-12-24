@@ -68,3 +68,19 @@ fn homebrew_verify_checks_the_developer_id_signature() {
     assert!(scripts.contains("Identifier=net.pyxzl.lotar"), "{scripts}");
     assert!(scripts.contains("TeamIdentifier=3HKD37M482"), "{scripts}");
 }
+
+/// DEV-1684: GitHub often has no free arm64 Mac for a job, so every macOS job
+/// of a release asks for an Intel one.
+#[test]
+fn macos_release_jobs_run_on_intel_runners() {
+    let release = workflow(include_str!("../../../.github/workflows/release.yml"));
+    let builds: Vec<_> = release["jobs"]["build"]["strategy"]["matrix"]["include"]
+        .as_sequence()
+        .unwrap()
+        .iter()
+        .filter(|entry| entry["target"].as_str() == Some("macos"))
+        .map(|entry| (entry["os"].as_str().unwrap(), entry["rust_target"].as_str().unwrap(), entry["artifact"].as_str().unwrap()))
+        .collect();
+    assert_eq!(builds, [("macos-15-intel", "aarch64-apple-darwin", "macos-arm64"), ("macos-15-intel", "x86_64-apple-darwin", "macos-x64")]);
+    assert_eq!(release["jobs"]["sign-macos"]["runs-on"].as_str(), Some("macos-15-intel"));
+}

@@ -239,6 +239,16 @@ A patch release bumps its `release/X.Y` branch the same way.
 4. A tag goes on a commit only after its Quality Assurance run has succeeded: the release job checks it
    ("Ensure QA succeeded") and fails, publishing nothing, while QA is still running (v0.13.0, 2026-11-11).
 
+## macOS runners
+
+The macOS builds and `sign-macos`, for next builds and stable releases alike, run on GitHub's free Intel
+Macs (`macos-15-intel`; owner 2026-12-24, DEV-1684): GitHub is short of arm64 Macs, and `macos-latest` often
+gave a job none within 15 minutes. The arm64 binary is cross-compiled there, so no job of the Release
+workflow runs it; [Verify Homebrew Install](#macos-verify-homebrew-install) runs both binaries on their own
+architecture. Paid or self-hosted runners need the owner's OK (DEV-1641). GitHub retires
+the macOS 15 image in [fall 2027](https://github.blog/changelog/2025-09-19-github-actions-macos-13-runner-image-is-closing-down/);
+`macos-26-intel` is its other free Intel label.
+
 ## macOS Signing
 
 `sign-macos` signs both binaries in each macOS archive with the Developer ID Application

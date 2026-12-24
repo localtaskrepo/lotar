@@ -1,11 +1,10 @@
 title: lotar's merge starts the merge agent when another git process holds index.lock for a moment
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-24T17:52:55.392668+00:00
-modified: 2026-12-24T22:16:56.935394+00:00
+modified: 2026-12-24T22:32:38.284717+00:00
 effort: 2.30pt
 relationships:
   related:
@@ -15,6 +14,7 @@ relationships:
   - DEV-1751
   - DEV-1749
   - DEV-1613
+  - DEV-1523
 comments:
 - date: 2026-12-24T19:11:10.594761+00:00
   author: claude
@@ -75,6 +75,42 @@ comments:
       result: failed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51673673029'
     next: The merge agent takes over in a new session
+- date: 2026-12-24T22:30:35.209900+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `38eb89661` is on `main` and `origin/main`.
+
+    - **Windows CI failure:** the branch's two new unit tests in `merge.rs` (`an_index_lock_that_stays_…`, `a_refusal_without_a_held_index_lock_…`) call `unpushed_checkout`, a `#[cfg(unix)]` helper, so the Windows test build didn't compile (E0425). I added `#[cfg(unix)]` to both tests and amended the commit. Nothing else changed.
+    - Rebased onto main `f4b6c200c` (DEV-1613), clean. `worktree.ts create` ran.
+    - CI passed on `40f2d376b`, every job including Windows: https://github.com/localtaskrepo/lotar/actions/runs/51676925088. Deleted `merge/DEV-1754` afterwards.
+    - Fast-forwarded the main checkout, then amended the pending `.tasks` changes into the commit (`DEV-1523`, `1613`, `1754`, `1763`, `1765`).
+    - No rules or config files changed, so `lotar trust` wasn't needed. Pushed `f4b6c200c..38eb89661`.
+    - Nothing left for after the merge.
+  report:
+    commits:
+    - hash: 38eb89661
+      what: DEV-1754 fix, rebased onto main, its two new unit tests gated on unix, pending .tasks amended in
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/51676925088 on 40f2d376b
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/51676925088 on 40f2d376b
+    - command: npm run -s smoke
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/51676925088 on 40f2d376b
+  job: job-20261224T215354.645Z-3
+- date: 2026-12-24T22:32:14.499860+00:00
+  author: automation
+  text: DEV-1754 is on main (`@localtaskrepo/lotar` at `38eb89661`, `step lotar` at `38eb89661`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 38eb896615fe8ee2979a5b8d61b84a67dec16ce5
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - code: crates/lotar-agent/src/services/agent_job_service/merge.rs#465-485
 - code: crates/lotar-agent/src/services/agent_job_service/merge.rs#555-570
@@ -83,6 +119,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8bf1a0bf10f938dd0c58a987a1e689cb517826ba9e6a2623289d02d8c659a730
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5d720af6f220963746aea294c34e23e1acb7928c8be4a036e6973ea6f7db2e9d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A60a2626dbfb0c34ef04e028e67b33ca7084ed36e316ad16c67cc34c706ce87d9
+releases:
+- 34
 description: |-
   When another git process holds `.git/index.lock` in the main checkout at the moment lotar's merge fast-forwards, the merge stops and starts a merge agent. The checks had passed, and the lock is normally gone within seconds. The agent costs a session, and once it also cost a second CI run. Found in the friction pass DEV-1751.
 
@@ -220,4 +258,43 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A60a2626dbfb0c34ef04e028e67b33ca7084ed36e316ad16c67cc34c706ce87d9
+- at: 2026-12-24T22:30:49.986632+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent, spare
+    new: agent, spare, live-pending
+- at: 2026-12-24T22:32:13.551276+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-24T22:32:17.548922+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-24T22:32:21.452709+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, spare, live-pending
+    new: agent, spare, live-closing
+- at: 2026-12-24T22:32:25.129351+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-24T22:32:36.083622+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-24T22:32:38.284717+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, spare, live-closing
+    new: agent, spare
 fix_provider: claude

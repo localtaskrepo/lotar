@@ -96,11 +96,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-latest
+          # Free Intel Macs, also for the arm64 binary, which is cross-compiled:
+          # GitHub often has no free arm64 one (owner 2026-12-24, DEV-1684).
+          - os: macos-15-intel
             target: macos
             rust_target: aarch64-apple-darwin
             artifact: macos-arm64
-          - os: macos-latest
+          - os: macos-15-intel
             target: macos
             rust_target: x86_64-apple-darwin
             artifact: macos-x64
@@ -355,7 +357,7 @@ jobs:
     # firewall and file-access grants across upgrades (DEV-482). Like
     # build-and-release it runs no build code and only sees the archives.
     needs: build
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     strategy:
       fail-fast: true
       matrix:
