@@ -1,0 +1,61 @@
+title: lotar release release on a release that is already out overwrites its release date with now
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-24T11:54:18.357538+00:00
+modified: 2026-12-24T11:58:32.466108+00:00
+effort: 2.36pt
+relationships:
+  related:
+  - DEV-1716
+description: |-
+  Running `lotar release release 1.0.0` a second time replaces the recorded release date with the present time and answers `Released release #1`. A repeated command, for example an agent retrying the release steps, so moves a release from January to today. `release reopen` on a planned release already answers `is unchanged`. Found in the spare pass DEV-1716 (2026-12-24, build of `58b16e97e`).
+
+  ## Reproduce
+
+  ```sh
+  lotar release create 1.0.0
+  lotar release release 1.0.0 --at 2026-01-01
+  lotar release release 1.0.0      # released_at is now today
+  ```
+
+  `POST /api/releases/release` does the same. MCP `release_release` calls the same function (read in the code, not run). The old date survives only in the release file's `history`.
+
+  ## Cause
+
+  `ReleaseService::mark_released` in `crates/lotar-tasks/src/services/release_service.rs` fills in the present time when no `at` is given, without looking at the stored `released_at`.
+
+  ## Done when
+
+  - [ ] Released already and no `--at` / `at`: the date stays, nothing is written, the CLI says `is unchanged` and names the date, and REST and MCP answer `changed: false`.
+  - [ ] Released already with `--at` / `at`: the given date wins, as now.
+  - [ ] Planned: marked released now or at `--at`, as now, and the `released` automation event fires once.
+  - [ ] The check happens under the releases lock, so two calls at once keep the first date.
+  - [ ] Tests, failing first, for the CLI and REST. `docs/help/releases.md` and `docs/help/mcp-tools.md` say it.
+tags:
+- backend
+- spare
+history:
+- at: 2026-12-24T11:54:18.811870+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1716"]}'
+- at: 2026-12-24T11:54:19.410521+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.36pt
+- at: 2026-12-24T11:58:32.344842+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend
+    new: backend, spare
+- at: 2026-12-24T11:58:32.466108+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

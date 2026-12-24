@@ -98,12 +98,12 @@ pub struct TaskSelectionArgs {
 
 #[derive(Args, Debug)]
 pub struct SprintOrderArgs {
-    /// Task to move (fully qualified ID)
+    /// Task to move (ID or number)
     pub task: String,
-    /// Place the task before this ID
+    /// Place the task before this one (ID or number)
     #[arg(long, conflicts_with = "after", required_unless_present = "after")]
     pub before: Option<String>,
-    /// Place the task after this ID
+    /// Place the task after this one (ID or number)
     #[arg(long, conflicts_with = "before", required_unless_present = "before")]
     pub after: Option<String>,
     /// Sprint ID or reference; omitted selects the backlog

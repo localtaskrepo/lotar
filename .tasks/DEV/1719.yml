@@ -1,0 +1,100 @@
+title: 'Spare pass (2026-12-22, round 13): lotar improvements from agent friction'
+status: Done
+priority: Low
+type: Chore
+reporter: claude
+created: 2026-12-24T11:52:11.372111+00:00
+modified: 2026-12-24T11:55:15.267837+00:00
+effort: 1.69pt
+relationships:
+  related:
+  - DEV-1723
+  - DEV-1544
+  - DEV-1554
+  - DEV-1626
+  - DEV-1661
+  - DEV-1673
+  - DEV-1677
+  - DEV-1708
+comments:
+- date: 2026-12-24T11:54:45.120329+00:00
+  author: claude
+  text: |-
+    One ticket filed: asking `lotar show` for more comments than a ticket has gives a wall of errors. No code changed, nothing to commit.
+
+    - **[DEV-1723](https://lotar.pyxzl.net/task/DEV-1723)** (Low): `lotar show <ID> --comment 1-9` prints one error per missing number and exits with code 1. 5 of the 7 sessions that used a range since 2026-12-23 hit it (approximate count). It changes a choice made in DEV-1554, for ranges only.
+    - **Already covered, not filed:** `--last` with `--brief` or several tickets (DEV-1708), `git push` stopped after 600 s (DEV-1673), titles starting with a dash (DEV-1677), `--next` given twice (DEV-1626), conflicts in `integration.rs` (DEV-1661).
+    - **Left alone:** agents still pipe `lotar agent list-jobs` into `grep` (about half of 130 calls), though `--ticket` exists since DEV-1544.
+    - **Looked at:** the two evidence docs, the scorecard, 1,798 Claude and Codex transcripts from the last 36 hours, and automation comments of 12 repos from the last day.
+    - **Not looked at:** Antigravity sessions and outside sources.
+
+    Filed: DEV-1723
+  report:
+    checks:
+    - command: npm run lint and tests
+      result: not_run
+      reason: no code changed
+    next: None here; DEV-1723 waits as a normal Todo
+  job: job-20261224T115223.270Z-300
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab22b7a5c772fd3567a417de31dbabcb666aa8eb7926b5df9028abd826b7f3495
+description: |-
+  Spare-work pass (lotar-friction) for `~/Development/@localtaskrepo/lotar` (STD-1255).
+
+  - Read `~/Development/standards/docs/evidence/session-corrections.md`, `~/Development/standards/docs/evidence/communication.md` and `node ~/Development/standards/scripts/scorecard.ts`.
+  - Find recurring agent friction that lotar can fix at the source and file up to 3 normal DEV tickets (unassigned Todo, clear `## Done when`, no `spare` or `urgent` tag).
+  - Do not change code, deploy, publish or send external messages in this pass.
+  - Skip anything already covered by an open ticket.
+  - End your closing comment with `Filed: <ID>, <ID>` (or `Filed: none`), then close this ticket with `lotar status <ID> Done` and `lotar assignee <ID> --clear`.
+tags:
+- spare-pass
+- spare
+custom_fields:
+  finding: spare-pass:2026-12-22:lotar-friction:@localtaskrepo_lotar:13
+history:
+- at: 2026-12-24T11:52:17.979139+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.69pt
+- at: 2026-12-24T11:52:18.097468+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare-pass
+    new: spare-pass, spare
+- at: 2026-12-24T11:52:23.013769+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-24T11:52:35.383555+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T11:52:36.792886+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab22b7a5c772fd3567a417de31dbabcb666aa8eb7926b5df9028abd826b7f3495
+- at: 2026-12-24T11:54:32.517490+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1723"]}'
+- at: 2026-12-24T11:54:45.591508+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1544","DEV-1554","DEV-1626","DEV-1661","DEV-1673","DEV-1677","DEV-1708"]}'
+- at: 2026-12-24T11:55:15.267837+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

@@ -24,6 +24,7 @@ mod run;
 mod worktree;
 
 pub(crate) use run::cancel_through_instance;
+use run::resolve_number;
 
 pub struct AgentHandler;
 
@@ -38,13 +39,13 @@ impl AgentHandler {
             AgentAction::Check(args) => Self::check(&args, project, resolver, renderer),
             AgentAction::ListRunning(args) => Self::list_running(&args, resolver, renderer),
             AgentAction::ListJobs(args) => Self::list_jobs(&args, project, resolver, renderer),
-            AgentAction::Usage(args) => Self::usage(&args, project, resolver, renderer),
+            AgentAction::Usage(args) => Self::usage(args, project, resolver, renderer),
             AgentAction::Plan(args) => Self::plan(&args, resolver, renderer),
-            AgentAction::Queue(args) => Self::queue(args, resolver, renderer),
+            AgentAction::Queue(args) => Self::queue(args, project, resolver, renderer),
             AgentAction::Worktree(args) => match args.action {
                 WorktreeAction::List => Self::worktree_list(resolver, renderer),
                 WorktreeAction::Cleanup(cleanup_args) => Self::worktree_cleanup(&cleanup_args, resolver, renderer),
-                WorktreeAction::Run(run_args) => Self::worktree_run(&run_args, resolver, renderer),
+                WorktreeAction::Run(run_args) => Self::worktree_run(run_args, project, resolver, renderer),
             },
             AgentAction::CheckLock(args) => Self::check_lock(&args),
             AgentAction::Worker(args) => Self::worker(args, resolver),

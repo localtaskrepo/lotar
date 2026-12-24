@@ -1,0 +1,24 @@
+title: 'Check DEV-1718: do agents tick checkboxes with --check instead of rewriting descriptions?'
+status: Blocked
+priority: Low
+type: Chore
+reporter: claude
+created: 2026-12-24T11:56:27.752624+00:00
+due_date: 2026-12-31
+relationships:
+  depends_on:
+  - DEV-1718
+description: |-
+  DEV-1718 named `task edit --check` and `--append` in the built-in job prompt and the bundled `lotar-workflow` skill.
+
+  Count again in the Claude and Codex transcripts, only for sessions started after a lotar build with DEV-1718 was installed. No such build installed yet: move the due date.
+
+  Before (2026-12-24, 04:53Z to 11:50Z): 8 sessions ticked with `edit --check`, about 16 wrote the whole description back with `-D` from a script.
+
+  ## Done when
+
+  - [ ] A comment gives both counts, the period and the installed lotar version.
+  - [ ] Scripted ticks with `-D` are the clear minority; if not, a follow-up ticket names what those sessions read (prompt, skill, neither).
+  - [ ] Agents still write a whole description with `-D` where they mean to (a new "Done when", a rewrite).
+tags:
+- waits

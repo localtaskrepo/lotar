@@ -1,15 +1,49 @@
 title: A ticket created without a type becomes an Epic over REST and MCP, but a Feature in the CLI
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-24T11:10:58.418090+00:00
-modified: 2026-12-24T11:13:13.852519+00:00
+modified: 2026-12-24T11:57:05.541007+00:00
 effort: 2.34pt
 relationships:
   related:
   - DEV-1697
+comments:
+- date: 2026-12-24T11:56:53.812672+00:00
+  author: claude
+  text: |-
+    A ticket created without a type now gets the same one from the CLI, REST and MCP: the branch's, else Feature if the project allows it, else the first configured type.
+
+    - **One rule:** `default_task_type_for_new` in `crates/lotar-core/src/utils/task_intel.rs`; the CLI and `TaskService::create` both call it. An explicit type still wins.
+    - **Reading and moving follow it too, on purpose:** a file without a type now reads as Feature instead of Epic in an `agile` project. Reading doesn't rewrite the file (tested). A move to a project that lacks the ticket's type falls back the same way.
+    - **Spelling:** a default type keeps the config's spelling. With `types: [task]`, REST and MCP saved `Task` while the CLI saved `task`; now all save `task`.
+    - **Also fixed:** a global branch alias to a type the project lacks made `lotar add` fail. It is now ignored, as `docs/help/add.md` already said.
+    - **Tests:** `dev1715_default_type_test.rs`, 6 tests; 4 failed before the fix, including `agile` types and a project without Feature.
+    - **Changed existing tests:** `task_creation_file_format_test` expected the first type although Feature was allowed, so its project no longer lists Feature. A unit test in `task_service.rs` now expects the config's spelling.
+    - **Docs:** `docs/help/add.md` and `docs/help/mcp-tools.md` state the rule.
+    - **Overlap:** none with main; no running thread works on these files.
+  report:
+    commits:
+    - hash: 0a5a2142b
+      what: one shared default type for CLI, REST and MCP
+    checks:
+    - command: npm run lint (its parts, run side by side)
+      result: passed
+    - command: cargo nextest run, 1010 tests around create, types, branch, config, MCP and REST
+      result: passed
+      reason: one test expected the old rule; passed after its update
+    - command: npm run test:changed -- --list
+      result: passed
+      reason: no UI unit or smoke spec reaches these files
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review by an agent on another model
+  job: job-20261224T111314.066Z-277
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adc7d760ab152d61ee0c98d234f3b3f6eb5376fb565a3d7453a398edfb5702be2
 description: |-
   A ticket created without a type gets a different type depending on the way in: the CLI uses Feature when the project has it, REST and MCP use the first type in `issue.types`. In a project made with the `agile` template that is Epic, and lotar starts no agent job for an Epic.
 
@@ -54,3 +88,24 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-24T11:51:28.803354+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T11:51:30.212187+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adc7d760ab152d61ee0c98d234f3b3f6eb5376fb565a3d7453a398edfb5702be2
+- at: 2026-12-24T11:57:05.541007+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

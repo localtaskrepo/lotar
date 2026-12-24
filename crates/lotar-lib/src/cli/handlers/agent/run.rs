@@ -7,8 +7,7 @@ use crate::errors::LoTaRResult;
 
 impl AgentHandler {
     pub(super) fn run(args: AgentRunArgs, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
-        let ticket = args.ticket.trim();
-        let ticket_id = if crate::storage::identity::is_bare_number(ticket) { resolve_ticket(ticket, project, resolver)? } else { args.ticket };
+        let ticket_id = resolve_number(args.ticket, project, resolver)?;
         let req = AgentJobCreateRequest {
             ticket_id,
             prompt: args.prompt,
@@ -464,6 +463,13 @@ impl AgentHandler {
         }
         Ok(())
     }
+}
+
+/// The full ID of a ticket given as a number. Other forms stay as typed: the
+/// ticket of a queue entry, a worktree or an ended job may be gone (DEV-1689).
+pub(super) fn resolve_number(ticket: String, project: Option<&str>, resolver: &TasksDirectoryResolver) -> LoTaRResult<String> {
+    let number = ticket.trim();
+    if crate::storage::identity::is_bare_number(number) { resolve_ticket(number, project, resolver) } else { Ok(ticket) }
 }
 
 /// The ticket ID `raw` names today: a number gets its project, an ID from before a move the current one.

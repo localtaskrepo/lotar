@@ -1,0 +1,59 @@
+title: lotar show --comment 1-9 fails with one error per number past the last comment
+status: Todo
+priority: Low
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-24T11:54:32.076658+00:00
+modified: 2026-12-24T11:58:33.850047+00:00
+effort: 3.88pt
+relationships:
+  related:
+  - DEV-1708
+  - DEV-1554
+  - DEV-1719
+description: |-
+  Agents who don't know how many comments a ticket has ask for a wide range, such as `--comment 1-9` or `1-30`. `lotar show` prints the comments that exist, but also one error line per missing number, and exits with code 1. The errors bury the answer and make the call look failed.
+
+  ## Evidence
+
+  - Claude and Codex sessions active in the 36 hours before 2026-12-24 12:00Z, calls since 2026-12-23: 7 sessions used a range, 5 of them ran past the end (on QIS-563, LOCA-1483 twice, CUR-129 and DEV-1708). Counted by command pattern, so approximate.
+  - Reproduced with 0.18.0-next.10: `lotar show DEV-1710 --comment 1-9` prints comment 1 and eight `has no comment` errors, exit code 1. A ticket without comments gives nine errors.
+
+  DEV-1554 chose an error for every listed number that doesn't exist. This ticket changes that for ranges only.
+
+  ## Where
+
+  `Found::comment` and its callers in `crates/lotar-lib/src/cli/handlers/task/show.rs`; `--comment` in `crates/lotar-lib/src/cli/args/task.rs`. DEV-1708 (in review when this was filed) edits both files: build on it.
+
+  ## Done when
+
+  - [ ] A range prints the comments it contains, and numbers in it that don't exist or are deleted give no error; exit code 0 when it holds at least one comment
+  - [ ] When a range leaves numbers out, one line on stderr says which comments the ticket has, not one line per number
+  - [ ] A range that holds no comment (`20-30` of 5, or a ticket without comments) gives one error line and exit code 1
+  - [ ] A number given on its own (`--comment 9`, or the 9 in `1-3,9`) that doesn't exist or is deleted still gives today's error and exit code 1; the others are still printed. A number given both alone and inside a range counts as given alone
+  - [ ] With several ranges, each empty one gives its own error line; the comments of the others are still printed
+  - [ ] `--format json`: the shape stays; `not_found` names only numbers given alone, and an empty range gives exit code 1 with valid JSON on stdout
+  - [ ] A backwards range and one over 1000 numbers are refused as today
+  - [ ] `lotar view` and `lotar task show` do the same, also for a ticket of another registered repository
+  - [ ] Tests cover each case above; `docs/help/task.md` and `lotar show --help` describe it
+tags:
+- cli
+- spare
+history:
+- at: 2026-12-24T11:54:45.071079+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.88pt
+- at: 2026-12-24T11:58:33.719881+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-24T11:58:33.850047+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

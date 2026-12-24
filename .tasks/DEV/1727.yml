@@ -1,0 +1,50 @@
+title: stats.md and changelog.md list home above the tasks directory's default.project, but a hub-served folder puts home lowest
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-24T11:59:03.542381+00:00
+modified: 2026-12-24T11:59:18.414781+00:00
+effort: 2.36pt
+relationships:
+  depends_on:
+  - DEV-1707
+  related:
+  - DEV-1707
+description: |-
+  Found reviewing DEV-1707.
+
+  `docs/help/stats.md:6` and `docs/help/changelog.md:14` spell out the default-project order as --config, env, home, then the tasks directory. In a folder a `lotar serve` hub serves (or one naming `instance:`), `load_merged_global_chain` in `crates/lotar-core/src/config/resolution.rs` puts home below the repository and instance configs (precedence.md). The code follows precedence.md; the inline list doesn't.
+
+  ## Done when
+  - [ ] Both pages state the hub-served order too (or only link precedence.md instead of listing layers), matching `docs/help/precedence.md`.
+  - [ ] Link and consistency check of the two pages.
+tags:
+- docs
+- cli
+history:
+- at: 2026-12-24T11:59:03.909634+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1707"]}'
+- at: 2026-12-24T11:59:04.546080+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.36pt
+- at: 2026-12-24T11:59:11.201807+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1707"]}'
+- at: 2026-12-24T11:59:17.809312+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: 'removed: {"blocks":["DEV-1707"]}'
+- at: 2026-12-24T11:59:18.414781+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1707"]}'

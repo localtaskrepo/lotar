@@ -1,12 +1,68 @@
 title: 'Spare pass (2026-12-22, round 15): repo health and quality for @localtaskrepo/lotar'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-24T11:13:21.251133+00:00
-modified: 2026-12-24T11:13:24.414992+00:00
+modified: 2026-12-24T11:55:27.080138+00:00
 effort: 1.67pt
+relationships:
+  related:
+  - DEV-1720
+  - DEV-1721
+  - DEV-1722
+  - DEV-123
+  - DEV-1423
+  - DEV-1468
+  - DEV-1579
+  - DEV-1613
+  - DEV-1712
+comments:
+- date: 2026-12-24T11:55:14.346909+00:00
+  author: claude
+  text: |-
+    Three bugs found and filed; no code changed. I reproduced each one in a scratch project built from `58b16e97e` (main).
+
+    - DEV-1720 (Medium): a sprint's burndown chart runs until its tickets were last edited, so a sprint closed in June shows 206 days and an overdue sprint looks less late than it is.
+    - DEV-1721 (Medium): `lotar release add`, `move` and `remove` stop with an error at an unknown ticket, but keep the changes already made to the others.
+    - DEV-1722 (Low): running `lotar release release` twice replaces the release date with now.
+
+    **Also checked**
+    - Security: no open Dependabot, code scanning or secret scanning alerts.
+    - CI on main: Quality Assurance is green for `58b16e97e`.
+    - Dependencies: small updates are waiting for vite, vue-router, vue-tsc, dompurify, jsdom, knip and jscpd, plus the major version mermaid 13. They belong to the monthly dependency pass. TypeScript 7 waits in DEV-123.
+
+    **Left alone**
+    - `repos.ts` reports `AGENTS.md` as too long (119 lines, 8.0 KB).
+    - The worktrees of DEV-1423, DEV-1579 and DEV-1613 are merged and clean; DEV-1712 covers merged worktrees.
+    - The DEV-1468 worktree has 5 uncommitted changes from 2026-12-19.
+
+    **Not covered**: I did not measure test coverage, and I confirmed the release bugs over MCP only by reading the code.
+
+    Filed: DEV-1720, DEV-1721, DEV-1722
+  report:
+    checks:
+    - command: cargo build --bin lotar
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: npm audit --omit=dev
+      result: passed
+    - command: npx knip --max-issues 22
+      result: not_run
+      reason: it ran and listed unused exported types, but its exit code was not recorded
+    - command: node scripts/repos.ts --offline lotar
+      result: failed
+      reason: AGENTS.md size, 3 merged worktrees, 1 worktree with old uncommitted changes
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+    next: None here; the planner picks up the three tickets
+  job: job-20261224T111324.631Z-278
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8f0640cc4eeec8b9a2e0e7bb7b4d9a6e2b5324f1ffc257e4841468dbec872f20
 description: |-
   Spare-work pass (repo) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -38,3 +94,43 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-24T11:50:55.433778+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T11:50:56.770266+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8f0640cc4eeec8b9a2e0e7bb7b4d9a6e2b5324f1ffc257e4841468dbec872f20
+- at: 2026-12-24T11:54:16.982619+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1720"]}'
+- at: 2026-12-24T11:54:17.965947+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1721"]}'
+- at: 2026-12-24T11:54:18.811712+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1722"]}'
+- at: 2026-12-24T11:55:14.928807+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-1423","DEV-1468","DEV-1579","DEV-1613","DEV-1712"]}'
+- at: 2026-12-24T11:55:27.080138+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

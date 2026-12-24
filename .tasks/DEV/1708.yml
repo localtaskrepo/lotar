@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@review'
 created: 2026-12-24T10:22:44.043412+00:00
-modified: 2026-12-24T11:18:11.771725+00:00
+modified: 2026-12-24T11:56:41.798997+00:00
 effort: 3.88pt
 relationships:
   blocks:
@@ -16,6 +16,10 @@ relationships:
   - DEV-1562
   - DEV-1691
   - DEV-1696
+  - DEV-1710
+  - DEV-1723
+  - DEV-1719
+  - DEV-1718
 comments:
 - date: 2026-12-24T11:17:55.179179+00:00
   author: claude
@@ -136,4 +140,24 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-24T11:51:18.121789+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1710"]}'
+- at: 2026-12-24T11:54:32.517114+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1723"]}'
+- at: 2026-12-24T11:54:45.591327+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1719"]}'
+- at: 2026-12-24T11:56:41.798997+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1718"]}'
 fix_provider: claude

@@ -1,11 +1,11 @@
 title: lotar's merge starts the merge agent when git push is refused once, though the same push passes on a second try
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-24T10:22:45.431499+00:00
-modified: 2026-12-24T11:25:16.544025+00:00
+modified: 2026-12-24T11:51:18.122005+00:00
 effort: 2.36pt
 relationships:
   related:
@@ -14,6 +14,7 @@ relationships:
   - DEV-1659
   - DEV-1691
   - DEV-1429
+  - DEV-1710
 comments:
 - date: 2026-12-24T11:25:06.424891+00:00
   author: claude
@@ -55,8 +56,35 @@ comments:
       reason: the merge runs the full suites
     next: Review
   job: job-20261224T103002.660Z-185
+- date: 2026-12-24T11:29:59.151318+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `5aabebf87` (`main...HEAD`: `merge.rs`, `dev605_merge_without_agent_test.rs`, `docs/help/agent.md`), the ticket, the fix comment, DEV-1673's decisions. `main` hasn't touched these files since the branch point (`9bc6a317c` DEV-1673 is the last).
+    - **Done when, all met:**
+      - **Hook or connection refuses once:** a second try (`push_head` loop).
+      - **First try quoted:** the merge comment quotes it on a pass (`FailedPush::printed`, last 30 lines).
+      - **Refused twice:** the hand-off quotes the second try's output.
+      - **Remote ahead:** `Remote::Ahead` hands off after the first try and lists the commits. A remote that can't be reached gets a second try.
+      - **Timeout plus refusal:** two tries in all, and the message says how each ended.
+      - **Cancel:** `should_stop_job` is checked before the second try.
+      - **Time limit:** the second try gets the same `limit`, and the lock wait still doesn't count.
+      - **Docs:** step 7 of `docs/help/agent.md` and the hand-off list are updated.
+    - **Test that failed before the fix:** `a_refused_push_is_tried_once_more`. The old code returned `Refused` and handed off at once, so the test's `expect` would fail. Separate tests cover the hook that always fails, a remote that is ahead, one that can't be reached, a cancel, and an end-to-end merge (`a_push_refused_once_is_pushed_without_an_agent`).
+    - **Wall-clock:** the new timeout test falls under the existing `a_push_that_times_out` filter in `.config/nextest.toml`.
+    - **Owner decisions:** the change follows the ticket's fix and keeps "never `--no-verify`". It reverses DEV-1673's "a refusal hands off at once" only as this ticket asks. No stray files.
+    - **Reran:**
+      - `cargo nextest run --cargo-profile dev -p lotar-agent -E 'test(/merge::tests::.*push/) + test(/a_hooks_wait/)'`: 11 passed
+      - `dev605_merge_without_agent_test` push tests: 15 passed
+      - `cargo clippy -p lotar-agent --all-targets -- -D warnings`, `rustfmt --check` and `prettier --check` on the changed files: clean
+      - `worktree.ts create`: ok
+      - Not rerun: `npm run test:changed` (the branch changes no UI) and the full suites (the merge runs them)
+    - **Findings:** none blocking and no minor ones, so no tickets filed. No UI, no instruction changes.
+  job: job-20261224T112516.960Z-287
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3f538b5cfb454b8e8cf1a9b5950d2612088fecd182ec4b4a5860d6c9a9ff4aa9
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab9eccd7e6441ba611493571bca27247e5f1c4361507501299895de12378ed3e0
 description: |-
   When the pre-push hook or the connection fails once, lotar hands landed work to the merge agent, which mostly just pushes again. From 2026-12-17 to 2026-12-24 a refused push started the merge agent 8 times. In the 7 cases where the agent wrote down what it did, its push passed without a code change.
 
@@ -132,4 +160,32 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-24T11:27:16.637879+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab9eccd7e6441ba611493571bca27247e5f1c4361507501299895de12378ed3e0
+- at: 2026-12-24T11:29:59.733495+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent, spare
+    new: agent, spare, review-passed
+- at: 2026-12-24T11:30:13.302519+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: agent, spare, review-passed
+    new: agent, spare
+- at: 2026-12-24T11:51:18.122005+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1710"]}'
 fix_provider: claude

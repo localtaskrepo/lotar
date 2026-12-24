@@ -1,0 +1,62 @@
+title: release add, move and remove stop at an unknown ticket after they already changed the others
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-24T11:54:17.410478+00:00
+modified: 2026-12-24T11:58:30.324379+00:00
+effort: 2.36pt
+relationships:
+  related:
+  - DEV-1716
+description: |-
+  `lotar release add 1 APP-1 APP-99` fails with `Task APP-99 not found.`, but APP-1 is in the release afterwards and nothing says so. `release move` is worse: it has already replaced APP-1's other releases. Sprint commands check all tickets first and change nothing. Found in the spare pass DEV-1716 (2026-12-24, build of `58b16e97e`).
+
+  ## Reproduce
+
+  ```sh
+  lotar release create 1.0.0
+  lotar release add 1 APP-2 APP-99 APP-3   # error, exit 1
+  lotar release show 1                     # lists APP-2 and APP-3
+  ```
+
+  `release remove 1 APP-1 APP-99` takes APP-1 out the same way. REST does it too: `POST /api/releases/add` and `/move` with `["APP-1","APP-99"]` answer 400 and still change APP-1. MCP calls the same service (read in the code, not run).
+
+  ## Cause
+
+  `ReleaseService::assign` in `crates/lotar-tasks/src/services/release_service.rs` looks up and updates the tickets one by one. An archived or soft-deleted ticket in the list stops it halfway as well.
+
+  ## Done when
+
+  - [ ] `release add`, `move` and `remove` check every ticket before the first write. An unknown, soft-deleted or archived ticket gives today's error and changes no ticket, over CLI, REST and MCP.
+  - [ ] `--force-archived` (`force_archived: true`) still lets archived tickets through.
+  - [ ] A ticket that already is as asked still counts as unchanged.
+  - [ ] If a write fails after the checks (a full disk, a refused save), the error names the tickets already changed.
+  - [ ] Tests, failing first: `add`, `move` and `remove` with a valid and an unknown ticket, in both orders, through the CLI and REST; one with an archived ticket.
+  - [ ] `docs/help/releases.md` says that a refused ticket changes nothing.
+tags:
+- backend
+- spare
+history:
+- at: 2026-12-24T11:54:17.966155+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1716"]}'
+- at: 2026-12-24T11:54:18.564959+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.36pt
+- at: 2026-12-24T11:58:30.203331+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend
+    new: backend, spare
+- at: 2026-12-24T11:58:30.324379+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

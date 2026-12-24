@@ -245,10 +245,11 @@ impl AgentHandler {
     /// Run a command in each of the ticket's worktrees, such as
     /// `cargo clean --workspace` when the ticket starts to wait (DEV-653).
     /// Runs nothing while a job runs for the ticket: the job shares them.
-    pub(super) fn worktree_run(args: &WorktreeRunArgs, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
+    pub(super) fn worktree_run(args: WorktreeRunArgs, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
         let config_manager = ConfigManager::new_manager_with_tasks_dir_readonly(&resolver.path)?;
         let config = config_manager.get_resolved_config();
-        let ticket = args.ticket.trim();
+        let ticket = resolve_number(args.ticket, project, resolver)?;
+        let ticket = ticket.trim();
         let (program, program_args) = args.command.split_first().ok_or("Name the command after `--`")?;
         let worktrees: Vec<WorktreeInfo> = list_agent_worktrees(resolver, config)?.into_iter().filter(|wt| wt.ticket_id.eq_ignore_ascii_case(ticket)).collect();
         let skipped = if worktrees.is_empty() {

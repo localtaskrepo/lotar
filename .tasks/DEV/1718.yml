@@ -1,0 +1,141 @@
+title: The job prompt and the lotar-workflow skill don't name task edit --check and --append, so agents rewrite whole descriptions
+status: Reviewing
+priority: Low
+type: Feature
+reporter: claude
+assignee: '@review-light'
+created: 2026-12-24T11:51:08.589182+00:00
+modified: 2026-12-24T11:56:53.302332+00:00
+effort: 3.88pt
+relationships:
+  blocks:
+  - DEV-1725
+  related:
+  - DEV-1710
+  - DEV-1553
+  - DEV-1562
+  - DEV-1711
+  - DEV-1708
+comments:
+- date: 2026-12-24T11:56:41.426991+00:00
+  author: claude
+  text: |-
+    Agents now read in the job prompt and in the bundled `lotar-workflow` skill how to tick a box or add text without rewriting the description.
+
+    - **Job prompt** (`docs/help/agent-instructions.md`): one new line, `task edit <ID> --check <N|text> --append <text>`. The prompt may have 2,600 characters and had 2,594, so I shortened other sentences without dropping a rule; now 2,599.
+    - **Skill** (`docs/help/skills/lotar-workflow/SKILL.md`): a table row (CLI and MCP), and a sentence saying to use these instead of `-D`, and why.
+    - **Tried**: `--check` and `--append` together in a scratch folder ticked the right box and added the text.
+    - **Overlap**: DEV-1708 (`8015df6b4`, not on `main`) changes another line of the same skill; a trial merge has no conflict.
+    - **Not covered here**: agents on this Mac load the skill from the standards repo, which doesn't name the options either. Filed as STD-1371.
+
+    **Predicts**: scripted ticks with `-D` drop well below `--check` ticks in the transcripts (before: about 16 against 8 in 7 hours).
+    **Must not change**: agents still use `-D` for a new "Done when" or a real rewrite; the sandbox retry and hand-back rules stay as they were.
+    **Check on**: 2026-12-31, DEV-1725, once a lotar build with this change is installed.
+  report:
+    commits:
+    - hash: b8d914a18
+      what: job prompt, bundled skill and prompt test name task edit --check and --append
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: 'cargo nextest run: 6 tests (built-in prompt, prompt expansion, show command, skill)'
+      result: passed
+    - command: npm run test:changed (9 smoke files, 76 tests)
+      result: passed
+    - command: full suites (test:agent, smoke)
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261224T115206.721Z-299
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae131eb043f82c05c37e426dfaf28fc85878a4416231c3ec5ee8d3983c149a6b5
+description: |-
+  `lotar task edit` can tick one checkbox (`--check <N|text>`) and add text (`--append <text>`) since DEV-1553. Agents learn the commands from the job prompt and the skill, and neither names these options.
+
+  On 2026-12-24, from 04:53Z (install of 0.18.0-next.10) to about 11:50Z, a scan of the Claude and Codex transcripts found:
+  - 8 sessions ticked with `edit --check`
+  - about 16 sessions read the description as JSON, replaced `- [ ]` by `- [x]` in a script and wrote it all back with `-D` (for example FND-245, HARN-182, CUR-140, QIS-564, DEV-1711). Some changed other text in the same call.
+
+  That costs extra calls, and `-D` replaces the whole description, so it can overwrite an edit someone made in between. `--check` and `--append` change the current text under the task lock.
+
+  Where:
+  - `docs/help/agent-instructions.md`, the CLI block (built-in job prompt); its text is pinned in `crates/lotar-agent/src/services/agent_job_service/tests/mod.rs` (`show TPL-1 --brief ...`)
+  - `docs/help/skills/lotar-workflow/SKILL.md`, the command table (bundled skill)
+
+  DEV-1562 did the same for the `show` options.
+
+  ## Done when
+
+  - [x] The built-in job prompt names `task edit <ID> --check <N|text>` and `--append <text>` in one short line.
+  - [x] The bundled `lotar-workflow` skill names both, and says to use them instead of rewriting the description with `-D` for a tick or an addition.
+  - [x] The prompt test asserts the new text.
+  - [x] The hand-off says what the changed instructions predict, what must not change, and when to check (scripted ticks with `-D` against `--check`, counted in the transcripts).
+tags:
+- spare
+- small-diff
+history:
+- at: 2026-12-24T11:51:09.958520+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1562","DEV-1711"]}'
+- at: 2026-12-24T11:51:13.745834+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.88pt
+- at: 2026-12-24T11:52:06.349042+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-24T11:52:06.467705+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-24T11:52:22.929524+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T11:52:24.702852+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae131eb043f82c05c37e426dfaf28fc85878a4416231c3ec5ee8d3983c149a6b5
+- at: 2026-12-24T11:56:28.227614+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1725"]}'
+- at: 2026-12-24T11:56:34.295204+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +3 -3 lines
+  - field: tags
+    old: spare
+    new: spare, small-diff
+- at: 2026-12-24T11:56:41.799212+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1708"]}'
+- at: 2026-12-24T11:56:42.206570+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-24T11:56:53.302332+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light'
+fix_provider: claude

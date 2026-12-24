@@ -28,6 +28,8 @@ LoTaR runs agent CLIs (Claude Code, Codex CLI, Copilot CLI, T3 Code and the othe
 - `lotar agent worktree cleanup [--all] [--delete-branches] [--dry-run]` — remove stale worktrees
 - `lotar agent worktree run <TICKET> [--if-exists <PATH>] -- <command> [args...]` — run a command in the ticket's worktrees while no job or T3 Code thread works there, for example `lotar agent worktree run DEV-7 -- cargo clean --workspace` (see [Build output while a ticket waits](#build-output-while-a-ticket-waits))
 
+`<TICKET>` and `--ticket` take a full ID (`AUTH-3`) or a number. A number on its own (`3`) means the current or default project's ticket. If that project has none, it means the only ticket with that number; if several projects have one, the command lists their IDs, changes nothing and exits 1. With `--project`, only that project is searched. The usage history, the queue and a worktree can outlast their ticket: use the full ID for a ticket that is gone.
+
 Agent profiles defined in the repository's config files only start after you trust the repository with [`lotar trust`](trust.md), because they pick the program that runs. Profiles from your home config and `--runner` jobs without a profile always start.
 
 ## Runners

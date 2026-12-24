@@ -1,0 +1,69 @@
+title: 'Sprint burndown runs until the last ticket edit: a sprint closed in June gets a 206-day chart, and an overdue sprint''s ideal line slides'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-24T11:54:16.408053+00:00
+modified: 2026-12-24T11:55:14.448377+00:00
+effort: 2.36pt
+relationships:
+  related:
+  - DEV-1716
+description: |-
+  A sprint's burndown runs until its tickets were last touched, not until the sprint ended. A sprint closed in June shows a 206-day chart in December once someone comments on one of its tickets, and its ideal line is flat. For an overdue sprint the ideal line slides along, so the chart hides that the sprint is late. Found in the spare pass DEV-1716 (2026-12-24, build of `58b16e97e`).
+
+  ## Reproduce
+
+  In a scratch project with 3 new tickets:
+
+  ```sh
+  lotar sprint create --label Old --starts-at 2026-06-01 --ends-at 2026-06-05
+  lotar sprint add 1 1 2 3
+  lotar sprint start 1 --at 2026-06-01
+  lotar sprint close 1 --at 2026-06-05
+  lotar sprint burndown 1     # Ideal horizon: 206 days, rows up to today
+  ```
+
+  A sprint planned for 2026-12-14 to 2026-12-18 and still open on 2026-12-24 shows an ideal of 1.8 of 3 tickets on its planned end, and 0 only today.
+
+  ## Cause
+
+  - `resolve_burndown_window` in `crates/lotar-tasks/src/services/sprint_timing.rs` takes the latest of the close time, the planned end and every ticket's `created`, `modified` and completion time.
+  - `generate_burndown_series` in `sprint_reports.rs` spreads the ideal line over that whole window.
+  - CLI, REST (`/api/sprints/burndown`), MCP and the web chart all read this series.
+
+  ## Done when
+
+  - [ ] Closed sprint: the series ends on the day it was closed. A ticket edited, commented on or finished later changes neither its length nor its values.
+  - [ ] Open sprint before its end: the series ends on the computed end, as now.
+  - [ ] Overdue sprint: the series runs to today, whether or not a ticket changed today.
+  - [ ] The ideal line reaches 0 on the computed end and stays 0 after it, for tasks, points and hours. A sprint closed early ends with the ideal still above 0.
+  - [ ] A sprint without any planned end: a closed one aims its ideal line at the close day; an open one keeps today's behaviour (the latest ticket time).
+  - [ ] `Ideal horizon` in the text output is the number of days to the point where the ideal line reaches 0.
+  - [ ] Tests, failing first: closed with a later edit, closed early, overdue, no planned end. `docs/help/sprints.md` says where the chart ends.
+tags:
+- backend
+- spare
+history:
+- at: 2026-12-24T11:54:16.982759+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1716"]}'
+- at: 2026-12-24T11:54:17.627772+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.36pt
+- at: 2026-12-24T11:55:14.188388+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend
+    new: backend, spare
+- at: 2026-12-24T11:55:14.448377+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

@@ -25,7 +25,12 @@ impl CommandHandler for SprintHandler {
         };
 
         match action {
-            SprintAction::Order(args) => {
+            SprintAction::Order(mut args) => {
+                let ids = [Some(&mut args.task), args.before.as_mut(), args.after.as_mut()];
+                let mut projects = crate::cli::project::ProjectResolver::new(resolver)?;
+                for id in ids.into_iter().flatten() {
+                    projects.resolve_numbers(std::slice::from_mut(id), project)?;
+                }
                 let storage = crate::storage::manager::Storage { root_path: tasks_root };
                 let sprint = match args.sprint.as_deref() {
                     None => None,

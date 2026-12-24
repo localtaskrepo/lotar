@@ -85,6 +85,12 @@ const COMMANDS: &[&[&str]] = &[
     &["sprint", "remove", "--sprint", "1", "N"],
     &["agent", "run", "N", "go", "--agent", "quick"],
     &["agent", "list-jobs", "--ticket", "N"],
+    &["agent", "usage", "--ticket", "N"],
+    &["agent", "queue", "remove", "N"],
+    &["agent", "worktree", "run", "N", "--", "true"],
+    &["sprint", "order", "N", "--before", "AAA-1"],
+    &["sprint", "order", "AAA-1", "--before", "N"],
+    &["sprint", "order", "AAA-1", "--after", "N"],
     &["add", "Linked", "--depends-on", "N"],
 ];
 
@@ -188,4 +194,106 @@ fn stats_name_the_project_of_the_ticket_they_found() {
     let temp = workspace();
     let stats = lotar_in(temp.path()).json_ok(&["--format", "json", "stats", "status", "3", "--time-in-status"]);
     assert_eq!(stats["project"], "BBB", "{stats}");
+}
+
+/// The tickets waiting in the queue, in start order.
+fn queued(root: &Path) -> Vec<String> {
+    let mut cmd = queue_lotar(root, root.join("queue"));
+    let queue = cmd.env("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1").json_ok(&["--format", "json", "agent", "queue"]);
+    queue["pending"].as_array().unwrap().iter().map(|entry| entry["ticket_id"].as_str().unwrap().to_string()).collect()
+}
+
+/// DEV-1689, as the next tests.
+#[test]
+fn agent_queue_moves_and_removes_the_ticket_of_a_number() {
+    let temp = workspace();
+    let root = temp.path();
+    let lotar = |flags: &[&str], command: &[&str], number: &str| run(root, flags, command, number);
+    for ticket in ["AAA-1", "BBB-1", "BBB-3", "BBB-4"] {
+        assert!(lotar(&[], &["agent", "run", "N", "go", "--agent", "quick"], ticket).0);
+    }
+    let first = ["agent", "queue", "move", "N", "--first"];
+    let (ok, text) = lotar(&[], &first, "3");
+    assert!(ok, "{text}");
+    assert_eq!(queued(root), ["BBB-3", "AAA-1", "BBB-1", "BBB-4"]);
+    let (ok, text) = lotar(&["-p", "BBB"], &first, "1");
+    assert!(ok, "{text}");
+    let order = ["BBB-1", "BBB-3", "AAA-1", "BBB-4"];
+    assert_eq!(queued(root), order);
+
+    // BBB-4 waits, but the number is CCC-4's too.
+    let remove = ["agent", "queue", "remove", "N"];
+    for command in [&first[..], &remove] {
+        let (ok, text) = lotar(&[], command, "4");
+        assert!(!ok && text.contains("BBB-4") && text.contains("CCC-4"), "{command:?}: {text}");
+        let (ok, text) = lotar(&["-p", "AAA"], command, "3");
+        assert!(!ok && text.contains("AAA-3"), "{command:?}: {text}");
+    }
+    assert_eq!(queued(root), order);
+
+    let (ok, text) = lotar(&[], &remove, "1");
+    assert!(ok && text.contains("Removed AAA-1"), "{text}");
+    assert_eq!(queued(root), ["BBB-1", "BBB-3", "BBB-4"]);
+    // The entry of a ticket that is gone goes by its full ID.
+    std::fs::remove_file(root.join(".tasks/BBB/3.yml")).unwrap();
+    let (ok, text) = lotar(&[], &remove, "BBB-3");
+    assert!(ok && text.contains("Removed BBB-3"), "{text}");
+}
+
+#[test]
+fn agent_usage_counts_the_jobs_of_a_numbers_ticket() {
+    let temp = workspace();
+    let root = temp.path();
+    std::fs::create_dir_all(root.join(".tasks/@agent-logs")).unwrap();
+    let lines: String = ["AAA-1", "BBB-1", "BBB-3", "BBB-3", "BBB-9"]
+        .iter()
+        .enumerate()
+        .map(|(index, ticket)| {
+            let project = &ticket[..3];
+            let record = serde_json::json!({
+                "job_id": format!("job-{index}"), "ticket_id": ticket, "project": project, "started_at": "2026-12-02T10:00:00Z",
+                "finished_at": "2026-12-02T10:01:00Z", "round_kind": "fix", "runner": "command", "outcome": "completed",
+            });
+            format!("{record}\n")
+        })
+        .collect();
+    std::fs::write(root.join(".tasks/@agent-logs/usage-history.jsonl"), lines).unwrap();
+    let jobs = |flags: &[&str], ticket: &str| {
+        let args: Vec<&str> = flags.iter().copied().chain(["--format", "json", "agent", "usage", "--ticket", ticket]).collect();
+        lotar_in(root).json_ok(&args)["totals"]["jobs"].as_u64().unwrap()
+    };
+    assert_eq!(jobs(&[], "3"), 2);
+    assert_eq!(jobs(&[], "1"), 1);
+    assert_eq!(jobs(&["-p", "BBB"], "3"), 2);
+    // The history keeps the jobs of a ticket that is gone: its full ID finds them.
+    assert_eq!(jobs(&[], "BBB-9"), 1);
+    let (ok, text) = lotar_in(root).text(&["agent", "usage", "--ticket", "9"]);
+    assert!(!ok && text.contains("not found"), "{text}");
+}
+
+#[test]
+fn agent_worktree_run_runs_in_the_worktree_of_a_numbers_ticket() {
+    let temp = workspace();
+    let root = temp.path();
+    let worktree = temp.path().join("worktrees/BBB-3");
+    git(root, &["worktree", "add", "-q", "-b", "agent/BBB-3", worktree.to_str().unwrap()]);
+    let touch = ["agent", "worktree", "run", "N", "--", "touch", "ran-here"];
+    let (ok, text) = run(root, &["-p", "AAA"], &touch, "3");
+    assert!(!ok && text.contains("AAA-3"), "{text}");
+    assert!(!worktree.join("ran-here").exists());
+    let (ok, text) = run(root, &[], &touch, "3");
+    assert!(ok, "{text}");
+    assert!(worktree.join("ran-here").exists(), "{text}");
+}
+
+#[test]
+fn sprint_order_takes_numbers_for_the_task_and_its_neighbour() {
+    let temp = workspace();
+    let root = temp.path();
+    let order = |args: &[&str]| lotar_in(root).json_ok(&[&["--format", "json"], args].concat())["tasks"].clone();
+    assert_eq!(order(&["sprint", "order", "3", "--before", "1"]), serde_json::json!(["BBB-3", "AAA-1", "BBB-1", "BBB-4", "CCC-4"]));
+    assert_eq!(order(&["-p", "BBB", "sprint", "order", "1", "--after", "4"]), serde_json::json!(["BBB-3", "AAA-1", "BBB-4", "BBB-1", "CCC-4"]));
+    // `--sprint 1` is the sprint, the other numbers are tickets.
+    lotar_in(root).succeeds(&["sprint", "add", "--sprint", "1", "1", "3"]);
+    assert_eq!(order(&["sprint", "order", "3", "--before", "1", "--sprint", "1"]), serde_json::json!(["BBB-3", "AAA-1"]));
 }

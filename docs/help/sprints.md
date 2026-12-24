@@ -121,6 +121,10 @@ lotar sprint backlog --project AUTH
 lotar sprint order AUTH-42 --before AUTH-9 --sprint 3
 ```
 
+The task, `--before` and `--after` each take a full ID or a number, for example
+`lotar sprint order 42 --before 9`. A number on its own (`42`) means the current or default project's ticket. If that project has none, it means the only ticket with that number; if several projects have one, the command lists their IDs, changes nothing and exits 1. With `--project`, only that project is searched.
+`--sprint 3` is always the sprint.
+
 In the web UI, first select that table's **Manual order** button, then drag a
 task row to the upper or lower half of another row to place it **before** or
 **after** that task. An insertion line shows the target. This works in both

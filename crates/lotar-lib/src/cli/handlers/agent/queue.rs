@@ -86,11 +86,11 @@ impl AgentHandler {
     }
 
     /// `lotar agent usage` (DEV-1293): the usage history summed like `GET /api/agent-usage`.
-    pub(super) fn usage(args: &AgentUsageArgs, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
+    pub(super) fn usage(args: AgentUsageArgs, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
         use crate::services::agent_usage_history::{UsageQuery, ticket_and_earlier_ids, usage_report};
         let mut query = UsageQuery::parse(Some(&args.by), args.split.as_deref(), project, args.since.as_deref(), args.until.as_deref())?;
-        if let Some(ticket) = args.ticket.as_deref() {
-            query.tickets = ticket_and_earlier_ids(&resolver.path, ticket);
+        if let Some(ticket) = args.ticket {
+            query.tickets = ticket_and_earlier_ids(&resolver.path, &resolve_number(ticket, project, resolver)?);
         }
         let report = usage_report(&resolver.path, &query);
         if matches!(renderer.format, OutputFormat::Json) {
@@ -144,7 +144,7 @@ impl AgentHandler {
         Ok(())
     }
 
-    pub(super) fn queue(args: AgentQueueArgs, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
+    pub(super) fn queue(args: AgentQueueArgs, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
         let tasks_dir = &resolver.path;
 
         match args.action {
@@ -160,6 +160,7 @@ impl AgentHandler {
                 Ok(())
             }
             Some(AgentQueueAction::Remove { ticket }) => {
+                let ticket = resolve_number(ticket, project, resolver)?;
                 let removed = AgentQueueService::remove(tasks_dir, &ticket)?;
                 if matches!(renderer.format, OutputFormat::Json) {
                     renderer.emit_json(&serde_json::json!({
@@ -180,7 +181,8 @@ impl AgentHandler {
                     (_, _, true) => AgentQueueMove::Down,
                     _ => AgentQueueMove::Last,
                 };
-                let moved = AgentQueueService::move_entry(tasks_dir, &args.ticket, args.agent.as_deref(), to)?;
+                let ticket = resolve_number(args.ticket, project, resolver)?;
+                let moved = AgentQueueService::move_entry(tasks_dir, &ticket, args.agent.as_deref(), to)?;
                 if matches!(renderer.format, OutputFormat::Json) {
                     // The same answer as `POST /api/agent-queue/move`.
                     let overview = AgentQueueService::overview(tasks_dir)?;

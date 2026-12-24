@@ -1,20 +1,23 @@
 title: 'Worktrees of merged tickets stay until the production deploy: 87 on the Builds volume'
-status: Todo
+status: InProgress
 priority: Medium
 type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-24T10:41:10.740922+00:00
-modified: 2026-12-24T11:11:08.923090+00:00
+modified: 2026-12-24T11:59:17.465857+00:00
 effort: 1.67pt
 relationships:
   related:
   - local:LOCA-1493
   - DEV-1697
+  - DEV-1716
 comments:
 - date: 2026-12-24T10:41:20.648668+00:00
   author: claude
   text: 'Count corrected: 93 worktrees in `Merging`, 87 of them verified as landed (same patch on `main`, `.tasks` left out, nothing uncommitted): all 50 in foundera, 37 of 43 in gairola.'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A64a1df1762a910c4f226162f668ea7c750d871629a45fa32e729004d1e9f9b4b
 description: |-
   On 2026-12-24, 50 foundera and 43 gairola worktrees belonged to tickets in `Merging`. The work of nearly all of them is on `main` and pushed; the tickets wait for a production deploy (foundera FND-173, gairola G-153). `cleanup_on_done` removes a worktree only when its ticket is done, so they pile up for as long as a deploy waits, each with its `.tasks` copy and often a full `node_modules` (local LOCA-1493: `disk:builds`).
 
@@ -68,3 +71,19 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1697"]}'
+- at: 2026-12-24T11:55:14.928692+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1716"]}'
+- at: 2026-12-24T11:59:15.853995+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T11:59:17.465857+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A64a1df1762a910c4f226162f668ea7c750d871629a45fa32e729004d1e9f9b4b

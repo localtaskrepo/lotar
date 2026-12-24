@@ -87,7 +87,7 @@ pub enum WorktreeAction {
 
 #[derive(Args)]
 pub struct WorktreeRunArgs {
-    /// Ticket id (e.g. TEST-1)
+    /// Ticket ID or number (e.g. TEST-1 or 1)
     pub ticket: String,
     /// Run only in worktrees that hold this path (e.g. `Cargo.toml`), skip the others
     #[arg(long, value_name = "PATH")]
@@ -112,7 +112,7 @@ pub struct WorktreeCleanupArgs {
 
 #[derive(Args)]
 pub struct AgentRunArgs {
-    /// Ticket id (e.g. TEST-1)
+    /// Ticket ID or number (e.g. TEST-1 or 1)
     pub ticket: String,
     /// Prompt for the agent
     pub prompt: String,
@@ -162,7 +162,7 @@ pub struct AgentListJobsArgs {
     /// List at most this many jobs, the newest (with --ticket: of that ticket's jobs)
     #[arg(long, short = 'n', default_value = "20")]
     pub limit: usize,
-    /// Only this ticket's jobs, including those under its earlier IDs
+    /// Only this ticket's jobs (ID or number), including those under its earlier IDs
     #[arg(long)]
     pub ticket: Option<String>,
 }
@@ -185,7 +185,7 @@ pub struct AgentUsageArgs {
     /// Split each group by a second grouping
     #[arg(long)]
     pub split: Option<String>,
-    /// Only this ticket's jobs, including those under its earlier IDs
+    /// Only this ticket's jobs (ID or number), including those under its earlier IDs
     #[arg(long)]
     pub ticket: Option<String>,
     /// Only jobs that ended at or after this day (UTC) or RFC 3339 time
@@ -208,7 +208,7 @@ pub enum AgentQueueAction {
     Flush,
     /// Remove a specific pending entry by ticket id
     Remove {
-        /// The ticket identifier to remove (e.g. PROJ-1)
+        /// The ticket to remove, by ID or number (e.g. PROJ-1 or 1)
         ticket: String,
     },
     /// Start the queue worker for the waiting tickets without queueing a job
@@ -241,7 +241,7 @@ pub enum AgentQueueAction {
 #[derive(Args)]
 #[command(group(clap::ArgGroup::new("to").required(true).args(["first", "up", "down", "last"])))]
 pub struct AgentQueueMoveArgs {
-    /// The ticket whose entry moves (e.g. PROJ-1)
+    /// The ticket whose entry moves, by ID or number (e.g. PROJ-1 or 1)
     pub ticket: String,
     /// The entry's agent profile, needed when the ticket is queued for several
     #[arg(long)]

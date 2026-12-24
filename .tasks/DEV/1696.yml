@@ -1,16 +1,17 @@
 title: 'Sprint commands and MCP tools refuse active, next and #N although the docs promise them'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-23T23:28:48.112214+00:00
-modified: 2026-12-24T11:24:59.401236+00:00
+modified: 2026-12-24T11:41:06.409933+00:00
 effort: 2.36pt
 relationships:
   related:
   - DEV-1688
   - DEV-1708
+  - DEV-1523
+  - DEV-1689
 comments:
 - date: 2026-12-24T10:49:31.205196+00:00
   author: claude
@@ -91,9 +92,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51571102305'
+- date: 2026-12-24T11:26:36.655405+00:00
+  author: automation
+  text: DEV-1696 is on main (`@localtaskrepo/lotar` at `60bf4e862`, `step lotar` at `827f2810f`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 60bf4e862972b016bfcad147ec6c820994245a45
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A49c1dd1bd1b0449900873a260e81245fce1829065acba84747fc984f31541d47
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac0d8825099964a583ec23f164be05366e4841bbb464c879ea78103aa6c6d1bc5
+releases:
+- 34
 description: |-
   The docs promise sprint keywords everywhere, but most sprint commands refuse them.
 
@@ -114,7 +127,6 @@ description: |-
   - [x] Tests cover the CLI and MCP, and the help pages and MCP tool schemas match.
 tags:
 - spare
-- live-pending
 history:
 - at: 2026-12-23T23:28:48.770770+00:00
   actor: claude
@@ -196,4 +208,42 @@ history:
   - field: tags
     old: spare
     new: spare, live-pending
+- at: 2026-12-24T11:26:36.371714+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-24T11:26:36.970710+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-24T11:26:37.367170+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-24T11:26:42.527093+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-24T11:26:48.124102+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-24T11:26:48.307758+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
+- at: 2026-12-24T11:41:06.409933+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1689"]}'
 fix_provider: claude

@@ -1,15 +1,16 @@
 title: A queued job a separate queue worker drops first goes unnamed in the output of the command that cleared the assignee
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-23T22:28:35.990452+00:00
-modified: 2026-12-24T11:09:59.509600+00:00
+modified: 2026-12-24T11:41:33.821503+00:00
 effort: 2.34pt
 relationships:
   related:
   - DEV-1648
+  - DEV-1689
+  - DEV-1523
 comments:
 - date: 2026-12-24T10:50:43.318133+00:00
   author: claude
@@ -77,9 +78,83 @@ comments:
     - command: npm run test:changed
       result: passed
   job: job-20261224T110518.769Z-146
+- date: 2026-12-24T11:38:08.769269+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: `git push` could not run: did not finish within 600s.
+
+    - Rebased `agent/DEV-1692` onto `main` (`b76133d77974`): `7800d990449c`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 15 min on `7800d990449c`: https://github.com/localtaskrepo/lotar/actions/runs/51572789563
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1692` onto `main` (`60bf4e862972`): `827f2810f6ac`
+    - The CI run passed on `7800d990449c`, and the rebase onto `main` was clean: `827f2810f6ac` landed without a new run
+    - Fast-forwarded `main` to `827f2810f6ac`
+    - Amended the pending `.tasks` changes into the merged commit: `58b16e97e2eb`
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/1523.yml
+     M .tasks/DEV/1696.yml
+     M .tasks/DEV/1709.yml
+    ```
+  report:
+    commits:
+    - hash: 60bf4e862
+      what: 'DEV-1696 Sprint commands and MCP tools refuse active, next and #N although the docs promise them'
+    - hash: 827f2810f
+      what: DEV-1692 A queued job a separate queue worker drops first goes unnamed in the output of the command that cleared the assignee
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51572789563, on `7800d990449c` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51572789563, on `7800d990449c` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51572789563, on `7800d990449c` before a clean rebase'
+    next: The merge agent takes over in a new session
+- date: 2026-12-24T11:38:56.956828+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `58b16e97e` on GitHub.
+
+    - LoTaR had already fast-forwarded `main` and amended `.tasks` into the commit; only its `git push` timed out after 600 s
+    - I reran `git push` without a time limit: the pre-push hook (fmt + clippy) passed, `60bf4e862..58b16e97e`
+    - Checks: passed on CI on `7800d990449c`, before the clean rebase (LoTaR's run, linked in the checks); not rerun
+    - No rule or config files changed: `lotar trust` not needed
+    - Pending `.tasks` edits of other tickets stay in the main checkout's working tree for the next commit
+    - No follow-up ticket: the window that isn't covered is an accepted limit named in the ticket
+  report:
+    commits:
+    - hash: 58b16e97e
+      what: DEV-1692 merged to main and pushed
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/51572789563 on 7800d990449c; clean rebase to 827f2810f
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/51572789563 on 7800d990449c; clean rebase to 827f2810f
+    - command: npm run -s smoke
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/51572789563 on 7800d990449c; clean rebase to 827f2810f
+  job: job-20261224T111128.475Z-151
+- date: 2026-12-24T11:41:16.466652+00:00
+  author: automation
+  text: DEV-1692 is on main (`@localtaskrepo/lotar` at `58b16e97e`, `step lotar` at `58b16e97e`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 58b16e97e2eb2ec6253c389f0e8b5751650ea49f
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaa50ce737baf7f8a0bd7e5ec2673bd537fee074bfb5c4bdcdf931b7bef65fc4f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A08fb4a2876cece281c24abdb5464e45b8db4c1d476b4aecd79d27dbc2b956889
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0e9733d3784282bd8dcff82b031e602ff01acd8396f782f0a63c3d7423934bfb
+releases:
+- 34
 description: |-
   Left by DEV-1648 (fix comment #2, review comment #5): when a separate queue worker process drops the queued job just before the CLI's update, the ticket is right and gets its comment, but that command's output (`dropped_job`) doesn't name the job. The in-server order is fixed and tested; the cross-process window is not.
 
@@ -168,5 +243,54 @@ history:
     new: '@merge'
   - field: tags
     old: spare, review-passed
+    new: spare
+- at: 2026-12-24T11:38:12.972704+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0e9733d3784282bd8dcff82b031e602ff01acd8396f782f0a63c3d7423934bfb
+- at: 2026-12-24T11:39:27.340569+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2026-12-24T11:41:06.409620+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1689"]}'
+- at: 2026-12-24T11:41:16.231472+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-24T11:41:16.727875+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-24T11:41:17.412412+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-24T11:41:18.705719+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-24T11:41:33.590548+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-24T11:41:33.821503+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
     new: spare
 fix_provider: claude
