@@ -444,6 +444,8 @@ const CORE_FIELDS: &[ConfigFieldMeta] = &[
     field("remotes")
         .both()
         .aliases(&["sync.remotes"])
+        .source("remotes")
+        .by_file()
         .set(&Setter::new(remotes).global(|g| &mut g.remotes).project(Unset::Never, Some, Slot::Plain(|p| &mut p.remotes)).not_clearable())
         .check(Parse),
     field("auth_profiles").aliases(&["sync.auth_profiles"]),
@@ -475,12 +477,18 @@ const CORE_FIELDS: &[ConfigFieldMeta] = &[
     field("web_ui_path").global().set(&Setter::global_only(trimmed_optional_text, |g| &mut g.web_ui_path)),
     field("instance").global().set(&global_text(|g| &mut g.instance)),
     field("repos").global().set(&Setter::global_only(repos, |g| &mut g.repos)).check(Parse),
-    field("ui_theme").global().aliases(&["ui.theme"]).set(&branding(|g| &mut g.ui_theme)).check(Parse),
-    field("ui_name").global().aliases(&["ui.name"]).set(&branding(|g| &mut g.ui_name)).check(Parse),
-    field("ui_logo").global().aliases(&["ui.logo"]).set(&branding(|g| &mut g.ui_logo)).check(Parse),
-    field("ui_logo_dark").global().aliases(&["ui.logo_dark"]).set(&branding(|g| &mut g.ui_logo_dark)).check(Parse),
-    field("ui_icon").global().aliases(&["ui.icon"]).set(&branding(|g| &mut g.ui_icon)).check(Parse),
-    field("ui_theme_file").global().aliases(&["ui.theme_file"]).set(&Setter::global_only(theme_file, |g| &mut g.ui_theme_file)).check(Parse),
+    field("ui_theme").global().aliases(&["ui.theme"]).source("ui.theme").by_file().set(&branding(|g| &mut g.ui_theme)).check(Parse),
+    field("ui_name").global().aliases(&["ui.name"]).source("ui.name").by_file().set(&branding(|g| &mut g.ui_name)).check(Parse),
+    field("ui_logo").global().aliases(&["ui.logo"]).source("ui.logo").by_file().set(&branding(|g| &mut g.ui_logo)).check(Parse),
+    field("ui_logo_dark").global().aliases(&["ui.logo_dark"]).source("ui.logo_dark").by_file().set(&branding(|g| &mut g.ui_logo_dark)).check(Parse),
+    field("ui_icon").global().aliases(&["ui.icon"]).source("ui.icon").by_file().set(&branding(|g| &mut g.ui_icon)).check(Parse),
+    field("ui_theme_file")
+        .global()
+        .aliases(&["ui.theme_file"])
+        .source("ui.theme_file")
+        .by_file()
+        .set(&Setter::global_only(theme_file, |g| &mut g.ui_theme_file))
+        .check(Parse),
 ];
 
 /// The catalog: core's fields with the registered section's (DEV-1506), each
@@ -815,6 +823,13 @@ mod tests {
         ("branch.type-aliases", "branch_type_aliases", "branch_type_aliases"),
         ("branch.status-aliases", "branch_status_aliases", "branch_status_aliases"),
         ("branch.priority-aliases", "branch_priority_aliases", "branch_priority_aliases"),
+        ("remotes", "remotes", "remotes"),
+        ("ui.theme", "ui_theme", "ui_theme"),
+        ("ui.name", "ui_name", "ui_name"),
+        ("ui.logo", "ui_logo", "ui_logo"),
+        ("ui.logo_dark", "ui_logo_dark", "ui_logo_dark"),
+        ("ui.icon", "ui_icon", "ui_icon"),
+        ("ui.theme_file", "ui_theme_file", "ui_theme_file"),
     ];
 
     fn set<'a>(items: impl IntoIterator<Item = &'a str>) -> BTreeSet<&'a str> {

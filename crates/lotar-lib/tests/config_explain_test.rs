@@ -476,3 +476,229 @@ fn config_show_prints_the_values_config_overrides_set() {
     let shown = show(&["default.priority=High"], &["--explain"]);
     assert!(shown.contains("assignee: file-person # (global)") && shown.contains("reporter: env-person # (env)"), "{shown}");
 }
+
+/// Every settable field: its flat name, where `config show` prints it, a value (not the
+/// default) `config set` takes, and what the YAML then holds.
+const SHOWN_FIELDS: &[(&str, &str, &str, &str)] = &[
+    ("server_port", "server.port", "4321", "4321"),
+    ("server_public_url", "server.public_url", "https://tasks.example.com", "https://tasks.example.com"),
+    ("server_serve", "server.serve", "all", "all"),
+    ("project_name", "project.name", "Shown: name", "'Shown: name'"),
+    ("review_reviewers", "review.reviewers", "rev-one", "[rev-one]"),
+    ("default_project", "default.project", "ENG", "ENG"),
+    ("default_assignee", "default.assignee", "ann", "ann"),
+    ("default_reporter", "default.reporter", "rob", "rob"),
+    ("default_tags", "default.tags", "one,two", "[one, two]"),
+    ("members", "members", "ann,rob,rev-one", "[ann, rob, rev-one]"),
+    ("strict_members", "default.strict_members", "true", "true"),
+    ("auto_populate_members", "auto.populate_members", "false", "false"),
+    ("default_priority", "default.priority", "High", "High"),
+    ("default_status", "default.status", "InProgress", "InProgress"),
+    ("tags", "issue.tags", "one,two", "[one, two]"),
+    ("tag_properties", "issue.tag_properties", "{one: {color: red}}", "{one: {color: red}}"),
+    ("custom_fields", "custom.fields", "team,launch", "[team, launch]"),
+    ("custom_field_properties", "custom.field_properties", "{launch: {type: version}}", "{launch: {type: version}}"),
+    ("ui_custom_fields_from", "ui.custom_fields_from", "config", "config"),
+    ("issue_states", "issue.states", "Todo,InProgress,Held,Done", "[Todo, InProgress, Held, Done]"),
+    ("issue_done_states", "issue.done_states", "Done", "[Done]"),
+    ("issue_waiting_states", "issue.waiting_states", "Held", "[Held]"),
+    ("issue_blocked_states", "issue.blocked_states", "Held", "[Held]"),
+    ("issue_work_states", "issue.work_states", "InProgress", "[InProgress]"),
+    ("issue_merging_states", "issue.merging_states", "Held", "[Held]"),
+    ("issue_review_states", "issue.review_states", "Held", "[Held]"),
+    ("issue_types", "issue.types", "Feature,Bug", "[Feature, Bug]"),
+    ("issue_priorities", "issue.priorities", "Low,Medium,High,Now", "[Low, Medium, High, Now]"),
+    ("auto_set_reporter", "auto.set_reporter", "false", "false"),
+    ("auto_reciprocal_relationships", "auto.reciprocal_relationships", "false", "false"),
+    ("auto_link_mentions", "auto.link_mentions", "false", "false"),
+    ("auto_assign_on_status", "auto.assign_on_status", "false", "false"),
+    ("auto_codeowners_assign", "auto.codeowners_assign", "false", "false"),
+    ("auto_tags_from_path", "auto.tags_from_path", "false", "false"),
+    ("auto_branch_infer_type", "auto.branch_infer_type", "false", "false"),
+    ("auto_branch_infer_status", "auto.branch_infer_status", "false", "false"),
+    ("auto_branch_infer_priority", "auto.branch_infer_priority", "false", "false"),
+    ("auto_identity", "auto.identity", "false", "false"),
+    ("auto_identity_git", "auto.identity_git", "false", "false"),
+    ("scan_signal_words", "scan.signal_words", "TODO,WAIT", "[TODO, WAIT]"),
+    ("scan_ticket_patterns", "scan.ticket_patterns", "[A-Z]+-[0-9]+", "['[A-Z]+-[0-9]+']"),
+    ("scan_enable_ticket_words", "scan.enable_ticket_words", "false", "false"),
+    ("scan_enable_mentions", "scan.enable_mentions", "false", "false"),
+    ("scan_strip_attributes", "scan.strip_attributes", "false", "false"),
+    ("branch_type_aliases", "branch.type_aliases", "{'yes': Bug}", "{'yes': Bug}"),
+    ("branch_status_aliases", "branch.status_aliases", "{wip: InProgress}", "{wip: InProgress}"),
+    ("branch_priority_aliases", "branch.priority_aliases", "{hot: High}", "{hot: High}"),
+    ("attachments_dir", "attachments.dir", "files", "files"),
+    ("attachments_max_upload_mb", "attachments.max_upload_mb", "7", "7"),
+    ("sync_reports_dir", "sync.reports_dir", "reports", "reports"),
+    ("sync_write_reports", "sync.write_reports", "false", "false"),
+    ("agent_context_enabled", "agent.context_enabled", "false", "false"),
+    ("agent_context_extension", "agent.context_extension", ".notes", ".notes"),
+    ("agent_logs_dir", "agent.logs_dir", "/tmp/agent-logs", "/tmp/agent-logs"),
+    ("agent_instructions", "agent.instructions", "First: line\n# second", "\"First: line\\n# second\""),
+    ("agent_instructions_file", "agent.instructions", "docs/agent.md", "{file: docs/agent.md}"),
+    ("agent_worktree_enabled", "agent.worktree.enabled", "true", "true"),
+    ("agent_worktree_dir", "agent.worktree.dir", "/tmp/trees", "/tmp/trees"),
+    ("agent_worktree_build_root", "agent.worktree.build_root", "/tmp/builds", "/tmp/builds"),
+    ("agent_worktree_branch_prefix", "agent.worktree.branch_prefix", "job/", "job/"),
+    ("agent_worktree_max_parallel_jobs", "agent.worktree.max_parallel_jobs", "3", "3"),
+    ("agent_worktree_cleanup_on_done", "agent.worktree.cleanup_on_done", "true", "true"),
+    ("agent_worktree_cleanup_on_failure", "agent.worktree.cleanup_on_failure", "true", "true"),
+    ("agent_worktree_cleanup_on_cancel", "agent.worktree.cleanup_on_cancel", "true", "true"),
+    ("agent_worktree_cleanup_delete_branches", "agent.worktree.cleanup_delete_branches", "true", "true"),
+    ("agent_worktree_cleanup_ignored_files", "agent.worktree.cleanup_ignored_files", "false", "false"),
+    ("agent_worktree_cleanup_paths", "agent.worktree.cleanup_paths", "target,dist", "[target, dist]"),
+    ("agent_worktree_waiting_run", "agent.worktree.waiting_run", "make tidy", "[make tidy]"),
+    ("agent_memory_gate_enabled", "agent.memory_gate.enabled", "false", "false"),
+    ("agent_memory_gate_max_swap_percent", "agent.memory_gate.max_swap_percent", "41", "41"),
+    ("agent_memory_gate_warn_min_free_percent", "agent.memory_gate.warn_min_free_percent", "12", "12"),
+    ("agent_memory_gate_max_load_per_core", "agent.memory_gate.max_load_per_core", "3", "3"),
+    ("agent_memory_gate_settle_seconds", "agent.memory_gate.settle_seconds", "5", "5"),
+    ("agent_disk_gate_min_free_gb", "agent.disk_gate.min_free_gb", "9", "9"),
+    ("agent_disk_gate_idle_hours", "agent.disk_gate.idle_hours", "8", "8"),
+    ("agent_disk_gate_clean_below_gb", "agent.disk_gate.clean_below_gb", "19", "19"),
+    ("agent_provider_gate_max_parallel_jobs", "agent.provider_gate.max_parallel_jobs", "2", "2"),
+    ("agent_provider_gate_max_used_percent", "agent.provider_gate.max_used_percent", "77", "77"),
+    ("agent_provider_gate_reserve_window_hours", "agent.provider_gate.reserve_window_hours", "4", "4"),
+    ("agent_provider_health_failures", "agent.provider_health.failures", "6", "6"),
+    ("agent_provider_health_window", "agent.provider_health.window", "15", "15"),
+    ("agent_provider_health_hold", "agent.provider_health.hold", "25", "25"),
+    (
+        "agent_planner",
+        "agent.planner",
+        "{claude: {eligible: 'status:Todo', start: {tag: planned}, first: ['tag:one']}}",
+        "{claude: {eligible: 'status:Todo', start: {tag: planned}, reserve: 5.0, window: seven_day, first: ['tag:one']}}",
+    ),
+    ("agents", "agents", "{fix: {runner: command, command: 'true'}}", "{fix: {runner: command}}"),
+    ("remotes", "remotes", "{gh: {provider: github, repo: a/b, push_tags: [one]}}", "{gh: {provider: github, repo: a/b, push_tags: [one]}}"),
+    ("sprints_defaults_capacity_points", "sprints.defaults.capacity_points", "40", "40"),
+    ("sprints_defaults_capacity_hours", "sprints.defaults.capacity_hours", "80", "80"),
+    ("sprints_defaults_length", "sprints.defaults.length", "2w", "2w"),
+    ("sprints_defaults_overdue_after", "sprints.defaults.overdue_after", "12h", "12h"),
+    ("sprints_notifications_enabled", "sprints.notifications.enabled", "false", "false"),
+    ("web_ui_path", "web_ui_path", "/x", "/x"),
+    ("instance", "instance", "../hub", "../hub"),
+    ("repos", "repos", "{other: ../other}", "{other: ../other}"),
+    ("ui_theme", "ui.theme", "terminal:red", "terminal:red"),
+    ("ui_name", "ui.name", "Foo: bar", "'Foo: bar'"),
+    ("ui_logo", "ui.logo", "assets/logo.svg", "assets/logo.svg"),
+    ("ui_logo_dark", "ui.logo_dark", "assets/dark.svg", "assets/dark.svg"),
+    ("ui_icon", "ui.icon", "assets/icon.png", "assets/icon.png"),
+    ("ui_theme_file", "ui.theme_file", "assets/skin.css", "assets/skin.css"),
+];
+
+/// The YAML `config show` prints, without the lines above it.
+fn shown_yaml(stdout: &str) -> serde_yaml_ng::Value {
+    let yaml = stdout.split_once("---\n").map(|(_, rest)| rest).unwrap_or_else(|| panic!("YAML document\n{stdout}"));
+    serde_yaml_ng::from_str(yaml).unwrap_or_else(|err| panic!("valid YAML: {err}\n{stdout}"))
+}
+
+/// The value at a dotted path; `config show` spells some keys with dashes.
+fn shown_at<'a>(yaml: &'a serde_yaml_ng::Value, path: &str) -> Option<&'a serde_yaml_ng::Value> {
+    path.split('.').try_fold(yaml, |level, key| level.get(key).or_else(|| level.get(key.replace('_', "-"))))
+}
+
+fn missing_fields(stdout: &str, fields: &[&(&str, &str, &str, &str)]) -> Vec<String> {
+    let yaml = shown_yaml(stdout);
+    fields
+        .iter()
+        .filter_map(|(flat, path, _, expected)| {
+            let expected: serde_yaml_ng::Value = serde_yaml_ng::from_str(expected).unwrap();
+            let shown = shown_at(&yaml, path);
+            (shown != Some(&expected)).then(|| format!("{flat}: {shown:?} instead of {expected:?}"))
+        })
+        .collect()
+}
+
+/// DEV-1704: `config show` prints valid YAML with every settable field that is
+/// set, whichever source sets it. A new field needs a row in `SHOWN_FIELDS`.
+#[test]
+fn config_show_prints_every_settable_field_that_is_set() {
+    use lotar::config::fields::settable_fields;
+    use std::collections::BTreeSet;
+    let known: BTreeSet<&str> = SHOWN_FIELDS.iter().map(|row| row.0).collect();
+    let settable: BTreeSet<&str> = settable_fields(true).iter().chain(settable_fields(false)).copied().collect();
+    assert_eq!(known, settable, "SHOWN_FIELDS lists the settable fields");
+
+    // The two instruction fields share a value: one run each.
+    for left_out in ["agent_instructions_file", "agent_instructions"] {
+        let rows =
+            |is_global: bool| -> Vec<_> { SHOWN_FIELDS.iter().filter(|(flat, ..)| *flat != left_out && settable_fields(is_global).contains(flat)).collect() };
+        let show = |root: &std::path::Path, overrides: &[&(&str, &str, &str, &str)], args: &[&str]| {
+            let mut cmd = crate::common::lotar_cmd().unwrap();
+            cmd.current_dir(root).env_remove("LOTAR_INSTANCE_DIR").env_remove("LOTAR_TASKS_DIR");
+            for (flat, _, value, _) in overrides {
+                cmd.args(["--config", &format!("{flat}={value}")]);
+            }
+            let output = cmd.args(["config", "show"]).args(args).assert().success().get_output().stdout.clone();
+            String::from_utf8(output).unwrap()
+        };
+        let views: [&[&str]; 4] = [&[], &["--explain"], &["--full"], &["--full", "--explain"]];
+
+        // `--config`, in the global view and in a project's.
+        let fixtures = TestFixtures::new();
+        let root = fixtures.get_temp_path();
+        std::fs::create_dir_all(root.join(".tasks/ENG")).unwrap();
+        std::fs::write(root.join(".tasks/ENG/config.yml"), "").unwrap();
+        for view in views {
+            let stdout = show(root, &rows(true), view);
+            assert_eq!(missing_fields(&stdout, &rows(true)), Vec::<String>::new(), "--config, {view:?}\n{stdout}");
+            let stdout = show(root, &rows(true), &[&["--project", "ENG"], view].concat());
+            assert_eq!(missing_fields(&stdout, &rows(true)), Vec::<String>::new(), "--config, project, {view:?}\n{stdout}");
+        }
+
+        // The folder's file, then the project's.
+        for is_global in [true, false] {
+            let fixtures = TestFixtures::new();
+            let root = fixtures.get_temp_path();
+            let tasks = root.join(".tasks");
+            std::fs::create_dir_all(tasks.join("ENG")).unwrap();
+            std::fs::write(tasks.join("ENG/config.yml"), "").unwrap();
+            let project = (!is_global).then_some("ENG");
+            let mut rows = rows(is_global);
+            // The status lists before the fields that name their entries.
+            rows.sort_by_key(|(flat, ..)| !matches!(*flat, "issue_states" | "issue_priorities" | "issue_types" | "members" | "tags" | "custom_fields"));
+            for (flat, _, value, _) in &rows {
+                lotar::config::operations::update_config_field(&tasks, flat, value, project).unwrap_or_else(|err| panic!("set {flat}: {err}"));
+            }
+            let scope: &[&str] = if is_global { &[] } else { &["--project", "ENG"] };
+            for view in views {
+                let stdout = show(root, &[], &[scope, view].concat());
+                assert_eq!(missing_fields(&stdout, &rows), Vec::<String>::new(), "file, global {is_global}, {view:?}\n{stdout}");
+            }
+        }
+    }
+}
+
+/// DEV-1704: settings only the folder itself uses are credited to the source
+/// that sets them.
+#[test]
+fn config_show_credits_the_folder_settings() {
+    let fixtures = TestFixtures::new();
+    let tasks = fixtures.get_temp_path().join(".tasks");
+    std::fs::create_dir_all(&tasks).unwrap();
+    std::fs::write(tasks.join("config.yml"), "web_ui_path: /file\nserver:\n  serve: [other]\nrepos:\n  other: ../other\nagent:\n  logs_dir: /logs\n").unwrap();
+    let home = tempfile::tempdir().unwrap();
+    std::fs::write(home.path().join(HOME_FILE), "web_ui_path: /home\nrepos:\n  mine: ../mine\nui:\n  name: Mine\n").unwrap();
+    let show = |env: &[(&str, &str)], args: &[&str]| {
+        let mut cmd = crate::common::lotar_cmd().unwrap();
+        cmd.current_dir(fixtures.get_temp_path()).env("HOME", home.path()).env("LOTAR_IGNORE_HOME_CONFIG", "0").env_remove("LOTAR_INSTANCE_DIR");
+        let output = cmd.envs(env.iter().copied()).args(args).args(["config", "show", "--explain"]).assert().success().get_output().stdout.clone();
+        String::from_utf8(output).unwrap()
+    };
+
+    let shown = show(&[], &[]);
+    for line in ["web_ui_path: /file # (global)", "  serve: # (global)\n    - other", "  logs_dir: /logs # (global)", "  name: Mine # (home)"] {
+        assert!(shown.contains(line), "{line}\n{shown}");
+    }
+    assert!(shown.contains("repos: # (global)\n  mine: ../mine\n  other: ../other"), "the registries together\n{shown}");
+    let env = [("LOTAR_WEB_UI_PATH", "/env")];
+    let shown = show(&env, &[]);
+    assert!(shown.contains("web_ui_path: /env # (env)"), "{shown}");
+    let shown = show(&env, &["--config", "web_ui_path=/cli", "--config", "agent_instructions_file=a.md"]);
+    assert!(shown.contains("web_ui_path: /cli # (cli)"), "{shown}");
+    assert!(shown.contains(r#"instructions: {"file":"a.md"} # (cli)"#), "{shown}");
+
+    let json = show(&[], &["--format", "json"]);
+    let payload: serde_json::Value = serde_json::from_str(&json).unwrap();
+    assert_eq!((&payload["config"]["web_ui_path"], &payload["sources"]["web_ui_path"]), (&"/file".into(), &"global".into()), "{payload}");
+}

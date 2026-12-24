@@ -352,6 +352,13 @@ impl ConfigSection for AgentSection {
             let label = if file != "cli" && project_agents.is_some_and(|agents| agents.contains_key(name)) { "project" } else { file };
             labels.insert(format!("agents.{name}"), label.to_string());
         }
+        // `agent_instructions_file` sets the same value under another name, so
+        // the layer that holds it is credited, not the one with the key (DEV-1704).
+        if config.agent_instructions.is_some() {
+            let file = file_of(&|layer| global(layer).agent_instructions.is_some());
+            let in_project = project_value.map(project).is_some_and(|layer| layer.agent_instructions.is_some());
+            labels.insert("agent.instructions".to_string(), if file != "cli" && in_project { "project" } else { file }.to_string());
+        }
         // `agent.models.<name>`: the file that defines the name, or `env
         // LOTAR_MODEL_<NAME>` when that variable overrides it (DEV-1368).
         // Global and project scope label them alike: the names are global only.

@@ -329,6 +329,7 @@ const LEGACY_SOURCE_ENTRIES: &[(&str, &str, &str)] = &[
     ("sprints.notifications.enabled", "sprints_notifications_enabled", "sprints_notifications_enabled"),
     ("agent.context-enabled", "agent_context_enabled", "agent_context_enabled"),
     ("agent.context-extension", "agent_context_extension", "agent_context_extension"),
+    ("agent.logs_dir", "agent_logs_dir", "agent_logs_dir"),
     ("agent.instructions", "agent_instructions", "agent_instructions"),
     ("agent.worktree.enabled", "agent_worktree_enabled", "agent_worktree_enabled"),
     ("agent.worktree.dir", "agent_worktree_dir", "agent_worktree_dir"),
@@ -367,6 +368,13 @@ const LEGACY_SOURCE_ENTRIES: &[(&str, &str, &str)] = &[
     ("branch.type-aliases", "branch_type_aliases", "branch_type_aliases"),
     ("branch.status-aliases", "branch_status_aliases", "branch_status_aliases"),
     ("branch.priority-aliases", "branch_priority_aliases", "branch_priority_aliases"),
+    ("remotes", "remotes", "remotes"),
+    ("ui.theme", "ui_theme", "ui_theme"),
+    ("ui.name", "ui_name", "ui_name"),
+    ("ui.logo", "ui_logo", "ui_logo"),
+    ("ui.logo_dark", "ui_logo_dark", "ui_logo_dark"),
+    ("ui.icon", "ui_icon", "ui_icon"),
+    ("ui.theme_file", "ui_theme_file", "ui_theme_file"),
 ];
 
 fn set<'a>(items: impl IntoIterator<Item = &'a str>) -> BTreeSet<&'a str> {

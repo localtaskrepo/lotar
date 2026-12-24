@@ -1,5 +1,6 @@
 use crate::config::AgentConfigExt;
-use crate::config::types::{ResolvedConfig, SprintNotificationsConfig};
+use crate::config::source_labels::FolderSetting;
+use crate::config::types::ResolvedConfig;
 use crate::output::{OutputFormat, OutputRenderer};
 use serde::Serialize;
 use std::collections::HashMap;
@@ -26,15 +27,23 @@ impl<'a> YamlRenderOptions<'a> {
     }
 }
 
+/// What `config show` prints: the resolved config, the settings it doesn't
+/// hold, and where each comes from.
+pub(super) struct ShownConfig<'a> {
+    pub(super) resolved: &'a ResolvedConfig,
+    pub(super) unresolved: &'a [FolderSetting],
+    pub(super) sources: &'a HashMap<String, String>,
+}
+
 pub(super) fn emit_config_yaml(
     renderer: &OutputRenderer,
     scope: &str,
     label: Option<&str>,
-    resolved: &ResolvedConfig,
-    sources: &HashMap<String, String>,
+    config: &ShownConfig,
     options: &YamlRenderOptions,
     json_meta: Option<serde_json::Value>,
 ) {
+    let ShownConfig { resolved, unresolved, sources } = *config;
     // Model names as jobs resolve them, env overrides applied (DEV-1368).
     let mut shown = resolved.clone();
     shown.agent_mut().agent_models = resolved.agent().effective_agent_models();
@@ -52,6 +61,9 @@ pub(super) fn emit_config_yaml(
             "config": resolved,
             "sources": sources_payload,
         });
+        for setting in unresolved {
+            payload["config"][setting.flat] = serde_json::json!(setting.value);
+        }
         if let Some(lbl) = label.filter(|s| !s.is_empty()) {
             payload["label"] = serde_json::Value::String(lbl.to_string());
         }
@@ -85,20 +97,43 @@ pub(super) fn emit_config_yaml(
         (false, None) => format!("{scope_title} configuration – canonical YAML:"),
     };
     renderer.emit_info(&heading);
-    let yaml = render_resolved_config_yaml(resolved, sources, options);
+    let yaml = render_resolved_config_yaml(resolved, unresolved, sources, options);
     renderer.emit_raw_stdout(yaml.trim_end());
 }
 
-fn render_resolved_config_yaml(resolved: &ResolvedConfig, sources: &HashMap<String, String>, options: &YamlRenderOptions) -> String {
+fn render_resolved_config_yaml(
+    resolved: &ResolvedConfig,
+    unresolved: &[FolderSetting],
+    sources: &HashMap<String, String>,
+    options: &YamlRenderOptions,
+) -> String {
     let mut sections: Vec<String> = Vec::new();
+    let write_unresolved = |buf: &mut String, indent: usize, path: &str| {
+        let Some(setting) = unresolved.iter().find(|setting| setting.path == path) else { return false };
+        let key = path.rsplit('.').next().unwrap_or(path);
+        write_value(buf, indent, key, &setting.value, sources.get(path), options)
+    };
 
     let mut server_body = String::new();
     let mut server_written = write_scalar_line(&mut server_body, 2, "port", &yaml_scalar(&resolved.server_port), sources.get("server.port"), options);
     if let Some(url) = &resolved.server_public_url {
         server_written |= write_scalar_line(&mut server_body, 2, "public_url", &yaml_scalar(url), sources.get("server.public_url"), options);
     }
+    server_written |= write_unresolved(&mut server_body, 2, "server.serve");
     if server_written {
         sections.push(format!("server:\n{}", server_body));
+    }
+
+    let mut project_body = String::new();
+    if write_unresolved(&mut project_body, 2, "project.name") {
+        sections.push(format!("project:\n{}", project_body));
+    }
+
+    for path in ["instance", "repos", "web_ui_path"] {
+        let mut body = String::new();
+        if write_unresolved(&mut body, 0, path) {
+            sections.push(body);
+        }
     }
 
     let mut default_body = String::new();
@@ -180,7 +215,21 @@ fn render_resolved_config_yaml(resolved: &ResolvedConfig, sources: &HashMap<Stri
     }
 
     let mut ui_body = String::new();
-    if write_scalar_line(&mut ui_body, 2, "custom-fields-from", resolved.ui_custom_fields_from.as_str(), sources.get("ui.custom-fields-from"), options) {
+    let mut ui_written =
+        write_scalar_line(&mut ui_body, 2, "custom-fields-from", resolved.ui_custom_fields_from.as_str(), sources.get("ui.custom-fields-from"), options);
+    for (key, value) in [
+        ("theme", &resolved.ui.theme),
+        ("name", &resolved.ui.name),
+        ("logo", &resolved.ui.logo),
+        ("logo_dark", &resolved.ui.logo_dark),
+        ("icon", &resolved.ui.icon),
+        ("theme_file", &resolved.ui.theme_file),
+    ] {
+        if let Some(value) = value {
+            ui_written |= write_scalar_line(&mut ui_body, 2, key, &yaml_scalar(value), sources.get(&format!("ui.{key}")), options);
+        }
+    }
+    if ui_written {
         sections.push(format!("ui:\n{}", ui_body));
     }
 
@@ -298,6 +347,11 @@ fn render_resolved_config_yaml(resolved: &ResolvedConfig, sources: &HashMap<Stri
         sections.push(format!("sync:\n{}", sync_body));
     }
 
+    let mut remotes_body = String::new();
+    if !resolved.remotes.is_empty() && write_nested(&mut remotes_body, 0, "remotes", &resolved.remotes, sources.get("remotes"), options) {
+        sections.push(remotes_body);
+    }
+
     let mut agent_body = String::new();
     let mut agent_written = false;
     agent_written |= write_scalar_line(
@@ -316,6 +370,12 @@ fn render_resolved_config_yaml(resolved: &ResolvedConfig, sources: &HashMap<Stri
         sources.get("agent.context-extension"),
         options,
     );
+    if let Some(dir) = &resolved.agent().agent_logs_dir {
+        agent_written |= write_scalar_line(&mut agent_body, 2, "logs_dir", &yaml_scalar(dir), sources.get("agent.logs_dir"), options);
+    }
+    if let Some(instructions) = &resolved.agent().agent_instructions {
+        agent_written |= write_scalar_line(&mut agent_body, 2, "instructions", &yaml_scalar(instructions), sources.get("agent.instructions"), options);
+    }
     // agent.worktree: in the JSON output, missing here before DEV-907.
     let worktree = &resolved.agent().agent_worktree;
     let mut worktree_body = String::new();
@@ -411,27 +471,34 @@ fn render_resolved_config_yaml(resolved: &ResolvedConfig, sources: &HashMap<Stri
         sections.push(format!("agents:\n{}", agents_body));
     }
 
+    let defaults = &resolved.sprint_defaults;
+    let mut sprint_defaults_body = String::new();
+    for (key, value) in [
+        ("capacity_points", defaults.capacity_points.as_ref().map(yaml_scalar)),
+        ("capacity_hours", defaults.capacity_hours.as_ref().map(yaml_scalar)),
+        ("length", defaults.length.as_ref().map(yaml_scalar)),
+        ("overdue_after", defaults.overdue_after.as_ref().map(yaml_scalar)),
+    ] {
+        if let Some(value) = value {
+            write_scalar_line(&mut sprint_defaults_body, 4, key, &value, sources.get(&format!("sprints.defaults.{key}")), options);
+        }
+    }
     let mut sprint_body = String::new();
-    let mut sprint_written = false;
-    if resolved.sprint_defaults.capacity_points.is_some()
-        || resolved.sprint_defaults.capacity_hours.is_some()
-        || resolved.sprint_defaults.length.is_some()
-        || resolved.sprint_defaults.overdue_after.is_some()
-    {
-        let sprint_defaults_source = resolve_section_source(
-            sources,
-            &["sprints.defaults.capacity_points", "sprints.defaults.capacity_hours", "sprints.defaults.length", "sprints.defaults.overdue_after"],
-        );
-        sprint_written |= write_scalar_line(&mut sprint_body, 2, "defaults", &yaml_scalar(&resolved.sprint_defaults), sprint_defaults_source, options);
+    if !sprint_defaults_body.is_empty() {
+        let _ = write!(sprint_body, "  defaults:\n{sprint_defaults_body}");
     }
-    let sprint_notifications_source = sources.get("sprints.notifications.enabled");
-    if resolved.sprint_notifications.enabled != SprintNotificationsConfig::default().enabled
-        || sprint_notifications_source.is_some_and(|source| source == "cli")
-    {
-        sprint_written |=
-            write_scalar_line(&mut sprint_body, 2, "notifications", &yaml_scalar(&resolved.sprint_notifications), sprint_notifications_source, options);
+    let mut notifications_body = String::new();
+    if write_scalar_line(
+        &mut notifications_body,
+        4,
+        "enabled",
+        &yaml_scalar(&resolved.sprint_notifications.enabled),
+        sources.get("sprints.notifications.enabled"),
+        options,
+    ) {
+        let _ = write!(sprint_body, "  notifications:\n{notifications_body}");
     }
-    if sprint_written {
+    if !sprint_body.is_empty() {
         sections.push(format!("sprints:\n{}", sprint_body));
     }
 
@@ -465,7 +532,14 @@ fn profile_flow<T: Serialize>(profile: &T) -> String {
     serde_json::to_string(&value).unwrap_or_else(|_| "null".to_string())
 }
 
+/// A value on one line: YAML's own spelling of a plain one, JSON (which YAML
+/// reads) for a mapping, a list or a text of several lines (DEV-1704).
 fn yaml_scalar<T: Serialize>(value: &T) -> String {
+    if let Ok(json) = serde_json::to_value(value)
+        && (json.is_object() || json.is_array() || json.as_str().is_some_and(|text| text.contains('\n')))
+    {
+        return json.to_string();
+    }
     match serde_yaml_ng::to_string(value) {
         Ok(mut text) => {
             if let Some(stripped) = text.strip_prefix("---\n") {
@@ -519,10 +593,19 @@ fn write_nested<T: Serialize>(buf: &mut String, indent: usize, key: &str, value:
     if let Ok(serde_json::Value::Object(fields)) = serde_json::to_value(value) {
         let field_indent = " ".repeat(indent + 2);
         for (field, value) in fields.iter().filter(|(_, value)| !value.is_null()) {
-            let _ = writeln!(buf, "{field_indent}{field}: {}", yaml_scalar(value));
+            let _ = writeln!(buf, "{field_indent}{}: {}", yaml_scalar(field), yaml_scalar(value));
         }
     }
     true
+}
+
+/// A value of any shape, written as its kind is elsewhere.
+fn write_value(buf: &mut String, indent: usize, key: &str, value: &serde_yaml_ng::Value, source: Option<&String>, options: &YamlRenderOptions) -> bool {
+    match value {
+        serde_yaml_ng::Value::Mapping(_) => write_nested(buf, indent, key, value, source, options),
+        serde_yaml_ng::Value::Sequence(values) => write_sequence(buf, indent, key, values, source, options),
+        _ => write_scalar_line(buf, indent, key, &yaml_scalar(value), source, options),
+    }
 }
 
 fn write_sequence<T: Serialize>(buf: &mut String, indent: usize, key: &str, values: &[T], source: Option<&String>, options: &YamlRenderOptions) -> bool {
@@ -560,7 +643,7 @@ fn write_mapping_entries(
     let _ = writeln!(buf, "{indent_str}{key}:{comment}");
     let entry_indent = " ".repeat(indent + 2);
     for (name, value) in entries {
-        let _ = writeln!(buf, "{entry_indent}{name}: {value}");
+        let _ = writeln!(buf, "{entry_indent}{}: {value}", yaml_scalar(name));
     }
     true
 }
@@ -580,31 +663,6 @@ fn write_alias_map<T: Serialize>(
     entries.sort_by(|a, b| a.0.cmp(b.0));
     let formatted: Vec<(String, String)> = entries.into_iter().map(|(name, value)| (name.clone(), yaml_scalar(value))).collect();
     write_mapping_entries(buf, indent, key, &formatted, source, options)
-}
-
-fn resolve_section_source<'a>(sources: &'a HashMap<String, String>, keys: &[&str]) -> Option<&'a String> {
-    let mut best: Option<&String> = None;
-    let mut best_rank = -1;
-    for key in keys {
-        if let Some(candidate) = sources.get(*key) {
-            let rank = scope_rank(candidate);
-            if rank > best_rank {
-                best = Some(candidate);
-                best_rank = rank;
-            }
-        }
-    }
-    best
-}
-
-fn scope_rank(label: &str) -> i32 {
-    match label {
-        "cli" => 4,
-        "project" => 3,
-        "global" | "instance" | "home" | "env" => 2,
-        "default" | "built_in" => 1,
-        _ => 0,
-    }
 }
 
 #[cfg(test)]

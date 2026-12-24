@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-23T23:28:47.069976+00:00
-modified: 2026-12-24T08:12:22.121728+00:00
+modified: 2026-12-24T08:36:09.005659+00:00
 effort: 2.36pt
 relationships:
   blocks:
@@ -166,6 +166,30 @@ comments:
     - Not rerun: smoke. The fix agent reports 24 smoke tests passing, including "guides setting up the first agent", and the merge runs the full suite.
     - `worktree.ts create` ran fine. No files changed. No new findings, no tickets filed.
   job: job-20261224T081040.220Z-72
+- date: 2026-12-24T08:36:09.005659+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1695` is in `main`.
+
+    - Rebase onto `main` changed nothing (`0815697a65d0`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `0815697a65d0`: https://github.com/localtaskrepo/lotar/actions/runs/51543218937
+    - Fast-forwarded `main` to `0815697a65d0`
+    - Amended the pending `.tasks` changes into the merged commit: `f4c004bee558`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: f4c004bee
+      what: DEV-1695 MCP and REST config set create a project that doesn't exist, the CLI refuses
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51543218937'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51543218937'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51543218937'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa23609223123b2aa1476376e9c2ee0e914e0ce65f5e0987ead89d0f29b200b0d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa7adf645c9209353a328db027c9288f723345304f3308c535ffd1647c29a9cf7

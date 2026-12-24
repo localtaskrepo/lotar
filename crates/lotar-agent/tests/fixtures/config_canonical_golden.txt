@@ -632,6 +632,7 @@ agent.disk_gate.idle_hours: default
 agent.disk_gate.min_free_gb: default
 agent.instructions: default
 agent.job_history: default
+agent.logs_dir: default
 agent.memory_gate: default
 agent.memory_gate.enabled: default
 agent.memory_gate.max_load_per_core: default
@@ -698,6 +699,7 @@ issue.types: default
 issue.waiting_states: default
 issue.work_states: default
 members: default
+remotes: default
 review.reviewers: default
 scan.enable-mentions: default
 scan.enable-ticket-words: default
@@ -714,6 +716,12 @@ sprints.notifications.enabled: default
 sync.reports_dir: default
 sync.write_reports: default
 ui.custom-fields-from: default
+ui.icon: default
+ui.logo: default
+ui.logo_dark: default
+ui.name: default
+ui.theme: default
+ui.theme_file: default
 
 ## global labels: global file, keys unread
 agent.anomaly: global
@@ -725,6 +733,7 @@ agent.disk_gate.idle_hours: global
 agent.disk_gate.min_free_gb: global
 agent.instructions: global
 agent.job_history: global
+agent.logs_dir: global
 agent.memory_gate: global
 agent.memory_gate.enabled: default
 agent.memory_gate.max_load_per_core: global
@@ -795,6 +804,7 @@ issue.types: global
 issue.waiting_states: global
 issue.work_states: global
 members: global
+remotes: global
 review.reviewers: default
 scan.enable-mentions: global
 scan.enable-ticket-words: global
@@ -811,6 +821,12 @@ sprints.notifications.enabled: global
 sync.reports_dir: global
 sync.write_reports: global
 ui.custom-fields-from: global
+ui.icon: global
+ui.logo: global
+ui.logo_dark: global
+ui.name: global
+ui.theme: global
+ui.theme_file: global
 
 ## global labels: global file sets every key
 agent.anomaly: global
@@ -822,6 +838,7 @@ agent.disk_gate.idle_hours: global
 agent.disk_gate.min_free_gb: global
 agent.instructions: global
 agent.job_history: global
+agent.logs_dir: global
 agent.memory_gate: global
 agent.memory_gate.enabled: global
 agent.memory_gate.max_load_per_core: global
@@ -892,6 +909,7 @@ issue.types: global
 issue.waiting_states: global
 issue.work_states: global
 members: global
+remotes: global
 review.reviewers: default
 scan.enable-mentions: global
 scan.enable-ticket-words: global
@@ -908,6 +926,12 @@ sprints.notifications.enabled: global
 sync.reports_dir: global
 sync.write_reports: global
 ui.custom-fields-from: global
+ui.icon: global
+ui.logo: global
+ui.logo_dark: global
+ui.name: global
+ui.theme: global
+ui.theme_file: global
 
 ## global labels: global file sets every key to its default
 agent.anomaly: global
@@ -919,6 +943,7 @@ agent.disk_gate.idle_hours: global
 agent.disk_gate.min_free_gb: global
 agent.instructions: default
 agent.job_history: global
+agent.logs_dir: global
 agent.memory_gate: global
 agent.memory_gate.enabled: global
 agent.memory_gate.max_load_per_core: global
@@ -985,6 +1010,7 @@ issue.types: default
 issue.waiting_states: default
 issue.work_states: default
 members: default
+remotes: global
 review.reviewers: default
 scan.enable-mentions: default
 scan.enable-ticket-words: default
@@ -1001,6 +1027,12 @@ sprints.notifications.enabled: default
 sync.reports_dir: default
 sync.write_reports: default
 ui.custom-fields-from: default
+ui.icon: global
+ui.logo: global
+ui.logo_dark: global
+ui.name: global
+ui.theme: global
+ui.theme_file: global
 
 ## global labels: home sets half the keys over global
 agent.anomaly: global
@@ -1012,6 +1044,7 @@ agent.disk_gate.idle_hours: home
 agent.disk_gate.min_free_gb: global
 agent.instructions: home
 agent.job_history: global
+agent.logs_dir: global
 agent.memory_gate: home
 agent.memory_gate.enabled: global
 agent.memory_gate.max_load_per_core: home
@@ -1084,6 +1117,7 @@ issue.types: home
 issue.waiting_states: default
 issue.work_states: default
 members: default
+remotes: home
 review.reviewers: default
 scan.enable-mentions: home
 scan.enable-ticket-words: global
@@ -1100,6 +1134,12 @@ sprints.notifications.enabled: global
 sync.reports_dir: default
 sync.write_reports: home
 ui.custom-fields-from: home
+ui.icon: global
+ui.logo: global
+ui.logo_dark: home
+ui.name: home
+ui.theme: global
+ui.theme_file: home
 
 ## global labels: served folder, global sets half the keys
 agent.anomaly: instance
@@ -1111,6 +1151,7 @@ agent.disk_gate.idle_hours: global
 agent.disk_gate.min_free_gb: instance
 agent.instructions: global
 agent.job_history: instance
+agent.logs_dir: instance
 agent.memory_gate: global
 agent.memory_gate.enabled: instance
 agent.memory_gate.max_load_per_core: global
@@ -1185,6 +1226,7 @@ issue.types: global
 issue.waiting_states: global
 issue.work_states: global
 members: global
+remotes: global
 review.reviewers: default
 scan.enable-mentions: global
 scan.enable-ticket-words: global
@@ -1201,6 +1243,12 @@ sprints.notifications.enabled: global
 sync.reports_dir: global
 sync.write_reports: global
 ui.custom-fields-from: global
+ui.icon: instance
+ui.logo: instance
+ui.logo_dark: global
+ui.name: global
+ui.theme: instance
+ui.theme_file: global
 
 ## global labels: served folder, instance sets half the keys
 agent.anomaly: home
@@ -1212,6 +1260,7 @@ agent.disk_gate.idle_hours: instance
 agent.disk_gate.min_free_gb: home
 agent.instructions: instance
 agent.job_history: home
+agent.logs_dir: home
 agent.memory_gate: instance
 agent.memory_gate.enabled: home
 agent.memory_gate.max_load_per_core: instance
@@ -1284,6 +1333,7 @@ issue.types: instance
 issue.waiting_states: instance
 issue.work_states: instance
 members: instance
+remotes: instance
 review.reviewers: default
 scan.enable-mentions: instance
 scan.enable-ticket-words: instance
@@ -1300,6 +1350,12 @@ sprints.notifications.enabled: instance
 sync.reports_dir: instance
 sync.write_reports: instance
 ui.custom-fields-from: instance
+ui.icon: home
+ui.logo: home
+ui.logo_dark: instance
+ui.name: instance
+ui.theme: home
+ui.theme_file: instance
 
 ## global labels: env over global
 agent.anomaly: global
@@ -1309,8 +1365,9 @@ agent.disk_gate: global
 agent.disk_gate.clean_below_gb: global
 agent.disk_gate.idle_hours: global
 agent.disk_gate.min_free_gb: global
-agent.instructions: default
+agent.instructions: global
 agent.job_history: global
+agent.logs_dir: env
 agent.memory_gate: global
 agent.memory_gate.enabled: global
 agent.memory_gate.max_load_per_core: global
@@ -1383,6 +1440,7 @@ issue.types: env
 issue.waiting_states: env
 issue.work_states: env
 members: env
+remotes: global
 review.reviewers: default
 scan.enable-mentions: env
 scan.enable-ticket-words: env
@@ -1399,6 +1457,12 @@ sprints.notifications.enabled: env
 sync.reports_dir: env
 sync.write_reports: env
 ui.custom-fields-from: default
+ui.icon: global
+ui.logo: global
+ui.logo_dark: global
+ui.name: global
+ui.theme: global
+ui.theme_file: global
 
 ## project labels: no project file
 agent.anomaly: global
@@ -1410,6 +1474,7 @@ agent.disk_gate.idle_hours: global
 agent.disk_gate.min_free_gb: global
 agent.instructions: global
 agent.job_history: global
+agent.logs_dir: global
 agent.memory_gate: global
 agent.memory_gate.enabled: global
 agent.memory_gate.max_load_per_core: global
@@ -1480,6 +1545,7 @@ issue.types: global
 issue.waiting_states: global
 issue.work_states: global
 members: global
+remotes: global
 review.reviewers: default
 scan.enable-mentions: global
 scan.enable-ticket-words: global
@@ -1496,6 +1562,12 @@ sprints.notifications.enabled: global
 sync.reports_dir: global
 sync.write_reports: global
 ui.custom-fields-from: global
+ui.icon: global
+ui.logo: global
+ui.logo_dark: global
+ui.name: global
+ui.theme: global
+ui.theme_file: global
 
 ## project labels: empty project over global
 agent.anomaly: global
@@ -1507,6 +1579,7 @@ agent.disk_gate.idle_hours: global
 agent.disk_gate.min_free_gb: global
 agent.instructions: global
 agent.job_history: global
+agent.logs_dir: global
 agent.memory_gate: global
 agent.memory_gate.enabled: global
 agent.memory_gate.max_load_per_core: global
@@ -1577,6 +1650,7 @@ issue.types: global
 issue.waiting_states: global
 issue.work_states: global
 members: global
+remotes: global
 review.reviewers: default
 scan.enable-mentions: global
 scan.enable-ticket-words: global
@@ -1593,6 +1667,12 @@ sprints.notifications.enabled: global
 sync.reports_dir: global
 sync.write_reports: global
 ui.custom-fields-from: global
+ui.icon: global
+ui.logo: global
+ui.logo_dark: global
+ui.name: global
+ui.theme: global
+ui.theme_file: global
 
 ## project labels: project sets every key over global
 agent.anomaly: global
@@ -1604,6 +1684,7 @@ agent.disk_gate.idle_hours: global
 agent.disk_gate.min_free_gb: global
 agent.instructions: project
 agent.job_history: global
+agent.logs_dir: project
 agent.memory_gate: global
 agent.memory_gate.enabled: global
 agent.memory_gate.max_load_per_core: global
@@ -1675,6 +1756,7 @@ issue.types: project
 issue.waiting_states: project
 issue.work_states: project
 members: project
+remotes: project
 review.reviewers: project
 scan.enable-mentions: project
 scan.enable-ticket-words: project
@@ -1691,6 +1773,12 @@ sprints.notifications.enabled: global
 sync.reports_dir: project
 sync.write_reports: project
 ui.custom-fields-from: project
+ui.icon: global
+ui.logo: global
+ui.logo_dark: global
+ui.name: global
+ui.theme: global
+ui.theme_file: global
 
 ## project labels: project sets every key over defaults
 agent.anomaly: default
@@ -1702,6 +1790,7 @@ agent.disk_gate.idle_hours: default
 agent.disk_gate.min_free_gb: default
 agent.instructions: project
 agent.job_history: default
+agent.logs_dir: project
 agent.memory_gate: default
 agent.memory_gate.enabled: default
 agent.memory_gate.max_load_per_core: default
@@ -1770,6 +1859,7 @@ issue.types: project
 issue.waiting_states: project
 issue.work_states: project
 members: project
+remotes: project
 review.reviewers: project
 scan.enable-mentions: project
 scan.enable-ticket-words: project
@@ -1786,6 +1876,12 @@ sprints.notifications.enabled: default
 sync.reports_dir: project
 sync.write_reports: project
 ui.custom-fields-from: project
+ui.icon: default
+ui.logo: default
+ui.logo_dark: default
+ui.name: default
+ui.theme: default
+ui.theme_file: default
 
 ## project labels: project sets a worktree key, two auto keys and tags over global
 agent.anomaly: global
@@ -1797,6 +1893,7 @@ agent.disk_gate.idle_hours: global
 agent.disk_gate.min_free_gb: global
 agent.instructions: global
 agent.job_history: global
+agent.logs_dir: global
 agent.memory_gate: global
 agent.memory_gate.enabled: global
 agent.memory_gate.max_load_per_core: global
@@ -1867,6 +1964,7 @@ issue.types: global
 issue.waiting_states: global
 issue.work_states: global
 members: global
+remotes: global
 review.reviewers: default
 scan.enable-mentions: global
 scan.enable-ticket-words: global
@@ -1883,6 +1981,12 @@ sprints.notifications.enabled: global
 sync.reports_dir: global
 sync.write_reports: global
 ui.custom-fields-from: global
+ui.icon: global
+ui.logo: global
+ui.logo_dark: global
+ui.name: global
+ui.theme: global
+ui.theme_file: global
 
 ## project labels: env over a project that sets every key
 agent.anomaly: global
@@ -1894,6 +1998,7 @@ agent.disk_gate.idle_hours: global
 agent.disk_gate.min_free_gb: global
 agent.instructions: project
 agent.job_history: global
+agent.logs_dir: env
 agent.memory_gate: global
 agent.memory_gate.enabled: global
 agent.memory_gate.max_load_per_core: global
@@ -1967,6 +2072,7 @@ issue.types: env
 issue.waiting_states: env
 issue.work_states: env
 members: env
+remotes: project
 review.reviewers: project
 scan.enable-mentions: env
 scan.enable-ticket-words: env
@@ -1983,3 +2089,9 @@ sprints.notifications.enabled: env
 sync.reports_dir: env
 sync.write_reports: env
 ui.custom-fields-from: project
+ui.icon: global
+ui.logo: global
+ui.logo_dark: global
+ui.name: global
+ui.theme: global
+ui.theme_file: global

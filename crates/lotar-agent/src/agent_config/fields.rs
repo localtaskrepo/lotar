@@ -159,11 +159,13 @@ const AGENT_FIELDS: &[ConfigFieldMeta] = &[
             Slot::Top(|p| &mut p.agent_mut().agent_context_extension),
         ))
         .check(With(check_not_blank)),
-    field("agent_logs_dir").both().aliases(&["agent.logs_dir"]).set(&Setter::new(trimmed_optional_text).global(|g| &mut g.agent_mut().agent_logs_dir).project(
-        Unset::BlankOrInherit,
-        same,
-        Slot::Top(|p| &mut p.agent_mut().agent_logs_dir),
-    )),
+    field("agent_logs_dir").both().aliases(&["agent.logs_dir"]).source("agent.logs_dir").by_file().set(
+        &Setter::new(trimmed_optional_text).global(|g| &mut g.agent_mut().agent_logs_dir).project(
+            Unset::BlankOrInherit,
+            same,
+            Slot::Top(|p| &mut p.agent_mut().agent_logs_dir),
+        ),
+    ),
     field("agent_instructions").both().aliases(&["agent.instructions"]).source("agent.instructions").set(
         &Setter::new(inline_instructions).global(|g| &mut g.agent_mut().agent_instructions).project(
             Unset::BlankOrInherit,

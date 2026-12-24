@@ -232,6 +232,49 @@ fn defining_layer(layers: Layers<'_>, defines: impl Fn(&GlobalConfig) -> bool) -
     }
 }
 
+/// A setting [`ResolvedConfig`] doesn't hold, because only the folder that
+/// sets it uses it, with the source it is credited to.
+pub struct FolderSetting {
+    pub flat: &'static str,
+    pub path: &'static str,
+    pub value: Value,
+    pub source: &'static str,
+}
+
+/// The [`FolderSetting`]s in effect in `layers` (DEV-1704): the highest layer
+/// that sets one wins, and `repos` merge by name as [`crate::config::instance::repos`]
+/// does, credited to the highest layer that adds one.
+pub fn folder_settings(layers: Layers<'_>) -> Vec<FolderSetting> {
+    let env = layers.tasks_dir.map_or_else(capture_env_override_snapshot, capture_env_override_snapshot_in).global;
+    let cli = crate::config::resolution::active_cli_layer().map(|(config, _)| to_value(&config));
+    let file = |config: &Option<GlobalConfig>| config.as_ref().map(to_value);
+    // Lowest first. The folder's own file wins over home, also where home
+    // outranks it for other settings.
+    let sources =
+        [("home", file(layers.home)), ("instance", file(layers.instance)), ("global", file(layers.global)), ("env", Some(to_value(&env))), ("cli", cli)];
+    let set_by = |flat: &'static str, skipped: &'static [&'static str]| {
+        sources.iter().filter(move |(source, _)| !skipped.contains(source)).filter_map(move |(source, config)| {
+            let value = config.as_ref()?.get(flat).filter(|value| !value.is_null())?;
+            Some((*source, value.clone()))
+        })
+    };
+    let mut settings = Vec::new();
+    // `instance` counts in the folder's own config.yml only.
+    for (flat, path, skipped) in
+        [("server_serve", "server.serve", &["instance"][..]), ("web_ui_path", "web_ui_path", &["instance"]), ("instance", "instance", &["instance", "home"])]
+    {
+        settings.extend(set_by(flat, skipped).next_back().map(|(source, value)| FolderSetting { flat, path, value, source }));
+    }
+    let repos = set_by("repos", &[]).reduce(|(_, mut merged), (source, added)| {
+        if let (Value::Mapping(merged), Value::Mapping(added)) = (&mut merged, added) {
+            merged.extend(added);
+        }
+        (source, merged)
+    });
+    settings.extend(repos.map(|(source, value)| FolderSetting { flat: "repos", path: "repos", value, source }));
+    settings
+}
+
 pub fn build_project_source_labels(
     resolved_project: &ResolvedConfig,
     base_config: &ResolvedConfig,

@@ -1,7 +1,8 @@
 use super::ConfigHandler;
-use super::render::{YamlRenderOptions, emit_config_yaml};
+use super::render::{ShownConfig, YamlRenderOptions, emit_config_yaml};
 use crate::config::ConfigManager;
-use crate::config::source_labels::{Layers, build_global_source_labels_with_port, build_project_source_labels_with_port};
+use crate::config::resolution::LayerKeys;
+use crate::config::source_labels::{FolderSetting, Layers, build_global_source_labels_with_port, build_project_source_labels_with_port, folder_settings};
 use crate::errors::LoTaRResult;
 use crate::output::OutputRenderer;
 use crate::services::attachment_service::AttachmentService;
@@ -69,8 +70,15 @@ impl ConfigHandler {
             let base_config = config_manager.get_resolved_config().clone();
             let global_port_explicit = crate::config::persistence::global_config_sets_server_port(&effective_read_root);
             let layers = Layers { global: &global_cfg, home: &home_cfg, instance: &instance_cfg, home_lowest, tasks_dir: Some(&effective_read_root) };
-            let project_sources =
+            let mut project_sources =
                 build_project_source_labels_with_port(&resolved_project, &base_config, project_cfg_raw.as_ref(), layers, global_port_explicit);
+
+            let mut unresolved = folder_settings(layers);
+            let project_file = crate::utils::paths::project_config_path(&effective_read_root, &project_prefix);
+            if let Some(cfg) = project_cfg_raw.as_ref().filter(|_| LayerKeys::from_file(&project_file).has("project_name")) {
+                unresolved.push(FolderSetting { flat: "project_name", path: "project.name", value: cfg.project_name.clone().into(), source: "project" });
+            }
+            project_sources.extend(unresolved.iter().map(|setting| (setting.path.to_string(), setting.source.to_string())));
 
             const PROJECT_ONLY_SOURCES: &[&str] = &["project", "cli"];
             let options = YamlRenderOptions {
@@ -114,14 +122,18 @@ impl ConfigHandler {
                 }
             }
 
-            emit_config_yaml(renderer, "project", Some(project_label.as_str()), &resolved_project, &project_sources, &options, Some(json_meta));
+            let shown = ShownConfig { resolved: &resolved_project, unresolved: &unresolved, sources: &project_sources };
+            emit_config_yaml(renderer, "project", Some(project_label.as_str()), &shown, &options, Some(json_meta));
         } else {
             let resolved_config = config_manager.get_resolved_config();
             let global_cfg = crate::config::persistence::load_global_config(Some(&effective_read_root)).ok();
             let home_cfg = crate::config::persistence::load_home_config().ok();
             let global_port_explicit = crate::config::persistence::global_config_sets_server_port(&effective_read_root);
             let layers = Layers { global: &global_cfg, home: &home_cfg, instance: &instance_cfg, home_lowest, tasks_dir: Some(&effective_read_root) };
-            let sources = build_global_source_labels_with_port(resolved_config, layers, global_port_explicit);
+            let mut sources = build_global_source_labels_with_port(resolved_config, layers, global_port_explicit);
+
+            let unresolved = folder_settings(layers);
+            sources.extend(unresolved.iter().map(|setting| (setting.path.to_string(), setting.source.to_string())));
 
             const GLOBAL_SOURCES: &[&str] = &["env", "home", "global", "instance", "cli"];
             let options = YamlRenderOptions {
@@ -165,7 +177,8 @@ impl ConfigHandler {
                 }
             }
 
-            emit_config_yaml(renderer, "global", None, resolved_config, &sources, &options, Some(json_meta));
+            let shown = ShownConfig { resolved: resolved_config, unresolved: &unresolved, sources: &sources };
+            emit_config_yaml(renderer, "global", None, &shown, &options, Some(json_meta));
         }
 
         Ok(())
