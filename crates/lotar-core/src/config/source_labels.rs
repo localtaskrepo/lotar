@@ -275,6 +275,20 @@ pub fn folder_settings(layers: Layers<'_>) -> Vec<FolderSetting> {
     settings
 }
 
+/// The value of the [`FolderSetting`] `flat` in `tasks_dir`, as `config show`
+/// prints it, so what uses the setting agrees with it (DEV-1705).
+pub fn folder_setting(tasks_dir: &std::path::Path, flat: &str) -> Option<Value> {
+    use crate::config::{instance, persistence};
+    let layers = Layers {
+        global: &persistence::load_global_config(Some(tasks_dir)).ok(),
+        home: &persistence::load_home_config().ok(),
+        instance: &instance::layer_config(tasks_dir).and_then(Result::ok),
+        home_lowest: instance::home_lowest(tasks_dir),
+        tasks_dir: Some(tasks_dir),
+    };
+    folder_settings(layers).into_iter().find(|setting| setting.flat == flat).map(|setting| setting.value)
+}
+
 pub fn build_project_source_labels(
     resolved_project: &ResolvedConfig,
     base_config: &ResolvedConfig,

@@ -48,7 +48,7 @@ lotar serve --web-ui-embedded
 - `--host <HOST>` - Host address to bind to (default: localhost). `localhost` listens on both 127.0.0.1 and ::1 with the same port, and the port counts as busy if either address is taken. Binding to anything other than a loopback address prints a warning: the API has no authentication.
 - `--allow-host <NAME>` - Extra host name the server answers to (repeatable; `LOTAR_ALLOWED_HOSTS` takes a comma-separated list). See [Host checks](#host-checks).
 - `--open` - Automatically open browser after starting server
-- `--web-ui-path <PATH>` - Path to a directory containing custom web UI assets. When set and the directory exists, files are served from here first, falling back to the bundled UI if not found.
+- `--web-ui-path <PATH>` - Path to a directory containing custom web UI assets. When set and the directory exists, files are served from here first, falling back to the bundled UI if not found. When omitted, the `web_ui_path` that `lotar config show` prints applies: `--config web_ui_path=...`, then `LOTAR_WEB_UI_PATH`, then the tasks folder's config, then the home config.
 - `--web-ui-embedded` - Force serving only the embedded/bundled UI assets, ignoring any custom web UI path. Useful for CI testing to ensure the bundled UI works correctly.
 - `--exit-on-upgrade` - Stop (exit status 0) when the `lotar` binary is replaced, for example by `brew upgrade`, so a service manager starts the new version. Its started agent jobs keep running, and the restarted server [takes them over](agent.md#jobs-whose-process-died); a job it held for a free slot goes to the agent queue. Use it only when something restarts the server; see [Run as a service](#run-as-a-service).
 - `--format <FORMAT>` - Output format: text or json
@@ -70,7 +70,7 @@ Exactly one case does not fail on a busy port: when **no** source configured a p
 ## Environment Variables
 - `LOTAR_PORT`, `LOTAR_SERVER_PORT` - Serve port when `--port` is omitted (`LOTAR_PORT` wins if both are set; `--config server.port` and `--port` outrank them). Locks the server to that exact port: no fallback when it is busy, and an invalid value aborts the command before binding. Resolved through the config precedence chain (see [precedence](precedence.md)).
 - `LOTAR_TASKS_DIR` - Default tasks directory location
-- `LOTAR_WEB_UI_PATH` - Path to custom web UI assets directory (same as `--web-ui-path`)
+- `LOTAR_WEB_UI_PATH` - Path to custom web UI assets directory (`--web-ui-path` and `--config web_ui_path` outrank it)
 - `LOTAR_WEB_UI_EMBEDDED` - When set to `1`, force embedded UI only (same as `--web-ui-embedded`)
 - `LOTAR_SERVE_EXIT_ON_UPGRADE` - When set to `1`, same as `--exit-on-upgrade`
 - `LOTAR_SSE_DEBOUNCE_MS` - Default debounce window for `/api/events` (overridden by the `debounce_ms` query parameter).
@@ -384,7 +384,7 @@ Developers can find the details in [Write locking and transactions](../developer
 	- `Access-Control-Allow-Methods: GET,POST,OPTIONS`
 	- `Access-Control-Allow-Headers: Content-Type`
 - Static files are served with the following priority:
-	1. **Custom UI path** (if `--web-ui-path` or `LOTAR_WEB_UI_PATH` is set and the directory exists)
+	1. **Custom UI path** (if `--web-ui-path`, `LOTAR_WEB_UI_PATH` or `web_ui_path` in a config is set and the directory exists)
 	2. **Embedded assets** (bundled at compile time via `include_dir!`)
 	3. **Filesystem fallback** (`target/web/`, only when no custom path is configured)
 - Use `--web-ui-embedded` or `LOTAR_WEB_UI_EMBEDDED=1` to skip the custom path and only serve embedded assets.
@@ -405,7 +405,7 @@ You can serve a custom or development UI by pointing to a directory containing w
 # Serve from a local development build
 lotar serve --web-ui-path=./my-custom-ui/dist
 
-# Or set it in .tasks/config.yml
+# Or set it in .tasks/config.yml or the home config
 web_ui_path: /path/to/custom/ui
 ```
 

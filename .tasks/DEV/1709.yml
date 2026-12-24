@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-24T10:22:45.431499+00:00
-modified: 2026-12-24T11:51:18.122005+00:00
+modified: 2026-12-24T12:12:07.026682+00:00
 effort: 2.36pt
 relationships:
   related:
@@ -15,6 +15,7 @@ relationships:
   - DEV-1691
   - DEV-1429
   - DEV-1710
+  - DEV-1712
 comments:
 - date: 2026-12-24T11:25:06.424891+00:00
   author: claude
@@ -188,4 +189,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1710"]}'
+- at: 2026-12-24T12:12:07.026682+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1712"]}'
 fix_provider: claude

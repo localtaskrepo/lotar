@@ -1,11 +1,10 @@
 title: agent usage, agent queue, agent worktree run and sprint order don't accept a bare ticket number
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-23T21:05:09.559765+00:00
-modified: 2026-12-24T11:52:36.386111+00:00
+modified: 2026-12-24T12:12:55.710792+00:00
 effort: 2.30pt
 relationships:
   depends_on:
@@ -14,6 +13,7 @@ relationships:
   - DEV-1668
   - DEV-1692
   - DEV-1696
+  - DEV-1523
 comments:
 - date: 2026-12-23T22:47:32.454982+00:00
   author: claude
@@ -65,10 +65,46 @@ comments:
     - **Overlap with main:** `git merge-tree main HEAD` is clean. DEV-1692 and DEV-1696 landed on `main` since, and my checks ran without them too.
     - **Other:** `worktree.ts create` ran without output. No stray files, no second branch, no UI change. No findings, so no tickets filed.
   job: job-20261224T114250.885Z-156
+- date: 2026-12-24T12:09:37.795678+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1689` is in `main`.
+
+    - Rebased `agent/DEV-1689` onto `main` (`58b16e97e2eb`): `a091b9fde77f`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `a091b9fde77f`: https://github.com/localtaskrepo/lotar/actions/runs/51579367715
+    - Fast-forwarded `main` to `a091b9fde77f`
+    - Amended the pending `.tasks` changes into the merged commit: `1b76e9f73481`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 1b76e9f73
+      what: DEV-1689 agent usage, agent queue, agent worktree run and sprint order don't accept a bare ticket number
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51579367715'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51579367715'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51579367715'
+- date: 2026-12-24T12:12:19.609212+00:00
+  author: automation
+  text: DEV-1689 is on main (`@localtaskrepo/lotar` at `1b76e9f73`, `step lotar` at `1b76e9f73`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 1b76e9f73481de9c445c0784a50b2e0a7a7ac8e3
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3e3fd634e7058e57e553c3979e0536131bc88bc843b73feb125f2c1587a47aef
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A38d8bd9d25125e8e6d77972ed6c47b0534a293ce4e0c25c862a882511300a46b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A21a8207047d191d3ec7cfe92e89ef8d9e13105ac5999e3300e5376bb81eac76e
+releases:
+- 34
 description: |-
   Some commands that name a ticket still take only the full ID, while all others accept a number (DEV-1668). Found by reading the code in DEV-1668, not by running each command.
 
@@ -232,5 +268,44 @@ history:
     new: '@merge'
   - field: tags
     old: spare, review-passed
+    new: spare
+- at: 2026-12-24T12:09:41.609397+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2026-12-24T12:12:19.244331+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-24T12:12:19.848755+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-24T12:12:20.253326+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-24T12:12:21.316875+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-24T12:12:55.182607+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-24T12:12:55.710792+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
     new: spare
 fix_provider: claude

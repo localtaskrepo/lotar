@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-24T08:14:13.790345+00:00
-modified: 2026-12-24T11:09:05.509632+00:00
+modified: 2026-12-24T12:12:07.026447+00:00
 effort: 2.34pt
 relationships:
   depends_on:
@@ -14,6 +14,7 @@ relationships:
   - DEV-1704
   - DEV-1705
   - DEV-1703
+  - DEV-1712
 comments:
 - date: 2026-12-24T10:03:16.045984+00:00
   author: claude
@@ -155,4 +156,9 @@ history:
   - field: tags
     old: health, spare, review-passed
     new: health, spare
+- at: 2026-12-24T12:12:07.026447+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1712"]}'
 fix_provider: claude

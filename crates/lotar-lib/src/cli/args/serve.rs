@@ -41,7 +41,9 @@ pub struct ServeArgs {
     /// Path to a directory containing custom web UI assets.
     /// When set, the server serves files from this directory instead of the bundled UI.
     /// Falls back to embedded assets if a requested file is not found.
-    #[arg(long, value_name = "PATH", env = "LOTAR_WEB_UI_PATH")]
+    /// When omitted, the path comes from the config: `--config web_ui_path=...`,
+    /// `LOTAR_WEB_UI_PATH`, then `web_ui_path` in the tasks folder's or the home config.
+    #[arg(long, value_name = "PATH")]
     pub web_ui_path: Option<String>,
 
     /// Force serving only embedded UI assets, ignoring any external web_ui_path.

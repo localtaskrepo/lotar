@@ -242,8 +242,11 @@ impl CommandHandler for ServeHandler {
     fn execute(args: Self::Args, _project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Self::Result {
         let ServeArgs { port, host, open, web_ui_path, web_ui_embedded, allow_host, exit_on_upgrade, .. } = args;
 
-        // Resolve web_ui_path: CLI/env first, then fall back to global config
-        let effective_web_ui_path = web_ui_path.or_else(|| persistence::load_global_config(Some(&resolver.path)).ok().and_then(|cfg| cfg.web_ui_path));
+        // `--web-ui-path` first, then the value `config show` prints: `--config`, env, the folder's config, home.
+        let effective_web_ui_path = web_ui_path.or_else(|| {
+            let configured = crate::config::source_labels::folder_setting(&resolver.path, "web_ui_path")?;
+            configured.as_str().map(str::to_string)
+        });
 
         // The port check runs first: it names the config layer that does not parse.
         let selection = resolve_serve_port(port, &resolver.path)?;

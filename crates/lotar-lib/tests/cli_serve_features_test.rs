@@ -1216,6 +1216,49 @@ fn spawn_serve_with_home(cwd: &std::path::Path, home: &std::path::Path) -> Serve
     }
 }
 
+/// DEV-1705: serve uses the `web_ui_path` `config show` prints, whichever source sets it.
+#[test]
+fn serve_uses_the_web_ui_path_of_every_config_source() {
+    let temp = tempfile::tempdir().unwrap();
+    let ui = |name: &str| {
+        let dir = temp.path().join(name);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("index.html"), format!("ui from {name}")).unwrap();
+        dir.display().to_string()
+    };
+    let [flag, cli, env, file, home_ui] = ["flag", "cli", "env", "file", "home-ui"].map(ui);
+    let home = temp.path().join("home");
+    std::fs::create_dir_all(&home).unwrap();
+    std::fs::write(home.join(HOME_CONFIG), format!("web_ui_path: {home_ui}\n")).unwrap();
+    let repo = temp.path().join("repo");
+    std::fs::create_dir_all(repo.join(".tasks")).unwrap();
+    let config = repo.join(".tasks/config.yml");
+    std::fs::write(&config, "default:\n  project: DEMO\n").unwrap();
+
+    let served = |env_path: Option<&str>, before: &[&str], after: &[&str]| {
+        let args = [before, HUB_ARGS, after].concat();
+        let start = try_spawn_serve_with(&repo, &args, |cmd| {
+            cmd.env("HOME", &home).env("LOTAR_IGNORE_HOME_CONFIG", "0").env_remove("LOTAR_WEB_UI_EMBEDDED").env_remove("LOTAR_WEB_UI_PATH");
+            cmd.envs(env_path.map(|path| ("LOTAR_WEB_UI_PATH", path)));
+        });
+        let ServeStart::Ready(mut serve) = start else { panic!("serve did not start with {args:?}") };
+        let (status, body) = serve.get("/");
+        serve.stop();
+        assert_eq!(status, 200);
+        String::from_utf8(body).unwrap()
+    };
+    let cli_value = format!("web_ui_path={cli}");
+    let cli_args = ["--config", cli_value.as_str()];
+
+    assert_eq!(served(None, &[], &[]), "ui from home-ui");
+    std::fs::write(&config, format!("default:\n  project: DEMO\nweb_ui_path: {file}\n")).unwrap();
+    assert_eq!(served(None, &[], &[]), "ui from file");
+    assert_eq!(served(Some(&env), &[], &[]), "ui from env");
+    assert_eq!(served(None, &cli_args, &[]), "ui from cli");
+    assert_eq!(served(Some(&env), &cli_args, &[]), "ui from cli");
+    assert_eq!(served(Some(&env), &cli_args, &["--web-ui-path", &flag]), "ui from flag");
+}
+
 #[test]
 fn hub_server_folder_serve_wins_over_home_including_an_empty_list() {
     let (temp, primary, _second) = hub_workspace();

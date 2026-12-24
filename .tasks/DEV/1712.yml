@@ -1,21 +1,57 @@
 title: 'Worktrees of merged tickets stay until the production deploy: 87 on the Builds volume'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-24T10:41:10.740922+00:00
-modified: 2026-12-24T11:59:17.465857+00:00
+modified: 2026-12-24T12:12:22.558853+00:00
 effort: 1.67pt
 relationships:
   related:
   - local:LOCA-1493
   - DEV-1697
   - DEV-1716
+  - DEV-1706
+  - DEV-1709
+  - DEV-1711
 comments:
 - date: 2026-12-24T10:41:20.648668+00:00
   author: claude
   text: 'Count corrected: 93 worktrees in `Merging`, 87 of them verified as landed (same patch on `main`, `.tasks` left out, nothing uncommitted): all 50 in foundera, 37 of 43 in gairola.'
+- date: 2026-12-24T12:12:06.792659+00:00
+  author: claude
+  text: |-
+    A ticket whose work landed now loses its worktree at the next job end, without waiting for Done.
+
+    - **Trigger:** with `cleanup_on_done`, the merge job's landing record for the worktree's exact commit. Any job end also catches older worktrees: when I looked, 43 in gairola and 59 in foundera had such a record; 13 and 8 had none and stay until Done.
+    - **Stays:** with uncommitted files, commits after the landing, or a process inside; while a job runs or is queued for the ticket.
+    - **My additions to the proposal:** it also stays while a T3 thread on the ticket runs or waits, or the ticket is in one of `issue.waiting_states`, because the answer may continue in that worktree. gairola's `Merging` is not such a state.
+    - **Branch:** kept until Done. A later job gets a new worktree on it.
+    - **Tests:** four new ones in `agent_safety_test.rs` cover both "Done when" points; all four failed before the fix. `done_removes_a_branch_the_merge_job_landed_in_a_conflicting_form` now checks its worktree out again, since the merge job's end removes it.
+    - **Not changed:** the web settings text for `cleanup_on_done` still mentions only done tickets. `docs/help/agent.md` and `config-reference.md` describe the new behaviour.
+    - **Overlap:** DEV-1706, DEV-1709 and DEV-1711 touch some of the same files; test merges with each and with `main` are clean.
+    - **Takes effect** once the installed lotar has this commit.
+    - No durable guidance finding.
+  report:
+    commits:
+    - hash: d2a0d4261
+      what: remove a landed open ticket's worktree at a job end
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: 'nextest: agent_safety, dev503_harness_jobs, agent_automation_integration, worktree tests (264)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    - command: ticket's Check on gairola/foundera
+      result: not_run
+      reason: needs the updated lotar installed
+    next: Review the commit
+  job: job-20261224T104502.568Z-205
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A64a1df1762a910c4f226162f668ea7c750d871629a45fa32e729004d1e9f9b4b
 description: |-
@@ -87,3 +123,18 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A64a1df1762a910c4f226162f668ea7c750d871629a45fa32e729004d1e9f9b4b
+- at: 2026-12-24T12:12:07.027069+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1706","DEV-1709","DEV-1711"]}'
+- at: 2026-12-24T12:12:22.558853+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

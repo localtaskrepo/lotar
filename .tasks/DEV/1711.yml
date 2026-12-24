@@ -1,16 +1,20 @@
 title: New worktrees lack npm workspace folders' own node_modules, so agents run npm ci and lose the shared clone
-status: Reviewing
+status: Merging
 priority: High
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-24T10:41:04.177841+00:00
-modified: 2026-12-24T11:51:09.958349+00:00
+modified: 2026-12-24T12:19:05.508082+00:00
 effort: 2.36pt
 relationships:
   related:
   - local:LOCA-1493
   - DEV-1718
+  - DEV-1712
+  - DEV-1331
+  - DEV-1634
+  - DEV-1647
 comments:
 - date: 2026-12-24T10:58:57.102273+00:00
   author: claude
@@ -46,8 +50,21 @@ comments:
       reason: needs a release with this commit
     next: 'After the merge and once the installed lotar has this commit: start a gairola job and repeat the ticket''s check'
   job: job-20261224T104107.945Z-199
+- date: 2026-12-24T12:18:52.576402+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read: `034ed7947` (`build_root.rs`, `agent_safety_test.rs`, `docs/help/agent.md`), the ticket, related DEV-1712/DEV-1718, the last 5 commits to `build_root.rs` on main (DEV-1331, DEV-1634, DEV-1647: the fix keeps their source choice and failure cleanup).
+    - Fail before, pass after: with main's `build_root.rs` both new tests fail (`Cloned node_modules … in `.` from the main checkout`, no `infra/node_modules`); with the fix the 6 node_modules clone tests pass (`cargo nextest run --cargo-profile dev -p lotar-lib -E 'test(/agent_safety_test::(a_new_worktree_clones|a_source_without)/)'`). File restored, tree clean.
+    - `cargo clippy -p lotar-agent -p lotar-lib --all-targets -- -D warnings` and `rustfmt --edition 2024 --check` on the two Rust files: clean.
+    - Logic checked: npm paths like `node_modules/a/node_modules/b` and `../shared/…` aren't taken as workspaces; optional/extraneous packages don't make a source unfit; pnpm accepts the root path when versions match (hoisted/dedupe); a failed nested clone removes all clones of that lockfile.
+    - Done when 1–3 met; 4 (check with the installed lotar) waits for a release: tag `continues` is set.
+    - `worktree.ts create` ran without error. No minor findings filed.
+  job: job-20261224T105915.688Z-233
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad5e5fb73ad3768486b43d84a81e5505020554b8f0a6e6d7d79583a8c2ba1b1a9
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad420bf0b4b771b82de471c8c140a9f545e7f63fe3f652b81f612b4ae3414df76
 description: |-
   Each gairola job worktree ends up with its own 0.83 GB copy of `node_modules`: 34 GB on `/Volumes/Builds` on 2026-12-24, the main reason `disk:builds` came back (local LOCA-1493, after LOCA-1429).
 
@@ -123,4 +140,37 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1718"]}'
+- at: 2026-12-24T12:12:07.026906+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1712"]}'
+- at: 2026-12-24T12:16:23.649770+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad420bf0b4b771b82de471c8c140a9f545e7f63fe3f652b81f612b4ae3414df76
+- at: 2026-12-24T12:18:53.069545+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1331","DEV-1634","DEV-1647"]}'
+- at: 2026-12-24T12:18:53.824569+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, continues
+    new: health, continues, review-passed
+- at: 2026-12-24T12:19:05.508082+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, continues, review-passed
+    new: health, continues
 fix_provider: claude
