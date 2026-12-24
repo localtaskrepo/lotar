@@ -249,7 +249,7 @@ impl ConfigService {
         let is_global = matches!(scope, ConfigScope::Global);
         let canonical_entries = candidate::canonicalize_entries(&values.iter().map(|(k, v)| (k.clone(), v.clone())).collect::<Vec<_>>(), is_global)
             .map_err(|e| LoTaRError::ValidationError(e.to_string()))?;
-        candidate::validate_raw_entries(&canonical_entries, is_global).map_err(|e| LoTaRError::ValidationError(e.to_string()))?;
+        candidate::validate_raw_entries(tasks_dir, &canonical_entries, is_global).map_err(|e| LoTaRError::ValidationError(e.to_string()))?;
 
         let mut entries: Vec<(String, String)> = Vec::with_capacity(canonical_entries.len());
         if let ConfigScope::Project(_) = &scope {

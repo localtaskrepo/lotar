@@ -3,7 +3,10 @@
 //! full name is still found by that name.
 
 use crate::common::cli::silent_in;
+use crate::common::env_mutex::EnvVarGuard;
+use lotar::api_server::{ApiServer, HttpRequest};
 use lotar::utils::project::resolve_project_input;
+use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
 use std::process::Output;
@@ -177,6 +180,51 @@ fn scan_records_the_name_of_the_project_it_starts() {
     }
     assert_eq!(ws.projects(), ["AUTH", "AUTH2"]);
     assert!(ws.tasks().join("AUTH2/2.yml").exists());
+}
+
+/// DEV-1698: `(value, stored)` next to AUTH and a project PAY named "Pay Desk".
+const DEFAULT_PROJECTS: [(&str, &str); 6] = [("AUTHOR", "AUTH2"), ("AUTH", "AUTH"), ("auth", "AUTH"), ("Pay Desk", "PAY"), ("PAY", "PAY"), ("Billing", "BILL")];
+
+fn default_project_workspace() -> Workspace {
+    let ws = Workspace::new(&["AUTH", "PAY"]);
+    ws.write("PAY", "config.yml", "project:\n  name: Pay Desk\n");
+    ws
+}
+
+#[test]
+fn config_set_default_project_finds_the_project_as_the_flag_does() {
+    for (value, stored) in DEFAULT_PROJECTS {
+        let ws = default_project_workspace();
+        ws.ok(&["config", "set", "default.project", value, "--global"]);
+        assert!(ws.read("config.yml").contains(&format!("project: {stored}\n")), "{value}: {}", ws.read("config.yml"));
+        assert_eq!(resolve_project_input(value, &ws.tasks()), stored);
+        assert!(ws.ok(&["add", "one"]).contains(&format!("{stored}-")), "{value}");
+    }
+
+    // A name no project has must still be usable as a prefix.
+    let ws = default_project_workspace();
+    let output = ws.run(&["config", "set", "default.project", "No Such", "--global"]);
+    assert!(!output.status.success(), "{output:?}");
+    assert!(!ws.tasks().join("config.yml").exists());
+}
+
+#[test]
+fn rest_config_set_default_project_finds_the_project_as_the_flag_does() {
+    for (value, stored) in DEFAULT_PROJECTS {
+        let ws = default_project_workspace();
+        let _tasks = EnvVarGuard::set("LOTAR_TASKS_DIR", &ws.tasks().to_string_lossy());
+        let mut api = ApiServer::new();
+        lotar::routes::initialize(&mut api);
+        let response = api.handle_request(&HttpRequest {
+            method: "POST".into(),
+            path: "/api/config/set".into(),
+            query: HashMap::new(),
+            headers: HashMap::new(),
+            body: serde_json::to_vec(&serde_json::json!({"global": true, "values": {"default.project": value}})).unwrap(),
+        });
+        assert_eq!(response.status, 200, "{value}: {}", String::from_utf8_lossy(&response.body));
+        assert!(ws.read("config.yml").contains(&format!("project: {stored}\n")), "{value}: {}", ws.read("config.yml"));
+    }
 }
 
 fn mcp_create(ws: &Workspace, title: &str, env_project: Option<&str>) {

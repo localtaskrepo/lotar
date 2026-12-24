@@ -1,15 +1,16 @@
 title: a_full_queue_is_looked_at_once_per_change_not_each_poll fails under local test:agent load (2 looks, not 1)
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-23T22:57:43.942071+00:00
-modified: 2026-12-24T06:33:00.576183+00:00
+modified: 2026-12-24T06:36:00.412744+00:00
 effort: 2.34pt
 relationships:
   related:
   - DEV-1658
+  - DEV-1673
+  - DEV-1686
 comments:
 - date: 2026-12-24T03:26:30.057572+00:00
   author: claude
@@ -87,6 +88,36 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51510092576, on `4bb2c720896b` before a clean rebase'
     next: The merge agent takes over in a new session
+- date: 2026-12-24T06:34:57.376136+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `0c7bcf8fd`.
+
+    - LoTaR had already fast-forwarded `main`. I amended the newer `.tasks` edits (DEV-1673, DEV-1686, DEV-1693) into the merged commit, then ran `git push`: `ee2b0cb80..0c7bcf8fd`.
+    - Checks: none rerun. CI run 51510092576 passed, and the rebase onto `main` was clean.
+    - Health check rerun: the test passes alone (3.1 s).
+    - No rule or profile files changed, so no `lotar trust`. No follow-ups left, so no new tickets.
+  report:
+    commits:
+    - hash: 0c7bcf8fd
+      what: test joins the serial wall-clock group in .config/nextest.toml (merged, with pending .tasks amended)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/51510092576 on 4bb2c7208, clean rebase
+    - command: npm run -s test:agent
+      result: passed
+      reason: same CI run
+    - command: npm run -s smoke
+      result: passed
+      reason: same CI run
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent -E 'test(a_full_queue_is_looked_at_once_per_change_not_each_poll)'
+      result: passed
+      reason: 3.1 s alone after merge
+  job: job-20261224T043321.662Z-138
+- date: 2026-12-24T06:35:54.278169+00:00
+  author: automation
+  text: DEV-1693 is on main (`@localtaskrepo/lotar` at `0c7bcf8fd`) and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0d7ca917e20f43040388317f46be5afb1bcc96b80ba0fbc1f47e02da429aca80
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aca0086b9d81c38a50b7f016cee8bc9a7bb2b258531aeb236feb5eaa64bd626c5
@@ -177,4 +208,38 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Add4e209114e1c4fa716810c5204baafc56804fab945d22873652cdc523385cae
+- at: 2026-12-24T06:34:57.830081+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1673","DEV-1686"]}'
+- at: 2026-12-24T06:35:21.172944+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, small-diff
+    new: health, spare, small-diff, live-pending
+- at: 2026-12-24T06:35:54.648241+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, small-diff, live-pending
+    new: health, spare, small-diff, live-closing
+- at: 2026-12-24T06:35:55.303861+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-24T06:36:00.162609+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-24T06:36:00.412744+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, small-diff, live-closing
+    new: health, spare, small-diff
 fix_provider: claude

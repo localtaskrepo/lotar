@@ -30,6 +30,7 @@ use crate::config::validation::ConfigValidator;
 use crate::config::validation::errors::{ValidationError, ValidationResult};
 use crate::storage::task::Task;
 use crate::types::enum_token_eq;
+use crate::utils::project::{find_project, resolve_project_input};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
@@ -102,7 +103,7 @@ pub fn apply_config_set(tasks_dir: &Path, scope: &ConfigScope, request: &ConfigS
         return Ok(ConfigSetResult { updated: false, validation: ValidationResult::new(), normalized_fields: Vec::new() });
     }
 
-    validate_raw_entries(&canonical, is_global)?;
+    validate_raw_entries(tasks_dir, &canonical, is_global)?;
 
     let validator = ConfigValidator::new(tasks_dir);
     let global_base = load_global_base(tasks_dir)?;
@@ -115,6 +116,11 @@ pub fn apply_config_set(tasks_dir: &Path, scope: &ConfigScope, request: &ConfigS
             let mut candidate = global_base.clone();
             for (field, value) in &canonical {
                 apply_field_to_global_config(&mut candidate, field, value)?;
+                // The setter only shortens a name; here it finds its project as
+                // `--project` does, never one that shares the prefix (DEV-1698).
+                if field == "default_project" {
+                    candidate.default_project = resolve_project_input(value.trim(), tasks_dir);
+                }
             }
             block_newly_introduced_errors(&validator.validate_global_config(&global_base), &validator.validate_global_config(&candidate), "global")?;
 
@@ -302,10 +308,14 @@ fn load_project_base(tasks_dir: &Path, prefix: &str) -> Result<ProjectConfig, Co
 /// normalize its way into an accepted clear. Schema errors are never
 /// force-escapable. Project-scope empty values express "clear this override"
 /// and skip value schema checks — empties reach validation only where the
-/// field's validator accepts them as clears.
-pub fn validate_raw_entries(canonical: &[(String, String)], is_global: bool) -> Result<(), ConfigError> {
+/// field's validator accepts them as clears. A default project that names an
+/// existing project is valid as it is, also when the name is no valid prefix.
+pub fn validate_raw_entries(tasks_dir: &Path, canonical: &[(String, String)], is_global: bool) -> Result<(), ConfigError> {
     for (field, value) in canonical {
         if !is_global && value.trim().is_empty() {
+            continue;
+        }
+        if field == "default_project" && find_project(value.trim(), tasks_dir).is_some() {
             continue;
         }
         validate_field_value(field, value).map_err(|e| ConfigError::ParseError(format!("Invalid value for '{}': {}", field, e)))?;

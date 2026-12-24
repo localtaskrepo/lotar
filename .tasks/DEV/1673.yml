@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-23T18:51:53.221939+00:00
-modified: 2026-12-24T06:33:05.364265+00:00
+modified: 2026-12-24T06:34:57.829199+00:00
 effort: 2.30pt
 relationships:
   related:
@@ -19,6 +19,7 @@ relationships:
   - DEV-1672
   - DEV-1678
   - DEV-1686
+  - DEV-1693
 comments:
 - date: 2026-12-23T21:21:10.434819+00:00
   author: claude
@@ -387,4 +388,9 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-24T06:34:57.829199+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1693"]}'
 fix_provider: claude

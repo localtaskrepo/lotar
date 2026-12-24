@@ -1,0 +1,27 @@
+title: lotar config show hides the values --config sets
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+created: 2026-12-24T06:42:51.640516+00:00
+modified: 2026-12-24T06:42:53.035507+00:00
+effort: 2.34pt
+relationships:
+  related:
+  - DEV-1701
+description: |-
+  Found while fixing DEV-1701: `lotar --config default.project=AUTHOR --config default.priority=High config show` prints neither value; `--full` prints both. With `LOTAR_PROJECT=AUTHOR` the plain view does print the project.
+
+  Likely cause: `global_label` in `crates/lotar-core/src/config/source_labels.rs` labels only `server_port` as `cli`, so other overridden fields count as defaults and are left out.
+
+  Done when: `config show` prints every value `--config` sets, and `--explain` names `cli` as its source, with a test that failed before.
+tags:
+- health
+custom_fields:
+  finding: cli:config-show-hides-config-overrides
+history:
+- at: 2026-12-24T06:42:53.035507+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.34pt

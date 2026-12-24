@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-23T23:47:10.548514+00:00
-modified: 2026-12-24T06:24:37.478518+00:00
+modified: 2026-12-24T06:49:15.231695+00:00
 effort: 2.36pt
 relationships:
   related:
@@ -58,9 +58,47 @@ comments:
     - Not a bug: next to an AUTH folder with no configured name, `AUTHOR` still stores `AUTH`, the same as `--project AUTHOR` (DEV-1694's rule).
     - The `--config` override is filed as DEV-1701. No UI change. No new findings, no tickets filed.
   job: job-20261224T061941.708Z-27
+- date: 2026-12-24T06:48:57.605137+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: `main` holds unpushed commits that aren't this merge's, so lotar didn't push:
+    ```
+    346ff9446 DEV-1693 a_full_queue_is_looked_at_once_per_change_not_each_poll fails under local test:agent load (2 looks, not 1)
+    ```.
+
+    - Rebased `agent/DEV-1698` onto `main` (`346ff94460dd`): `a726ebe7c974`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 15 min on `a726ebe7c974`: https://github.com/localtaskrepo/lotar/actions/runs/51527474407
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1698` onto `main` (`0c7bcf8fd7ae`): `094d0ab2c448`
+    - The CI run passed on `a726ebe7c974`, and the rebase onto `main` was clean: `094d0ab2c448` landed without a new run
+    - Fast-forwarded `main` to `094d0ab2c448`
+    - Amended the pending `.tasks` changes into the merged commit: `dd56d01088db`
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/1576.yml
+     M .tasks/DEV/1600.yml
+    ```
+  report:
+    commits:
+    - hash: 0c7bcf8fd
+      what: DEV-1693 a_full_queue_is_looked_at_once_per_change_not_each_poll fails under local test:agent load (2 looks, not 1)
+    - hash: 094d0ab2c
+      what: DEV-1698 config set default.project with a full name stores another project's prefix
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51527474407, on `a726ebe7c974` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51527474407, on `a726ebe7c974` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51527474407, on `a726ebe7c974` before a clean rebase'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A15d27203d3d6b856ec84062de6d9f862013f209179deefd29157cbaefd7415de
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A72dfeefa26a4884fba47235e15e0829eb3d705afccdb0791f1ec21540cd9f0a1
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A50c756b95ee8b9a45e974d0dced45ebbbfef3c26c1d015efecef7a9fd35dfba0
 description: |-
   Found while fixing DEV-1694: next to a project AUTH named AUTH, `lotar config set default.project AUTHOR --global` reports success and stores `AUTH`, so later creates without `--project` go into AUTH.
 
@@ -169,4 +207,9 @@ history:
   - field: tags
     old: health, spare, review-passed
     new: health, spare
+- at: 2026-12-24T06:49:15.231695+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A50c756b95ee8b9a45e974d0dced45ebbbfef3c26c1d015efecef7a9fd35dfba0
 fix_provider: claude
