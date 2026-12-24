@@ -104,7 +104,7 @@ lotar task edit [TASK_ID] [--select QUERY] [--title|-T] [--type|-t] [--priority|
 
 - Also available as `lotar edit <TASK_ID> …` and `lotar update <TASK_ID> …`.
 - `--select '<query>'` makes the same edit on every task the query matches, in the [search syntax of `lotar list`](list.md#filters-in-the-query), together with a named task if one is given: `lotar edit --select 'tag:web status:done' -F fixed_in=0.15.0`. Each task is checked on its own; the command reports the tasks it updated and the ones it could not, and fails when any could not be edited. A blank query is refused.
-- `--field key=value` sets one custom field and keeps the task's other fields; `--field key=` drops the field.
+- `--field key=value` sets one custom field and keeps the task's other fields; `--field key=` drops the field. The name can't be empty: `--field =value` is refused, and `--field =` drops a field an earlier version saved without a name.
 - `--description -` (`-D -`) reads the new description from stdin, trailing newlines trimmed, like `lotar comment -F -`; with `--select` every matching task gets the same text. When stdin can't be read the command fails and changes nothing. `lotar task add -D -` works the same way.
 - `--append <TEXT>` adds the text to the end of the description after a blank line and leaves the rest as it is; a blank description becomes the text. `--append -` reads it from stdin as `-D -` does. Blank text is refused.
 - `--check <TEXT|N>` ticks one Markdown checkbox (`- [ ]`) of the description and `--uncheck <TEXT|N>` clears one; both can be given several times. A whole number is the box's position, counted from 1; anything else is part of the item's text as written, upper and lower case included. Boxes in code blocks don't count.

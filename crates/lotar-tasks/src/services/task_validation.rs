@@ -63,9 +63,14 @@ pub fn check_added_tags(tags: &[String], held: &[String], config: &ResolvedConfi
     Ok(())
 }
 
+const MISSING_FIELD_NAME: &str = "The custom field name is missing: every custom field needs a name.";
+
 /// Validate a custom field name against project configuration, returning the
 /// canonical configured name when recognized.
 pub fn validate_custom_field_name(field_name: &str, config: &ResolvedConfig) -> Result<String, String> {
+    if field_name.trim().is_empty() {
+        return Err(MISSING_FIELD_NAME.to_string());
+    }
     if let Some(canonical) = crate::utils::fields::is_reserved_field(field_name) {
         return Err(format!(
             "Field name '{}' collides with built-in field '{}'. Use the built-in option instead, or pick a different custom field name.",
@@ -97,13 +102,21 @@ pub fn validate_custom_field_name(field_name: &str, config: &ResolvedConfig) -> 
 /// already exist on the task pass through unchanged so removing a field from
 /// project config cannot reject an unchanged echo under replace-all patch
 /// semantics; brand-new keys must be configured (or allowed by wildcard).
-/// Distinct keys that canonicalize to the same configured name are rejected
-/// instead of silently overwriting each other.
+/// A blank name is refused, except for an unchanged echo of one the task
+/// already holds. Distinct keys that canonicalize to the same configured name
+/// are rejected instead of silently overwriting each other.
 pub fn resolve_custom_fields(fields: &CustomFields, config: &ResolvedConfig, existing: Option<&CustomFields>) -> LoTaRResult<CustomFields> {
     let mut resolved = CustomFields::new();
     let mut sources: std::collections::HashMap<String, String> = std::collections::HashMap::new();
 
     for (key, value) in fields {
+        if key.trim().is_empty() {
+            if existing.and_then(|map| map.get(key)) != Some(value) {
+                return Err(LoTaRError::ValidationError(MISSING_FIELD_NAME.to_string()));
+            }
+            resolved.insert(key.clone(), value.clone());
+            continue;
+        }
         if let Some(canonical) = crate::utils::fields::is_reserved_field(key) {
             return Err(LoTaRError::ValidationError(format!(
                 "Field name '{}' collides with built-in field '{}'. Use the built-in option instead, or pick a different custom field name.",

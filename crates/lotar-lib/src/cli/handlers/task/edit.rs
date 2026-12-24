@@ -226,9 +226,14 @@ fn edit_one(
     if !fields.is_empty() {
         let mut merged = task.custom_fields.clone();
         for (key, value) in fields {
-            let validated_key = validator.validate_custom_field_name(key).map_err(|e| format!("Custom field validation failed for '{}': {}", key, e))?;
+            // `=` drops a field stored without a name, which no new field may be.
+            let validated_key = if key.is_empty() && value.trim().is_empty() {
+                String::new()
+            } else {
+                validator.validate_custom_field_name(key).map_err(|e| format!("Custom field validation failed for '{}': {}", key, e))?
+            };
             // `key=` drops the field, as in `task move` (DEV-394).
-            merged.retain(|existing, _| !existing.eq_ignore_ascii_case(&validated_key));
+            merged.retain(|existing, _| !existing.trim().eq_ignore_ascii_case(&validated_key));
             if !value.trim().is_empty() {
                 merged.insert(validated_key, custom_value_string(value.clone()));
             }

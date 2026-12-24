@@ -325,7 +325,7 @@ impl TaskService {
         let mut fields = task.custom_fields.clone();
         if let Some(overrides) = request.custom_fields.as_ref() {
             for (key, value) in overrides {
-                let existing = fields.keys().find(|stored| stored.eq_ignore_ascii_case(key.trim())).cloned();
+                let existing = fields.keys().find(|stored| stored.trim().eq_ignore_ascii_case(key.trim())).cloned();
                 if let Some(existing) = existing {
                     fields.remove(&existing);
                 }
@@ -335,7 +335,12 @@ impl TaskService {
                 }
             }
         }
-        let resolved = validation::resolve_custom_fields(&fields, config, None)
+        // A field stored without a name moves along where any field is allowed.
+        let nameless: Option<crate::types::CustomFields> = config
+            .custom_fields
+            .has_wildcard()
+            .then(|| task.custom_fields.iter().filter(|(key, _)| key.trim().is_empty()).map(|(key, value)| (key.clone(), value.clone())).collect());
+        let resolved = validation::resolve_custom_fields(&fields, config, nameless.as_ref())
             .map_err(|err| LoTaRError::ValidationError(format!("{err} Set or drop it for the move (CLI: --field name=value, or --field name= to drop it).")))?;
         let show = |value: Option<&crate::types::CustomFieldValue>| {
             value.map(|value| match value.as_str() {
