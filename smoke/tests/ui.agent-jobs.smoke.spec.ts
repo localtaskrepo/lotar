@@ -118,6 +118,26 @@ async function waitForTaskRowText(page: import('@playwright/test').Page, taskLab
     throw new Error(`Timed out after ${JOB_END_LIMIT_MS}ms waiting for task ${taskLabel} to include ${expected}`);
 }
 
+/** The texts that a box around them in their section, or the page's edge, cuts off. */
+async function cutOffTexts(texts: import('@playwright/test').Locator) {
+    return texts.evaluateAll((elements) =>
+        elements
+            .filter((element) => {
+                const range = document.createRange();
+                range.selectNodeContents(element);
+                const text = range.getBoundingClientRect();
+                if (!text.width || text.left < 0 || text.right > document.documentElement.clientWidth) return true;
+                const section = element.closest('section');
+                for (let box = element.parentElement; box && box !== section; box = box.parentElement) {
+                    const { left, right } = box.getBoundingClientRect();
+                    if (text.left < left - 1 || text.right > right + 1) return true;
+                }
+                return element.scrollWidth > element.clientWidth && getComputedStyle(element).overflowX !== 'visible';
+            })
+            .map((element) => element.textContent),
+    );
+}
+
 async function waitForText(page: import('@playwright/test').Page, selector: string, expected: string) {
     const deadline = Date.now() + WAIT_BUDGET_MS;
     while (Date.now() < deadline) {
@@ -712,6 +732,7 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
                     // Seven reasons at once still fit a phone. All are set here:
                     // the worker's own holds, and with them what an entry waits for, come and go as it looks at the
                     // queue (DEV-1744: without the memory hold the fix waits for a free slot, a seventh reason).
+                    let otherWaits = 0;
                     await page.route('**/api/jobs?*', async (route) => {
                         if (!route.request().url().includes('active=true')) return route.fallback();
                         const response = await route.fetch();
@@ -719,11 +740,18 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
                         const since = new Date().toISOString();
                         body.data.queue = {
                             ...body.data.queue,
-                            pending: body.data.queue.pending.map((entry: { ticket_id: string }) =>
-                                entry.ticket_id === fix.id
-                                    ? { ...entry, waits_for: 'waiting for a free slot (max_parallel_jobs 0)' }
-                                    : entry,
-                            ),
+                            pending: [
+                                ...body.data.queue.pending.map((entry: { ticket_id: string }) =>
+                                    entry.ticket_id === fix.id
+                                        ? { ...entry, waits_for: 'waiting for a free slot (max_parallel_jobs 0)' }
+                                        : entry,
+                                ),
+                                ...Array.from({ length: otherWaits }, (_, index) => ({
+                                    ...body.data.queue.pending[0],
+                                    ticket_id: `DEMO-${index + 10}`,
+                                    waits_for: `waiting for example ${index + 1}`,
+                                })),
+                            ],
                             memory_error: null,
                             load_allowance: null,
                             load_paused: [],
@@ -745,6 +773,18 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
                         .poll(() => line.getByTestId('agent-queue-state-reason').count(), { timeout: 10_000 })
                         .toBe(7);
                     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+                    // However many reasons there are, no count is cut off, in the line or the header (DEV-1756).
+                    const counts = line.locator('[data-testid="agent-queue-state-reason"] strong');
+                    for (otherWaits of [1, 13]) {
+                        await page.getByRole('button', { name: 'Refresh jobs' }).click();
+                        await expect.poll(() => counts.count(), { timeout: 10_000 }).toBe(7 + otherWaits);
+                        expect(await cutOffTexts(counts)).toEqual([]);
+                        expect(await note.textContent()).toMatch(/^(.+ \d+ · ){3}\d+ more$/);
+                        expect(await cutOffTexts(note)).toEqual([]);
+                        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+                            390,
+                        );
+                    }
                     // Wait for a poll still inside the handler: a plain unroute continues it on the
                     // server, and its later fulfill rejects with "Route is already handled" (DEV-1518).
                     await page.unrouteAll({ behavior: 'wait' });

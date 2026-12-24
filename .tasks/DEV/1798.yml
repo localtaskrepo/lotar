@@ -5,13 +5,14 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-25T03:58:54.013751+00:00
-modified: 2026-12-25T06:29:56.497076+00:00
+modified: 2026-12-25T06:35:55.679020+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1788
   - DEV-1799
   - DEV-1803
+  - DEV-1783
 comments:
 - date: 2026-12-25T04:12:06.403832+00:00
   author: claude
@@ -77,6 +78,41 @@ comments:
     - **Overlap with DEV-1788:** that work is now on main (`967298577`) and changes only `formatLabel` in `BurndownChart.vue`. `git merge-tree main HEAD` shows no conflict.
     - **Done when:** all 3 points are met. Nothing outside the ticket changed, and no stray files. No minor findings, so no tickets filed.
   job: job-20261225T060143.875Z-15
+- date: 2026-12-25T06:35:54.323317+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1798` is in `main`.
+
+    - Rebased `agent/DEV-1798` onto `main` (`0c45d86d5653`): `a975354b693e`
+    - Waited 3 min after CI for the merge of DEV-1783 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 16 min on `a975354b693e`: https://github.com/localtaskrepo/lotar/actions/runs/51738054550
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1798` onto `main` (`588841e1bcb9`): `17b93cc35bc5`
+    - The CI run passed on `a975354b693e`, and the rebase onto `main` was clean: `17b93cc35bc5` landed without a new run
+    - Fast-forwarded `main` to `17b93cc35bc5`
+    - Amended the pending `.tasks` changes into the merged commit: `5c7401db8e27`
+    - Pushed 3 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[ui:burndown-390]`
+  report:
+    commits:
+    - hash: f5dee2862
+      what: DEV-1796 A merge.rs test helper's doc comment documents the DEV-1792 wait test instead
+    - hash: 588841e1b
+      what: 'DEV-1783 Calendar: Back to /calendar keeps showing the later month until the page reloads'
+    - hash: 5c7401db8
+      what: 'DEV-1798 Sprint insights at 390 px: the burndown chart is cut off after half the sprint'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51738054550, on `a975354b693e` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51738054550, on `a975354b693e` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51738054550, on `a975354b693e` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af61bc95f8f435ba4901d130d46778f6c434d6b88d0e78c81c1b967220d1200c3
 - attachment: burndown-after-dark-1440.3a41f72f81e0b85fa2ba2b9cb1b2ed1d.png
@@ -118,6 +154,7 @@ description: |-
 tags:
 - ui
 - spare
+- live-pending
 custom_fields:
   finding: ui:burndown-390
 history:
@@ -336,4 +373,15 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1803"]}'
+- at: 2026-12-25T06:35:54.580233+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1783"]}'
+- at: 2026-12-25T06:35:55.679020+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, live-pending
 fix_provider: claude
