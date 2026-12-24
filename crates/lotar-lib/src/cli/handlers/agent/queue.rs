@@ -213,11 +213,16 @@ impl AgentHandler {
                     renderer.emit_json(&serde_json::json!({
                         "pending": pending,
                         "started": outcome.started,
+                        "started_by_server": outcome.server,
                         "worker_state": state.as_str(),
                         "error": outcome.error,
                     }));
                 } else if let Some(err) = &outcome.error {
                     renderer.emit_warning(format!("Cannot start the queue worker: {err}; {pending} entries wait in the queue."));
+                } else if let Some(pid) = outcome.server {
+                    renderer.emit_notice(format!(
+                        "This command runs in macOS's background class, so `lotar serve` (pid {pid}) starts the queue worker, within 30 seconds or so; {pending} entries wait in the queue."
+                    ));
                 } else if outcome.started {
                     renderer.emit_success(format!("Started the queue worker for {pending} queued entries."));
                 } else if pending == 0 {
@@ -272,6 +277,7 @@ impl AgentHandler {
                 let (stats, state, reason, memory) = (&overview.stats, overview.state, &overview.reason, &overview.memory);
                 let load_paused = crate::services::load_supervisor::paused();
                 let queue = overview.to_api();
+                let background = AgentQueueService::background_worker(tasks_dir);
 
                 if matches!(renderer.format, OutputFormat::Json) {
                     let in_memory: Vec<_> = overview
@@ -294,6 +300,7 @@ impl AgentHandler {
                         "waiting_for_prerequisites": queue.waiting_for_prerequisites,
                         "worker_running": state == WorkerState::Active,
                         "worker_state": state.as_str(),
+                        "worker_background": background.map(crate::services::worker_priority::BackgroundWorker::to_json),
                         "reason": reason,
                         "memory_hold": memory.hold.as_ref().map(crate::services::memory_gate::MemoryHold::to_json),
                         "memory_error": memory.error,
@@ -313,6 +320,9 @@ impl AgentHandler {
                 renderer.emit_info(format_args!("Worker: {}  |  Running: {}  |  Queued: {}", state.as_str(), stats.running, stats.queued));
                 if let Some(reason) = reason {
                     renderer.emit_info(format_args!("Queue: {reason}"));
+                }
+                if let Some(background) = background {
+                    renderer.emit_warning(format!("Priority: {}", background.reason()));
                 }
                 let disk_volumes = crate::services::disk_gate::volumes(tasks_dir);
                 if !disk_volumes.is_empty() {

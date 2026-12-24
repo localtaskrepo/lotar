@@ -45,3 +45,4 @@ pub mod status_feed;
 pub mod text;
 pub mod ticket_event_log;
 pub mod usage_limit;
+pub mod worker_priority;

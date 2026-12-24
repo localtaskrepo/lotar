@@ -11,6 +11,7 @@ use crate::services::agent_active_jobs::QueuedJob;
 use crate::services::agent_job_service::{AgentJobService, QueueRoute};
 use crate::services::launch_gate::{Hold, JobKind};
 use crate::services::provider_gate::ProviderSlots;
+use crate::services::worker_priority;
 use crate::utils::time::{self, Rfc3339};
 use fs2::FileExt;
 use serde::{Deserialize, Serialize};
@@ -709,6 +710,8 @@ pub struct ResumeOutcome {
     pub pending: usize,
     /// A worker process was started.
     pub started: bool,
+    /// The server that starts the worker, as this process is in macOS's background class (DEV-1753).
+    pub server: Option<u32>,
     /// Why no worker could start for the pending entries.
     pub error: Option<String>,
 }
@@ -1053,18 +1056,30 @@ impl AgentQueueService {
         true
     }
 
+    /// The running worker when it is in macOS's background class (DEV-1753).
+    pub fn background_worker(tasks_dir: &Path) -> Option<worker_priority::BackgroundWorker> {
+        if !Self::is_worker_running(tasks_dir) {
+            return None;
+        }
+        worker_priority::background_worker(&worker_lock_path(tasks_dir)?)
+    }
+
     /// Start the worker for entries already queued, as `lotar serve` starts
     /// and for `agent queue resume` (DEV-592): a worker that was killed (a
     /// restarted launch agent) leaves its entries behind. `Err` only when the
     /// queue can't be read; a worker that can't start is in the outcome.
     pub fn resume(tasks_dir: &Path) -> LoTaRResult<ResumeOutcome> {
         let pending = Self::list_pending(tasks_dir)?.len();
-        let mut outcome = ResumeOutcome { pending, started: false, error: None };
+        let mut outcome = ResumeOutcome { pending, started: false, server: None, error: None };
         if pending == 0 {
             return Ok(outcome);
         }
         match worker_slot_free(tasks_dir).and_then(|free| if free { spawn_worker(tasks_dir).map(|()| true) } else { Ok(false) }) {
-            Ok(started) => outcome.started = started,
+            Ok(true) => {
+                outcome.server = worker_priority::starting_server(tasks_dir);
+                outcome.started = outcome.server.is_none();
+            }
+            Ok(false) => {}
             Err(err) => outcome.error = Some(err.to_string()),
         }
         Ok(outcome)
@@ -1598,6 +1613,13 @@ impl AgentQueueService {
     /// (DEV-746).
     /// False: another worker runs the queue, and this one did not start.
     pub fn run_worker_process(tasks_dir: &Path) -> LoTaRResult<bool> {
+        // In macOS's background class it leaves the queue to a server's worker (DEV-1753).
+        let folders = crate::services::instance::worker_folders(tasks_dir);
+        // An unreadable queue may hold entries.
+        let needed = || !Self::is_worker_running(&folders[0]) && folders.iter().any(|folder| pending_count(folder).map_or(true, |count| count > 0));
+        if !worker_priority::runs_here(&folders[0], needed) {
+            return Ok(!Self::is_worker_running(&folders[0]));
+        }
         Self::run_worker_with(tasks_dir, true)
     }
 
@@ -1609,6 +1631,7 @@ impl AgentQueueService {
         let Some(first) = try_worker_lock(&own)? else {
             return Ok(false);
         };
+        worker_priority::record_worker(&first);
         let mut held = vec![(own.clone(), first)];
         // Its jobs' usage readings re-plan this folder's budget (DEV-1457).
         #[cfg(feature = "machine")]
@@ -2103,6 +2126,7 @@ fn hand_off_queue(first: &Path, held: Vec<(PathBuf, std::fs::File)>) {
         pending |= pending_count(&folder).unwrap_or(0) > 0;
     }
     if pending {
+        worker_priority::await_restarting_server(first);
         let _ = AgentQueueService::ensure_worker(first);
     }
 }
@@ -2146,6 +2170,7 @@ fn join_new_folders(own: &Path, held: &[(PathBuf, std::fs::File)], waiting: &mut
 fn take_free_locks(held: &mut Vec<(PathBuf, std::fs::File)>, waiting: &mut Vec<PathBuf>) {
     waiting.retain(|folder| match try_worker_lock(folder) {
         Ok(Some(lock)) => {
+            worker_priority::record_worker(&lock);
             held.push((folder.clone(), lock));
             false
         }

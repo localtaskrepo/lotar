@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-24T16:55:16.007504+00:00
-modified: 2026-12-24T18:40:32.149657+00:00
+modified: 2026-12-24T20:58:18.754989+00:00
 effort: 2.29pt
 relationships:
   related:
@@ -54,6 +54,30 @@ comments:
     - Manual repro in a scratch workspace with the branch build: `--copy-from=OLD --workflow agent-team` writes the source's states, done and waiting lists, prints the warning; `list has:waiting` finds the `Ask` ticket; `config validate` reports the rules' unknown statuses, as the fix comment says.
     - No stray files; no findings, no tickets filed.
   job: job-20261224T173256.381Z-312
+- date: 2026-12-24T20:58:14.187803+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1747` is in `main`.
+
+    - Rebased `agent/DEV-1747` onto `main` (`721aca89cbdb`): `e95fc5b509a7`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `e95fc5b509a7`: https://github.com/localtaskrepo/lotar/actions/runs/51663996062
+    - Fast-forwarded `main` to `e95fc5b509a7`
+    - Amended the pending `.tasks` changes into the merged commit: `d75e77c78fbc`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: d75e77c78
+      what: DEV-1747 config init --copy-from drops the done and waiting statuses, and fails with an agent template
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51663996062'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51663996062'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51663996062'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad41c15070617400098e1cc3bfdd36fcf76310e4293355c173ea1243975f97096
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa4279e084afbe871007da7601a05e861fbb2bdcd9fcd807e211f5a34bd864d5b
@@ -91,6 +115,7 @@ description: |-
 tags:
 - cli
 - spare
+- live-pending
 history:
 - at: 2026-12-24T16:55:17.198665+00:00
   actor: claude
@@ -151,4 +176,10 @@ history:
   - field: tags
     old: cli, spare, review-passed
     new: cli, spare
+- at: 2026-12-24T20:58:18.754989+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, live-pending
 fix_provider: claude

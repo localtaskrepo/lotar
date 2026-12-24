@@ -85,6 +85,16 @@ fn live_record(tasks_dir: &Path) -> Option<InstanceRecord> {
     record(tasks_dir).filter(|record| crate::services::agent_active_jobs::owner_alive(record.pid, record.started))
 }
 
+/// The process of the running server that serves `tasks_dir` (DEV-1753).
+pub(crate) fn running_server(tasks_dir: &Path) -> Option<u32> {
+    live_record(tasks_dir).map(|record| record.pid)
+}
+
+/// Whether a server served `tasks_dir`, running or not.
+pub(crate) fn had_server(tasks_dir: &Path) -> bool {
+    record(tasks_dir).is_some()
+}
+
 /// The last record of an instance that served `tasks_dir`, running or not.
 fn record(tasks_dir: &Path) -> Option<InstanceRecord> {
     let text = std::fs::read(record_path(tasks_dir)).ok()?;
