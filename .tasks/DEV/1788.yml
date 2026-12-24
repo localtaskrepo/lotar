@@ -1,15 +1,17 @@
 title: 'Sprint dates and stats activity days are counted in UTC: a sprint planned from 28 Dec shows 27 Dec'
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-25T03:05:37.283785+00:00
-modified: 2026-12-25T03:06:44.303136+00:00
+modified: 2026-12-25T03:47:45.408175+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1787
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aca3b143949daba310d03ec4d45f7d1378b0c04b50e9f58f018e3b62163652a20
 description: |-
   A date without a time means local midnight (`docs/help/sprints.md`), but several places print or count that instant as a UTC day. East of UTC, planned sprints start and end a day early. Found in spare pass DEV-1787 with `lotar` 0.18.0-next.18; the code is the same on main.
 
@@ -69,3 +71,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-25T03:47:44.364841+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-25T03:47:45.408175+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aca3b143949daba310d03ec4d45f7d1378b0c04b50e9f58f018e3b62163652a20

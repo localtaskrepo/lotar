@@ -1,16 +1,48 @@
 title: stats effort --transitions finds nothing for 'done' or a misspelled status, without an error
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-25T02:59:24.639557+00:00
-modified: 2026-12-25T03:04:12.648883+00:00
+modified: 2026-12-25T03:43:59.238597+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1775
   - DEV-1604
+comments:
+- date: 2026-12-25T03:43:39.791380+00:00
+  author: claude
+  text: |-
+    `stats effort --transitions` now finds `done` like `Done`, and refuses a status that doesn't exist.
+
+    - **Spelling**: compared as `lotar list` does, so spaces, `-` and `_` don't matter either. `done` changed to `Done` is no transition.
+    - **Unknown status**: exit 1 with the valid statuses, in text and JSON; also for a status that only the git history knows.
+    - **All projects** (`--global` or no chosen project): any covered project's status is accepted. The workspace's own list counts only when it has no projects.
+    - **Valid but not reached**: still the empty result, exit 0.
+    - **Tests**: 3 new ones in `stats_git_test.rs` failed before the fix. Also run on this backlog with the new build: `done` gives rows, `Dnoe` exits 1.
+    - `docs/help/stats.md` says all of this. `distinct` in `task_list.rs` is now public, to reuse it.
+    - No overlap with `main`; no other running thread in this project.
+  report:
+    commits:
+    - hash: d77f838da
+      what: status checked and compared without regard to spelling
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/stats/) + test(/^dev1656/) + test(/task_list/)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261225T030413.157Z-16
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A44d402c5eabc52ca19e3d120408f6a68533b2954e721e2ae7fc189d0f9391bc2
 description: |-
   `lotar stats effort --transitions <STATUS>` compares the status letter by letter and never checks that it exists. A wrong result looks like "no work finished". Found in spare pass DEV-1775 with `lotar` 0.18.0-next.18 in a scratch project.
 
@@ -25,11 +57,11 @@ description: |-
 
   ## Done when
 
-  - [ ] Upper and lower case don't matter: `done`, `DONE` and `Done` give the same rows. A file that changes only the spelling of its status (`done` to `Done`) counts as no transition.
-  - [ ] A status that no covered project configures exits 1 and names the valid statuses, in text and JSON, as `lotar list` does. With `--global`, or without a chosen project, a status configured in any covered project is accepted.
-  - [ ] A valid status that no ticket reached in the window still prints the empty result with exit code 0.
-  - [ ] The rule for a status that was removed from the config but is in git history is the same as for a misspelled one: refused, with the list of valid statuses.
-  - [ ] Failing tests first; `docs/help/stats.md` says both.
+  - [x] Upper and lower case don't matter: `done`, `DONE` and `Done` give the same rows. A file that changes only the spelling of its status (`done` to `Done`) counts as no transition.
+  - [x] A status that no covered project configures exits 1 and names the valid statuses, in text and JSON, as `lotar list` does. With `--global`, or without a chosen project, a status configured in any covered project is accepted.
+  - [x] A valid status that no ticket reached in the window still prints the empty result with exit code 0.
+  - [x] The rule for a status that was removed from the config but is in git history is the same as for a misspelled one: refused, with the list of valid statuses.
+  - [x] Failing tests first; `docs/help/stats.md` says both.
 tags:
 - cli
 - spare
@@ -50,3 +82,49 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-25T03:31:03.532194+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-25T03:31:06.330585+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A44d402c5eabc52ca19e3d120408f6a68533b2954e721e2ae7fc189d0f9391bc2
+- at: 2026-12-25T03:43:34.785169+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T03:43:36.227198+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T03:43:36.962916+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T03:43:37.593911+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T03:43:38.734522+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T03:43:59.238597+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

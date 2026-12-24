@@ -158,7 +158,7 @@ pub fn parse_human_datetime_to_utc(s: &str) -> Result<Timestamp, String> {
     }
 
     // Weekday phrases
-    if let Some(dt) = parse_weekday_phrases(&lower).and_then(local_midnight) {
+    if let Some(dt) = parse_weekday_phrases(&lower, local_today()).and_then(local_midnight) {
         return Ok(dt);
     }
     if let Some(dt) = parse_next_week_named(&lower).and_then(local_midnight) {
@@ -354,8 +354,8 @@ fn parse_weekday_name(name: &str) -> Option<Weekday> {
     }
 }
 
-fn next_occurrence(target: Weekday) -> Date {
-    let today = local_today();
+/// The first `target` weekday after `today`, a week later when `today` is that day.
+fn next_occurrence(today: Date, target: Weekday) -> Date {
     let today_num = i64::from(today.weekday().to_monday_zero_offset());
     let target_num = i64::from(target.to_monday_zero_offset());
     let diff = (target_num - today_num).rem_euclid(7);
@@ -363,27 +363,16 @@ fn next_occurrence(target: Weekday) -> Date {
     today + days(days_ahead)
 }
 
-fn parse_weekday_phrases(s: &str) -> Option<Date> {
+/// On the named day itself, `this` and `by` mean today; `next` and a bare
+/// weekday mean a week later.
+fn parse_weekday_phrases(s: &str, today: Date) -> Option<Date> {
     let t = s.trim();
-    if let Some(rest) = t.strip_prefix("next ")
-        && let Some(wd) = parse_weekday_name(rest.trim())
-    {
-        return Some(next_occurrence(wd));
+    if let Some(rest) = t.strip_prefix("this ").or_else(|| t.strip_prefix("by ")) {
+        let wd = parse_weekday_name(rest.trim())?;
+        return Some(if today.weekday() == wd { today } else { next_occurrence(today, wd) });
     }
-    if let Some(rest) = t.strip_prefix("this ")
-        && let Some(wd) = parse_weekday_name(rest.trim())
-    {
-        return Some(next_occurrence(wd));
-    }
-    if let Some(rest) = t.strip_prefix("by ")
-        && let Some(wd) = parse_weekday_name(rest.trim())
-    {
-        return Some(next_occurrence(wd));
-    }
-    if let Some(wd) = parse_weekday_name(t) {
-        return Some(next_occurrence(wd));
-    }
-    None
+    let wd = parse_weekday_name(t.strip_prefix("next ").unwrap_or(t).trim())?;
+    Some(next_occurrence(today, wd))
 }
 
 fn parse_next_week_named(s: &str) -> Option<Date> {
@@ -608,6 +597,17 @@ mod human_datetime_tests {
         assert_eq!(parse_human_datetime_to_utc("3 days ago").map(local_date), Ok(local_today() - days(3)));
         assert_eq!(parse_human_datetime_to_utc("+2w").map(local_date), Ok(local_today() + weeks(2)));
         assert_eq!(parse_human_datetime_to_utc("-1d").map(local_date), Ok(local_today() - days(1)));
+    }
+
+    #[test]
+    fn weekday_phrases_on_the_named_day_and_on_another_day() {
+        let friday = jiff::civil::date(2026, 12, 25);
+        let wednesday = friday - days(2);
+        for (phrase, on_friday) in [("this friday", friday), ("by fri", friday), ("next friday", friday + weeks(1)), ("fri", friday + weeks(1))] {
+            assert_eq!(parse_weekday_phrases(phrase, friday), Some(on_friday), "{phrase} on a Friday");
+            assert_eq!(parse_weekday_phrases(phrase, wednesday), Some(friday), "{phrase} on a Wednesday");
+        }
+        assert_eq!(parse_weekday_phrases("this week", friday), None);
     }
 }
 

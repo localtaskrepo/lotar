@@ -1,11 +1,11 @@
 title: 'A queued merge loses its place in the check-lock line while a provider hold is set: merges wait up to 14 h'
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-25T03:06:03.331551+00:00
-modified: 2026-12-25T03:06:46.133579+00:00
+modified: 2026-12-25T03:49:46.940382+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -13,6 +13,8 @@ relationships:
   - DEV-1265
   - DEV-1280
   - DEV-1777
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab62eeeda499c3ed254286035922936f2f146812fd5f905021e58951547a04a8c
 description: |-
   A queued merge loses its place in the machine's check-lock line while any provider hold is set, so runs that come later go first. Repositories whose merges need the whole lock suffer most. Found in the friction pass DEV-1777.
 
@@ -61,3 +63,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-25T03:49:45.656+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-25T03:49:46.940382+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab62eeeda499c3ed254286035922936f2f146812fd5f905021e58951547a04a8c

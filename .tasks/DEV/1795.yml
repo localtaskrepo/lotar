@@ -1,0 +1,52 @@
+title: 'With one project, Back can''t leave Boards, Sprints or Calendar: the automatic project selection adds a history entry each time'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-25T03:43:59.475434+00:00
+modified: 2026-12-25T03:49:19.229912+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-1783
+description: |-
+  With a single project, the browser's Back button can't leave Boards, Sprints or Calendar. Found in DEV-1783; it was there before that fix.
+
+  **Reproduce** (workspace with one project, `CBK`, Chromium): open `/preferences`, then the address `/boards`, wait a second, press Back several times.
+
+  | Page | Address after loading | After Back, 3 times |
+  | --- | --- | --- |
+  | `/boards` | `/boards?project=CBK` | the same, never `/preferences` |
+  | `/sprints` | `/sprints?project=CBK` | the same |
+  | `/calendar` | `/calendar?month=2026-12&project=CBK` | the same |
+  | `/`, `/insights` | | `/preferences` (fine) |
+
+  **Cause**: the filter bar selects the lone project by itself, and the page adds that as a new history entry (`router.push` in `useProjectFilterSync`, `view/composables/useFilterBuilder.ts`, and `pushRoute` in `view/pages/Calendar.vue`). Back returns to the address without `project`, where the same selection pushes again.
+
+  ## Done when
+
+  - [ ] In a workspace with one project, Back from Boards, Sprints and Calendar, opened without `project` in the address, returns to the page before.
+  - [ ] The automatic selection adds no history entry; the address still ends up with `project`.
+  - [ ] A project the user picks still adds one entry, and Back returns to the project before.
+  - [ ] Failing smoke test first, for all three pages.
+tags:
+- ui
+- spare
+history:
+- at: 2026-12-25T03:44:07.978911+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-25T03:49:19.117526+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-25T03:49:19.229912+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

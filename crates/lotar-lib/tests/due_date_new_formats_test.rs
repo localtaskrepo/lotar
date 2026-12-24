@@ -70,9 +70,11 @@ fn parse_weekday_phrases() {
         let out = cmd.current_dir(temp_dir).arg("due-date").arg("1").arg(phrase).arg("--format=json").assert().success().get_output().stdout.clone();
         let v: Value = serde_json::from_slice(&out).unwrap();
         let new_date = v["new_due_date"].as_str().unwrap();
-        // Ensure it's a valid YYYY-MM-DD and in the future
+        // Ensure it's a valid YYYY-MM-DD and in the future; on a Friday "this" and "by" mean today
         let parsed = Date::strptime("%Y-%m-%d", new_date).unwrap();
-        assert!(parsed > time::local_today());
+        let today = time::local_today();
+        let may_be_today = phrase.starts_with("this ") || phrase.starts_with("by ");
+        assert!(parsed > today || (may_be_today && parsed == today), "{phrase}: {parsed}, today {today}");
     }
 }
 

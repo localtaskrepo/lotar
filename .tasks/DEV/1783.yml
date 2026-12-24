@@ -1,16 +1,64 @@
 title: 'Calendar: Back to /calendar keeps showing the later month until the page reloads'
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-shots'
 created: 2026-12-25T02:59:24.631521+00:00
-modified: 2026-12-25T03:04:01.780828+00:00
+modified: 2026-12-25T03:44:44.627580+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1775
   - DEV-1468
+  - DEV-1795
+comments:
+- date: 2026-12-25T03:44:26.596523+00:00
+  author: claude
+  text: |-
+    Back to `/calendar` now shows the current month again, the same as opening that address.
+
+    - **Fix**: `view/pages/Calendar.vue` takes month and sprint schedule from the address on every Back or Forward. No valid `month` means the current month. Going to another page doesn't switch the month first.
+    - **Also fixed, same file**: a project picked on `/calendar` was undone at once, because the address got the previous project. It now gets the picked one, and the month stays.
+    - **Tests**: new cases in `view/__tests__/Calendar.spec.ts`; the ones for Back, sprint schedule and picked project failed before the fix. New browser test `smoke/tests/ui.calendar-back.smoke.spec.ts` covers paging, Back, sprint schedule, opening a ticket and picking a project; its Back step failed on the old page.
+    - **Found, not fixed here**: with only one project, Back can't leave Boards, Sprints or Calendar. Filed as [DEV-1795](https://lotar.pyxzl.net/task/DEV-1795).
+    - **Overlap**: none with main; no running thread works on these files.
+
+    Screenshots: two months forward, then Back twice to `/calendar` (before: January 2027, after: December 2026).
+
+    - before, light: [1920](attachment:calendar-before-light-1920.96240116d7bb5cf87e02907830c2f256.png), [1440](attachment:calendar-before-light-1440.03a50f17ee4561c9a1400bd44609b608.png), [390](attachment:calendar-before-light-390.46bbe39284c03a4697c30a83a2c61623.png)
+    - before, dark: [1920](attachment:calendar-before-dark-1920.617aca65be139cd3c400c45dbed12ae5.png), [1440](attachment:calendar-before-dark-1440.38e09405c0dcc36b4cf94f12e8767696.png), [390](attachment:calendar-before-dark-390.5b7bdf4d0bc2536e67267fa0705abd54.png)
+    - after, light: [1920](attachment:calendar-after-light-1920.0634ffc5d77d4778bd88e79d80c110f7.png), [1440](attachment:calendar-after-light-1440.c7c0686aab843009566313a4e7bb6b99.png), [390](attachment:calendar-after-light-390.7c4de68e657ed47047dbea7d76dc96e6.png)
+    - after, dark: [1920](attachment:calendar-after-dark-1920.9e8877b3727aab0ec46028f7d09ab1f5.png), [1440](attachment:calendar-after-dark-1440.05e776d8abf2f0dce4a457ae6f606e2e.png), [390](attachment:calendar-after-dark-390.b7261ce057a688166638fbbc370f7dea.png)
+  report:
+    commits:
+    - hash: be6c9acc4
+      what: calendar month, sprint schedule and picked project follow the address
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 21 UI unit tests, 26 smoke tests in 14 files
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261225T030402.634Z-15
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7dd8a3ab71e1ce387c8ed0e10d7f32692d9c8761a474f63cc5445ba7e1494e4b
+- attachment: calendar-after-dark-1440.05e776d8abf2f0dce4a457ae6f606e2e.png
+- attachment: calendar-after-dark-1920.9e8877b3727aab0ec46028f7d09ab1f5.png
+- attachment: calendar-after-dark-390.b7261ce057a688166638fbbc370f7dea.png
+- attachment: calendar-after-light-1440.c7c0686aab843009566313a4e7bb6b99.png
+- attachment: calendar-after-light-1920.0634ffc5d77d4778bd88e79d80c110f7.png
+- attachment: calendar-after-light-390.7c4de68e657ed47047dbea7d76dc96e6.png
+- attachment: calendar-before-dark-1440.38e09405c0dcc36b4cf94f12e8767696.png
+- attachment: calendar-before-dark-1920.617aca65be139cd3c400c45dbed12ae5.png
+- attachment: calendar-before-dark-390.5b7bdf4d0bc2536e67267fa0705abd54.png
+- attachment: calendar-before-light-1440.03a50f17ee4561c9a1400bd44609b608.png
+- attachment: calendar-before-light-1920.96240116d7bb5cf87e02907830c2f256.png
+- attachment: calendar-before-light-390.46bbe39284c03a4697c30a83a2c61623.png
 description: |-
   After paging forward in the calendar, the browser's Back button returns to the first address but not to the first month. Found in spare pass DEV-1775 with `lotar` 0.18.0-next.18 in Chromium, 1440 px wide.
 
@@ -28,11 +76,11 @@ description: |-
 
   ## Done when
 
-  - [ ] Back or Forward to an address without `month` shows the current month, the same as opening that address.
-  - [ ] Back and Forward between addresses with `month` work as today.
-  - [ ] Opening or closing a ticket on the calendar, and changing the project or a filter, doesn't change the month shown (DEV-1468).
-  - [ ] The sprint schedule button still follows the address on Back.
-  - [ ] Failing test first in `view/__tests__/Calendar.spec.ts`.
+  - [x] Back or Forward to an address without `month` shows the current month, the same as opening that address.
+  - [x] Back and Forward between addresses with `month` work as today.
+  - [x] Opening or closing a ticket on the calendar, and changing the project or a filter, doesn't change the month shown (DEV-1468).
+  - [x] The sprint schedule button still follows the address on Back.
+  - [x] Failing test first in `view/__tests__/Calendar.spec.ts`.
 tags:
 - ui
 - spare
@@ -58,3 +106,114 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-25T03:33:18.881466+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-25T03:33:20.110758+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7dd8a3ab71e1ce387c8ed0e10d7f32692d9c8761a474f63cc5445ba7e1494e4b
+- at: 2026-12-25T03:43:57.529958+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-after-dark-1440.05e776d8abf2f0dce4a457ae6f606e2e.png
+- at: 2026-12-25T03:43:57.672398+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-after-dark-1920.9e8877b3727aab0ec46028f7d09ab1f5.png
+- at: 2026-12-25T03:43:57.817782+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-after-dark-390.b7261ce057a688166638fbbc370f7dea.png
+- at: 2026-12-25T03:43:57.950075+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-after-light-1440.c7c0686aab843009566313a4e7bb6b99.png
+- at: 2026-12-25T03:43:58.084920+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-after-light-1920.0634ffc5d77d4778bd88e79d80c110f7.png
+- at: 2026-12-25T03:43:58.228006+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-after-light-390.7c4de68e657ed47047dbea7d76dc96e6.png
+- at: 2026-12-25T03:43:58.365003+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-before-dark-1440.38e09405c0dcc36b4cf94f12e8767696.png
+- at: 2026-12-25T03:43:58.496357+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-before-dark-1920.617aca65be139cd3c400c45dbed12ae5.png
+- at: 2026-12-25T03:43:58.639038+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-before-dark-390.5b7bdf4d0bc2536e67267fa0705abd54.png
+- at: 2026-12-25T03:43:58.793460+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-before-light-1440.03a50f17ee4561c9a1400bd44609b608.png
+- at: 2026-12-25T03:43:58.951266+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-before-light-1920.96240116d7bb5cf87e02907830c2f256.png
+- at: 2026-12-25T03:43:59.110480+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-before-light-390.46bbe39284c03a4697c30a83a2c61623.png
+- at: 2026-12-25T03:44:01.891215+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1795"]}'
+- at: 2026-12-25T03:44:22.555114+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T03:44:23.250078+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T03:44:24.021741+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T03:44:24.789577+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T03:44:25.772684+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T03:44:44.627580+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+fix_provider: claude

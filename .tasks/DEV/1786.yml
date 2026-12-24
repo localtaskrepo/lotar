@@ -1,15 +1,49 @@
 title: lotar's tests leave harnessmux sockets in /tmp/harnessmux-<hash> for good (about 19,000 on this Mac)
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-25T02:59:48.506843+00:00
-modified: 2026-12-25T03:06:09.879162+00:00
+modified: 2026-12-25T03:29:31.446307+00:00
 effort: 2.28pt
 relationships:
   related:
   - harnessmux:HARN-239
+  - DEV-1756
+  - DEV-1792
+comments:
+- date: 2026-12-25T03:29:18.206813+00:00
+  author: claude
+  text: |-
+    Fixed: the tests that start harnessmux sessions leave no new `/tmp/harnessmux-*` directory.
+
+    - **Before / after:** the same Rust tests left 166 new directories in one run, now 0. The smoke test `ui.agent-jobs` left 1, now 0.
+    - **Rust:** the shared test fixtures remove the socket directory of their temp home when they drop (`crates/lotar-core/tests/common/harnessmux_sockets.rs`). It works with today's harnessmux 0.6.3 and doesn't need HARN-239.
+    - **Smoke:** the test's harnessmux home is now directly in `/tmp`, short enough to hold the socket itself, so it goes with the home. The test checks that.
+    - **New test:** `dev1786_harnessmux_sockets_test` fails without the fix.
+    - **Limit:** a test that is killed (timeout, `kill -9`) can still leave its directory. Other worktrees keep leaving some until they have this commit.
+    - **Not deleted:** the about 22,000 directories already in `/tmp`, including those from my "before" runs. That needs the owner's OK, asked after the merge (tag `continues`).
+    - **Not checked:** about 12 old sockets are named `atlas-…` or `demo-…`, probably from the demo workspace (`scripts/demo`), not from tests.
+    - **Overlap:** none on main, `git merge-tree` is clean. DEV-1756 and DEV-1792 change the same smoke file.
+  report:
+    commits:
+    - hash: 6ba10a0a1
+      what: tests remove the harnessmux socket directory of their temp home
+    checks:
+    - command: Rust tests that start sessions, before and after (501 tests)
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: smoke ui.agent-jobs (23 tests)
+      result: passed
+    - command: full Rust and smoke suites
+      result: not_run
+      reason: the merge runs them
+    next: Review and merge; then ask the owner whether the directories already in /tmp may be deleted
+  job: job-20261225T030417.987Z-17
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1e359fe9c9c98eb70eb9f6bf0a1f37760918c6484bcf910e09fcab3f90fbe238
 description: |-
@@ -34,6 +68,7 @@ description: |-
 tags:
 - health
 - spare
+- continues
 custom_fields:
   finding: tests:harnessmux-socket-leftovers
 history:
@@ -64,3 +99,24 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1e359fe9c9c98eb70eb9f6bf0a1f37760918c6484bcf910e09fcab3f90fbe238
+- at: 2026-12-25T03:29:18.526641+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1756","DEV-1792"]}'
+- at: 2026-12-25T03:29:18.857844+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, continues
+- at: 2026-12-25T03:29:31.446307+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

@@ -1,16 +1,16 @@
 title: lotar completions generate crashes (abort, exit 134) when its reader closes the pipe
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-24T20:32:57.365539+00:00
-modified: 2026-12-25T03:10:32.855184+00:00
+modified: 2026-12-25T03:31:33.480326+00:00
 effort: 2.30pt
 relationships:
   related:
   - DEV-1771
   - DEV-1772
+  - DEV-1523
 comments:
 - date: 2026-12-25T02:58:34.890830+00:00
   author: claude
@@ -53,9 +53,50 @@ comments:
     - **Lint**: `npm run lint:backend` (clippy `-D warnings`) and `npm run lint:fmt` pass. I didn't rerun the frontend lint: the branch changes no UI files.
     - **Findings**: none; no stray files. No UI, so no ui-review. Setup with `worktree.ts create` passed.
   job: job-20261225T030714.723Z-26
+- date: 2026-12-25T03:26:51.842182+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1774` is in `main`.
+
+    - Rebase onto `main` changed nothing (`99fd1bed4291`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `99fd1bed4291`: https://github.com/localtaskrepo/lotar/actions/runs/51715075279
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1774` onto `main` (`ac8c0757f31c`): `79f6126193e7`
+    - The CI run passed on `99fd1bed4291`, and the rebase onto `main` was clean: `79f6126193e7` landed without a new run
+    - Fast-forwarded `main` to `79f6126193e7`
+    - Amended the pending `.tasks` changes into the merged commit: `e665a8295e20`
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: ac8c0757f
+      what: DEV-1772 lotar scan leaves trailing spaces in source files where it removes [key=value] blocks
+    - hash: e665a8295
+      what: DEV-1774 lotar completions generate crashes (abort, exit 134) when its reader closes the pipe
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51715075279, on `99fd1bed4291` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51715075279, on `99fd1bed4291` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51715075279, on `99fd1bed4291` before a clean rebase'
+- date: 2026-12-25T03:31:30.035580+00:00
+  author: automation
+  text: DEV-1774 is on main (`@localtaskrepo/lotar` at `e665a8295`, `step lotar` at `e665a8295`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: e665a8295e2073368ff038fa4a2ef659d15bd51d
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae7ecc5b6b4573593e58dd844f593765a834be694170a6ef694d41af16d6b65a4
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3267b37ae40bcc6f0d189e4b036c14c98fe73bf01d1963cf60ecab39fd3cd32c
+releases:
+- 34
 description: |-
   `lotar completions generate --shell zsh | head -1` ends with a Rust panic on stderr and exit code 134. Other commands end quietly: `lotar help agent`, `list`, `changelog` and `--format json config show` each exited 0 in the same test, 3 of 3 times.
 
@@ -148,5 +189,44 @@ history:
     new: '@merge'
   - field: tags
     old: spare, review-passed
+    new: spare
+- at: 2026-12-25T03:26:55.042242+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2026-12-25T03:31:29.662136+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-25T03:31:30.311237+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-25T03:31:30.805772+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-25T03:31:31.867076+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-25T03:31:33.144647+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-25T03:31:33.480326+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
     new: spare
 fix_provider: claude

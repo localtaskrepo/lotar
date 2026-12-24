@@ -52,6 +52,8 @@ lotar due-date 1 2025-09-01 --format=json
 - Business days: `+1bd`, `+3 business days`, `next business day`
 - Weekday shortcuts: `this friday`, `by friday`, `fri`, `next week monday`
 
+`this friday`, `by friday`, `next friday` and `fri` all mean the coming Friday. On a Friday they differ: `this friday` and `by friday` mean today, `next friday` and `fri` mean a week later.
+
 ## Task ID resolution
 
 - Full IDs like AUTH-123 are used as-is
