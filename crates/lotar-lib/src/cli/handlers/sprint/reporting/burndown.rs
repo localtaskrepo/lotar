@@ -77,7 +77,7 @@ fn render_burndown_text(renderer: &OutputRenderer, context: &SprintBurndownConte
 
     match focus_metric {
         SprintBurndownMetric::Tasks => {
-            renderer.emit_raw_stdout(format_args!("Total tasks: {} | Ideal horizon: {} days", computation.totals.tasks, computation.day_span));
+            renderer.emit_raw_stdout(format_args!("Total tasks: {} | Ideal horizon: {} days", computation.totals.tasks, computation.ideal_days));
             for point in &context.computation.series {
                 let date_display = time::utc_date(point.date);
                 renderer.emit_raw_stdout(format_args!("{}  {:>9}  {:>5.1}", date_display, point.remaining_tasks, point.ideal_tasks));
@@ -87,7 +87,7 @@ fn render_burndown_text(renderer: &OutputRenderer, context: &SprintBurndownConte
             renderer.emit_raw_stdout(format_args!(
                 "Total points: {} | Ideal horizon: {} days",
                 format_float(computation.totals.points.unwrap_or(0.0)),
-                computation.day_span
+                computation.ideal_days
             ));
             for point in &context.computation.series {
                 let date_display = time::utc_date(point.date);
@@ -103,7 +103,7 @@ fn render_burndown_text(renderer: &OutputRenderer, context: &SprintBurndownConte
             renderer.emit_raw_stdout(format_args!(
                 "Total hours: {} | Ideal horizon: {} days",
                 format_float(computation.totals.hours.unwrap_or(0.0)),
-                computation.day_span
+                computation.ideal_days
             ));
             for point in &context.computation.series {
                 let date_display = time::utc_date(point.date);

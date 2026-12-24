@@ -3,6 +3,7 @@ use crate::utils::time::Rfc3339;
 use jiff::SignedDuration;
 use jiff::Timestamp;
 use serde::Serialize;
+use std::borrow::Cow;
 use std::collections::{BTreeMap, HashSet};
 
 use crate::config::types::ResolvedConfig;
@@ -301,7 +302,8 @@ pub struct SprintCalendarContext {
 pub struct SprintBurndownComputation {
     pub totals: SprintBurndownTotals,
     pub series: Vec<SprintBurndownPoint>,
-    pub day_span: usize,
+    /// Days from the start to the point where the ideal line reaches 0.
+    pub ideal_days: usize,
 }
 
 #[derive(Debug, Clone)]
@@ -542,7 +544,7 @@ pub fn compute_sprint_burndown(storage: &Storage, record: &SprintRecord, _config
     let tasks = SprintService::load_tasks_for_record(storage, record);
 
     let done_sets = crate::services::completion::resolve_task_done_sets(storage, tasks.iter().map(|(id, _)| id));
-    let computation = generate_burndown_series(record, &lifecycle, &tasks, &done_sets)?;
+    let computation = generate_burndown_series(record, &lifecycle, &tasks, &done_sets, now)?;
 
     let payload = SprintBurndownResponse {
         status: "ok",
@@ -720,19 +722,29 @@ pub fn generate_burndown_series(
     lifecycle: &SprintLifecycleStatus,
     tasks: &[(String, StoredTask)],
     done_sets: &crate::services::completion::TaskDoneSets,
+    now: Timestamp,
 ) -> Result<SprintBurndownComputation, String> {
-    let (start, end) = resolve_burndown_window(record, lifecycle, tasks, done_sets)?;
+    let window = resolve_burndown_window(record, lifecycle, tasks, done_sets, now)?;
+    let closed = lifecycle.actual_end;
+    let tasks: Vec<(&str, Cow<'_, StoredTask>)> = tasks
+        .iter()
+        .map(|(id, task)| {
+            let task = closed.map_or(Cow::Borrowed(task), |closed| Cow::Owned(task_as_of_close(task, closed)));
+            (id.as_str(), task)
+        })
+        .collect();
 
-    let start_day = time::utc_date(start);
-    let end_day = time::utc_date(end);
-    let day_span = time::whole_days(end_day.duration_since(start_day)).max(0) as usize;
+    let start_day = time::utc_date(window.start);
+    let days_from_start = |at: Timestamp| time::whole_days(time::utc_date(at).duration_since(start_day)).max(0) as usize;
+    let day_span = days_from_start(window.end);
+    let ideal_days = days_from_start(window.ideal_end);
     let series_len = day_span + 1;
 
     let mut items = Vec::with_capacity(tasks.len());
     let mut total_points = 0.0f64;
     let mut total_hours = 0.0f64;
 
-    for (_, task) in tasks {
+    for (_, task) in &tasks {
         let (points, hours) = parse_effort_values(task);
         effort::add_capped(&mut total_points, points);
         effort::add_capped(&mut total_hours, hours);
@@ -749,6 +761,8 @@ pub fn generate_burndown_series(
     for i in 0..=day_span {
         let day_start = start_anchor + time::days(i as i64);
         let day_end = day_start + time::days(1);
+        // What finishes after the close, also on the same day, doesn't count.
+        let cut = closed.map_or(day_end, |closed| day_end.min(closed));
 
         let mut completed_tasks = 0usize;
         let mut completed_points = 0.0f64;
@@ -761,7 +775,7 @@ pub fn generate_burndown_series(
         for ((task_id, task), item) in tasks.iter().zip(&items) {
             let done = done_sets.done_set(task_id);
             if let Some(done) = done
-                && crate::services::completion::task_done_at_cut(task, done, day_end)
+                && crate::services::completion::task_done_at_cut(task, done, cut)
             {
                 completed_tasks += 1;
                 effort::add_capped(&mut completed_points, item.points);
@@ -784,7 +798,7 @@ pub fn generate_burndown_series(
             *value = 0.0;
         }
 
-        let fraction = if day_span == 0 { if i == 0 { 0.0 } else { 1.0 } } else { i as f64 / day_span as f64 };
+        let fraction = if i >= ideal_days { 1.0 } else { i as f64 / ideal_days as f64 };
 
         let ideal_tasks = (total_tasks as f64) * (1.0 - fraction);
         let ideal_points = points_available.map(|total| total * (1.0 - fraction));
@@ -795,7 +809,31 @@ pub fn generate_burndown_series(
 
     let totals = SprintBurndownTotals { tasks: total_tasks, points: points_available, hours: hours_available };
 
-    Ok(SprintBurndownComputation { totals, series, day_span })
+    Ok(SprintBurndownComputation { totals, series, ideal_days })
+}
+
+/// The parts of a task the burndown reads, as they were when its sprint was
+/// closed: later edits must not change a closed sprint's chart.
+fn task_as_of_close(task: &StoredTask, closed: Timestamp) -> StoredTask {
+    let mut task = task.clone();
+    let recorded_at = |raw: &str| time::parse_rfc3339(raw.trim()).ok();
+    let later_effort = task
+        .history
+        .iter()
+        .filter(|entry| recorded_at(&entry.at).is_some_and(|at| at >= closed))
+        .flat_map(|entry| &entry.changes)
+        .find(|change| change.field == "effort")
+        .map(|change| change.old.clone());
+    if let Some(effort) = later_effort {
+        task.effort = effort;
+    }
+    // Without status history the completion estimate is `modified`.
+    if recorded_at(&task.modified).is_some_and(|at| at >= closed) {
+        let edits = task.history.iter().map(|entry| entry.at.as_str()).chain(task.comments.iter().map(|comment| comment.date.as_str()));
+        let last_edit = edits.filter(|raw| recorded_at(raw).is_some_and(|at| at < closed)).max_by_key(|raw| recorded_at(raw));
+        task.modified = last_edit.unwrap_or(&task.created).to_string();
+    }
+    task
 }
 
 fn parse_effort_values(task: &StoredTask) -> (f64, f64) {

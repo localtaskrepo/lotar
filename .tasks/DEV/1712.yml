@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-24T10:41:10.740922+00:00
-modified: 2026-12-24T15:01:34.597092+00:00
+modified: 2026-12-24T15:02:56.533046+00:00
 effort: 1.67pt
 relationships:
   blocks:
@@ -20,6 +20,8 @@ relationships:
   - DEV-1732
   - DEV-1735
   - DEV-1739
+  - DEV-1740
+  - DEV-1714
 comments:
 - date: 2026-12-24T10:41:20.648668+00:00
   author: claude
@@ -92,6 +94,33 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51604186182'
     next: The merge agent takes over in a new session
+- date: 2026-12-24T15:02:26.975194+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `b0b99f1a3`.
+
+    - **Conflict:** `main` holds a rewritten DEV-1714 commit (same code, different `.tasks` edits) in place of the branch's `9f5fb4667`. I rebased only the DEV-1712 commit: `git rebase --onto main 9f5fb4667`, giving `2c2836021`. That commit touches no ticket files.
+    - `worktree.ts create`: ok.
+    - **CI** run `51606818365` on `2c2836021`: lint and tests passed. Smoke failed once in `ui.agent-jobs.smoke.spec.ts`, in "starts a job from the Run agent dialog…": the job row was read before the ticket title loaded. It passed on rerun. Filed as [DEV-1739](https://lotar.pyxzl.net/task/DEV-1739).
+    - `merge/DEV-1712` deleted. `.tasks` changes amended into the merged commit. Pushed `6d79ce7cb..b0b99f1a3`.
+    - **Trust:** no rules or config changed, so none was needed.
+    - **Health check:** gairola has 62 worktrees and foundera 69. The installed `lotar 0.18.0-next.11` doesn't have this fix yet. [DEV-1740](https://lotar.pyxzl.net/task/DEV-1740) checks again after install. The web settings text is [DEV-1732](https://lotar.pyxzl.net/task/DEV-1732).
+  report:
+    commits:
+    - hash: b0b99f1a3
+      what: DEV-1712 Worktrees of merged tickets stay until the production deploy (rebased onto main, lotar files amended in)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/51606818365 on 2c2836021
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/51606818365 on 2c2836021
+    - command: npm run -s smoke
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/51606818365 on 2c2836021, 2nd attempt; 1st had 1 flaky failure, filed DEV-1739
+    next: Delivery from repos.json; then DEV-1740 checks the real worktrees
+  job: job-20261224T142349.200Z-98
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A64a1df1762a910c4f226162f668ea7c750d871629a45fa32e729004d1e9f9b4b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A994f2e95db8a20d9f8817ebab6130941ad96f08db22020442f95ba6102f6eeb8
@@ -114,6 +143,7 @@ description: |-
 tags:
 - health
 - spare
+- live-pending
 custom_fields:
   finding: worktree-size:landed-waiting
 history:
@@ -237,4 +267,20 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1739"]}'
+- at: 2026-12-24T15:02:11.679030+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1740"]}'
+- at: 2026-12-24T15:02:27.164395+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1714"]}'
+- at: 2026-12-24T15:02:56.533046+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, live-pending
 fix_provider: claude

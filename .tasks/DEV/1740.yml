@@ -1,0 +1,30 @@
+title: Check that landed tickets' worktrees go once the installed lotar has DEV-1712
+status: Todo
+priority: Low
+type: Chore
+reporter: claude
+created: 2026-12-24T15:02:10.808422+00:00
+modified: 2026-12-24T15:02:12.225740+00:00
+effort: 1.71pt
+relationships:
+  related:
+  - DEV-1712
+description: |-
+  Found: DEV-1712 (`b0b99f1a3`) removes a landed ticket's worktree before Done, but the installed `lotar 0.18.0-next.11` predates it. On 2026-12-24 after the merge: 62 gairola and 69 foundera worktrees.
+
+  Check: after lotar with `b0b99f1a3` is installed and a few jobs have ended, `git -C ~/Development/gairola worktree list` and foundera's against their tickets in `Merging` whose merge comment says pushed.
+
+  Done: landed tickets waiting for a deploy have no worktree; ones with uncommitted or unlanded work keep theirs.
+tags:
+- health
+history:
+- at: 2026-12-24T15:02:11.679364+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1712"]}'
+- at: 2026-12-24T15:02:12.225740+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.71pt

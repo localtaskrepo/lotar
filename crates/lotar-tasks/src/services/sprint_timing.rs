@@ -146,12 +146,24 @@ fn format_calendar_date(value: Timestamp) -> String {
     value.strftime("%Y-%m-%d").to_string()
 }
 
+/// The time a burndown covers, and where its ideal line reaches 0.
+#[derive(Debug, Clone, Copy)]
+pub struct BurndownWindow {
+    pub start: Timestamp,
+    pub end: Timestamp,
+    pub ideal_end: Timestamp,
+}
+
+/// A closed sprint's burndown ends when it was closed, an open one's on its
+/// computed end or, once that has passed, now. The ideal line aims at the
+/// computed end, else at the end of the window.
 pub fn resolve_burndown_window(
     record: &SprintRecord,
     lifecycle: &SprintLifecycleStatus,
     tasks: &[(String, StoredTask)],
     done_sets: &crate::services::completion::TaskDoneSets,
-) -> Result<(Timestamp, Timestamp), String> {
+    now: Timestamp,
+) -> Result<BurndownWindow, String> {
     let task_created_min = tasks.iter().filter_map(|(_, task)| time::parse_optional_datetime(&task.created)).min();
 
     let start = lifecycle
@@ -160,41 +172,24 @@ pub fn resolve_burndown_window(
         .or(task_created_min)
         .ok_or_else(|| format!("Sprint #{} lacks plan/actual start timestamps and no tasks provide created times.", record.id))?;
 
-    let task_created_max = tasks.iter().filter_map(|(_, task)| time::parse_optional_datetime(&task.created)).max();
-    let task_modified_max = tasks.iter().filter_map(|(_, task)| time::parse_optional_datetime(&task.modified)).max();
-    let done_latest = tasks
+    if let Some(closed) = lifecycle.actual_end {
+        return Ok(BurndownWindow { start: start.min(closed), end: closed, ideal_end: lifecycle.computed_end.unwrap_or(closed) });
+    }
+    if let Some(ideal_end) = lifecycle.computed_end {
+        return Ok(BurndownWindow { start, end: ideal_end.max(now).max(start), ideal_end });
+    }
+
+    // Open without any planned end: the latest ticket time.
+    let latest = tasks
         .iter()
-        .filter_map(|(task_id, task)| done_sets.done_set(task_id).and_then(|done| crate::services::completion::current_completion_started_at(task, done)))
-        .max();
-
-    let mut end_candidates = Vec::new();
-    if let Some(dt) = lifecycle.actual_end {
-        end_candidates.push(dt);
-    }
-    if let Some(dt) = lifecycle.computed_end {
-        end_candidates.push(dt);
-    }
-    if let Some(dt) = lifecycle.planned_end {
-        end_candidates.push(dt);
-    }
-    if let Some(dt) = done_latest {
-        end_candidates.push(dt);
-    }
-    if let Some(dt) = task_modified_max {
-        end_candidates.push(dt);
-    }
-    if let Some(dt) = task_created_max {
-        end_candidates.push(dt);
-    }
-
-    let mut end = end_candidates
-        .into_iter()
+        .flat_map(|(task_id, task)| {
+            let completed = done_sets.done_set(task_id).and_then(|done| crate::services::completion::current_completion_started_at(task, done));
+            [time::parse_optional_datetime(&task.created), time::parse_optional_datetime(&task.modified), completed]
+        })
+        .flatten()
         .max()
         .ok_or_else(|| format!("Sprint #{} lacks plan/actual end timestamps and none of its tasks provide modified times.", record.id))?;
+    let end = if latest <= start { start + time::days(1) } else { latest };
 
-    if end <= start {
-        end = start + time::days(1);
-    }
-
-    Ok((start, end))
+    Ok(BurndownWindow { start, end, ideal_end: end })
 }
