@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-24T10:41:10.740922+00:00
-modified: 2026-12-24T14:32:22.974975+00:00
+modified: 2026-12-24T15:01:34.597092+00:00
 effort: 1.67pt
 relationships:
   blocks:
@@ -19,6 +19,7 @@ relationships:
   - DEV-1711
   - DEV-1732
   - DEV-1735
+  - DEV-1739
 comments:
 - date: 2026-12-24T10:41:20.648668+00:00
   author: claude
@@ -71,9 +72,30 @@ comments:
     - **Not checked:** the real gairola/foundera worktrees; that needs the installed lotar to include this commit.
     - **Minor, filed:** [DEV-1732](https://lotar.pyxzl.net/task/DEV-1732): the web settings text at `view/features/agents/ConfigAgentSection.vue:161` still says only done tickets lose their worktree. It depends on DEV-1712.
   job: job-20261224T141709.696Z-96
+- date: 2026-12-24T14:40:08.171180+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1712` onto `main` conflicts in `.tasks/DEV/1731.yml`; lotar aborted the rebase, `agent/DEV-1712` is unchanged.
+
+    - Rebased `agent/DEV-1712` onto `main` (`9f5fb4667343`): `2f6803fedefe`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 16 min on `2f6803fedefe`: https://github.com/localtaskrepo/lotar/actions/runs/51604186182
+    - `main` moved on during the checks: rebasing again
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51604186182'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51604186182'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51604186182'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A64a1df1762a910c4f226162f668ea7c750d871629a45fa32e729004d1e9f9b4b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A994f2e95db8a20d9f8817ebab6130941ad96f08db22020442f95ba6102f6eeb8
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A971ce545039164930dd595da898398486cbbd340365d56c9ece5d061f4aa6a51
 description: |-
   On 2026-12-24, 50 foundera and 43 gairola worktrees belonged to tickets in `Merging`. The work of nearly all of them is on `main` and pushed; the tickets wait for a production deploy (foundera FND-173, gairola G-153). `cleanup_on_done` removes a worktree only when its ticket is done, so they pile up for as long as a deploy waits, each with its `.tasks` copy and often a full `node_modules` (local LOCA-1493: `disk:builds`).
 
@@ -205,4 +227,14 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1735"]}'
+- at: 2026-12-24T14:40:17.207764+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A971ce545039164930dd595da898398486cbbd340365d56c9ece5d061f4aa6a51
+- at: 2026-12-24T15:01:34.597092+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1739"]}'
 fix_provider: claude

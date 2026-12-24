@@ -740,9 +740,36 @@ pub fn delete_landed_branch(repo_root: &std::path::Path, prefix: &str, branch: &
 /// in a worktree keep it. Waits while a job runs for the ticket; its end
 /// calls this again.
 pub(crate) fn cleanup_done_ticket_worktree(tasks_dir: &std::path::Path, ticket_id: &str) {
-    if ticket_done_state(tasks_dir, ticket_id) != Some(true) {
-        return;
+    if ticket_done_state(tasks_dir, ticket_id) == Some(true) {
+        cleanup_ticket_worktrees(tasks_dir, ticket_id, true);
     }
+}
+
+/// Whether a merge job recorded the commit `worktree` holds as landed
+/// (`record_landing`): later commits on its branch have no record.
+fn worktree_landing_recorded(repo_root: &std::path::Path, worktree: &AgentWorktree) -> bool {
+    rev_parse(&worktree.path, "HEAD").is_some_and(|commit| landing_recorded(repo_root, &worktree.branch, &commit))
+}
+
+/// Whether someone may still go on in the worktree of an open ticket whose
+/// work landed: a person whose answer the ticket waits for
+/// (`issue.waiting_states`) may give it in the job's thread, a queued job may
+/// continue a paused one there, and a T3 Code thread may run a turn or wait.
+fn open_ticket_needs_worktree(tasks_dir: &std::path::Path, ticket_id: &str, config: &ResolvedConfig) -> bool {
+    let Some((status, _)) = ticket_state(tasks_dir, ticket_id) else {
+        return true;
+    };
+    let same = |other: &str| crate::storage::identity::aliases_match(other, ticket_id);
+    config.waiting_states().iter().any(|waiting| waiting.eq_ignore_case(&status))
+        || AgentQueueService::list_pending(tasks_dir).map_or(true, |entries| entries.iter().any(|entry| same(&entry.ticket_id)))
+        || crate::services::agent_active_jobs::queued_elsewhere(tasks_dir).iter().any(|job| same(&job.ticket_id))
+        || thread_hold(tasks_dir, ticket_id).is_some()
+}
+
+/// Remove the ticket's worktrees that pass the checks, and its branches when
+/// it is `done`. An open ticket loses only worktrees with a recorded landing
+/// that nobody goes on in (DEV-1712), and keeps its branches.
+fn cleanup_ticket_worktrees(tasks_dir: &std::path::Path, ticket_id: &str, done: bool) {
     let Some((prefix, _)) = ticket_id.rsplit_once('-') else {
         return;
     };
@@ -767,11 +794,15 @@ pub(crate) fn cleanup_done_ticket_worktree(tasks_dir: &std::path::Path, ticket_i
     let (registry, _claim) = CleanupClaim::take(registry, ticket_id);
     let busy = registry.active_by_ticket.contains_key(ticket_id) || crate::services::agent_active_jobs::for_ticket_elsewhere(tasks_dir, ticket_id).is_some();
     drop(registry);
-    if busy {
+    // The state is read again under the claim: a job may have ended meanwhile.
+    if busy || ticket_done_state(tasks_dir, ticket_id) != Some(done) || (!done && open_ticket_needs_worktree(tasks_dir, ticket_id, &config)) {
         return;
     }
-    let delete_branches = config.agent().agent_worktree.cleanup_delete_branches;
+    let delete_branches = done && config.agent().agent_worktree.cleanup_delete_branches;
     for worktree in worktrees.iter().filter(|worktree| worktree.ticket_branch == branch) {
+        if !done && !worktree_landing_recorded(&repo_root, worktree) {
+            continue;
+        }
         // Its branch then goes with the idle branches below.
         if prune_missing_worktree(&repo_root, &worktree.path, &config).unwrap_or(false) {
             continue;
@@ -798,6 +829,8 @@ pub(crate) fn cleanup_done_ticket_worktree(tasks_dir: &std::path::Path, ticket_i
 /// that still has an agent worktree (DEV-574). A T3 Code thread's process
 /// often still runs in a worktree when its ticket goes Done, which keeps
 /// the worktree and its build output; nothing else would retry it.
+/// An open ticket whose work a merge job landed loses its worktree here too
+/// (DEV-1712): it may wait days for a deploy.
 pub(super) fn cleanup_done_worktrees(tasks_dir: &std::path::Path, config: &ResolvedConfig) {
     let Some(repo_root) = resolve_repo_root(tasks_dir) else {
         return;
@@ -806,12 +839,17 @@ pub(super) fn cleanup_done_worktrees(tasks_dir: &std::path::Path, config: &Resol
     let Ok(worktrees) = agent_worktrees(&repo_root, prefix) else {
         return;
     };
-    let tickets: std::collections::BTreeSet<_> = worktrees
-        .iter()
-        .map(|worktree| worktree.ticket_branch.strip_prefix(prefix.as_str()).unwrap_or(&worktree.ticket_branch).trim_start_matches('/').to_string())
-        .collect();
-    for ticket_id in tickets {
-        cleanup_done_ticket_worktree(tasks_dir, &ticket_id);
+    let mut tickets: std::collections::BTreeMap<_, Vec<_>> = std::collections::BTreeMap::new();
+    for worktree in &worktrees {
+        let ticket_id = worktree.ticket_branch.strip_prefix(prefix.as_str()).unwrap_or(&worktree.ticket_branch).trim_start_matches('/');
+        tickets.entry(ticket_id).or_default().push(worktree);
+    }
+    for (ticket_id, worktrees) in tickets {
+        match ticket_done_state(tasks_dir, ticket_id) {
+            Some(false) if !worktrees.iter().any(|worktree| worktree_landing_recorded(&repo_root, worktree)) => {}
+            Some(done) => cleanup_ticket_worktrees(tasks_dir, ticket_id, done),
+            None => {}
+        }
     }
 }
 

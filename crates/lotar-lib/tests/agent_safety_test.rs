@@ -958,6 +958,8 @@ mod git_required {
         let conflicts = Command::new("git").args(["merge-tree", "--write-tree", "HEAD", &branch]).current_dir(root).output().unwrap();
         assert!(!conflicts.status.success(), "the branch conflicts with main's version of the fix");
 
+        assert!(!worktree.exists(), "the merge job's end removes it (DEV-1712)");
+        git(root, &["worktree", "add", "-q", worktree.to_str().unwrap(), &branch]);
         fs::write(worktree.join("later.txt"), "later\n").unwrap();
         git(&worktree, &["add", "later.txt"]);
         git(&worktree, &["commit", "-q", "-m", "Work after the merge"]);
@@ -1210,6 +1212,95 @@ mod git_required {
         assert!(!worktree.exists(), "another ticket's job end removes it");
         assert!(!branch_exists(root, &branch));
         assert!(root.join("worktrees").join(&other.id).exists(), "the open ticket's worktree stays");
+    }
+
+    /// A ticket whose fix a merge job landed, still in `Todo`, and its
+    /// worktree; `keep` runs before the merge job ends.
+    fn landed_open_ticket(keep: impl FnOnce(&TestFixtures, &str, &Path)) -> (TestFixtures, String, std::path::PathBuf) {
+        common::require_git();
+        let (fixture, ticket) = setup("[ -f fix.txt ] || { echo fix > fix.txt && git add fix.txt && git commit -q -m Fix; }", true);
+        let config = fixture.tasks_root.join("config.yml");
+        let text = fs::read_to_string(&config).unwrap().replace("states: [Todo, Done]", "states: [Todo, Asked, Done]\n  waiting_states: [Asked]");
+        fs::write(&config, text).unwrap();
+        let worktree = fixture.get_temp_path().join("worktrees").join(&ticket);
+        add_merge_agent(&fixture, &format!("git merge -q --ff-only agent/{ticket}"));
+        AgentJobService::start_job_with_tasks_dir(request(&ticket), &fixture.tasks_root).unwrap();
+        wait_idle();
+        assert!(worktree.exists(), "the worktree stays until the work landed");
+        keep(&fixture, &ticket, &worktree);
+        let merge_job = run_merge_job(&fixture, &ticket);
+        assert_eq!(merge_job.status, "completed", "{:?}", merge_job.last_message);
+        (fixture, ticket, worktree)
+    }
+
+    /// The end of a job for another ticket, which retries the cleanup.
+    fn end_another_job(fixture: &TestFixtures) {
+        let other = TaskCreate { title: "Another ticket".into(), project: Some("SAFE".into()), ..Default::default() };
+        let other = TaskService::create(&mut fixture.create_storage(), other).unwrap();
+        AgentJobService::start_job_with_tasks_dir(request(&other.id), &fixture.tasks_root).unwrap();
+        wait_idle();
+        assert!(fixture.get_temp_path().join("worktrees").join(&other.id).exists(), "a ticket without a landing keeps its worktree");
+    }
+
+    /// DEV-1712: tickets that wait for a deploy after their merge kept their
+    /// worktrees for as long as the deploy took.
+    #[test]
+    fn a_landed_ticket_loses_its_worktree_before_done_and_a_later_job_gets_a_new_one() {
+        let (fixture, ticket, worktree) = landed_open_ticket(|_, _, _| ());
+        let root = fixture.get_temp_path();
+        let branch = format!("agent/{ticket}");
+        assert!(!worktree.exists(), "the merge job's end removes it while the ticket is open");
+        assert!(branch_exists(root, &branch), "the branch stays until the ticket is done");
+
+        let job = AgentJobService::start_job_with_tasks_dir(request(&ticket), &fixture.tasks_root).unwrap();
+        wait_idle();
+        let job = AgentJobService::get_job(&job.id).unwrap();
+        assert_eq!(job.status, "completed", "{:?}", job.last_message);
+        assert_eq!(job.worktree_path.as_deref().map(Path::new), Some(worktree.as_path()));
+
+        set_status(&fixture, &ticket, "Done", TaskUpdateContext::default());
+        assert!(!branch_exists(root, &branch), "Done deletes the branch");
+    }
+
+    #[test]
+    fn a_landed_open_tickets_worktree_stays_with_uncommitted_or_unlanded_work() {
+        let (fixture, ticket, worktree) =
+            landed_open_ticket(|fixture, ticket, _| set_status(fixture, ticket, "Asked", TaskUpdateContext::automation_disabled()));
+        fs::write(worktree.join("notes.txt"), "notes\n").unwrap();
+        set_status(&fixture, &ticket, "Todo", TaskUpdateContext::automation_disabled());
+        end_another_job(&fixture);
+        assert!(worktree.join("notes.txt").exists(), "uncommitted work keeps it");
+        git(&worktree, &["add", "notes.txt"]);
+        git(&worktree, &["commit", "-q", "-m", "Work after the merge"]);
+        end_another_job(&fixture);
+        assert!(worktree.exists(), "a commit after the landing keeps it");
+        git(&worktree, &["reset", "-q", "--hard", "HEAD~1"]);
+        end_another_job(&fixture);
+        assert!(!worktree.exists());
+    }
+
+    #[test]
+    fn a_landed_open_tickets_worktree_stays_while_a_process_runs_in_it() {
+        let mut process = None;
+        let (fixture, _, worktree) =
+            landed_open_ticket(|_, _, worktree| process = Some(Command::new("sleep").arg("300").current_dir(worktree).spawn().unwrap()));
+        assert!(worktree.exists());
+        let mut process = process.unwrap();
+        process.kill().unwrap();
+        process.wait().unwrap();
+        end_another_job(&fixture);
+        assert!(!worktree.exists(), "a later job end removes it");
+    }
+
+    /// The person's answer may go on in the job's thread, which runs there.
+    #[test]
+    fn a_landed_ticket_that_waits_for_a_person_keeps_its_worktree() {
+        let (fixture, ticket, worktree) =
+            landed_open_ticket(|fixture, ticket, _| set_status(fixture, ticket, "Asked", TaskUpdateContext::automation_disabled()));
+        assert!(worktree.exists());
+        set_status(&fixture, &ticket, "Todo", TaskUpdateContext::automation_disabled());
+        end_another_job(&fixture);
+        assert!(!worktree.exists());
     }
 
     /// DEV-647: under load `git worktree remove` ran 38 s while Done's

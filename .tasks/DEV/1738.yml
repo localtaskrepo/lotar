@@ -1,14 +1,54 @@
 title: 'lotar push ignores when_empty: clear for a GitHub body, and add: labels for a ticket without tags'
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@review'
 created: 2026-12-24T14:32:09.631085+00:00
-modified: 2026-12-24T14:32:10.561925+00:00
+modified: 2026-12-24T14:45:29.709861+00:00
 effort: 2.30pt
 relationships:
   related:
   - DEV-1735
+  - DEV-1736
+  - DEV-1737
+comments:
+- date: 2026-12-24T14:45:21.522231+00:00
+  author: claude
+  text: |-
+    A push now clears the GitHub body under `when_empty: clear`, and a new issue gets its `add` labels without tags.
+
+    - **Body**: `clear` sends an empty body once; the next pull leaves it empty and a second push sends nothing. `skip` or no setting leaves the body alone.
+    - **`add`, new issue**: the labels are sent under `skip`, `clear` and no setting.
+    - **`add`, update**: `skip` sends nothing; `clear` leaves only the `add` labels.
+    - **Also fixed, `skip`**: when `priority` or `type` also maps to `labels`, a push from a ticket without tags removed the issue's other labels. They now stay; only labels in that field's `values` are replaced. If the issue can't be read first, labels are left out with a warning.
+    - **Jira**: clearing the description already worked (now tested). `add` and the label removal had the same bugs, fixed. A cleared field that is already empty in Jira (assignee, custom text) was sent again on every push; fixed.
+    - **Tests**: 7 in `provider_tests.rs`, module `empty_fields`, for both providers. 6 failed before the fix; the 7th guards `skip` on the description, which already worked.
+    - **Docs**: `docs/help/sync.md` has a table for `add` with `when_empty`; `docs/developers/sync.md` has the rules.
+    - **Overlap**: DEV-1736 (`162c3b990`) and DEV-1737 (`76c9304ab`) change the same files. A trial merge of each with this commit has no conflicts; both threads were told. Main has no new commits.
+  report:
+    commits:
+    - hash: 17a12af3d
+      what: push honours clear and add for empty fields, with tests and docs
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches these files
+    - command: cargo nextest run --cargo-profile dev -E 'test(sync)'
+      result: passed
+      reason: 106 tests
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    - command: push to real GitHub or Jira
+      result: not_run
+      reason: tested against the local mock API
+    next: Review 17a12af3d
+  job: job-20261224T143524.295Z-120
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A76dc203a1d74a2965c78c92be452f4b57063a719b56c5be8cb4ad64d00ed5456
 description: |-
   Found in the spare pass DEV-1735, reproduced with the installed `lotar` 0.18.0-next.11 against a local mock GitHub server. Both happen when the local field is empty.
 
@@ -25,6 +65,8 @@ description: |-
   - [ ] Updating an existing issue from a ticket without tags never removes labels under `skip`; under `clear` the `add` labels remain.
   - [ ] Jira is checked for both cases, and fixed where it behaves the same.
   - [ ] Tests that fail before the fix cover each case; `docs/help/sync.md` and `docs/developers/sync.md` say how `add` and `when_empty` combine.
+tags:
+- spare
 history:
 - at: 2026-12-24T14:32:09.948107+00:00
   actor: claude
@@ -36,3 +78,45 @@ history:
   changes:
   - field: effort
     new: 2.30pt
+- at: 2026-12-24T14:35:23.670873+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-24T14:35:23.955656+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-24T14:40:47.150010+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T14:40:48.421613+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A76dc203a1d74a2965c78c92be452f4b57063a719b56c5be8cb4ad64d00ed5456
+- at: 2026-12-24T14:42:34.424674+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1736"]}'
+- at: 2026-12-24T14:43:28.048876+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1737"]}'
+- at: 2026-12-24T14:45:29.709861+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

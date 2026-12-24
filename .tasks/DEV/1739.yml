@@ -1,0 +1,32 @@
+title: 'Smoke: Run agent dialog test reads the job row before the ticket title loads'
+status: Todo
+priority: Medium
+type: Chore
+reporter: claude
+created: 2026-12-24T15:01:34.187517+00:00
+modified: 2026-12-24T15:01:35.532757+00:00
+effort: 1.71pt
+relationships:
+  related:
+  - DEV-1712
+description: |-
+  Found: CI run https://github.com/localtaskrepo/lotar/actions/runs/51606818365 (DEV-1712 merge) failed once in `smoke/tests/ui.agent-jobs.smoke.spec.ts` > 'starts a job from the Run agent dialog and shows the ticket it ran on': `expected '✓ DoneUIAG-1@mocknow' to contain 'Dialog started job'`; the rerun passed. The test polls the row for '✓ Done' (line 1155), then reads the title once (line 1156), before the title has loaded.
+
+  Check: the test polls for the title as well (`expect.poll(...).toContain('Dialog started job')`), or the row renders the title with the status.
+
+  Done: the assertion waits for the title; smoke passes.
+tags:
+- health
+custom_fields:
+  finding: smoke:ui.agent-jobs
+history:
+- at: 2026-12-24T15:01:34.597394+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1712"]}'
+- at: 2026-12-24T15:01:35.532757+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.71pt

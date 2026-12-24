@@ -1,18 +1,66 @@
 title: lotar scan keeps only the first tag of [tags=infra,login] and drops the rest
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-24T14:21:35.675638+00:00
-modified: 2026-12-24T14:32:57.750923+00:00
+modified: 2026-12-24T14:47:10.485542+00:00
 effort: 2.30pt
 relationships:
   related:
   - DEV-1630
   - DEV-1726
+  - DEV-1734
+comments:
+- date: 2026-12-24T14:36:46.390422+00:00
+  author: claude
+  text: |-
+    `lotar scan` now gives the ticket every tag of `[tags=infra,login]`, and `[tag=a,b]` works the same way.
+
+    - **Fix** in `crates/lotar-core/src/utils/scan.rs`: a part without `=` counts as one more value of the `tag`/`tags` before it. After any other key (`[priority=high, note]`) the block stays text, as before.
+    - **Tests** in `crates/lotar-lib/tests/scanner_features_test.rs`: a new one covers all the ticket's cases through CLI and REST, with `strip_attributes` on and off. The DEV-1630 title test now checks the tags too.
+    - **Unchanged**: `[tag=two words]` stays one tag, while `[tags=two words]` gives two.
+    - **Docs**: `docs/help/scan.md` says several tags go with commas.
+    - No overlap with `main` or another running thread.
+  report:
+    commits:
+    - hash: ce44d3546
+      what: scan keeps every tag of a comma list, for tag and tags
+    checks:
+    - command: new scan tests on the old code
+      result: failed
+      reason: expected, they show the bug
+    - command: cargo nextest run --cargo-profile dev -E 'test(/scan/)'
+      result: passed
+      reason: 121 tests
+    - command: npm run lint
+      result: passed
+      reason: every part, run separately
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261224T142454.943Z-103
+- date: 2026-12-24T14:46:56.620773+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `git diff main...HEAD` (`ce44d3546`), the ticket's Done when, the fix comment, DEV-1630/DEV-1726/DEV-1734, AGENTS.md, recent `scan.rs` history on main (no overlap).
+    - **Fix holds:** `is_metadata_block` in `crates/lotar-core/src/utils/scan.rs` now treats `tag` like `tags`. Blocks with a bare part after another key, or with empty parts, are still rejected before `parse_inline_attributes` sees them, so `[priority=high, note]` stays text and no empty tag is possible.
+    - **Done when:** every case is in `scan_keeps_every_tag_of_a_comma_list` (`crates/lotar-lib/tests/scanner_features_test.rs`), through CLI and REST, with `strip_attributes` on and off. The DEV-1630 test now checks the tags too.
+    - **Failing first:** with main's `scan.rs`, both `ticket_titles` tests fail. File restored, tree clean.
+    - **Reran:** `cargo nextest run --cargo-profile dev -E 'test(/scan/)'` gave 121 passed; `rustfmt --check` passed on the changed files; `cargo clippy -p lotar-core -p lotar-lib --all-targets` gave no warnings.
+    - **Docs:** the one line added to `docs/help/scan.md` matches the behavior.
+    - No UI changes, no stray files, no minor findings filed.
+  job: job-20261224T143658.055Z-127
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A60216924738e6172a2c5182d89d6c480543d27166b43212f453801e6535de642
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6e20e20d683444c8a86820507c9cbb7cd17669daf988e6ecbf7e1ec553320c39
 description: |-
   Found in the spare pass DEV-1726, reproduced in a scratch workspace with the installed `lotar`.
 
@@ -71,3 +119,41 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A60216924738e6172a2c5182d89d6c480543d27166b43212f453801e6535de642
+- at: 2026-12-24T14:36:57.585821+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-24T14:37:31.536578+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1734"]}'
+- at: 2026-12-24T14:45:07.889970+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6e20e20d683444c8a86820507c9cbb7cd17669daf988e6ecbf7e1ec553320c39
+- at: 2026-12-24T14:47:10.099949+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-24T14:47:10.485542+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude

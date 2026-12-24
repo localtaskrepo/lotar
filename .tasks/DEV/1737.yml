@@ -1,14 +1,52 @@
 title: lotar push skips a title or description edit that only changes upper and lower case, and the next pull undoes it
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
+assignee: '@review'
 created: 2026-12-24T14:32:08.846390+00:00
-modified: 2026-12-24T14:32:09.810689+00:00
+modified: 2026-12-24T14:43:36.704963+00:00
 effort: 2.30pt
 relationships:
   related:
   - DEV-1735
+  - DEV-1736
+  - DEV-1738
+comments:
+- date: 2026-12-24T14:43:27.587004+00:00
+  author: claude
+  text: |-
+    A push now sends a title or description edit that only changes upper and lower case, on GitHub and Jira.
+
+    - **Compared with case:** GitHub title and body; Jira `summary`, `description` and custom text fields.
+    - **Compared without case, as before:** labels, status, people, types, priorities, and any value translated through `values`. That also holds for a status, priority or person mapped to a Jira custom field.
+    - **Push right after a pull sends nothing:** also with CRLF, trailing blank lines, or a tab in the title. The tab case sent a needless title update before. A Jira description is compared after the same conversion a push does, so lost spacing is no difference.
+    - **Tests:** three in `provider_tests.rs` (`text_case`), pull then push for both providers. All three failed before the fix.
+    - **Docs:** `docs/help/sync.md` and `docs/developers/sync.md` say what counts as a difference.
+    - **Overlap:** none on main. DEV-1736 (`162c3b990`) merges cleanly. DEV-1738 edits the same files on other lines and has no commit yet; its agent knows of this change.
+  report:
+    commits:
+    - hash: 76c9304ab
+      what: push compares free text with its case
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(/sync/)'
+      result: passed
+      reason: 102 tests
+    - command: npm run lint (its parts, run in parallel)
+      result: passed
+    - command: npm run test:changed -- --list
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    - command: live GitHub or Jira
+      result: not_run
+      reason: tested against the local mock API
+    next: review
+  job: job-20261224T143519.319Z-118
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3e609f938b2e44f4dcebbccf3cb1465e16d2648c73be90c34b9736e81fe17f43
 description: |-
   Found in the spare pass DEV-1735, reproduced with the installed `lotar` 0.18.0-next.11 against a local mock GitHub server.
 
@@ -23,6 +61,8 @@ description: |-
   - [ ] Labels, status, assignees and other names still compare without case, so they cause no needless updates.
   - [ ] A push right after a pull sends nothing, also for a body with CRLF line endings or trailing blank lines.
   - [ ] Tests that fail before the fix cover title and description for both providers.
+tags:
+- spare
 history:
 - at: 2026-12-24T14:32:09.269573+00:00
   actor: claude
@@ -34,3 +74,40 @@ history:
   changes:
   - field: effort
     new: 2.30pt
+- at: 2026-12-24T14:35:18.750752+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-24T14:35:18.878789+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-24T14:38:58.313015+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T14:38:59.628481+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3e609f938b2e44f4dcebbccf3cb1465e16d2648c73be90c34b9736e81fe17f43
+- at: 2026-12-24T14:43:28.048744+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1736","DEV-1738"]}'
+- at: 2026-12-24T14:43:36.704963+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

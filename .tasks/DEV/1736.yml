@@ -1,14 +1,49 @@
 title: lotar pull from a GitHub remote with a filter such as label:bug finds no issues and reports success
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
+assignee: '@review'
 created: 2026-12-24T14:32:08.024695+00:00
-modified: 2026-12-24T14:32:09.112246+00:00
+modified: 2026-12-24T14:43:28.048572+00:00
 effort: 2.30pt
 relationships:
   related:
   - DEV-1735
+  - DEV-1738
+  - DEV-1737
+comments:
+- date: 2026-12-24T14:42:33.741079+00:00
+  author: claude
+  text: |-
+    A GitHub filter such as `label:bug` now brings in open and closed issues.
+
+    - **Cause:** LoTaR added `state:all` to the search, which GitHub doesn't know, so nothing matched. It no longer sends it.
+    - **`state:all` in your filter** is dropped (any case, also `state:"all"`); inside a quoted label it stays.
+    - **`is:open` was broken too:** it also got `state:all` added and found nothing. It works now; `state:open` and `state:closed` are sent as before.
+    - **Live check** with the built `lotar` on `cli/cli` (`label:bug`, 1–20 Jan 2024), `pull --dry-run`: no state term 13, `state:all` 13, `state:open` 1, `is:open` 1, `state:closed` 12. `sync check` answers OK for all five.
+    - **Tests:** three failed before the fix and pass now (query, pull, `sync check`); the old test that expected `state:all` is replaced.
+    - **Docs:** `docs/help/sync.md` and `docs/developers/sync.md` say what a filter without a state term returns.
+    - **Overlap:** none on main. DEV-1738 edits other parts of `mapping.rs` and the same two docs.
+  report:
+    commits:
+    - hash: 162c3b990
+      what: drop state:all from the GitHub search query, tests, docs
+    checks:
+    - command: cargo nextest run -E 'test(/sync/)'
+      result: passed
+    - command: npm run lint (its seven parts, run in parallel)
+      result: passed
+    - command: npm run test:changed -- --list
+      result: passed
+      reason: picks no UI or smoke spec
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261224T143505.136Z-117
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae4a98aa3cb6fe96f93b17b27c7c7e2c5da6967bab4a27b272de19c5bdad26459
 description: |-
   Found in the spare pass DEV-1735.
 
@@ -23,11 +58,13 @@ description: |-
   The unit test `github_query_adds_state_when_missing` in `mapping.rs` expects `state:all`, so it holds the bug in place.
 
   ## Done when
-  - [ ] A filter without a state term is sent without `state:all`, for `lotar pull` and `lotar sync check`; a search on GitHub with the sent query finds open and closed issues.
-  - [ ] A `state:all` the user wrote in the filter no longer empties the result (dropped, or refused with an error that names it).
-  - [ ] `state:open`, `state:closed` and `is:open` in a filter work as today.
-  - [ ] A test that fails before the fix covers the query; the old test is corrected.
-  - [ ] `docs/help/sync.md` and `docs/developers/sync.md` say what a filter without a state term returns.
+  - [x] A filter without a state term is sent without `state:all`, for `lotar pull` and `lotar sync check`; a search on GitHub with the sent query finds open and closed issues.
+  - [x] A `state:all` the user wrote in the filter no longer empties the result (dropped, or refused with an error that names it).
+  - [x] `state:open`, `state:closed` and `is:open` in a filter work as today.
+  - [x] A test that fails before the fix covers the query; the old test is corrected.
+  - [x] `docs/help/sync.md` and `docs/developers/sync.md` say what a filter without a state term returns.
+tags:
+- spare
 history:
 - at: 2026-12-24T14:32:08.479389+00:00
   actor: claude
@@ -39,3 +76,50 @@ history:
   changes:
   - field: effort
     new: 2.30pt
+- at: 2026-12-24T14:35:03.319700+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-24T14:35:03.439298+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-24T14:38:29.966494+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T14:38:31.196081+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae4a98aa3cb6fe96f93b17b27c7c7e2c5da6967bab4a27b272de19c5bdad26459
+- at: 2026-12-24T14:42:33.499749+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -5 lines
+- at: 2026-12-24T14:42:34.424493+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1738"]}'
+- at: 2026-12-24T14:42:45.438222+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-24T14:43:28.048572+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1737"]}'
+fix_provider: claude

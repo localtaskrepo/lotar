@@ -557,7 +557,7 @@ pub struct AgentWorktreeConfig {
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub max_parallel_jobs: Option<usize>,
     /// Automatically remove the worktree when the ticket is in a done state
-    /// after a successful job.
+    /// after a successful job, or once a merge job landed its work.
     #[serde(default)]
     pub cleanup_on_done: bool,
     /// Remove the worktree after a failed job.

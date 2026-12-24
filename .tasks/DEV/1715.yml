@@ -1,15 +1,16 @@
 title: A ticket created without a type becomes an Epic over REST and MCP, but a Feature in the CLI
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-24T11:10:58.418090+00:00
-modified: 2026-12-24T12:47:25.800961+00:00
+modified: 2026-12-24T14:37:31.647618+00:00
 effort: 2.34pt
 relationships:
   related:
   - DEV-1697
+  - DEV-1714
+  - DEV-1523
 comments:
 - date: 2026-12-24T11:56:53.812672+00:00
   author: claude
@@ -55,9 +56,53 @@ comments:
     - **Side changes checked:** removing `ensure_leading_uppercase` leaves no callers. The forwarded-write path (`instance_writes.rs:310`) gains the same branch-alias check. The UI doesn't pick the first type itself.
     - **Findings:** none. No tickets filed. Not run: smoke and the full suites, which the merge runs.
   job: job-20261224T115705.820Z-304
+- date: 2026-12-24T14:34:14.208698+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1715` is in `main`.
+
+    - Rebased `agent/DEV-1715` onto `main` (`c8c5829e77db`): `a5e8ea757461`
+    - Waited 13 min after CI for the merge of DEV-1714 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `a5e8ea757461`: https://github.com/localtaskrepo/lotar/actions/runs/51601259451
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1715` onto `main` (`de7b03b3a539`): `c615b51ca701`
+    - The CI run passed on `a5e8ea757461`, and the rebase onto `main` was clean: `c615b51ca701` landed without a new run
+    - Fast-forwarded `main` to `c615b51ca701`
+    - Amended the pending `.tasks` changes into the merged commit: `6d79ce7cbd0d`
+    - Pushed 3 commits to `origin/main`
+  report:
+    commits:
+    - hash: 82805765c
+      what: DEV-1731 harnessmux McpServer::Sse needs an arm in run_inputs.rs mcp_server when lotar moves past harnessmux 0.6.3
+    - hash: de7b03b3a
+      what: DEV-1714 lotar list mine:false lists your own tickets, the same as mine:true, and any other value does too
+    - hash: 6d79ce7cb
+      what: DEV-1715 A ticket created without a type becomes an Epic over REST and MCP, but a Feature in the CLI
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51601259451, on `a5e8ea757461` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51601259451, on `a5e8ea757461` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51601259451, on `a5e8ea757461` before a clean rebase'
+- date: 2026-12-24T14:37:13.198218+00:00
+  author: automation
+  text: DEV-1715 is on main (`@localtaskrepo/lotar` at `6d79ce7cb`, `step lotar` at `6d79ce7cb`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 6d79ce7cbd0da5f625822dfd39af8c1e2a8eb825
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adc7d760ab152d61ee0c98d234f3b3f6eb5376fb565a3d7453a398edfb5702be2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af23ba4191f2ca5827562ef94d7eea74f0affd3622eb07011b17d9a813d9b5add
+releases:
+- 34
 description: |-
   A ticket created without a type gets a different type depending on the way in: the CLI uses Feature when the project has it, REST and MCP use the first type in `issue.types`. In a project made with the `agile` template that is Epic, and lotar starts no agent job for an Epic.
 
@@ -144,5 +189,49 @@ history:
     new: '@merge'
   - field: tags
     old: api, spare, review-passed
+    new: api, spare
+- at: 2026-12-24T14:34:16.282241+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1714"]}'
+- at: 2026-12-24T14:34:21.254558+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: api, spare
+    new: api, spare, live-pending
+- at: 2026-12-24T14:37:12.262659+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-24T14:37:13.935022+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-24T14:37:15.247128+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: api, spare, live-pending
+    new: api, spare, live-closing
+- at: 2026-12-24T14:37:17.233514+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-24T14:37:31.241303+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-24T14:37:31.647618+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: api, spare, live-closing
     new: api, spare
 fix_provider: claude

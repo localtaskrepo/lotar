@@ -1,11 +1,11 @@
 title: 'Sprint burndown runs until the last ticket edit: a sprint closed in June gets a 206-day chart, and an overdue sprint''s ideal line slides'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-24T11:54:16.408053+00:00
-modified: 2026-12-24T12:42:28.058569+00:00
+modified: 2026-12-24T14:39:54.588340+00:00
 effort: 2.36pt
 relationships:
   related:
@@ -42,8 +42,23 @@ comments:
       reason: the merge runs them
     next: Review
   job: job-20261224T115514.802Z-301
+- date: 2026-12-24T14:39:28.960126+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `bd82df453` (the only commit on `main..HEAD`), the ticket's Done when and fix comment. The touched files have no newer commits on main.
+    - **Done when:** a closed sprint ends on its close day, and tickets edited or finished later don't change it. An open sprint ends on its computed end, an overdue one today. The ideal line is 0 from the computed end on, for tasks, points and hours, and a sprint closed early ends above 0. Without a planned end, a closed sprint's ideal aims at the close and an open one keeps the latest ticket time. `Ideal horizon` now prints `ideal_days`. `docs/help/sprints.md` says where the chart ends. Every item is met in `sprint_timing.rs` and `sprint_reports.rs`.
+    - **Callers:** CLI, REST (`routes/sprints.rs:346`) and MCP (`mcp/server/handlers/sprints.rs:318`) all pass `Timestamp::now()`. The JSON payload is unchanged; the removed `day_span` field only fed the text output.
+    - **Reran:** `cargo nextest run --cargo-profile dev -E 'test(/dev1720_burndown_window_test::/) | test(/sprint/) | test(/burndown/) | test(/dev21_/)'`: 221 passed. `cargo clippy --all-targets`: no warnings. `rustfmt --check` on the 4 Rust files passed.
+    - **By hand:** I used the built CLI on a scratch project. The sprint closed on June 5, with a ticket finished and one commented on today, shows 5 rows, 3 remaining and `Ideal horizon: 4 days`. The overdue sprint planned to Dec 18 shows ideal 0 from Dec 18, with rows to today.
+    - **Failing first:** I didn't rerun the new tests on the old code. Their window lengths can't pass with an end taken from the last ticket edit, which is Dec 20 in the test data.
+    - **Not run:** the full `npm run lint`, `npm test` and smoke (the merge runs them). `test:changed` wasn't run because no UI files changed.
+    - **Findings:** none. No tickets filed.
+  job: job-20261224T143733.577Z-107
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acf159bdb834dcda514b00849438ec416eac1b38cbfa2a41735f9a69e03e7bfb5
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A93718446f0096deca4fab9dd2a152dcd74a365ca37c42d5b8c8de26ed6be82e0
 description: |-
   A sprint's burndown runs until its tickets were last touched, not until the sprint ended. A sprint closed in June shows a 206-day chart in December once someone comments on one of its tickets, and its ideal line is flat. For an overdue sprint the ideal line slides along, so the chart hides that the sprint is late. Found in the spare pass DEV-1716 (2026-12-24, build of `58b16e97e`).
 
@@ -126,4 +141,27 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-24T14:37:54.784864+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A93718446f0096deca4fab9dd2a152dcd74a365ca37c42d5b8c8de26ed6be82e0
+- at: 2026-12-24T14:39:47.504645+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, spare
+    new: backend, spare, review-passed
+- at: 2026-12-24T14:39:54.588340+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: backend, spare, review-passed
+    new: backend, spare
 fix_provider: claude

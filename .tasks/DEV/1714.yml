@@ -1,11 +1,10 @@
 title: lotar list mine:false lists your own tickets, the same as mine:true, and any other value does too
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-24T11:10:57.483436+00:00
-modified: 2026-12-24T14:33:05.615743+00:00
+modified: 2026-12-24T14:37:42.996279+00:00
 effort: 2.34pt
 relationships:
   related:
@@ -13,6 +12,8 @@ relationships:
   - DEV-1676
   - DEV-1677
   - DEV-1699
+  - DEV-1715
+  - DEV-1523
 comments:
 - date: 2026-12-24T12:35:02.064931+00:00
   author: claude
@@ -116,10 +117,22 @@ comments:
       reason: CI https://github.com/localtaskrepo/lotar/actions/runs/51599300439 on 42a84dcff86c
     next: Delivery by the completion rule
   job: job-20261224T135503.572Z-76
+- date: 2026-12-24T14:37:34.167880+00:00
+  author: automation
+  text: DEV-1714 is on main (`@localtaskrepo/lotar` at `de7b03b3a`, `step lotar` at `6d79ce7cb`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: de7b03b3a5395c3e5586099b13fb3cd6f8ee3146
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab2ce82d627b583d59ed1e97c5954f9fec7c52819757e5ad60875bcd7f002a73a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4971da5c36e87ed1ee3e251dceb2e31ec2a0aed9aaf7ce76590b92805bfa3be0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2c7fca49b1a35dcc4f1dcb6146ab5245a656859e53c09d283acf7ba34ecf09d1
+releases:
+- 34
 description: |-
   `mine:false` lists the tickets assigned to you, the same as `mine:true`. So does any other value, such as `mine:banana`. `-mine:false` leaves your tickets out.
 
@@ -145,7 +158,6 @@ description: |-
 tags:
 - cli
 - spare
-- live-pending
 history:
 - at: 2026-12-24T11:10:58.685642+00:00
   actor: claude
@@ -232,4 +244,42 @@ history:
   - field: tags
     old: cli, spare
     new: cli, spare, live-pending
+- at: 2026-12-24T14:34:16.279609+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1715"]}'
+- at: 2026-12-24T14:37:33.789851+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-24T14:37:34.443402+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-24T14:37:34.946101+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-pending
+    new: cli, spare, live-closing
+- at: 2026-12-24T14:37:36.058011+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-24T14:37:42.768198+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-24T14:37:42.996279+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-closing
+    new: cli, spare
 fix_provider: claude
