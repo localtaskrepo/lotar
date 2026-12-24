@@ -141,11 +141,6 @@ pub fn env_project_name() -> Option<String> {
     Some(value.trim().to_string()).filter(|name| !name.is_empty())
 }
 
-/// [`env_project_name`], when it is what makes `prefix` the default project.
-pub fn env_project_name_for(prefix: &str, tasks_dir: &Path) -> Option<String> {
-    env_project_name().filter(|name| resolve_project_input(name, tasks_dir) == prefix)
-}
-
 pub fn apply_env_overrides(config: &mut GlobalConfig) -> EnvOverrideReport {
     let mut report = EnvOverrideReport::default();
 

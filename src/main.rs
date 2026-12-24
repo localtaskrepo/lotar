@@ -141,8 +141,12 @@ fn main() {
         }
     });
     // `usage` is machine-wide, so it runs without a tasks directory (DEV-862).
-    if !matches!(cli.command, Commands::Usage { .. }) {
-        std::cell::LazyCell::force(&resolver);
+    if !matches!(cli.command, Commands::Usage { .. })
+        && let Err(err) = lotar::config::resolution::check_cli_default_project(&resolver.path)
+    {
+        let early_level = if cli.verbose { output::LogLevel::Info } else { cli.log_level };
+        output::OutputRenderer::new(cli.format, early_level).emit_error(format_args!("Invalid --config override: {}", err));
+        std::process::exit(1);
     }
 
     // Create output renderer

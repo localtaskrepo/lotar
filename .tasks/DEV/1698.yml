@@ -1,17 +1,19 @@
 title: config set default.project with a full name stores another project's prefix
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-23T23:47:10.548514+00:00
-modified: 2026-12-24T06:49:15.231695+00:00
+modified: 2026-12-24T07:03:02.356398+00:00
 effort: 2.36pt
 relationships:
   related:
   - DEV-1694
   - DEV-1701
   - DEV-1695
+  - DEV-1693
+  - DEV-1523
+  - DEV-1673
 comments:
 - date: 2026-12-24T06:13:35.673402+00:00
   author: claude
@@ -95,10 +97,48 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51527474407, on `a726ebe7c974` before a clean rebase'
     next: The merge agent takes over in a new session
+- date: 2026-12-24T06:49:50.521294+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `c1acf7d4e`.
+
+    - LoTaR had fast-forwarded `main` to the fix; the DEV-1693 commit it waited on was already on `origin`, so only this ticket's commit was unpushed.
+    - Amended the leftover `.tasks` changes (`DEV-1576`, `DEV-1600`, `DEV-1698`) into the merged commit: `c1acf7d4e`. Then `git push`: `0c7bcf8fd..c1acf7d4e`.
+    - Checks: not rerun. They passed on CI (run `51527474407`), and the later rebase was clean.
+    - No rules or agent profiles changed, so no `lotar trust` was needed.
+    - Finding `cli:default-project-set-shortens-name` names no check command. The review checked it by hand on this same code, and the new tests in CI cover it.
+    - Follow-up already filed: DEV-1701 (the `--config` override). No new tickets.
+  report:
+    commits:
+    - hash: c1acf7d4e
+      what: config set default.project resolves the name as --project does (CLI, REST, MCP)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/51527474407 on a726ebe7c974; clean rebase to 094d0ab2c
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/51527474407 on a726ebe7c974; clean rebase to 094d0ab2c
+    - command: npm run -s smoke
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/51527474407 on a726ebe7c974; clean rebase to 094d0ab2c
+  job: job-20261224T063158.617Z-30
+- date: 2026-12-24T06:50:52.604867+00:00
+  author: automation
+  text: DEV-1698 is on main (`@localtaskrepo/lotar` at `c1acf7d4e`, `step lotar` at `c1acf7d4e`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: c1acf7d4efc0fb3ead2da277ae8f16c34418cbec
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A15d27203d3d6b856ec84062de6d9f862013f209179deefd29157cbaefd7415de
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A72dfeefa26a4884fba47235e15e0829eb3d705afccdb0791f1ec21540cd9f0a1
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A50c756b95ee8b9a45e974d0dced45ebbbfef3c26c1d015efecef7a9fd35dfba0
+releases:
+- 34
 description: |-
   Found while fixing DEV-1694: next to a project AUTH named AUTH, `lotar config set default.project AUTHOR --global` reports success and stores `AUTH`, so later creates without `--project` go into AUTH.
 
@@ -212,4 +252,53 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A50c756b95ee8b9a45e974d0dced45ebbbfef3c26c1d015efecef7a9fd35dfba0
+- at: 2026-12-24T06:49:50.891140+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1693"]}'
+- at: 2026-12-24T06:50:08.623252+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, live-pending
+- at: 2026-12-24T06:50:52.317993+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-24T06:50:52.786860+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-24T06:50:53.123253+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-closing
+- at: 2026-12-24T06:50:53.687482+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-24T06:50:57.755755+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-24T06:50:57.944784+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-closing
+    new: health, spare
+- at: 2026-12-24T07:03:02.356398+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1673"]}'
 fix_provider: claude

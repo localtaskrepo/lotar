@@ -607,8 +607,8 @@ impl TaskService {
             if let Ok(config) = crate::config::resolution::load_and_merge_configs(Some(tasks_root)) {
                 let default = config.default_project.trim();
                 if !default.is_empty() {
-                    // Already the prefix when the environment gave a name.
-                    if crate::config::env_overrides::env_project_name_for(default, tasks_root).is_some() {
+                    // Already the prefix when `--config` or the environment gave a name.
+                    if crate::config::resolution::override_project_name_for(default, tasks_root).is_some() {
                         return default.to_string();
                     }
                     return crate::utils::project::resolve_project_input(default, tasks_root);
@@ -2829,7 +2829,7 @@ impl TaskService {
         });
         // Without one, the default project's when it is a full name (DEV-1694).
         let default_name =
-            crate::config::env_overrides::env_project_name_for(&config.default_project, tasks_root).unwrap_or_else(|| config.default_project.clone());
+            crate::config::resolution::override_project_name_for(&config.default_project, tasks_root).unwrap_or_else(|| config.default_project.clone());
         let default_name = Some(default_name.as_str()).filter(|name| crate::utils::project::needs_project_name(name, project, tasks_root));
         if let Some(name) = project_name.or(default_name).map(str::trim).filter(|name| !name.is_empty()) {
             let members_planned = project_config.is_some();
@@ -2951,7 +2951,7 @@ impl TaskService {
     pub fn resolve_config_for_project(tasks_root: &Path, project_prefix: &str) -> ResolvedConfig {
         crate::config::resolution::config_for_project(tasks_root, Some(project_prefix)).unwrap_or_else(|error| {
             let mut fallback = ResolvedConfig::from_global(GlobalConfig::default());
-            crate::config::resolution::apply_cli_overrides(&mut fallback);
+            crate::config::resolution::apply_cli_overrides(&mut fallback, Some(tasks_root));
             // Read-only DTO paths retain legacy defaults on load errors,
             // but an invalid explicit completion policy must never become
             // the built-in Done policy. Config show/inspect report the

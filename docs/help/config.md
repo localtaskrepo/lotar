@@ -544,7 +544,7 @@ branch:
 ## Global Options
 
 - `--project <PREFIX_OR_NAME>` - Override auto-detected project for any config subcommand (same resolution rules as `lotar config show --project`).
-- `--config KEY=VALUE` - Inline configuration override for the current invocation. Accepts the same field names as `lotar config set`, including dotted canonical aliases (e.g., `--config default.strict_members=false`). Multiple flags can be supplied; later ones win, and two spellings of one field with different values are rejected. Existing per-command options remain as shorthands.
+- `--config KEY=VALUE` - Inline configuration override for the current invocation. Accepts the same field names as `lotar config set`, including dotted canonical aliases (e.g., `--config default.strict_members=false`). Multiple flags can be supplied; later ones win, and two spellings of one field with different values are rejected. A `default.project` name is found as [`--project`](#automatic-prefix-generation) finds it. Existing per-command options remain as shorthands.
 - `--format <FORMAT>` - Text or JSON; table/markdown/md are text aliases, not separate renderers.
 - `--verbose` - Enable verbose output
 - `--tasks-dir <PATH>` - Custom tasks directory (overrides environment/config)

@@ -554,15 +554,20 @@ impl AddHandler {
             };
         }
         if configured_default && let Some(value) = resolved {
+            let in_cli = crate::config::resolution::active_cli_project_name().is_some();
             let env_var = ["LOTAR_PROJECT", "LOTAR_DEFAULT_PROJECT"].into_iter().find(|var| std::env::var(var).is_ok_and(|v| !v.trim().is_empty()));
-            let env_name = crate::config::env_overrides::env_project_name_for(value, tasks_dir);
-            // The environment may hold a project name; the configured
+            let override_name = crate::config::resolution::override_project_name_for(value, tasks_dir);
+            // `--config` and the environment may hold a project name; the configured
             // default is a prefix, kept as written unless it names an
             // existing project (`default.project: HOMEWS` stays HOMEWS).
-            let value = env_name.as_deref().unwrap_or(value);
+            let value = override_name.as_deref().unwrap_or(value);
             let mapped = resolve_project_input(value, tasks_dir);
-            let prefix = if env_var.is_some() || project_folder_exists(tasks_dir, &mapped) { mapped } else { value.to_string() };
-            let source = env_var.map(|var| format!("the {var} environment variable")).unwrap_or_else(|| "default.project in the configuration".to_string());
+            let prefix = if in_cli || env_var.is_some() || project_folder_exists(tasks_dir, &mapped) { mapped } else { value.to_string() };
+            let source = match env_var {
+                _ if in_cli => "--config default.project".to_string(),
+                Some(var) => format!("the {var} environment variable"),
+                None => "default.project in the configuration".to_string(),
+            };
             return ProjectChoice { name: (prefix != value).then(|| value.to_string()), prefix, source, detected: false };
         }
         if let Some(value) = resolved

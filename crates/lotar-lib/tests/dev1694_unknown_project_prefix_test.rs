@@ -157,6 +157,43 @@ fn a_project_name_in_the_environment_never_selects_another_project() {
     assert!(ws.read("AUTH2/config.yml").contains("name: AUTHOR"));
 }
 
+/// DEV-1701: `--config default.project` finds the project as `--project` does,
+/// also over a name in the environment, and starts one only for a new name.
+#[test]
+fn a_config_override_of_the_default_project_never_selects_another_project() {
+    for (value, prefix) in [("AUTHOR", "AUTH2"), ("AUTH", "AUTH"), ("auth", "AUTH"), ("Pay Desk", "PAY"), ("PAY", "PAY"), ("Billing", "BILL")] {
+        let ws = Workspace::new(&["AUTH", "PAY"]);
+        ws.write("PAY", "config.yml", "project:\n  name: Pay Desk\n");
+        let setting = format!("default.project={value}");
+        let first = if prefix == "AUTH" || prefix == "PAY" { 2 } else { 1 };
+        for (title, number) in [("one", first), ("two", first + 1)] {
+            let output = ws.command(&["--config", &setting, "add", title]).env("LOTAR_PROJECT", "Elsewhere").output().unwrap();
+            assert!(output.status.success(), "{value}: {output:?}");
+            assert!(ws.tasks().join(prefix).join(format!("{number}.yml")).exists(), "{value}: {output:?} {:?}", ws.projects());
+        }
+        if first == 1 {
+            assert!(ws.read(&format!("{prefix}/config.yml")).contains(&format!("name: {value}")), "{value}");
+        }
+        let shown = ws.ok(&["--config", &setting, "config", "show", "--full"]);
+        assert!(shown.contains(&format!("project: {prefix}")), "{value}: {shown}");
+    }
+
+    // Over MCP too.
+    let ws = Workspace::new(&["AUTH"]);
+    for title in ["one", "two"] {
+        mcp_create_with(&ws, title, &["--config", "default.project=AUTHOR", "mcp"], Some("Elsewhere"));
+    }
+    assert_eq!(ws.projects(), ["AUTH", "AUTH2"]);
+    assert!(ws.tasks().join("AUTH2/2.yml").exists());
+    assert!(ws.read("AUTH2/config.yml").contains("name: AUTHOR"));
+
+    // A name no project has must still be usable as a prefix.
+    let output = ws.run(&["--config", "default.project=No Such", "add", "one"]);
+    assert!(!output.status.success(), "{output:?}");
+    assert!(String::from_utf8_lossy(&output.stderr).contains("Invalid --config override"), "{output:?}");
+    assert_eq!(ws.projects(), ["AUTH", "AUTH2"]);
+}
+
 /// The MCP server (as REST) creates in the default project, which may be
 /// configured by a full name.
 #[test]
@@ -228,10 +265,14 @@ fn rest_config_set_default_project_finds_the_project_as_the_flag_does() {
 }
 
 fn mcp_create(ws: &Workspace, title: &str, env_project: Option<&str>) {
+    mcp_create_with(ws, title, &["mcp"], env_project);
+}
+
+fn mcp_create_with(ws: &Workspace, title: &str, args: &[&str], env_project: Option<&str>) {
     let init = serde_json::json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "test", "version": "1"}}});
     let ready = serde_json::json!({"jsonrpc": "2.0", "method": "notifications/initialized"});
     let call = serde_json::json!({"jsonrpc": "2.0", "id": 2, "method": "task/create", "params": {"title": title, "reporter": "ann"}});
-    let mut command = ws.command(&["mcp"]);
+    let mut command = ws.command(args);
     if let Some(name) = env_project {
         command.env("LOTAR_PROJECT", name);
     }

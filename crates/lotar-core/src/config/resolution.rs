@@ -1,5 +1,6 @@
 use crate::config::operations::{apply_field_to_global_config, canonicalize_field_name, validate_field_value};
 use crate::config::types::*;
+use crate::utils::project::{find_project, resolve_project_input};
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::{OnceLock, RwLock};
@@ -59,6 +60,9 @@ struct CliOverrideLayer {
     /// pairs, independent of value: a request for the built-in default
     /// (8080) is still an explicit request and must outrank lower layers.
     port_override: Option<u16>,
+    /// The default project as given: a prefix or a full name, which only a
+    /// tasks directory can resolve (DEV-1701).
+    project_name: Option<String>,
 }
 
 fn config_cache() -> &'static RwLock<HashMap<String, CachedConfig>> {
@@ -122,6 +126,8 @@ pub fn clear_cli_overrides() {
     set_cli_override_layer(None);
 }
 
+/// Set the `--config` layer. No tasks directory is known yet, so a default
+/// project is checked later, by [`check_cli_default_project`].
 pub fn configure_cli_overrides(pairs: &[(String, String)]) -> Result<(), ConfigError> {
     if pairs.is_empty() {
         clear_cli_overrides();
@@ -149,7 +155,9 @@ pub fn configure_cli_overrides(pairs: &[(String, String)]) -> Result<(), ConfigE
 
     let mut overlay = GlobalConfig::default();
     for (key, value) in &normalized {
-        validate_field_value(key, value)?;
+        if key != "default_project" {
+            validate_field_value(key, value)?;
+        }
         apply_field_to_global_config(&mut overlay, key, value)?;
     }
 
@@ -161,13 +169,40 @@ pub fn configure_cli_overrides(pairs: &[(String, String)]) -> Result<(), ConfigE
     // distinguishable from "not requested".
     let port_override = normalized.get("server_port").and_then(|value| value.parse::<u16>().ok());
 
-    set_cli_override_layer(Some(CliOverrideLayer { config: overlay, keys: LayerKeys::from_fields(normalized.keys().cloned()), signature, port_override }));
+    let keys = LayerKeys::from_fields(normalized.keys().cloned());
+    let project_name = normalized.remove("default_project").filter(|name| !name.is_empty());
+    set_cli_override_layer(Some(CliOverrideLayer { config: overlay, keys, signature, port_override, project_name }));
 
     Ok(())
 }
 
-pub fn apply_cli_overrides(resolved: &mut ResolvedConfig) {
-    if let Some(layer) = active_cli_override_layer() {
+/// The default project `--config` gives must name an existing project or be
+/// usable as a prefix.
+pub fn check_cli_default_project(tasks_dir: &Path) -> Result<(), ConfigError> {
+    match active_cli_project_name() {
+        Some(name) if find_project(&name, tasks_dir).is_none() => validate_field_value("default_project", &name),
+        _ => Ok(()),
+    }
+}
+
+/// The default project as `--config` gives it: a prefix or a full name.
+pub fn active_cli_project_name() -> Option<String> {
+    active_cli_override_layer().and_then(|layer| layer.project_name)
+}
+
+/// The default project as `--config`, else the environment, gives it, when
+/// that is what makes `prefix` the default project.
+pub fn override_project_name_for(prefix: &str, tasks_dir: &Path) -> Option<String> {
+    active_cli_project_name().or_else(crate::config::env_overrides::env_project_name).filter(|name| resolve_project_input(name, tasks_dir) == prefix)
+}
+
+/// Put the `--config` layer on top. In a workspace, its default project is the
+/// one `--project` finds there, never another that shares the generated prefix.
+pub fn apply_cli_overrides(resolved: &mut ResolvedConfig, tasks_dir: Option<&Path>) {
+    if let Some(mut layer) = active_cli_override_layer() {
+        if let (Some(name), Some(tasks_dir)) = (&layer.project_name, tasks_dir) {
+            layer.config.default_project = resolve_project_input(name, tasks_dir);
+        }
         overlay_global_into_resolved_with(resolved, layer.config, &layer.keys);
         // server_port is applied by presence, not by differs-from-default:
         // the merge-by-value overlay would silently drop an explicit
@@ -268,7 +303,7 @@ pub fn preview_base_resolved(global_layer: &GlobalConfig) -> ResolvedConfig {
     let env_keys = env_layer_keys(&env_snapshot);
     merge_global_config_with(&mut config, env_snapshot.global, &env_keys);
     let mut resolved = ResolvedConfig::from_global(config);
-    apply_cli_overrides(&mut resolved);
+    apply_cli_overrides(&mut resolved, None);
     // Presence-aware port precedence (env > home) without re-reading the
     // candidate: the global tier here is the passed candidate layer, so a
     // default-equal candidate port keeps the value-overlay semantics.
@@ -291,7 +326,7 @@ pub fn preview_project_resolved(global_layer: &GlobalConfig, project_config: &Pr
     let env_snapshot = crate::config::env_overrides::capture_env_override_snapshot();
     let env_keys = env_layer_keys(&env_snapshot);
     overlay_global_into_resolved_with(&mut resolved, env_snapshot.global, &env_keys);
-    apply_cli_overrides(&mut resolved);
+    apply_cli_overrides(&mut resolved, None);
     apply_server_port_presence(&mut resolved, None);
     resolved
 }
@@ -426,7 +461,7 @@ fn load_merged_global_chain(tasks_dir: Option<&Path>) -> ResolvedConfig {
     merge_global_config_with(&mut config, env_snapshot.global, &env_keys);
 
     let mut resolved = ResolvedConfig::from_global(config);
-    apply_cli_overrides(&mut resolved);
+    apply_cli_overrides(&mut resolved, Some(&root));
     // server_port honors the documented precedence by layer presence, not
     // by differs-from-default merging: an explicit env/home request for the
     // built-in default number must still win over a lower layer's other
@@ -470,7 +505,7 @@ pub fn own_layers_config() -> ResolvedConfig {
     let env_keys = env_layer_keys(&env_snapshot);
     merge_global_config_with(&mut config, env_snapshot.global, &env_keys);
     let mut resolved = ResolvedConfig::from_global(config);
-    apply_cli_overrides(&mut resolved);
+    apply_cli_overrides(&mut resolved, None);
     resolved
 }
 
@@ -804,7 +839,7 @@ pub fn get_project_config(_resolved_config: &ResolvedConfig, project_name: &str,
     let env_snapshot = crate::config::env_overrides::capture_env_override_snapshot_in(tasks_dir);
     let env_keys = env_layer_keys(&env_snapshot);
     overlay_global_into_resolved_with(&mut resolved, env_snapshot.global, &env_keys);
-    apply_cli_overrides(&mut resolved);
+    apply_cli_overrides(&mut resolved, Some(tasks_dir));
 
     // DEV-21 read-time enforcement for the project-resolved chain (show/
     // inspect effective views use this path directly). Invalid explicit
