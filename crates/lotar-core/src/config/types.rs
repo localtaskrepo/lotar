@@ -914,12 +914,12 @@ impl ResolvedConfig {
         Some(self.issue_priorities.values[0].clone())
     }
 
+    /// Feature when the project allows it, else the first configured type. A
+    /// template may list Epic first, and an Epic starts no agent job (DEV-1715).
+    /// A new ticket's branch comes before this: `task_intel::default_task_type_for_new`.
     pub fn effective_default_task_type(&self) -> Option<TaskType> {
-        if self.issue_types.values.is_empty() {
-            return None;
-        }
-
-        Some(self.issue_types.values[0].clone())
+        let first = self.issue_types.values.first()?;
+        Some(TaskType::parse_with_config("Feature", self).unwrap_or_else(|_| first.clone()))
     }
 }
 

@@ -1,16 +1,18 @@
 title: lotar scan keeps only the first tag of [tags=infra,login] and drops the rest
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-24T14:21:35.675638+00:00
-modified: 2026-12-24T14:24:54.760286+00:00
+modified: 2026-12-24T14:32:57.750923+00:00
 effort: 2.30pt
 relationships:
   related:
   - DEV-1630
   - DEV-1726
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A60216924738e6172a2c5182d89d6c480543d27166b43212f453801e6535de642
 description: |-
   Found in the spare pass DEV-1726, reproduced in a scratch workspace with the installed `lotar`.
 
@@ -58,3 +60,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-24T14:32:56.117786+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T14:32:57.750923+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A60216924738e6172a2c5182d89d6c480543d27166b43212f453801e6535de642

@@ -69,14 +69,7 @@ impl TaskDefaults {
     pub(crate) fn compute(task: &Task, config: &ResolvedConfig) -> Self {
         let status = if task.status.is_empty() { config.effective_default_status() } else { None };
         let priority = if task.priority.is_empty() { config.effective_default_priority() } else { None };
-        let task_type = if task.task_type.is_empty() {
-            config.effective_default_task_type().map(|mut default_type| {
-                default_type.ensure_leading_uppercase();
-                default_type
-            })
-        } else {
-            None
-        };
+        let task_type = if task.task_type.is_empty() { config.effective_default_task_type() } else { None };
         // Normalize legacy @-prefixed member values for display consistency.
         let is_agent = |name: &str| config.is_agent(name);
         let assignee = task.assignee.as_deref().and_then(|a| {
@@ -695,15 +688,7 @@ impl TaskService {
             .or_else(|| config.effective_default_priority())
             .unwrap_or_else(|| Priority::from("Medium"));
 
-        let mut resolved_type = parsed_type
-            .clone()
-            .or_else(|| crate::utils::task_intel::infer_task_type_from_branch(&config))
-            .or_else(|| config.effective_default_task_type())
-            .unwrap_or_else(|| TaskType::from("Feature"));
-
-        if parsed_type.is_none() {
-            resolved_type.ensure_leading_uppercase();
-        }
+        let resolved_type = parsed_type.unwrap_or_else(|| crate::utils::task_intel::default_task_type_for_new(&config));
 
         let mut t = Task::new(storage.root_path.clone(), title, resolved_priority.clone());
         t.releases = normalized_releases;
@@ -3097,7 +3082,7 @@ mod task_view_defaults_tests {
 
         assert_eq!(mutated.status.as_str(), "Todo");
         assert_eq!(mutated.priority.as_str(), "High");
-        assert_eq!(mutated.task_type.as_str(), "Bug");
+        assert_eq!(mutated.task_type.as_str(), "bug");
         assert_eq!(mutated.assignee.as_deref(), Some("alice"));
         assert_eq!(mutated.reporter.as_deref(), Some("@bot"));
 

@@ -7,7 +7,7 @@ use crate::config::types::ResolvedConfig;
 use crate::errors::LoTaRResult;
 use crate::output::{LogLevel, OutputFormat, OutputRenderer};
 use crate::storage::{identity::NumberScope, manager::Storage, task::Task};
-use crate::types::{Priority, TaskStatus, TaskType};
+use crate::types::{Priority, TaskStatus};
 use crate::utils::project::{generate_project_prefix, resolve_project_input};
 use crate::workspace::TasksDirectoryResolver;
 use serde_json;
@@ -178,17 +178,7 @@ impl AddHandler {
         // Process and validate arguments
         let validated_type = match args.task_type {
             Some(task_type) => validator.validate_task_type(&task_type).map_err(|e| format!("Task type validation failed: {}", e))?,
-            None => {
-                if let Some(t) = crate::utils::task_intel::infer_task_type_from_branch(&config) {
-                    t
-                } else if let Ok(f) = validator.validate_task_type("Feature") {
-                    f
-                } else if let Some(first) = config.issue_types.values.first() {
-                    first.clone()
-                } else {
-                    TaskType::from("Feature")
-                }
-            }
+            None => crate::utils::task_intel::default_task_type_for_new(&config),
         };
 
         // Infer status/priority from branch if not provided via args

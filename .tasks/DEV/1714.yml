@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-24T11:10:57.483436+00:00
-modified: 2026-12-24T14:31:36.625751+00:00
+modified: 2026-12-24T14:33:05.615743+00:00
 effort: 2.34pt
 relationships:
   related:
@@ -90,6 +90,32 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51599300439, on `42a84dcff86c` before a clean rebase'
     next: The merge agent takes over in a new session
+- date: 2026-12-24T14:32:47.854725+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `de7b03b3a`.
+
+    - **Merge:** LoTaR fast-forwarded `main` to `b41b186e0` and amended `.tasks` (`9f5fb4667`). Since then more ticket edits came in, so I amended them in too: `de7b03b3a`.
+    - **Checks:** LoTaR's CI run passed on `42a84dcff86c`: https://github.com/localtaskrepo/lotar/actions/runs/51599300439. The rebase after it was clean, so I ran nothing again.
+    - **Push:** `git push` with the pre-push hook passed (Rust and frontend checks) and pushed `82805765c..de7b03b3a`. LoTaR's own push had timed out at the 10 min limit.
+    - **Trust:** not needed. No rules or config files changed.
+    - **Follow-ups:** none. The search box suggesting only `mine:true` was noted but not asked for.
+  report:
+    commits:
+    - hash: de7b03b3a
+      what: DEV-1714 mine:false/no lists tickets not yours, other values are an error (with .tasks amended)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/51599300439 on 42a84dcff86c; rebase onto 82805765c was clean
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/51599300439 on 42a84dcff86c
+    - command: npm run -s smoke
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/51599300439 on 42a84dcff86c
+    next: Delivery by the completion rule
+  job: job-20261224T135503.572Z-76
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab2ce82d627b583d59ed1e97c5954f9fec7c52819757e5ad60875bcd7f002a73a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4971da5c36e87ed1ee3e251dceb2e31ec2a0aed9aaf7ce76590b92805bfa3be0
@@ -119,6 +145,7 @@ description: |-
 tags:
 - cli
 - spare
+- live-pending
 history:
 - at: 2026-12-24T11:10:58.685642+00:00
   actor: claude
@@ -199,4 +226,10 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2c7fca49b1a35dcc4f1dcb6146ab5245a656859e53c09d283acf7ba34ecf09d1
+- at: 2026-12-24T14:33:05.615743+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, live-pending
 fix_provider: claude

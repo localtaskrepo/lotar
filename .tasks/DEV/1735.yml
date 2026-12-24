@@ -5,8 +5,64 @@ type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-24T14:24:14.276379+00:00
-modified: 2026-12-24T14:26:19.006003+00:00
+modified: 2026-12-24T14:32:36.007504+00:00
 effort: 1.69pt
+relationships:
+  related:
+  - DEV-1736
+  - DEV-1737
+  - DEV-1738
+  - DEV-123
+  - DEV-1423
+  - DEV-1468
+  - DEV-1579
+  - DEV-1613
+  - DEV-1712
+comments:
+- date: 2026-12-24T14:32:22.633330+00:00
+  author: claude
+  text: |-
+    Spare pass done: three bugs in the Jira/GitHub sync filed, no code changed.
+
+    - DEV-1736 (Medium): a GitHub remote with a filter such as `label:bug` pulls 0 issues and reports success, because lotar adds `state:all`, which matches nothing on GitHub. Checked against GitHub's live search.
+    - DEV-1737 (Medium): a title or description edit that only changes upper/lower case is never pushed, and the next pull can put the old text back.
+    - DEV-1738 (Low): `when_empty: clear` doesn't empty a GitHub issue's body, and `add:` labels are missing on issues made from tickets without tags.
+
+    All three were run with the installed `lotar` 0.18.0-next.11 against a mock GitHub server on this Mac. Jira was only read in the code.
+
+    Looked at, nothing to file:
+    - **Security:** no advisories in npm or Cargo, no open Dependabot alert seen.
+    - **Dependencies:** 9 npm updates wait, for the monthly pass (mermaid 13 is a major); TypeScript 7 waits on DEV-123.
+    - **Docs:** CLI flags compared with `docs/help`; no stale flag found. `docs/help/preferences.md` leaves out two settings that the reset button also clears (`lotar.tasks.sort`, `lotar.dependencyHoverFields`); too small for a ticket.
+    - **`repos.ts`:** `AGENTS.md` is just at its 8 KB limit. Worktrees DEV-1423, DEV-1579 and DEV-1613 are merged and safe to remove (DEV-1712 is about this). DEV-1468 has 5 uncommitted changes and no work since 2026-12-19. I left them all alone.
+
+    I didn't work through the `security`, `major-upgrades`, `doc-drift` and `deslop` skills step by step.
+
+    Filed: DEV-1736, DEV-1737, DEV-1738
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check advisories
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: npm run lint:gates:js
+      result: passed
+    - command: node scripts/repos.ts localtaskrepo/lotar
+      result: failed
+      reason: 5 housekeeping lines, named in the comment
+    - command: node scripts/scorecard.ts
+      result: not_run
+      reason: it measures agent work, not this repo's code
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed; CI on main (82805765c) is green
+    next: the planner picks up DEV-1736, DEV-1737 and DEV-1738
+  job: job-20261224T142421.537Z-99
+- date: 2026-12-24T14:32:36.007504+00:00
+  author: automation
+  text: 'Automation couldn''t set status to Done, no assignee at the end of job job-20261224T142421.537Z-99: DEV-1735''s work isn''t on main yet: merge it first. (automation rule ''Work on main first'')'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A59908681526909826120d1d4dcf8a6b89dbfb742c4902013d2c51ed97e8959fa
 description: |-
@@ -51,3 +107,24 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A59908681526909826120d1d4dcf8a6b89dbfb742c4902013d2c51ed97e8959fa
+- at: 2026-12-24T14:32:08.479268+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1736"]}'
+- at: 2026-12-24T14:32:09.269442+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1737"]}'
+- at: 2026-12-24T14:32:09.947966+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1738"]}'
+- at: 2026-12-24T14:32:22.975220+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-1423","DEV-1468","DEV-1579","DEV-1613","DEV-1712"]}'
+fix_provider: claude

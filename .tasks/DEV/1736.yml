@@ -1,0 +1,41 @@
+title: lotar pull from a GitHub remote with a filter such as label:bug finds no issues and reports success
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+created: 2026-12-24T14:32:08.024695+00:00
+modified: 2026-12-24T14:32:09.112246+00:00
+effort: 2.30pt
+relationships:
+  related:
+  - DEV-1735
+description: |-
+  Found in the spare pass DEV-1735.
+
+  With `filter: "label:bug"` on a GitHub remote (the example in `docs/help/sync.md`), `lotar pull` answers `Sync pull complete`, `Created: 0`, and `lotar sync check` answers OK. No issue ever arrives.
+
+  Cause: `github_build_search_query` in `crates/lotar-lib/src/services/sync_service/github.rs` adds `state:all` when the filter has no `state:` term. GitHub's search has no `state:all`; it matches nothing. Without a state term the search returns open and closed issues already.
+
+  Evidence:
+  - The installed `lotar` 0.18.0-next.11 against a local mock server sends `repo:o/r type:issue state:all label:bug`.
+  - Live GitHub search (2026-12-24): `repo:cli/cli type:issue label:bug` finds 2317 issues, with `state:all` 0. `repo:vuejs/core type:issue` finds 6243, with `state:all` 0.
+
+  The unit test `github_query_adds_state_when_missing` in `mapping.rs` expects `state:all`, so it holds the bug in place.
+
+  ## Done when
+  - [ ] A filter without a state term is sent without `state:all`, for `lotar pull` and `lotar sync check`; a search on GitHub with the sent query finds open and closed issues.
+  - [ ] A `state:all` the user wrote in the filter no longer empties the result (dropped, or refused with an error that names it).
+  - [ ] `state:open`, `state:closed` and `is:open` in a filter work as today.
+  - [ ] A test that fails before the fix covers the query; the old test is corrected.
+  - [ ] `docs/help/sync.md` and `docs/developers/sync.md` say what a filter without a state term returns.
+history:
+- at: 2026-12-24T14:32:08.479389+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1735"]}'
+- at: 2026-12-24T14:32:09.112246+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.30pt

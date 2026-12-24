@@ -1,0 +1,38 @@
+title: 'lotar push ignores when_empty: clear for a GitHub body, and add: labels for a ticket without tags'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-24T14:32:09.631085+00:00
+modified: 2026-12-24T14:32:10.561925+00:00
+effort: 2.30pt
+relationships:
+  related:
+  - DEV-1735
+description: |-
+  Found in the spare pass DEV-1735, reproduced with the installed `lotar` 0.18.0-next.11 against a local mock GitHub server. Both happen when the local field is empty.
+
+  **A cleared description comes back.** Mapping `description: {field: body, when_empty: clear}`. Clear the description, `lotar push`: `Skipped: 1`, nothing is sent. The next `lotar pull` restores the old text. `docs/help/sync.md` says `clear` empties the other side when this side is empty. Cause: `apply_github_field` in `crates/lotar-lib/src/services/sync_service/payloads.rs` sets `payload.body = value.to_string_value()`, which appears to turn the empty string into `None`, the value for "not sent".
+
+  **`add` is skipped.** Mapping `tags: {field: labels, add: [lotar]}`. A new ticket with the tag `ui` is created on GitHub with `ui, lotar`; one without tags is created with no labels. The docs call `add` "extra items to push into a list field". Cause: `apply_mapping_for_push` in `mapping.rs` returns for an empty value before it reaches `add`.
+
+  Careful with updates: a label push replaces the issue's whole label list. With `when_empty: skip` (the default) and no local tags, sending only the `add` labels would delete labels set on GitHub.
+
+  ## Done when
+  - [ ] With `when_empty: clear`, pushing a ticket without a description empties the GitHub body, and the next pull leaves it empty.
+  - [ ] With `skip` or no `when_empty`, the body stays as it is on GitHub.
+  - [ ] A new issue from a ticket without tags gets the `add` labels.
+  - [ ] Updating an existing issue from a ticket without tags never removes labels under `skip`; under `clear` the `add` labels remain.
+  - [ ] Jira is checked for both cases, and fixed where it behaves the same.
+  - [ ] Tests that fail before the fix cover each case; `docs/help/sync.md` and `docs/developers/sync.md` say how `add` and `when_empty` combine.
+history:
+- at: 2026-12-24T14:32:09.948107+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1735"]}'
+- at: 2026-12-24T14:32:10.561925+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.30pt

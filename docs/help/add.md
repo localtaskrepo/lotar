@@ -258,8 +258,10 @@ When no `--type` is provided, LoTaR will try to infer a task type from the curre
 
 Notes:
 - In addition to conventional prefixes, LoTaR also matches configured type names against the branch prefix: if your config lists a type like `Research`, a branch like `research-123` or `research/123` (case-insensitive; supports `-`, `_`, `/`) will infer that type when allowed by your config.
-- If the inferred type isn’t allowed by your config’s `issue.types`, it’s ignored and the default type resolved from your configuration (following precedence) is used.
-- Inference only runs inside a git repository with a readable HEAD; otherwise default behavior applies.
+- If the inferred type isn’t allowed by your config’s `issue.types`, it’s ignored and the default below applies.
+- Inference only runs inside a git repository with a readable HEAD; otherwise the default below applies.
+
+When the branch gives no type, the ticket is a `Feature` if `issue.types` lists it, else the first type in `issue.types`. The CLI, REST and MCP all follow this rule, and an explicit type always wins. A ticket file without a type reads as the same default, without looking at the branch; reading it doesn't change the file.
 
 Configuration toggle:
 - Set `auto.branch_infer_type: false` to disable branch-based type inference.

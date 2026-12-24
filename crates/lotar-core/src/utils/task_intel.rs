@@ -108,20 +108,24 @@ fn alias_prefix_match<T: Clone>(map: &std::collections::BTreeMap<String, T>, bra
     None
 }
 
+/// The type of a ticket created without one, for the CLI, REST and MCP alike:
+/// the branch's, else the project's default (DEV-1715).
+pub fn default_task_type_for_new(config: &ResolvedConfig) -> TaskType {
+    infer_task_type_from_branch(config).or_else(|| config.effective_default_task_type()).unwrap_or_else(|| TaskType::from("Feature"))
+}
+
 pub fn infer_task_type_from_branch(config: &ResolvedConfig) -> Option<TaskType> {
     if !config.auto_branch_infer_type {
         return None;
     }
     let ctx = BranchContext::detect()?;
 
-    if let Some(tt) = alias_lookup(&config.branch_type_aliases, &ctx.first_segment) {
-        return Some(tt);
-    }
-    if let Some(tt) = alias_lookup(&config.branch_type_aliases, &ctx.primary_token) {
-        return Some(tt);
-    }
-    if let Some(tt) = alias_prefix_match(&config.branch_type_aliases, &ctx.branch_lower) {
-        return Some(tt);
+    let alias = alias_lookup(&config.branch_type_aliases, &ctx.first_segment)
+        .or_else(|| alias_lookup(&config.branch_type_aliases, &ctx.primary_token))
+        .or_else(|| alias_prefix_match(&config.branch_type_aliases, &ctx.branch_lower));
+    if let Some(alias) = alias {
+        // A global alias may name a type this project doesn't have.
+        return TaskType::parse_with_config(alias.as_str(), config).ok();
     }
 
     for tt in &config.issue_types.values {

@@ -75,7 +75,7 @@ fn default_valued_creation_persists_configured_non_first_project_defaults() {
     std::fs::create_dir_all(&project_dir).expect("create project dir");
     std::fs::write(
         project_dir.join("config.yml"),
-        "default:\n  status: InProgress\n  priority: High\nissue:\n  states: [Todo, InProgress, Done]\n  priorities: [Low, Medium, High]\n  types: [Bug, Feature, Chore]\n",
+        "default:\n  status: InProgress\n  priority: High\nissue:\n  states: [Todo, InProgress, Done]\n  priorities: [Low, Medium, High]\n  types: [Bug, Chore]\n",
     )
     .expect("write project config");
 
