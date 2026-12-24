@@ -1,11 +1,11 @@
 title: MCP and REST config set create a project that doesn't exist, the CLI refuses
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-23T23:28:47.069976+00:00
-modified: 2026-12-24T07:57:13.600647+00:00
+modified: 2026-12-24T08:12:22.121728+00:00
 effort: 2.36pt
 relationships:
   blocks:
@@ -120,10 +120,58 @@ comments:
     Overlap with DEV-1698 (`05ef172e8`, branch `agent/DEV-1698`): no merge conflict today.
 
     - Both change `ConfigService::set` in `crates/lotar-lib/src/services/config_service.rs`: `validate_raw_entries` now takes `tasks_dir` as its first argument. Whichever lands second keeps that argument.
+- date: 2026-12-24T08:05:11.730750+00:00
+  author: claude
+  text: |-
+    Setting up the first agent works again when the default project has no folder: the Agents page then adds it to all projects.
+
+    - Cause: `GET /api/agents/profiles` named the default project even without a folder, so the page asked to add the agent there, and the new check refused it.
+    - Fix in `crates/lotar-lib/src/routes/agents.rs`: `project` is `null` in that case, and the page already offers "All projects" then. No page code changed. Unknown projects are still refused everywhere.
+    - The smoke test that failed the merge, "guides setting up the first agent when none is configured", passes unchanged.
+    - New test `agent_profiles_name_only_an_existing_default_project` failed before the fix.
+    - Updated `docs/openapi.json`, `docs/help/agent.md`, `docs/help/api-quick-reference.md` and the API type comments.
+    - Rebased onto main `e60ea73e9` without conflicts; keeps the `tasks_dir` argument from DEV-1698 (`c1acf7d4e`). Its tests and those of DEV-1701 (`93f1db099`) pass.
+  report:
+    commits:
+    - hash: 0815697a6
+      what: unknown projects refused over MCP and REST; first-agent setup works without a project folder
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: all seven parts, run separately
+    - command: cargo nextest run --cargo-profile dev --workspace -E 'test(/^(dev1695_|dev1049_|dev1100_|dev1694_|dev1698_|dev1701_|dev210_|dev209_|dev82_|dev71_|config_)/)'
+      result: passed
+      reason: 217 tests
+    - command: npm run test:changed -- --no-build
+      result: passed
+      reason: 2006 UI unit and 24 smoke tests, on a fresh npm run build:smoke
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review 0815697a6, mainly the new part in routes/agents.rs, then merge
+  job: job-20261224T075937.040Z-69
+- date: 2026-12-24T08:12:08.477846+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `0815697a6` (only commit on `main..HEAD`, rebased on main `e60ea73e9`; no newer ticket branch). Since the last pass it adds the merge-blocker fix in `crates/lotar-lib/src/routes/agents.rs`: `GET /api/agents/profiles` names the default project only when `ConfigService::existing_project` finds its folder.
+    - UI holds: `AgentSetupPanel.vue:96` picks "All projects" when `project` is null, so the "first agent" setup no longer posts to a missing project. No page code changed.
+    - Done when still met: one check in `config_service.rs` serves CLI, MCP `config_set`, `POST /api/config/set` and `POST /api/agents/profiles`. Unknown and missing-default projects are refused and nothing is created. `FRONTEND` resolves to `FRON`. `docs/openapi.json`, `agent.md`, `config.md`, `mcp-tools.md`, both API references and `agentTypes.ts` agree.
+    - New test `agent_profiles_name_only_an_existing_default_project` fails on main's code: that code returns `QQQ` as the default. The 4 earlier `dev1695_` tests were shown failing first in review #3.
+    - Reran: `cargo nextest run --cargo-profile dev --workspace -E 'test(/^(dev1695_|dev1049_|dev1694_|dev1698_|dev1701_|dev1100_|config_|dev71_|dev102_|agent_profile)/)'`: 233 passed. `cargo clippy --workspace --all-targets`: no warnings. `rustfmt --check` and `prettier --check` on the changed files: clean.
+    - Not rerun: smoke. The fix agent reports 24 smoke tests passing, including "guides setting up the first agent", and the merge runs the full suite.
+    - `worktree.ts create` ran fine. No files changed. No new findings, no tickets filed.
+  job: job-20261224T081040.220Z-72
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa23609223123b2aa1476376e9c2ee0e914e0ce65f5e0987ead89d0f29b200b0d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa7adf645c9209353a328db027c9288f723345304f3308c535ffd1647c29a9cf7
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A68d72a462c37bd5bdecc6b3dcfc438adb38d4934fd138bbff843ba45a79c80b5
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1de1b4e42dcf5313ee58875eb7ae2a0cf95b7da0b5c87129bd6bdc3eb8b1f7e9
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A92ae764cd89f9e21699d4eb1041f6a51cab8478e7133ebb03ec6d49c03e3b3c4
 description: |-
   Over MCP and REST, setting config for a project that doesn't exist creates it. The CLI refuses since DEV-1049.
 
@@ -268,4 +316,41 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1704"]}'
+- at: 2026-12-24T08:00:13.204423+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1de1b4e42dcf5313ee58875eb7ae2a0cf95b7da0b5c87129bd6bdc3eb8b1f7e9
+- at: 2026-12-24T08:05:29.909809+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-24T08:10:54.208426+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A92ae764cd89f9e21699d4eb1041f6a51cab8478e7133ebb03ec6d49c03e3b3c4
+- at: 2026-12-24T08:12:21.650622+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-pending, review-passed
+- at: 2026-12-24T08:12:22.121728+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, live-pending, review-passed
+    new: spare, live-pending
 fix_provider: claude

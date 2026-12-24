@@ -3,18 +3,21 @@ status: Todo
 priority: Medium
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-24T07:56:35.906096+00:00
-modified: 2026-12-24T07:56:36.871665+00:00
+modified: 2026-12-24T08:14:14.392296+00:00
 effort: 2.34pt
 relationships:
   related:
   - DEV-1704
+  - DEV-1706
 description: |-
   Found while fixing DEV-1704: `serve_handler.rs` reads `web_ui_path` only from `--web-ui-path`, `LOTAR_WEB_UI_PATH` and the folder's own config file. `lotar --config web_ui_path=/x serve` and a home config's `web_ui_path` have no effect, while `config show` lists them (cli, home). Seen in the code, not run.
   Check: `lotar --config web_ui_path=<dir with an index.html> serve` serves that folder.
   Done when: serve uses the value `config show` prints, whichever source sets it, with a test for `--config` and home.
 tags:
 - health
+- spare
 custom_fields:
   finding: config:web_ui_path-layers
 history:
@@ -28,3 +31,19 @@ history:
   changes:
   - field: effort
     new: 2.34pt
+- at: 2026-12-24T08:00:34.350428+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-24T08:00:34.545786+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-24T08:14:14.392296+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1706"]}'

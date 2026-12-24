@@ -1,0 +1,38 @@
+title: lotar serve ignores server.serve from --config, while config show lists it
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+created: 2026-12-24T08:14:13.790345+00:00
+modified: 2026-12-24T08:14:19.082703+00:00
+effort: 2.34pt
+relationships:
+  depends_on:
+  - DEV-1704
+  related:
+  - DEV-1704
+  - DEV-1705
+description: |-
+  Found reviewing DEV-1704: `config show` now prints `server.serve` from `--config` and env as `(cli)`/`(env)` (`folder_settings` in `crates/lotar-core/src/config/source_labels.rs`), but `served_folders` in `crates/lotar-core/src/config/instance.rs:326` reads only the folder's own file and the home config. Seen in the code, not run. Like DEV-1705 for web_ui_path.
+  Check: `lotar --config server_serve=all serve` serves the registered repos, or `config show` stops listing a value serve ignores.
+  Done when: serve and `config show` agree on `server.serve` (and `instance`, `repos`) whichever source sets it, with a test.
+tags:
+- health
+custom_fields:
+  finding: config:server_serve-layers
+history:
+- at: 2026-12-24T08:14:14.392373+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1704","DEV-1705"]}'
+- at: 2026-12-24T08:14:15.465308+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.34pt
+- at: 2026-12-24T08:14:19.082703+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1704"]}'

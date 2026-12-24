@@ -307,6 +307,7 @@ fn dev71_service_global_change_conflicts_on_real_tasks() {
 fn dev71_service_project_override_masks_global_change() {
     let tmp = TempDir::new().unwrap();
     let tasks_dir = ensure_tasks_dir(tmp.path());
+    std::fs::create_dir_all(tasks_dir.join("MASK")).unwrap();
     let resolver = resolver_for(&tasks_dir);
 
     // MASK overrides the enum list; its InProgress task is shielded from
@@ -330,6 +331,7 @@ fn dev71_service_project_override_masks_global_change() {
 fn dev71_service_inherited_cross_field_error_without_tasks() {
     let tmp = TempDir::new().unwrap();
     let tasks_dir = ensure_tasks_dir(tmp.path());
+    std::fs::create_dir_all(tasks_dir.join("LIB")).unwrap();
     let resolver = resolver_for(&tasks_dir);
 
     ConfigService::set(&resolver, &map(&[("branch_status_aliases", "{wip: InProgress}")]), true, None).expect("seed global alias");
@@ -451,6 +453,7 @@ fn seed_global_states(tasks_dir: &Path) {
 fn dev71_service_rejects_malformed_csv_before_dedup_clear() {
     let tmp = TempDir::new().unwrap();
     let tasks_dir = ensure_tasks_dir(tmp.path());
+    std::fs::create_dir_all(tasks_dir.join("ENG")).unwrap();
     seed_global_states(&tasks_dir);
     let resolver = resolver_for(&tasks_dir);
 
@@ -533,6 +536,7 @@ fn dev71_mcp_rejects_malformed_csv() {
 fn dev71_project_empty_clear_still_works() {
     let tmp = TempDir::new().unwrap();
     let tasks_dir = ensure_tasks_dir(tmp.path());
+    std::fs::create_dir_all(tasks_dir.join("ENG")).unwrap();
     let resolver = resolver_for(&tasks_dir);
     seed_global_states(&tasks_dir);
 

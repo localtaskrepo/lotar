@@ -1364,7 +1364,8 @@ pub struct AgentProfilesResponse {
     /// Agent CLIs found on the server's PATH.
     #[serde(default)]
     pub installed_runners: Vec<String>,
-    /// Project the profiles were resolved for (the default project when none was asked for).
+    /// Project the profiles were resolved for (the default project when none was asked for);
+    /// none when no project resolves or the default project has no folder.
     #[serde(default)]
     pub project: Option<String>,
 }

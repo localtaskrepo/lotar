@@ -3048,6 +3048,7 @@
     "/api/config/set": {
       "post": {
         "summary": "Set config values",
+        "description": "Writes to the global config with global, else to an existing project's config. A project that doesn't exist, or a default project without a folder, is refused with 400 and nothing is created.",
         "requestBody": {
           "required": true,
           "content": {
@@ -3920,7 +3921,7 @@
                         },
                         "project": {
                           "type": ["string", "null"],
-                          "description": "Project the profiles were resolved for (the default project when none was asked for); null when no project resolves"
+                          "description": "Project the profiles were resolved for (the default project when none was asked for); null when no project resolves or the default project has no folder"
                         }
                       },
                       "required": ["profiles", "installed_runners", "project"]
@@ -3962,7 +3963,7 @@
                     "type": "string",
                     "enum": ["claude", "codex", "copilot", "gemini", "cursor", "amp", "droid", "opencode", "kilo", "antigravity", "t3", "command"]
                   },
-                  "project": { "type": "string" },
+                  "project": { "type": "string", "description": "Prefix or full name of an existing project; an unknown one is refused with 400" },
                   "global": { "type": "boolean" },
                   "model": { "type": "string" },
                   "effort": { "type": "string" },
@@ -7738,7 +7739,8 @@
             "default": false
           },
           "project": {
-            "type": ["string", "null"]
+            "type": ["string", "null"],
+            "description": "Prefix or full name of an existing project; the default project when omitted"
           }
         }
       },

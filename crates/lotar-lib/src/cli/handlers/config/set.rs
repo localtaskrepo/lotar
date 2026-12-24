@@ -4,8 +4,8 @@ use crate::config::candidate::{self, ConfigScope, ConfigSetRequest};
 use crate::config::operations::canonicalize_field_name;
 use crate::errors::LoTaRResult;
 use crate::output::OutputRenderer;
+use crate::services::config_service::ConfigService;
 use crate::types::{Priority, TaskStatus};
-use crate::utils::project::{generate_project_prefix, resolve_project_input};
 use crate::workspace::TasksDirectoryResolver;
 
 impl ConfigHandler {
@@ -42,40 +42,8 @@ impl ConfigHandler {
         let scope = if global {
             ConfigScope::Global
         } else {
-            let explicit = project.and_then(|p| {
-                let trimmed = p.trim();
-                if trimmed.is_empty() { None } else { Some(resolve_project_input(trimmed, &resolver.path)) }
-            });
-            let prefix = match explicit {
-                // Setting a field never creates a project (DEV-1049): an
-                // unknown --project used to leave a new project folder behind.
-                Some(prefix) if !Self::project_folder_exists(&resolver.path, &prefix) => {
-                    let name = project.unwrap_or_default().trim();
-                    // Its usual prefix may be another project's (DEV-1694).
-                    let prefix = if prefix == generate_project_prefix(name) { String::new() } else { format!(" --prefix {prefix}") };
-                    return Err(format!("Project '{name}' not found. Hint: create it first with 'lotar config init --project {name}{prefix}'.").into());
-                }
-                Some(prefix) => prefix,
-                None => {
-                    let readonly = ConfigManager::new_manager_with_tasks_dir_readonly(&resolver.path).map_err(|e| format!("Failed to load config: {}", e))?;
-                    let default_project = readonly.get_resolved_config().default_project.clone();
-                    if !default_project.is_empty() {
-                        // Nor does a default project without a folder (DEV-1100).
-                        if !Self::project_folder_exists(&resolver.path, &default_project) {
-                            return Err(format!(
-                                "Default project '{}' not found. Hint: create it first with 'lotar config init --project {}'.",
-                                default_project, default_project
-                            )
-                            .into());
-                        }
-                        default_project
-                    } else if let Some(detected) = crate::config::persistence::auto_detect_prefix(&resolver.path) {
-                        detected
-                    } else {
-                        return Err("No default project set. Use --global flag or set a default project first.".into());
-                    }
-                }
-            };
+            let prefix =
+                ConfigService::existing_project(&resolver.path, project)?.ok_or("No default project set. Use --global flag or set a default project first.")?;
             ConfigScope::Project(prefix)
         };
 
@@ -126,10 +94,6 @@ impl ConfigHandler {
             }
         }
         Ok(())
-    }
-
-    fn project_folder_exists(tasks_dir: &std::path::Path, prefix: &str) -> bool {
-        crate::utils::filesystem::list_visible_subdirs(tasks_dir).iter().any(|(name, _)| name == prefix)
     }
 
     fn check_matches_global_default(field: &str, value: &str, tasks_dir: &std::path::Path) -> bool {

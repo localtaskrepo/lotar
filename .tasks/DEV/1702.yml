@@ -1,11 +1,10 @@
 title: lotar config show hides the values --config sets
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-24T06:42:51.640516+00:00
-modified: 2026-12-24T07:57:06.821459+00:00
+modified: 2026-12-24T08:06:06.293894+00:00
 effort: 2.34pt
 relationships:
   blocks:
@@ -14,6 +13,7 @@ relationships:
   - DEV-1701
   - DEV-1703
   - DEV-1704
+  - DEV-1523
 comments:
 - date: 2026-12-24T07:27:22.045939+00:00
   author: claude
@@ -67,9 +67,48 @@ comments:
     - command: manual repro with --config default.project/default.priority, plain, --explain and --project
       result: passed
   job: job-20261224T072731.508Z-68
+- date: 2026-12-24T08:00:39.625962+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1702` is in `main`.
+
+    - Rebased `agent/DEV-1702` onto `main` (`1f9cc8b1f051`): `1f7b9c7314fb`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 16 min on `1f7b9c7314fb`: https://github.com/localtaskrepo/lotar/actions/runs/51538667823
+    - Fast-forwarded `main` to `1f7b9c7314fb`
+    - Amended the pending `.tasks` changes into the merged commit: `e60ea73e95c4`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[cli:config-show-hides-config-overrides]`
+  report:
+    commits:
+    - hash: e60ea73e9
+      what: DEV-1702 lotar config show hides the values --config sets
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51538667823'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51538667823'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51538667823'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-24T08:05:58.968511+00:00
+  author: automation
+  text: DEV-1702 is on main (`@localtaskrepo/lotar` at `e60ea73e9`, `step lotar` at `e60ea73e9`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: e60ea73e95c4cdef49a6211698df778bbeb0d0a0
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A22f3387d796567582d1aedcc89f6067bed4a87e861df4787815e5884285054f2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3f060790785210b51f44a312a2be3b00ea4d9c6ab6eebbd847afa021948269f0
+releases:
+- 34
 description: |-
   Found while fixing DEV-1701: `lotar --config default.project=AUTHOR --config default.priority=High config show` prints neither value; `--full` prints both. With `LOTAR_PROJECT=AUTHOR` the plain view does print the project.
 
@@ -156,4 +195,43 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1704"]}'
+- at: 2026-12-24T08:00:42.293140+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, live-pending
+- at: 2026-12-24T08:05:58.745810+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-24T08:05:59.194467+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-24T08:05:59.570754+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-closing
+- at: 2026-12-24T08:06:00.331305+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-24T08:06:05.437456+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-24T08:06:06.293894+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-closing
+    new: health, spare
 fix_provider: claude

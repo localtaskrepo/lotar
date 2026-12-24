@@ -1,20 +1,23 @@
 title: config show prints sprints as invalid YAML and never prints ui.*, web_ui_path, remotes and some agent keys
-status: Blocked
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-24T07:26:17.875443+00:00
-modified: 2026-12-24T07:57:21.068873+00:00
+modified: 2026-12-24T08:14:42.240075+00:00
 effort: 2.34pt
 relationships:
   depends_on:
   - DEV-1702
+  blocks:
+  - DEV-1706
   related:
   - DEV-1702
   - DEV-1705
   - DEV-1695
   - DEV-1703
+  - DEV-1706
 comments:
 - date: 2026-12-24T07:57:13.417675+00:00
   author: claude
@@ -53,8 +56,22 @@ comments:
       reason: the merge runs it
     next: Merge after DEV-1702
   job: job-20261224T072756.643Z-70
+- date: 2026-12-24T08:14:27.708689+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `0cdcc1aa8` (render, show, `folder_settings`, field catalog, tests, `docs/help/config.md`), the ticket, DEV-1702, DEV-1705.
+    - **Done when:** the check command plus `remotes` and `sprints_notifications_enabled`, run with `--full --explain`, gives YAML that Ruby's parser reads. It shows `ui.name`, `web_ui_path`, `remotes` and nested `sprints`. `config_show_prints_every_settable_field_that_is_set` checks its rows against `settable_fields`, so a new field fails it.
+    - **Rebase:** DEV-1702 is on `main` as `e60ea73e9`, with the same code as `90b7f5dcc`. Cherry-picking `0cdcc1aa8` onto `main` is clean and gives the same patch.
+    - **Reran:** 50 targeted tests and 528 `config`/`show` tests passed. `cargo clippy --workspace --all-targets -D warnings` and `rustfmt --check` on the changed files are clean. `worktree.ts create` passed.
+    - **Not run:** the failing-before run of the new test (the fix agent's claim, not rechecked), `npm run lint` in full, and the full suites and smoke tests (the merge runs them).
+    - **No UI change.** No stray files.
+    - **Minor, filed:** [DEV-1706](https://lotar.pyxzl.net/task/DEV-1706). `config show` now lists `server.serve` from `--config` or env, but `served_folders` (`crates/lotar-core/src/config/instance.rs:326`) reads only the folder's file and home. Seen in the code, not run. It depends on DEV-1704 and is like DEV-1705.
+  job: job-20261224T081048.220Z-73
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab91c993e9827575f6b947ae0270031198a753632eae6a0782adbd2584807c9ce
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2f7fe389b4e06dad96581575b1cd23b25763abbf7614a5e61c33ec9bd5be9007
 description: |-
   Found while fixing DEV-1702, whichever source sets the value (file, env or `--config`), also with `--full`:
 
@@ -127,4 +144,43 @@ history:
   - field: status
     old: Reviewing
     new: Blocked
+- at: 2026-12-24T08:06:05.017899+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: Reviewing
+- at: 2026-12-24T08:10:57.392107+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2f7fe389b4e06dad96581575b1cd23b25763abbf7614a5e61c33ec9bd5be9007
+- at: 2026-12-24T08:14:14.392095+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1706"]}'
+- at: 2026-12-24T08:14:19.082499+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1706"]}'
+- at: 2026-12-24T08:14:41.830913+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-passed
+- at: 2026-12-24T08:14:42.240075+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-passed
+    new: health, spare
 fix_provider: claude

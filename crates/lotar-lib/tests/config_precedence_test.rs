@@ -37,6 +37,7 @@ impl Drop for CliOverrideGuard {
 fn environment_overrides_project_defaults() {
     let tmp = TempDir::new().unwrap();
     let tasks_dir = ensure_tasks_dir(tmp.path());
+    std::fs::create_dir_all(tasks_dir.join("ENG")).unwrap();
     let resolver = resolver_for(&tasks_dir);
 
     let mut global_values = BTreeMap::new();
@@ -59,6 +60,7 @@ fn environment_overrides_project_defaults() {
 fn environment_fills_gap_when_project_omits_value() {
     let tmp = TempDir::new().unwrap();
     let tasks_dir = ensure_tasks_dir(tmp.path());
+    std::fs::create_dir_all(tasks_dir.join("OPS")).unwrap();
     let resolver = resolver_for(&tasks_dir);
 
     let mut global_values = BTreeMap::new();
@@ -82,6 +84,7 @@ fn environment_fills_gap_when_project_omits_value() {
 fn cli_overrides_have_highest_priority() {
     let tmp = TempDir::new().unwrap();
     let tasks_dir = ensure_tasks_dir(tmp.path());
+    std::fs::create_dir_all(tasks_dir.join("CLI")).unwrap();
     let resolver = resolver_for(&tasks_dir);
 
     let mut global_values = BTreeMap::new();
@@ -106,6 +109,7 @@ fn cli_overrides_have_highest_priority() {
 fn project_overrides_can_toggle_auto_codeowners() {
     let tmp = TempDir::new().unwrap();
     let tasks_dir = ensure_tasks_dir(tmp.path());
+    std::fs::create_dir_all(tasks_dir.join("AUTO")).unwrap();
     let resolver = resolver_for(&tasks_dir);
 
     let mut global_values = BTreeMap::new();

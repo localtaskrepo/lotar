@@ -990,7 +990,7 @@ export interface AgentProfilesResponse {
     profiles: AgentProfileInfo[]
     /** Agent CLIs found on the server's PATH (claude, codex, copilot, gemini). */
     installed_runners: string[]
-    /** Project the profiles were resolved for (the default project when none was asked for); null when no project resolves. */
+    /** Project the profiles were resolved for (the default project when none was asked for); null when no project resolves or the default project has no folder. */
     project: string | null
 }
 

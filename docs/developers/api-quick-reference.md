@@ -21,7 +21,7 @@ Endpoints with quick examples. For full schema see [OpenAPI](../openapi.json).
 - POST /api/tasks/attachments/remove ({ id, stored_path }) -> { data: { task, deleted, still_referenced } }; 400 when the task lacks the managed `attachment` reference (blob untouched)
 - POST /api/automation/simulate ({ ticket_id, event, project? }) -> { data: { matched, rules, actions, task_before, task_after, warnings } }; `event` is one of created, updated, assigned, commented, sprint_changed, release_changed, archived, unarchived, deleted, restored, moved, sprint_started, sprint_closed, released, job_started, job_completed, job_failed, job_cancelled, job_paused, manual, unblocked (case-insensitive legacy aliases accepted); automation scope follows the ticket's project (`project` is ignored); `rules` lists every rule the event fires, in file order, each `{ name, actions, warnings }`; `rules` is empty and `task_after` an explicit `null` when no rule matched
 - GET  /api/config/show[?project=PREFIX] -> { data: object }
-- POST /api/config/set ({ values, global?, project? }) -> { data: { updated: bool } }
+- POST /api/config/set ({ values, global?, project? }) -> { data: { updated: bool } }; `project` is the prefix or full name of an existing project (default project when omitted); 400 when it doesn't exist, nothing is created
 - GET  /api/events -> text/event-stream (see SSE Events)
 
 Notes

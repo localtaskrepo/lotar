@@ -85,6 +85,7 @@ fn dev102_service_same_value_multifield_global_noop() {
 fn dev102_service_same_value_project_noop() {
     let tmp = TempDir::new().unwrap();
     let tasks_dir = ensure_tasks_dir(tmp.path());
+    std::fs::create_dir_all(tasks_dir.join("ENG")).unwrap();
     let resolver = resolver_for(&tasks_dir);
     let config_path = tasks_dir.join("ENG/config.yml");
 
@@ -104,6 +105,7 @@ fn dev102_service_same_value_project_noop() {
 fn dev102_service_clear_absent_override_is_noop_and_real_clear_writes() {
     let tmp = TempDir::new().unwrap();
     let tasks_dir = ensure_tasks_dir(tmp.path());
+    std::fs::create_dir_all(tasks_dir.join("ENG")).unwrap();
     let resolver = resolver_for(&tasks_dir);
     let config_path = tasks_dir.join("ENG/config.yml");
 

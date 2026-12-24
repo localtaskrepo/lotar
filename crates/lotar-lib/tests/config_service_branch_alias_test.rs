@@ -19,6 +19,7 @@ fn ensure_tasks_dir(root: &std::path::Path) -> std::path::PathBuf {
 fn project_alias_identical_to_global_is_cleared() {
     let tmp = TempDir::new().unwrap();
     let tasks_dir = ensure_tasks_dir(tmp.path());
+    std::fs::create_dir_all(tasks_dir.join("TEST")).unwrap();
     let resolver = resolver_for(&tasks_dir);
 
     let mut base_values = BTreeMap::new();
@@ -42,6 +43,7 @@ fn project_alias_identical_to_global_is_cleared() {
 fn project_alias_difference_is_persisted() {
     let tmp = TempDir::new().unwrap();
     let tasks_dir = ensure_tasks_dir(tmp.path());
+    std::fs::create_dir_all(tasks_dir.join("APP")).unwrap();
     let resolver = resolver_for(&tasks_dir);
 
     let mut base_values = BTreeMap::new();
@@ -68,6 +70,7 @@ fn project_alias_difference_is_persisted() {
 fn project_alias_can_be_cleared_with_empty_payload() {
     let tmp = TempDir::new().unwrap();
     let tasks_dir = ensure_tasks_dir(tmp.path());
+    std::fs::create_dir_all(tasks_dir.join("LIB")).unwrap();
     let resolver = resolver_for(&tasks_dir);
 
     let mut global_values = BTreeMap::new();

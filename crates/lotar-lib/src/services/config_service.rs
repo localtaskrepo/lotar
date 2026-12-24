@@ -193,9 +193,39 @@ impl ConfigService {
         let mut updates = values.cloned().unwrap_or_default();
         updates.insert("project_name".to_string(), trimmed.to_string());
 
-        let _ = Self::set(resolver, &updates, false, Some(&prefix))?;
+        let _ = Self::set_in_scope(resolver, &updates, &crate::config::candidate::ConfigScope::Project(prefix.clone()))?;
 
         Ok(ProjectDTO { name: trimmed.to_string(), prefix })
+    }
+
+    /// The folder of the project a config change is for: the one `project`
+    /// names (prefix or full name), else the default project, else the first
+    /// existing one; `None` when there is none to pick. Setting a field never
+    /// creates a project, so a name without a folder is an error (DEV-1049,
+    /// DEV-1100, DEV-1695). Reads only; the CLI, REST and MCP share it.
+    pub fn existing_project(tasks_dir: &std::path::Path, project: Option<&str>) -> Result<Option<String>, String> {
+        use crate::utils::project::{generate_project_prefix, resolve_project_input};
+
+        let explicit = project.map(str::trim).filter(|name| !name.is_empty());
+        let default_project = if explicit.is_none() {
+            let config = ConfigManager::new_manager_with_tasks_dir_readonly(tasks_dir).map_err(|e| format!("Failed to load config: {}", e))?;
+            config.get_resolved_config().default_project.clone()
+        } else {
+            String::new()
+        };
+        let (label, name) = match explicit {
+            Some(name) => ("Project", name),
+            None if default_project.is_empty() => return Ok(crate::config::persistence::auto_detect_prefix(tasks_dir)),
+            None => ("Default project", default_project.as_str()),
+        };
+
+        let prefix = resolve_project_input(name, tasks_dir);
+        if crate::utils::filesystem::list_visible_subdirs(tasks_dir).iter().any(|(folder, _)| *folder == prefix) {
+            return Ok(Some(prefix));
+        }
+        // Its usual prefix may be another project's (DEV-1694).
+        let prefix = if prefix == generate_project_prefix(name) { String::new() } else { format!(" --prefix {prefix}") };
+        Err(format!("{label} '{name}' not found. Hint: create it first with 'lotar config init --project {name}{prefix}'."))
     }
 
     /// Set one or more fields with validation; returns aggregate result
@@ -214,33 +244,28 @@ impl ConfigService {
         global: bool,
         project: Option<&str>,
     ) -> LoTaRResult<ConfigSetOutcome> {
-        use crate::config::candidate::{self, ConfigScope, ConfigSetRequest};
-
-        let tasks_dir = resolver.path.as_path();
+        use crate::config::candidate::ConfigScope;
 
         let scope = if global {
             ConfigScope::Global
         } else {
-            let explicit = project.map(str::trim).filter(|trimmed| !trimmed.is_empty()).map(str::to_string);
-            let prefix = explicit.unwrap_or_else(|| {
-                // Read-only default-project resolution: no config bootstrap
-                // before validation, matching the CLI behavior.
-                ConfigManager::new_manager_with_tasks_dir_readonly(tasks_dir)
-                    .ok()
-                    .and_then(|mgr| {
-                        let default = mgr.get_resolved_config().default_project.clone();
-                        if default.is_empty() { None } else { Some(default) }
-                    })
-                    .or_else(|| crate::config::persistence::auto_detect_prefix(tasks_dir))
-                    .unwrap_or_default()
-            });
-            if prefix.is_empty() {
-                return Err(LoTaRError::ValidationError(
-                    "No default project set. Provide 'project' in the request or set a default project first.".to_string(),
-                ));
-            }
-            ConfigScope::Project(prefix)
+            ConfigScope::Project(Self::existing_project(&resolver.path, project).map_err(LoTaRError::ValidationError)?.ok_or_else(|| {
+                LoTaRError::ValidationError("No default project set. Provide 'project' in the request or set a default project first.".to_string())
+            })?)
         };
+        Self::set_in_scope(resolver, values, &scope)
+    }
+
+    /// The write behind [`Self::set`], for a scope the caller has checked:
+    /// only `create_project` passes a project that doesn't exist yet.
+    fn set_in_scope(
+        resolver: &TasksDirectoryResolver,
+        values: &BTreeMap<String, String>,
+        scope: &crate::config::candidate::ConfigScope,
+    ) -> LoTaRResult<ConfigSetOutcome> {
+        use crate::config::candidate::{self, ConfigScope, ConfigSetRequest};
+
+        let tasks_dir = resolver.path.as_path();
 
         // Canonicalize and schema-validate the RAW values before any rewrite —
         // including the dedup-to-clear conversion below — so REST/MCP share
@@ -252,7 +277,7 @@ impl ConfigService {
         candidate::validate_raw_entries(tasks_dir, &canonical_entries, is_global).map_err(|e| LoTaRError::ValidationError(e.to_string()))?;
 
         let mut entries: Vec<(String, String)> = Vec::with_capacity(canonical_entries.len());
-        if let ConfigScope::Project(_) = &scope {
+        if let ConfigScope::Project(_) = scope {
             // When setting project fields, avoid storing duplicates of global
             // values: an empty entry clears the override instead. The dedup
             // load is deliberately tolerant (DEV-21): when the existing
@@ -272,7 +297,7 @@ impl ConfigService {
             entries = canonical_entries;
         }
 
-        let result = candidate::apply_config_set(tasks_dir, &scope, &ConfigSetRequest { entries, force: false, dry_run: false })
+        let result = candidate::apply_config_set(tasks_dir, scope, &ConfigSetRequest { entries, force: false, dry_run: false })
             .map_err(|e| LoTaRError::ValidationError(e.to_string()))?;
 
         Ok(ConfigSetOutcome { updated: result.updated, validation: result.validation })
@@ -280,8 +305,9 @@ impl ConfigService {
 
     /// Add one agent profile to the project (or global) config through the
     /// regular `agents` field write, so validation, canonical formatting and
-    /// change events match `config set`. Refuses a name that already resolves
-    /// for that scope, including one inherited from the global config.
+    /// change events match `config set`, as does the check that the project
+    /// exists. Refuses a name that already resolves for that scope, including
+    /// one inherited from the global config.
     pub fn add_agent_profile(
         resolver: &TasksDirectoryResolver,
         project: Option<&str>,
@@ -291,14 +317,7 @@ impl ConfigService {
     ) -> LoTaRResult<ConfigSetOutcome> {
         let tasks_dir = resolver.path.as_path();
         let name = name.trim();
-        let project =
-            if global {
-                None
-            } else {
-                project.map(str::trim).filter(|p| !p.is_empty()).map(str::to_string).or_else(|| {
-                    crate::config::resolution::config_for_project(tasks_dir, None).ok().map(|config| config.default_project).filter(|p| !p.is_empty())
-                })
-            };
+        let project = if global { None } else { Self::existing_project(tasks_dir, project).map_err(LoTaRError::ValidationError)? };
         if !global && project.is_none() {
             return Err(LoTaRError::ValidationError("No project given and no default project set".to_string()));
         }
