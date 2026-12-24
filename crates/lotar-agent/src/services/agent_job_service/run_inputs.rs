@@ -226,13 +226,17 @@ fn mcp_server(name: &str, server: &harnessmux::McpServer) -> AgentJobMcpServer {
             tools,
             ..AgentJobMcpServer::default()
         },
-        harnessmux::McpServer::Http { url, headers } => AgentJobMcpServer {
-            name: name.to_string(),
-            url: Some(url.clone()),
-            headers: headers.keys().cloned().collect(),
-            tools,
-            ..AgentJobMcpServer::default()
-        },
+        // http or sse, read as serialized: the pinned harnessmux has no `Sse` variant yet, later ones do (DEV-1731).
+        remote => {
+            let fields = serde_json::to_value(remote).unwrap_or_default();
+            AgentJobMcpServer {
+                name: name.to_string(),
+                url: fields["url"].as_str().map(str::to_string),
+                headers: fields["headers"].as_object().map(|headers| headers.keys().cloned().collect()).unwrap_or_default(),
+                tools,
+                ..AgentJobMcpServer::default()
+            }
+        }
     }
 }
 
@@ -289,6 +293,21 @@ mod tests {
         assert_eq!(slice(&prompt.text, &sections[1]), "Ticket context:\n- ID: T-1 é\n\n");
         assert_eq!(slice(&prompt.text, &sections[2]), "User request:\ngo\n\n", "the handoff's leading blank line stays before it");
         assert_eq!(slice(&prompt.text, &sections[3]), "Handoff:\nidle\n");
+    }
+
+    #[test]
+    fn remote_mcp_servers_keep_their_url_and_header_names() {
+        for transport in ["http", "sse"] {
+            let config = serde_json::json!({ "type": transport, "url": "http://localhost:1/mcp", "headers": { "Authorization": "Bearer s3cret" } });
+            let server: harnessmux::McpServer = serde_json::from_value(config).unwrap();
+            let expected = AgentJobMcpServer {
+                name: "web".to_string(),
+                url: Some("http://localhost:1/mcp".to_string()),
+                headers: vec!["Authorization".to_string()],
+                ..AgentJobMcpServer::default()
+            };
+            assert_eq!(mcp_server("web", &server), expected, "{transport}");
+        }
     }
 
     #[test]

@@ -1,11 +1,10 @@
 title: lotar show refuses --last with --brief or with several tickets, and agents try both
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-24T10:22:44.043412+00:00
-modified: 2026-12-24T12:40:31.324512+00:00
+modified: 2026-12-24T13:51:02.492799+00:00
 effort: 3.88pt
 relationships:
   blocks:
@@ -21,6 +20,7 @@ relationships:
   - DEV-1719
   - DEV-1718
   - DEV-1724
+  - DEV-1523
 comments:
 - date: 2026-12-24T11:17:55.179179+00:00
   author: claude
@@ -71,9 +71,25 @@ comments:
     - **Not rerun:** `npm run lint`, `npm run test:changed`, and the full suites and smoke, which the merge runs.
     - **Findings:** none. No tickets filed.
   job: job-20261224T111812.083Z-285
+- date: 2026-12-24T13:49:38.864538+00:00
+  author: automation
+  text: |
+    Nothing to merge: `agent/DEV-1708` is in `main` already.
+- date: 2026-12-24T13:50:55.675696+00:00
+  author: automation
+  text: DEV-1708 is on main (`@localtaskrepo/lotar` at `f23cad594`, `step lotar` at `bf692928c`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: f23cad594f69bb252ebdfe9e3f942106f14a51ae
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac0083f10b57f5dff974fb0518f6df1e0ac9a8979ad92ea6311f738902235cc5b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A701bfff137936597c83394e76a7f524375df9291c3ab075178c6be8545c16751
+releases:
+- 34
 description: |-
   Agents want the short view of a ticket plus its newest comments, or the newest comments of several tickets, in one call. `lotar show` refuses both, so the call is lost and they ask again. On 2026-12-24 between 03:32 and 09:54 this happened in 12 Claude sessions on tickets of 7 projects.
 
@@ -203,4 +219,43 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1724"]}'
+- at: 2026-12-24T13:49:45.826942+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, live-pending
+- at: 2026-12-24T13:50:55.412148+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-24T13:50:55.874150+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-24T13:50:56.236301+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-pending
+    new: cli, spare, live-closing
+- at: 2026-12-24T13:50:56.960305+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-24T13:51:02.204449+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-24T13:51:02.492799+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-closing
+    new: cli, spare
 fix_provider: claude

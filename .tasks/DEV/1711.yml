@@ -1,11 +1,12 @@
 title: New worktrees lack npm workspace folders' own node_modules, so agents run npm ci and lose the shared clone
-status: InProgress
+status: Blocked
 priority: High
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-24T10:41:04.177841+00:00
-modified: 2026-12-24T13:36:11.288628+00:00
+modified: 2026-12-24T13:50:26.925521+00:00
+due_date: 2026-12-25
 effort: 2.36pt
 relationships:
   related:
@@ -113,9 +114,27 @@ comments:
     - command: live:lotar
       result: not_run
       reason: ships in v0.18.0 (DEV-1523)
+- date: 2026-12-24T13:50:07.361551+00:00
+  author: claude
+  text: |-
+    Waits for the next prerelease: the installed lotar doesn't have the fix yet, so the last check can't run today.
+
+    - **Installed**: `lotar --version` prints `0.18.0-next.11`, built from `60bf4e862` (03:18 PST). The fix `7befebaee` landed at 05:26 PST and isn't in it (`git merge-base --is-ancestor`).
+    - **Gap still there, as expected**: the newest gairola worktrees G-277, G-279 and G-286 have no `infra/cloudflare/node_modules`; the main checkout has it.
+    - **What it waits for**: `v0.18.0-next.12` or later. `next.yml` tags green `main` commits and this Mac's hourly `lotar-next-upgrade` schedule installs them; QA on `main` (`c8c5829e7`) was still running at my check. The stable v0.18.0 (DEV-1523) isn't needed.
+    - **Set**: Blocked, tag `waits`, due 2026-12-25; the check continues then.
+    - No files changed, no commit.
+  report:
+    checks:
+    - command: ticket's check with the installed lotar
+      result: not_run
+      reason: v0.18.0-next.11 lacks 7befebaee
+    next: 'On 2026-12-25: confirm `git merge-base --is-ancestor 7befebaee v<installed version>`, then run the ticket''s check on a gairola job worktree made after that upgrade'
+  job: job-20261224T134839.410Z-69
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad5e5fb73ad3768486b43d84a81e5505020554b8f0a6e6d7d79583a8c2ba1b1a9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad420bf0b4b771b82de471c8c140a9f545e7f63fe3f652b81f612b4ae3414df76
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad16023f20280da01f4476fcf6b54061e525b3573602267e6faf8864d6abcb301
 releases:
 - 34
 description: |-
@@ -141,6 +160,7 @@ description: |-
   - [ ] The check above passes with the installed lotar
 tags:
 - health
+- waits
 custom_fields:
   finding: worktree-size:workspace-node-modules
 history:
@@ -265,4 +285,23 @@ history:
   - field: tags
     old: health, continues
     new: health
+- at: 2026-12-24T13:49:34.307705+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad16023f20280da01f4476fcf6b54061e525b3573602267e6faf8864d6abcb301
+- at: 2026-12-24T13:50:08.172618+00:00
+  actor: claude
+  changes:
+  - field: due_date
+    new: 2026-12-25
+  - field: tags
+    old: health
+    new: health, waits
+- at: 2026-12-24T13:50:26.925521+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
 fix_provider: claude

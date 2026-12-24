@@ -1,11 +1,10 @@
 title: stats.md and changelog.md list home above the tasks directory's default.project, but a hub-served folder puts home lowest
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-24T11:59:03.542381+00:00
-modified: 2026-12-24T13:19:36.072198+00:00
+modified: 2026-12-24T13:46:06.673416+00:00
 effort: 2.36pt
 relationships:
   depends_on:
@@ -13,6 +12,7 @@ relationships:
   related:
   - DEV-1707
   - DEV-1723
+  - DEV-1722
 comments:
 - date: 2026-12-24T13:19:07.020845+00:00
   author: claude
@@ -49,6 +49,45 @@ comments:
     - Link anchor `#configuration-precedence` matches `## Configuration precedence`.
     - Docs-only; no instruction/check changes. No findings.
   job: job-20261224T131916.067Z-21
+- date: 2026-12-24T13:42:25.769754+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1727` is in `main`.
+
+    - Rebase onto `main` changed nothing (`0da6576b4e74`)
+    - Waited 8 min after CI for the merge of DEV-1722 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `0da6576b4e74`: https://github.com/localtaskrepo/lotar/actions/runs/51593728732
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1727` onto `main` (`bf692928ca2d`): `bbf2e4ae33bb`
+    - The CI run passed on `0da6576b4e74`, and the rebase onto `main` was clean: `bbf2e4ae33bb` landed without a new run
+    - Fast-forwarded `main` to `bbf2e4ae33bb`
+    - Amended the pending `.tasks` changes into the merged commit: `c8c5829e77db`
+    - Pushed 5 commits to `origin/main`
+  report:
+    commits:
+    - hash: f23cad594
+      what: DEV-1708 lotar show refuses --last with --brief or with several tickets, and agents try both
+    - hash: ae788792f
+      what: DEV-1723 lotar show --comment 1-9 fails with one error per number past the last comment
+    - hash: 7befebaee
+      what: DEV-1711 New worktrees lack npm workspace folders' own node_modules, so agents run npm ci and lose the shared clone
+    - hash: bf692928c
+      what: DEV-1722 lotar release release on a release that is already out overwrites its release date with now
+    - hash: c8c5829e7
+      what: DEV-1727 stats.md and changelog.md list home above the tasks directory's default.project, but a hub-served folder puts home lowest
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51593728732, on `0da6576b4e74` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51593728732, on `0da6576b4e74` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51593728732, on `0da6576b4e74` before a clean rebase'
+- date: 2026-12-24T13:45:57.960902+00:00
+  author: automation
+  text: DEV-1727 is on main (`@localtaskrepo/lotar` at `c8c5829e7`) and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5e8a96b8243cd9f9d455e04ec6c0f42c59e64c527831a2255fd065a98b9e2745
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac640ad121c9cf8be10e40ec24efb7cf44804a063858df9d2a680733b104edcd5
@@ -157,5 +196,39 @@ history:
     new: '@merge'
   - field: tags
     old: docs, cli, spare, small-diff, review-passed
+    new: docs, cli, spare, small-diff
+- at: 2026-12-24T13:42:25.960012+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1722"]}'
+- at: 2026-12-24T13:42:27.316359+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: docs, cli, spare, small-diff
+    new: docs, cli, spare, small-diff, live-pending
+- at: 2026-12-24T13:45:58.556220+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: docs, cli, spare, small-diff, live-pending
+    new: docs, cli, spare, small-diff, live-closing
+- at: 2026-12-24T13:46:00.211125+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-24T13:46:06.470516+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-24T13:46:06.673416+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: docs, cli, spare, small-diff, live-closing
     new: docs, cli, spare, small-diff
 fix_provider: claude

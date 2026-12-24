@@ -1,17 +1,66 @@
 title: harnessmux McpServer::Sse needs an arm in run_inputs.rs mcp_server when lotar moves past harnessmux 0.6.3
-status: InProgress
+status: Merging
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-24T13:29:46.621610+00:00
-modified: 2026-12-24T13:33:13.628813+00:00
+modified: 2026-12-24T13:54:12.382095+00:00
 effort: 1.71pt
 relationships:
   related:
   - harnessmux:HARN-184
+comments:
+- date: 2026-12-24T13:42:42.355015+00:00
+  author: claude
+  text: |-
+    lotar now builds against harnessmux 0.6.3 and against its main with `McpServer::Sse`, and records sse servers.
+
+    - **Change:** `mcp_server` in `crates/lotar-agent/src/services/agent_job_service/run_inputs.rs` reads http and sse servers through their serialized `url` and `headers`. Stdio is as before.
+    - **Why no `Sse` arm:** 0.6.3 is the newest release and lacks the variant, so an arm wouldn't compile today. lotar itself only adds stdio servers, so I didn't move main to harnessmux from git for this. `Cargo.toml` and `Cargo.lock` are unchanged.
+    - **Limit:** a job's inputs show the url and header names, not whether the server is http or sse. The REST shape has no field for it, and I didn't add one.
+    - **Test:** `remote_mcp_servers_keep_their_url_and_header_names` covers http and sse. On 0.6.3 harnessmux reads `sse` as `Http`, so the real `Sse` variant ran only in the scratch build against `deb9fb0`.
+    - **Overlap:** none. `git merge-tree` with main is clean, and no other `agent/*` branch changes this file.
+  report:
+    commits:
+    - hash: 86d411c18
+      what: mcp_server records any remote MCP server by its url and header names
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent -E 'test(agent_job_service)'
+      result: passed
+      reason: (297 tests, harnessmux 0.6.3)
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent -E 'test(run_inputs)' patched to harnessmux deb9fb0
+      result: passed
+      reason: (4 tests, scratch copy)
+    - command: cargo check --workspace patched to harnessmux deb9fb0
+      result: passed
+      reason: (scratch copy)
+    - command: npm run test:changed
+      result: passed
+      reason: (76 smoke tests)
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261224T133023.031Z-38
+- date: 2026-12-24T13:53:59.375978+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** commit `86d411c18` (only `crates/lotar-agent/src/services/agent_job_service/run_inputs.rs`), the ticket and its Done when, related harnessmux HARN-184, the last 5 commits to the file on main (no conflicting change).
+    - **Claims hold:** harnessmux 0.6.3 `McpServer` is `#[serde(untagged)]`, so `"type": "sse"` reads as `Http`. At `deb9fb0`, `Sse` serializes `type`, `url` and `headers`, so the serialized read gets the url and header names. Header values never reach `AgentJobMcpServer`.
+    - **Done when:** `Cargo.toml` and `Cargo.lock` unchanged. Stdio arm unchanged. No REST type touched.
+    - **Reran:** `cargo nextest run --cargo-profile dev -p lotar-agent -E 'test(/run_inputs/)'` passed (4 tests). `cargo clippy -p lotar-agent --all-targets` passed with no warnings. Scratch build with `[patch.crates-io]` to harnessmux `deb9fb0` (detached worktrees, separate target dir, removed afterwards): it compiled and the same 4 tests passed.
+    - **Setup:** `worktree.ts create` ran.
+    - **Note, not filed:** the `remote =>` catch-all gives up the compile error a new harnessmux variant would cause. That's acceptable while lotar is pinned to 0.6.3, and the code comment points to DEV-1731 for when it moves on.
+    - No UI and no stray files.
+  job: job-20261224T134255.368Z-55
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa79753eb22a50d4918746a6ee322045aa806531800fd8282d19f9a084cabbdd4
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae48d4827b23a5b1c2ac3132aa0aaf6e576f68b4c33d7ffc66b25da5321e3457e
 description: |-
   harnessmux HARN-184 (main deb9fb0) adds `McpServer::Sse`. lotar's exhaustive `match` in `run_inputs.rs` (`mcp_server`) won't compile against the next harnessmux release (or a `[patch.crates-io]` to its main) until it handles it.
 
@@ -63,3 +112,36 @@ history:
   changes:
   - field: description
     new: +10 -1 lines
+- at: 2026-12-24T13:42:52.097953+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-24T13:43:27.956285+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae48d4827b23a5b1c2ac3132aa0aaf6e576f68b4c33d7ffc66b25da5321e3457e
+- at: 2026-12-24T13:54:12.190666+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-24T13:54:12.382095+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude
