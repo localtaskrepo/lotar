@@ -1,17 +1,18 @@
 title: lotar pull from a GitHub remote with a filter such as label:bug finds no issues and reports success
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-24T14:32:08.024695+00:00
-modified: 2026-12-24T16:08:53.706063+00:00
+modified: 2026-12-24T16:11:36.654145+00:00
 effort: 2.30pt
 relationships:
   related:
   - DEV-1735
   - DEV-1738
   - DEV-1737
+  - DEV-1728
+  - DEV-1523
 comments:
 - date: 2026-12-24T14:42:33.741079+00:00
   author: claude
@@ -79,9 +80,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51619498765'
+- date: 2026-12-24T16:11:30.340188+00:00
+  author: automation
+  text: DEV-1736 is on main (`@localtaskrepo/lotar` at `289db61da`, `step lotar` at `9a766b5e6`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 289db61da17d1908d1804ed475d8770f78d2f3e1
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae4a98aa3cb6fe96f93b17b27c7c7e2c5da6967bab4a27b272de19c5bdad26459
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afbf461aef1c549906a4e4813534c2d165e6e3519892aae96061003b0fcd90f9f
+releases:
+- 34
 description: |-
   Found in the spare pass DEV-1735.
 
@@ -103,7 +116,6 @@ description: |-
   - [x] `docs/help/sync.md` and `docs/developers/sync.md` say what a filter without a state term returns.
 tags:
 - spare
-- live-pending
 history:
 - at: 2026-12-24T14:32:08.479389+00:00
   actor: claude
@@ -190,4 +202,42 @@ history:
   - field: tags
     old: spare
     new: spare, live-pending
+- at: 2026-12-24T16:09:54.945484+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1728"]}'
+- at: 2026-12-24T16:11:30.107829+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-24T16:11:30.542212+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-24T16:11:30.889832+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-24T16:11:31.675813+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-24T16:11:36.448729+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-24T16:11:36.654145+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
 fix_provider: claude

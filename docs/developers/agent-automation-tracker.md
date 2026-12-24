@@ -51,7 +51,7 @@ All planned features are implemented. See `docs/help/agent.md` and `docs/help/au
 - [x] **CLI `add` missing automation trigger** — `AddHandler` bypassed `AutomationService`. Fixed: automation now fires after `storage.add()`.
 - [x] **Home config interference in tests** — `~/.lotar` overriding workspace config. Fixed: `LOTAR_IGNORE_HOME_CONFIG=1` in smoke env.
 - [x] **`lotar init --project` broken** — Fixed: project init writes the project config under the tasks root and `ensure_global_config_has_default` always sets `default.project` in the global config (`crates/lotar-lib/src/cli/handlers/config/init/mod.rs`).
-- [x] **CLI single-field commands skip automation** — Fixed: `lotar priority`, `lotar status`, `lotar assignee`, `lotar due`, and `lotar effort` route through `TaskService::update` and fire automation; covered by `crates/lotar-lib/tests/cli_single_field_automation_test.rs`.
+- [x] **CLI single-field commands skip automation** — Fixed: `lotar priority`, `lotar status`, `lotar assignee`, `lotar due-date`, and `lotar effort` route through `TaskService::update` and fire automation; covered by `crates/lotar-lib/tests/cli_single_field_automation_test.rs`.
 
 ## Known Gotchas
 
@@ -66,118 +66,21 @@ All planned features are implemented. See `docs/help/agent.md` and `docs/help/au
 
 ### Rust Unit/Integration Tests
 
-Counts are static source counts (`#[test]` / `#[tokio::test]`), not run results; git-gated tests are included in the count.
+This page carries no test counts or test lists, because they drift. The commands here count test attributes and `it(` calls in the source, not run results; git-gated tests are included.
 
 - Unit and integration tests live in `crates/lotar-lib/src/` and `crates/lotar-lib/tests/`; count them with `git grep -hE '^[[:space:]]*#\[(tokio::)?test(\(|\])' -- crates/lotar-lib/src/ crates/lotar-lib/tests/ | wc -l`
-- 67 agent automation integration tests (`crates/lotar-lib/tests/agent_automation_integration_test.rs`): lifecycle, failure, cancel, multi-phase chaining
+- Agent automation integration tests (lifecycle, failure, cancel, multi-phase chaining) are in `crates/lotar-lib/tests/agent_automation_integration_test.rs`; the same command with that path counts them
 - Related suites: `crates/lotar-lib/tests/agent_safety_test.rs`, `crates/lotar-lib/tests/cli_agent_check_test.rs`, `crates/lotar-lib/tests/cli_single_field_automation_test.rs`, `crates/lotar-agent/tests/dev59_automation_composition_test.rs`, `crates/lotar-lib/tests/dev102_automation_noop_test.rs`
 - `on.commented` is implemented and covered: `AutomationEvent::Commented` exists in `crates/lotar-agent/src/services/automation_service.rs` and is dispatched by `TaskService::add_comment_with_context` (`crates/lotar-tasks/src/services/task_service.rs`); automation's own comment actions use `CommentContext::automation()` and never re-dispatch it (recursion guard). Tested in `crates/lotar-lib/tests/dev60_shared_mutation_test.rs` and the CLI comment tests.
 
-### Smoke Tests (395 tests across 122 files; static `it(` count)
+### Smoke Tests
 
-#### CLI Automation (`cli.automation.smoke.spec.ts`) — 16 tests
-| Test | Status |
-|------|--------|
-| `on.created` event fires and sets fields | ✅ |
-| `on.updated` event fires when status changes | ✅ |
-| `on.assigned` event fires | ✅ |
-| `comment` action adds comments with template expansion | ✅ |
-| Tag `add`/`remove` actions | ✅ |
-| `all`/`any` logical combinators in conditions | ✅ |
-| Regex conditions (`matches`) | ✅ |
-| `changes` conditions with `from`/`to` (positive + negative) | ✅ |
-| `max_iterations` safety net tags ticket | ✅ |
-| `automation simulate` match and no-match | ✅ |
-| `run` action executes shell commands | ✅ |
-| Template expansion `${{ticket.*}}` in comments | ✅ |
-| `${{previous.*}}` template variables in update events | ✅ |
-| Async `run` action does not block task update | ✅ |
+The specs are in `smoke/tests/`; [Key Files](#key-files) lists those for automation and agents.
 
-#### CLI Config & Agent Profiles (`cli.config-agent.smoke.spec.ts`) — 4 tests
-| Test | Status |
-|------|--------|
-| `config show` includes worktree cleanup settings | ✅ |
-| `config show` includes agent profiles | ✅ |
-| Automation loaded from project-specific path | ✅ |
-| Project-specific automation rules fire correctly | ✅ |
-
-#### CLI Relationships (`cli.relationships.smoke.spec.ts`) — 5 tests
-| Test | Status |
-|------|--------|
-| `task relationships` shows stored relationships | ✅ |
-| JSON output includes relationship data | ✅ |
-| Automation adds `depends_on` relationship | ✅ |
-| Automation removes relationship on status change | ✅ |
-| Reference actions add link references | ✅ |
-
-#### CLI Agent Commands (`cli.agent-commands.smoke.spec.ts`) — 3 tests
-| Test | Status |
-|------|--------|
-| `agent queue` shows no pending entries | ✅ |
-| `agent worktree list` shows no worktrees | ✅ |
-| `agent worktree cleanup` runs without error | ✅ |
-
-#### REST API Automation (`api.automation.smoke.spec.ts`) — 11 tests
-| Test | Status |
-|------|--------|
-| `GET /api/automation/show` returns current rules | ✅ |
-| `GET /api/automation/show?project=X` returns project-scoped rules | ✅ |
-| `POST /api/automation/set` saves valid YAML | ✅ |
-| `POST /api/automation/set` rejects invalid YAML and cooldowns without rewriting rules | ✅ |
-| `POST /api/automation/simulate` returns matching rule | ✅ |
-| `POST /api/automation/simulate` with no match returns empty | ✅ |
-| Round-trip: set rules → create task → verify automation fired | ✅ |
-| Cooldown prevents re-firing within window (server mode) | ✅ |
-| Monitor counterfactual: wait-then-read wedges a chatty stderr child, concurrent drain completes | ✅ |
-| Server async run drains a chatty stderr child without wedging the monitor | ✅ |
-| Server async run reports descendant-held stderr within the bounded grace | ✅ |
-
-#### MCP Agent Tools (`mcp.agent-tools.smoke.spec.ts`) — 9 tests
-| Test | Status |
-|------|--------|
-| `agent_list_jobs` returns empty list | ✅ |
-| `agent_status` error for missing id | ✅ |
-| `agent_status` tool failure for non-existent job | ✅ |
-| `agent_cancel` tool failure for non-existent job | ✅ |
-| `agent_run` error for missing required params | ✅ |
-| `agent_send_message` error for missing params | ✅ |
-| Agent tools appear in tools/list | ✅ |
-| `agent_run` with command runner creates and starts a job | ✅ |
-| `agent_status` returns details for an existing job | ✅ |
-
-#### MCP High-Value (`mcp.high-value.smoke.spec.ts`) — includes agent tests
-| Test | Status |
-|------|--------|
-| Sprint list/create/update + analytics via MCP | ✅ |
-| `task_bulk_update` patches multiple tasks | ✅ |
-
-#### API Agent Jobs (`api.agent-jobs.smoke.spec.ts`)
-| Test | Status |
-|------|--------|
-| Mock agent job creation → completion → log capture | ✅ |
-| Job status transitions via REST API | ✅ |
+- Count all smoke tests: `git grep -hE '^[[:space:]]*it(\.[[:alnum:]]+)*\(' -- smoke/tests | wc -l`
+- List one spec's tests (`-A1` because some names are on the next line): `git grep -nA1 -E '^[[:space:]]*it(\.[[:alnum:]]+)*\(' -- smoke/tests/ui.automation.smoke.spec.ts`
 
 **Wrapper isolation**: `api.agent-jobs.smoke.spec.ts` spawns `lotar-agent-wrapper` processes visible system-wide. Each wrapper names its tasks directory (`--tasks-dir`), and `running_job_for_ticket` counts only the wrappers of the caller's tasks directory, so concurrent suites in other workspaces or worktrees don't fail CLI tests with an "active agent job" error (DEV-349).
-
-#### WebUI Agent Jobs (`ui.agent-jobs.smoke.spec.ts`) — 17 tests
-| Test | Status |
-|------|--------|
-| Renders page heading and queue stats | ✅ |
-| Shows completed job in job list | ✅ |
-| Completed filter removes non-matching jobs and keeps matching ones | ✅ |
-| Streams log entries live while a job is running | ✅ |
-| Groups multiple jobs for the same ticket into one card (retry: 2) | ✅ |
-| Stops queued and running jobs only after accessible confirmation | ✅ |
-
-#### WebUI Automation (`ui.automation.smoke.spec.ts`) — 7 tests
-| Test | Status |
-|------|--------|
-| Cannot save old rules while a new project load is pending or failed | ✅ |
-| Renders rules from automation.yml | ✅ |
-| Simulator tab renders and shows empty state for no match | ✅ |
-| Rules and Simulator tabs toggle content | ✅ |
-| Creates a rule through the guided dialog | ✅ |
-| Guided dialog shows project-aware suggestions | ✅ |
 
 ### Remaining Test Gaps
 
@@ -212,7 +115,7 @@ The following test scenarios are NOT yet covered. Most require complex setup (sp
 
 | Area | Files |
 |------|-------|
-| Runner adapters | `crates/lotar-agent/src/services/agent_runner.rs` (harnessmux sessions and command runner) |
+| Runner adapters | `crates/lotar-agent/src/services/agent_runner.rs` (harnessmux sessions and command runner), `crates/lotar-agent-t3/src/` (T3 Code runner) |
 | Job lifecycle | `crates/lotar-agent/src/services/agent_job_service.rs` and its modules in `agent_job_service/` (`run.rs`, `session.rs`, `finalize.rs`, `dispatch.rs`) |
 | Job event logs | `crates/lotar-agent/src/services/agent_log_service.rs` |
 | File-backed queue | `crates/lotar-agent/src/services/agent_queue_service.rs` |
@@ -253,4 +156,4 @@ The following test scenarios are NOT yet covered. Most require complex setup (sp
 | `on.commented` not implemented | `AutomationEvent::Commented` exists and is dispatched by `TaskService::add_comment_with_context`; automation comment actions cannot recurse (`CommentContext::automation()`). |
 | `TaskService::create` returned pre-automation DTO | `create()` re-fetches the task after `apply_task_update` and returns the post-automation state (`crates/lotar-tasks/src/services/task_service.rs`). |
 | `lotar init --project` mis-placed configs / unset default project | Project config written under the tasks root; `ensure_global_config_has_default` always sets `default.project`. |
-| CLI single-field commands bypassed automation | `priority`/`status`/`assignee`/`due`/`effort` route through `TaskService::update`; covered by `crates/lotar-lib/tests/cli_single_field_automation_test.rs`. |
+| CLI single-field commands bypassed automation | `priority`/`status`/`assignee`/`due-date`/`effort` route through `TaskService::update`; covered by `crates/lotar-lib/tests/cli_single_field_automation_test.rs`. |

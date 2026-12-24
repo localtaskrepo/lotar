@@ -3,8 +3,9 @@ status: Todo
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-24T15:13:02.833997+00:00
-modified: 2026-12-24T15:13:17.393175+00:00
+modified: 2026-12-24T16:22:58.403656+00:00
 effort: 2.30pt
 relationships:
   depends_on:
@@ -22,6 +23,7 @@ description: |-
   - [ ] `docs/help/sync.md` says so.
 tags:
 - sync
+- spare
 history:
 - at: 2026-12-24T15:13:05.053386+00:00
   actor: claude
@@ -38,3 +40,14 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1738"]}'
+- at: 2026-12-24T16:22:58.276644+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: sync
+    new: sync, spare
+- at: 2026-12-24T16:22:58.403656+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

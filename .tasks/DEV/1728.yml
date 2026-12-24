@@ -1,16 +1,48 @@
 title: In a git worktree lotar show doesn't find another repo's ticket, the main checkout does
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-24T12:40:11.952645+00:00
-modified: 2026-12-24T16:03:21.918246+00:00
+modified: 2026-12-24T16:10:11.642208+00:00
 effort: 2.36pt
 relationships:
   related:
   - DEV-1724
   - DEV-1542
+  - DEV-1736
+comments:
+- date: 2026-12-24T16:09:54.280646+00:00
+  author: claude
+  text: |-
+    In a git worktree, `lotar show`, `task timeline`, `task relationships` and `list --all-repos` now find the same registered repos as in the main checkout.
+
+    - **Fix:** `crates/lotar-core/src/config/instance.rs` takes `repos` from the instance that serves the main checkout. Order: own config, then hub, then home. Other settings in a worktree stay as they were.
+    - **Own tickets:** a registered folder of the main checkout stands for the worktree's own copy, so they are listed once and read from the worktree.
+    - **Relative paths:** a `repos` path such as `../other` that leads nowhere from the worktree starts at the main checkout.
+    - **`config show`** in a worktree lists the repos in use, so it agrees with the lookup.
+    - **Found and fixed:** a refused `status other:OTH-1` saved a detected `default.project` in `config.yml`, also in a main checkout and in the installed version. It writes nothing now (`crates/lotar-lib/src/cli/project.rs`).
+    - **Tests:** `dev1728_other_repos_from_a_worktree_test.rs`; 4 of its 5 tests failed before the fix, the fifth covers the cases that stay as they were.
+    - **Checked live** (read only) in worktree `G-156` of gairola: `show DEV-1665` and `lotar:DEV-1665` work. `list --all-repos` covers the same 15 repos as the main checkout, with equal counts except gairola's own (177 and 265: the worktree's branch holds fewer ticket files).
+    - **Overlap:** none; `main` got `289db61da` (DEV-1736) meanwhile, in other files, and a trial merge is clean.
+  report:
+    commits:
+    - hash: 8adf3e980
+      what: worktrees use the repo registry of their main checkout
+    checks:
+    - command: 'cargo nextest run (382 targeted tests: DEV-1728, DEV-1542, DEV-1583, instance, config, workspace, relationships, trust)'
+      result: passed
+    - command: oxlint, eslint, prettier, frontend typecheck, clippy, rustfmt, workflows, gates
+      result: passed
+    - command: npm run test:changed -- --list
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261224T155828.244Z-150
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A43efcd72aad6fc2138068d5afa4d7baf8d1c12abbfccac7383d7cd14d5b9e8df
 description: |-
@@ -35,14 +67,14 @@ description: |-
 
   ## Done when
 
-  - [ ] A failing test comes first: a hub, a served repo that has no `repos` of its own, and a linked git worktree of that repo.
-  - [ ] In such a worktree, without `--tasks-dir`, `show`, `task timeline` and `task relationships` read a ticket of another registered repo, as `<ID>` and as `<repo>:<ID>`, as they do in the main checkout.
-  - [ ] `status`, `assignee`, `comment` and `task edit` there still refuse it and write nothing; the error names the repo and its `--tasks-dir`.
-  - [ ] `lotar list --all-repos` in the worktree covers the same registered repos as in the main checkout, and lists this repo's tickets once, not from both folders.
-  - [ ] When the worktree's own config, the main checkout's hub and the home config register the same repo name, the order stays as today: own config, then hub, then home.
-  - [ ] A ticket of the repo's own project is still read from the worktree's folder. Only the repo registry comes from the main checkout; other settings in a worktree don't change.
-  - [ ] No git repository, a main checkout that is gone or has no tasks folder, or no hub: as today, without a new error.
-  - [ ] `docs/help/task.md` (Tasks in another repo) says it works in a worktree.
+  - [x] A failing test comes first: a hub, a served repo that has no `repos` of its own, and a linked git worktree of that repo.
+  - [x] In such a worktree, without `--tasks-dir`, `show`, `task timeline` and `task relationships` read a ticket of another registered repo, as `<ID>` and as `<repo>:<ID>`, as they do in the main checkout.
+  - [x] `status`, `assignee`, `comment` and `task edit` there still refuse it and write nothing; the error names the repo and its `--tasks-dir`.
+  - [x] `lotar list --all-repos` in the worktree covers the same registered repos as in the main checkout, and lists this repo's tickets once, not from both folders.
+  - [x] When the worktree's own config, the main checkout's hub and the home config register the same repo name, the order stays as today: own config, then hub, then home.
+  - [x] A ticket of the repo's own project is still read from the worktree's folder. Only the repo registry comes from the main checkout; other settings in a worktree don't change.
+  - [x] No git repository, a main checkout that is gone or has no tasks folder, or no hub: as today, without a new error.
+  - [x] `docs/help/task.md` (Tasks in another repo) says it works in a worktree.
 tags:
 - spare
 history:
@@ -73,3 +105,23 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A43efcd72aad6fc2138068d5afa4d7baf8d1c12abbfccac7383d7cd14d5b9e8df
+- at: 2026-12-24T16:09:54.074458+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +8 -8 lines
+- at: 2026-12-24T16:09:54.945300+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1736"]}'
+- at: 2026-12-24T16:10:11.642208+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude
