@@ -1,5 +1,6 @@
 //! A title or comment that starts with a dash (DEV-1677), as in
 //! `lotar comment AB-1 "- bullet one"`, which Clap alone reads as an option.
+//! So does a due date such as `-1d` (DEV-1760).
 
 use clap::error::ErrorKind;
 use clap::{Arg, Command};
@@ -80,6 +81,13 @@ fn is_candidate(arg: &str) -> bool {
 }
 
 fn text_command<'a>(cli: &'a Command, args: &'a [String]) -> Option<TextCommand<'a>> {
+    let (command, path, start) = named_command(cli, args)?;
+    let is_comment = command.get_name() == "comment";
+    (is_comment || command.get_name() == "add").then_some(TextCommand { command, path, start, is_comment })
+}
+
+/// The command `args` name, the words that name it, and the index after them.
+fn named_command<'a>(cli: &'a Command, args: &'a [String]) -> Option<(&'a Command, Vec<&'a str>, usize)> {
     let mut idx = super::preprocess::command_index(args)?;
     let mut path = vec![args[idx].as_str()];
     let mut command = cli.find_subcommand(&args[idx])?;
@@ -88,8 +96,50 @@ fn text_command<'a>(cli: &'a Command, args: &'a [String]) -> Option<TextCommand<
         path.push(&args[idx]);
         command = command.find_subcommand(&args[idx])?;
     }
-    let is_comment = command.get_name() == "comment";
-    (is_comment || command.get_name() == "add").then_some(TextCommand { command, path, start: idx + 1, is_comment })
+    Some((command, path, idx + 1))
+}
+
+/// Attach a due date such as `-1d` to its option (`--due=-1d`), or pass it to
+/// `due-date` after `--`. No option starts with a digit, so everything else
+/// with a dash in front keeps Clap's reading and errors.
+pub fn route_negative_due(mut args: Vec<String>) -> Vec<String> {
+    let is_offset = |arg: &String| arg.strip_prefix('-').is_some_and(|rest| rest.starts_with(|first: char| first.is_ascii_digit()));
+    // Every run comes through here: build the command tree only when it is needed.
+    if !args.iter().skip(1).take_while(|arg| *arg != "--").any(is_offset) {
+        return args;
+    }
+    let cli = built_cli();
+    let Some((command, _, mut idx)) = named_command(&cli, &args) else {
+        return args;
+    };
+    while let Some(arg) = args.get(idx).filter(|arg| *arg != "--") {
+        if takes_next(command, arg, args.get(idx + 1)) {
+            if is_due_option(command, arg) && args.get(idx + 1).is_some_and(is_offset) {
+                let offset = args.remove(idx + 1);
+                let equals = if args[idx].starts_with("--") { "=" } else { "" };
+                args[idx] = format!("{}{equals}{offset}", args[idx]);
+                return args;
+            }
+            idx += 1;
+        } else if command.get_name() == "due-date" && is_offset(arg) {
+            let offset = args.remove(idx);
+            if !args[idx..].iter().any(|arg| arg == "--") {
+                args.push("--".to_string());
+            }
+            args.push(offset);
+            return args;
+        }
+        idx += 1;
+    }
+    args
+}
+
+fn is_due_option(command: &Command, arg: &str) -> bool {
+    let option = match arg.strip_prefix("--") {
+        Some(name) => long_option(command, name),
+        None => short_option(command, arg).map(|(option, _)| option),
+    };
+    option.is_some_and(|option| option.get_id() == "due")
 }
 
 /// The argument that is, or was meant as, the title or comment; `None` when

@@ -1,11 +1,10 @@
 title: Remaining hardcoded HelpNeeded and Blocked spots read the configured status roles
-status: Merging
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-25T00:40:51.050727+00:00
-modified: 2026-12-25T01:00:29.370660+00:00
+modified: 2026-12-25T01:18:52.020852+00:00
 effort: 1.77pt
 relationships:
   related:
@@ -14,6 +13,7 @@ relationships:
   - DEV-1495
   - DEV-1781
   - DEV-1482
+  - DEV-1523
 comments:
 - date: 2026-12-25T00:49:39.517065+00:00
   author: claude
@@ -55,9 +55,45 @@ comments:
     - **Merge:** `git merge-tree` with current `main` (`ad392bc01`) is clean. `main` added to `dev881_status_feed_test.rs`, but there is no conflict.
     - **Findings:** none new. The UI's Blocked chip is already DEV-1781.
   job: job-20261225T005858.461Z-1
+- date: 2026-12-25T01:14:03.028729+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1780` is in `main`.
+
+    - Rebased `agent/DEV-1780` onto `main` (`211abeddaf28`): `94d88e5f875f`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `94d88e5f875f`: https://github.com/localtaskrepo/lotar/actions/runs/51698328992
+    - Fast-forwarded `main` to `94d88e5f875f`
+    - Amended the pending `.tasks` changes into the merged commit: `c915f18d64a6`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: c915f18d6
+      what: DEV-1780 Remaining hardcoded HelpNeeded and Blocked spots read the configured status roles
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51698328992'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51698328992'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51698328992'
+- date: 2026-12-25T01:17:47.648955+00:00
+  author: automation
+  text: DEV-1780 is on main (`@localtaskrepo/lotar` at `c915f18d6`, `step lotar` at `c915f18d6`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: c915f18d64a6d3992e543b9e81ff49a7b7cbc68b
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A491f0728cce8144e4de134aba9b5315c05f0b0e04d51c9fa2a6d54329ad2235d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A89e2f3640547ee0b6d38aa78d22085f048bf496090373fd2c88cf6c81074ba48
+releases:
+- 34
 description: |-
   Agreed in retro STD-1385 (2026-W52) by the DEV-1480, STD-1179 and chief of staff threads. DEV-1480 left these as a --next only: status_feed WAITING_STATUSES, finalize.rs, run.rs, worktree.rs, insights.rs still name HelpNeeded/Blocked. They should reuse issue.waiting_states (DEV-1480) and the roles of DEV-1495 instead of status names (the owner's ruling, lotar AGENTS.md: configurable status roles).
 
@@ -132,5 +168,44 @@ history:
     new: '@merge'
   - field: tags
     old: review-passed
+    new: ''
+- at: 2026-12-25T01:14:04.919290+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ''
+    new: live-pending
+- at: 2026-12-25T01:17:46.782522+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-25T01:17:49.130729+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-25T01:17:51.402685+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: live-closing
+- at: 2026-12-25T01:17:53.434167+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-25T01:18:50.630719+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-25T01:18:52.020852+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-closing
     new: ''
 fix_provider: claude

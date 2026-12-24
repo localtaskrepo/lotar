@@ -29,6 +29,9 @@ lotar due-date 7 today
 lotar due-date 7 tomorrow
 lotar due-date 7 "next week"
 
+# Set to yesterday
+lotar due-date 7 -1d
+
 # Set an explicit date (YYYY-MM-DD)
 lotar due-date 7 2025-09-01 --project=AUTH
 

@@ -141,7 +141,7 @@ pub enum Commands {
     DueDate {
         /// Task ID (with or without project prefix)
         id: String,
-        /// New due date (YYYY-MM-DD or relative like 'tomorrow'). If omitted, shows current due date.
+        /// New due date (YYYY-MM-DD or relative like 'tomorrow' or '-1d'). If omitted, shows current due date.
         due_date: Option<String>,
         /// Remove the due date
         #[arg(long, conflicts_with = "due_date")]

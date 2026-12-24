@@ -177,7 +177,7 @@ pub struct AddArgs {
     #[arg(long, short = 'E')]
     pub effort: Option<String>,
 
-    /// Due date (YYYY-MM-DD or relative like 'tomorrow')
+    /// Due date (YYYY-MM-DD or relative like 'tomorrow' or '-1d')
     #[arg(long, short = 'd')]
     #[serde(alias = "due_date")]
     pub due: Option<String>,
@@ -321,7 +321,7 @@ pub enum TaskAction {
     DueDate {
         /// Task ID (with or without project prefix)
         id: String,
-        /// New due date (YYYY-MM-DD or relative like 'tomorrow'). If omitted, shows current due date.
+        /// New due date (YYYY-MM-DD or relative like 'tomorrow' or '-1d'). If omitted, shows current due date.
         due_date: Option<String>,
     },
     /// Show relationships for a task
@@ -776,7 +776,7 @@ pub struct TaskAddArgs {
     #[arg(long, short = 'E')]
     pub effort: Option<String>,
 
-    /// Due date (YYYY-MM-DD or relative like 'tomorrow')
+    /// Due date (YYYY-MM-DD or relative like 'tomorrow' or '-1d')
     #[arg(long, short = 'd')]
     #[serde(alias = "due_date")]
     pub due: Option<String>,
