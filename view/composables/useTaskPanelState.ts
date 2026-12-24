@@ -27,6 +27,7 @@ import { useProjects } from './useProjects'
 import { useReferencePreview } from './useReferencePreview'
 import { useReleases } from './useReleases'
 import { useSprints } from './useSprints'
+import { useSse } from './useSse'
 import { useTaskPanelOwnership } from './useTaskPanelOwnership'
 import { useTaskPanelController } from './useTaskPanelController'
 import { useTaskRelationships } from './useTaskRelationships'
@@ -102,16 +103,32 @@ export function useTaskPanelState(props: Readonly<TaskPanelProps>, emit: TaskPan
         attachmentsDir,
         members,
         refresh: refreshConfigResource,
+        reload: reloadConfigResource,
     } = useConfig({ throwOnError: true })
 
     const panelGeneration = ref(0)
     const loadedConfigScope = ref<string | null>(null)
     let configGeneration = 0
+    let configChanges = 0
     async function refreshConfig(project: string) {
         const request = ++configGeneration
         loadedConfigScope.value = null
+        const changes = configChanges
         await refreshConfigResource(project)
-        if (request === configGeneration) loadedConfigScope.value = project
+        if (request !== configGeneration) return
+        loadedConfigScope.value = project
+        if (changes !== configChanges) reloadConfig()
+    }
+    /** DEV-1745: the config changed on the server; a failed reload keeps the loaded one. */
+    function reloadConfig() {
+        configChanges += 1
+        // While the first load runs, refreshConfig sees the count and reloads after it.
+        if (loadedConfigScope.value !== null) reloadConfigResource().catch(() => {})
+    }
+    if (typeof EventSource !== 'undefined') {
+        const configEvents = useSse('/api/events', { kinds: 'config_updated' }, { onReconnect: reloadConfig })
+        configEvents.on('config_updated', reloadConfig)
+        onScopeDispose(() => configEvents.close())
     }
 
     const statusOptions = computed(() => statuses.value)

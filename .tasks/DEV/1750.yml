@@ -1,11 +1,10 @@
 title: Help of lotar add and lotar comment is 20 KB each, so agents page through it before most tickets and comments
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-24T17:11:45.332668+00:00
-modified: 2026-12-24T18:20:41.280367+00:00
+modified: 2026-12-24T20:13:54.526468+00:00
 effort: 3.81pt
 relationships:
   blocks:
@@ -13,6 +12,8 @@ relationships:
   related:
   - DEV-1730
   - DEV-1637
+  - DEV-1523
+  - DEV-1613
 comments:
 - date: 2026-12-24T18:00:26.787776+00:00
   author: claude
@@ -59,9 +60,45 @@ comments:
     - Reran: `node ~/Development/standards/scripts/worktree.ts create` (ok); `cargo nextest` for the help, CLI-preprocessing, serve, list and agent-job-service tests: 338 passed; `cargo clippy --workspace --all-targets`: no warnings; `rustfmt --check` and `prettier --check` on the changed files: clean.
     - No UI change, so no screenshots needed. No findings, no tickets filed.
   job: job-20261224T180045.632Z-342
+- date: 2026-12-24T19:54:25.315826+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1750` is in `main`.
+
+    - Rebased `agent/DEV-1750` onto `main` (`31858520ef27`): `2de5dc318997`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `2de5dc318997`: https://github.com/localtaskrepo/lotar/actions/runs/51654968618
+    - Fast-forwarded `main` to `2de5dc318997`
+    - Amended the pending `.tasks` changes into the merged commit: `6ee9099927b9`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 6ee909992
+      what: DEV-1750 Help of lotar add and lotar comment is 20 KB each, so agents page through it before most tickets and comments
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51654968618'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51654968618'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51654968618'
+- date: 2026-12-24T19:57:03.295346+00:00
+  author: automation
+  text: DEV-1750 is on main (`@localtaskrepo/lotar` at `6ee909992`, `step lotar` at `6ee909992`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 6ee9099927b9f4b21e22f905f047cd4ed1940ac2
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A447062d0fcb592d5e0943083a491a932e4db18263b36c595989ec02b740b2134
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac73cdf207d67b4d13befce9eafc4617bc060cc4e0d002a0675ec4cb474b9d26f
+releases:
+- 34
 description: |-
   Agents look up the options of `lotar add` and `lotar comment` before using them, in most repos and nearly every time through `head` or `grep`, because the help is too long to read. A short option list first would answer in one call. Found on 2026-12-24 in the friction pass DEV-1730.
 
@@ -167,4 +204,48 @@ history:
   - field: tags
     old: cli, spare, review-passed
     new: cli, spare
+- at: 2026-12-24T19:54:29.473128+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, live-pending
+- at: 2026-12-24T19:57:02.735453+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-24T19:57:04.142334+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-24T19:57:04.823731+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-pending
+    new: cli, spare, live-closing
+- at: 2026-12-24T19:57:06.358564+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-24T19:57:14.947081+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-24T19:57:15.386233+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-closing
+    new: cli, spare
+- at: 2026-12-24T20:13:54.526468+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1613"]}'
 fix_provider: claude

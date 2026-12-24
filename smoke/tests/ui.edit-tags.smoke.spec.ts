@@ -136,4 +136,34 @@ describe.concurrent('UI tags of a project with a closed tag list', () => {
             await workspace.dispose();
         }
     });
+
+    // DEV-1745: the page follows a list that changes while the dialog is open.
+    it('stops suggesting a tag removed from the list without a reload', async ({ expect }) => {
+        const workspace = await SmokeWorkspace.create();
+        try {
+            await workspace.write(
+                '.tasks/config.yml',
+                'default:\n  project: DEMO\nissue:\n  tags: [backend, bakery, ui]\n',
+            );
+            const task = await workspace.addTask('Open tag dialog', { args: ['--tag', 'ui'] });
+            const server = await startLotarServer(workspace);
+            try {
+                await withPage(server.url, async (page) => {
+                    const suggestions = page.locator('.task-panel__tag-suggestion');
+                    await page.goto(`${server.url}/task/${task.id}`);
+                    await page.getByTestId('tags-add').click();
+                    await page.locator('#task-panel-tags-input').fill('ba');
+                    await expect.poll(() => suggestions.count()).toBe(2);
+
+                    await workspace.write('.tasks/config.yml', CLOSED_LIST);
+                    await expect.poll(() => suggestions.count(), { timeout: 15_000 }).toBe(1);
+                    expect((await suggestions.textContent())?.replace(/\s/g, '')).toBe('backend');
+                });
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
 });

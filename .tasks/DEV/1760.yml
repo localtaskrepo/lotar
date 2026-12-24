@@ -1,16 +1,49 @@
 title: lotar due-date 1 -1d is refused as an unknown option, though the help lists -1d as a date
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-24T18:21:46.844880+00:00
-modified: 2026-12-24T18:31:02.674262+00:00
+modified: 2026-12-24T20:18:59.631853+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-1677
   - DEV-1748
+  - DEV-1761
+comments:
+- date: 2026-12-24T20:18:44.900455+00:00
+  author: claude
+  text: |-
+    `lotar due-date 1 -1d`, `lotar add X --due -1d` and `lotar edit 1 --due -1d` now save the date, also under `lotar task` and with `-d`.
+
+    - `-1d`, `-2w` and `"-1 day"` save the same date as the `--` form.
+    - `-1bd` is refused with the date error: the date parser has no negative business days (only `+1bd`). Nothing is saved, as for `-1x` or `-1`.
+    - Only a dash followed by a digit counts as a date. So `--claer` still suggests `--clear`, and `--due --title x` still says a value is missing.
+    - The change is in `crates/lotar-lib/src/cli/dash_text.rs`, next to the DEV-1677 code. I first tried `allow_hyphen_values`, as the ticket suggests, and dropped it: `--due --title x` then complained about `x` instead of the missing date.
+    - Help: an example in `docs/help/due-date.md`, and `-1d` in the option texts.
+    - Tests: `dev1760_negative_due_offset_test.rs`; 4 of its first 5 tests failed before the fix.
+    - Overlap: none on `main`. DEV-1761 edits other lines of `docs/help/due-date.md`; I left its list of formats alone.
+  report:
+    commits:
+    - hash: 0cb48affb
+      what: accept negative offsets as due dates in due-date, add and edit
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: 'cargo nextest run (dev1760, dev1677, dev1629, due_date, preprocess, cli_, help: 447 tests)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches these files
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261224T183107.834Z-379
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0cc4a640d687b95b94c29b4b108b1a3a80e88e215cc276335957dcfaa761e57b
 description: |-
   `docs/help/due-date.md` lists `-1d` under the supported offsets, but the command reads it as an option.
 
@@ -59,3 +92,29 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-24T20:13:45.886034+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T20:13:58.947005+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0cc4a640d687b95b94c29b4b108b1a3a80e88e215cc276335957dcfaa761e57b
+- at: 2026-12-24T20:18:20.510081+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1761"]}'
+- at: 2026-12-24T20:18:59.631853+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

@@ -1,15 +1,49 @@
 title: Due date 'this friday' or 'by friday' typed on a Friday means a week later
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-24T18:21:47.702433+00:00
-modified: 2026-12-24T18:31:09.756845+00:00
+modified: 2026-12-24T20:18:33.747375+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-1748
+  - DEV-1760
+comments:
+- date: 2026-12-24T20:18:18.683780+00:00
+  author: claude
+  text: |-
+    On a Friday, `this friday` and `by friday` now mean today, not a week later.
+
+    - **Unchanged:** `next friday` and `fri` typed on a Friday still give the date a week later. On other days all four give the coming Friday, as before.
+    - **Seen in the built CLI** today (Thursday): `this thursday` and `by thu` give `2026-12-24`; `next thursday` and `thu` give `2026-12-31`; `this friday` gives `2026-12-25`.
+    - **Test:** all four forms with fixed dates (a Friday and a Wednesday) in `crates/lotar-core/src/utils/time.rs`. It failed before the fix with `2027-01-01` instead of `2026-12-25`.
+    - **Also applies to** scan attributes, sprint dates and automation conditions: they use the same parser.
+    - **Help:** `docs/help/due-date.md` says what each form gives on the named day.
+    - **Overlap:** none with main. DEV-1760 may edit the same help page; I told its thread which lines I change.
+  report:
+    commits:
+    - hash: 9c45bd1f6
+      what: this/by <weekday> give today on the named day
+    checks:
+    - command: cargo nextest run -p lotar-core -E 'test(utils::time)'
+      result: passed
+    - command: cargo nextest run -E 'test(/^(due_date|dev1590)/)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches these files
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261224T183109.991Z-381
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac419e35c9e5cd578763c3e8a7c7e1b4ed7388d6d4cf4e5c4541c7939d7d4e3c1
 description: |-
   On the named day itself, `this <weekday>` and `by <weekday>` give the date one week later, so a ticket due today gets a due date seven days too late.
 
@@ -49,3 +83,29 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-24T20:14:09.743737+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T20:14:16.316253+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac419e35c9e5cd578763c3e8a7c7e1b4ed7388d6d4cf4e5c4541c7939d7d4e3c1
+- at: 2026-12-24T20:18:20.510416+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1760"]}'
+- at: 2026-12-24T20:18:33.747375+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

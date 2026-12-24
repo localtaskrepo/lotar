@@ -200,6 +200,11 @@ export function useConfig(options: { throwOnError?: boolean } = {}) {
         await cfgResource.refresh(trimmed || undefined)
     }
 
+    /** Load the same project's config again; the current values stay until the answer, and when it fails. */
+    async function reload() {
+        await cfgResource.refresh(currentProject.value || undefined)
+    }
+
     return {
         scope: currentProject,
         cfg,
@@ -217,5 +222,6 @@ export function useConfig(options: { throwOnError?: boolean } = {}) {
         sprintDefaults: computed(() => sprintDefaults),
         attachmentsDir,
         refresh,
+        reload,
     }
 }

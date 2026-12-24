@@ -1,11 +1,11 @@
 title: 'Agents page on desktop: running, issues and performance first; queue, hosts and history collapsed'
-status: InProgress
+status: Reviewing
 priority: High
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review-shots'
 created: 2026-12-23T02:02:14.202854+00:00
-modified: 2026-12-24T19:49:52.087294+00:00
+modified: 2026-12-24T20:17:45.058486+00:00
 effort: 3.96pt
 relationships:
   related:
@@ -15,6 +15,8 @@ relationships:
   - DEV-1735
   - DEV-1743
   - DEV-1748
+  - DEV-1750
+  - DEV-1759
 comments:
 - date: 2026-12-23T04:57:03.168124+00:00
   author: claude
@@ -76,6 +78,67 @@ comments:
     to: 2026-12-23T04:57:04.647387+00:00
     choice:
     - a
+- date: 2026-12-24T20:13:49.998934+00:00
+  author: claude
+  text: |-
+    The Agents page now opens in layout A: running jobs and the queue on the left, issues and performance on the right, all on the first screen at 1440×900 and 1600×1000 with 10 running and 150 queued.
+
+    - **Collapsed below:** waiting for prerequisites, History, Hosts, Why work waits, Usage and Profiles, with counts in the header. The browser keeps which ones you open; a link into a section opens it for that visit only.
+    - **Changed:** slow merges now count queue entries of the kind merge, not of a profile named `merge`. The per-agent bars of "Last 24 hours" became one bar row; hover a count for the numbers per agent.
+    - **Docs:** `docs/help/agent.md`, `docs/help/usage.md`.
+    - **Overlap with main:** DEV-1750 (`6ee909992`, done) also changed `docs/help/agent.md`; the two merge without conflict.
+    - **First `test:changed` run:** `ui.config-queue-limits` failed because its link now sits in a collapsed section. The spec opens it now, and passed on rerun with `ui.agent-jobs`.
+
+    Screenshots use made-up data. `agents-open` has every section open; in its full-page shots the sidebar sits lower down, which is a capture effect.
+
+    - [agents-after-dark-1440](attachment:agents-after-dark-1440.b452d36736f2a07009a13773ae981b4a.png)
+    - [agents-after-dark-1440x900](attachment:agents-after-dark-1440x900.63255286b393be59465f598c45ea2ece.png)
+    - [agents-after-dark-1600x1000](attachment:agents-after-dark-1600x1000.8b1c4cc67e29fd31147f521309e6fc2c.png)
+    - [agents-after-dark-1920](attachment:agents-after-dark-1920.8a2ed670c55259a183a7d47d99cea8e2.png)
+    - [agents-after-dark-390](attachment:agents-after-dark-390.4d30ae76cf49394468efb0757920d0aa.png)
+    - [agents-after-light-1440](attachment:agents-after-light-1440.5a9a4cf29f8586b308bb50ff8c6f4ea4.png)
+    - [agents-after-light-1440x900](attachment:agents-after-light-1440x900.6e9f87aa4cef62ca22fd7aac97074f7c.png)
+    - [agents-after-light-1600x1000](attachment:agents-after-light-1600x1000.fa668211cdc1b38ca612cc3f747f9b43.png)
+    - [agents-after-light-1920](attachment:agents-after-light-1920.463db7e3799e7729be34379017b99a29.png)
+    - [agents-after-light-390](attachment:agents-after-light-390.5b9c6a503540dfff6e2937c85b2417eb.png)
+    - [agents-before-dark-1440](attachment:agents-before-dark-1440.4b1834a485cdb5dcf864227c41da9911.png)
+    - [agents-before-dark-1440x900](attachment:agents-before-dark-1440x900.00ebadc92a2559a5f41bbdf44d993364.png)
+    - [agents-before-dark-1600x1000](attachment:agents-before-dark-1600x1000.dd1540e7f8be66d7aa9b2c84d025f5bb.png)
+    - [agents-before-dark-1920](attachment:agents-before-dark-1920.85b07d9f893360e6866c80716bda83d3.png)
+    - [agents-before-dark-390](attachment:agents-before-dark-390.ed5e425e053f60994515e44ceef3c19b.png)
+    - [agents-before-light-1440](attachment:agents-before-light-1440.f1e2c30a687f816cb3cd848043d3259e.png)
+    - [agents-before-light-1440x900](attachment:agents-before-light-1440x900.accc2e9ece42f05826534698591e1cb3.png)
+    - [agents-before-light-1600x1000](attachment:agents-before-light-1600x1000.97ed666905482b335d8230d82020f832.png)
+    - [agents-before-light-1920](attachment:agents-before-light-1920.f05cf923d8966531e8f37eb42b65e823.png)
+    - [agents-before-light-390](attachment:agents-before-light-390.24df0376a1688b1e4b106648654a4356.png)
+    - [agents-error-new-light-1440x900](attachment:agents-error-new-light-1440x900.f17d8205d22ed562c99ba5227114c233.png)
+    - [agents-loading-new-light-1440x900](attachment:agents-loading-new-light-1440x900.b12768f9f05ad4fbcb79eaab161f9580.png)
+    - [agents-open-new-dark-1440](attachment:agents-open-new-dark-1440.48b07ac7584ca5203e861024d92c8a0d.png)
+    - [agents-open-new-dark-1920](attachment:agents-open-new-dark-1920.7da66c0bd273216ff6d588b325212ea3.png)
+    - [agents-open-new-dark-390](attachment:agents-open-new-dark-390.d7f84259ea300e2ba7d85aa4b1a77e11.png)
+    - [agents-open-new-light-1440](attachment:agents-open-new-light-1440.6b04a3004fe505af823a202d79d8f797.png)
+    - [agents-open-new-light-1920](attachment:agents-open-new-light-1920.836481b68be84c7bf81a5068e1a9bd45.png)
+    - [agents-open-new-light-390](attachment:agents-open-new-light-390.89b23b1c139f6ec1cad4f566badbae41.png)
+  report:
+    commits:
+    - hash: 2de78516d
+      what: Agents page layout A with collapsed sections, tests and docs
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: failed
+      reason: UI unit specs 1863 passed; smoke 44 of 45, the failing spec was fixed and passed on its own; not rerun as a whole
+    - command: npm run test:smoke:quick -- ui.config-queue-limits ui.agent-jobs
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review the change, then merge
+  job: job-20261224T182751.917Z-360
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A91a4631b3e35a5b2e638cf69d9d732ea8aaa490ea6459701f93709f1e29b5d6f
 - attachment: mockup-a-dark-1440.34e9aadca742f41bacc6d9f7c0895eac.png
@@ -112,6 +175,34 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa54be4d2fc901a6460039f104a6e4779637cf613affc22b47da24756c15f8b68
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0d6de516af778a4eb0a02e4cb0e94b649a3a66f8dbd10741eb021a8c857ac6ac
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af20d0adf518ddd2889ec22f10f163426755e70f41100e7e9baa5eafd907899d2
+- attachment: agents-after-dark-1440.b452d36736f2a07009a13773ae981b4a.png
+- attachment: agents-after-dark-1440x900.63255286b393be59465f598c45ea2ece.png
+- attachment: agents-after-dark-1600x1000.8b1c4cc67e29fd31147f521309e6fc2c.png
+- attachment: agents-after-dark-1920.8a2ed670c55259a183a7d47d99cea8e2.png
+- attachment: agents-after-dark-390.4d30ae76cf49394468efb0757920d0aa.png
+- attachment: agents-after-light-1440.5a9a4cf29f8586b308bb50ff8c6f4ea4.png
+- attachment: agents-after-light-1440x900.6e9f87aa4cef62ca22fd7aac97074f7c.png
+- attachment: agents-after-light-1600x1000.fa668211cdc1b38ca612cc3f747f9b43.png
+- attachment: agents-after-light-1920.463db7e3799e7729be34379017b99a29.png
+- attachment: agents-after-light-390.5b9c6a503540dfff6e2937c85b2417eb.png
+- attachment: agents-before-dark-1440.4b1834a485cdb5dcf864227c41da9911.png
+- attachment: agents-before-dark-1440x900.00ebadc92a2559a5f41bbdf44d993364.png
+- attachment: agents-before-dark-1600x1000.dd1540e7f8be66d7aa9b2c84d025f5bb.png
+- attachment: agents-before-dark-1920.85b07d9f893360e6866c80716bda83d3.png
+- attachment: agents-before-dark-390.ed5e425e053f60994515e44ceef3c19b.png
+- attachment: agents-before-light-1440.f1e2c30a687f816cb3cd848043d3259e.png
+- attachment: agents-before-light-1440x900.accc2e9ece42f05826534698591e1cb3.png
+- attachment: agents-before-light-1600x1000.97ed666905482b335d8230d82020f832.png
+- attachment: agents-before-light-1920.f05cf923d8966531e8f37eb42b65e823.png
+- attachment: agents-before-light-390.24df0376a1688b1e4b106648654a4356.png
+- attachment: agents-error-new-light-1440x900.f17d8205d22ed562c99ba5227114c233.png
+- attachment: agents-loading-new-light-1440x900.b12768f9f05ad4fbcb79eaab161f9580.png
+- attachment: agents-open-new-dark-1440.48b07ac7584ca5203e861024d92c8a0d.png
+- attachment: agents-open-new-dark-1920.7da66c0bd273216ff6d588b325212ea3.png
+- attachment: agents-open-new-dark-390.d7f84259ea300e2ba7d85aa4b1a77e11.png
+- attachment: agents-open-new-light-1440.6b04a3004fe505af823a202d79d8f797.png
+- attachment: agents-open-new-light-1920.836481b68be84c7bf81a5068e1a9bd45.png
+- attachment: agents-open-new-light-390.89b23b1c139f6ec1cad4f566badbae41.png
 description: |-
   Owner 2026-12-22: "on desktop it feels like we're wasting a lot of space and the info could maybe be put into some dialogs or collapsable sections depending on how important they are to see. I think first priority is always, what's running right now, what issues do we have, what's our performance."
 
@@ -144,19 +235,19 @@ description: |-
   ## Done when
 
   - [x] Explore two or three layouts and show them before building (skill ui-review). Record the chosen one here. Chosen: "a (A, two columns: jobs and queue left, issues and performance right)" (owner, 2026-12-24).
-  - [ ] At 1440×900 and 1600×1000, Running now, Issues, Performance and the queue summary fit in the first screen with realistic data (seed: about 10 running, 150 queued), shown in before/after screenshots in the ticket.
-  - [ ] Collapsed sections show their counts in the header and keep their open/closed state across reloads.
-  - [ ] Smoke and UI tests updated; phone width checked in a screenshot.
-  - [ ] Loading states follow DEV-1577 (no "nothing" before the data arrives).
+  - [x] At 1440×900 and 1600×1000, Running now, Issues, Performance and the queue summary fit in the first screen with realistic data (seed: about 10 running, 150 queued), shown in before/after screenshots in the ticket.
+  - [x] Collapsed sections show their counts in the header and keep their open/closed state across reloads.
+  - [x] Smoke and UI tests updated; phone width checked in a screenshot.
+  - [x] Loading states follow DEV-1577 (no "nothing" before the data arrives).
 
   ### What each part does (added 2026-12-22, whatever layout is chosen)
 
-  - [ ] Issues merges, worst first: queue stall, provider holds and pauses, failed jobs of the last 24 hours, slow merges, unreachable hosts or a machine that holds new jobs, tickets with repeated jobs. Each names its kind in text, not only by colour, and links to the job, ticket or section. The first 7 show, "Show all N" opens the rest. An issue shows once: a hold listed here stays in "Why work waits" as detail.
-  - [ ] Running now shows every job, also when there are more than fit: the list grows, never hides one. Queue shows the first entries in start order; "Show all N" opens the rest with today's move buttons.
-  - [ ] Performance: runs in 24 hours, last hour, failed, runs per hour, load and memory, and one line per provider with its tightest window that has a reading ("out" wins over a percentage; no reading says "not read"). "Usage details" opens the full table.
-  - [ ] Each section has its own loading, error (with Retry) and empty state. One failed request leaves the others working. Issues says "No issues" only after every source has answered; when one fails it shows the issues it has and names the source it couldn't read. A collapsed header shows no count until it is known.
-  - [ ] Links into a section (such as "Open hosts" and `/agents?job=<id>`) open it when collapsed. An explicit link wins over the saved closed state and doesn't overwrite it. Without browser storage the sections start collapsed.
-  - [ ] `docs/help/agent.md` describes the new page.
+  - [x] Issues merges, worst first: queue stall, provider holds and pauses, failed jobs of the last 24 hours, slow merges, unreachable hosts or a machine that holds new jobs, tickets with repeated jobs. Each names its kind in text, not only by colour, and links to the job, ticket or section. The first 7 show, "Show all N" opens the rest. An issue shows once: a hold listed here stays in "Why work waits" as detail.
+  - [x] Running now shows every job, also when there are more than fit: the list grows, never hides one. Queue shows the first entries in start order; "Show all N" opens the rest with today's move buttons.
+  - [x] Performance: runs in 24 hours, last hour, failed, runs per hour, load and memory, and one line per provider with its tightest window that has a reading ("out" wins over a percentage; no reading says "not read"). "Usage details" opens the full table.
+  - [x] Each section has its own loading, error (with Retry) and empty state. One failed request leaves the others working. Issues says "No issues" only after every source has answered; when one fails it shows the issues it has and names the source it couldn't read. A collapsed header shows no count until it is known.
+  - [x] Links into a section (such as "Open hosts" and `/agents?job=<id>`) open it when collapsed. An explicit link wins over the saved closed state and doesn't overwrite it. Without browser storage the sections start collapsed.
+  - [x] `docs/help/agent.md` describes the new page.
 tags:
 - ui
 history:
@@ -469,4 +560,33 @@ history:
   changes:
   - field: description
     new: +1 -1 lines
+- at: 2026-12-24T20:12:52.226123+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-1440.b452d36736f2a07009a13773ae981b4a.png, attachment:agents-after-dark-1440x900.63255286b393be59465f598c45ea2ece.png, attachment:agents-after-dark-1600x1000.8b1c4cc67e29fd31147f521309e6fc2c.png, attachment:agents-after-dark-1920.8a2ed670c55259a183a7d47d99cea8e2.png, attachment:agents-after-dark-390.4d30ae76cf49394468efb0757920d0aa.png, attachment:agents-after-light-1440.5a9a4cf29f8586b308bb50ff8c6f4ea4.png, attachment:agents-after-light-1440x900.6e9f87aa4cef62ca22fd7aac97074f7c.png, attachment:agents-after-light-1600x1000.fa668211cdc1b38ca612cc3f747f9b43.png, attachment:agents-after-light-1920.463db7e3799e7729be34379017b99a29.png, attachment:agents-after-light-390.5b9c6a503540dfff6e2937c85b2417eb.png, attachment:agents-before-dark-1440.4b1834a485cdb5dcf864227c41da9911.png, attachment:agents-before-dark-1440x900.00ebadc92a2559a5f41bbdf44d993364.png, attachment:agents-before-dark-1600x1000.dd1540e7f8be66d7aa9b2c84d025f5bb.png, attachment:agents-before-dark-1920.85b07d9f893360e6866c80716bda83d3.png, attachment:agents-before-dark-390.ed5e425e053f60994515e44ceef3c19b.png, attachment:agents-before-light-1440.f1e2c30a687f816cb3cd848043d3259e.png, attachment:agents-before-light-1440x900.accc2e9ece42f05826534698591e1cb3.png, attachment:agents-before-light-1600x1000.97ed666905482b335d8230d82020f832.png, attachment:agents-before-light-1920.f05cf923d8966531e8f37eb42b65e823.png, attachment:agents-before-light-390.24df0376a1688b1e4b106648654a4356.png, attachment:agents-error-new-light-1440x900.f17d8205d22ed562c99ba5227114c233.png, attachment:agents-loading-new-light-1440x900.b12768f9f05ad4fbcb79eaab161f9580.png, attachment:agents-open-new-dark-1440.48b07ac7584ca5203e861024d92c8a0d.png, attachment:agents-open-new-dark-1920.7da66c0bd273216ff6d588b325212ea3.png, attachment:agents-open-new-dark-390.d7f84259ea300e2ba7d85aa4b1a77e11.png, attachment:agents-open-new-light-1440.6b04a3004fe505af823a202d79d8f797.png, attachment:agents-open-new-light-1920.836481b68be84c7bf81a5068e1a9bd45.png, attachment:agents-open-new-light-390.89b23b1c139f6ec1cad4f566badbae41.png
+- at: 2026-12-24T20:13:39.752580+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +10 -10 lines
+- at: 2026-12-24T20:13:54.525410+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1750"]}'
+- at: 2026-12-24T20:14:07.943763+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-24T20:17:45.058486+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1759"]}'
 fix_provider: claude

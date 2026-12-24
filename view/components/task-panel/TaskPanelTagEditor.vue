@@ -261,7 +261,8 @@ function handleTagDialogSubmit() {
 }
 
 // Watched, not on the input event: that fires before the model has the new text.
-watch(tagsInput, (input) => {
+// The allowed tags can change while the dialog is open (DEV-1745).
+watch([tagsInput, tagCandidates, () => props.allowCustomTags], ([input]) => {
   const value = input.trim()
   if (!value) {
     tagHint.value = ''

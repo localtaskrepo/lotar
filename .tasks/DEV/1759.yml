@@ -1,15 +1,51 @@
 title: The same tag is saved twice on a ticket, and lotar stats tags counts that ticket twice
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-24T18:21:46.378090+00:00
-modified: 2026-12-24T18:30:56.372675+00:00
+modified: 2026-12-24T20:18:02.587442+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-1748
+  - DEV-1613
+  - DEV-1758
+comments:
+- date: 2026-12-24T20:17:43.962335+00:00
+  author: claude
+  text: |-
+    A ticket now saves each tag once, at its first position, and the stats count it once per tag.
+
+    - **Cause:** `normalize_tags` in `crates/lotar-core/src/utils/tags.rs` kept repeats. None of its callers relied on them, so it now drops them, and its comment says so. `a` and `A` stay two tags.
+    - **Saving:** CLI `add` (also `--dry-run`), REST and MCP create and update, and `default.tags`, also when an update fills in the default tags.
+    - **Counting:** `stats tags` and `stats distribution --field tag`. The same double count was in `stats effort --by tag`, the project's top tags and the Insights tag numbers, so I fixed those too.
+    - **Files that already repeat a tag:** they load, and reading leaves them alone. An update that doesn't name the tags keeps the repeat; one that names them saves each once, even if that is the only change.
+    - **Tests:** new `crates/lotar-lib/tests/dev1759_repeated_tags_test.rs`. Its five tests for CLI, REST, MCP, defaults and stats failed before the fix. A sixth, for the project and Insights counts, was written after it.
+    - **Docs:** `docs/help/add.md` says a repeated tag is saved once.
+    - **Overlap:** none with `main` or the running threads (DEV-1758, DEV-1613).
+  report:
+    commits:
+    - hash: 2464c569f
+      what: each tag is saved and counted once
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: cargo nextest run -E 'test(/^dev1759|dev102|cli_noop|dev54_mut/)'
+      result: passed
+    - command: cargo nextest run -E 'test(/tag|noop|insight|dev1336|stats|automation|finding|sync|dev102|dev54/)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: it picked no UI or smoke spec
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review
+  job: job-20261224T183056.601Z-378
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A23815d5e21890b0dca8fc17d67ce5cd20ece7cd66c078e9b69d3153c09279cf9
 description: |-
   A ticket keeps a tag it is given more than once. `lotar stats tags` and `lotar stats distribution --field tag` then count the ticket once per copy.
 
@@ -54,3 +90,29 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-24T20:09:14.803320+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T20:09:27.859566+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A23815d5e21890b0dca8fc17d67ce5cd20ece7cd66c078e9b69d3153c09279cf9
+- at: 2026-12-24T20:17:45.060117+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1613","DEV-1758"]}'
+- at: 2026-12-24T20:18:02.587442+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude
