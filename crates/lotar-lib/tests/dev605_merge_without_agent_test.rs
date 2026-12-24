@@ -1852,3 +1852,142 @@ fn a_merge_passed_on_ci_names_the_merge_of_its_repository_it_waited_for() {
     let comments = repo.comments();
     assert!(comments.iter().any(|comment| comment.text.contains("after CI for the merge of MRG-2 to land or hand off")), "{comments:?}");
 }
+
+/// Another git process's `index.lock` in the main checkout.
+fn hold_index_lock(repo: &Repo) -> PathBuf {
+    let lock = repo.root().join(".git").join("index.lock");
+    fs::write(&lock, "").expect("write index.lock");
+    lock
+}
+
+/// [`hold_index_lock`] right after the fast-forward, from a `post-merge` hook.
+fn hold_index_lock_after_landing(repo: &Repo) {
+    let hook = repo.root().join(".git").join("hooks").join("post-merge");
+    fs::create_dir_all(hook.parent().expect("hooks")).expect("hooks dir");
+    fs::write(&hook, "#!/bin/sh\n: > \"$(git rev-parse --absolute-git-dir)/index.lock\"\n").expect("write hook");
+    fs::set_permissions(&hook, fs::Permissions::from_mode(0o755)).expect("chmod");
+}
+
+/// Start the merge job and wait until it waits for the `index.lock`, or ends.
+fn start_until_locked(repo: &Repo) -> String {
+    let id = repo.start("merge");
+    let deadline = Instant::now() + Duration::from_secs(60);
+    let waiting = |event: &lotar::api_types::AgentJobEvent| event.message.as_deref().is_some_and(|text| text.starts_with("Waiting up to"));
+    let ended = || AgentJobService::get_job(&id).is_some_and(|job| matches!(job.status.as_str(), "completed" | "failed" | "cancelled"));
+    while !AgentJobService::events_for(&id).iter().any(waiting) && !ended() {
+        assert!(Instant::now() < deadline, "the merge neither waited nor ended");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    id
+}
+
+/// DEV-1754: a fast-forward refused by an `index.lock` waits for it.
+#[test]
+fn an_index_lock_released_soon_lands_without_an_agent() {
+    let repo = Repo::new(CHECKS);
+    repo.commit_fix("feature.txt", "feature\n");
+    let lock = hold_index_lock(&repo);
+
+    let id = start_until_locked(&repo);
+    fs::remove_file(&lock).expect("release the lock");
+    let (_, status, prompt) = repo.wait(&id);
+
+    assert_eq!((status.as_str(), prompt), ("completed", None), "no agent started");
+    assert!(repo.on_main("feature.txt"));
+    assert_eq!(repo.remote_head(), git(repo.root(), &["rev-parse", "HEAD"]), "main is pushed");
+}
+
+/// DEV-1754: main moved while the lock was held: the branch lands after a
+/// clean rebase, on the CI run it passed before.
+#[test]
+fn main_moved_under_the_index_lock_lands_without_a_new_ci_run() {
+    let state = tempfile::tempdir().expect("tempdir");
+    let gh = fake_gh(state.path(), &["success"]);
+    let repo = Repo::new(&ci_config(&gh, "['false']", "[]"));
+    repo.commit_fix("feature.txt", "feature\n");
+    let lock = hold_index_lock(&repo);
+
+    let id = start_until_locked(&repo);
+    // The lock holder's commit, without the index the lock guards.
+    let other = git(repo.root(), &["commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "other work"]);
+    git(repo.root(), &["update-ref", "HEAD", &other]);
+    fs::remove_file(&lock).expect("release the lock");
+    let (_, status, prompt) = repo.wait(&id);
+
+    assert_eq!((status.as_str(), prompt), ("completed", None), "no agent started");
+    assert!(repo.on_main("feature.txt"));
+    git(repo.root(), &["merge-base", "--is-ancestor", &other, "HEAD"]);
+    let comments = repo.comments();
+    let merged = comments.iter().find(|comment| comment.text.starts_with("Merged without an agent")).expect("the outcome comment");
+    assert!(merged.text.contains("landed without a new run"), "{}", merged.text);
+    let log = fs::read_to_string(state.path().join("gh.log")).expect("log");
+    assert_eq!(log.matches("run list").count(), 1, "one CI run: {log}");
+}
+
+/// DEV-1754: the amend of the pending ticket files waits too.
+#[test]
+fn the_amend_waits_for_an_index_lock() {
+    let repo = Repo::new(CHECKS);
+    repo.commit_fix("feature.txt", "feature\n");
+    hold_index_lock_after_landing(&repo);
+
+    let id = start_until_locked(&repo);
+    fs::remove_file(repo.root().join(".git").join("index.lock")).expect("release the lock");
+    let (_, status, prompt) = repo.wait(&id);
+
+    assert_eq!((status.as_str(), prompt), ("completed", None), "no agent started");
+    let comments = repo.comments();
+    let merged = comments.iter().find(|comment| comment.text.starts_with("Merged without an agent")).expect("the outcome comment");
+    assert!(merged.text.contains("Amended the pending `.tasks` changes"), "{}", merged.text);
+}
+
+/// DEV-1754: a commit that lands while the amend waits is never rewritten.
+#[test]
+fn the_amend_leaves_a_commit_that_landed_under_the_index_lock_alone() {
+    let repo = Repo::new(CHECKS);
+    repo.commit_fix("feature.txt", "feature\n");
+    hold_index_lock_after_landing(&repo);
+
+    let id = start_until_locked(&repo);
+    let other = git(repo.root(), &["commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "other work"]);
+    git(repo.root(), &["update-ref", "HEAD", &other]);
+    fs::remove_file(repo.root().join(".git").join("index.lock")).expect("release the lock");
+    let (_, _, prompt) = repo.wait(&id);
+
+    assert!(prompt.expect("the merge agent ran").contains("another commit landed meanwhile"));
+    assert_eq!(git(repo.root(), &["rev-parse", "HEAD"]), other, "the other commit is still main's tip");
+}
+
+/// DEV-1754: so does the fast-forward a merge agent left to lotar.
+#[test]
+fn a_fast_forward_left_to_lotar_waits_for_an_index_lock() {
+    let repo = Repo::new(CHECKS.replace("['test -f feature.txt']", "[]").as_str());
+    repo.commit_fix("feature.txt", "feature\n");
+    fs::write(repo.fix_worktree().join("draft.txt"), "draft\n").expect("write draft");
+    let lock = hold_index_lock(&repo);
+
+    let id = start_until_locked(&repo);
+    fs::remove_file(&lock).expect("release the lock");
+    let (_, status, prompt) = repo.wait(&id);
+
+    assert_eq!(status, "completed");
+    assert!(prompt.expect("the merge agent ran").contains("uncommitted changes, which lotar leaves alone"));
+    assert!(repo.on_main("feature.txt"), "lotar fast-forwarded");
+}
+
+/// DEV-1754: cancelling the job ends the wait, and the lock stays.
+#[test]
+fn cancelling_the_merge_ends_its_wait_for_the_index_lock() {
+    let repo = Repo::new(CHECKS);
+    repo.commit_fix("feature.txt", "feature\n");
+    let lock = hold_index_lock(&repo);
+
+    let id = start_until_locked(&repo);
+    let cancelled = Instant::now();
+    AgentJobService::cancel_job(&id).expect("cancel");
+    let (_, status, prompt) = repo.wait(&id);
+
+    assert_eq!((status.as_str(), prompt), ("cancelled", None));
+    assert!(cancelled.elapsed() < Duration::from_secs(30), "not at the wait's limit");
+    assert!(lock.exists() && !repo.on_main("feature.txt"));
+}

@@ -45,6 +45,11 @@ const CI_DELETE_LIMIT: Duration = Duration::from_secs(30);
 /// How long one try of the push after landing may take with its pre-push
 /// hook, not counting the hook's wait for the check lock (DEV-1673).
 const PUSH_LIMIT: Duration = crate::utils::git::GIT_LONG_TIMEOUT;
+/// How long the merge waits for another git process to release the main
+/// checkout's `index.lock` (DEV-1754).
+const INDEX_LOCK_LIMIT: Duration = Duration::from_mins(1);
+/// How long a wait for `index.lock` pauses before it looks again.
+const INDEX_LOCK_POLL: Duration = Duration::from_millis(250);
 /// How long asking the remote for the pushed branch may take.
 const REMOTE_LIMIT: Duration = Duration::from_mins(1);
 /// How often a running push is looked at for a wait for the check lock.
@@ -88,7 +93,7 @@ pub(super) struct Summary {
 
 /// Why the merge stopped before its end.
 #[derive(Debug)]
-enum Stop {
+pub(super) enum Stop {
     Nothing(String),
     HandOff(String),
     Cancelled,
@@ -463,7 +468,7 @@ impl Merge<'_> {
                 self.done.push(format!("Rebased `{branch}` onto `{}` (`{}`): `{}`", self.main, short(&target), short(&after)));
             }
             if let Some(passed) = passed_on_ci.take() {
-                match git(&root, &["merge", "--ff-only", "--quiet", &branch]) {
+                match fast_forward(self.job_id, &root, &branch)? {
                     Ok(_) => {
                         self.done.push(format!(
                             "The CI run passed on `{}`, and the rebase onto `{}` was clean: `{}` landed without a new run",
@@ -556,7 +561,7 @@ impl Merge<'_> {
             if rev_parse(&worktree, "HEAD").as_deref() != Some(after.as_str()) {
                 return Err(hand_off(format!("`{branch}` moved during the checks, from `{}`", short(&after))));
             }
-            match git(&root, &["merge", "--ff-only", "--quiet", &branch]) {
+            match fast_forward(self.job_id, &root, &branch)? {
                 Ok(_) => break,
                 Err(err) => {
                     let moved = rev_parse(&root, "HEAD").as_deref() != Some(target.as_str());
@@ -1006,14 +1011,7 @@ impl Merge<'_> {
 
     /// Wait `duration`, unless the job is cancelled meanwhile.
     fn pause(&self, duration: Duration) -> Result<(), Stop> {
-        let until = std::time::Instant::now() + duration;
-        while std::time::Instant::now() < until {
-            if should_stop_job(self.job_id) {
-                return Err(Stop::Cancelled);
-            }
-            std::thread::sleep(Duration::from_millis(100));
-        }
-        Ok(())
+        pause(self.job_id, duration)
     }
 
     /// Take the machine's check lock for this round's checks (DEV-784),
@@ -1086,16 +1084,28 @@ impl Merge<'_> {
             self.done.push(format!("Left pending `{tasks}` changes in the working tree: `{}` is already pushed", short(merged)));
             return Ok(());
         }
+        // Another process may commit while lotar waits for its `index.lock`:
+        // the amend must never rewrite that commit (DEV-1754).
+        let still_tip =
+            || -> AgentResult<()> { if rev_parse(&root, "HEAD").as_deref() == Some(merged) { Ok(()) } else { Err("another commit landed meanwhile".into()) } };
         // The index before the amend: what someone else staged stays staged
         // when it fails.
         let mut staged = None;
-        let mut amend = || -> AgentResult<()> {
-            staged = Some(git(&root, &["write-tree"])?);
-            git(&root, &["add", "--all", "--", &tasks])?;
-            git(&root, &["commit", "--quiet", "--amend", "--no-edit", "--", &tasks])?;
-            Ok(())
+        let mut amend = || -> Result<AgentResult<()>, Stop> {
+            let added = when_unlocked(self.job_id, &root, INDEX_LOCK_LIMIT, || {
+                still_tip()?;
+                staged = Some(git(&root, &["write-tree"])?);
+                git(&root, &["add", "--all", "--", &tasks])
+            })?;
+            if let Err(err) = added {
+                return Ok(Err(err));
+            }
+            when_unlocked(self.job_id, &root, INDEX_LOCK_LIMIT, || {
+                still_tip()?;
+                git(&root, &["commit", "--quiet", "--amend", "--no-edit", "--", &tasks]).map(|_| ())
+            })
         };
-        if let Err(err) = amend() {
+        if let Err(err) = amend()? {
             let err = err.to_string();
             let failed = format!("amending the pending `{tasks}` changes into `{}` failed", short(merged));
             // Broken signing or a full disk stops the next commit too, and a
@@ -1103,7 +1113,10 @@ impl Merge<'_> {
             if super::pause_cause_in([err.as_str()]).is_some() || rev_parse(&root, "HEAD").as_deref() != Some(merged) {
                 return Err(hand_off(format!("{failed}: {err}")));
             }
-            let unstaged = staged.map_or(Ok(String::new()), |tree| git(&root, &["reset", "--quiet", &tree, "--", &tasks]));
+            let unstaged = match staged {
+                Some(tree) => when_unlocked(self.job_id, &root, INDEX_LOCK_LIMIT, || git(&root, &["reset", "--quiet", &tree, "--", &tasks]))?,
+                None => Ok(String::new()),
+            };
             let still_staged = unstaged.err().map(|err| format!(" Unstaging them failed, so they are still staged: {err}.")).unwrap_or_default();
             self.done.push(format!(
                 "Kept the merged commit as it was: {failed}, so they stay in the working tree.{still_staged} The end of the output:\n```\n{}\n```",
@@ -1246,10 +1259,78 @@ impl Merge<'_> {
     }
 
     fn progress(&self, message: &str) {
-        update_job(self.job_id, |state| {
-            record_and_emit(state, "agent_job_progress", Some(message.to_string()));
-        });
+        progress(self.job_id, message);
     }
+}
+
+fn progress(job_id: &str, message: &str) {
+    update_job(job_id, |state| {
+        record_and_emit(state, "agent_job_progress", Some(message.to_string()));
+    });
+}
+
+/// Wait `duration`, unless job `job_id` is cancelled meanwhile.
+fn pause(job_id: &str, duration: Duration) -> Result<(), Stop> {
+    let until = std::time::Instant::now() + duration;
+    while std::time::Instant::now() < until {
+        if should_stop_job(job_id) {
+            return Err(Stop::Cancelled);
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    Ok(())
+}
+
+/// Fast-forward the main checkout to `branch`, waiting for another git
+/// process's `index.lock` ([`when_unlocked`]): main's commit before it.
+pub(super) fn fast_forward(job_id: &str, root: &Path, branch: &str) -> Result<AgentResult<Option<String>>, Stop> {
+    when_unlocked(job_id, root, INDEX_LOCK_LIMIT, || {
+        let before = rev_parse(root, "HEAD");
+        git(root, &["merge", "--ff-only", "--quiet", branch])?;
+        Ok(before)
+    })
+}
+
+/// Run `step`, which runs git in `root`, again while git refuses it because
+/// another process holds the checkout's `index.lock`, for up to `limit`
+/// (DEV-1754). The lock is never removed: when it stays, the error says how
+/// old it is. Any other error is answered at once.
+fn when_unlocked<T>(job_id: &str, root: &Path, limit: Duration, mut step: impl FnMut() -> AgentResult<T>) -> Result<AgentResult<T>, Stop> {
+    let mut wait: Option<(PathBuf, std::time::Instant)> = None;
+    loop {
+        let err = match step() {
+            Err(err) if refused_by_index_lock(&err.to_string()) => err,
+            result => return Ok(result),
+        };
+        let (lock, since) = match &wait {
+            Some(wait) => wait,
+            None => {
+                let Ok(lock) = git(root, &["rev-parse", "--path-format=absolute", "--git-path", "index.lock"]) else {
+                    return Ok(Err(err));
+                };
+                progress(job_id, &format!("Waiting up to {} for another git process to release `{lock}`", crate::services::text::duration_text(limit)));
+                wait.insert((PathBuf::from(lock), std::time::Instant::now()))
+            }
+        };
+        if since.elapsed() >= limit {
+            let age = std::fs::metadata(lock).and_then(|meta| meta.modified()).ok().and_then(|at| at.elapsed().ok());
+            let state = match age {
+                Some(age) => format!("`{}` is {} old, and lotar left it alone", lock.display(), crate::services::text::duration_text(age)),
+                None => format!("`{}` is gone now", lock.display()),
+            };
+            return Ok(Err(format!("{err}\nlotar waited {} for the lock: {state}", crate::services::text::duration_text(limit)).into()));
+        }
+        pause(job_id, INDEX_LOCK_POLL)?;
+        while lock.exists() && since.elapsed() < limit {
+            pause(job_id, INDEX_LOCK_POLL)?;
+        }
+    }
+}
+
+/// Whether git's error output says that another process holds `index.lock`,
+/// not that git may not write there (a sandbox).
+fn refused_by_index_lock(err: &str) -> bool {
+    err.lines().any(|line| line.contains("index.lock'") && line.contains("File exists"))
 }
 
 /// `git` in `dir`: its trimmed output, or its error output.
@@ -1997,6 +2078,37 @@ f=$q/$(printf '%015d-%010d-0000' 1 $$); touch "$f"; sleep 5; rm "$f""#,
         assert!(started.elapsed() < Duration::from_secs(30), "not when the hook ended");
         assert!(!process_alive(std::fs::read_to_string(&pid).expect("pid").trim()), "the hook was stopped");
         assert_eq!(pushed(dir.path()), (false, 1));
+    }
+
+    /// DEV-1754: a lock that stays is left alone, and the error names its age.
+    #[cfg(unix)]
+    #[test]
+    fn an_index_lock_that_stays_is_reported_with_its_age_and_kept() {
+        let dir = unpushed_checkout("exit 0");
+        let root = dir.path().join("root");
+        let lock = root.join(".git").join("index.lock");
+        let file = std::fs::File::create(&lock).expect("lock");
+        file.set_modified(std::time::SystemTime::now() - Duration::from_secs(3 * 60 * 60)).expect("age");
+        let ended = when_unlocked("DEV-1754-stays", &root, Duration::from_millis(600), || git(&root, &["add", "--all"]));
+        let err = ended.expect("not cancelled").expect_err("still locked").to_string();
+        assert!(err.contains("File exists") && err.contains("index.lock` is 3 h"), "{err}");
+        assert!(lock.exists(), "lotar leaves another process's lock alone");
+    }
+
+    /// DEV-1754: only a held lock is waited for.
+    #[cfg(unix)]
+    #[test]
+    fn a_refusal_without_a_held_index_lock_is_answered_at_once() {
+        let dir = unpushed_checkout("exit 0");
+        for refusal in ["fatal: Not possible to fast-forward, aborting.", "fatal: Unable to create '/r/.git/index.lock': Operation not permitted"] {
+            let mut tries = 0;
+            let ended = when_unlocked("DEV-1754-other", dir.path(), INDEX_LOCK_LIMIT, || -> AgentResult<()> {
+                tries += 1;
+                Err(refusal.into())
+            });
+            assert_eq!(ended.expect("not cancelled").expect_err("refused").to_string(), refusal);
+            assert_eq!(tries, 1);
+        }
     }
 
     /// Whether `pid` still runs, giving launchd a moment to reap a killed orphan.

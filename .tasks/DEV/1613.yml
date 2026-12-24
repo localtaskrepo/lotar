@@ -1,11 +1,10 @@
 title: 'Agents page on desktop: running, issues and performance first; queue, hosts and history collapsed'
-status: Merging
+status: Done
 priority: High
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-23T02:02:14.202854+00:00
-modified: 2026-12-24T21:58:49.029409+00:00
+modified: 2026-12-24T22:22:10.635296+00:00
 effort: 3.96pt
 relationships:
   related:
@@ -17,6 +16,8 @@ relationships:
   - DEV-1748
   - DEV-1750
   - DEV-1759
+  - DEV-1754
+  - DEV-1523
 comments:
 - date: 2026-12-23T04:57:03.168124+00:00
   author: claude
@@ -156,6 +157,45 @@ comments:
     - **Checked in the browser:** History opened, then reloaded, stays open. `/agents?job=…` left the saved state unchanged.
     - **Findings:** none blocking; no tickets filed.
   job: job-20261224T215345.477Z-2
+- date: 2026-12-24T22:16:51.990076+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1613` is in `main`.
+
+    - Rebased `agent/DEV-1613` onto `main` (`846abf958328`): `e2b9fed85b79`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 16 min on `e2b9fed85b79`: https://github.com/localtaskrepo/lotar/actions/runs/51674337024
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1613` onto `main` (`0c878ae92449`): `85b35abe9e82`
+    - The CI run passed on `e2b9fed85b79`, and the rebase onto `main` was clean: `85b35abe9e82` landed without a new run
+    - Fast-forwarded `main` to `85b35abe9e82`
+    - Amended the pending `.tasks` changes into the merged commit: `f4b6c200c600`
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: 0c878ae92
+      what: 'DEV-1763 Next builds start 4 to 8 hours apart: GitHub runs the hourly schedule of next.yml late'
+    - hash: f4b6c200c
+      what: 'DEV-1613 Agents page on desktop: running, issues and performance first; queue, hosts and history collapsed'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51674337024, on `e2b9fed85b79` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51674337024, on `e2b9fed85b79` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51674337024, on `e2b9fed85b79` before a clean rebase'
+- date: 2026-12-24T22:21:46.071779+00:00
+  author: automation
+  text: DEV-1613 is on main (`@localtaskrepo/lotar` at `f4b6c200c`, `step lotar` at `f4b6c200c`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: f4b6c200c600c0bcb2d0713df3d94abcce956ee0
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A91a4631b3e35a5b2e638cf69d9d732ea8aaa490ea6459701f93709f1e29b5d6f
 - attachment: mockup-a-dark-1440.34e9aadca742f41bacc6d9f7c0895eac.png
@@ -221,6 +261,8 @@ references:
 - attachment: agents-open-new-light-1920.836481b68be84c7bf81a5068e1a9bd45.png
 - attachment: agents-open-new-light-390.89b23b1c139f6ec1cad4f566badbae41.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3ef4ae2cb27ca2d04b122f9e1cda8184ecb8d8b9efdfb115bc5772309dfeb622
+releases:
+- 34
 description: |-
   Owner 2026-12-22: "on desktop it feels like we're wasting a lot of space and the info could maybe be put into some dialogs or collapsable sections depending on how important they are to see. I think first priority is always, what's running right now, what issues do we have, what's our performance."
 
@@ -635,5 +677,49 @@ history:
     new: '@merge'
   - field: tags
     old: ui, review-passed
+    new: ui
+- at: 2026-12-24T22:16:53.946824+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui
+    new: ui, live-pending
+- at: 2026-12-24T22:16:54.781306+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1754"]}'
+- at: 2026-12-24T22:21:45.322419+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-24T22:21:47.646651+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-24T22:21:49.936571+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, live-pending
+    new: ui, live-closing
+- at: 2026-12-24T22:21:52.396658+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-24T22:22:09.095092+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-24T22:22:10.635296+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, live-closing
     new: ui
 fix_provider: claude

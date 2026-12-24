@@ -249,25 +249,25 @@ pub(super) fn ensure_branch_merged(
             "Merge job finished, but no report since the job started names {checks} passed after its latest run (the agent's turn may have ended while a check still ran): LoTaR leaves {branch} unmerged"
         ).into());
     }
-    let main_before = rev_parse(&repo_root, "HEAD");
     let trusted_before = crate::trust::TrustService::state(tasks_dir) == crate::trust::TrustState::Trusted;
-    let output = git_command(&repo_root).args(["merge", "--ff-only", "--quiet", &branch]).output().map_err(|err| format!("git merge: {err}"))?;
-    if output.status.success() {
-        record_landing(&repo_root, &branch);
-        // lotar's merge runs here: its steps after landing run too (DEV-1199).
-        if let (Some((config, settings)), Some(main_before)) = (lotar_merge, main_before) {
-            return merge::after_fast_forward(job_id, tasks_dir, ticket_id, config, settings, &main_before, trusted_before).map(Some);
+    let Ok(merged) = merge::fast_forward(job_id, &repo_root, &branch) else {
+        return Err(format!("The job was cancelled while LoTaR waited to fast-forward the main checkout to {branch}").into());
+    };
+    let refused = match merged {
+        Ok(main_before) => {
+            record_landing(&repo_root, &branch);
+            // lotar's merge runs here: its steps after landing run too (DEV-1199).
+            if let (Some((config, settings)), Some(main_before)) = (lotar_merge, main_before) {
+                return merge::after_fast_forward(job_id, tasks_dir, ticket_id, config, settings, &main_before, trusted_before).map(Some);
+            }
+            return Ok(Some(format!("Fast-forwarded the main checkout to {branch}")));
         }
-        return Ok(Some(format!("Fast-forwarded the main checkout to {branch}")));
-    }
+        Err(err) => err,
+    };
     if let Some(note) = landed_reworked() {
         return Ok(Some(note));
     }
-    Err(format!(
-        "Merge job finished, but {branch} is not merged into the main checkout's current branch and can't be fast-forwarded: {}",
-        String::from_utf8_lossy(&output.stderr).trim()
-    )
-    .into())
+    Err(format!("Merge job finished, but {branch} is not merged into the main checkout's current branch and can't be fast-forwarded: {refused}").into())
 }
 
 /// Since when a merge job counts check reports: its start, or for a commit

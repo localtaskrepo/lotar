@@ -1,11 +1,10 @@
 title: 'Next builds start 4 to 8 hours apart: GitHub runs the hourly schedule of next.yml late'
-status: Merging
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-24T18:49:57.351814+00:00
-modified: 2026-12-24T22:13:18.840060+00:00
+modified: 2026-12-24T22:17:16.076137+00:00
 effort: 1.72pt
 relationships:
   blocks:
@@ -17,6 +16,7 @@ relationships:
   - DEV-1641
   - DEV-1684
   - DEV-1555
+  - DEV-1523
 comments:
 - date: 2026-12-24T19:24:32.576536+00:00
   author: claude
@@ -104,9 +104,21 @@ comments:
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51673676860, on `83c040578a03` before a clean rebase'
     - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
       result: passed
+- date: 2026-12-24T22:17:07.855717+00:00
+  author: automation
+  text: DEV-1763 is on main (`@localtaskrepo/lotar` at `0c878ae92`, `step lotar` at `f4b6c200c`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 0c878ae92449133bc44fe89c6d951db10e31d447
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A96af0c60b8065097092f0fe0dc89868579147d33abcc202319b9b0545a8503e0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae6d3b4d41a819aaa79fafa9ffc0c1286e03064ae059e4bda538c7220a5e8108f
+releases:
+- 34
 description: |-
   Found by the DEV-1414 check. `next.yml` has cron `23 * * * *`, but GitHub started it by schedule only 23 times from 2026-12-18T23:45Z to 2026-12-24T11:44Z, 3.5 to 8 hours apart. The first tag, `v0.17.0-next.1`, came 52 minutes after its own commit's QA went green, but 4 hours after the QA of DEV-1412's merge (`3ceb70c04`, green 2026-12-18T19:37Z).
 
@@ -124,7 +136,6 @@ description: |-
 tags:
 - health
 - spare
-- live-pending
 custom_fields:
   finding: ci:next-schedule-late
 history:
@@ -213,4 +224,37 @@ history:
   - field: tags
     old: health, spare
     new: health, spare, live-pending
+- at: 2026-12-24T22:17:06.925586+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-24T22:17:09.225301+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-24T22:17:10.459433+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-closing
+- at: 2026-12-24T22:17:12.544085+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-24T22:17:15.567424+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-24T22:17:16.076137+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-closing
+    new: health, spare
 fix_provider: claude

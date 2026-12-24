@@ -1,11 +1,11 @@
 title: 'Refactor: dequeue_startable''s per-entry decision as one function that returns keep or take'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-24T19:08:33.159672+00:00
-modified: 2026-12-24T21:19:17.972072+00:00
+modified: 2026-12-24T22:29:30.620900+00:00
 effort: 5.20pt
 relationships:
   related:
@@ -44,8 +44,22 @@ comments:
       reason: the merge runs them
     next: Review 02eeb13bf
   job: job-20261224T191049.112Z-426
+- date: 2026-12-24T22:29:19.658502+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** commit `02eeb13bf` (only `crates/lotar-agent/src/services/agent_queue_service.rs`), the ticket, DEV-1753 (already in the base), the last 5 main commits to the file.
+    - **Done when:** `Round::decide` returns `Decision::Keep`/`Take`; the loop only pushes by it. `dequeue_startable` is 52 lines.
+    - **Order:** branches and side effects run in the old order (`mark_try`, `recheck_at`, `claim_probes`, `reserve_on_host`, `take_reserved`, `claim_first`, `reserve`). `saved_pauses.get_mut(i)` matches the old `i < saved` check.
+    - **Moved reads:** `provider_full` is now read after `claim_probes`, and the Mac slot check also runs when the provider is full. Both are pure reads: `ProviderSlots::wait_reason` and `JobSlots::wait_reason` take `&self`, and `claim_probe` writes only the provider-health file. So behaviour stays the same.
+    - **Reran:** `cargo nextest run --cargo-profile dev -p lotar-agent -E 'test(/agent_queue_service::/)'`: 110 passed. `npm run lint` passed. `npm run test:changed`: no UI or smoke spec reaches the file. `git merge-tree` against main: clean.
+    - **Not rerun:** I didn't check that the 2 new tests pass on the old code, as the fix agent says they do. They are coverage tests for a refactor, so they don't need to fail first.
+    - **Findings:** none. No tickets filed.
+  job: job-20261224T222715.020Z-55
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae6e921373abade4120b0ee046b197703d95bdfd2e09c49141aa47e4537931f13
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3b3e40e080057d532903196dbd2054fa4bdccf0b40ba6df7ea7c6514915a58fd
 description: |-
   Found: crates/lotar-agent/src/services/agent_queue_service.rs (8165 lines, about 4000 before #[cfg(test)] at 3986) had 136 commits in 90 days, the most of any live source file. fn dequeue_startable (lines 2906-3077, 172 lines, nesting 6) makes the whole per-entry decision inline inside the with_locked_queue closure: 10 branches end in `keep.push(entry); continue;`, with shared mutable round state between them (slots, provider_slots, pauses and state.pauses, retry_due, busy, merge_waits). git log -L: 33 commits changed it in 90 days (DEV-964, 986, 1007, 1137, 1192, 1203, 1243, 1266, 1382 and others).
   Why it matters: each queue rule (holds, retries, provider probes, check lock, agent hosts, queue: first) added another keep branch mid-loop. A branch that forgets keep.push(entry) before continue silently drops a queued entry, and nothing in the types prevents it. entries_waits (line 1941, 153 lines) repeats the same chain for the listing's reasons; 20 of the 33 commits changed both. Sharing a typed wait reason with it is a later step, out of scope here.
@@ -97,4 +111,27 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-24T22:27:26.939328+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3b3e40e080057d532903196dbd2054fa4bdccf0b40ba6df7ea7c6514915a58fd
+- at: 2026-12-24T22:29:30.340719+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-passed
+- at: 2026-12-24T22:29:30.620900+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-passed
+    new: health, spare
 fix_provider: claude
