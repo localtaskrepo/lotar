@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@review'
 created: 2026-12-23T02:02:14.202854+00:00
-modified: 2026-12-24T20:25:20.134167+00:00
+modified: 2026-12-24T21:53:59.594640+00:00
 effort: 3.96pt
 relationships:
   related:
@@ -207,6 +207,7 @@ references:
 - attachment: agents-open-new-light-1440.6b04a3004fe505af823a202d79d8f797.png
 - attachment: agents-open-new-light-1920.836481b68be84c7bf81a5068e1a9bd45.png
 - attachment: agents-open-new-light-390.89b23b1c139f6ec1cad4f566badbae41.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3ef4ae2cb27ca2d04b122f9e1cda8184ecb8d8b9efdfb115bc5772309dfeb622
 description: |-
   Owner 2026-12-22: "on desktop it feels like we're wasting a lot of space and the info could maybe be put into some dialogs or collapsable sections depending on how important they are to see. I think first priority is always, what's running right now, what issues do we have, what's our performance."
 
@@ -599,4 +600,9 @@ history:
   - field: assignee
     old: '@review-shots'
     new: '@review'
+- at: 2026-12-24T21:53:59.594640+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3ef4ae2cb27ca2d04b122f9e1cda8184ecb8d8b9efdfb115bc5772309dfeb622
 fix_provider: claude

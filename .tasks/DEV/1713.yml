@@ -4,7 +4,7 @@ priority: Medium
 type: Bug
 reporter: claude
 created: 2026-12-24T11:10:56.149066+00:00
-modified: 2026-12-24T16:51:17.930795+00:00
+modified: 2026-12-24T21:43:44.124037+00:00
 effort: 2.34pt
 relationships:
   related:
@@ -15,6 +15,7 @@ relationships:
   - DEV-1744
   - DEV-1745
   - DEV-1523
+  - DEV-1759
 comments:
 - date: 2026-12-24T12:48:26.443033+00:00
   author: claude
@@ -451,4 +452,9 @@ history:
   - field: tags
     old: api, spare, ui, live-closing
     new: api, spare, ui
+- at: 2026-12-24T21:43:44.124037+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1759"]}'
 fix_provider: claude

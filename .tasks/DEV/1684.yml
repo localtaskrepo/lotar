@@ -1,11 +1,11 @@
 title: 'Next builds get too few free macOS runners: three attempts are not enough'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-23T19:45:02.529991+00:00
-modified: 2026-12-24T20:32:45.180358+00:00
+modified: 2026-12-24T21:55:12.102213+00:00
 relationships:
   related:
   - DEV-1665
@@ -87,9 +87,24 @@ comments:
       reason: only GitHub can do it, after the merge
     next: 'After the merge: check the first new next build as the description says (four Intel jobs, all files, Verify Homebrew Install)'
   job: job-20261224T183504.595Z-394
+- date: 2026-12-24T21:54:57.408715+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `605317f6a` (only commit on `agent/DEV-1684` over `main`): `release.yml`, `dev482_macos_signing_test.rs`, `docs/release-guide.md`.
+    - **Matches the owner's choice** (intel, 2026-12-24): both macOS build matrix entries and `sign-macos` use `macos-15-intel`. The same file serves next and stable. No paid or self-hosted runners.
+    - **Cross-compile holds:** the build job never runs the binary. "Verify the version" greps the file, and strip already skips `aarch64-*`. Signing and notarization work for both architectures on Intel.
+    - **Retry unchanged:** `.github/scripts/next-prerelease.mjs` detects missing runners by `runner_id === 0`, whatever the label, so three attempts still apply.
+    - **Docs:** the new "macOS runners" section links to `#macos-verify-homebrew-install`, which exists. That label is the one `homebrew-verify.yml` and `install-verify.yml` already use.
+    - **Reran:** `cargo nextest run -E 'test(/^dev482_macos_signing_test::/)'` passed 4/4. `npm run test:release` passed with 0 failures. `rustfmt --check` on the test is clean. The new test asserts `macos-15-intel`, so it fails on main's `macos-latest`. `worktree.ts create` ran.
+    - **Still open:** the live Done-when items wait for the first next build after the merge. Tag `continues` is set.
+    - No findings, no tickets filed.
+  job: job-20261224T215401.434Z-5
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3c65f444277e8bfd6d2bb675cfef06a0ead8766b810480d134ad867e3661b4e2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A535c3b55c235b5fee8693f6c0c52b156dcbf544cc51b6c5debb743016ec50013
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A837951243ae3998e29b78f65ccdde3f40213b1504936ecd41d2cb5bf253eb1c2
 description: |-
   Split from DEV-1665. `v0.18.0-next.7` used all three attempts on 2026-12-23 and still has no files: GitHub had no free macOS runner. The last usable next build is `next.2` (2026-12-22), and DEV-1523 (due 2026-12-28) needs one that has served for a day.
 
@@ -227,4 +242,27 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1770"]}'
+- at: 2026-12-24T21:54:05.588650+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A837951243ae3998e29b78f65ccdde3f40213b1504936ecd41d2cb5bf253eb1c2
+- at: 2026-12-24T21:55:11.542740+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: continues
+    new: continues, review-passed
+- at: 2026-12-24T21:55:12.102213+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: continues, review-passed
+    new: continues
 fix_provider: claude

@@ -1,17 +1,78 @@
 title: Agents page Waits line on a phone cuts off counts with eight or more reasons
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-24T17:57:41.469563+00:00
-modified: 2026-12-24T19:37:50.481800+00:00
+modified: 2026-12-24T21:44:02.957013+00:00
 effort: 2.30pt
 relationships:
   depends_on:
   - DEV-1744
   related:
   - DEV-1744
+comments:
+- date: 2026-12-24T21:42:18.913748+00:00
+  author: claude
+  text: |-
+    Fixed: on a phone the Waits line shows every count in full; reasons that don't fit fold into `+N` at the end.
+
+    - **What you see:** eight reasons at 390 px now read `F… 1 C… 1 … P.. 1 +2`. Before, the eighth count was cut off. `+2` means two more reasons; tap the line for all of them.
+    - **Any width:** the page measures the line, so it also holds at 340 px and with 20 reasons. At 1440 px, 20 reasons lost counts too; now they end in `+3`.
+    - **Changed:** `view/features/agents/AgentQueueState.vue`, a unit test, and a sentence in `docs/help/agent.md`.
+    - **Test:** `smoke/tests/ui.agent-jobs.smoke.spec.ts` checks 8 and 20 reasons at 390 px, then 20 at 340 and 1920 px.
+    - **Overlap with main:** none.
+
+    Screenshots, eight reasons:
+    - 390 light: [before](attachment:agents-before-light-390.450affa36e6c50f50bd0ab1d48814cfd.png), [after](attachment:agents-after-light-390.2b87e59c452bd52ea30d2bd4af37de83.png)
+    - 390 dark: [before](attachment:agents-before-dark-390.b3f93e11ac55041cd8c8e29af8639eb0.png), [after](attachment:agents-after-dark-390.388ae5bac1eb7352a46abcc1f05f6654.png)
+    - 1440 light: [before](attachment:agents-before-light-1440.0dc1c0b00a7a072e5189e70314c405a1.png), [after](attachment:agents-after-light-1440.0dc1c0b00a7a072e5189e70314c405a1.png)
+    - 1440 dark: [before](attachment:agents-before-dark-1440.7d91ad99e3b0dee7c4f273276a50aeba.png), [after](attachment:agents-after-dark-1440.7d91ad99e3b0dee7c4f273276a50aeba.png)
+    - 1920 light: [before](attachment:agents-before-light-1920.49141df8969a254ce36c1cb865cb7b2a.png), [after](attachment:agents-after-light-1920.49141df8969a254ce36c1cb865cb7b2a.png)
+    - 1920 dark: [before](attachment:agents-before-dark-1920.9b001955c593b46180204ca8b14d1372.png), [after](attachment:agents-after-dark-1920.9b001955c593b46180204ca8b14d1372.png)
+
+    Before and after are identical files at 1440 and 1920: eight reasons already fit there.
+  report:
+    commits:
+    - hash: df8ae5679
+      what: reasons that don't fit the Waits line fold into +N
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: its parts run in parallel
+    - command: npm run test:changed -- --no-build
+      result: passed
+      reason: right after npm run build:smoke; 34 smoke tests and the unit specs
+    - command: smoke 'shows why work waits' with 8 and 20 reasons
+      result: passed
+      reason: failed before the fix
+    - command: npm run smoke (full)
+      result: not_run
+      reason: the merge runs it
+    - command: agent-browser snapshot and Lighthouse
+      result: not_run
+      reason: no control was added or changed
+    next: Review, then merge
+  job: job-20261224T193750.710Z-459
+- date: 2026-12-24T21:44:00.616217+00:00
+  author: automation
+  text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
+  job: job-20261224T214233.991Z-645
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A28783104493ce26dd8f90c6a86d3ccafc770467f67ec2e65bf450aebfbaab26b
+- attachment: agents-after-dark-1440.7d91ad99e3b0dee7c4f273276a50aeba.png
+- attachment: agents-after-dark-1920.9b001955c593b46180204ca8b14d1372.png
+- attachment: agents-after-dark-390.388ae5bac1eb7352a46abcc1f05f6654.png
+- attachment: agents-after-light-1440.0dc1c0b00a7a072e5189e70314c405a1.png
+- attachment: agents-after-light-1920.49141df8969a254ce36c1cb865cb7b2a.png
+- attachment: agents-after-light-390.2b87e59c452bd52ea30d2bd4af37de83.png
+- attachment: agents-before-dark-1440.7d91ad99e3b0dee7c4f273276a50aeba.png
+- attachment: agents-before-dark-1920.9b001955c593b46180204ca8b14d1372.png
+- attachment: agents-before-dark-390.b3f93e11ac55041cd8c8e29af8639eb0.png
+- attachment: agents-before-light-1440.0dc1c0b00a7a072e5189e70314c405a1.png
+- attachment: agents-before-light-1920.49141df8969a254ce36c1cb865cb7b2a.png
+- attachment: agents-before-light-390.450affa36e6c50f50bd0ab1d48814cfd.png
 description: 'Found: reviewing DEV-1744. Its phone CSS in view/features/agents/AgentQueueState.vue (narrower gap, label min-width 1em) fits seven reasons at 390 px; the fix comment says eight or more can still cut off the last count, against the line''s rule that counts never shorten. Eight is reachable: each distinct waits_for text is its own reason next to the memory, disk, load, provider, pause, load-paused and check-lock holds. Check: smoke/tests/ui.agent-jobs.smoke.spec.ts ''shows why work waits'' with eight reasons at 390 px, queueLineFit counts true. Done when: every count shows at 390 px whatever the number of reasons (for example by folding the rest into a +N count), with a smoke assertion.'
 tags:
 - ui
@@ -46,3 +107,35 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-24T21:36:39.658988+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T21:36:42.512490+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A28783104493ce26dd8f90c6a86d3ccafc770467f67ec2e65bf450aebfbaab26b
+- at: 2026-12-24T21:42:07.321967+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-1440.7d91ad99e3b0dee7c4f273276a50aeba.png, attachment:agents-after-dark-1920.9b001955c593b46180204ca8b14d1372.png, attachment:agents-after-dark-390.388ae5bac1eb7352a46abcc1f05f6654.png, attachment:agents-after-light-1440.0dc1c0b00a7a072e5189e70314c405a1.png, attachment:agents-after-light-1920.49141df8969a254ce36c1cb865cb7b2a.png, attachment:agents-after-light-390.2b87e59c452bd52ea30d2bd4af37de83.png, attachment:agents-before-dark-1440.7d91ad99e3b0dee7c4f273276a50aeba.png, attachment:agents-before-dark-1920.9b001955c593b46180204ca8b14d1372.png, attachment:agents-before-dark-390.b3f93e11ac55041cd8c8e29af8639eb0.png, attachment:agents-before-light-1440.0dc1c0b00a7a072e5189e70314c405a1.png, attachment:agents-before-light-1920.49141df8969a254ce36c1cb865cb7b2a.png, attachment:agents-before-light-390.450affa36e6c50f50bd0ab1d48814cfd.png
+- at: 2026-12-24T21:42:32.087685+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-24T21:44:02.957013+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+fix_provider: claude

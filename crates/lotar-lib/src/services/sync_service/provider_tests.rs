@@ -1008,6 +1008,41 @@ mod empty_fields {
         }
     }
 
+    /// DEV-1752: a configured name that `values` leaves out is pushed as it is, so the old one is the field's label.
+    #[test]
+    fn a_field_without_values_replaces_its_old_configured_name() {
+        let update = |key: &str| match key {
+            "priority" => (TaskCreate { priority: Some("High".into()), ..Default::default() }, "High", "low"),
+            "status" => (TaskCreate { status: Some("Done".into()), ..Default::default() }, "Done", "todo"),
+            _ => (TaskCreate { task_type: Some("Bug".into()), ..Default::default() }, "Bug", "feature"),
+        };
+        for provider in PROVIDERS {
+            for key in ["priority", "type", "task_type", "status"] {
+                let partial = SyncFieldMappingDetail { values: [("Other".to_string(), "x:other".to_string())].into(), ..detail("labels", None, &[]) };
+                for mapping in [detail("labels", None, &[]), partial] {
+                    let (_temp, resolver, remote) = mapped(provider, vec![(key, mapping), ("tags", detail("labels", None, &[]))]);
+                    let (create, new, old) = update(key);
+                    let id = task(&resolver, provider, true, create);
+                    let api = issue_api(provider, "", &["ui", old]);
+                    assert_eq!(push(&resolver, &remote, &api, &id), vec![json!({"labels": [new, "ui"]})], "{provider:?} {key}");
+                    assert_eq!(push(&resolver, &remote, &api, &id).len(), 1, "{provider:?} {key}: nothing left to push");
+                }
+            }
+        }
+    }
+
+    /// `set` sends one fixed label, so a configured name on the issue isn't this field's.
+    #[test]
+    fn a_fixed_label_leaves_configured_names_on_the_issue() {
+        for provider in PROVIDERS {
+            let fixed = SyncFieldMappingDetail { set: Some("lotar".into()), ..detail("labels", None, &[]) };
+            let (_temp, resolver, remote) = mapped(provider, vec![("priority", fixed)]);
+            let id = task(&resolver, provider, true, TaskCreate::default());
+            let api = issue_api(provider, "", &["ui", "Low"]);
+            assert_eq!(push(&resolver, &remote, &api, &id), vec![json!({"labels": ["lotar", "ui", "Low"]})], "{provider:?}");
+        }
+    }
+
     /// Only a field that is pushed replaces its labels: an empty assignee is skipped.
     #[test]
     fn a_skipped_scalar_field_keeps_its_label() {
@@ -1028,9 +1063,9 @@ mod empty_fields {
             let mut areas = crate::types::CustomFields::new();
             areas.insert("areas".into(), crate::types::custom_value_string("api"));
             let task_dto = TaskService::get(&Storage::new(&resolver.path), &task(&resolver, provider, true, TaskCreate::default()), None).unwrap();
-            assert!(replaceable_labels(&remote, &task_dto).is_some(), "{provider:?}: empty field is skipped");
+            assert!(replaceable_labels(&remote, &task_dto, None).is_some(), "{provider:?}: empty field is skipped");
             let task_dto = TaskDTO { custom_fields: areas, ..task_dto };
-            assert_eq!(replaceable_labels(&remote, &task_dto), None, "{provider:?}");
+            assert_eq!(replaceable_labels(&remote, &task_dto, None), None, "{provider:?}");
         }
     }
 

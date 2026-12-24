@@ -83,7 +83,8 @@ pub(super) fn perform_push(target: SyncTarget<'_>, project: Option<&str>, client
                 }
                 let client = require_sync_client(client)?;
                 let target = PushTarget::for_reference(remote, &reference)?;
-                let replaceable = replaceable_labels(remote, &task);
+                let config = crate::config::resolution::config_for_project(&resolver.path, Some(&prefix)).ok();
+                let replaceable = replaceable_labels(remote, &task, config.as_ref());
                 match payload.diff_against_remote(client, &target, &changed_fields, replaceable.as_ref()) {
                     Ok(fields) => changed_fields = fields,
                     Err(err) => {

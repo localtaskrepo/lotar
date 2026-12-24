@@ -1,15 +1,51 @@
 title: 'A custom field with an empty name is saved: --field =value, REST and MCP accept it'
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-24T20:32:51.706082+00:00
-modified: 2026-12-24T20:39:18.246519+00:00
+modified: 2026-12-24T21:55:19.011933+00:00
 effort: 2.30pt
 relationships:
   related:
   - DEV-1771
+comments:
+- date: 2026-12-24T21:55:08.815373+00:00
+  author: claude
+  text: |-
+    A custom field without a name is now refused, and nothing is saved.
+
+    - **Error:** "The custom field name is missing: every custom field needs a name." It comes from `lotar add`, `lotar edit` (also `--select` and `--dry-run`), `lotar task move`, REST and MCP.
+    - **Where:** the check is in the shared `task_validation.rs`.
+    - **Tickets that already have such a field:** they load, and other edits work. `lotar edit <id> --field =` removes the field.
+    - **Moving such a ticket:** the field moves along if the target project allows any field. Otherwise the move stops, as before, until you add `--field =`.
+    - **REST and MCP:** they may send the stored nameless field back unchanged; a new value for it is refused.
+    - **`lotar scan`:** `[=value]` never reaches the check. Scan reads it as plain text, and a test now covers that.
+    - **Tests:** 7 new ones in `dev1773_nameless_field_test.rs`. 5 failed before the fix; the other 2 cover behaviour that stays the same (trimmed names, scan).
+    - **Help:** `docs/help/task.md` says the name can't be empty.
+    - **Overlap with main:** none.
+  report:
+    commits:
+    - hash: 26322edae
+      what: refuse custom fields without a name
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -E 'test(/^dev1773_/)' (7 tests)
+      result: passed
+    - command: nextest on field, move, sync, scan, MCP and REST tests (908 tests)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI spec reaches these files
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261224T203918.461Z-554
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afe3ad386f7a2b2cfe1c0d989277b0171e577fbdd964ba9a0e83158e905ea58f0
 description: |-
   In a project that allows any custom field (the default), a field without a name is saved as `'': value`. A typo such as `--field "$NAME=x"` with an unset variable reports success and leaves a nameless field, which `lotar list '=x'` can't search (`Missing key before "="`).
 
@@ -23,12 +59,12 @@ description: |-
   Cause: `validate_custom_field_name` and `resolve_custom_fields` (`crates/lotar-tasks/src/services/task_validation.rs`) check reserved names and the allowed list, but not for an empty name when the list has a wildcard.
 
   ## Done when
-  - [ ] An empty or blank name with a value is refused with an error that says the field name is missing, and nothing is saved: `lotar add`, `lotar edit` (also `--select` and `--dry-run`), REST add and update, MCP create and update, and a `[=value]` block in `lotar scan` if it reaches the same check.
-  - [ ] The check sits in the shared validation in `task_validation.rs`, not once per surface.
-  - [ ] A ticket file that already has the empty name still loads, and every other edit to it still works. `lotar edit <id> --field =` removes the empty field, as `--field key=` does for others.
-  - [ ] Fields with a name behave as before, including names with spaces around them (trimmed).
-  - [ ] Tests, failing before the fix, cover the CLI, REST and MCP, plus a ticket that already has the empty name.
-  - [ ] `docs/help/task.md` says at `--field key=value` that the name can't be empty.
+  - [x] An empty or blank name with a value is refused with an error that says the field name is missing, and nothing is saved: `lotar add`, `lotar edit` (also `--select` and `--dry-run`), REST add and update, MCP create and update, and a `[=value]` block in `lotar scan` if it reaches the same check.
+  - [x] The check sits in the shared validation in `task_validation.rs`, not once per surface.
+  - [x] A ticket file that already has the empty name still loads, and every other edit to it still works. `lotar edit <id> --field =` removes the empty field, as `--field key=` does for others.
+  - [x] Fields with a name behave as before, including names with spaces around them (trimmed).
+  - [x] Tests, failing before the fix, cover the CLI, REST and MCP, plus a ticket that already has the empty name.
+  - [x] `docs/help/task.md` says at `--field key=value` that the name can't be empty.
 tags:
 - spare
 history:
@@ -48,3 +84,29 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-24T21:49:30.629334+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T21:50:59.842234+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afe3ad386f7a2b2cfe1c0d989277b0171e577fbdd964ba9a0e83158e905ea58f0
+- at: 2026-12-24T21:55:08.525972+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+- at: 2026-12-24T21:55:19.011933+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

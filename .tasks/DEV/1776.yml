@@ -1,0 +1,59 @@
+title: lotar list refuses the whole search when one listed status is unknown, and --status takes no comma list
+status: Todo
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-24T21:19:45.640057+00:00
+modified: 2026-12-24T21:22:18.068364+00:00
+effort: 3.69pt
+relationships:
+  related:
+  - DEV-1766
+  - DEV-1525
+description: |-
+  Agents work in several repos whose statuses differ. They list the open statuses they know, one of them doesn't exist in this project, and `lotar list` prints only an error. The call is lost and they ask again.
+
+  ## Evidence
+
+  - 9 Claude sessions active in the 40 hours to 2026-12-24 lost a list this way, for example HARN-208 (`status:Todo,InProgress,Review,Blocked,HelpNeeded`), FND-206 (`status:Merging,Review,InProgress,HelpNeeded`), and MGP-147 and CUR-99 (`-status:Done,WontDo` in a project without WontDo).
+  - About 5 sessions active in the last five days wrote `--status Todo,InProgress` or `--priority High,Critical`. The query form `status:todo,inprogress` takes commas, the flags don't.
+  - Reproduced on 0.18.0-next.11: `list 'status:Todo,Review'`, `list -s Todo -s Review`, `list -- '-status:Shipped'`, `list --status Todo,Blocked`, `list --type Bug,Chore`, `list --priority High,Low`: all `... is not enabled for this project`.
+
+  An excluded type the project lacks already excludes nothing (DEV-1525). Excluded statuses still fail.
+
+  ## Proposal
+
+  Keep the values the project has and warn about the others. DEV-1525 changed `keep_known_types` in `crates/lotar-tasks/src/services/task_list.rs`, a place to start. Positive lists stay strict in REST, MCP, automation and the planner: nobody reads a warning there, and a search must not narrow unnoticed.
+
+  ## Done when
+
+  - [ ] `lotar list` with several statuses, types or priorities, at least one of them known, lists the tickets of the known ones and exits 0. This holds for `status:A,B`, repeated filters and repeated flags
+  - [ ] It then prints one warning on stderr that names the unknown value and the valid ones, so `--format json` output on stdout stays valid
+  - [ ] When none of the listed values is known, the error and exit code are today's
+  - [ ] An excluded status or priority the project lacks excludes nothing, as an excluded type does today, in every place that runs the query (CLI, REST, MCP, planner)
+  - [ ] `--status`, `--type` and `--priority` of `lotar list` and `lotar task list` take comma lists, the same as their query filters
+  - [ ] A status no project configures any more, but tickets still hold, is still found
+  - [ ] With `--all-repos`, a value that no repo has is handled the same: a warning next to a known value, an error alone
+  - [ ] REST, MCP, automation and planner searches still refuse an unknown value in a positive list
+  - [ ] Tests cover each case; `docs/help/list.md` says which values are skipped and which are errors
+tags:
+- cli
+- spare
+history:
+- at: 2026-12-24T21:19:58.165014+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.69pt
+- at: 2026-12-24T21:22:16.882464+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-24T21:22:18.068364+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

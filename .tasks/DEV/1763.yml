@@ -1,11 +1,11 @@
 title: 'Next builds start 4 to 8 hours apart: GitHub runs the hourly schedule of next.yml late'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-24T18:49:57.351814+00:00
-modified: 2026-12-24T19:25:46.191257+00:00
+modified: 2026-12-24T21:28:43.195018+00:00
 effort: 1.72pt
 relationships:
   blocks:
@@ -16,6 +16,7 @@ relationships:
   - DEV-1561
   - DEV-1641
   - DEV-1684
+  - DEV-1555
 comments:
 - date: 2026-12-24T19:24:32.576536+00:00
   author: claude
@@ -57,8 +58,23 @@ comments:
       reason: needs the merge, DEV-1767
     next: Review, then merge; DEV-1767 checks it live from 2026-12-26
   job: job-20261224T185710.698Z-413
+- date: 2026-12-24T21:28:29.777891+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `0bb309365` (`next.yml`, `next-prerelease.mjs`, both test files, `docs/release-guide.md`, release skill), the ticket, DEV-1767, and main's last commits to these files (DEV-1412, DEV-1555, DEV-1561, DEV-1641).
+    - **Logic holds:** the `wait` job only runs for `schedule` or a green QA `push` run on main. A dispatch skips it. A cancelled `wait` means no tag. `tag-next` keeps `next-prerelease` serialized, and `planNext` still won't tag while a build runs, so a wait that gives up after 5 hours can't start a second build.
+    - **Security:** `workflow_run` checks `event == 'push'`, so a fork PR on a branch named `main` can't trigger it. Both jobs check out `main` with `persist-credentials: false`. `wait` gets read-only scopes.
+    - **macOS runners:** `ci.yml` uses no macOS runner; only `release.yml` does. Since builds run one at a time, more builds can't compete with each other or with QA.
+    - **Reran:** `node --test scripts/tests/next-prerelease.test.mjs scripts/tests/release-page.test.mjs` (42 pass), `actionlint` plus `zizmor@1.33.1` (no findings, the new ignore has its reason), `npm run lint:js`, `npm run fmt:js:check`: all passed. Not rerun: Rust lint and `test:changed`, since no Rust or UI changed.
+    - **Done when:** proving it live is split to DEV-1767 (Blocked, due 2026-12-26, depends on this ticket). That split is the agents' call. No owner decision is touched.
+    - **Unlikely race, not filed:** if a schedule `wait` and a QA `wait` finish in the same minute, the second `tag-next` could start before GitHub lists the first one's Release run. It would then dispatch that tag a second time. DEV-1767's check would show it.
+    - **No guidance change:** the diff is workflow, docs and skill wording only. No stray files.
+  job: job-20261224T192546.898Z-450
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A96af0c60b8065097092f0fe0dc89868579147d33abcc202319b9b0545a8503e0
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae6d3b4d41a819aaa79fafa9ffc0c1286e03064ae059e4bda538c7220a5e8108f
 description: |-
   Found by the DEV-1414 check. `next.yml` has cron `23 * * * *`, but GitHub started it by schedule only 23 times from 2026-12-18T23:45Z to 2026-12-24T11:44Z, 3.5 to 8 hours apart. The first tag, `v0.17.0-next.1`, came 52 minutes after its own commit's QA went green, but 4 hours after the QA of DEV-1412's merge (`3ceb70c04`, green 2026-12-18T19:37Z).
 
@@ -130,4 +146,32 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-24T21:26:32.327836+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae6d3b4d41a819aaa79fafa9ffc0c1286e03064ae059e4bda538c7220a5e8108f
+- at: 2026-12-24T21:28:30.286721+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1555"]}'
+- at: 2026-12-24T21:28:30.702327+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-passed
+- at: 2026-12-24T21:28:43.195018+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-passed
+    new: health, spare
 fix_provider: claude

@@ -142,7 +142,7 @@ auth_profiles:
 - `add` appends to list fields (e.g., tags/labels).
 - `when_empty: clear` removes the remote value when the local field is empty. `skip`, the default, sends nothing.
 - `add` with an empty local field: creating an issue pushes the `add` items; an update pushes them only under `clear`, where they replace the list. Under `skip` an update leaves the list alone, since pushing the `add` items would remove the others.
-- When a scalar field maps to `labels` and tags are not sent (no `tags` mapping to `labels`, or empty tags under `skip`), an update merges with the labels on the issue and replaces only the labels in the `values` of the scalar fields it sends. Without a `tags` mapping to `labels`, a custom field mapped there owns the list: when sent, it replaces all labels. If fetching the issue fails, labels are left out of that push, with a warning.
+- When a scalar field maps to `labels` and tags are not sent (no `tags` mapping to `labels`, or empty tags under `skip`), an update merges with the labels on the issue and replaces only the labels of the scalar fields it sends: those in `values`, plus the project's `issue.states`, `issue.types` or `issue.priorities` names that `values` leaves out (not with `set`), matched without case. Without a `tags` mapping to `labels`, a custom field mapped there owns the list: when sent, it replaces all labels. If fetching the issue fails, labels are left out of that push, with a warning.
 
 Shorthand is allowed for basic mappings:
 

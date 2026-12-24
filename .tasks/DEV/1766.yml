@@ -1,12 +1,42 @@
 title: 'Spare pass (2026-12-22, round 18): lotar improvements from agent friction'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-24T19:11:08.123619+00:00
-modified: 2026-12-24T19:11:09.139077+00:00
+modified: 2026-12-24T21:20:47.273817+00:00
 effort: 1.72pt
+relationships:
+  related:
+  - DEV-1776
+  - DEV-1626
+  - DEV-1659
+  - DEV-1708
+  - DEV-1723
+  - DEV-1764
+comments:
+- date: 2026-12-24T21:19:58.249455+00:00
+  author: claude
+  text: |-
+    Two tickets filed, one for lotar and one for harnessmux. Nothing to commit: this pass changes no code.
+
+    - **DEV-1776 (Medium):** `lotar list` refuses a whole search when one of the listed statuses doesn't exist in that project. 9 recent agent sessions lost a call that way. About 5 more wrote `--status Todo,InProgress`, which only the query form accepts.
+    - **[HARN-227](https://standards.pyxzl.net/task/HARN-227) (Medium):** `CHANGELOG.md` alone sent 43 harnessmux merges to a merge agent since 22 December. A one-line git setting (`merge=union`) keeps both entries. In a scratch clone, all 27 changelogs it could replay came out the same as on `main`. The fix belongs in harnessmux, so it is filed there.
+    - **Already fixed or ticketed:** merges that stopped on uncommitted ticket files (DEV-1659: 18 on 23 December, 1 on the 24th), `lotar show --last` with `--brief` (DEV-1708), comment ranges (DEV-1723), a second `--next` (DEV-1626), `lotar relationships` (DEV-1764).
+    - **Read:** both evidence docs, the scorecard, Claude transcripts changed in the last 40 hours (5 days for the status errors) and lotar's merge comments in all repos. Not read: Codex and Antigravity sessions, outside sources.
+
+    Filed: DEV-1776, HARN-227
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/scorecard.ts
+      result: passed
+    - command: npm run lint, tests, smoke
+      result: not_run
+      reason: no code changed
+    next: None, closed
+  job: job-20261224T191109.378Z-436
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aee5b3b3ce528384f6be4e2a2d713ecbc317728e8121dd4cae10377dba3b4701f
 description: |-
   Spare-work pass (lotar-friction) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -37,3 +67,33 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-24T21:16:07.658760+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T21:16:09.452184+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aee5b3b3ce528384f6be4e2a2d713ecbc317728e8121dd4cae10377dba3b4701f
+- at: 2026-12-24T21:19:46.584631+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1776"]}'
+- at: 2026-12-24T21:19:59.801434+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1626","DEV-1659","DEV-1708","DEV-1723","DEV-1764"]}'
+- at: 2026-12-24T21:20:47.273817+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

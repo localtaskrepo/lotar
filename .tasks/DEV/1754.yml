@@ -1,11 +1,11 @@
 title: lotar's merge starts the merge agent when another git process holds index.lock for a moment
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-24T17:52:55.392668+00:00
-modified: 2026-12-24T19:11:24.473145+00:00
+modified: 2026-12-24T21:22:53.766894+00:00
 effort: 2.30pt
 relationships:
   related:
@@ -13,6 +13,7 @@ relationships:
   - DEV-1722
   - DEV-1732
   - DEV-1751
+  - DEV-1749
 comments:
 - date: 2026-12-24T19:11:10.594761+00:00
   author: claude
@@ -45,12 +46,26 @@ comments:
       reason: the merge runs the full suites
     next: Review
   job: job-20261224T175737.343Z-330
+- date: 2026-12-24T21:20:52.219680+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `eadbf585b` (`merge.rs`, `finalize.rs`, `dev605_merge_without_agent_test.rs`, `docs/help/agent.md`), the ticket, the fix comment, DEV-1200, and main's newer DEV-1749 `3e656da43` on the same files. `git merge-tree` with main is clean, and the two changes don't touch the same code.
+    - **Done when:** all 8 points are met. Both fast-forwards in `merge.rs` (lines 471 and 564) and the one in `finalize.rs` go through `fast_forward` → `when_unlocked`. The amend's add, commit and reset wait too. If `main` moved during the wait, git gives a plain ff refusal, so the existing "rebasing again" path runs, and after a passed CI run that path lands without a new run. A lock that stays is reported with its age and never deleted. Any other refusal, including `Operation not permitted`, is answered at once. `pause` checks for cancel every 100 ms.
+    - **Failed before the fix:** I turned the lock match off for a moment: 7 of the 9 lock tests failed (all 6 integration tests and the age unit test), as the fix comment says. Then I put the file back; `git status` is clean.
+    - **Reran:** `cargo nextest run -E 'test(/^dev605_merge_without_agent_test::/) | test(/agent_job_service::/)'` passed 373 of 373. `cargo clippy --all-targets` has no warnings. `rustfmt --check` and `prettier --check` on the changed files pass. `worktree.ts create` ran.
+    - **Not run:** full `npm run lint`, `npm test`, smoke (the merge runs them). No UI change, so no screenshots needed.
+    - **Extra not asked for:** the amend hands off if another commit lands during its wait. This only protects against rewriting someone else's commit, the same rule the code already had for a moved tip. Not an owner decision.
+    - **Findings:** none blocking, no tickets filed.
+  job: job-20261224T191124.709Z-438
 references:
 - code: crates/lotar-agent/src/services/agent_job_service/merge.rs#465-485
 - code: crates/lotar-agent/src/services/agent_job_service/merge.rs#555-570
 - code: crates/lotar-agent/src/services/agent_job_service/finalize.rs#254
 - file: docs/help/agent.md
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8bf1a0bf10f938dd0c58a987a1e689cb517826ba9e6a2623289d02d8c659a730
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5d720af6f220963746aea294c34e23e1acb7928c8be4a036e6973ea6f7db2e9d
 description: |-
   When another git process holds `.git/index.lock` in the main checkout at the moment lotar's merge fast-forwards, the merge stops and starts a merge agent. The checks had passed, and the lock is normally gone within seconds. The agent costs a session, and once it also cost a second CI run. Found in the friction pass DEV-1751.
 
@@ -150,4 +165,32 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-24T21:15:48.990360+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5d720af6f220963746aea294c34e23e1acb7928c8be4a036e6973ea6f7db2e9d
+- at: 2026-12-24T21:20:54.667934+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1749"]}'
+- at: 2026-12-24T21:22:52.912545+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent, spare
+    new: agent, spare, review-passed
+- at: 2026-12-24T21:22:53.766894+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: agent, spare, review-passed
+    new: agent, spare
 fix_provider: claude
