@@ -53,7 +53,7 @@ Behavior:
   - `agents:pipeline` / `agents:reviewed` / `agents:team` — merges the agent template's statuses, types, priorities, agent profiles and worktree settings into the project config. `--states`/`--types`/`--priorities`/`--tags` still win.
   - `sync:jira` / `sync:github` — appends a commented `remotes:` block to the project config.
 - Overrides: `--default-assignee`, `--default-reporter`, `--default-priority`, `--default-status`, `--states`, `--types`, `--priorities`, `--tags` (comma-separated for lists).
-- `--copy-from` merges non-identity fields from an existing project (pass its prefix).
+- `--copy-from` merges non-identity fields from an existing project (pass its prefix). Its statuses are copied together with their roles (`issue.done_states`, `waiting_states`, `blocked_states`, `work_states`, `review_states`, `merging_states`); see [Templates](templates.md#initializing-from-a-template).
 - `--global` writes `.tasks/config.yml` only. Combine with overrides to set workspace-wide defaults.
 - `--dry-run` prints the resolved plan (paths and scaffolds) without touching disk.
 - `--force` overwrites existing config / scaffold files: the config is written fresh in canonical form, so its old comments and unknown keys are gone.

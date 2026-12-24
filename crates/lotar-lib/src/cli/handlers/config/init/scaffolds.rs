@@ -95,9 +95,11 @@ impl ScaffoldPlan {
 
 /// Write scaffold files. Paths are relative to the provided tasks root.
 /// When `project_prefix` is `Some`, scaffolds are written to the project dir.
-pub fn apply(tasks_root: &Path, project_prefix: Option<&str>, plan: &ScaffoldPlan, force: bool, renderer: &OutputRenderer) -> LoTaRResult<()> {
+/// Returns whether it wrote `automation.yml` (an existing one stays without `force`).
+pub fn apply(tasks_root: &Path, project_prefix: Option<&str>, plan: &ScaffoldPlan, force: bool, renderer: &OutputRenderer) -> LoTaRResult<bool> {
+    let mut wrote_automation = false;
     if plan.is_empty() {
-        return Ok(());
+        return Ok(wrote_automation);
     }
 
     // automation.yml
@@ -106,7 +108,7 @@ pub fn apply(tasks_root: &Path, project_prefix: Option<&str>, plan: &ScaffoldPla
             Some(p) => crate::utils::paths::project_automation_path(tasks_root, p),
             None => crate::utils::paths::global_automation_path(tasks_root),
         };
-        write_scaffold(&path, &content, force, renderer)?;
+        wrote_automation = write_scaffold(&path, &content, force, renderer)?;
     }
 
     // The example agent profile is appended to the config as a commented
@@ -129,20 +131,40 @@ pub fn apply(tasks_root: &Path, project_prefix: Option<&str>, plan: &ScaffoldPla
         append_sync_comment(&target, &plan.sync_remotes, renderer)?;
     }
 
-    Ok(())
+    Ok(wrote_automation)
 }
 
-fn write_scaffold(path: &Path, content: &str, force: bool, renderer: &OutputRenderer) -> LoTaRResult<()> {
+fn write_scaffold(path: &Path, content: &str, force: bool, renderer: &OutputRenderer) -> LoTaRResult<bool> {
     if path.exists() && !force {
         renderer.emit_warning(format_args!("Skipping existing {} (use --force to overwrite)", path.display()));
-        return Ok(());
+        return Ok(false);
     }
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent).map_err(|e| format!("Failed to create {}: {}", parent.display(), e))?;
     }
     crate::storage::safety::atomic_write_file(path, content).map_err(|e| format!("Failed to write {}: {}", path.display(), e))?;
     renderer.emit_success(format_args!("Wrote scaffold: {}", path.display()));
-    Ok(())
+    Ok(true)
+}
+
+/// The statuses the scaffold's rules test or set: every text under a
+/// `status` key, once each.
+pub fn automation_statuses(scaffold: &AutomationScaffold) -> Vec<String> {
+    fn collect(value: &serde_yaml_ng::Value, in_status: bool, found: &mut Vec<String>) {
+        match value {
+            serde_yaml_ng::Value::Mapping(map) => {
+                map.iter().for_each(|(key, value)| collect(value, in_status || key.as_str() == Some("status"), found));
+            }
+            serde_yaml_ng::Value::Sequence(items) => items.iter().for_each(|item| collect(item, in_status, found)),
+            serde_yaml_ng::Value::String(text) if in_status && !found.contains(text) => found.push(text.clone()),
+            _ => {}
+        }
+    }
+    let mut found = Vec::new();
+    if let Some(doc) = automation_yaml(scaffold).and_then(|yaml| serde_yaml_ng::from_str(&yaml).ok()) {
+        collect(&doc, false, &mut found);
+    }
+    found
 }
 
 fn automation_yaml(scaffold: &AutomationScaffold) -> Option<String> {

@@ -394,6 +394,108 @@ fn copy_from_merges_but_replaces_project_name() {
     assert!(cfg.contains("High") || cfg.contains("HIGH"), "copied default priority should be present:\n{}", cfg);
 }
 
+const ROLE_KEYS: [&str; 6] = ["done_states", "waiting_states", "blocked_states", "work_states", "review_states", "merging_states"];
+
+/// A workspace whose project OLD has this config.
+fn workspace_with_source(config: &str) -> TempDir {
+    common::reset_lotar_test_environment();
+    let tmp = TempDir::new().unwrap();
+    let dir = tmp.path().join(".tasks/OLD");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(tmp.path().join(".tasks/config.yml"), "default:\n  project: OLD\n").unwrap();
+    std::fs::write(dir.join("config.yml"), config).unwrap();
+    tmp
+}
+
+fn copy_from_old<'a>(extra: &[&'a str]) -> Vec<&'a str> {
+    [&["config", "init", "--yes", "--project=New", "--prefix=NEW", "--copy-from=OLD"], extra].concat()
+}
+
+/// DEV-1747: copied statuses keep what they mean.
+#[test]
+fn copy_from_takes_the_statuses_with_their_roles() {
+    let tmp = workspace_with_source(
+        "issue:\n  states: [Open, Doing, Checking, Landing, Parked, Ask, Shipped, Dropped]\n  done_states: [Shipped, Dropped]\n  waiting_states: [Ask]\n  blocked_states: [Parked]\n  work_states: [Doing]\n  review_states: [Checking]\n  merging_states: [Landing]\n",
+    );
+    silent_in(tmp.path()).stdout_ok(&copy_from_old(&[]));
+    let source = yaml(&tmp.path().join(".tasks/OLD/config.yml"));
+    let copied = yaml(&tmp.path().join(".tasks/NEW/config.yml"));
+    assert_eq!(copied["issue"]["states"], source["issue"]["states"], "{copied:?}");
+    for key in ROLE_KEYS {
+        assert_eq!(copied["issue"][key], source["issue"][key], "{key}: {copied:?}");
+    }
+}
+
+/// DEV-1747: a template's role lists never stay next to copied statuses, and
+/// the warning names the statuses its rules miss.
+#[test]
+fn copy_from_with_an_agent_template_replaces_the_template_roles() {
+    for (template, missing) in [
+        ("agent-pipeline", "InProgress, Testing, Merging, Done, HelpNeeded"),
+        ("agent-reviewed", "InProgress, Testing, Review, Merging, Done, HelpNeeded"),
+        ("agent-team", "InProgress, Blocked, HelpNeeded, WontDo, Done, Reviewing, Merging"),
+    ] {
+        let tmp = workspace_with_source("issue:\n  states: [Open, Shipped, Dropped, Ask]\n  done_states: [Shipped, Dropped]\n  waiting_states: [Ask]\n");
+        let workflow = format!("--workflow={template}");
+        let text = silent_in(tmp.path()).text_ok(&copy_from_old(&[&workflow]));
+        let config = yaml(&tmp.path().join(".tasks/NEW/config.yml"));
+        assert_eq!(config["issue"]["states"], serde_yaml_ng::Value::from(vec!["Open", "Shipped", "Dropped", "Ask"]), "{template}: {config:?}");
+        assert_eq!(config["issue"]["done_states"], serde_yaml_ng::Value::from(vec!["Shipped", "Dropped"]), "{template}: {config:?}");
+        assert_eq!(config["issue"]["waiting_states"], serde_yaml_ng::Value::from(vec!["Ask"]), "{template}: {config:?}");
+        for key in &ROLE_KEYS[2..] {
+            assert!(config["issue"][*key].is_null(), "{template}: {key} came from the template: {config:?}");
+        }
+        assert!(config["agents"].is_mapping(), "{template}: agents missing: {config:?}");
+        assert!(tmp.path().join(".tasks/NEW/automation.yml").exists(), "{template}");
+        let warning = text.lines().find(|line| line.contains("name statuses this project doesn't have")).unwrap_or_else(|| panic!("{template}: {text}"));
+        assert!(warning.contains(&format!("doesn't have: {missing}.")), "{template}: {warning}");
+    }
+}
+
+/// DEV-1747: roles without own statuses are copied when the new project has the statuses.
+#[test]
+fn copy_from_takes_roles_without_statuses_when_they_fit() {
+    let tmp = workspace_with_source("issue:\n  done_states: [Done]\n  waiting_states: [NeedsReview]\n");
+    silent_in(tmp.path()).stdout_ok(&copy_from_old(&[]));
+    let config = yaml(&tmp.path().join(".tasks/NEW/config.yml"));
+    assert!(config["issue"]["states"].is_null(), "{config:?}");
+    assert_eq!(config["issue"]["done_states"], serde_yaml_ng::Value::from(vec!["Done"]), "{config:?}");
+    assert_eq!(config["issue"]["waiting_states"], serde_yaml_ng::Value::from(vec!["NeedsReview"]), "{config:?}");
+
+    // The template's other roles stay: they name the template's statuses.
+    let tmp = workspace_with_source("issue:\n  waiting_states: [Testing]\n");
+    let text = silent_in(tmp.path()).text_ok(&copy_from_old(&["--workflow=agent-pipeline"]));
+    assert!(!text.contains("name statuses this project doesn't have"), "{text}");
+    let config = yaml(&tmp.path().join(".tasks/NEW/config.yml"));
+    assert_eq!(config["issue"]["waiting_states"], serde_yaml_ng::Value::from(vec!["Testing"]), "{config:?}");
+    assert_eq!(config["issue"]["merging_states"], serde_yaml_ng::Value::from(vec!["Merging"]), "{config:?}");
+}
+
+/// DEV-1747: roles the new project has no statuses for stop the command before it writes.
+#[test]
+fn copy_from_refuses_roles_the_new_project_has_no_statuses_for() {
+    let tmp = workspace_with_source("issue:\n  done_states: [Done]\n  waiting_states: [NeedsReview]\n  blocked_states: [Parked]\n");
+    let global = read(&tmp.path().join(".tasks/config.yml"));
+    // agile has no NeedsReview, and no workflow has Parked.
+    let (ok, text) = silent_in(tmp.path()).text(&copy_from_old(&["--workflow=agile"]));
+    assert!(!ok, "{text}");
+    assert!(text.contains("issue.waiting_states: NeedsReview; issue.blocked_states: Parked"), "{text}");
+    assert!(!tmp.path().join(".tasks/NEW").exists());
+    assert_eq!(read(&tmp.path().join(".tasks/config.yml")), global);
+}
+
+/// DEV-1747: a source without statuses and roles leaves the template's as they are.
+#[test]
+fn copy_from_without_statuses_keeps_the_template_statuses_and_roles() {
+    let tmp = workspace_with_source("default:\n  priority: High\n");
+    let text = silent_in(tmp.path()).text_ok(&copy_from_old(&["--workflow=agent-team"]));
+    assert!(!text.contains("name statuses this project doesn't have"), "{text}");
+    silent_in(tmp.path()).stdout_ok(&["init", "--yes", "--project=Plain", "--prefix=PLAIN", "--workflow=agent-team"]);
+    let copied = yaml(&tmp.path().join(".tasks/NEW/config.yml"));
+    let plain = yaml(&tmp.path().join(".tasks/PLAIN/config.yml"));
+    assert_eq!(copied["issue"], plain["issue"]);
+}
+
 // Tiny walker — avoid adding a dev-dep just for tests.
 fn walkdir(root: &Path) -> Vec<std::path::PathBuf> {
     let mut out = Vec::new();

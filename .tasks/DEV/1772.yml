@@ -1,0 +1,56 @@
+title: lotar scan leaves trailing spaces in source files where it removes [key=value] blocks
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-24T20:32:46.576482+00:00
+modified: 2026-12-24T20:34:57.797972+00:00
+effort: 2.30pt
+relationships:
+  related:
+  - DEV-1771
+  - DEV-1630
+description: |-
+  `lotar scan` writes the ticket key into the source line and removes the `[key=value]` blocks (`scan.strip_attributes`, on by default). The spaces around the blocks stay, so the changed line ends in spaces or has a double space in the middle. `git diff --check` reports it, and whitespace hooks and formatters object.
+
+  ## Evidence
+  Scratch repository, lotar 0.18.0-next.11:
+
+  - `# TODO: first thing [assignee=@me] [priority=high] [tags=x,y] [effort=2h]` becomes `# TODO (SCAN-2): first thing` plus 4 spaces; after a commit `git diff --check HEAD~1 HEAD` says `src/a.py:2: trailing whitespace.`
+  - `// TODO: one [priority=high] two [tag=a]` becomes `// TODO (S2-1): one  two ` (double space, one at the end).
+  - `/* TODO: b [priority=low] */` becomes `/* TODO (S2-3): b  */`.
+
+  Cause: `strip_bracket_attributes` (`crates/lotar-core/src/utils/scan.rs`) drops only the block. `Scanner::suggest_source_insertion` and `strip_scan_attributes` (`crates/lotar-core/src/scanner.rs`) use it for the source line. `coerce_entry_title` (`crates/lotar-lib/src/services/scan_service.rs`) already cleans ticket titles (DEV-1630); the source line was not covered.
+
+  ## Done when
+  - [ ] A removed block takes the spaces next to it along: no spaces at the line's end, one space where text follows, one space before a closing `*/` or `-->`.
+  - [ ] Everything else on the line stays as written: indentation, alignment before the comment, double spaces not next to a removed block, brackets that are no metadata, and `\r\n` endings. `strip_does_not_collapse_spacing_or_alignments` still passes.
+  - [ ] A line without a removed block, and every line with `--strip-attributes false`, changes only by the key.
+  - [ ] The dry run, the real CLI scan and REST `POST /api/scan/run` give the same line.
+  - [ ] Tests, failing before the fix, cover blocks at the end, in the middle and before `*/` and `-->`.
+  - [ ] `docs/help/scan.md` says it in one line next to `--strip-attributes`.
+tags:
+- spare
+history:
+- at: 2026-12-24T20:32:50.449223+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1630"]}'
+- at: 2026-12-24T20:32:54.846714+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.30pt
+- at: 2026-12-24T20:34:42.650240+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-24T20:34:57.797972+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

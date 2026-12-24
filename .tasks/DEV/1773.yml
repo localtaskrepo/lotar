@@ -1,0 +1,50 @@
+title: 'A custom field with an empty name is saved: --field =value, REST and MCP accept it'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-24T20:32:51.706082+00:00
+modified: 2026-12-24T20:39:18.246519+00:00
+effort: 2.30pt
+relationships:
+  related:
+  - DEV-1771
+description: |-
+  In a project that allows any custom field (the default), a field without a name is saved as `'': value`. A typo such as `--field "$NAME=x"` with an unset variable reports success and leaves a nameless field, which `lotar list '=x'` can't search (`Missing key before "="`).
+
+  ## Evidence
+  Scratch project, lotar 0.18.0-next.11:
+
+  - `lotar add Two --field "=y"` and `lotar edit 1 --field =b` exit 0; the ticket file then has `custom_fields:` with `'': y`. `lotar show 2` prints `: y`.
+  - `POST /api/tasks/add` with `"custom_fields":{"":"v"}` and MCP `task_create` with `{"":"m"}` also create the ticket; the REST one's file has `'': v`.
+  - `lotar verify` reports nothing for these tickets.
+
+  Cause: `validate_custom_field_name` and `resolve_custom_fields` (`crates/lotar-tasks/src/services/task_validation.rs`) check reserved names and the allowed list, but not for an empty name when the list has a wildcard.
+
+  ## Done when
+  - [ ] An empty or blank name with a value is refused with an error that says the field name is missing, and nothing is saved: `lotar add`, `lotar edit` (also `--select` and `--dry-run`), REST add and update, MCP create and update, and a `[=value]` block in `lotar scan` if it reaches the same check.
+  - [ ] The check sits in the shared validation in `task_validation.rs`, not once per surface.
+  - [ ] A ticket file that already has the empty name still loads, and every other edit to it still works. `lotar edit <id> --field =` removes the empty field, as `--field key=` does for others.
+  - [ ] Fields with a name behave as before, including names with spaces around them (trimmed).
+  - [ ] Tests, failing before the fix, cover the CLI, REST and MCP, plus a ticket that already has the empty name.
+  - [ ] `docs/help/task.md` says at `--field key=value` that the name can't be empty.
+tags:
+- spare
+history:
+- at: 2026-12-24T20:32:58.770248+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.30pt
+- at: 2026-12-24T20:39:18.118470+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-24T20:39:18.246519+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

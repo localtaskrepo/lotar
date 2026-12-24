@@ -1,0 +1,110 @@
+title: Test the_first_of_two_variables_decides fails when the scratch folder's name contains 9456
+status: Reviewing
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@review-light'
+created: 2026-12-24T20:25:26.517702+00:00
+modified: 2026-12-24T20:33:01.705610+00:00
+effort: 2.30pt
+relationships:
+  related:
+  - DEV-1762
+  - DEV-1680
+  - DEV-1684
+comments:
+- date: 2026-12-24T20:32:32.013467+00:00
+  author: claude
+  text: |-
+    The test now checks the port setting itself, so a scratch folder's name can no longer make it fail.
+
+    - `crates/lotar-lib/tests/dev1680_unreadable_env_test.rs` reads `config.server_port` from `config show --format json` and expects `9123`. Only this test changed.
+    - **Folder names:** it passes with a scratch path containing `9456` and with one containing `9123` (set through `TMPDIR`).
+    - **Still catches the bug:** I made `LOTAR_SERVER_PORT` win over the unreadable `LOTAR_PORT` in `env_overrides.rs`; the test failed with `9456` instead of `9123`. Undone.
+    - **Other tests like it: none.** I searched `crates/*/tests` for checks that a short number is absent from output. The rest look for ticket IDs (`DEV-1`), file names (`2.yaml`) or hours (`3.00h`), which the scratch folder names (`<pid>-<nanos>/.tmpXXXXXX`) can't contain.
+    - No overlap with `main`; the one other running lotar thread (DEV-1684) is about CI runners.
+  report:
+    commits:
+    - hash: e42e89d1c
+      what: compare the port setting instead of the whole output
+    checks:
+    - command: nextest dev1680_unreadable_env_test
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Light review, then merge
+  job: job-20261224T202747.471Z-541
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A63a77c2bfe4b571cf72f347066ebee7b96142f8333d5c396e62bd3c5222b28c8
+description: |-
+  `dev1680_unreadable_env_test::the_first_of_two_variables_decides_also_when_unreadable` fails now and then by chance.
+
+  ## Evidence
+  - Coverage run 51597109745 (2026-12-24, `c8c5829e7`) failed at `dev1680_unreadable_env_test.rs:96`.
+  - The test asserts that the output of `lotar config show` doesn't contain `9456`, the port of the ignored variable. The output also prints the tasks folder, which was `/tmp/.lotar-test-scratch/55153-1798120027048394569/.tmp0Jt0cN/.tasks`: `…394569` contains `9456`.
+  - The port shown was the right one, `9123`, so lotar is fine.
+
+  ## Done when
+  - [ ] The test compares the port setting itself (for example `server.port` from `config show --format json`), not the whole output.
+  - [ ] It passes with a scratch folder whose name contains `9456` and one that contains `9123`.
+  - [ ] It still fails when `LOTAR_SERVER_PORT` wins over the unreadable `LOTAR_PORT` (try it once, then undo).
+  - [ ] Other tests in `crates/*/tests` that assert a short number is absent from output that prints a path are fixed the same way; the comment lists them, or says there are none.
+tags:
+- ci
+- spare
+- small-diff
+history:
+- at: 2026-12-24T20:25:34.994151+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.30pt
+- at: 2026-12-24T20:27:28.462362+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ci
+    new: ci, spare
+- at: 2026-12-24T20:27:46.533119+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-24T20:28:23.553200+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T20:28:27.950325+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A63a77c2bfe4b571cf72f347066ebee7b96142f8333d5c396e62bd3c5222b28c8
+- at: 2026-12-24T20:32:31.627020+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ci, spare
+    new: ci, spare, small-diff
+- at: 2026-12-24T20:32:45.180673+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1684"]}'
+- at: 2026-12-24T20:33:01.705610+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light'
+fix_provider: claude

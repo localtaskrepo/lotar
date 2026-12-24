@@ -1,16 +1,48 @@
 title: 'lotar relationships, reference, timeline or search answers only ''unrecognized subcommand'': name the command that works'
-status: Todo
+status: Reviewing
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-24T18:59:11.203565+00:00
-modified: 2026-12-24T19:10:59.155501+00:00
+modified: 2026-12-24T20:53:21.144656+00:00
 effort: 3.77pt
 relationships:
   related:
   - DEV-1755
   - DEV-1651
+comments:
+- date: 2026-12-24T20:53:04.224096+00:00
+  author: claude
+  text: |-
+    A command that exists under another name is now refused with a tip naming the one that works; no new commands, exit code still 1.
+
+    - `lotar relationships T-1`: `tip: the command is 'lotar task relationships'`. The same for every `lotar task` action without a short form; the list is read from the command definitions, and a test goes through all of them.
+    - `lotar search` names only `lotar list`, `lotar assign` only `lotar assignee`.
+    - `lotar edit T-1 --depends-on T-2` (every link option of `lotar add`, also on `lotar task edit`): `tip: to link tasks, write 'lotar task relationships add <ID> --depends-on <TARGET>'`.
+    - For `edit --parent`, clap guessed `--project` in the tip and the usage line; both are gone from that error.
+    - Other unknown words or options print exactly clap's error, as before; a test compares them.
+    - Code: `crates/lotar-lib/src/cli/command_tip.rs`, called in `src/main.rs`. Tests: `dev1764_command_tip_test.rs`.
+    - No overlap with `main`, and no other lotar thread was running.
+  report:
+    commits:
+    - hash: ccc8b4dec
+      what: tips that name the working command
+    checks:
+    - command: npm run lint (its 7 parts)
+      result: passed
+    - command: cargo nextest run, CLI and help tests (473)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches these files
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: review
+  job: job-20261224T191059.467Z-434
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeb1b68f7e85ae2253346fd928fa7668900a047cbc59c98fafa2444287e79c8d6
 description: |-
   Some ticket commands exist only under `lotar task`, but agents type the short form, because `show`, `edit`, `status` and `comment` have one. The error doesn't say what to type instead, so they open the help or guess again.
 
@@ -28,11 +60,11 @@ description: |-
 
   ## Done when
 
-  - [ ] A first word that is an action of `lotar task` but no top-level command is refused with a tip naming the full command, e.g. `lotar task relationships`. The list comes from the actions `lotar task` defines, so a new one is covered by itself.
-  - [ ] `lotar search` points to `lotar list`, and `lotar assign` to `lotar assignee` only.
-  - [ ] `lotar edit` with a relationship option that `lotar add` accepts points to `lotar task relationships add`.
-  - [ ] Other unknown words keep today's error, and the exit code stays the same.
-  - [ ] CLI tests cover one `lotar task` action, `search`, `assign`, `edit --depends-on` and an unknown word.
+  - [x] A first word that is an action of `lotar task` but no top-level command is refused with a tip naming the full command, e.g. `lotar task relationships`. The list comes from the actions `lotar task` defines, so a new one is covered by itself.
+  - [x] `lotar search` points to `lotar list`, and `lotar assign` to `lotar assignee` only.
+  - [x] `lotar edit` with a relationship option that `lotar add` accepts points to `lotar task relationships add`.
+  - [x] Other unknown words keep today's error, and the exit code stays the same.
+  - [x] CLI tests cover one `lotar task` action, `search`, `assign`, `edit --depends-on` and an unknown word.
 tags:
 - spare
 history:
@@ -52,3 +84,29 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-24T20:49:51.869464+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T20:50:00.031383+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeb1b68f7e85ae2253346fd928fa7668900a047cbc59c98fafa2444287e79c8d6
+- at: 2026-12-24T20:53:03.047356+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -5 lines
+- at: 2026-12-24T20:53:21.144656+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

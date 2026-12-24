@@ -122,13 +122,29 @@ impl ConfigHandler {
             copy_from_project(&tasks_root, source_prefix, &mut project_config)?;
         }
 
+        // Copied or given statuses may lack the ones a template's rules name.
+        let named = scaffolds::automation_statuses(&scaffolds.automation);
+        let missing = if named.is_empty() {
+            Vec::new()
+        } else {
+            builder::missing_states(named.iter().map(String::as_str), &builder::effective_states(&project_config, &tasks_root)?)
+        };
+
         write_project_config(&tasks_root, &prefix, &project_name, &project_config, args.force, renderer)?;
 
         // Always ensure a global config exists with default.project set.
         ensure_global_config_has_default(&tasks_root, &prefix, renderer)?;
 
         // Scaffolds (project-scoped).
-        scaffolds::apply(&tasks_root, Some(&prefix), &scaffolds, args.force, renderer)?;
+        let wrote_automation = scaffolds::apply(&tasks_root, Some(&prefix), &scaffolds, args.force, renderer)?;
+        if wrote_automation && !missing.is_empty() {
+            renderer.emit_warning(format_args!(
+                "The rules in {} name statuses this project doesn't have: {}. Change them to the project's own statuses, or add these to issue.states, before you assign a ticket to an agent; `lotar config validate --project={}` checks the rules.",
+                crate::utils::paths::project_automation_path(&tasks_root, &prefix).display(),
+                missing.join(", "),
+                prefix
+            ));
+        }
 
         // Invalidate caches so subsequent commands see the fresh config.
         crate::config::resolution::invalidate_config_cache_for(Some(&tasks_root));
@@ -376,7 +392,7 @@ fn copy_from_project(tasks_root: &Path, source_prefix: &str, target: &mut Projec
         crate::config::normalization::parse_project_from_yaml_str(&target.project_name, &text).map_err(|e| format!("Failed to parse source config: {}", e))?;
 
     // Copy everything except identity fields (name, prefix handled by caller).
-    target.issue_states = parsed.issue_states.clone().or(target.issue_states.take());
+    builder::copy_statuses(target, &parsed, source_prefix, tasks_root)?;
     target.issue_types = parsed.issue_types.clone().or(target.issue_types.take());
     target.issue_priorities = parsed.issue_priorities.clone().or(target.issue_priorities.take());
     target.tags = parsed.tags.clone().or(target.tags.take());

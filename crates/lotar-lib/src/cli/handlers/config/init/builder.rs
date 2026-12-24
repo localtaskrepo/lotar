@@ -9,6 +9,7 @@ use crate::config::AgentConfigExt;
 use crate::config::types::{ConfigurableField, GlobalConfig, ProjectConfig, StringConfigField};
 use crate::errors::LoTaRResult;
 use crate::types::{Priority, TaskStatus, TaskType};
+use std::path::Path;
 
 /// Overrides supplied on the CLI (after wizard prompts have filled in gaps).
 #[derive(Debug, Default, Clone)]
@@ -101,13 +102,7 @@ pub fn apply_agent_template_project(cfg: &mut ProjectConfig, template: ProjectCo
         cfg.agent_mut().agent_worktree.clone_from(&agent.agent_worktree);
     }
     if o.states.is_none() && template.issue_states.is_some() {
-        cfg.issue_states = template.issue_states;
-        cfg.issue_done_states = template.issue_done_states;
-        cfg.issue_waiting_states = template.issue_waiting_states;
-        cfg.issue_blocked_states = template.issue_blocked_states;
-        cfg.issue_work_states = template.issue_work_states;
-        cfg.issue_review_states = template.issue_review_states;
-        cfg.issue_merging_states = template.issue_merging_states;
+        replace_statuses(cfg, &template);
     }
     if o.types.is_none() && template.issue_types.is_some() {
         cfg.issue_types = template.issue_types;
@@ -118,6 +113,81 @@ pub fn apply_agent_template_project(cfg: &mut ProjectConfig, template: ProjectCo
     if o.tags.is_none() && template.tags.is_some() {
         cfg.tags = template.tags;
     }
+}
+
+/// Take the statuses of `from` together with all six role lists. A role it
+/// doesn't set ends up unset: a role list belongs to the statuses it names.
+fn replace_statuses(cfg: &mut ProjectConfig, from: &ProjectConfig) {
+    cfg.issue_states.clone_from(&from.issue_states);
+    for (_, target, source) in status_roles(cfg, from) {
+        target.clone_from(source);
+    }
+}
+
+type StatusList = Option<ConfigurableField<TaskStatus>>;
+
+/// The six status role lists by config key, of `cfg` and of `from`.
+fn status_roles<'a>(cfg: &'a mut ProjectConfig, from: &'a ProjectConfig) -> [(&'static str, &'a mut StatusList, &'a StatusList); 6] {
+    [
+        ("issue.done_states", &mut cfg.issue_done_states, &from.issue_done_states),
+        ("issue.waiting_states", &mut cfg.issue_waiting_states, &from.issue_waiting_states),
+        ("issue.blocked_states", &mut cfg.issue_blocked_states, &from.issue_blocked_states),
+        ("issue.work_states", &mut cfg.issue_work_states, &from.issue_work_states),
+        ("issue.review_states", &mut cfg.issue_review_states, &from.issue_review_states),
+        ("issue.merging_states", &mut cfg.issue_merging_states, &from.issue_merging_states),
+    ]
+}
+
+/// `--copy-from`: the source's statuses with their roles. A source without
+/// its own statuses only passes on the role lists it sets, and fails when
+/// the new project lacks a status they name.
+pub fn copy_statuses(cfg: &mut ProjectConfig, source: &ProjectConfig, source_prefix: &str, tasks_root: &Path) -> LoTaRResult<()> {
+    if source.issue_states.is_some() {
+        replace_statuses(cfg, source);
+        return Ok(());
+    }
+    if status_roles(cfg, source).iter().all(|(_, _, list)| list.is_none()) {
+        return Ok(());
+    }
+    let states = effective_states(cfg, tasks_root)?;
+    let mut missing = Vec::new();
+    for (key, target, list) in status_roles(cfg, source) {
+        let Some(list) = list else {
+            continue;
+        };
+        let unknown = missing_states(list.values.iter().map(TaskStatus::as_str), &states);
+        if !unknown.is_empty() {
+            missing.push(format!("{key}: {}", unknown.join(", ")));
+        }
+        *target = Some(list.clone());
+    }
+    if missing.is_empty() {
+        return Ok(());
+    }
+    Err(format!(
+        "Source project '{source_prefix}' gives roles to statuses the new project doesn't have ({}). Nothing was written; name all statuses with --states or pick another --workflow.",
+        missing.join("; ")
+    )
+    .into())
+}
+
+/// The statuses a project with this config has: its own, else the inherited ones.
+pub fn effective_states(cfg: &ProjectConfig, tasks_root: &Path) -> LoTaRResult<Vec<TaskStatus>> {
+    if let Some(states) = &cfg.issue_states {
+        return Ok(states.values.clone());
+    }
+    Ok(crate::config::resolution::load_and_merge_configs(Some(tasks_root))?.issue_states.values)
+}
+
+/// The names that are not in `states`, each once, in order.
+pub fn missing_states<'a>(names: impl Iterator<Item = &'a str>, states: &[TaskStatus]) -> Vec<&'a str> {
+    let mut missing: Vec<&str> = Vec::new();
+    for name in names {
+        if !states.iter().any(|state| state.eq_ignore_case(name)) && !missing.contains(&name) {
+            missing.push(name);
+        }
+    }
+    missing
 }
 
 /// Global-config counterpart of [`apply_agent_template_project`].

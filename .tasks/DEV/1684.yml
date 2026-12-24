@@ -1,11 +1,11 @@
 title: 'Next builds get too few free macOS runners: three attempts are not enough'
-status: HelpNeeded
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-23T19:45:02.529991+00:00
-modified: 2026-12-24T19:25:37.778407+00:00
+modified: 2026-12-24T20:32:45.180358+00:00
 relationships:
   related:
   - DEV-1665
@@ -14,6 +14,8 @@ relationships:
   - DEV-1672
   - DEV-1767
   - DEV-1763
+  - DEV-1762
+  - DEV-1770
 comments:
 - date: 2026-12-23T19:45:12.678279+00:00
   author: claude
@@ -52,8 +54,42 @@ comments:
     to: 2026-12-23T19:45:13.584682+00:00
     choice:
     - intel
+- date: 2026-12-24T20:30:25.257331+00:00
+  author: claude
+  text: |-
+    All four macOS jobs of a release now ask for GitHub's free Intel Macs, as you chose. Not yet proven on GitHub: that needs the first next build after the merge.
+
+    - **Changed:** in `release.yml` both macOS builds and both signings use `macos-15-intel` instead of `macos-latest`. Next builds and stable releases share these jobs. The arm64 binary is cross-compiled on the Intel Mac, as the x64 one was on arm64 until now.
+    - **Why this label:** it is the one our verify workflows already use, and its two jobs on 2026-12-21 started within seconds. `macos-26-intel` also exists, but we have no numbers for it.
+    - **Side effect:** the build uses the macOS 15 image and its Xcode 16.4, where `macos-latest` is now macOS 26.
+    - **Risk:** GitHub's thread https://github.com/actions/runner-images/issues/15291 also reports missing Intel runners, but less often.
+    - **Limit:** GitHub plans to retire the macOS 15 image in fall 2027.
+    - **Unchanged:** `next-prerelease.mjs`, so a build without a runner still gets three attempts. No paid runners.
+    - **Test:** a new one in `dev482_macos_signing_test.rs` failed before the change. `docs/release-guide.md` has a new section "macOS runners".
+    - **Overlap:** DEV-1763 edits the same guide; both branches merge without conflict.
+    - Tag `continues`: the merge hands the ticket back for the live check.
+  report:
+    commits:
+    - hash: 605317f6a61cca5de26bf88648f19b3bbd23b1f8
+      what: macOS builds and signing on macos-15-intel, test, release guide
+    checks:
+    - command: npm run lint (its parts, run in parallel)
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev482_|^dev291_/)'
+      result: passed
+    - command: npm run test:release
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches these files
+    - command: Release run on Intel Macs
+      result: not_run
+      reason: only GitHub can do it, after the merge
+    next: 'After the merge: check the first new next build as the description says (four Intel jobs, all files, Verify Homebrew Install)'
+  job: job-20261224T183504.595Z-394
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3c65f444277e8bfd6d2bb675cfef06a0ead8766b810480d134ad867e3661b4e2
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A535c3b55c235b5fee8693f6c0c52b156dcbf544cc51b6c5debb743016ec50013
 description: |-
   Split from DEV-1665. `v0.18.0-next.7` used all three attempts on 2026-12-23 and still has no files: GitHub had no free macOS runner. The last usable next build is `next.2` (2026-12-22), and DEV-1523 (due 2026-12-28) needs one that has served for a day.
 
@@ -65,12 +101,18 @@ description: |-
   **Rule:** no paid or self-hosted runners unless the owner says so (DEV-1641).
 
   ## Done when
-  - [ ] The owner has chosen how next builds get their macOS runners (question below).
-  - [ ] `release.yml` / `next-prerelease.mjs`, their tests and `docs/release-guide.md` match the choice.
+  - [x] The owner has chosen how next builds get their macOS runners (question below).
+  - [x] `release.yml` / `next-prerelease.mjs`, their tests and `docs/release-guide.md` match the choice.
   - [ ] With Intel runners: both macOS binaries are built and signed there, and run on their own architecture; stable releases use the same jobs.
   - [ ] A next build after the change has all its files, checked with `gh run list -w Release`. If runners are still missing, ask again with the new numbers.
+
+  **How the last two are checked** (on the first next build tagged after the merge; the merge hands the ticket back for this)
+  - `gh run view <id> --json jobs`: all four macOS jobs ran on `macos-15-intel`, and the release has both macOS archives.
+  - Verify Homebrew Install, started with `formula: lotar-next` and that version, passes on `macos-15` (arm64 binary) and `macos-15-intel` (x64 binary). If the arm64 job there gets no runner, `lotar --version` of that build on the owner's Mac counts for the arm64 binary.
+  - `release.yml` is the same file for next and stable, so stable releases use the same jobs. No paid or self-hosted runner.
+  - An Intel job that gets no runner is retried as before (three attempts). If a build uses all three, ask the owner again with the new numbers.
 tags:
-- triaged
+- continues
 history:
 - at: 2026-12-23T19:45:08.708340+00:00
   actor: claude
@@ -141,3 +183,48 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1763"]}'
+- at: 2026-12-24T20:25:53.025003+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1762"]}'
+- at: 2026-12-24T20:25:57.976050+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-24T20:26:00.823877+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: triaged
+    new: ''
+- at: 2026-12-24T20:26:05.665935+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A535c3b55c235b5fee8693f6c0c52b156dcbf544cc51b6c5debb743016ec50013
+- at: 2026-12-24T20:30:24.860020+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +8 -2 lines
+  - field: tags
+    old: ''
+    new: continues
+- at: 2026-12-24T20:31:24.561477+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-24T20:32:45.180358+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1770"]}'
+fix_provider: claude

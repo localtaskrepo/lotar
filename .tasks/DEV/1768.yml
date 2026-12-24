@@ -1,0 +1,51 @@
+title: Rust coverage report is lost in 11 of 18 CI runs, while the Coverage workflow shows green
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-24T20:25:14.922380+00:00
+modified: 2026-12-24T20:27:11.152581+00:00
+effort: 2.30pt
+relationships:
+  related:
+  - DEV-1762
+  - DEV-1540
+description: |-
+  Most pushes to `main` give no Rust coverage report. The job has `continue-on-error: true`, so the workflow still shows success and nobody sees the loss.
+
+  ## Evidence
+  - The last 30 Coverage runs up to `6ee909992` (2026-12-24): of the 18 whose Rust job wasn't cancelled, 11 failed. None of the 11 has the `coverage-rust` artifact.
+  - **Damaged profile file, 10 of 11.** `llvm-profdata merge` stops at one or two files: `lotar-44715-…_3.profraw: invalid instrumentation profile data (file header is corrupt)`, then `error: no profile can be merged`. In 5 of these runs every test had passed (e.g. run 51653935217). Likely cause, not proven: tests that kill a `lotar` process while it writes its profile.
+  - **A failed test, 6 of 11** (5 of them with a damaged file too). nextest exits 100, so the `&& cargo llvm-cov report` calls in `coverage:rust` (`package.json`) never run (e.g. run 51656717300). The two flaky tests have their own tickets.
+  - `cargo llvm-cov report` 0.9.4 has `--failure-mode <any|all>`, default `any`. In a scratch crate with one damaged `.profraw`, the default fails and `--failure-mode all` warns, skips the file and reports.
+
+  ## Done when
+  - [ ] A damaged `.profraw` file no longer stops the text summary, `lcov.info` or the HTML report. The log still names the skipped file.
+  - [ ] When a test fails, `npm run coverage:rust` still writes all three reports, then exits non-zero.
+  - [ ] When no profile can be read at all, the command fails.
+  - [ ] The summary step in `.github/workflows/coverage.yml` prints the total in both cases, and `coverage-rust` is uploaded.
+  - [ ] The run summary says in one line when tests failed or files were skipped, as the workflow itself stays green.
+  - [ ] Coverage stays report-only: no threshold, no gate.
+  - [ ] Checked by hand with one damaged file and with one failing test. `npm run lint:workflows` passes.
+  - [ ] `docs/developers/testing.md` still matches.
+tags:
+- ci
+- spare
+history:
+- at: 2026-12-24T20:25:24.917370+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.30pt
+- at: 2026-12-24T20:27:10.326447+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ci
+    new: ci, spare
+- at: 2026-12-24T20:27:11.152581+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

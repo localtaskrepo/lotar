@@ -1,12 +1,62 @@
 title: 'Spare pass (2026-12-22, round 20): repo health and quality for @localtaskrepo/lotar'
-status: InProgress
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-24T18:31:11.446634+00:00
-modified: 2026-12-24T20:19:48.714287+00:00
+modified: 2026-12-24T20:26:08.867717+00:00
 effort: 1.72pt
+relationships:
+  related:
+  - DEV-1768
+  - DEV-1769
+  - DEV-1770
+  - DEV-123
+  - DEV-1468
+  - DEV-1473
+  - DEV-1665
+  - DEV-1684
+comments:
+- date: 2026-12-24T20:25:50.332626+00:00
+  author: claude
+  text: |-
+    The Rust coverage report on `main` is often lost without anyone seeing it. I filed that and two flaky tests behind it. No code changed, nothing to commit.
+
+    - DEV-1768 (Medium): 11 of the last 18 finished Rust coverage jobs failed and left no report, while the workflow shows green. One damaged profile file or one failed test is enough. `--failure-mode all` fixed the damaged-file case in a small test crate.
+    - DEV-1769 (Low): `a_takeover_continues_the_stopped_processes…` failed in 5 of those runs. The test can stop its shell at a bad moment on Linux; reproduced in a container, 70 of 5,811 tries. No fault in lotar itself.
+    - DEV-1770 (Low): `the_first_of_two_variables_decides…` fails when the random scratch folder name contains `9456`. That happened once, in run 51597109745.
+
+    Looked at, nothing to file:
+    - **Security:** no open Dependabot, code scanning or secret scanning alerts; `npm audit` and `cargo deny` are clean.
+    - **Dependencies:** 10 small npm updates and `mermaid` 13 wait for the monthly pass; TypeScript 7 is DEV-123. Outdated Cargo crates weren't listed.
+    - **CI:** Quality Assurance is green for `6ee909992`. The `v0.18.0-next.12` release failed because GitHub gave no macOS runner; DEV-1684 and DEV-1665 cover that.
+    - **`repos.ts`:** `AGENTS.md` is at its 8 KB limit. Worktrees DEV-1473 and DEV-1684 and branches `agent/DEV-1423` and `agent/DEV-1579` are merged and safe to remove. DEV-1468 has 5 uncommitted changes and no work since 2026-12-19. I left them alone.
+    - **Tried without a bug worth a ticket:** effort, sprint, release and list commands in a scratch project.
+
+    Not covered: a comparison of docs and code, and the `security`, `major-upgrades`, `doc-drift` and `deslop` skills step by step.
+
+    Filed: DEV-1768, DEV-1769, DEV-1770
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check advisories bans
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: npx knip
+      result: failed
+      reason: 8 unused exported types, known and within the lint gate's limit
+    - command: node scripts/repos.ts localtaskrepo/lotar
+      result: failed
+      reason: 6 housekeeping lines, named in the comment
+    - command: node scripts/scorecard.ts --weeks 1
+      result: passed
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+    next: the planner picks up DEV-1768, DEV-1769 and DEV-1770
+  job: job-20261224T183112.766Z-382
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2a8381f71bd4afc4fd5951e428f84e28815ffd971bc8857d9111a28294522962
 description: |-
@@ -52,3 +102,32 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2a8381f71bd4afc4fd5951e428f84e28815ffd971bc8857d9111a28294522962
+- at: 2026-12-24T20:25:19.165020+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1768"]}'
+- at: 2026-12-24T20:25:24.618960+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1769"]}'
+- at: 2026-12-24T20:25:27.346039+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1770"]}'
+- at: 2026-12-24T20:25:53.025186+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-1468","DEV-1473","DEV-1665","DEV-1684"]}'
+- at: 2026-12-24T20:26:08.867717+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

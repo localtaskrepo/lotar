@@ -1,0 +1,52 @@
+title: lotar completions generate crashes (abort, exit 134) when its reader closes the pipe
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-24T20:32:57.365539+00:00
+modified: 2026-12-24T20:39:19.454112+00:00
+effort: 2.30pt
+relationships:
+  related:
+  - DEV-1771
+description: |-
+  `lotar completions generate --shell zsh | head -1` ends with a Rust panic on stderr and exit code 134. Other commands end quietly: `lotar help agent`, `list`, `changelog` and `--format json config show` each exited 0 in the same test, 3 of 3 times.
+
+  ## Evidence
+  lotar 0.18.0-next.11 on macOS, 3 of 3 runs each for `--shell zsh` and `--shell fish`:
+
+  ```
+  thread 'main' panicked at clap_complete-4.6.12/src/aot/shells/shell.rs:86:14:
+  failed to write completion file: Os { code: 32, kind: BrokenPipe, message: "Broken pipe" }
+  ```
+
+  Cause: `write_completion` (`crates/lotar-lib/src/cli/handlers/completions.rs`) hands stdout to `clap_complete::generate`, which panics on any write error; the release profile has `panic = "abort"`. The branch for `--output <file>` passes the file the same way, so by reading the code a full disk would crash there too (not tried).
+
+  `render_completion` in the same file already generates into memory.
+
+  ## Done when
+  - [ ] `lotar completions generate --shell <any of the five>` with a reader that closes early prints no panic and exits 0, like the other commands.
+  - [ ] A write error on `--output <file>` or `completions install` is a normal error message with exit code 1, no panic.
+  - [ ] The scripts themselves are byte for byte the same as before, on stdout, with `--output` and with `--print`.
+  - [ ] One function generates the script; the stdout and file branches write its result.
+  - [ ] A test, failing before the fix, closes the pipe after the first bytes and checks the exit code and stderr (in `completions_command_test.rs`).
+tags:
+- spare
+history:
+- at: 2026-12-24T20:33:00.488113+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.30pt
+- at: 2026-12-24T20:39:19.331627+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-24T20:39:19.454112+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

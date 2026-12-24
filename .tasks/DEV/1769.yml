@@ -1,0 +1,48 @@
+title: Test a_takeover_continues_the_stopped_processes fails on Linux when SIGSTOP lands while the shell starts sleep
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-24T20:25:22.014999+00:00
+modified: 2026-12-24T20:27:24.642588+00:00
+effort: 2.30pt
+relationships:
+  related:
+  - DEV-1762
+  - DEV-1249
+description: |-
+  `dev1188_orphaned_processes_test::a_takeover_continues_the_stopped_processes_of_the_jobs_worktree` failed in 5 of the last 18 finished Rust coverage runs (e.g. 51656717300, 51619047537), each after 60 s with `timed out waiting for the build to stop`. Nine Quality Assurance logs from the same day show no failure, but the same race can stop a merge there.
+
+  ## Cause
+  - The test spawns `sh` with a loop around `sleep 0.05`, sends SIGSTOP to its process group at once, then waits until `ps` shows the shell in state `T`.
+  - On Linux `sh` is dash. If the signal lands while dash starts `sleep`, the child stops before it runs `sleep`, and the shell waits for it in state `D` (`kernel_clone`). It never becomes `T`.
+  - Reproduced in a `rust:latest` container (dash, kernel 7.0.14): 70 of 5,811 tries ended in `D`. In the case looked at, the shell stayed there for 2 s more with its child in `T`, and ended normally after SIGCONT to the group.
+  - The failure comes before the takeover runs, so it shows no fault in lotar. This is no wall-clock budget: the `wall-clock` group would not fix it.
+
+  ## Done when
+  - [ ] The test no longer depends on where in the loop SIGSTOP lands. For example, the build first writes a ready file and waits in a way that starts no process, or the wait accepts a stopped child.
+  - [ ] It still proves what DEV-1249 asks: a stopped process in the job's worktree, outside the runner's tree, runs to its end after `recover_orphaned_jobs`.
+  - [ ] It still fails when `continue_stopped` does nothing (try it once, then undo).
+  - [ ] The stop step runs at least 1,000 times on Linux without a miss; the comment gives the numbers.
+  - [ ] Other tests that send SIGSTOP to a shell loop (`load_pause.rs`, `orphans.rs`) are checked for the same race; the comment says which were changed.
+tags:
+- ci
+- spare
+history:
+- at: 2026-12-24T20:25:35.206627+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.30pt
+- at: 2026-12-24T20:27:24.163134+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ci
+    new: ci, spare
+- at: 2026-12-24T20:27:24.642588+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

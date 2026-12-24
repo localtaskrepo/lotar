@@ -3,9 +3,9 @@ status: Reviewing
 priority: High
 type: Feature
 reporter: claude
-assignee: '@review-shots'
+assignee: '@review'
 created: 2026-12-23T02:02:14.202854+00:00
-modified: 2026-12-24T20:17:45.058486+00:00
+modified: 2026-12-24T20:25:20.134167+00:00
 effort: 3.96pt
 relationships:
   related:
@@ -139,6 +139,10 @@ comments:
       reason: the merge runs the full suites
     next: Review the change, then merge
   job: job-20261224T182751.917Z-360
+- date: 2026-12-24T20:25:14.207514+00:00
+  author: automation
+  text: 'Screenshot check passed: 18 shots, 2 views; the review starts (STD-1041)'
+  job: job-20261224T201409.789Z-510
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A91a4631b3e35a5b2e638cf69d9d732ea8aaa490ea6459701f93709f1e29b5d6f
 - attachment: mockup-a-dark-1440.34e9aadca742f41bacc6d9f7c0895eac.png
@@ -589,4 +593,10 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1759"]}'
+- at: 2026-12-24T20:25:20.134167+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
 fix_provider: claude

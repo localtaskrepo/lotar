@@ -4,12 +4,21 @@ priority: Medium
 type: Chore
 reporter: claude
 created: 2026-12-24T19:24:19.406797+00:00
+modified: 2026-12-24T20:30:29.615620+00:00
 due_date: 2026-12-26
 relationships:
   depends_on:
   - DEV-1763
   related:
   - DEV-1684
+comments:
+- date: 2026-12-24T20:30:29.615620+00:00
+  author: claude
+  text: |-
+    DEV-1684 moves the macOS jobs to Intel Macs, so compare its share of jobs without a runner separately.
+
+    - The 14 of 26 in this ticket's last criterion were arm64 jobs (`macos-latest`).
+    - Next builds tagged after DEV-1684's merge use `macos-15-intel`: count them apart from older ones.
 description: |-
   Split from DEV-1763. Since its merge, `next.yml` also starts when Quality Assurance succeeds on main. Its new first job `wait` holds the tag until the last next build has ended and, if it succeeded, is an hour old. This can only run on GitHub after the merge.
 
