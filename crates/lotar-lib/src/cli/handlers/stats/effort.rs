@@ -137,6 +137,9 @@ pub(crate) fn run(
 
         // A ticket without a value counts under an empty key.
         let mut keys = crate::utils::custom_fields::resolve_task_filter_values(&id, &t, &group_key, &cfg).unwrap_or_default();
+        if group_key == "tags" {
+            keys = crate::utils::tags::normalize_tags(keys);
+        }
         if keys.is_empty() {
             keys.push(String::new());
         }

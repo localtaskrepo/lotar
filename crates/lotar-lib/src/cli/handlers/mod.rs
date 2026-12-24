@@ -267,7 +267,7 @@ impl AddHandler {
         task.due_date = validated_due_date;
         task.effort = validated_effort;
         task.description = args.description;
-        task.tags = validated_tags;
+        task.tags = crate::utils::tags::normalize_tags(validated_tags);
         // Stored in the creating write, so `created` rules see them (DEV-494).
         let scope = project.map_or(NumberScope::Prefer(&project_for_storage), |_| NumberScope::Only(&project_for_storage));
         task.relationships = relationships::new_task_relationships(args.relationships, scope, resolver)?;

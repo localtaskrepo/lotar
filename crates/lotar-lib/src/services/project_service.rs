@@ -58,12 +58,8 @@ impl ProjectService {
                 latest = Some(at);
             }
 
-            for tag in summary.tags.iter() {
-                let trimmed = tag.trim();
-                if trimmed.is_empty() {
-                    continue;
-                }
-                *tag_counts.entry(trimmed.to_string()).or_insert(0) += 1;
+            for tag in crate::utils::tags::normalize_tags(summary.tags.iter().cloned()) {
+                *tag_counts.entry(tag).or_insert(0) += 1;
             }
         }
 

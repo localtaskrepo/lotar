@@ -39,10 +39,7 @@ pub(crate) fn run(
                 *freq.entry(proj).or_insert(0) += 1;
             }
             crate::cli::args::stats::StatsDistributionField::Tag => {
-                for tag in t.tags.into_iter() {
-                    if tag.trim().is_empty() {
-                        continue;
-                    }
+                for tag in crate::utils::tags::normalize_tags(t.tags) {
                     *freq.entry(tag).or_insert(0) += 1;
                 }
             }

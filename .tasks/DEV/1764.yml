@@ -1,17 +1,17 @@
 title: 'lotar relationships, reference, timeline or search answers only ''unrecognized subcommand'': name the command that works'
-status: Merging
+status: Done
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-24T18:59:11.203565+00:00
-modified: 2026-12-24T21:31:52.569758+00:00
+modified: 2026-12-25T00:37:36.409334+00:00
 effort: 3.77pt
 relationships:
   related:
   - DEV-1755
   - DEV-1651
   - DEV-1766
+  - DEV-1523
 comments:
 - date: 2026-12-24T20:53:04.224096+00:00
   author: claude
@@ -67,9 +67,45 @@ comments:
     - The change adds no new commands and decides nothing only the owner decides. No stray files. This is not UI work, so no screenshots were needed.
     - No minor findings and no tickets filed. No guidance correction.
   job: job-20261224T205324.138Z-569
+- date: 2026-12-25T00:33:18.583198+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1764` is in `main`.
+
+    - Rebased `agent/DEV-1764` onto `main` (`1e84b7db7b2a`): `acd741d66f04`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `acd741d66f04`: https://github.com/localtaskrepo/lotar/actions/runs/51693045369
+    - Fast-forwarded `main` to `acd741d66f04`
+    - Amended the pending `.tasks` changes into the merged commit: `f322a26b6661`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: f322a26b6
+      what: 'DEV-1764 lotar relationships, reference, timeline or search answers only ''unrecognized subcommand'': name the command that works'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51693045369'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51693045369'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51693045369'
+- date: 2026-12-25T00:37:24.086928+00:00
+  author: automation
+  text: DEV-1764 is on main (`@localtaskrepo/lotar` at `f322a26b6`, `step lotar` at `f322a26b6`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: f322a26b66619975f90ba60a64b06c93656f5351
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeb1b68f7e85ae2253346fd928fa7668900a047cbc59c98fafa2444287e79c8d6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A59453a47469994dbb3951c4440fb9a73b814b13b67d27c6c0a1d8c2a6e08788d
+releases:
+- 34
 description: |-
   Some ticket commands exist only under `lotar task`, but agents type the short form, because `show`, `edit`, `status` and `comment` have one. The error doesn't say what to type instead, so they open the help or guess again.
 
@@ -163,5 +199,44 @@ history:
     new: '@merge'
   - field: tags
     old: spare, review-passed
+    new: spare
+- at: 2026-12-25T00:33:19.779832+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2026-12-25T00:37:23.741415+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-25T00:37:24.444413+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-25T00:37:25.168416+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-25T00:37:26.612255+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-25T00:37:36.046735+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-25T00:37:36.409334+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
     new: spare
 fix_provider: claude

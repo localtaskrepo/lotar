@@ -1,0 +1,43 @@
+title: The CLI prints what automation rules changed after each command
+status: InProgress
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-25T00:40:13.416700+00:00
+modified: 2026-12-25T00:41:36.643393+00:00
+effort: 3.65pt
+relationships:
+  related:
+  - standards:STD-1385
+  - DEV-1480
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A238984961b9f754f996dd0b7d3997108f389686a3ac3f26994e9949bd7b73dd3
+description: |-
+  Agreed in retro STD-1385 (2026-W52) by the STD-1179, DEV-1480 and chief of staff threads. STD-1179's agent re-added a triaged tag by hand that the rule 'drops triaged when a ticket leaves HelpNeeded' had removed; the chief of staff couldn't tell whether staff-connector answer or a rule moved STD-1360 to @fix, so it set Todo itself.
+
+  ## Done when
+  - [ ] After a lotar command (status, assignee, task edit, comment, add), each change an automation rule made to the ticket is printed: rule name, field, old and new value.
+  - [ ] Commands whose rules change nothing print nothing extra.
+history:
+- at: 2026-12-25T00:40:43.361893+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1480"]}'
+- at: 2026-12-25T00:40:51.856140+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.65pt
+- at: 2026-12-25T00:41:26.683703+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-25T00:41:36.643393+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A238984961b9f754f996dd0b7d3997108f389686a3ac3f26994e9949bd7b73dd3

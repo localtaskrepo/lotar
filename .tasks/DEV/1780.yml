@@ -1,0 +1,99 @@
+title: Remaining hardcoded HelpNeeded and Blocked spots read the configured status roles
+status: Reviewing
+priority: Medium
+type: Chore
+reporter: claude
+assignee: '@review'
+created: 2026-12-25T00:40:51.050727+00:00
+modified: 2026-12-25T00:51:16.155657+00:00
+effort: 1.77pt
+relationships:
+  related:
+  - standards:STD-1385
+  - DEV-1480
+  - DEV-1495
+  - DEV-1781
+  - DEV-1482
+comments:
+- date: 2026-12-25T00:49:39.517065+00:00
+  author: claude
+  text: |-
+    The hardcoded names were already gone from all five files; I added the missing test coverage.
+
+    - **Already fixed on `main`:** `81f948576` (DEV-1482) and `4f811a121` (DEV-1495). `status_feed.rs`, `finalize.rs`, `run.rs`, `worktree.rs` and `insights.rs` read `issue.waiting_states` / `issue.blocked_states`; a grep for `HelpNeeded` and `Blocked` in them finds nothing.
+    - **Tests:** three paths were tested only with today's names: the T3 hand-back, `agent.worktree.waiting_run` and the status feed's ticket list. They now use `NeedsAnswer` and `OnHold`, so a hardcoded name fails them.
+    - **Differs from this ticket:** it asks for today's names as the default. There is no default: unset means off, as DEV-1480 and DEV-1495 decided (no status name in code). This repo's `.tasks/DEV/config.yml` sets both keys, so nothing changes here.
+    - **No behaviour change:** only tests and one doc comment (`agent_config/types.rs`).
+    - **Found and filed:** [DEV-1781](https://lotar.pyxzl.net/task/DEV-1781), the web UI's "Blocked" quick filter still guesses by name.
+    - **Overlap with `main`:** none.
+  report:
+    commits:
+    - hash: e62949776
+      what: tests use other status names; one doc comment corrected
+    checks:
+    - command: npm run lint (its parts run separately)
+      result: passed
+    - command: 'nextest: dev510, dev881, dev1482, waiting_build_output (21 tests)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review and merge; the Blocked chip is DEV-1781
+  job: job-20261225T004055.567Z-35
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A491f0728cce8144e4de134aba9b5315c05f0b0e04d51c9fa2a6d54329ad2235d
+description: |-
+  Agreed in retro STD-1385 (2026-W52) by the DEV-1480, STD-1179 and chief of staff threads. DEV-1480 left these as a --next only: status_feed WAITING_STATUSES, finalize.rs, run.rs, worktree.rs, insights.rs still name HelpNeeded/Blocked. They should reuse issue.waiting_states (DEV-1480) and the roles of DEV-1495 instead of status names (the owner's ruling, lotar AGENTS.md: configurable status roles).
+
+  ## Done when
+  - [x] No status name HelpNeeded or Blocked is hardcoded in those files; each reads the configured role (waiting_states, blocked_states), with today's names as the default.
+  - [x] Tests cover a config with other status names.
+history:
+- at: 2026-12-25T00:40:53.869697+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1495"]}'
+- at: 2026-12-25T00:41:05.387375+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.77pt
+- at: 2026-12-25T00:44:10.347592+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-25T00:44:12.173193+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A491f0728cce8144e4de134aba9b5315c05f0b0e04d51c9fa2a6d54329ad2235d
+- at: 2026-12-25T00:48:49.489983+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1781"]}'
+- at: 2026-12-25T00:49:12.618969+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+- at: 2026-12-25T00:49:54.254402+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1482"]}'
+- at: 2026-12-25T00:51:16.155657+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

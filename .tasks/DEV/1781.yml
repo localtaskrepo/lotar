@@ -1,0 +1,40 @@
+title: The Blocked quick filter guesses the status by name instead of reading issue.blocked_states
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+created: 2026-12-25T00:48:47.722794+00:00
+modified: 2026-12-25T00:48:58.017298+00:00
+effort: 2.30pt
+relationships:
+  related:
+  - DEV-1780
+  - DEV-1480
+description: |-
+  Found in DEV-1780. `view/components/SmartListChips.vue` `isBlockedLike` shows the "Blocked" chip for the first status whose name contains "blocked". AGENTS.md (owner 2026-12-19, DEV-1480) forbids guessing a status role from its name.
+
+  - A project with `blocked_states: [OnHold]` gets no chip.
+  - A status such as `Unblocked` gets one, although no role lists it.
+
+  Check: `grep -n "includes('blocked')" view/components/SmartListChips.vue` finds nothing.
+
+  ## Done when
+  - [ ] The chip reads `issue.blocked_states` from the project's config (as `useCompletionPolicy.ts` does); unset: no chip.
+  - [ ] It filters by all configured blocked statuses.
+  - [ ] `SmartListChips.spec.ts` covers a config with other status names and one without the key.
+tags:
+- health
+- ui
+custom_fields:
+  finding: status-name:SmartListChips
+history:
+- at: 2026-12-25T00:48:51.456465+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1480"]}'
+- at: 2026-12-25T00:48:58.017298+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.30pt

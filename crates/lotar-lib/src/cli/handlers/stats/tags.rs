@@ -1,6 +1,7 @@
 use super::common::{emit_items, header, list_tasks, ranked_counts, scope_project, tally};
 use crate::errors::LoTaRResult;
 use crate::output::OutputRenderer;
+use crate::utils::tags::normalize_tags;
 use crate::workspace::TasksDirectoryResolver;
 
 pub(crate) fn run(
@@ -13,7 +14,7 @@ pub(crate) fn run(
 ) -> LoTaRResult<()> {
     let scope = scope_project(global, project, resolver);
     let tasks = list_tasks(scope.as_deref(), resolver, filter)?;
-    let rows = ranked_counts(tally(tasks.into_iter().flat_map(|(_, task)| task.tags)), limit);
+    let rows = ranked_counts(tally(tasks.into_iter().flat_map(|(_, task)| normalize_tags(task.tags))), limit);
     emit_items(
         renderer,
         header("stats.tags", global, scope.as_deref()),

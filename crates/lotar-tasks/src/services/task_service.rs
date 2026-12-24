@@ -1961,8 +1961,9 @@ impl TaskService {
     /// assignment-aware members (config-registered agent directives stay
     /// distinct from bare human spellings), canonical effort,
     /// empty-as-absent scalars, trimmed acceptance criteria, and trimmed
-    /// tags. Ordered collections keep their order — a reordering is a real
-    /// change, never sorted away. `tags_relevant` is false when the patch
+    /// tags; dropping a repeated tag is a real change (DEV-1759). Ordered
+    /// collections keep their order — a reordering is a real change, never
+    /// sorted away. `tags_relevant` is false when the patch
     /// did not touch tags, so the configured default-tag fill cannot turn
     /// a no-op into a repair. Untouched structured data (comments,
     /// references, custom fields, user extensions, lifecycle state,
@@ -1979,7 +1980,7 @@ impl TaskService {
             && Self::effort_effectively_equal(&a.effort, &b.effort)
             && Self::description_effectively_equal(&a.description, &b.description)
             && Self::criteria_effectively_equal(&a.acceptance_criteria, &b.acceptance_criteria)
-            && (!tags_relevant || crate::utils::tags::normalize_tags(a.tags.clone()) == b.tags)
+            && (!tags_relevant || a.tags.iter().map(|tag| tag.trim()).filter(|tag| !tag.is_empty()).eq(b.tags.iter().map(String::as_str)))
             && a.relationships == b.relationships
             && a.custom_fields == b.custom_fields
             && a.releases == b.releases
@@ -2995,7 +2996,7 @@ impl TaskService {
         // An explicit tags patch (including a clear) must not resurrect
         // configured default tags; only implicit emptiness does.
         if apply_default_tags && task.tags.is_empty() && !config.default_tags.is_empty() {
-            task.tags = config.default_tags.clone();
+            task.tags = normalize_tags(config.default_tags.clone());
         }
         if let Some(assignee) = defaults.assignee {
             task.assignee = Some(assignee);

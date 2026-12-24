@@ -672,7 +672,7 @@ pub fn compute(
             due_date: t.task.due_date.clone(),
             due_bucket: due_bucket(t.task.due_date.as_deref(), today, tz),
             effort: t.task.effort.clone(),
-            tags: t.task.tags.clone(),
+            tags: crate::utils::tags::normalize_tags(t.task.tags.clone()),
             started_at: t.started_at.filter(|_| t.in_progress),
             waiting: t.waiting,
             waiting_since: t.waiting_since,
