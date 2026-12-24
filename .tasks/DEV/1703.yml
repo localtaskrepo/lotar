@@ -1,0 +1,40 @@
+title: One sprints key from --config or the environment resets the other sprint settings
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-24T07:26:16.906943+00:00
+modified: 2026-12-24T07:27:52.266174+00:00
+effort: 2.34pt
+relationships:
+  related:
+  - DEV-1702
+description: |-
+  Found while fixing DEV-1702. With `sprints.defaults.capacity_points: 8` in `.tasks/config.yml`, `lotar --config sprints_defaults_length=2w config show --explain` prints only `length: 2w`: the capacity from the file is gone.
+
+  Cause: `overlay_global_into_resolved_with` and `merge_global_config_with` in `crates/lotar-core/src/config/resolution.rs` take the whole `sprints` section from a layer that sets one key. `LOTAR_SPRINTS_*` and the home config go through the same merge.
+
+  Done when: a layer that sets one sprints key leaves the others from the layers below in effect, with a test that failed before.
+tags:
+- health
+- spare
+custom_fields:
+  finding: cli:sprints-override-resets-siblings
+history:
+- at: 2026-12-24T07:26:18.213199+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.34pt
+- at: 2026-12-24T07:27:52.125902+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-24T07:27:52.266174+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

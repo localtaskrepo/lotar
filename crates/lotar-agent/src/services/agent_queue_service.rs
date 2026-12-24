@@ -1047,8 +1047,7 @@ impl AgentQueueService {
     /// The worker's state and, with entries queued, what they wait for.
     /// `holds` are the launch gates' holds from the caller's one reading of
     /// them, so the reason and the holds it shows beside it agree (DEV-681).
-    pub fn worker_state(tasks_dir: &Path, pending: &[AgentQueueEntry], holds: &[Hold]) -> (WorkerState, Option<String>) {
-        let pauses = Self::pauses(tasks_dir);
+    fn worker_state(tasks_dir: &Path, pending: &[AgentQueueEntry], pauses: &[QueuePause], holds: &[Hold]) -> (WorkerState, Option<String>) {
         // The last worker failed: one that runs again clears it (DEV-1074).
         if !pending.is_empty()
             && let Some(err) = Self::worker_error(tasks_dir)
@@ -1087,16 +1086,22 @@ impl AgentQueueService {
     /// (DEV-1051). Without a limit in this process's
     /// registry, the configured global limit (DEV-771).
     pub fn queue_stats(tasks_dir: &Path, pending: &[AgentQueueEntry]) -> AgentQueueStats {
-        Self::folder_queue_stats(tasks_dir, pending, AgentJobService::folder_queue_stats(tasks_dir), Self::queued_in_memory(tasks_dir).len())
+        let taken = read_state(tasks_dir).map(|state| state.taken).unwrap_or_default();
+        Self::folder_queue_stats(tasks_dir, pending, &taken, AgentJobService::folder_queue_stats(tasks_dir), Self::queued_in_memory(tasks_dir).len())
     }
 
     /// `in_memory` counts [`Self::queued_in_memory`], this process's queued
     /// jobs included: they left the queue file (DEV-871).
-    fn folder_queue_stats(tasks_dir: &Path, pending: &[AgentQueueEntry], mut own: AgentQueueStats, in_memory: usize) -> AgentQueueStats {
+    fn folder_queue_stats(
+        tasks_dir: &Path,
+        pending: &[AgentQueueEntry],
+        taken: &[AgentQueueEntry],
+        mut own: AgentQueueStats,
+        in_memory: usize,
+    ) -> AgentQueueStats {
         own.queued = in_memory;
         // A taken entry a live job holds counts as that job's running slot,
         // not as queued (DEV-1051).
-        let taken = read_state(tasks_dir).map(|state| state.taken).unwrap_or_default();
         let queued = pending.iter().filter(|entry| !taken.iter().any(|item| same_entry(item, entry) && !stranded(item))).count();
         let mut stats = combined_stats(own, crate::services::agent_active_jobs::list(tasks_dir).len(), queued);
         if stats.max_parallel.is_none() {
@@ -1145,9 +1150,9 @@ impl AgentQueueService {
 
     fn overview_with(tasks_dir: &Path, own: AgentQueueStats, check_hosts: bool) -> LoTaRResult<QueueOverview> {
         let _read_once = crate::services::agent_active_jobs::read_once();
-        let pending = Self::list_pending(tasks_dir)?;
-        let parked = Self::list_parked(tasks_dir)?;
-        let taken = read_state(tasks_dir).map(|state| state.taken).unwrap_or_default();
+        let (waiting, taken, parked, pauses) =
+            read_queue_unlocked(tasks_dir)?.map(|state| (state.pending, state.taken, state.parked, state.pauses)).unwrap_or_default();
+        let pending: Vec<AgentQueueEntry> = taken.iter().cloned().chain(waiting).collect();
         // One reading of the memory and disk gates gives the holds and the
         // overview's fields, so they agree (DEV-681, DEV-1514); only the
         // gates of this build show holds (DEV-1499).
@@ -1159,13 +1164,13 @@ impl AgentQueueService {
         let holds = gate_holds(&memory, disk.as_ref());
         #[cfg(not(feature = "machine"))]
         let holds: Vec<Hold> = Vec::new();
-        let pauses = Self::pauses(tasks_dir);
-        let (state, reason) = Self::worker_state(tasks_dir, &pending, &holds);
+        let pauses = with_gate_holds(tasks_dir, pauses);
+        let (state, reason) = Self::worker_state(tasks_dir, &pending, &pauses, &holds);
         let waits_for = entries_waits(tasks_dir, state, &pending, &taken, &pauses, &holds, check_hosts);
         let planned = planned_runs(tasks_dir, &pending);
         let in_memory = Self::queued_in_memory(tasks_dir);
         Ok(QueueOverview {
-            stats: Self::folder_queue_stats(tasks_dir, &pending, own, in_memory.len()),
+            stats: Self::folder_queue_stats(tasks_dir, &pending, &taken, own, in_memory.len()),
             state,
             reason,
             pending: pending
@@ -3476,6 +3481,28 @@ fn read_queue(tasks_dir: &Path) -> LoTaRResult<Option<AgentQueueState>> {
     state.map(Some)
 }
 
+/// The queue's state for showing it, without a wait for its lock: a
+/// worker's start pass holds that for seconds, and an overview of all served
+/// folders waited for each in turn (DEV-1600). While it is held, the copy
+/// [`save_state`] writes whole before each change of the file is the newest
+/// complete queue. What changes the queue or starts jobs uses the lock.
+fn read_queue_unlocked(tasks_dir: &Path) -> LoTaRResult<Option<AgentQueueState>> {
+    let queue_path = queue_file_path(tasks_dir);
+    let Ok(mut file) = File::open(&queue_path) else {
+        return read_queue(tasks_dir);
+    };
+    if file.try_lock_shared().is_ok() {
+        let state = load_state(&mut file, tasks_dir);
+        let _ = file.unlock();
+        return state.map(Some);
+    }
+    match read_backup(&queue_path) {
+        Some(state) => complete_state(state, tasks_dir, &queue_path).map(Some),
+        // A queue never written yet, or one an old build wrote.
+        None => read_queue(tasks_dir),
+    }
+}
+
 fn read_state(tasks_dir: &Path) -> Option<AgentQueueState> {
     read_queue(tasks_dir).ok().flatten()
 }
@@ -3504,24 +3531,26 @@ fn load_state(file: &mut File, tasks_dir: &Path) -> LoTaRResult<AgentQueueState>
             },
         },
     };
-    let mut state = if let Some(state) = parsed {
-        state
-    } else {
-        AgentQueueState {
-            version: QUEUE_VERSION,
-            tasks_dir: canonical_tasks_dir(tasks_dir).to_string_lossy().to_string(),
-            updated_at: time::now_rfc3339(),
-            pending: Vec::new(),
-            taken: Vec::new(),
-            pauses: Vec::new(),
-            pause: None,
-            parked: Vec::new(),
-        }
-    };
+    let state = parsed.unwrap_or_else(|| AgentQueueState {
+        version: QUEUE_VERSION,
+        tasks_dir: canonical_tasks_dir(tasks_dir).to_string_lossy().to_string(),
+        updated_at: time::now_rfc3339(),
+        pending: Vec::new(),
+        taken: Vec::new(),
+        pauses: Vec::new(),
+        pause: None,
+        parked: Vec::new(),
+    });
+    complete_state(state, tasks_dir, &queue_path)
+}
+
+/// The queue file's `state` with what is kept beside it, without the pauses
+/// that ended.
+fn complete_state(mut state: AgentQueueState, tasks_dir: &Path, queue_path: &Path) -> LoTaRResult<AgentQueueState> {
     if let Some(pause) = state.pause.take() {
         state.pauses.insert(0, pause);
     }
-    if let Some(sidecar) = read_sidecar(&queue_path)? {
+    if let Some(sidecar) = read_sidecar(queue_path)? {
         let sidecar = serde_json::from_slice(&sidecar).map_err(|err| LoTaRError::SerializationError(err.to_string()))?;
         let holds = match sidecar {
             QueueSidecar::Holds(holds) => holds,
@@ -4494,14 +4523,14 @@ mod tests {
         assert_eq!(AgentQueueService::queue_stats(&tasks_dir, &pending).queued, 4, "the other process's queued job counts, the dead one's doesn't");
 
         // DEV-910: with the queue file empty, the state doesn't say nothing is queued.
-        let (state, reason) = AgentQueueService::worker_state(&tasks_dir, &[], &[]);
+        let (state, reason) = AgentQueueService::worker_state(&tasks_dir, &[], &[], &[]);
         assert_eq!(state, WorkerState::Idle, "no worker runs for the queue file");
         assert_eq!(
             reason.as_deref(),
             Some(format!("1 job queued in the memory of lotar process {}, which starts it", std::os::unix::process::parent_id()).as_str())
         );
         std::fs::remove_file(records.join("job-1.queued")).unwrap();
-        assert_eq!(AgentQueueService::worker_state(&tasks_dir, &[], &[]), (WorkerState::Idle, None), "nothing queued anywhere");
+        assert_eq!(AgentQueueService::worker_state(&tasks_dir, &[], &[], &[]), (WorkerState::Idle, None), "nothing queued anywhere");
     }
 
     /// DEV-604: a signing pause holds only jobs that commit, a disk pause
@@ -6767,9 +6796,9 @@ agents:
         assert_eq!(AgentQueueService::worker_error(&second).as_deref(), Some("its own worker's old error"), "neither recorded nor cleared");
         clear_worker_error(&second);
         let pending = AgentQueueService::list_pending(&second).unwrap();
-        assert_eq!(AgentQueueService::worker_state(&second, &pending, &[]).0, WorkerState::Active);
+        assert_eq!(AgentQueueService::worker_state(&second, &pending, &[], &[]).0, WorkerState::Active);
         let pending = AgentQueueService::list_pending(&first).unwrap();
-        assert_eq!(AgentQueueService::worker_state(&first, &pending, &[]).0, WorkerState::Stopped);
+        assert_eq!(AgentQueueService::worker_state(&first, &pending, &[], &[]).0, WorkerState::Stopped);
         own.unlock().unwrap();
     }
 

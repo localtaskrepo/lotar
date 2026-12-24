@@ -1,11 +1,11 @@
 title: GET /api/status often takes 5 to 33 s on the standards server, while other requests take under 2 s
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-22T23:08:41.030542+00:00
-modified: 2026-12-24T07:19:08.606296+00:00
+modified: 2026-12-24T07:22:07.188819+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -263,6 +263,20 @@ comments:
       reason: needs the next release
     next: 'After the release with 180a5ecf3: 50 requests to the live standards server over 10 minutes with agent jobs running; note how many took over 1 s and over 5 s'
   job: job-20261224T061033.921Z-25
+- date: 2026-12-24T07:21:52.801577+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed HEAD `180a5ecf3` (= `agent/DEV-1600`), one commit on main `93f1db099`. `git merge-tree --write-tree main HEAD` is clean.
+    - The change does what the fix comment says. `read_queue_unlocked` in `agent_queue_service.rs:3484` only tries the lock. While another process holds it, it reads `queue.json.bak`, which `save_state` writes in full before each change, so it is the newest complete queue. `overview_with` reads the queue once instead of four times. Changing the queue and starting jobs still wait for the lock. `status_feed.rs:37` reads the job records once per feed.
+    - `worker_state` is now private and takes the pauses as an argument. It has no callers outside the file.
+    - The test failed before each half of the fix. With main's two source files it fails at `dev881_status_feed_test.rs:344` (18 reads, not 3). With only main's `agent_queue_service.rs` it fails at `:354` with `Timeout`: the feed waited for the lock. Files put back, work tree clean.
+    - Reran `node ~/Development/standards/scripts/worktree.ts create` (passed) and `cargo nextest run --cargo-profile dev --retries 0 -E 'test(/^dev881_status_feed_test::/) | test(/agent_queue_service::tests::/)'` (110 passed). `rustfmt --check` on the 3 files and `cargo clippy -p lotar-agent -p lotar-lib --all-targets` show no warnings. Not rerun: full lint and `test:changed`.
+    - The new test is in nextest's serial `wall-clock` group.
+    - No UI change. No minor findings filed.
+    - Still open, as expected: the 95 % box and the live 50-request check need the release. I added the `continues` tag so the merge doesn't close the ticket.
+  job: job-20261224T071848.377Z-47
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A20675fd6adfff723cf008a3fd9a27f7e6bd865831b5eb60b740ab3960aa678b0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A761327f562477bd72627b3aed9935600a2fb82f7ee547e22cd046f3b917d6cdc
@@ -301,6 +315,7 @@ tags:
 - backend
 - spare
 - live-pending
+- continues
 history:
 - at: 2026-12-22T23:08:43.703217+00:00
   actor: claude
@@ -500,4 +515,28 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1573e9ee7108337c71f662345774c021375fe2b94531cb2a07b09229a150fa6c
+- at: 2026-12-24T07:21:52.609560+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, spare, live-pending
+    new: backend, spare, live-pending, continues
+- at: 2026-12-24T07:22:05.499281+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, spare, live-pending, continues
+    new: backend, spare, live-pending, continues, review-passed
+- at: 2026-12-24T07:22:07.188819+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: backend, spare, live-pending, continues, review-passed
+    new: backend, spare, live-pending, continues
 fix_provider: claude

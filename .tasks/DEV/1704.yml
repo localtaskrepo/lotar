@@ -1,0 +1,43 @@
+title: config show prints sprints as invalid YAML and never prints ui.*, web_ui_path, remotes and some agent keys
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-24T07:26:17.875443+00:00
+modified: 2026-12-24T07:27:56.432007+00:00
+effort: 2.34pt
+relationships:
+  related:
+  - DEV-1702
+description: |-
+  Found while fixing DEV-1702, whichever source sets the value (file, env or `--config`), also with `--full`:
+
+  - `sprints` is not YAML: `defaults: length: 2w` on one line (`write_scalar_line` with a mapping in `crates/lotar-lib/src/cli/handlers/config/render.rs`; `write_nested` prints mappings).
+  - Settable fields with no line in the text output: `ui.name`, `ui.theme` and the other `ui.*` branding keys, `web_ui_path`, `remotes`, `instance`, `repos`, `server.serve`, `agent.instructions`, `agent.logs_dir`.
+
+  Check: `lotar --config ui.name=Foo --config web_ui_path=/x --config sprints_defaults_length=2w config show --full`
+
+  Done when: the text output parses as YAML and shows every settable field that is set, with a test that goes over the field catalog.
+tags:
+- health
+- spare
+custom_fields:
+  finding: cli:config-show-incomplete-yaml
+history:
+- at: 2026-12-24T07:26:18.853238+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.34pt
+- at: 2026-12-24T07:27:56.297084+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-24T07:27:56.432007+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

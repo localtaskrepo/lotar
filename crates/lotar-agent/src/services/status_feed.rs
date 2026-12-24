@@ -32,6 +32,9 @@ const FULL_READ_EVERY: Duration = Duration::from_secs(15 * 60);
 /// `server.public_url` is set.
 pub fn build(tasks_dir: &Path, request_base: &str) -> StatusFeed {
     let now = Timestamp::now();
+    // Each folder's queue counts the slots of the whole machine: its job
+    // records are read once for all of them (DEV-1600).
+    let _read_once = crate::services::agent_active_jobs::read_once();
     let config = crate::config::resolution::load_and_merge_configs(Some(tasks_dir)).ok();
     let base = config
         .as_ref()

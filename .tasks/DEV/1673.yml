@@ -1,11 +1,10 @@
 title: lotar's merge gives up on git push after 10 minutes and starts the merge agent for work that already landed
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-23T18:51:53.221939+00:00
-modified: 2026-12-24T07:03:33.396037+00:00
+modified: 2026-12-24T07:26:18.518241+00:00
 effort: 2.30pt
 relationships:
   related:
@@ -21,6 +20,7 @@ relationships:
   - DEV-1686
   - DEV-1693
   - DEV-1698
+  - DEV-1523
 comments:
 - date: 2026-12-23T21:21:10.434819+00:00
   author: claude
@@ -151,6 +151,45 @@ comments:
     - **Reran:** the 7 targeted tests `merge::tests::(a_push|a_refused_push|a_hooks_wait|cancelling_the_job_ends_the_push)` and `check_lock::tests::a_waiting_run`: all passed. The fixed test, 3 more times: passed each time. `npm run lint`: passed. Not rerun: `test:changed` (no UI files changed) and the Linux run, which the merge's CI covers.
     - **Findings:** none. No tickets filed.
   job: job-20261224T070011.534Z-41
+- date: 2026-12-24T07:21:56.479754+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1673` is in `main`.
+
+    - Rebased `agent/DEV-1673` onto `main` (`c1acf7d4efc0`): `a8f070b80715`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `a8f070b80715`: https://github.com/localtaskrepo/lotar/actions/runs/51532694966
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1673` onto `main` (`93f1db0997b2`): `e81948233cc2`
+    - The CI run passed on `a8f070b80715`, and the rebase onto `main` was clean: `e81948233cc2` landed without a new run
+    - Fast-forwarded `main` to `e81948233cc2`
+    - Amended the pending `.tasks` changes into the merged commit: `9bc6a317cd01`
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: 93f1db099
+      what: DEV-1701 A default.project override (--config) with a full name uses another project
+    - hash: 9bc6a317c
+      what: DEV-1673 lotar's merge gives up on git push after 10 minutes and starts the merge agent for work that already landed
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51532694966, on `a8f070b80715` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51532694966, on `a8f070b80715` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51532694966, on `a8f070b80715` before a clean rebase'
+- date: 2026-12-24T07:26:09.431022+00:00
+  author: automation
+  text: DEV-1673 is on main (`@localtaskrepo/lotar` at `9bc6a317c`, `step lotar` at `9bc6a317c`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 9bc6a317cd016e7f2c411c5bd1f503f567f6e826
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - code: crates/lotar-agent/src/services/agent_job_service/merge.rs
 - file: docs/help/agent.md
@@ -159,6 +198,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A58f85741a2e320b26f8784df8e9f250f2d156b125c4ab9c69003fa106c8c05b3
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5e3aae4c53fe9989efc44f2b4c591745dfe2f4645271240dca7a9cb69fd7972c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A55f59319353f9908e69067ca88898d1834096fbf3acc2011eedbcb44e0a7e8d6
+releases:
+- 34
 description: |-
   lotar stops a merge's `git push` after 10 minutes and starts the merge agent, although the work is already on the local `main` and its checks passed. The agent then pushes the same commit in under a minute. This happened 8 times from 2026-12-19 to 2026-12-23: GLIT-239, STD-1298, QIS-503, STD-1310, STD-1322, STAF-190, STD-1318 and DEV-1590. Found in the friction pass DEV-1662.
 
@@ -202,7 +243,6 @@ description: |-
 tags:
 - agent
 - spare
-- live-pending
 history:
 - at: 2026-12-23T18:51:54.211071+00:00
   actor: claude
@@ -435,4 +475,37 @@ history:
   - field: tags
     old: agent, spare, live-pending, review-passed
     new: agent, spare, live-pending
+- at: 2026-12-24T07:26:09.011386+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-24T07:26:09.901954+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-24T07:26:10.370847+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, spare, live-pending
+    new: agent, spare, live-closing
+- at: 2026-12-24T07:26:13.001324+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-24T07:26:18.288383+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-24T07:26:18.518241+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, spare, live-closing
+    new: agent, spare
 fix_provider: claude

@@ -1,15 +1,50 @@
 title: lotar config show hides the values --config sets
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-24T06:42:51.640516+00:00
-modified: 2026-12-24T07:18:59.767252+00:00
+modified: 2026-12-24T07:27:31.273833+00:00
 effort: 2.34pt
 relationships:
   related:
   - DEV-1701
+  - DEV-1703
+  - DEV-1704
+comments:
+- date: 2026-12-24T07:27:22.045939+00:00
+  author: claude
+  text: |-
+    `lotar config show` now prints the values `--config` sets, and `--explain` marks them `(cli)`.
+
+    - **Cause:** only `server.port` was ever labelled `cli`; every other override counted as a default and was left out.
+    - **Fix:** `crates/lotar-core/src/config/source_labels.rs` labels each field `--config` sets, also when the value equals the default, env or a file. Agent profiles and sprint settings too.
+    - **Project view:** `config show --project ENG` prints them too, also over the project's own value.
+    - **Also fixed:** `server.public_url` had no source label, so plain `config show` hid it even when the config file set it.
+    - **Test:** `config_show_prints_the_values_config_overrides_set` failed before the fix. The label golden files gained only the `server.public_url` lines.
+    - **Not covered:** `ui.*` branding, `web_ui_path`, `remotes`, `agent.instructions` and a few others have no line in `config show` from any source, so `--config` values for them stay hidden: split off as DEV-1704.
+    - **Other bug found:** one sprints key from `--config` resets the other sprint settings: DEV-1703.
+    - **Overlap with main:** none.
+  report:
+    commits:
+    - hash: 1dc2c6a50
+      what: config show credits and prints the values --config sets
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/config|golden|port|inspect|dev1578|dev1694|openapi|whoami|override/)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI unit or smoke spec reaches the change
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261224T071859.949Z-51
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A22f3387d796567582d1aedcc89f6067bed4a87e861df4787815e5884285054f2
 description: |-
   Found while fixing DEV-1701: `lotar --config default.project=AUTHOR --config default.priority=High config show` prints neither value; `--full` prints both. With `LOTAR_PROJECT=AUTHOR` the plain view does print the project.
 
@@ -38,3 +73,34 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-24T07:23:04.772536+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T07:23:06.022252+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A22f3387d796567582d1aedcc89f6067bed4a87e861df4787815e5884285054f2
+- at: 2026-12-24T07:26:17.345059+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1703"]}'
+- at: 2026-12-24T07:26:18.139925+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1704"]}'
+- at: 2026-12-24T07:27:31.273833+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

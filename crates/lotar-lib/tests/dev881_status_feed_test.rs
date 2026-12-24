@@ -304,3 +304,53 @@ fn another_folders_feed_leaves_the_kept_logs_and_tickets() {
     }
     assert_eq!(read(&first_dir).0, "after!");
 }
+
+/// DEV-1600: a worker's start pass holds a folder's queue lock for seconds. The feed waited for each folder's in turn,
+/// and listed every folder's job records again for each folder with waiting jobs.
+#[test]
+fn a_held_queue_lock_or_many_folders_dont_slow_the_feed() {
+    use fs2::FileExt;
+    use lotar::services::agent_queue_service::{AgentQueueService, queue_dir, queue_hash};
+    use lotar::services::{instance, status_feed};
+    let fixtures = common::TestFixtures::new();
+    let root = fixtures.get_temp_path().canonicalize().unwrap();
+    let _queue = EnvVarGuard::set("LOTAR_AGENT_QUEUE_DIR", &root.join("queue").to_string_lossy());
+    let _worker = EnvVarGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+    let folders: Vec<_> = ["ONE", "TWO", "TRI"]
+        .iter()
+        .map(|project| {
+            let dir = root.join(project).join(".tasks");
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(dir.join("config.yml"), format!("default:\n  project: {project}\n")).unwrap();
+            for number in 1..3 {
+                let request = serde_json::from_value(json!({"ticket_id": format!("{project}-{number}"), "prompt": "Go", "runner": "command"})).unwrap();
+                AgentQueueService::enqueue(&dir, request).unwrap();
+            }
+            let job: ActiveJob = serde_json::from_value(json!({
+                "job_id": format!("job-{project}"), "ticket_id": format!("{project}-9"), "runner": "command", "agent": "fix",
+                "owner_pid": std::process::id(), "child_pid": std::process::id(), "started_at": "2026-12-10T11:00:00Z", "session_id": null,
+            }))
+            .unwrap();
+            agent_active_jobs::register(&dir, &job);
+            dir
+        })
+        .collect();
+    instance::record_instance(&folders, None).unwrap();
+
+    let before = agent_active_jobs::FOLDER_READS.load(std::sync::atomic::Ordering::Relaxed);
+    let feed = status_feed::build(&folders[0], "http://127.0.0.1");
+    let read = agent_active_jobs::FOLDER_READS.load(std::sync::atomic::Ordering::Relaxed) - before;
+    assert_eq!((feed.queue.count, feed.running.len()), (6, 3));
+    assert_eq!(read, folders.len(), "each folder's job records are listed once");
+
+    let held = std::fs::File::options().read(true).write(true).open(queue_dir().join(format!("queue-{}.json", queue_hash(&folders[1])))).unwrap();
+    FileExt::lock_exclusive(&held).unwrap();
+    let (answer, answered) = std::sync::mpsc::channel();
+    let first = folders[0].clone();
+    let reader = std::thread::spawn(move || answer.send(status_feed::build(&first, "http://127.0.0.1").queue));
+    let queue = answered.recv_timeout(std::time::Duration::from_secs(20));
+    FileExt::unlock(&held).unwrap();
+    reader.join().unwrap().unwrap();
+    let queue = queue.expect("the feed waited for the queue lock another process holds");
+    assert_eq!(queue.count, 6, "the locked queue's entries are listed");
+}
