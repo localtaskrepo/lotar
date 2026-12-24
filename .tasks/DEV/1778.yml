@@ -1,0 +1,51 @@
+title: 'Standards server: the threads adopt_resumed_t3_threads and watch_queues are busy nearly all the time'
+status: Todo
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-25T00:30:53.774671+00:00
+modified: 2026-12-25T00:31:40.225826+00:00
+effort: 3.77pt
+relationships:
+  related:
+  - DEV-1423
+  - DEV-1600
+description: |-
+  Found while profiling DEV-1600: in a 15 s `sample` of the live standards server (2026-12-24 16:02 PST, 0.18.0-next.15, load 32 to 47, about 110 queued tickets) `adopt_resumed_t3_threads` was busy in 100 % of samples (`list_threads`, harnessmux `git_common_dir`, `config_for_project`) and `watch_queues` in 84 % (`AgentQueueService::observe`, mostly `load_and_merge_configs`). They take CPU from every request.
+
+  DEV-1600 makes cached config lookups cheaper, which should help both; how much is not measured. DEV-1423 covers the same server's memory.
+
+  ## Check
+  Sample the live server on a release with DEV-1600 for 15 s while jobs run.
+
+  ## Done when
+  - [ ] The share of samples each thread is busy on a release with DEV-1600 is noted here.
+  - [ ] If a thread is still busy over 20 % of the time, its repeated work is removed, measured before and after.
+tags:
+- health
+- spare
+custom_fields:
+  finding: cpu-sample:serve-background-threads
+history:
+- at: 2026-12-25T00:30:54.887315+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1423","DEV-1600"]}'
+- at: 2026-12-25T00:30:56.451809+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.77pt
+- at: 2026-12-25T00:31:40.050678+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-25T00:31:40.225826+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

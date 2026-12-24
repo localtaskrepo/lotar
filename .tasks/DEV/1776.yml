@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@review'
 created: 2026-12-24T21:19:45.640057+00:00
-modified: 2026-12-24T23:18:11.269040+00:00
+modified: 2026-12-25T00:24:37.797702+00:00
 effort: 3.69pt
 relationships:
   related:
@@ -46,8 +46,49 @@ comments:
       reason: the merge runs them
     next: Review, then merge
   job: job-20261224T231043.643Z-112
+- date: 2026-12-24T23:42:22.665615+00:00
+  author: claude
+  text: |-
+    Review: blocking. An existing test still expects the old error, so the merge's `test:agent` fails.
+
+    - **Failing test:** `crates/lotar-lib/tests/dev57_task_query_test.rs:567-568` (`project_scoped_enum_validation_rest_and_mcp`) asserts that REST `query=-status=Nowhere` returns 400 ("a status no project defines is still rejected in an exclusion"). This branch returns 200, as the ticket asks. It passes on `main`, which hasn't changed that file.
+    - **Fix:** change that assertion to expect 200 with no task left out (as in `cli_serve_features_test.rs:806`). Then grep the other tests for exclusions of unknown values that expect errors, and run `dev57_task_query_test` too.
+    - **Reran:** `cargo nextest run --cargo-profile dev --no-fail-fast` on the dev1776, dev1583, cli_serve_features, dev1525 and dev1448 tests and the tests matching query, list, exclu, planner and automation: 672 passed, 1 failed (the test above).
+    - **The rest looks right:** each "Done when" item is covered in `task_list.rs` (`skip_unknown_values`, `resolve_as`, `enum_value`), `search.rs` and `all_repos.rs`. `docs/help/list.md` has the new "Unknown values" section, and positive lists stay strict in REST, MCP, automation and the planner. `main` gained `1e84b7db7` (a CI coverage change) since this branch was made; it doesn't touch these files.
+    - **Setup:** `worktree.ts create` passed. No UI changes, so no screenshots were needed.
+  job: job-20261224T233643.371Z-125
+- date: 2026-12-25T00:24:22.530103+00:00
+  author: claude
+  text: |-
+    Fixed the blocking finding: the old test now expects what the ticket asks for.
+
+    - **Test:** `project_scoped_enum_validation_rest_and_mcp` in `dev57_task_query_test.rs` now expects REST `-status=Nowhere` to return 200 with both tickets listed. The same status in a positive filter still returns 400, as before.
+    - **Other tests:** searched the Rust, smoke and UI tests for excluded values; no other one expects the old error.
+    - **Product code:** unchanged since the review.
+    - **Commit:** `56b8dde34`, amended from `b04ffd661`, which is the commit the review read.
+    - No durable guidance finding.
+  report:
+    commits:
+    - hash: 56b8dde34
+      what: DEV-1776, amended with the corrected test
+    checks:
+    - command: cargo nextest run (dev57, dev1776 and the query, list, exclusion, planner, automation tests)
+      result: passed
+      reason: 718 passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches these files
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review again
+  job: job-20261225T001640.064Z-26
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7b94ced66f515afdc29df89853e4f0948cb326848e90ac4beefd63cd4a9f9082
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac2af9da86f3be8fd5aaa86161d163a25f687d76ff79207786c1e6bc6463a3df4
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5f29b1fef54ff1cd649e167ed561882ef4bbf23ef779e36b29617542f94592a7
 description: |-
   Agents work in several repos whose statuses differ. They list the open statuses they know, one of them doesn't exist in this project, and `lotar list` prints only an error. The call is lost and they ask again.
 
@@ -77,6 +118,7 @@ description: |-
 tags:
 - cli
 - spare
+- review-returned
 history:
 - at: 2026-12-24T21:19:58.165014+00:00
   actor: claude
@@ -111,6 +153,46 @@ history:
   - field: description
     new: +9 -9 lines
 - at: 2026-12-24T23:18:11.269040+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-24T23:36:48.005827+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac2af9da86f3be8fd5aaa86161d163a25f687d76ff79207786c1e6bc6463a3df4
+- at: 2026-12-24T23:42:23.146695+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, review-blocked
+- at: 2026-12-24T23:42:35.047947+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: cli, spare, review-blocked
+    new: cli, spare, review-returned
+- at: 2026-12-25T00:17:07.752131+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-25T00:17:59.814643+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5f29b1fef54ff1cd649e167ed561882ef4bbf23ef779e36b29617542f94592a7
+- at: 2026-12-25T00:24:37.797702+00:00
   actor: mallox
   changes:
   - field: status

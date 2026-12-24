@@ -18,7 +18,7 @@ pub enum HelpRequest {
 }
 
 // Its subcommands also answer `lotar help <word>` when no page does (DEV-1651).
-const TASK_GROUP: &str = "task";
+pub(super) const TASK_GROUP: &str = "task";
 
 /// `lotar help <topic>` and `lotar help <group> <subcommand>`; `rest` is what follows `help`.
 pub fn for_topic(rest: &[String]) -> HelpRequest {

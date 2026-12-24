@@ -1,16 +1,16 @@
 title: Rust coverage report is lost in 11 of 18 CI runs, while the Coverage workflow shows green
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-24T20:25:14.922380+00:00
-modified: 2026-12-24T23:10:35.696220+00:00
+modified: 2026-12-24T23:27:37.088668+00:00
 effort: 2.30pt
 relationships:
   related:
   - DEV-1762
   - DEV-1540
+  - DEV-1523
 comments:
 - date: 2026-12-24T22:48:18.454556+00:00
   author: claude
@@ -57,9 +57,45 @@ comments:
     - `npm run lint:workflows` passed; `dev291_workflow_hardening_test` (reads `coverage.yml`) 3/3 passed.
     - Not rerun: the full lotar coverage run and the workflow on GitHub (runs after push to `main`). No findings, no tickets filed.
   job: job-20261224T230913.956Z-108
+- date: 2026-12-24T23:24:17.147918+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1768` is in `main`.
+
+    - Rebased `agent/DEV-1768` onto `main` (`e2506faeb194`): `a7e9a339e5bb`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `a7e9a339e5bb`: https://github.com/localtaskrepo/lotar/actions/runs/51684065124
+    - Fast-forwarded `main` to `a7e9a339e5bb`
+    - Amended the pending `.tasks` changes into the merged commit: `1e84b7db7b2a`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 1e84b7db7
+      what: DEV-1768 Rust coverage report is lost in 11 of 18 CI runs, while the Coverage workflow shows green
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51684065124'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51684065124'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51684065124'
+- date: 2026-12-24T23:27:09.258773+00:00
+  author: automation
+  text: DEV-1768 is on main (`@localtaskrepo/lotar` at `1e84b7db7`, `step lotar` at `1e84b7db7`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 1e84b7db7b2a9fc63c1452560483cf5fdd7beda9
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7bb61bb63b374d2e126b530ba08705f680ec6b637daddddeb16daa42f38607c3
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3843a2f692f64d94fa14a99f9a40b096023d8ee59b53e641ae95e415827b3935
+releases:
+- 34
 description: |-
   Most pushes to `main` give no Rust coverage report. The job has `continue-on-error: true`, so the workflow still shows success and nobody sees the loss.
 
@@ -180,5 +216,44 @@ history:
     new: '@merge'
   - field: tags
     old: ci, spare, review-passed
+    new: ci, spare
+- at: 2026-12-24T23:24:18.167387+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ci, spare
+    new: ci, spare, live-pending
+- at: 2026-12-24T23:27:08.478412+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-24T23:27:10.761288+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-24T23:27:12.747923+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ci, spare, live-pending
+    new: ci, spare, live-closing
+- at: 2026-12-24T23:27:14.956359+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-24T23:27:35.443679+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-24T23:27:37.088668+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ci, spare, live-closing
     new: ci, spare
 fix_provider: claude

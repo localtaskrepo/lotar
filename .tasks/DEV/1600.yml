@@ -1,11 +1,11 @@
 title: GET /api/status often takes 5 to 33 s on the standards server, while other requests take under 2 s
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-22T23:08:41.030542+00:00
-modified: 2026-12-24T23:16:59.110033+00:00
+modified: 2026-12-25T00:31:09.266933+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -14,6 +14,7 @@ relationships:
   - DEV-1574
   - DEV-1639
   - DEV-1576
+  - DEV-1778
 comments:
 - date: 2026-12-23T00:26:33.356250+00:00
   author: claude
@@ -411,6 +412,102 @@ comments:
     checks:
     - command: live:lotar
       result: passed
+- date: 2026-12-24T23:36:31.985188+00:00
+  author: claude
+  text: |-
+    The live check failed: with both fixes installed, `/api/status` answered within 1 s in 2 of 50 requests, and 24 of 50 took over 5 s.
+
+    - **Ran** (2026-12-24 15:17 to 15:36 PST): 50 times `curl http://10.0.0.10:19305/api/status`, each followed by `/api/tasks/list?limit=1`, then 11 s pause. Server pid 10364, `0.18.0-next.14`, which holds the second fix (`4a0fb95c4`). About 5 jobs running and 133 queued, seen once at the end.
+    - **`/api/status`**: median 4.0 s, 0.8 s at best, one request without an answer after 60 s.
+    - **`/api/tasks/list?limit=1`**: median 0.85 s, 30 of 50 within 1 s, slowest 27 s. The whole server was slow at times, but the feed usually took 3 to 10 times as long as the list.
+    - **Load matters**: the 1-minute load was 17 to 144, against 20 to 52 in the check on `next.11` (0 over 5 s, 31 of 50 within 1 s). The two runs don't compare directly, so this doesn't show the second fix made it worse. In the 8 requests with a load under 37, 6 took 0.8 to 1.6 s, but only 2 were within 1 s and one took 5.5 s.
+    - **Not known**: which part of the feed takes the time in the live process; the release binary has no symbols. No code changed in this job.
+    - **The ticked box** "After the release, 50 requests" holds the `next.11` result (0 over 5 s); today's run doesn't repeat it.
+
+    Proposal: build the feed in the background and answer with the last finished one, with its age in `generated_at`. Then a request no longer waits for the build. The cost: the feed can be some seconds old, up to a minute under a load like today's.
+  report:
+    checks:
+    - command: 'live: 50 requests to /api/status on 0.18.0-next.14'
+      result: failed
+      reason: 2 of 50 within 1 s, 24 over 5 s
+    next: Owner decides how to go on (question below)
+  job: job-20261224T231402.691Z-114
+- date: 2026-12-24T23:36:32.678948+00:00
+  author: claude
+  text: |-
+    /api/status is still slow under load: 2 of 50 requests within 1 s, 24 over 5 s. How should this go on?
+
+    Options:
+    - background: Answer at once with the last built feed, which can be seconds to a minute old (recommended)
+    - profile: First measure the live server with a build that has symbols, then fix what it shows
+    - accept: Drop the 1 s goal and close the ticket
+  question:
+    options:
+    - key: background
+      label: Answer at once with the last built feed, which can be seconds to a minute old
+    - key: profile
+      label: First measure the live server with a build that has symbols, then fix what it shows
+    - key: accept
+      label: Drop the 1 s goal and close the ticket
+    recommended: background
+  job: job-20261224T231402.691Z-114
+- date: 2026-12-24T23:37:06.281750+00:00
+  author: triage
+  text: |-
+    Answer: profile (First measure the live server with a build that has symbols, then fix what it shows)
+
+    Kind agents decide (technical, owner 2026-12-22, STD-1258, docs/decisions/2026-12-22-kinds-agents-decide.md): chose profile, the option that finds the cause. 'background' would make the feed up to a minute old, which users see, and would hide an unnamed cause; the done criteria also ask to name the slow part with live timings. Undo: revert this ticket's commits.
+  answer:
+    to: 2026-12-24T23:36:32.678948+00:00
+    choice:
+    - profile
+    note: 'Kind agents decide (technical, owner 2026-12-22, STD-1258, docs/decisions/2026-12-22-kinds-agents-decide.md): chose profile, the option that finds the cause. ''background'' would make the feed up to a minute old, which users see, and would hide an unnamed cause; the done criteria also ask to name the slow part with live timings. Undo: revert this ticket''s commits.'
+- date: 2026-12-25T00:30:55.746139+00:00
+  author: claude
+  text: |-
+    **The feed now takes about a quarter of the time to build. The 95 % within 1 s target still has to be shown on the live server after a release.**
+
+    **Cause** (15 s `sample` of the live server, names matched from a build with symbols)
+    - All of the slow request's time was in the queue summary (`external_overview`), which repeated work for each queued ticket.
+    - Each config lookup validated the whole cached configuration again, several times per ticket.
+    - Each ticket's profile check read and parsed every config file of its folder and instance again (`lotar trust`).
+
+    **Fix**
+    - `config/resolution.rs`: a cached configuration is not validated again. It was validated when stored, and a changed file, `LOTAR_*` value or `--config` makes a new one. This applies to every config lookup, not only the feed.
+    - `trust.rs`, `agent_active_jobs.rs`, `profile.rs`: trust is read once per queue summary. Starting a job still reads it fresh.
+    - New test in `dev881_status_feed_test.rs`: 22 queued tickets must cost no more than 2. It failed before the fix (31 to 110 validations, 4 to 44 readings).
+
+    **Measured** (feed built in a separate process on the live folders with a copy of the queue state; 112 queued, 12 jobs running; both builds side by side)
+
+    | Load | Build | n | Median | p95 | Within 1 s |
+    | --- | --- | --- | --- | --- | --- |
+    | 10 to 24 | before | 60 | 0.54 s | 0.58 s | 100 % |
+    | 10 to 24 | after | 100 | 0.13 s | 0.15 s | 100 % |
+    | 47 to 69 | before | 80 | 0.62 s | 3.7 s | 82 % |
+    | 47 to 69 | after* | 130 | 0.17 s | 1.3 s | 88 % |
+
+    - *Without the last small speed-up (trust checked before the profile lookup); not repeated at that load. **At a very high load the target may still be missed.**
+    - Live server before the fix, 16:27, load about 47: 12 requests took 0.83 to 2.9 s, 2 within 1 s. Earlier today single ones took 23 to 38 s.
+
+    **Also**
+    - Two background threads of the server were busy nearly all the time in the same sample; filed as a separate health ticket.
+    - No overlap: `main` has not moved since the rebase. No outside sources used this time; the cause was in our own code.
+  report:
+    commits:
+    - hash: 17b6dabbb
+      what: the queue summary checks config and trust once, not per queued ticket
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest run (1,007 config, trust, queue and job tests, before a last reordering of one condition; the 31 trust and feed tests again after it)
+      result: passed
+    - command: live /api/status on a release with the fix
+      result: not_run
+      reason: needs the release
+    next: After the release, time 50 requests to the live /api/status over 10 minutes with agent jobs running; tick the last box if 48 or more answer within 1 s
+  job: job-20261225T000013.641Z-8
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A20675fd6adfff723cf008a3fd9a27f7e6bd865831b5eb60b740ab3960aa678b0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A761327f562477bd72627b3aed9935600a2fb82f7ee547e22cd046f3b917d6cdc
@@ -423,6 +520,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab778de0361826bb1c7a44e83b1f4b2f2cd2feddd58f3e4d88ab1f27c352aca02
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acce3759d1381dca85669f4b470f612c110e7967089c82d2aebda4b2b15a646b8
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae2983a864dfce45c8d72c0f7ac2902a174aaac94f83c9cd3d21e5ecabea1369f
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A44ead00a6f5d5c4208869a01f33b75ea06fa7aa9deb0e0b313ac4e797cac3691
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A94f3ce7a45385b3019b4d149975301d929f0971926a924b456a2ad7a0b9c0739
 description: |-
   `GET /api/status` on the standards server often takes 5 to 33 s while other requests to the same process answer in under 2 s. staff's stall alarm (STAF-191) gave a feed 5 s and so missed 52 looks at the queues; it now waits 45 s, but the status page still gives up after 5 s and shows no feed.
 
@@ -451,6 +550,7 @@ description: |-
 tags:
 - backend
 - spare
+- continues
 history:
 - at: 2026-12-22T23:08:43.703217+00:00
   actor: claude
@@ -754,4 +854,85 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae2983a864dfce45c8d72c0f7ac2902a174aaac94f83c9cd3d21e5ecabea1369f
+- at: 2026-12-24T23:36:42.808667+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-24T23:36:43.387645+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, spare
+    new: backend, spare, triage-start
+- at: 2026-12-24T23:36:43.590625+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: backend, spare, triage-start
+    new: backend, spare
+- at: 2026-12-24T23:36:56.970042+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, spare
+    new: backend, spare, triaged
+- at: 2026-12-24T23:36:57.683074+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A44ead00a6f5d5c4208869a01f33b75ea06fa7aa9deb0e0b313ac4e797cac3691
+- at: 2026-12-24T23:37:13.041501+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Todo
+  - field: assignee
+    old: '@triage'
+    new: '@fix'
+- at: 2026-12-24T23:37:13.714395+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, spare, triaged
+    new: backend, spare
+- at: 2026-12-25T00:00:27.204180+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-25T00:00:30.052062+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A94f3ce7a45385b3019b4d149975301d929f0971926a924b456a2ad7a0b9c0739
+- at: 2026-12-25T00:30:54.882618+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1778"]}'
+- at: 2026-12-25T00:30:56.178886+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, spare
+    new: backend, spare, continues
+- at: 2026-12-25T00:31:09.266933+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
 fix_provider: claude

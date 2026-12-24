@@ -91,7 +91,8 @@ fn main() {
     let removed_hint = lotar::cli::preprocess::removed_flag_hint(&normalized_args);
     let cli = match Cli::try_parse_from(normalized_args) {
         Ok(cli) => cli,
-        Err(e) => {
+        Err(mut e) => {
+            lotar::cli::command_tip::name_working_command(&mut e, &args);
             let renderer = output::OutputRenderer::new(output::OutputFormat::Text, output::LogLevel::Warn);
             renderer.emit_raw_stderr(e.to_string());
             if e.kind() == clap::error::ErrorKind::UnknownArgument

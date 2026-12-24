@@ -1,11 +1,10 @@
 title: 'Next builds get too few free macOS runners: three attempts are not enough'
-status: InProgress
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
 created: 2026-12-23T19:45:02.529991+00:00
-modified: 2026-12-24T22:37:59.180035+00:00
+modified: 2026-12-25T00:11:45.932438+00:00
 relationships:
   related:
   - DEV-1665
@@ -140,10 +139,35 @@ comments:
     - command: live:lotar
       result: not_run
       reason: ships in v0.18.0 (DEV-1523)
+- date: 2026-12-25T00:11:33.301501+00:00
+  author: claude
+  text: |-
+    The Intel Macs work: `v0.18.0-next.16`, the first next build after the merge, has all its files on the first attempt.
+
+    - **Runners:** all four macOS jobs ran on `macos-15-intel`. Waits: 12 s and about 5 min for the builds, 4 and 6 s for the signings. https://github.com/localtaskrepo/lotar/actions/runs/51686748929
+    - **Files:** 52, the same set as `next.15`, with both macOS archives. Checksums and signatures are valid.
+    - **Both binaries run on their own architecture:** Verify Homebrew Install passed on `macos-15` (arm64), `macos-15-intel` (x64) and Linux. https://github.com/localtaskrepo/lotar/actions/runs/51691030548
+    - **Stable releases** use the same jobs in `release.yml`; none has run since the merge.
+    - **Slower:** the macOS builds took 27 min (arm64) and 19 min (x64), against 9 and 6 min for `next.15` on arm64 Macs. The whole release took about 33 min. The jobs set no time limit of their own.
+    - **Small sample:** this is one build. The Intel job of the Homebrew check also waited 5 min. A job that gets no runner is still retried, three attempts in all.
+    - No files changed in this job.
+  report:
+    checks:
+    - command: Release run v0.18.0-next.16 (51686748929)
+      result: passed
+    - command: Verify Homebrew Install, lotar-next 0.18.0-next.16 (51691030548)
+      result: passed
+    - command: lotar --version, codesign and sha256 of the macOS archives on the owner's Mac
+      result: passed
+    - command: stable release on Intel Macs
+      result: not_run
+      reason: none since the merge; it uses the same release.yml jobs
+  job: job-20261224T234401.224Z-139
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3c65f444277e8bfd6d2bb675cfef06a0ead8766b810480d134ad867e3661b4e2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A535c3b55c235b5fee8693f6c0c52b156dcbf544cc51b6c5debb743016ec50013
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A837951243ae3998e29b78f65ccdde3f40213b1504936ecd41d2cb5bf253eb1c2
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4b7970f40209381c5c80e2176ca41918903f8934c3dba054d6aef879547f2ab6
 releases:
 - 34
 description: |-
@@ -159,8 +183,8 @@ description: |-
   ## Done when
   - [x] The owner has chosen how next builds get their macOS runners (question below).
   - [x] `release.yml` / `next-prerelease.mjs`, their tests and `docs/release-guide.md` match the choice.
-  - [ ] With Intel runners: both macOS binaries are built and signed there, and run on their own architecture; stable releases use the same jobs.
-  - [ ] A next build after the change has all its files, checked with `gh run list -w Release`. If runners are still missing, ask again with the new numbers.
+  - [x] With Intel runners: both macOS binaries are built and signed there, and run on their own architecture; stable releases use the same jobs.
+  - [x] A next build after the change has all its files, checked with `gh run list -w Release`. If runners are still missing, ask again with the new numbers.
 
   **How the last two are checked** (on the first next build tagged after the merge; the merge hands the ticket back for this)
   - `gh run view <id> --json jobs`: all four macOS jobs ran on `macos-15-intel`, and the release has both macOS archives.
@@ -339,4 +363,22 @@ history:
   - field: tags
     old: continues
     new: ''
+- at: 2026-12-24T23:44:17.542706+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4b7970f40209381c5c80e2176ca41918903f8934c3dba054d6aef879547f2ab6
+- at: 2026-12-25T00:11:32.581991+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+- at: 2026-12-25T00:11:45.932438+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
 fix_provider: claude
