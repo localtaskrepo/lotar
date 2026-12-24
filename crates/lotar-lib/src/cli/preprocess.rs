@@ -45,12 +45,18 @@ fn route_query_exclusions(args: &[String]) -> Vec<String> {
     let Some(query_start) = query_start(args) else {
         return args.to_vec();
     };
+    // The backlog commands have no `-q`.
+    let has_q_flag = args[query_start - 1] != "backlog";
     let mut out = args[..query_start].to_vec();
     let mut after_separator = false;
     for (idx, arg) in args.iter().enumerate().skip(query_start) {
         after_separator |= arg == "--";
-        if !after_separator && !takes_query_value(&args[idx - 1]) && starts_with_exclusion(arg) {
-            out.push("--query-term".to_string());
+        if !after_separator && !takes_query_value(&args[idx - 1]) {
+            if has_q_flag && q_field_key(arg).is_some() {
+                out.push("--q-argument".to_string());
+            } else if starts_with_exclusion(arg) {
+                out.push("--query-term".to_string());
+            }
         }
         out.push(arg.clone());
     }
@@ -71,6 +77,15 @@ fn query_start(args: &[String]) -> Option<usize> {
     Some(last + 1)
 }
 
+/// The key of an argument such as `-quarter=Q1 merge`, which excludes a field
+/// `quarter` or is `-q` with the query `uarter=Q1 merge`. The declared custom
+/// fields decide, so `lotar list` does, once it has the config (DEV-1699).
+pub(crate) fn q_field_key(arg: &str) -> Option<&str> {
+    let key = arg.strip_prefix('-').filter(|key| key.starts_with('q') && key.trim_end().contains(char::is_whitespace))?;
+    let key = &key[..key.find(['=', ':', '<', '>'])?];
+    (key.len() > 1 && !key.contains(char::is_whitespace)).then_some(key)
+}
+
 /// `--search -status:done` keeps its value: the option takes the query. So
 /// does `-q`, also behind flags without a value (`-Rq`).
 fn takes_query_value(option: &str) -> bool {
@@ -86,10 +101,6 @@ fn starts_with_exclusion(arg: &str) -> bool {
         return false;
     }
     let has_more = arg.trim_end().contains(char::is_whitespace);
-    // `-q'team=a login'` is the flag with its query, not a field `qteam`.
-    if has_more && arg.starts_with("-q") {
-        return false;
-    }
     // The first term ends at the first space outside its quotes: before that
     // the parser reports an unmatched quote.
     let ends = arg.char_indices().filter(|(_, c)| c.is_whitespace()).map(|(idx, _)| idx).chain([arg.len()]);

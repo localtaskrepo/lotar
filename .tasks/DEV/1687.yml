@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-23T19:58:34.608192+00:00
-modified: 2026-12-24T10:35:03.163524+00:00
+modified: 2026-12-24T10:52:10.869042+00:00
 effort: 2.30pt
 relationships:
   related:
@@ -13,6 +13,7 @@ relationships:
   - DEV-1668
   - DEV-1666
   - DEV-1707
+  - DEV-1700
 comments:
 - date: 2026-12-23T23:26:30.531869+00:00
   author: claude
@@ -64,6 +65,30 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1687` onto `main` conflicts in `docs/help/history.md`; lotar aborted the rebase, `agent/DEV-1687` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-24T10:51:28.226518+00:00
+  author: claude
+  text: |-
+    Merged into main and pushed as `8a8218d43`.
+
+    - **Conflict:** `docs/help/history.md` around line 45. Main (DEV-1666) added `deleted`/`restored` to the `--fields` line, and this branch added "nothing for a commit that didn't touch the task file" to the raw patch line. These are separate lines, so I kept both.
+    - **Checks:** all CI jobs passed on `06158865c`, the commit that landed, in run `51567203828`. An earlier run (`51564755538`) passed on the first rebase, but main moved on (DEV-1700), so I rebased again and reran CI.
+    - **Lotar files:** the open `.tasks` changes in the main checkout were amended into the commit, so its hash is now `8a8218d43`.
+    - **Trust:** not needed, since no rules or config changed. The fix and review comments leave no follow-up work.
+  report:
+    commits:
+    - hash: 8a8218d43
+      what: DEV-1687 fix, rebased onto main and pushed
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/51567203828
+    - command: npm run -s test:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/51567203828
+    - command: npm run -s smoke
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/51567203828
+  job: job-20261224T102126.697Z-127
 references:
 - file: crates/lotar-lib/src/services/git_history/commits.rs
 - file: crates/lotar-lib/src/cli/handlers/task/history.rs
@@ -100,6 +125,7 @@ description: |-
 tags:
 - backend
 - spare
+- live-pending
 history:
 - at: 2026-12-23T19:58:35.115108+00:00
   actor: claude
@@ -257,4 +283,15 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1707"]}'
+- at: 2026-12-24T10:51:29.175839+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1700"]}'
+- at: 2026-12-24T10:52:10.869042+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, spare
+    new: backend, spare, live-pending
 fix_provider: claude

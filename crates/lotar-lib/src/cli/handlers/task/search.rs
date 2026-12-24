@@ -29,6 +29,7 @@ impl CommandHandler for SearchHandler {
         }
         let ctx = TaskCommandContext::for_reading(resolver, project, None)?;
         let project_prefix = project.map(|p| ctx.project_prefix_for(Some(p)));
+        Self::settle_q_arguments(&mut args, || scope_configs(project_prefix.as_deref(), resolver))?;
         let mut input = Self::query_input(&args, project_prefix)?;
         Self::sort_by_flag(&args, &mut input, &[&ctx.config])?;
         // Enums and fields validate against the context's configuration (the
@@ -76,6 +77,7 @@ impl SearchHandler {
             // Refuses a malformed name, as without the flag.
             ProjectResolver::new(resolver)?.resolve_project("", project)?;
         }
+        Self::settle_q_arguments(&mut args, || AllRepos::open(resolver, project)?.project_configs())?;
         let mut input = Self::query_input(&args, project.map(str::to_string))?;
         let wanted = input.project.take().map(|name| name.trim().to_string()).filter(|name| !name.is_empty());
         let mut repos = AllRepos::open(resolver, wanted.as_deref())?;
@@ -241,6 +243,25 @@ impl SearchHandler {
         let configs: Vec<&ResolvedConfig> = configs.iter().collect();
         for field in custom {
             *field = custom_field_key("--sum", field, &configs)?;
+        }
+        Ok(())
+    }
+
+    /// Read `-quarter=Q1 merge` as an excluded filter when one of the listed
+    /// projects, whose configurations `configs` loads, declares the custom
+    /// field `quarter`, else as `-q` with its query (DEV-1699).
+    fn settle_q_arguments(args: &mut TaskSearchArgs, configs: impl FnOnce() -> LoTaRResult<Vec<ResolvedConfig>>) -> LoTaRResult<()> {
+        if args.q_arguments.is_empty() {
+            return Ok(());
+        }
+        let configs = configs()?;
+        for argument in std::mem::take(&mut args.q_arguments) {
+            let is_declared = |key: &str| configs.iter().any(|config| crate::utils::custom_fields::declared_name(key, config).is_some());
+            if crate::cli::preprocess::q_field_key(&argument).is_some_and(is_declared) {
+                args.query_terms.push(argument);
+            } else {
+                args.search.push(argument.strip_prefix("-q").unwrap_or(&argument).to_string());
+            }
         }
         Ok(())
     }

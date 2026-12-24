@@ -979,6 +979,12 @@ pub struct TaskSearchArgs {
     #[serde(default)]
     pub query_terms: Vec<String>,
 
+    /// Arguments such as `-quarter=Q1 merge`, routed here by the argument
+    /// preprocessor: an excluded custom field, or `-q` with its query.
+    #[arg(long = "q-argument", hide = true, allow_hyphen_values = true)]
+    #[serde(skip)]
+    pub q_arguments: Vec<String>,
+
     /// Same as the query, for those who look for a flag (repeatable):
     /// `--search 'login -status:done'`
     #[arg(long, short = 'q', value_name = "QUERY", allow_hyphen_values = true)]
