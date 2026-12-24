@@ -1,16 +1,18 @@
 title: Test a_takeover_continues_the_stopped_processes fails on Linux when SIGSTOP lands while the shell starts sleep
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-24T20:25:22.014999+00:00
-modified: 2026-12-24T20:27:24.642588+00:00
+modified: 2026-12-25T01:34:17.441972+00:00
 effort: 2.30pt
 relationships:
   related:
   - DEV-1762
   - DEV-1249
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7221dfa3526b56664a042c8f5905bef84504c4e9e377115ee0b62a85456edbb8
 description: |-
   `dev1188_orphaned_processes_test::a_takeover_continues_the_stopped_processes_of_the_jobs_worktree` failed in 5 of the last 18 finished Rust coverage runs (e.g. 51656717300, 51619047537), each after 60 s with `timed out waiting for the build to stop`. Nine Quality Assurance logs from the same day show no failure, but the same race can stop a merge there.
 
@@ -46,3 +48,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-25T01:34:07.626624+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-25T01:34:17.441972+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7221dfa3526b56664a042c8f5905bef84504c4e9e377115ee0b62a85456edbb8

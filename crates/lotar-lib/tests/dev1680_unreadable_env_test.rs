@@ -90,10 +90,11 @@ fn a_failing_command_keeps_its_exit_code() {
 #[test]
 fn the_first_of_two_variables_decides_also_when_unreadable() {
     let tmp = workspace("server:\n  port: 9123\n");
-    let out = run(&tmp, &[("LOTAR_PORT", "abc"), ("LOTAR_SERVER_PORT", "9456")], &["config", "show"]);
+    let out = run(&tmp, &[("LOTAR_PORT", "abc"), ("LOTAR_SERVER_PORT", "9456")], &["--format", "json", "config", "show"]);
     warning(&out, "LOTAR_PORT");
-    let text = String::from_utf8_lossy(&out.stdout);
-    assert!(text.contains("9123") && !text.contains("9456"), "{text}");
+    // The port itself: the output also prints the scratch folder, whose random name can hold either number.
+    let config = shown_config(&out);
+    assert_eq!(config["config"]["server_port"], 9123, "{config}");
 }
 
 #[test]
