@@ -1,11 +1,10 @@
 title: 'Smoke ui.agent-jobs ''shows why work waits: a memory hold and provider holds'' failed once on CI, passed on rerun'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-24T16:48:57.934888+00:00
-modified: 2026-12-24T17:58:10.050043+00:00
+modified: 2026-12-24T19:36:30.756060+00:00
 effort: 2.29pt
 relationships:
   blocks:
@@ -14,6 +13,7 @@ relationships:
   - DEV-1713
   - DEV-1756
   - DEV-1729
+  - DEV-1523
 comments:
 - date: 2026-12-24T17:23:55.366162+00:00
   author: claude
@@ -70,6 +70,43 @@ comments:
     - **Screenshots:** I read the fix agent's 12 screenshots and took my own of the seven-reason line, light and dark at 1920, 1440 and 390 px. At 390 px all seven counts show. At 1440 and 1920 nothing changed.
     - **Minor, filed:** [DEV-1756](https://lotar.pyxzl.net/task/DEV-1756): eight or more reasons can still cut off a count on a phone, as the fix comment says. It depends on DEV-1744 and has no assignee.
   job: job-20261224T172418.911Z-285
+- date: 2026-12-24T19:35:46.562808+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1744` is in `main`.
+
+    - Rebased `agent/DEV-1744` onto `main` (`4a0fb95c43cb`): `1e88f3fbdb8d`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `1e88f3fbdb8d`: https://github.com/localtaskrepo/lotar/actions/runs/51651889581
+    - Fast-forwarded `main` to `1e88f3fbdb8d`
+    - Amended the pending `.tasks` changes into the merged commit: `31858520ef27`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[smoke-flake:ui.agent-jobs-memory-hold]`
+  report:
+    commits:
+    - hash: 31858520e
+      what: 'DEV-1744 Smoke ui.agent-jobs ''shows why work waits: a memory hold and provider holds'' failed once on CI, passed on rerun'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51651889581'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51651889581'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51651889581'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-24T19:36:24.336831+00:00
+  author: automation
+  text: DEV-1744 is on main (`@localtaskrepo/lotar` at `31858520e`, `step lotar` at `31858520e`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 31858520ef2791aba86bc2ea02860cef3772db61
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af9ba61c57983b7747e395e3afbc7438915059304a200694c361e0553ad88d18b
 - attachment: agents-after-dark-1440.cc2949a898ab423100af7778816aac65.png
@@ -85,6 +122,8 @@ references:
 - attachment: agents-before-light-1920.60a33e110e0f1a478addb21c476a2961.png
 - attachment: agents-before-light-390.8e20840e362afc85619b185d7dfbe080.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abef386dc51dd41a2b462620334a06edaa6df5a1a3b5714c3ba41f1147084e126
+releases:
+- 34
 description: 'Found: CI run https://github.com/localtaskrepo/lotar/actions/runs/51625055593 attempt 1 on 7dae153ae (DEV-1713 merge, a tag change that doesn''t touch the Agents page) failed: AssertionError expected { all: false, counts: false, … } to match object { head: true, counts: true } at smoke/tests/ui.agent-jobs.smoke.spec.ts:683. Attempt 2, the same commit, passed. main 00480e6ac passed. The spec is already in the wall-clock group. Check: npm run smoke repeated on CI. Done: the test waits for the hold rows instead of reading them once.'
 tags:
 - health
@@ -243,5 +282,44 @@ history:
     new: '@merge'
   - field: tags
     old: health, spare, ui, review-passed
+    new: health, spare, ui
+- at: 2026-12-24T19:35:47.574326+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare, ui
+    new: health, spare, ui, live-pending
+- at: 2026-12-24T19:36:24.081279+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-24T19:36:24.543807+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-24T19:36:24.910016+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, ui, live-pending
+    new: health, spare, ui, live-closing
+- at: 2026-12-24T19:36:26.004137+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-24T19:36:30.544186+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-24T19:36:30.756060+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, ui, live-closing
     new: health, spare, ui
 fix_provider: claude

@@ -11,7 +11,7 @@ lotar tasks <ACTION> [OPTIONS]   # alias
 ```
 
 - All global flags (`--project/-p`, `--tasks-dir`, `--format`, `--log-level`, `--verbose`) behave exactly as they do for the top-level commands because this mode reuses the same workspace/project detection logic.
-- Running `lotar task` (or `lotar tasks`) with no action lists the available actions; `lotar task <ACTION> --help` shows one action's arguments and options.
+- Running `lotar task` (or `lotar tasks`) with no action lists the available actions, as `lotar task -h` does; `lotar task <ACTION> --help` shows one action's arguments and options.
 - A number on its own (`123`) means the current or default project's ticket. If that project has none, it means the only ticket with that number; if several projects have one, the command lists their IDs, changes nothing and exits 1. With `--project`, only that project is searched.
 
 ## Actions at a glance

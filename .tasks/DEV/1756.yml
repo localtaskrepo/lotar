@@ -3,8 +3,9 @@ status: Todo
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-24T17:57:41.469563+00:00
-modified: 2026-12-24T17:57:46.497457+00:00
+modified: 2026-12-24T19:37:50.481800+00:00
 effort: 2.30pt
 relationships:
   depends_on:
@@ -15,6 +16,7 @@ description: 'Found: reviewing DEV-1744. Its phone CSS in view/features/agents/A
 tags:
 - ui
 - health
+- spare
 custom_fields:
   finding: review:agents-waits-line-eight-reasons
 history:
@@ -33,3 +35,14 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1744"]}'
+- at: 2026-12-24T19:37:50.355429+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, health
+    new: ui, health, spare
+- at: 2026-12-24T19:37:50.481800+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

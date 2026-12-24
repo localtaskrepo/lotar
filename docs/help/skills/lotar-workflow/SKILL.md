@@ -54,7 +54,7 @@ Do not call both transports for each operation or repeatedly dump every schema.
 | Ask a choice | `task_comment_add` with `id`, `text`, `question.options` | `comment "$TASK_ID" --question "Which?" --option "a: First" --option "b: Second" --recommend a` |
 | Hand off | `task_comment_add` with `report` | `comment "$TASK_ID" -m "Outcome" --commit "<sha>: <what>" --dropped "<sha>: <why>" --check "<cmd>=passed\|failed\|not_run: <why>" --next "<step>"` |
 | State | `task_update` with `id`, `patch.status` | `status "$TASK_ID" "$STATUS"` |
-| Values/schema | `config_show`; `schema_discover` filtered by `tool` | `config show --project "$PROJECT"`; command `--help` |
+| Values/schema | `config_show`; `schema_discover` filtered by `tool` | `config show --project "$PROJECT"`; options of a command: `<command> -h` |
 
 When the owner has to choose between options, ask with a question comment rather
 than listing "A, B or C?" in prose: the UI shows the options as buttons and the

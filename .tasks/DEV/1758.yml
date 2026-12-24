@@ -5,9 +5,11 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-24T18:21:22.233940+00:00
-modified: 2026-12-24T18:30:54.941734+00:00
+modified: 2026-12-24T19:46:24.663858+00:00
 effort: 2.29pt
 relationships:
+  depends_on:
+  - DEV-1752
   related:
   - DEV-1752
 description: |-
@@ -50,3 +52,8 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-24T19:46:24.663858+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1752"]}'

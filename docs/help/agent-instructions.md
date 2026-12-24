@@ -10,6 +10,7 @@ Use literal values: some agent tools refuse shell variables such as `$?`.
 "${{lotar.bin}}" status ${{ticket.id}} <STATUS> --assignee <ASSIGNEE>   # or without --assignee
 "${{lotar.bin}}" assignee ${{ticket.id}} <ASSIGNEE>
 "${{lotar.bin}}" task edit ${{ticket.id}} --check <N|text> --append <text>   # tick a box, add text; no -D rewrite
+"${{lotar.bin}}" add "<title>" --type <TYPE> --priority <PRIORITY> --tag <TAG> --related <ID> --format json -D - < <file>   # new ticket; all options: add -h
 "${{lotar.bin}}" comment ${{ticket.id}} -F - <<'EOF'
 <one-line outcome>
 

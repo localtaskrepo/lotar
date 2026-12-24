@@ -678,7 +678,7 @@ Every job prompt starts with instructions, then a "This job" section, then the t
 
 The instructions are the base text followed by the profile's own `instructions`:
 
-- The base text is `agent.instructions` when set, otherwise the built-in text in [agent-instructions.md](agent-instructions.md). It covers the `lotar` commands for reading and updating the ticket, retrying a command the sandbox blocks (with the harness's approval, then the repository's documented fallback) before giving up, and how to hand the ticket back when the agent needs a decision or stays blocked. A check that fails on the work still stops a merge. Set `agent.instructions: ""` to leave it out.
+- The base text is `agent.instructions` when set, otherwise the built-in text in [agent-instructions.md](agent-instructions.md). It covers the `lotar` commands for reading and updating the ticket and filing a new one, retrying a command the sandbox blocks (with the harness's approval, then the repository's documented fallback) before giving up, and how to hand the ticket back when the agent needs a decision or stays blocked. A check that fails on the work still stops a merge. Set `agent.instructions: ""` to leave it out.
 - `agents.<name>.instructions` is added after it, so a phase agent keeps the base text.
 
 ```yaml

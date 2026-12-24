@@ -11,7 +11,7 @@ fn words(line: &str) -> Vec<String> {
 
 fn by_flag(line: &str) -> HelpRequest {
     let words = words(line);
-    for_flag(&words[0], &words[1..])
+    for_flag(&words[0], &words[1..], true)
 }
 
 fn by_topic(line: &str) -> HelpRequest {
@@ -86,11 +86,11 @@ fn shortcuts_without_a_page_show_their_options() {
 #[test]
 fn commands_with_a_page_and_topics_keep_it() {
     for command in ["add", "list", "ls", "comment", "status", "task", "tasks", "agent", "config", "sprint", "release", "stats", "git"] {
-        assert_eq!(by_flag(command), HelpRequest::Page(command.into()));
+        assert!(matches!(by_flag(command), HelpRequest::ListAndPage { topic, .. } if topic == command), "{command}");
         assert_eq!(by_topic(command), HelpRequest::Page(command.into()));
     }
     // Words after a command without subcommands are its values.
-    assert_eq!(by_flag("add edit"), HelpRequest::Page("add".into()));
+    assert_eq!(by_flag("add edit"), by_flag("add"));
     assert_eq!(by_topic("task-model"), HelpRequest::Page("task-model".into()));
     assert_eq!(by_topic(""), HelpRequest::Overview);
     assert_eq!(by_flag("nosuchcmd edit"), HelpRequest::Overview);
@@ -113,7 +113,7 @@ fn options_and_their_values_dont_change_which_help_is_shown() {
     }
     assert_eq!(by_topic("--format json task -p list edit"), expected);
     assert_eq!(by_flag("agent ls"), by_flag("agent list-running"), "aliases");
-    assert_eq!(by_flag("task -- edit"), HelpRequest::Page("task".into()));
+    assert_eq!(by_flag("task -- edit"), by_flag("task"));
 }
 
 #[test]
@@ -131,8 +131,7 @@ fn the_binary_prints_one_subcommand() {
     ] {
         assert_eq!(lotar_in(dir.path()).stdout_ok(args), help, "{args:?}");
     }
-    let page = lotar_in(dir.path()).stdout_ok(&["task", "--help"]);
-    assert_eq!(lotar_in(dir.path()).stdout_ok(&["help", "task"]), page);
+    let page = lotar_in(dir.path()).stdout_ok(&["help", "task"]);
     assert!(page.contains("relationships") && !page.contains("Full page:"), "{page}");
 }
 

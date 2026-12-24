@@ -1228,9 +1228,10 @@ fn built_in_instructions_retry_a_sandbox_blocked_command_before_a_handback() {
 }
 
 /// DEV-620: the built-in instructions were 3.9k characters in every job; they say the same in two thirds.
+/// DEV-1750 raised the limit from 2600 for the `lotar add` line, which saves agents the help page.
 #[test]
 fn built_in_instructions_stay_short() {
-    assert!(DEFAULT_AGENT_INSTRUCTIONS.chars().count() <= 2600, "{} characters", DEFAULT_AGENT_INSTRUCTIONS.chars().count());
+    assert!(DEFAULT_AGENT_INSTRUCTIONS.chars().count() <= 2760, "{} characters", DEFAULT_AGENT_INSTRUCTIONS.chars().count());
 }
 
 #[test]

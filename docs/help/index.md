@@ -35,4 +35,4 @@ Reference Guides
 - [Shell Completions](./completions.md)
 - [Agent Instructions Template](./agent-instructions.md)
 
-In the terminal, `lotar help topics` lists every page and `lotar help <topic>` shows one. `lotar <command> <subcommand> --help` shows only that subcommand's options.
+In the terminal, `lotar help topics` lists every page and `lotar help <topic>` shows one. `lotar <command> -h` lists a command's options, one line each, and `lotar <command> --help` adds its whole page. `lotar <command> <subcommand> --help` shows only that subcommand's options.

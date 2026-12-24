@@ -7,9 +7,11 @@ use clap::{Arg, Command};
 pub enum HelpRequest {
     /// The page of this topic (docs/help).
     Page(String),
+    /// A command's list of options, ready to print, then the page of `topic`.
+    ListAndPage { list: String, topic: String },
     /// The overview of all commands.
     Overview,
-    /// One subcommand's help, ready to print.
+    /// The usage, arguments and options of one command, ready to print.
     Subcommand(String),
     /// The message for a word that is no subcommand of its group.
     UnknownSubcommand(String),
@@ -33,8 +35,10 @@ pub fn for_topic(rest: &[String]) -> HelpRequest {
     descend(command, &rest[idx + 1..]).unwrap_or_else(|| HelpRequest::Page(topic.clone()))
 }
 
-/// `lotar <command> … --help`; `rest` is what follows the command word.
-pub fn for_flag(command_word: &str, rest: &[String]) -> HelpRequest {
+/// `lotar <command> … --help`, or `-h` when not `full`; `rest` is what follows
+/// the command word. For a command with a page, `-h` prints only its options and
+/// `--help` the page after them (DEV-1750); a subcommand's help is the same for both.
+pub fn for_flag(command_word: &str, rest: &[String], full: bool) -> HelpRequest {
     let cli = built_cli();
     let Some(command) = cli.find_subcommand(command_word) else {
         return HelpRequest::Overview;
@@ -44,7 +48,14 @@ pub fn for_flag(command_word: &str, rest: &[String]) -> HelpRequest {
     }
     // `edit`, `init`, `pull` and the like are answered by another command's page.
     let shares_page = cli.find_subcommand(page_of(command)).is_some_and(|owner| owner.get_name() != command.get_name());
-    if shares_page { HelpRequest::Subcommand(render(command, command)) } else { HelpRequest::Page(command_word.to_string()) }
+    if shares_page {
+        return HelpRequest::Subcommand(render(command, command));
+    }
+    let list = render_list(command, "Print this list; --help adds the full page");
+    if full {
+        return HelpRequest::ListAndPage { list, topic: command_word.to_string() };
+    }
+    HelpRequest::Subcommand(format!("{list}\nFull page: lotar {} --help", command.get_name()))
 }
 
 /// `lotar <group> help <subcommand>`, the same as `lotar <group> <subcommand> --help`;
@@ -119,11 +130,16 @@ fn page_of(command: &Command) -> &str {
 
 fn render(command: &Command, top: &Command) -> String {
     // `--help` and `-h` print the same, so clap's pointer from one to the other goes.
-    let mut command = command.clone().mut_arg("help", |arg| arg.help("Print help"));
+    format!("{}\nFull page: lotar help {}", render_list(command, "Print help"), page_of(top))
+}
+
+/// clap's own list, one line per option, so no option can be missing.
+fn render_list(command: &Command, about_help: &'static str) -> String {
+    let mut command = command.clone().mut_arg("help", |arg| arg.help(about_help));
     if command.has_subcommands() {
         command = command.mut_subcommand("help", |help| help.hide(true));
     }
-    format!("{}\nFull page: lotar help {}", command.render_help(), page_of(top))
+    command.render_help().to_string()
 }
 
 fn unknown(group: &Command, word: &str) -> String {

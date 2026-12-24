@@ -58,9 +58,22 @@ pub struct Cli {
     pub command: Commands,
 }
 
+/// The examples in `lotar add -h` (DEV-1750); a test runs each one.
+const ADD_EXAMPLES: &str = r#"Examples:
+  lotar add "Fix login crash" --type bug --priority high --tag web --related AUTH-12
+  lotar add "Fix login crash" --format json -D - < description.md
+  lotar add "CI red on main" --finding ci:main -D "The lint job fails""#;
+
+/// The examples in `lotar comment -h`.
+const COMMENT_EXAMPLES: &str = r#"Examples:
+  lotar comment AUTH-12                       (no text: lists the comments)
+  lotar comment AUTH-12 -F - < comment.md
+  lotar comment AUTH-12 "Fixed" --commit "5b7385dc: the fix" --check "npm test=passed" --next "review""#;
+
 #[derive(Subcommand)]
 pub enum Commands {
     /// Quick add task with smart defaults
+    #[command(after_help = ADD_EXAMPLES)]
     Add(AddArgs),
 
     /// Quick list tasks  
@@ -158,7 +171,7 @@ pub enum Commands {
     },
 
     /// Add a comment to a task (shortcut)
-    #[command(alias = "c")]
+    #[command(alias = "c", after_help = COMMENT_EXAMPLES)]
     Comment {
         /// Task ID (with or without project prefix)
         id: String,

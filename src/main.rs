@@ -58,9 +58,10 @@ fn main() {
         return;
     }
     let before_separator = args.iter().position(|arg| arg == "--").unwrap_or(args.len());
-    let has_help_flag = args[1..before_separator].iter().any(|arg| arg == "--help" || arg == "-h");
-    if has_help_flag {
-        show_help(command_idx.map_or(HelpRequest::Overview, |idx| subcommand_help::for_flag(&args[idx], &args[idx + 1..])));
+    let has_flag = |flag: &str| args[1..before_separator].iter().any(|arg| arg == flag);
+    let full_help = has_flag("--help");
+    if full_help || has_flag("-h") {
+        show_help(command_idx.map_or(HelpRequest::Overview, |idx| subcommand_help::for_flag(&args[idx], &args[idx + 1..], full_help)));
         return;
     }
     if let Some(request) = command_idx.and_then(|idx| subcommand_help::for_help_word(&args[idx], &args[idx + 1..])) {
@@ -657,6 +658,10 @@ fn show_help(request: HelpRequest) {
     let renderer = output::OutputRenderer::new(output::OutputFormat::Text, output::LogLevel::Warn);
     match request {
         HelpRequest::Page(topic) => show_command_help(&topic),
+        HelpRequest::ListAndPage { list, topic } => {
+            renderer.emit_raw_stdout(&list);
+            show_command_help(&topic);
+        }
         HelpRequest::Overview => show_enhanced_help(),
         HelpRequest::Subcommand(text) => renderer.emit_raw_stdout(&text),
         HelpRequest::UnknownSubcommand(message) => {

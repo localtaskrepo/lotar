@@ -210,11 +210,6 @@ pub struct AddArgs {
     #[serde(default)]
     pub bundle: Option<String>,
 
-    /// Links stored with the new task (DEV-494)
-    #[command(flatten)]
-    #[serde(flatten)]
-    pub relationships: AddRelationshipArgs,
-
     /// Preview without writing
     #[arg(long, short = 'n')]
     #[serde(default)]
@@ -224,6 +219,11 @@ pub struct AddArgs {
     #[arg(long, short = 'e')]
     #[serde(default)]
     pub explain: bool,
+
+    /// Links stored with the new task (DEV-494)
+    #[command(flatten)]
+    #[serde(flatten)]
+    pub relationships: AddRelationshipArgs,
 }
 
 /// Question and answer comments (DEV-488), review comments (DEV-489), and

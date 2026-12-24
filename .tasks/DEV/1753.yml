@@ -1,11 +1,11 @@
 title: The queue worker inherits macOS background priority, also across upgrades, so merge checks and pushes time out
-status: Reviewing
+status: Merging
 priority: High
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-24T17:52:54.286902+00:00
-modified: 2026-12-24T19:08:34.519840+00:00
+modified: 2026-12-24T19:44:01.559462+00:00
 effort: 2.30pt
 relationships:
   related:
@@ -58,11 +58,29 @@ comments:
       reason: the merge runs the full suites
     next: review, then merge
   job: job-20261224T175734.593Z-329
+- date: 2026-12-24T19:43:49.422433+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read: `732580a57` (the only commit on `main..HEAD`), the ticket's Done when, the fix comment, AGENTS.md, and the recent main commits to `agent_queue_service.rs`, `instance.rs` and `queue.rs`. The branch merges cleanly onto the current main (`git merge-tree`), which is 4 commits ahead.
+    - Done when is met:
+      - In the background class, `run_worker_process` waits in `worker_priority::runs_here` until a normal-priority server's worker takes the lock, with limits of 2 min overall and 30 s once the server is gone.
+      - `hand_off_queue` waits for a server that is restarting.
+      - Without a server it runs the queue at once. On other systems nothing changes: `in_background_class` returns `None`.
+    - Nothing is lost or started twice: the waiting worker never takes the lock, and the server's worker takes it the usual way (`try_worker_lock`).
+    - `lotar agent queue` shows the warning in text and as `worker_background` in JSON. `docs/help/agent.md` documents both, plus `started_by_server`. This is CLI JSON only, so no REST types change.
+    - Both new integration tests fail before the fix: they assert on `started_by_server` and `worker_background`, which only the fix adds. They are macOS-only, and CI runs Linux and Windows, so only local runs execute them.
+    - Reran: `cargo nextest run -p lotar-agent -p lotar-lib -E 'test(/dev1753/) or test(/worker_priority/) or test(/dev592/)'` passed 22 of 22 at priority 31. `cargo clippy --all-targets --all-features -p lotar-agent -p lotar-lib` passed with no warnings. `cargo fmt --check` and `prettier --check docs/help/agent.md` passed.
+    - Not rerun: the real `taskpolicy -b` run (the fix comment gives priorities 4 → 31), `npm run lint` as a whole, and the full suites (the merge runs them).
+    - No UI changes; no findings filed.
+  job: job-20261224T182013.609Z-351
 references:
 - code: crates/lotar-agent/src/services/agent_queue_service.rs#3764-3807
 - code: crates/lotar-agent/src/services/agent_queue_service.rs#2095-2108
 - file: docs/help/agent.md
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0e5812b2c157acf1fbad4841fbcd28b442c9006c4bfe996d72f6ba812a269ba4
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7479f73ab3a7098c9618ccf4a2e9d2a07294085d19c2d6eb2cb4c69f5eb78241
 description: |-
   The queue worker (`lotar agent worker`) keeps the priority of the process that started it, and an upgrade passes it on. On the owner's Mac a worker started in macOS's background class on 2026-12-22 has handed that class to its successor. Merge checks and pushes run several times slower there and hit their time limits, and a merge agent then reruns them and they pass. Found in the friction pass DEV-1751.
 
@@ -184,4 +202,27 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1765"]}'
+- at: 2026-12-24T19:41:39.200066+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7479f73ab3a7098c9618ccf4a2e9d2a07294085d19c2d6eb2cb4c69f5eb78241
+- at: 2026-12-24T19:43:49.779621+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent, spare
+    new: agent, spare, review-passed
+- at: 2026-12-24T19:44:01.559462+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: agent, spare, review-passed
+    new: agent, spare
 fix_provider: claude
