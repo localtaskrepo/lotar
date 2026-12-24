@@ -198,6 +198,8 @@ A pull stores the Jira version's name or the milestone's title without a leading
 
 A pulled status, priority or type must exist in the project. If it does not, that issue fails and the report lists the allowed values. Extend `values` or the project config to fix it. When several local values map to the same remote value, a pull keeps the task's current value. A new task, or one whose value is not among them, gets the project's default status when it is one of them, else the status listed first in `issue.states`; a priority or type gets the first one in alphabetical order.
 
+A push compares each mapped field with the issue and sends only what differs. In titles, descriptions and custom text fields, a change from lower to upper case counts. Labels, statuses, people and other names, and values translated through `values`, compare without case. Line endings and blank lines at the start or end of a text don't count.
+
 ## Jira and GitHub notes
 
 **Jira**

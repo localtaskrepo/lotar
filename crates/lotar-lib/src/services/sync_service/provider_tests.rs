@@ -1020,3 +1020,144 @@ mod push_tags {
         assert_eq!(push(&resolver, &remote, None).entries.len(), 2, "no push_tags pushes every task");
     }
 }
+
+/// DEV-1737: free text compares with its case, names without.
+mod text_case {
+    use super::*;
+
+    fn mapped(provider: SyncProvider, fields: &[(&str, &str)]) -> (tempfile::TempDir, TasksDirectoryResolver, SyncRemoteConfig) {
+        let (temp, resolver, mut remote) = workspace(provider);
+        let path = crate::utils::paths::global_config_path(temp.path());
+        let mut config = fs::read_to_string(&path).unwrap();
+        config.push_str("custom:\n  fields: [notes]\n");
+        fs::write(path, config).unwrap();
+        for (local, field) in fields {
+            remote.mapping.insert((*local).into(), SyncFieldMapping::Simple((*field).into()));
+        }
+        (temp, resolver, remote)
+    }
+
+    fn github() -> (tempfile::TempDir, TasksDirectoryResolver, SyncRemoteConfig) {
+        mapped(SyncProvider::Github, &[("title", "title"), ("description", "body"), ("tags", "labels"), ("assignee", "assignees")])
+    }
+
+    fn jira() -> (tempfile::TempDir, TasksDirectoryResolver, SyncRemoteConfig) {
+        mapped(
+            SyncProvider::Jira,
+            &[("title", "summary"), ("description", "description"), ("tags", "labels"), ("notes", "customfield_1"), ("priority", "customfield_2")],
+        )
+    }
+
+    fn github_issue(title: &str, body: &str) -> JsonValue {
+        json!({"number": 7, "title": title, "body": body, "state": "open", "labels": [{"name": "Backend"}], "assignees": [{"login": "Ada"}]})
+    }
+
+    fn jira_issue(summary: &str, description: &JsonValue) -> JsonValue {
+        json!({"key": "ENG-7", "fields": {
+            "summary": summary, "description": description, "labels": ["Backend"], "customfield_1": "some notes", "customfield_2": "high",
+        }})
+    }
+
+    fn linked_task(resolver: &TasksDirectoryResolver, provider: SyncProvider) -> String {
+        let mut storage = Storage::new(&resolver.path);
+        let task = TaskService::create(&mut storage, TaskCreate { title: "Local".into(), project: Some("TEST".into()), ..Default::default() }).unwrap();
+        let reference = if provider == SyncProvider::Jira { "ENG-7" } else { "org/repo#7" };
+        attach_sync_reference(&mut storage, &task.id, provider_label(&provider), reference).unwrap();
+        task.id
+    }
+
+    fn pull(resolver: &TasksDirectoryResolver, remote: &SyncRemoteConfig, api: &MockApi, id: &str) {
+        let mut recorder = recorder(SyncDirection::Pull, false);
+        let mut journal = SyncJournal::open(&resolver.path, false).unwrap();
+        perform_pull(
+            SyncTarget { resolver, remote, task_id: Some(id), dry_run: false },
+            "TEST",
+            None,
+            &api.client(remote.provider),
+            SyncSinks { recorder: &mut recorder, warnings: &mut Vec::new(), journal: &mut journal },
+        )
+        .unwrap();
+    }
+
+    /// Pushes the task; returns the JSON body of each write.
+    fn push(resolver: &TasksDirectoryResolver, remote: &SyncRemoteConfig, api: &MockApi, id: &str) -> Vec<JsonValue> {
+        let mut recorder = recorder(SyncDirection::Push, false);
+        let mut journal = SyncJournal::open(&resolver.path, false).unwrap();
+        perform_push(
+            SyncTarget { resolver, remote, task_id: Some(id), dry_run: false },
+            Some("TEST"),
+            Some(&api.client(remote.provider)),
+            SyncSinks { recorder: &mut recorder, warnings: &mut Vec::new(), journal: &mut journal },
+        )
+        .unwrap();
+        api.requests().iter().filter(|request| request.method != "GET").map(|request| serde_json::from_str(&request.body).unwrap()).collect()
+    }
+
+    fn edit(resolver: &TasksDirectoryResolver, id: &str, update: TaskUpdate) {
+        TaskService::update(&mut Storage::new(&resolver.path), id, update).unwrap();
+    }
+
+    #[test]
+    fn github_push_sends_a_case_only_title_and_body_edit() {
+        let (_temp, resolver, remote) = github();
+        let id = linked_task(&resolver, SyncProvider::Github);
+        let api = MockApi::start(|_| ok(github_issue("fix login", "old text")));
+        pull(&resolver, &remote, &api, &id);
+
+        edit(
+            &resolver,
+            &id,
+            TaskUpdate {
+                title: Some("Fix Login".into()),
+                description: Some("Old Text".into()),
+                tags: Some(vec!["backend".into()]),
+                assignee: Some("ada".into()),
+                ..Default::default()
+            },
+        );
+        assert_eq!(push(&resolver, &remote, &api, &id), vec![json!({"title": "Fix Login", "body": "Old Text"})], "labels and assignees differ only in case");
+    }
+
+    #[test]
+    fn jira_push_sends_a_case_only_text_edit() {
+        let (_temp, resolver, remote) = jira();
+        let id = linked_task(&resolver, SyncProvider::Jira);
+        let api = MockApi::start(|_| ok(jira_issue("fix login", &jira_text_to_adf("old text"))));
+        pull(&resolver, &remote, &api, &id);
+
+        edit(
+            &resolver,
+            &id,
+            TaskUpdate {
+                title: Some("Fix Login".into()),
+                description: Some("Old Text".into()),
+                tags: Some(vec!["backend".into()]),
+                custom_fields: Some(CustomFields::from_iter([("notes".to_string(), crate::types::custom_value_string("Some Notes"))])),
+                ..Default::default()
+            },
+        );
+        let sent = json!({"fields": {"summary": "Fix Login", "description": jira_text_to_adf("Old Text"), "customfield_1": "Some Notes"}});
+        assert_eq!(push(&resolver, &remote, &api, &id), vec![sent], "labels and the priority differ only in case");
+    }
+
+    #[test]
+    fn a_push_right_after_a_pull_sends_nothing() {
+        let text = "\r\nFirst Line\r\nsecond line  \r\n\r\n- Item\r\n\r\n\r\n";
+        let code = json!({"type": "doc", "version": 1, "content": [
+            {"type": "codeBlock", "content": [{"type": "text", "text": "Let a\r\nlet B\r\n"}]},
+            {"type": "paragraph", "content": []},
+        ]});
+        let issues = [
+            (SyncProvider::Github, github_issue(" Fix\tLogin ", text)),
+            (SyncProvider::Jira, jira_issue(" Fix\tLogin ", &json!(text))),
+            (SyncProvider::Jira, jira_issue("Fix Login", &code)),
+        ];
+        for (provider, issue) in issues {
+            let (_temp, resolver, remote) = if provider == SyncProvider::Jira { jira() } else { github() };
+            let id = linked_task(&resolver, provider);
+            let api = MockApi::start(move |_| ok(issue.clone()));
+            pull(&resolver, &remote, &api, &id);
+            assert_eq!(push(&resolver, &remote, &api, &id), Vec::<JsonValue>::new(), "{provider:?}");
+        }
+    }
+}

@@ -163,6 +163,7 @@ mapping:
 - Push:
   - Only mapped fields are updated remotely.
   - Unmapped remote fields remain untouched.
+  - A mapped field is sent only when it differs from the issue. Free text (title, description, custom text fields without `values`) compares with case, ignoring CRLF line endings and surrounding blank space; names (status, labels, people, types, priorities, values mapped through `values`) compare without case.
 
 This guarantees pull→push and push→pull round-trips are no-ops unless a mapped field changed on the source side.
 

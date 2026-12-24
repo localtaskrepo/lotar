@@ -66,6 +66,8 @@ impl GithubIssuePayload {
 pub(super) struct JiraIssuePayload {
     pub(super) fields: JsonMap<String, JsonValue>,
     pub(super) desired_status: Option<String>,
+    /// Fields holding free text, compared with their case; others hold names.
+    pub(super) text_fields: HashSet<String>,
 }
 
 impl JiraIssuePayload {
@@ -94,6 +96,9 @@ pub(super) fn build_jira_payload(
         if remote_field.eq_ignore_ascii_case("status") {
             payload.desired_status = value.to_string_value();
             continue;
+        }
+        if is_jira_text_field(local_key, &remote_field, &value, &detail) {
+            payload.text_fields.insert(remote_field.clone());
         }
         apply_jira_field(&mut payload.fields, &remote_field, value, client, lookup, warnings);
     }
@@ -129,6 +134,19 @@ pub(super) fn build_jira_payload(
     }
 
     payload
+}
+
+/// Whether a push writes free text to this field. A status, person or tag, or
+/// a value translated through `values`, is a name wherever it is stored.
+fn is_jira_text_field(local_key: &str, remote_field: &str, value: &FieldValue, detail: &SyncFieldMappingDetail) -> bool {
+    match remote_field.to_ascii_lowercase().as_str() {
+        "summary" | "description" => true,
+        "issuetype" | "priority" | "assignee" | "reporter" | "labels" | "fixversions" | "versions" => false,
+        _ => {
+            let is_name = local_key == "tags" || (is_scalar_local_field(local_key) && !matches!(local_key, "title" | "description"));
+            !is_name && detail.values.is_empty() && matches!(value, FieldValue::String(_))
+        }
+    }
 }
 
 pub(super) fn build_github_payload(
@@ -309,12 +327,17 @@ pub(super) fn filter_jira_payload_against_issue(issue: &JsonValue, payload: &mut
                 .and_then(|user| user.get("accountId"))
                 .and_then(|v| v.as_str())
                 .map(|id| FieldValue::String(id.to_string()))
+        } else if field.eq_ignore_ascii_case("description") {
+            // Through ADF and back, as the pulled text goes in a push, so
+            // spacing that ADF doesn't keep is no difference.
+            read_jira_field(issue, field).map(|text| FieldValue::String(jira_adf_to_text(&jira_text_to_adf(&text.to_string_value().unwrap_or_default()))))
         } else {
             read_jira_field(issue, field)
         };
         let is_version = matches!(field.to_ascii_lowercase().as_str(), "fixversions" | "versions");
         let matches = match (desired.as_ref(), current.as_ref()) {
             (Some(desired), Some(current)) if is_version => version_values_match(desired, current),
+            (Some(desired), Some(current)) if payload.text_fields.contains(field) => text_values_match(field, desired, current),
             (Some(desired), Some(current)) => field_values_match(desired, current),
             _ => false,
         };
@@ -345,7 +368,7 @@ pub(super) fn filter_github_payload_against_issue(issue: &JsonValue, payload: &m
 
     if let Some(title) = payload.title.clone() {
         let desired = FieldValue::String(title);
-        let matches = read_github_field(issue, "title").as_ref().map(|current| field_values_match(&desired, current)).unwrap_or(false);
+        let matches = read_github_field(issue, "title").as_ref().map(|current| text_values_match("title", &desired, current)).unwrap_or(false);
         if matches {
             payload.title = None;
         } else {
@@ -355,7 +378,7 @@ pub(super) fn filter_github_payload_against_issue(issue: &JsonValue, payload: &m
 
     if let Some(body) = payload.body.clone() {
         let desired = FieldValue::String(body);
-        let matches = read_github_field(issue, "body").as_ref().map(|current| field_values_match(&desired, current)).unwrap_or(false);
+        let matches = read_github_field(issue, "body").as_ref().map(|current| text_values_match("body", &desired, current)).unwrap_or(false);
         if matches {
             payload.body = None;
         } else {
@@ -431,12 +454,12 @@ mod tests {
                 ("assignee".to_string(), json!({"accountId": "557058:ada"})),
                 ("description".to_string(), jira_text_to_adf(&jira_adf_to_text(&issue["fields"]["description"]))),
             ]),
-            desired_status: None,
+            ..Default::default()
         };
         let changed = filter_jira_payload_against_issue(&issue, &mut payload);
         assert!(changed.is_empty(), "nothing changed: {changed:?}");
 
-        let mut payload = JiraIssuePayload { fields: JsonMap::from_iter([("assignee".to_string(), json!({"accountId": "557058:bob"}))]), desired_status: None };
+        let mut payload = JiraIssuePayload { fields: JsonMap::from_iter([("assignee".to_string(), json!({"accountId": "557058:bob"}))]), ..Default::default() };
         assert_eq!(filter_jira_payload_against_issue(&issue, &mut payload), vec!["assignee".to_string()]);
     }
 }

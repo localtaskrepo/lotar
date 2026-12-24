@@ -49,6 +49,17 @@ pub(super) fn field_values_match(a: &FieldValue, b: &FieldValue) -> bool {
     normalize_field_values(a) == normalize_field_values(b)
 }
 
+/// Free text keeps its case. Line endings and blank space around the text
+/// don't count, nor do line breaks in a title, which a pull puts on one line.
+pub(super) fn text_values_match(field: &str, a: &FieldValue, b: &FieldValue) -> bool {
+    let is_title = matches!(field.to_ascii_lowercase().as_str(), "title" | "summary");
+    let normalize = |value: &FieldValue| {
+        let text = value.to_string_value().unwrap_or_default().replace("\r\n", "\n");
+        if is_title { crate::storage::task::single_line_title(text) } else { text }
+    };
+    normalize(a) == normalize(b)
+}
+
 /// Version names compare without a leading `v`, which a pull drops.
 pub(super) fn version_values_match(a: &FieldValue, b: &FieldValue) -> bool {
     let unprefixed = |value: &FieldValue| FieldValue::List(value.to_list_value().iter().map(|name| without_version_prefix(name).to_string()).collect());
