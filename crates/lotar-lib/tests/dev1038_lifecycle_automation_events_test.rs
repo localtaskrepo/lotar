@@ -197,6 +197,7 @@ fn shipping_a_release_runs_on_its_active_tickets_once() {
     TaskService::delete_with_receipt(&mut storage, &deleted, None, false).unwrap();
 
     ReleaseService::mark_released(&ws.tasks, release, None).unwrap();
+    ReleaseService::mark_released(&ws.tasks, release, None).unwrap();
     ReleaseService::mark_released(&ws.tasks, release, Some("2026-12-05T00:00:00Z".into())).unwrap();
     assert_eq!(comments(&ws.tasks, &shipped), vec!["released 1.4.0 Winter".to_string()]);
     // A deleted ticket only keeps its tombstone file.

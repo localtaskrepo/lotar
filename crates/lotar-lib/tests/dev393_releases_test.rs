@@ -266,6 +266,72 @@ fn rest_creates_fills_releases_and_marks_them_released() {
     assert_eq!(body["data"]["removed_from"].as_array().unwrap().len(), 2);
 }
 
+// Releasing again (DEV-1722)
+
+#[test]
+fn cli_releasing_again_keeps_the_date_unless_at_is_given() {
+    let ws = workspace();
+    create_release(&ws.tasks_dir, "1.0.0");
+    cli(&ws, &["release", "release", "1.0.0", "--at", "2026-01-01"]);
+    let file = ws.tasks_dir.join("@releases/1.yml");
+    let before = std::fs::read_to_string(&file).unwrap();
+
+    let output = common::lotar_cmd().unwrap().args(["release", "release", "1.0.0"]).current_dir(ws.tmp.path()).output().unwrap();
+    let said = format!("{}{}", String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr));
+    assert!(output.status.success(), "{said}");
+    assert!(said.contains("Release #1 (1.0.0) is unchanged: released 2026-01-01."), "{said}");
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), before, "nothing is written");
+
+    let again = cli(&ws, &["release", "release", "1.0.0"]);
+    assert_eq!((&again["changed"], &again["release"]["released_at"]), (&json!(false), &json!("2026-01-01")), "{again}");
+    let moved = cli(&ws, &["release", "release", "1.0.0", "--at", "2026-01-02"]);
+    assert_eq!((&moved["changed"], &moved["release"]["released_at"]), (&json!(true), &json!("2026-01-02")), "{moved}");
+}
+
+#[test]
+fn rest_and_mcp_releasing_again_keep_the_date_unless_at_is_given() {
+    let ws = workspace();
+    let _env = EnvVarGuard::set("LOTAR_TASKS_DIR", &ws.tasks_dir.to_string_lossy());
+    create_release(&ws.tasks_dir, "1.0.0");
+    let release = |body: Value| {
+        let (status, answer) = rest("POST", "/api/releases/release", &[], body);
+        assert_eq!(status, 200, "{answer}");
+        (answer["data"]["changed"].clone(), answer["data"]["release"]["released_at"].clone())
+    };
+    assert_eq!(release(json!({"release": 1, "at": "2026-01-01"})), (json!(true), json!("2026-01-01")));
+    let file = ws.tasks_dir.join("@releases/1.yml");
+    let before = std::fs::read_to_string(&file).unwrap();
+
+    assert_eq!(release(json!({"release": 1})), (json!(false), json!("2026-01-01")));
+    assert_eq!(release(json!({"release": 1, "at": ""})), (json!(false), json!("2026-01-01")));
+    let again = tool_result(1, "release_release", &json!({"release": 1}));
+    assert_eq!((&again["changed"], &again["release"]["released_at"]), (&json!(false), &json!("2026-01-01")), "{again}");
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), before, "nothing is written");
+
+    assert_eq!(release(json!({"release": 1, "at": "2026-01-02"})), (json!(true), json!("2026-01-02")));
+}
+
+#[test]
+fn releasing_at_once_keeps_the_first_date() {
+    let ws = workspace();
+    let id = create_release(&ws.tasks_dir, "1.0.0");
+    let start = std::sync::Barrier::new(8);
+    let outcomes: Vec<(Option<String>, bool)> = std::thread::scope(|scope| {
+        let calls: Vec<_> = (0..8)
+            .map(|_| {
+                scope.spawn(|| {
+                    start.wait();
+                    let (record, changed) = ReleaseService::mark_released(&ws.tasks_dir, id, None).unwrap();
+                    (record.release.released_at, changed)
+                })
+            })
+            .collect();
+        calls.into_iter().map(|call| call.join().unwrap()).collect()
+    });
+    assert_eq!(outcomes.iter().filter(|(_, changed)| *changed).count(), 1, "{outcomes:?}");
+    assert!(outcomes.iter().all(|(at, _)| at.is_some() && *at == outcomes[0].0), "{outcomes:?}");
+}
+
 // MCP
 
 #[test]

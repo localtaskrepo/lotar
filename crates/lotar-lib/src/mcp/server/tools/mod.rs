@@ -222,7 +222,10 @@ fn all_tool_definitions(enum_hints: Option<&EnumHints>) -> Vec<Value> {
         make_release_assign_tool("release_move", "Move tasks to a release: their other releases are replaced by this one."),
         make_release_assign_tool("release_remove", "Remove tasks from a release."),
         make_release_backlog_tool(),
-        make_release_mark_tool("release_release", "Mark a release as released, at `at` (RFC 3339 or YYYY-MM-DD; defaults to now)."),
+        make_release_mark_tool(
+            "release_release",
+            "Mark a release as released, at `at` (RFC 3339 or YYYY-MM-DD; defaults to now). Without `at`, a release already out keeps its date.",
+        ),
         make_release_mark_tool("release_reopen", "Mark a released release as planned again (clears released_at)."),
         make_project_list_tool(enum_hints),
         make_project_stats_tool(enum_hints),

@@ -230,7 +230,7 @@ or journal data. Unavailable locks and pending recovery are reported explicitly.
 
 ### `release_release` / `release_reopen`
 - **Params:** `release`, and for `release_release` an optional `at` (defaults to now).
-- **Effect:** Sets or clears `released_at`. Response as `release_update`.
+- **Effect:** Sets or clears `released_at`. Without `at`, a release that is already released keeps its date and `changed` is false; a given `at` replaces the date. Response as `release_update`.
 
 ### `release_delete`
 - **Params:** `release`.

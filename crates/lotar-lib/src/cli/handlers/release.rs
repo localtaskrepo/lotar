@@ -289,7 +289,8 @@ fn emit_mutation(response: &ReleaseMutationResponse, verb: &str, renderer: &Outp
     } else if response.changed {
         renderer.emit_success(format_args!("{verb} release #{} ({}).", item.id, item.display_name));
     } else {
-        renderer.emit_info(format_args!("Release #{} ({}) is unchanged.", item.id, item.display_name));
+        let released = item.released_at.as_deref().map(|at| format!(": released {at}")).unwrap_or_default();
+        renderer.emit_info(format_args!("Release #{} ({}) is unchanged{released}.", item.id, item.display_name));
     }
 }
 

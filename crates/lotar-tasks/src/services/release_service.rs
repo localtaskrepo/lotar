@@ -232,6 +232,11 @@ impl ReleaseService {
     /// Apply a patch under the releases lock. Returns the record and whether
     /// anything changed; a no-op leaves the file untouched.
     pub fn update(tasks_root: &Path, id: u32, patch: &ReleasePatch) -> LoTaRResult<(ReleaseRecord, bool)> {
+        Self::update_with(tasks_root, id, |_| patch.clone())
+    }
+
+    /// [`Self::update`] with a patch made from the stored release, under the lock.
+    fn update_with(tasks_root: &Path, id: u32, patch: impl FnOnce(&Release) -> ReleasePatch) -> LoTaRResult<(ReleaseRecord, bool)> {
         let dir = Release::dir(tasks_root);
         if !Release::path_for_id(tasks_root, id).exists() {
             return Err(LoTaRError::ReleaseNotFound(id));
@@ -239,6 +244,7 @@ impl ReleaseService {
         let mut shipped = false;
         let outcome = crate::storage::safety::with_storage_lock(&dir, RELEASE_LOCK_NAME, || -> LoTaRResult<(ReleaseRecord, bool)> {
             let current = Self::get(tasks_root, id)?.release;
+            let patch = patch(&current);
             let mut next = current.clone();
             if let Some(version) = patch.version.as_deref() {
                 next.version = normalize_version(version)?;
@@ -299,10 +305,14 @@ impl ReleaseService {
         }
     }
 
-    /// Mark a release as released at `at` (default now).
+    /// Mark a release as released at `at`; without one, a release that is
+    /// already out keeps its date and a planned one gets the present time.
     pub fn mark_released(tasks_root: &Path, id: u32, at: Option<String>) -> LoTaRResult<(ReleaseRecord, bool)> {
-        let at = at.filter(|text| !text.trim().is_empty()).unwrap_or_else(time::now_rfc3339);
-        Self::update(tasks_root, id, &ReleasePatch { released_at: Some(Some(at)), ..ReleasePatch::default() })
+        let at = at.filter(|text| !text.trim().is_empty());
+        Self::update_with(tasks_root, id, |current| {
+            let at = at.or_else(|| current.released_at.clone()).unwrap_or_else(time::now_rfc3339);
+            ReleasePatch { released_at: Some(Some(at)), ..ReleasePatch::default() }
+        })
     }
 
     /// Mark a released release as planned again.

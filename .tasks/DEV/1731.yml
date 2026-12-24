@@ -1,0 +1,65 @@
+title: harnessmux McpServer::Sse needs an arm in run_inputs.rs mcp_server when lotar moves past harnessmux 0.6.3
+status: InProgress
+priority: Low
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-24T13:29:46.621610+00:00
+modified: 2026-12-24T13:33:13.628813+00:00
+effort: 1.71pt
+relationships:
+  related:
+  - harnessmux:HARN-184
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa79753eb22a50d4918746a6ee322045aa806531800fd8282d19f9a084cabbdd4
+description: |-
+  harnessmux HARN-184 (main deb9fb0) adds `McpServer::Sse`. lotar's exhaustive `match` in `run_inputs.rs` (`mcp_server`) won't compile against the next harnessmux release (or a `[patch.crates-io]` to its main) until it handles it.
+
+  ## Plan
+  0.6.3 is the newest release and has no `Sse`, so an `Sse` arm can't land yet. lotar itself only adds stdio servers, so it needs nothing from harnessmux main now. `mcp_server` reads every remote server (http, sse) through its serialized `url` and `headers` instead: that compiles against 0.6.3 and against harnessmux main, and no dependency moves here.
+
+  ## Done when
+  - [ ] lotar builds without warnings against harnessmux 0.6.3 (`Cargo.toml` and `Cargo.lock` unchanged).
+  - [ ] lotar builds against harnessmux main `deb9fb0` (patched only for a scratch build, not committed).
+  - [ ] A job's recorded inputs show an sse server with its name, url and header names, as an http one; header values never appear. A test covers it and passes with both harnessmux versions.
+  - [ ] stdio and http servers are recorded as before; the REST shape is unchanged.
+tags:
+- spare
+history:
+- at: 2026-12-24T13:29:47.466765+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.71pt
+- at: 2026-12-24T13:29:52.627634+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["harnessmux:HARN-184"]}'
+- at: 2026-12-24T13:30:22.623113+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-24T13:30:22.730800+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-24T13:32:33.510267+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T13:32:35.081197+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa79753eb22a50d4918746a6ee322045aa806531800fd8282d19f9a084cabbdd4
+- at: 2026-12-24T13:33:13.628813+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +10 -1 lines

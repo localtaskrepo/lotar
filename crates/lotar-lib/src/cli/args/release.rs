@@ -103,7 +103,7 @@ pub struct ReleaseAssignArgs {
 pub struct ReleaseMarkArgs {
     /// Release ID (3 or #3), version or label
     pub release: String,
-    /// When it was released (defaults to now)
+    /// When it was released (defaults to now; a release already out keeps its date)
     #[arg(long = "at", value_name = "WHEN")]
     pub at: Option<String>,
 }

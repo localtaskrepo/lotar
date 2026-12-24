@@ -2670,7 +2670,7 @@
     "/api/releases/release": {
       "post": {
         "summary": "Mark a release released",
-        "description": "Sets released_at to at (RFC 3339 or YYYY-MM-DD), or now.",
+        "description": "Sets released_at to at (RFC 3339 or YYYY-MM-DD), or now. Without at, a release that is already released keeps its date and changed is false.",
         "parameters": [{ "$ref": "#/components/parameters/HubFolder" }],
         "requestBody": {
           "required": true,
@@ -8152,7 +8152,7 @@
           },
           "at": {
             "type": "string",
-            "description": "For /api/releases/release: when it was released; defaults to now."
+            "description": "For /api/releases/release: when it was released; defaults to now, or to the stored date when it is already released."
           }
         },
         "required": [

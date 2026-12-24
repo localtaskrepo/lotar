@@ -1,11 +1,11 @@
 title: New worktrees lack npm workspace folders' own node_modules, so agents run npm ci and lose the shared clone
-status: Merging
+status: InProgress
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
+assignee: '@fix'
 created: 2026-12-24T10:41:04.177841+00:00
-modified: 2026-12-24T12:19:05.508082+00:00
+modified: 2026-12-24T13:36:11.288628+00:00
 effort: 2.36pt
 relationships:
   related:
@@ -15,6 +15,7 @@ relationships:
   - DEV-1331
   - DEV-1634
   - DEV-1647
+  - DEV-1523
 comments:
 - date: 2026-12-24T10:58:57.102273+00:00
   author: claude
@@ -62,9 +63,61 @@ comments:
     - Done when 1–3 met; 4 (check with the installed lotar) waits for a release: tag `continues` is set.
     - `worktree.ts create` ran without error. No minor findings filed.
   job: job-20261224T105915.688Z-233
+- date: 2026-12-24T13:32:40.112592+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1711` is in `main`.
+
+    - Rebased `agent/DEV-1711` onto `main` (`29e4e8e20b04`): `30dc627b55c4`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 17 min on `30dc627b55c4`: https://github.com/localtaskrepo/lotar/actions/runs/51591732583
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1711` onto `main` (`ae788792f637`): `5c9543e6fad9`
+    - The CI run passed on `30dc627b55c4`, and the rebase onto `main` was clean: `5c9543e6fad9` landed without a new run
+    - Fast-forwarded `main` to `5c9543e6fad9`
+    - Amended the pending `.tasks` changes into the merged commit: `7befebaee433`
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/1523.yml
+     M .tasks/DEV/1722.yml
+     M .tasks/DEV/1723.yml
+    ```
+    - Pushed 3 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[worktree-size:workspace-node-modules]`
+  report:
+    commits:
+    - hash: f23cad594
+      what: DEV-1708 lotar show refuses --last with --brief or with several tickets, and agents try both
+    - hash: ae788792f
+      what: DEV-1723 lotar show --comment 1-9 fails with one error per number past the last comment
+    - hash: 7befebaee
+      what: DEV-1711 New worktrees lack npm workspace folders' own node_modules, so agents run npm ci and lose the shared clone
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51591732583, on `30dc627b55c4` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51591732583, on `30dc627b55c4` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51591732583, on `30dc627b55c4` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-24T13:36:10.186313+00:00
+  author: automation
+  text: 'DEV-1711 is on main (`@localtaskrepo/lotar` at `7befebaee`, `step lotar` at `7befebaee`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check. Not Done: tag continues says its Done when is still open, so @fix continues it.'
+  report:
+    commits:
+    - hash: 7befebaee4333c02941dddead61bf77b491e859e
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad5e5fb73ad3768486b43d84a81e5505020554b8f0a6e6d7d79583a8c2ba1b1a9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad420bf0b4b771b82de471c8c140a9f545e7f63fe3f652b81f612b4ae3414df76
+releases:
+- 34
 description: |-
   Each gairola job worktree ends up with its own 0.83 GB copy of `node_modules`: 34 GB on `/Volumes/Builds` on 2026-12-24, the main reason `disk:builds` came back (local LOCA-1493, after LOCA-1429).
 
@@ -88,7 +141,6 @@ description: |-
   - [ ] The check above passes with the installed lotar
 tags:
 - health
-- continues
 custom_fields:
   finding: worktree-size:workspace-node-modules
 history:
@@ -173,4 +225,44 @@ history:
   - field: tags
     old: health, continues, review-passed
     new: health, continues
+- at: 2026-12-24T13:32:46.586951+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, continues
+    new: health, continues, live-pending
+- at: 2026-12-24T13:36:09.919884+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-24T13:36:10.404381+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-24T13:36:10.757646+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, continues, live-pending
+    new: health, continues, live-closing
+- at: 2026-12-24T13:36:11.011189+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, continues, live-closing
+    new: health, continues
+- at: 2026-12-24T13:36:11.288628+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+  - field: tags
+    old: health, continues
+    new: health
 fix_provider: claude

@@ -107,7 +107,10 @@ pub(super) fn make_release_mark_tool(name: &str, description: &str) -> Value {
     let mut properties = serde_json::Map::new();
     properties.insert("release".into(), json!({"type": ["string", "integer"], "description": RELEASE_REFERENCE}));
     if name == "release_release" {
-        properties.insert("at".into(), json!({"type": ["string", "null"], "description": "When it was released; defaults to now."}));
+        properties.insert(
+            "at".into(),
+            json!({"type": ["string", "null"], "description": "When it was released; defaults to now, or to the stored date when it is already released."}),
+        );
     }
     json!({
         "name": name,

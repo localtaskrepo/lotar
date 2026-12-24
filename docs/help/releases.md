@@ -63,7 +63,7 @@ When several release files share a label, naming it is an error that lists them 
 - `lotar release list` — every release in version order with its state, dates and how many of its tickets are done.
 - `lotar release show <release>` — one release and its tickets.
 - `lotar release update <release> [--version <v>] [--label <text>] [--notes <text>] [--planned <date>] [--released-at <when>]` — changes the fields given. An empty value (`--label ""`) clears a field; `--released-at ""` marks the release planned again. A change that changes nothing writes nothing.
-- `lotar release release <release> [--at <when>]` — marks it released, now or at `--at`.
+- `lotar release release <release> [--at <when>]` — marks it released, now or at `--at`. A release that is already released keeps its date without `--at` (`is unchanged`, nothing is written); a given `--at` replaces the date.
 - `lotar release reopen <release>` — marks a released release planned again.
 - `lotar release delete <release> [--force]` — deletes the release and takes it off its tickets. It asks first; JSON output and non-interactive input need `--force`.
 
@@ -109,7 +109,7 @@ Several values (`release:0.15,0.16`) match tickets in any of them. REST `/api/ta
 - `GET /api/releases/list` — releases in version order with counts (`task_count`, `done_count`, `open_count`), `state` (`planned` or `released`) and `overdue`.
 - `GET /api/releases/get?release=<release>` — one release with its tickets and history.
 - `GET /api/releases/backlog` — open tickets in no release; takes the `/api/tasks/list` filters plus `limit` and `offset`. With `ids=<A,B>` (up to 100) it answers instead where those tickets stand: `named` holds them as list rows, `positions` the backlog index of those in it, `total` the backlog's size.
-- `POST /api/releases/create`, `/update`, `/release`, `/reopen`, `/delete`.
+- `POST /api/releases/create`, `/update`, `/release`, `/reopen`, `/delete`. `/release` without `at` on a release that is already released keeps its date and answers `changed: false`.
 - `POST /api/releases/add`, `/move`, `/remove` with `{ "release": ..., "tasks": [...], "query": "..." }`.
 - Task create and update take `releases: [<id>]` (update replaces the list; `[]` or `null` clears it). Every task carries `releases`.
 
