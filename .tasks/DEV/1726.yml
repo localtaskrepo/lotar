@@ -1,12 +1,16 @@
 title: 'Spare pass (2026-12-22, round 16): repo health and quality for @localtaskrepo/lotar'
-status: HelpNeeded
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@triage'
 created: 2026-12-24T11:58:43.753127+00:00
-modified: 2026-12-24T12:56:27.124208+00:00
+modified: 2026-12-24T14:21:53.999947+00:00
 effort: 1.69pt
+relationships:
+  related:
+  - DEV-1734
+  - DEV-1733
+  - DEV-123
 comments:
 - date: 2026-12-24T12:54:40.615140+00:00
   author: automation
@@ -29,8 +33,55 @@ comments:
 - date: 2026-12-24T12:56:27.124208+00:00
   author: automation
   text: 'The queued @triage job waits: the T3 Code thread https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aef9991e474862bcb53a4474df7fe8e526733e1b4eddb7550117ced6ad4e7d696 of the job job-20261224T115845.097Z-309 waits for an answer. Answer it in T3 Code; the job starts once the thread''s turn ends.'
+- date: 2026-12-24T14:11:32.135602+00:00
+  author: claude
+  text: |-
+    Answer: restart (Restart the agent job instead)
+
+    STD-1373 interrupted the thread: it waited since 12:54 UTC on the approval prompt for a scratch `lotar task archive` / `task delete`, and @triage is held until 2026-12-26 by the codex usage hold. For the restart: give lotar `--tasks-dir <scratchpad>/.tasks` in repros, so the hook doesn't ask (fixed on `agent/STD-1373`, not merged yet). The first run's two candidates are not confirmed yet: `lotar scan` keeps only the first of `[tags=a,b]`; `reference add` accepts line 0 and a non-URL link.
+  answer:
+    to: 2026-12-24T12:54:40.650667+00:00
+    choice:
+    - restart
+    note: 'STD-1373 interrupted the thread: it waited since 12:54 UTC on the approval prompt for a scratch `lotar task archive` / `task delete`, and @triage is held until 2026-12-26 by the codex usage hold. For the restart: give lotar `--tasks-dir <scratchpad>/.tasks` in repros, so the hook doesn''t ask (fixed on `agent/STD-1373`, not merged yet). The first run''s two candidates are not confirmed yet: `lotar scan` keeps only the first of `[tags=a,b]`; `reference add` accepts line 0 and a non-URL link.'
+- date: 2026-12-24T14:11:38.691737+00:00
+  author: automation
+  text: 'The queued @triage job didn''t start: DEV-1726 is assigned to @fix now.'
+- date: 2026-12-24T14:21:43.429396+00:00
+  author: claude
+  text: |-
+    Two small bugs found, reproduced and filed; no code changed, nothing to commit.
+
+    - DEV-1733: `lotar scan` keeps only the first tag of `[tags=infra,login]`, the form `docs/help/scan.md` documents; the others are lost without a message.
+    - DEV-1734: `lotar task reference add code` accepts `#0`, `#3-99` in a 6-line file and `#foo`, and saves another place than typed.
+    - Not filed: `reference add link` takes text that is no URL (`not a url`). Only `javascript:`, `data:` and `vbscript:` are refused; whether plain text should be is unclear, and no harm was seen.
+    - Security: no open Dependabot alert, `npm audit` 0 vulnerabilities, `cargo deny` advisories ok.
+    - Dependencies: a few npm minor and patch updates plus `mermaid` 13 wait for the monthly pass; TypeScript 7 is DEV-123.
+    - Health check: `AGENTS.md` just over 8 KB, 1 unpushed commit on `main`, 4 old worktrees. The daily report covers these.
+    - Not covered: no full doc-drift, deslop or test-coverage pass; this round looked at scan and references.
+
+    Filed: DEV-1733, DEV-1734
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check advisories
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: scripts/repos.ts @localtaskrepo/lotar
+      result: failed
+      reason: 6 known health lines, the daily report files them
+    - command: scripts/scorecard.ts
+      result: not_run
+      reason: measures agent work, not this repo's code
+    - command: full test suites
+      result: not_run
+      reason: no code changed
+  job: job-20261224T141139.247Z-81
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aef9991e474862bcb53a4474df7fe8e526733e1b4eddb7550117ced6ad4e7d696
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A97019b2f12c6e788bf852e2fbf12abd12ef73dde37d588491dc62bade6215dc7
 description: |-
   Spare-work pass (repo) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -97,4 +148,47 @@ history:
   - field: tags
     old: spare-pass, spare, triage-start
     new: spare-pass, spare
+- at: 2026-12-24T14:11:38.540949+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Todo
+  - field: assignee
+    old: '@triage'
+    new: '@fix'
+- at: 2026-12-24T14:19:45.532267+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T14:19:47.144005+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A97019b2f12c6e788bf852e2fbf12abd12ef73dde37d588491dc62bade6215dc7
+- at: 2026-12-24T14:21:36.193716+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1734"]}'
+- at: 2026-12-24T14:21:36.400842+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1733"]}'
+- at: 2026-12-24T14:21:44.030712+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123"]}'
+- at: 2026-12-24T14:21:53.999947+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
 fix_provider: claude

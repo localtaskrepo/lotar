@@ -106,13 +106,15 @@ fn starts_with_exclusion(arg: &str) -> bool {
     let ends = arg.char_indices().filter(|(_, c)| c.is_whitespace()).map(|(idx, _)| idx).chain([arg.len()]);
     let first = ends.map(|end| (&arg[..end], crate::utils::search_syntax::parse(&arg[..end]))).find(|(_, parsed)| parsed.errors.is_empty());
     let Some((term, parsed)) = first else {
-        return false;
+        // The query's own error says which values `-mine:maybe` can have.
+        return crate::utils::search_syntax::is_flag_term(&arg[1..]);
     };
     if parsed.filters.is_empty() {
         // `-id:DEV-1` and `-title:draft` are search text, not filters (DEV-1627).
         return crate::utils::text_search::SearchQuery::parse(&parsed.text).is_excluded_field_term() || (has_more && is_unknown_key_term(term));
     }
-    parsed.text.is_empty() && parsed.filters.keys().any(|key| key.strip_prefix('-').is_some_and(|k| k.chars().count() >= 2))
+    // `-mine:no` is the filter `mine`, without a minus.
+    parsed.text.is_empty() && parsed.filters.keys().any(|key| key.strip_prefix('-').unwrap_or(key).chars().count() >= 2)
 }
 
 /// `-effort:1h`: no filter, but no short flag of `list` either, so with more

@@ -47,7 +47,7 @@ The query uses the web search-box syntax. Values come from your configuration, s
 | `project:AUTH` | one project | `projectkey:` | `project` |
 | `assignee:alice`, `assignee:@me`, `assignee:__none__` | assignee, yourself, or unassigned | `owner:` | `assignee` |
 | `parent:DEV-1,DEV-2` | children of any of these tasks: tasks whose `parent` is one of them, or that one lists in its `children`; `-parent:DEV-1` leaves them out | | `parent` |
-| `mine:true` | assigned to you | `me:` | `assignee=@me` |
+| `mine:true\|yes`, `mine:false\|no` | assigned to you, or not assigned to you (unassigned tasks included), the same as `-mine:true`; any other value is an error | `me:` | `assignee=@me`, or in `query` |
 | `due:today\|soon\|later\|overdue` | due bucket: soon is the next 7 days after today; overdue is before today and not done | `duedate:`, `dueon:` | `due` |
 | `due_within:3` | due today through 3 days ahead | `duewithin:` | `due_within` |
 | `recent:7d`, `recent:2w` | changed in the last N days or weeks, by the task's `modified` time; `-recent:30d` is the opposite: not changed for 30 days | | `recent` |
@@ -73,7 +73,7 @@ Rules, the same as in the web UI:
 - `key:value` adds to a list filter; `key=value` replaces it. Quote values with spaces: `status:"In Progress"`.
 - Keys are case-insensitive. A word with a colon whose key is not in the table, such as `title:login`, stays search text. When nothing matches, `lotar list` names such a key if it is no text prefix either, with the closest filter or declared custom field (`asignee:bob`: did you mean `assignee:`?). For an excluded word that looks like a misspelled filter (`lotar list -- '-asignee:bob'`), it does so also when tickets are found. JSON output has no hint.
 - A custom field whose name is also a key above must be quoted: `field:"due"=friday`.
-- `@me` (in `assignee:` or `mine:true`) fails with an error when no identity is configured, rather than listing nothing.
+- `@me` (in `assignee:` or `mine:`) fails with an error when no identity is configured, rather than listing nothing.
 - A malformed term such as `owner=` or an unclosed quote is an error.
 
 ## Version fields

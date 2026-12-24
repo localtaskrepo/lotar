@@ -1,0 +1,60 @@
+title: lotar scan keeps only the first tag of [tags=infra,login] and drops the rest
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-24T14:21:35.675638+00:00
+modified: 2026-12-24T14:24:54.760286+00:00
+effort: 2.30pt
+relationships:
+  related:
+  - DEV-1630
+  - DEV-1726
+description: |-
+  Found in the spare pass DEV-1726, reproduced in a scratch workspace with the installed `lotar`.
+
+  `docs/help/scan.md` documents `WORD: message [assignee=@me] [priority=high] [tags=infra,login]`. The ticket gets only the tag `infra`. With `scan.strip_attributes` on, the block is also removed from the source, so `login` is lost without a message.
+
+  | Comment | Result |
+  | --- | --- |
+  | `// TODO: one [tags=infra,login]` | tag `infra` only |
+  | `// TODO: four [tags=q, r, effort=2h]` | tag `q` only, effort 2h |
+  | `// TODO: six [tags=m] [tags=n]` | both tags (correct) |
+  | `// TODO: two [tag=a,b]` | no tag; the block stays in the title |
+  | `// TODO: five [effort=1h, tag=k,l]` | no tag and no effort; the block stays in the title |
+
+  Cause, in `crates/lotar-core/src/utils/scan.rs`: `parse_inline_attributes` splits the block at every comma first, then skips parts without `=`, so its own comma split for `tags` never sees a second tag. `is_metadata_block` accepts such bare parts after `tags`, but not after `tag`, though the docs list `tag`/`tags` as the same key.
+
+  The test `scan_titles_leave_out_attribute_blocks` (`crates/lotar-lib/tests/scanner_features_test.rs`) has `[tags=infra,login]` in its source but checks no tags.
+
+  ## Done when
+  - [ ] `[tags=infra,login]` gives the ticket both tags, from the CLI and the REST scan, with `strip_attributes` on and off.
+  - [ ] `[tags=q, r, effort=2h]` gives `q`, `r` and the effort.
+  - [ ] `[tag=a,b]` works like `[tags=a,b]`.
+  - [ ] A bare part after any other key (`[priority=high, note]`) still leaves the block as text, as today.
+  - [ ] A test that fails before the fix covers these cases.
+tags:
+- spare
+history:
+- at: 2026-12-24T14:21:36.401043+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1726"]}'
+- at: 2026-12-24T14:21:36.912171+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.30pt
+- at: 2026-12-24T14:24:54.632299+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-24T14:24:54.760286+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

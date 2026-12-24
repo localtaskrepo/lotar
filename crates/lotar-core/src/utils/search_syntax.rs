@@ -29,7 +29,7 @@ pub struct ParsedSearch {
 pub struct SearchKey {
     pub key: &'static str,
     pub aliases: &'static [&'static str],
-    /// `mine:anything` means `mine=true`.
+    /// Takes yes or no: `mine:no` is the filter `-mine=true`.
     pub flag: bool,
 }
 
@@ -69,6 +69,18 @@ const UNNEGATABLE_KEYS: &[&str] = &["q", "order", "sort_by", "deletion", "archiv
 pub fn find_key(token: &str) -> Option<&'static SearchKey> {
     let lower = token.to_lowercase();
     SEARCH_KEYS.iter().find(|meta| meta.aliases.contains(&lower.as_str()))
+}
+
+/// Whether a canonical filter key takes yes or no.
+fn is_flag(key: &str) -> bool {
+    SEARCH_KEYS.iter().any(|meta| meta.flag && meta.key == key)
+}
+
+/// Whether `term`, written without its minus, names a filter that takes yes
+/// or no: `mine:no`, `field:mine=no`.
+pub fn is_flag_term(term: &str) -> bool {
+    let name = if is_field_key(term) { &term["field:".len()..] } else { term };
+    name.split([':', '=', '<', '>']).next().and_then(find_key).is_some_and(|meta| meta.flag)
 }
 
 /// Builtin target of a `field:<name>` reserved name, if any.
@@ -320,7 +332,7 @@ impl Parser {
             }
             let builtin = if name_seg.quoted { None } else { reserved_field_alias(&name) };
             let key = builtin.map(str::to_string).unwrap_or_else(|| format!("field:{}", name.to_lowercase()));
-            self.set(key, value, true);
+            self.assign(key, value);
             return;
         }
 
@@ -334,7 +346,26 @@ impl Parser {
         }
         // Bare equality never maps aliases: `owner=ops` stays a custom
         // `owner` filter, unlike `owner:ops`.
-        self.set(key_text.to_lowercase(), value, true);
+        self.assign(key_text.to_lowercase(), value);
+    }
+
+    fn assign(&mut self, key: String, value: String) {
+        if is_flag(&key) {
+            self.flag(&key, &value, true);
+        } else {
+            self.set(key, value, true);
+        }
+    }
+
+    /// `mine:yes` sets `mine`, and `mine:no` excludes it, as `-mine:yes` does.
+    fn flag(&mut self, key: &str, value: &str, assigned: bool) {
+        match value.to_lowercase().as_str() {
+            "true" | "yes" => self.set(key.to_string(), "true".to_string(), assigned),
+            "false" | "no" => {
+                self.parsed.filters.insert(format!("-{key}"), "true".to_string());
+            }
+            _ => self.parsed.errors.push(format!("Invalid {key} value '{value}'. Use true, yes, false or no")),
+        }
     }
 
     /// `affects>=0.13`: a range on a version field. Builtin keys cannot be
@@ -394,11 +425,14 @@ impl Parser {
             self.words.push(raw.to_string());
             return;
         }
-        let next = if meta.flag { "true".to_string() } else { value };
+        if meta.flag {
+            self.flag(meta.key, &value, false);
+            return;
+        }
         let adds = self.assigned.get(meta.key) == Some(&false) && LIST_KEYS.contains(&meta.key);
         let value = match self.parsed.filters.get(meta.key) {
-            Some(previous) if adds => format!("{previous},{next}"),
-            _ => next,
+            Some(previous) if adds => format!("{previous},{value}"),
+            _ => value,
         };
         self.set(meta.key.to_string(), value, false);
     }
@@ -420,10 +454,15 @@ impl Parser {
             self.parsed.errors.push(format!("\"{raw}\" cannot be excluded"));
             return true;
         }
+        // `-mine:no`: excluding an exclusion asks for the filter itself.
+        if let Some(positive) = key.strip_prefix('-') {
+            self.set(positive.to_string(), value, false);
+            return true;
+        }
         let negated = format!("-{key}");
         let value = match self.parsed.filters.get(&negated) {
-            Some(previous) => format!("{previous},{value}"),
-            None => value,
+            Some(previous) if !is_flag(&key) => format!("{previous},{value}"),
+            _ => value,
         };
         self.parsed.filters.insert(negated, value);
         true

@@ -89,6 +89,124 @@
     }
   },
   {
+    "input": "mine:TRUE",
+    "text": "",
+    "filters": {
+      "mine": "true"
+    }
+  },
+  {
+    "input": "mine=yes",
+    "text": "",
+    "filters": {
+      "mine": "true"
+    }
+  },
+  {
+    "input": "mine:false",
+    "text": "",
+    "filters": {
+      "-mine": "true"
+    }
+  },
+  {
+    "input": "me:no",
+    "text": "",
+    "filters": {
+      "-mine": "true"
+    }
+  },
+  {
+    "input": "mine=false",
+    "text": "",
+    "filters": {
+      "-mine": "true"
+    }
+  },
+  {
+    "input": "field:mine=no",
+    "text": "",
+    "filters": {
+      "-mine": "true"
+    }
+  },
+  {
+    "input": "-mine:false",
+    "text": "",
+    "filters": {
+      "mine": "true"
+    }
+  },
+  {
+    "input": "-mine=no",
+    "text": "",
+    "filters": {
+      "mine": "true"
+    }
+  },
+  {
+    "input": "-mine:yes",
+    "text": "",
+    "filters": {
+      "-mine": "true"
+    }
+  },
+  {
+    "input": "-mine:true mine:false",
+    "text": "",
+    "filters": {
+      "-mine": "true"
+    }
+  },
+  {
+    "input": "mine:true mine:false",
+    "text": "",
+    "filters": {
+      "-mine": "true",
+      "mine": "true"
+    }
+  },
+  {
+    "input": "mine:banana",
+    "text": "",
+    "filters": {},
+    "errors": [
+      "Invalid mine value 'banana'. Use true, yes, false or no"
+    ]
+  },
+  {
+    "input": "me:1",
+    "text": "",
+    "filters": {},
+    "errors": [
+      "Invalid mine value '1'. Use true, yes, false or no"
+    ]
+  },
+  {
+    "input": "mine=true,false",
+    "text": "",
+    "filters": {},
+    "errors": [
+      "Invalid mine value 'true,false'. Use true, yes, false or no"
+    ]
+  },
+  {
+    "input": "field:mine=maybe",
+    "text": "",
+    "filters": {},
+    "errors": [
+      "Invalid mine value 'maybe'. Use true, yes, false or no"
+    ]
+  },
+  {
+    "input": "-mine:banana",
+    "text": "",
+    "filters": {},
+    "errors": [
+      "Invalid mine value 'banana'. Use true, yes, false or no"
+    ]
+  },
+  {
     "input": "due:overdue",
     "text": "",
     "filters": {

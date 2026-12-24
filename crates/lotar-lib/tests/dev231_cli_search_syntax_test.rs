@@ -219,3 +219,64 @@ fn an_excluded_type_the_project_lacks_excludes_nothing() {
     let err = list_ids(&ws, &["type:epic"]).unwrap_err();
     assert!(err.contains("is not enabled"), "{err}");
 }
+
+/// DEV-1714: `mine:` takes yes or no, on every interface.
+#[test]
+fn mine_takes_yes_or_no_everywhere() {
+    use crate::common::env_mutex::EnvVarGuard;
+    use serde_json::json;
+
+    let ws = workspace();
+    let config = ws.tasks_dir.join("config.yml");
+    let text = std::fs::read_to_string(&config).unwrap();
+    std::fs::write(&config, text.replace("  project: CP\n", "  project: CP\n  reporter: alice\n")).unwrap();
+    for (num, assignee) in [(1, "bob"), (2, "alice")] {
+        let path = ws.tasks_dir.join("CP").join(format!("{num}.yml"));
+        let task = std::fs::read_to_string(&path).unwrap();
+        std::fs::write(&path, format!("{task}assignee: {assignee}\n")).unwrap();
+    }
+
+    let _guard = EnvVarGuard::set("LOTAR_TASKS_DIR", ws.tasks_dir.to_string_lossy().as_ref());
+    let mut api = lotar::api_server::ApiServer::new();
+    lotar::routes::initialize(&mut api);
+    let rest = |query: &str| {
+        let resp = api.handle_request(&lotar::api_server::HttpRequest {
+            method: "GET".into(),
+            path: "/api/tasks/list".into(),
+            query: [("query".to_string(), query.to_string())].into(),
+            headers: Default::default(),
+            body: Vec::new(),
+        });
+        (resp.status, serde_json::from_slice::<Value>(&resp.body).unwrap())
+    };
+    let mcp = |query: &str| -> Value {
+        let line = json!({"jsonrpc": "2.0", "id": 1, "method": "task/list", "params": {"query": query}});
+        serde_json::from_str(&lotar::mcp::server::handle_json_line(&line.to_string())).unwrap()
+    };
+    let found = |tasks: &Value| -> Vec<String> { tasks.as_array().unwrap().iter().map(|t| t["id"].as_str().unwrap().to_string()).collect() };
+
+    let (own, others) = (ids(&[2]), ids(&[3, 1]));
+    for (query, expected) in
+        [("mine:true", &own), ("me:yes", &own), ("-mine:false", &own), ("-mine:no", &own), ("mine:false", &others), ("me:no", &others), ("-mine:true", &others)]
+    {
+        assert_eq!(&list_ids(&ws, &[query]).unwrap(), expected, "cli {query}");
+        let (status, body) = rest(query);
+        assert_eq!(status, 200, "rest {query}: {body}");
+        assert_eq!(&found(&body["data"]["tasks"]), expected, "rest {query}");
+        let resp = mcp(query);
+        let payload: Value = serde_json::from_str(resp["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+        assert_eq!(&found(&payload["tasks"]), expected, "mcp {query}");
+    }
+
+    for query in ["mine:banana", "me:banana", "-mine:banana", "-field:mine=banana"] {
+        let message = "Invalid mine value 'banana'. Use true, yes, false or no";
+        let err = list_ids(&ws, &[query]).unwrap_err();
+        assert!(err.contains(message), "cli {query}: {err}");
+        let (status, body) = rest(query);
+        assert_eq!(status, 400, "rest {query}: {body}");
+        assert!(body.to_string().contains(message), "rest {query}: {body}");
+        let resp = mcp(query);
+        assert_eq!(resp["error"]["code"], -32602, "mcp {query}: {resp}");
+        assert!(resp.to_string().contains(message), "mcp {query}: {resp}");
+    }
+}

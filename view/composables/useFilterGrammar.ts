@@ -79,6 +79,9 @@ export const GRAMMAR_KEYS: GrammarKeyMeta[] = [
     { key: 'mine', aliases: ['mine', 'me'], label: 'Mine', values: 'flag' },
 ]
 
+/** Keys that take yes or no. */
+const FLAG_KEYS = new Set(GRAMMAR_KEYS.filter((meta) => meta.values === 'flag').map((meta) => meta.key))
+
 const ALIAS_INDEX: Record<string, GrammarKeyMeta> = (() => {
     const index: Record<string, GrammarKeyMeta> = Object.create(null) as Record<string, GrammarKeyMeta>
     for (const meta of GRAMMAR_KEYS) {
@@ -348,8 +351,7 @@ function parseAssignment(
         }
         const builtin = nameSeg.quoted ? undefined : RESERVED_FIELD_ALIASES[normalizeReservedKey(name)]
         const key = builtin || `field:${name.toLowerCase()}`
-        filters[key] = value
-        assignmentKeys[key] = true
+        assignFilter(key, value, filters, errors, assignmentKeys)
         return
     }
 
@@ -363,9 +365,46 @@ function parseAssignment(
     }
     // Bare equality never maps aliases (legacy parseCustomFilter behavior):
     // `owner=ops` stays a custom `owner` filter, unlike `owner:ops`.
-    const key = keyText.toLowerCase()
+    assignFilter(keyText.toLowerCase(), value, filters, errors, assignmentKeys)
+}
+
+function assignFilter(
+    key: string,
+    value: string,
+    filters: Record<string, string>,
+    errors: string[],
+    assignmentKeys: Record<string, boolean>,
+): void {
+    if (FLAG_KEYS.has(key)) {
+        setFlag(key, value, true, filters, errors, assignmentKeys)
+        return
+    }
     filters[key] = value
     assignmentKeys[key] = true
+}
+
+/** `mine:yes` sets `mine`, and `mine:no` excludes it, as `-mine:yes` does. */
+function setFlag(
+    key: string,
+    value: string,
+    assigned: boolean,
+    filters: Record<string, string>,
+    errors: string[],
+    assignmentKeys: Record<string, boolean>,
+): void {
+    switch (value.toLowerCase()) {
+        case 'true':
+        case 'yes':
+            filters[key] = 'true'
+            assignmentKeys[key] = assigned
+            break
+        case 'false':
+        case 'no':
+            filters[`-${key}`] = 'true'
+            break
+        default:
+            errors.push(`Invalid ${key} value '${value}'. Use true, yes, false or no`)
+    }
 }
 
 /**
@@ -437,13 +476,16 @@ function parseColonToken(
         words.push(raw)
         return
     }
-    const next = meta.values === 'flag' ? 'true' : value
+    if (meta.values === 'flag') {
+        setFlag(meta.key, value, false, filters, errors, assignmentKeys)
+        return
+    }
     const previous = filters[meta.key]
     // Repeated colon tokens for a multi-select add up (`status:todo
     // status:done`), as the CLI parser does (DEV-231). After an `=` the last
     // token still decides the value and the policy.
     const adds = previous && assignmentKeys[meta.key] === false && CSV_VALUE_KEYS.has(meta.key)
-    filters[meta.key] = adds ? `${previous},${next}` : next
+    filters[meta.key] = adds ? `${previous},${value}` : value
     // A later colon token switches the key's policy back to merge semantics.
     assignmentKeys[meta.key] = false
 }
@@ -500,9 +542,16 @@ function parseToken(
                 errors.push(`"${raw}" cannot be excluded`)
                 return
             }
+            // `-mine:no`: excluding an exclusion asks for the filter itself.
+            if (key.startsWith('-')) {
+                const positive = key.slice(1)
+                filters[positive] = value
+                assignmentKeys[positive] = false
+                return
+            }
             const negated = `-${key}`
             const previous = filters[negated]
-            filters[negated] = previous ? `${previous},${value}` : value
+            filters[negated] = previous && !FLAG_KEYS.has(key) ? `${previous},${value}` : value
             return
         }
     }

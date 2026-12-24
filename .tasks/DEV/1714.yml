@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-24T11:10:57.483436+00:00
-modified: 2026-12-24T12:42:38.559268+00:00
+modified: 2026-12-24T14:31:36.625751+00:00
 effort: 2.34pt
 relationships:
   related:
@@ -58,9 +58,42 @@ comments:
     - **Findings:** none blocking. No tickets filed. The search box still suggests only `mine:true`; the fix comment already says so, and the ticket didn't ask to change it.
     - No UI screenshot review: the tags are `cli,spare`, and the UI change is only parser logic with no change to how anything looks.
   job: job-20261224T123516.345Z-396
+- date: 2026-12-24T14:31:21.846131+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: `git push`, with the pre-push hook, timed out twice; the second try did not finish within 10 min, its last output:
+    ```
+    ✓ Rust: formatting and clippy
+    ```.
+
+    - Rebased `agent/DEV-1714` onto `main` (`c8c5829e77db`): `42a84dcff86c`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `42a84dcff86c`: https://github.com/localtaskrepo/lotar/actions/runs/51599300439
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1714` onto `main` (`82805765c708`): `b41b186e040a`
+    - The CI run passed on `42a84dcff86c`, and the rebase onto `main` was clean: `b41b186e040a` landed without a new run
+    - Fast-forwarded `main` to `b41b186e040a`
+    - Amended the pending `.tasks` changes into the merged commit: `9f5fb4667343`
+  report:
+    commits:
+    - hash: 82805765c
+      what: DEV-1731 harnessmux McpServer::Sse needs an arm in run_inputs.rs mcp_server when lotar moves past harnessmux 0.6.3
+    - hash: b41b186e0
+      what: DEV-1714 lotar list mine:false lists your own tickets, the same as mine:true, and any other value does too
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51599300439, on `42a84dcff86c` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51599300439, on `42a84dcff86c` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51599300439, on `42a84dcff86c` before a clean rebase'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab2ce82d627b583d59ed1e97c5954f9fec7c52819757e5ad60875bcd7f002a73a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4971da5c36e87ed1ee3e251dceb2e31ec2a0aed9aaf7ce76590b92805bfa3be0
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2c7fca49b1a35dcc4f1dcb6146ab5245a656859e53c09d283acf7ba34ecf09d1
 description: |-
   `mine:false` lists the tickets assigned to you, the same as `mine:true`. So does any other value, such as `mine:banana`. `-mine:false` leaves your tickets out.
 
@@ -161,4 +194,9 @@ history:
   - field: tags
     old: cli, spare, review-passed
     new: cli, spare
+- at: 2026-12-24T14:31:36.625751+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2c7fca49b1a35dcc4f1dcb6146ab5245a656859e53c09d283acf7ba34ecf09d1
 fix_provider: claude

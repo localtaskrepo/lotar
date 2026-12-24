@@ -157,6 +157,19 @@ describe('FilterBar', () => {
         wrapper.unmount()
     })
 
+    it('marks a mine value other than yes or no as an error (DEV-1714)', async () => {
+        const wrapper = mount(FilterBar, { props: { value: {} } })
+        await submitSearch(wrapper, 'mine:banana')
+        expect(wrapper.find('[role="alert"]').text()).toContain('Use true, yes, false or no')
+        expect(wrapper.find('[data-testid="filter-search"]').attributes('aria-invalid')).toBe('true')
+
+        await submitSearch(wrapper, 'mine:false')
+        expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+        const events = wrapper.emitted('update:value') || []
+        expect(events[events.length - 1]?.[0]).toMatchObject({ '-mine': 'true' })
+        wrapper.unmount()
+    })
+
     it('appendCustomFilter exposes shortcut for presets', async () => {
         const wrapper = mount(FilterBar, { props: { value: {} } })
         await openPanel(wrapper)

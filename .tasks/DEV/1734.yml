@@ -1,0 +1,54 @@
+title: reference add code accepts line 0, a range past the end and an anchor without a line, and saves another place
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-24T14:21:35.675664+00:00
+modified: 2026-12-24T14:25:00.790379+00:00
+effort: 2.30pt
+relationships:
+  related:
+  - DEV-1726
+description: |-
+  Found in the spare pass DEV-1726, reproduced in a scratch workspace with the installed `lotar` on a file of 6 lines.
+
+  `lotar task reference add code <ID> <PATH#LINE[-LINE]>` answers `✅ add: code reference updated` and saves something other than what was typed:
+
+  | Typed | Saved |
+  | --- | --- |
+  | `src/a.rs#0` | `src/a.rs#1` |
+  | `src/a.rs#3-99` | `src/a.rs#3-6` |
+  | `src/a.rs#foo` | `src/a.rs` (the whole file) |
+  | `src/a.rs#1-2-3` | `src/a.rs#1-2` |
+
+  `src/a.rs#99` is refused already (`Reference line 99 exceeds file length 6`), so a wrong end line is treated differently from a wrong start line.
+
+  Cause, in `crates/lotar-tasks/src/services/reference_service.rs`: `extract_numbers` collects any digits in the anchor and ignores the rest; `snippet_for_code` raises line 0 to 1 and cuts the end at the file length. `attach_code_reference` saves the snippet's numbers. The REST and MCP reference tools add code references through the same service.
+
+  Reading must stay lenient: a file that got shorter since the reference was saved still needs its snippet, so check in `attach_code_reference`, not in `snippet_for_code`.
+
+  ## Done when
+  - [ ] Adding a code reference with line 0, an end line past the file, or an anchor that isn't `N`, `N-M`, `LN` or `LN-LM` is refused with an error that names the problem, and the ticket stays unchanged.
+  - [ ] `path`, `path#3`, `path#2-3`, `path#L2` and `path#L2-L3` work as today.
+  - [ ] Snippets and removal of references saved earlier work as today, also when the file is shorter now.
+  - [ ] A test that fails before the fix covers the refused forms.
+tags:
+- spare
+history:
+- at: 2026-12-24T14:21:36.998998+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.30pt
+- at: 2026-12-24T14:25:00.673918+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-24T14:25:00.790379+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
