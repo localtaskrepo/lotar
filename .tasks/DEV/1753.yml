@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-24T17:52:54.286902+00:00
-modified: 2026-12-24T19:44:01.559462+00:00
+modified: 2026-12-24T21:03:49.346690+00:00
 effort: 2.30pt
 relationships:
   related:
@@ -75,6 +75,35 @@ comments:
     - Not rerun: the real `taskpolicy -b` run (the fix comment gives priorities 4 → 31), `npm run lint` as a whole, and the full suites (the merge runs them).
     - No UI changes; no findings filed.
   job: job-20261224T182013.609Z-351
+- date: 2026-12-24T21:03:47.344061+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1753` is in `main`.
+
+    - Rebased `agent/DEV-1753` onto `main` (`721aca89cbdb`): `47b9d12ad890`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 15 min on `47b9d12ad890`: https://github.com/localtaskrepo/lotar/actions/runs/51664459454
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1753` onto `main` (`d75e77c78fbc`): `fd4e547a5bf2`
+    - The CI run passed on `47b9d12ad890`, and the rebase onto `main` was clean: `fd4e547a5bf2` landed without a new run
+    - Fast-forwarded `main` to `fd4e547a5bf2`
+    - Amended the pending `.tasks` changes into the merged commit: `ea9182a67b4f`
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: d75e77c78
+      what: DEV-1747 config init --copy-from drops the done and waiting statuses, and fails with an agent template
+    - hash: ea9182a67
+      what: DEV-1753 The queue worker inherits macOS background priority, also across upgrades, so merge checks and pushes time out
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51664459454, on `47b9d12ad890` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51664459454, on `47b9d12ad890` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51664459454, on `47b9d12ad890` before a clean rebase'
 references:
 - code: crates/lotar-agent/src/services/agent_queue_service.rs#3764-3807
 - code: crates/lotar-agent/src/services/agent_queue_service.rs#2095-2108
@@ -125,6 +154,7 @@ description: |-
 tags:
 - agent
 - spare
+- live-pending
 history:
 - at: 2026-12-24T17:52:54.956892+00:00
   actor: claude
@@ -225,4 +255,10 @@ history:
   - field: tags
     old: agent, spare, review-passed
     new: agent, spare
+- at: 2026-12-24T21:03:49.346690+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent, spare
+    new: agent, spare, live-pending
 fix_provider: claude

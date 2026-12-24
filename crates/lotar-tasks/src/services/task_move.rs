@@ -2,7 +2,7 @@
 //!
 //! The task gets the next free number in the target project and its old file
 //! becomes a move stub (see [`crate::storage::moves`]): a soft-deleted task
-//! whose `moved_to` names the new ID. Both files are written in one
+//! whose `moved_to` names the new ID. All files are written in one
 //! coordinated transaction holding both projects' locks, so a failure leaves
 //! neither half behind. Old references are never rewritten; they resolve
 //! through the stub when they are used.
@@ -78,13 +78,17 @@ impl TaskService {
         crate::storage::operations::ensure_writable(&source_dir, &file.path, &from)?;
 
         let target_dir = root.join(&target);
-        let (number, target_path) = match Self::reclaimable_number(&root, &original, &from, &target) {
-            // Moving back onto its own stub: take the original number again.
-            Some((number, path)) if !file.archived => (number, path),
-            _ => {
+        let (number, target_path, old_stub) = match Self::reclaimable_number(&root, &original, &from, &target) {
+            // Moving back onto its own stub: take the original number again,
+            // in or out of the archive as the task is, not as the stub was.
+            Some((number, stub)) => match layout::archive_target(&target_dir, &stub, file.archived) {
+                Some(path) => (number, path, Some(stub)),
+                None => (number, stub, None),
+            },
+            None => {
                 let number = crate::storage::operations::StorageOperations::get_current_id(&target_dir) + 1;
                 let folder = if file.archived { target_dir.join(layout::ARCHIVE_DIR) } else { target_dir.clone() };
-                (number, folder.join(format!("{number}.yml")))
+                (number, folder.join(format!("{number}.yml")), None)
             }
         };
         let to = format!("{target}-{number}");
@@ -136,6 +140,9 @@ impl TaskService {
         let serialize = |task: &Task| serde_yaml_ng::to_string(task).map_err(|err| LoTaRError::SerializationError(err.to_string()));
         txn.stage(&target_path, serialize(&task)?)?;
         txn.stage(&file.path, serialize(&stub)?)?;
+        if let Some(old_stub) = &old_stub {
+            txn.stage_removal(old_stub)?;
+        }
         txn.commit()?;
 
         // Files kept beside the task follow it; failures here leave a usable

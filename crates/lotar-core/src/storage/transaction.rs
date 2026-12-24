@@ -1,7 +1,7 @@
 //! Coordinated multi-file transactions for task and sprint mutations (DEV-55).
 //!
-//! A transaction stages every file write it intends to perform (task files,
-//! sprint files, project config), captures the exact original bytes of each
+//! A transaction stages every file write or removal it intends to perform (task
+//! files, sprint files, project config), captures the exact original bytes of each
 //! target, and then publishes all writes atomically-by-rename under exclusive
 //! advisory locks. Any publish failure rolls every file back to its original
 //! bytes (or removes files the transaction created) before the error is
@@ -154,7 +154,8 @@ pub mod fault {
 struct StagedWrite {
     path: PathBuf,
     relative: String,
-    contents: String,
+    /// The new bytes; `None` removes the file.
+    contents: Option<String>,
     /// Exact original bytes; `None` means the file must not exist before commit.
     original: Option<Vec<u8>>,
 }
@@ -165,8 +166,9 @@ struct JournalWrite {
     path: String,
     /// Base64 of the original bytes; absent when the file did not exist.
     original: Option<String>,
-    /// Base64 of the intended new bytes.
-    new: String,
+    /// Base64 of the intended new bytes; `null` when the file is removed (a
+    /// version that knows no removals refuses such a journal as corrupt).
+    new: Option<String>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -339,6 +341,17 @@ impl MultiFileTransaction {
     /// The file's current bytes are captured as the rollback image; staging a
     /// path twice or staging a no-op write is rejected.
     pub fn stage(&mut self, path: &Path, contents: String) -> LoTaRResult<()> {
+        self.stage_change(path, Some(contents))
+    }
+
+    /// Stage removing the file at `path`, under the same rules as
+    /// [`Self::stage`]. A rollback writes its bytes back; a file that is
+    /// already gone stages nothing.
+    pub fn stage_removal(&mut self, path: &Path) -> LoTaRResult<()> {
+        self.stage_change(path, None)
+    }
+
+    fn stage_change(&mut self, path: &Path, contents: Option<String>) -> LoTaRResult<()> {
         if path == self.journal_path {
             return Err(LoTaRError::ValidationError("Transaction cannot stage the recovery journal itself".to_string()));
         }
@@ -358,12 +371,13 @@ impl MultiFileTransaction {
         }
         let original = match fs::read(path) {
             Ok(bytes) => {
-                if bytes == contents.as_bytes() {
+                if contents.as_ref().is_some_and(|contents| bytes == contents.as_bytes()) {
                     // Writing identical bytes would churn the journal for nothing.
                     return Ok(());
                 }
                 Some(bytes)
             }
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound && contents.is_none() => return Ok(()),
             Err(err) if err.kind() == std::io::ErrorKind::NotFound => None,
             Err(err) => return Err(err.into()),
         };
@@ -410,7 +424,7 @@ impl MultiFileTransaction {
                 .map(|w| JournalWrite {
                     path: w.relative.clone(),
                     original: w.original.as_ref().map(|bytes| base64::engine::general_purpose::STANDARD.encode(bytes)),
-                    new: base64::engine::general_purpose::STANDARD.encode(w.contents.as_bytes()),
+                    new: w.contents.as_ref().map(|contents| base64::engine::general_purpose::STANDARD.encode(contents)),
                 })
                 .collect(),
         };
@@ -423,10 +437,13 @@ impl MultiFileTransaction {
                 if fail_at == Some(write_index) {
                     return Err(LoTaRError::IoError(std::io::Error::other("injected publish failure")));
                 }
-                atomic_write_file(&write.path, &write.contents)?;
+                match &write.contents {
+                    Some(contents) => atomic_write_file(&write.path, contents)?,
+                    None => fs::remove_file(&write.path)?,
+                }
                 crate::storage::write_log::record_path(&write.relative);
                 fault::published(&write.path);
-                // Persist the directory entry of every completed rename before
+                // Persist the directory entry of every completed change before
                 // continuing; an fsync failure here is a publish failure and
                 // triggers rollback (review L2).
                 sync_parent_dir(&write.path)?;
@@ -487,6 +504,7 @@ impl MultiFileTransaction {
                     match fs::read(&write.path) {
                         Ok(current) if current == *original => continue,
                         Ok(_) => {}
+                        Err(err) if err.kind() == std::io::ErrorKind::NotFound && write.contents.is_none() => {}
                         Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
                             return Err(LoTaRError::ValidationError(format!("cannot roll back '{}': file disappeared", write.path.display())));
                         }
@@ -554,15 +572,21 @@ fn recover_pending_journal(root: &Path, journal_path: &Path) -> LoTaRResult<()> 
                 })
             })
             .transpose()?;
-        let new = base64::engine::general_purpose::STANDARD
-            .decode(&write.new)
-            .map_err(|err| LoTaRError::ValidationError(format!("Invalid new-bytes payload for '{}' in {}: {err}", write.path, journal_path.display())))?;
+        let new = write
+            .new
+            .as_ref()
+            .map(|encoded| {
+                base64::engine::general_purpose::STANDARD
+                    .decode(encoded)
+                    .map_err(|err| LoTaRError::ValidationError(format!("Invalid new-bytes payload for '{}' in {}: {err}", write.path, journal_path.display())))
+            })
+            .transpose()?;
         let current = fs::read(path);
         let state_ok = match (&original, &current) {
-            (Some(original), Ok(current)) => *current == *original || *current == new,
-            (Some(_), Err(_)) => false,
+            (Some(original), Ok(current)) => *current == *original || new.as_ref() == Some(current),
+            (Some(_), Err(err)) => new.is_none() && err.kind() == std::io::ErrorKind::NotFound,
             (None, Err(err)) => err.kind() == std::io::ErrorKind::NotFound,
-            (None, Ok(current)) => *current == new,
+            (None, Ok(current)) => new.as_ref() == Some(current),
         };
         if !state_ok {
             return Err(LoTaRError::ValidationError(format!(
@@ -927,9 +951,9 @@ mod tests {
                     JournalWrite {
                         path: "@sprints/1.yml".to_string(),
                         original: Some(base64::engine::general_purpose::STANDARD.encode(b"sprint original")),
-                        new: base64::engine::general_purpose::STANDARD.encode(b"sprint new"),
+                        new: Some(base64::engine::general_purpose::STANDARD.encode(b"sprint new")),
                     },
-                    JournalWrite { path: "DEV/3.yml".to_string(), original: None, new: base64::engine::general_purpose::STANDARD.encode(b"created new") },
+                    JournalWrite { path: "DEV/3.yml".to_string(), original: None, new: Some(base64::engine::general_purpose::STANDARD.encode(b"created new")) },
                 ],
             };
             write_journal(&root.join(JOURNAL_FILE_NAME), &journal).unwrap();
@@ -942,6 +966,54 @@ mod tests {
         assert_eq!(fs::read_to_string(&overwritten).unwrap(), "sprint original");
         assert!(!created.exists());
         assert!(!root.join(JOURNAL_FILE_NAME).exists());
+    }
+
+    #[test]
+    fn a_staged_removal_commits_rolls_back_and_recovers_after_a_crash() {
+        let (_tmp, root) = workspace();
+        let file = root.join("DEV").join("1.yml");
+        let journal_path = root.join(JOURNAL_FILE_NAME);
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(&file, "original").unwrap();
+        let begin = || MultiFileTransaction::begin(&root, &["DEV".to_string()]).unwrap();
+
+        // The removal is published, then the commit fails: the bytes return.
+        fault::fail_journal_removal_times(1);
+        let mut txn = begin();
+        txn.stage_removal(&file).unwrap();
+        txn.commit().unwrap_err();
+        assert_eq!(fs::read_to_string(&file).unwrap(), "original");
+        assert!(!journal_path.exists());
+
+        // A crash before or after the removal: the next begin restores it.
+        let journal = PendingJournal {
+            version: JOURNAL_VERSION,
+            writes: vec![JournalWrite {
+                path: "DEV/1.yml".to_string(),
+                original: Some(base64::engine::general_purpose::STANDARD.encode("original")),
+                new: None,
+            }],
+        };
+        for removed in [false, true] {
+            write_journal(&journal_path, &journal).unwrap();
+            if removed {
+                fs::remove_file(&file).unwrap();
+            }
+            drop(begin());
+            assert_eq!(fs::read_to_string(&file).unwrap(), "original");
+            assert!(!journal_path.exists());
+        }
+
+        let mut txn = begin();
+        txn.stage_removal(&file).unwrap();
+        txn.commit().unwrap();
+        assert!(!file.exists());
+        assert!(!journal_path.exists());
+
+        // Nothing to remove, nothing staged.
+        let mut txn = begin();
+        txn.stage_removal(&file).unwrap();
+        assert!(txn.staged.is_empty());
     }
 
     #[test]
@@ -962,7 +1034,11 @@ mod tests {
         let journal_path = root.join(JOURNAL_FILE_NAME);
         let journal = PendingJournal {
             version: JOURNAL_VERSION,
-            writes: vec![JournalWrite { path: "../escape.yml".to_string(), original: None, new: base64::engine::general_purpose::STANDARD.encode(b"evil") }],
+            writes: vec![JournalWrite {
+                path: "../escape.yml".to_string(),
+                original: None,
+                new: Some(base64::engine::general_purpose::STANDARD.encode(b"evil")),
+            }],
         };
         fs::write(&journal_path, serde_json::to_string(&journal).unwrap()).unwrap();
 
@@ -984,7 +1060,11 @@ mod tests {
         let journal_path = root.join(JOURNAL_FILE_NAME);
         let journal = PendingJournal {
             version: JOURNAL_VERSION,
-            writes: vec![JournalWrite { path: "DEV/link.yml".to_string(), original: None, new: base64::engine::general_purpose::STANDARD.encode(b"new") }],
+            writes: vec![JournalWrite {
+                path: "DEV/link.yml".to_string(),
+                original: None,
+                new: Some(base64::engine::general_purpose::STANDARD.encode(b"new")),
+            }],
         };
         fs::write(&journal_path, serde_json::to_string(&journal).unwrap()).unwrap();
 
@@ -1006,7 +1086,7 @@ mod tests {
             writes: vec![JournalWrite {
                 path: "DEV/1.yml".to_string(),
                 original: Some(base64::engine::general_purpose::STANDARD.encode(b"original")),
-                new: base64::engine::general_purpose::STANDARD.encode(b"new"),
+                new: Some(base64::engine::general_purpose::STANDARD.encode(b"new")),
             }],
         };
         fs::write(&journal_path, serde_json::to_string(&journal).unwrap()).unwrap();
@@ -1057,7 +1137,7 @@ mod tests {
             writes: vec![JournalWrite {
                 path: "AUTH/5.yml".to_string(),
                 original: Some(base64::engine::general_purpose::STANDARD.encode(b"auth original")),
-                new: base64::engine::general_purpose::STANDARD.encode(b"auth new"),
+                new: Some(base64::engine::general_purpose::STANDARD.encode(b"auth new")),
             }],
         };
         fs::write(&journal_path, serde_json::to_string(&journal).unwrap()).unwrap();
@@ -1102,7 +1182,7 @@ mod tests {
             writes: vec![JournalWrite {
                 path: "AUTH/1.yml".to_string(),
                 original: Some(base64::engine::general_purpose::STANDARD.encode(b"auth original")),
-                new: base64::engine::general_purpose::STANDARD.encode(b"auth new"),
+                new: Some(base64::engine::general_purpose::STANDARD.encode(b"auth new")),
             }],
         };
         fs::write(&journal_path, serde_json::to_string(&journal).unwrap()).unwrap();

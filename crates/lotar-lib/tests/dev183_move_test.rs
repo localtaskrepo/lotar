@@ -184,6 +184,92 @@ fn chains_resolve_and_moving_back_takes_the_old_number() {
     assert!(out.contains("DEV-2"), "{out}");
 }
 
+/// The files storing `number` in `project`, relative to it.
+fn stored(ws: &Workspace, project: &str, number: u64) -> Vec<PathBuf> {
+    let dir = ws.tasks.join(project);
+    lotar::storage::layout::find(&dir, number).into_iter().map(|file| file.path.strip_prefix(&dir).unwrap().to_path_buf()).collect()
+}
+
+/// DEV-1746: the archive holds the stub, not the open ticket coming back.
+#[test]
+fn an_open_task_moved_back_onto_an_archived_stub_leaves_the_archive() {
+    let ws = workspace();
+    // A ticket in a subfolder comes back to that subfolder.
+    std::fs::create_dir_all(ws.tasks.join("DEV/web")).unwrap();
+    std::fs::rename(ws.tasks.join("DEV/3.yml"), ws.tasks.join("DEV/web/3.yml")).unwrap();
+    for (number, home) in [(2, "2.yml"), (3, "web/3.yml")] {
+        let id = format!("DEV-{number}");
+        ok(&ws, &["task", "archive", &id]);
+        ok(&ws, &["--force-archived", "task", "move", &id, "--to", "WEB"]);
+        assert_eq!(stored(&ws, "DEV", number), [Path::new("@archive").join(home)]);
+        let web = format!("WEB-{number}");
+        ok(&ws, &["task", "unarchive", &web]);
+        ok(&ws, &["task", "move", &web, "--to", "OPS"]);
+
+        // The oldest ID names the task; the preview and the move agree.
+        let preview = json_ok(&ws, &["task", "move", &id, "--to", "DEV", "--dry-run"]);
+        assert_eq!(preview["moved"][0]["to"], id.as_str());
+        assert_eq!(stored(&ws, "DEV", number), [Path::new("@archive").join(home)], "a dry run moves no file");
+        let moved = json_ok(&ws, &["task", "move", &id, "--to", "DEV"]);
+        assert_eq!(moved["moved"][0]["to"], id.as_str());
+
+        assert_eq!(stored(&ws, "DEV", number), [PathBuf::from(home)]);
+        assert!(listed(&ws).contains(&id));
+        let out = ok(&ws, &["status", &web, "Done"]);
+        assert!(out.contains(&id), "{out}");
+        assert_eq!(yaml(&ws, &format!("DEV/{home}"))["status"], "Done");
+    }
+}
+
+#[test]
+fn an_archived_task_moved_back_takes_its_old_number_in_the_archive() {
+    let ws = workspace();
+    // DEV-2 leaves its stub in the normal folder, DEV-3 in the archive.
+    ok(&ws, &["task", "move", "DEV-2", "--to", "WEB"]);
+    ok(&ws, &["task", "archive", "WEB-2"]);
+    ok(&ws, &["task", "archive", "DEV-3"]);
+    ok(&ws, &["--force-archived", "task", "move", "DEV-3", "--to", "WEB"]);
+    for number in [2, 3] {
+        let (id, web) = (format!("DEV-{number}"), format!("WEB-{number}"));
+        let preview = json_ok(&ws, &["--force-archived", "task", "move", &web, "--to", "DEV", "--dry-run"]);
+        assert_eq!(preview["moved"][0]["to"], id.as_str());
+        let moved = json_ok(&ws, &["--force-archived", "task", "move", &web, "--to", "DEV"]);
+        assert_eq!(moved["moved"][0]["to"], id.as_str());
+
+        assert_eq!(stored(&ws, "DEV", number), [PathBuf::from(format!("@archive/{number}.yml"))]);
+        assert!(!listed(&ws).contains(&id));
+        assert!(yaml(&ws, &format!("DEV/@archive/{number}.yml")).get("moved_to").is_none());
+        // The other ID reaches the archived task, which stays read-only.
+        let out = fails(&ws, &["status", &web, "Done"]);
+        assert!(out.contains(&id) && out.contains("archived and read-only"), "{out}");
+    }
+}
+
+#[test]
+fn a_failed_move_back_leaves_the_task_and_its_archived_stub() {
+    use lotar::storage::transaction::fault;
+
+    let ws = workspace();
+    ok(&ws, &["task", "archive", "DEV-2"]);
+    ok(&ws, &["--force-archived", "task", "move", "DEV-2", "--to", "WEB"]);
+    ok(&ws, &["task", "unarchive", "WEB-2"]);
+    let read = |rel: &str| std::fs::read_to_string(ws.tasks.join(rel)).unwrap();
+    let before = (read("WEB/2.yml"), read("DEV/@archive/2.yml"));
+
+    let _env = EnvVarGuard::set("LOTAR_IGNORE_HOME_CONFIG", "1");
+    let mut storage = lotar::storage::manager::Storage::new(&ws.tasks);
+    let request: lotar::api_types::TaskMoveRequest = serde_json::from_value(json!({"id": "WEB-2", "project": "DEV"})).unwrap();
+    // Before the old stub is removed, then after it.
+    let failures: [fn(); 2] = [|| fault::fail_publish_at(2), || fault::fail_journal_removal_times(1)];
+    for fail in failures {
+        fail();
+        let err = lotar::services::task_service::TaskService::move_task(&mut storage, &request).unwrap_err();
+        assert!(err.to_string().contains("injected"), "{err}");
+        assert_eq!((read("WEB/2.yml"), read("DEV/@archive/2.yml")), before);
+        assert_eq!(stored(&ws, "DEV", 2), [PathBuf::from("@archive/2.yml")]);
+    }
+}
+
 #[test]
 fn broken_chains_and_loops_are_reported() {
     let ws = workspace();
