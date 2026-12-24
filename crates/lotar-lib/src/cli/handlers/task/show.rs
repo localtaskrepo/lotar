@@ -11,7 +11,7 @@ use crate::output::{OutputFormat, OutputRenderer};
 use crate::types::TaskComment;
 use crate::workspace::TasksDirectoryResolver;
 use serde_json::{Value, json};
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 use std::path::PathBuf;
 
 /// How long a comment's line in `--brief` may get (DEV-884).
@@ -28,8 +28,15 @@ pub fn handle_show(args: &TaskShowArgs, project: Option<&str>, resolver: &TasksD
     let found = Found::load(id, project, resolver)?;
     match (&args.comment, args.last) {
         (Some(CommentNumbers::One(number)), _) => show_comment(&found, *number, renderer),
-        (Some(CommentNumbers::Several(numbers)), _) => show_comments(&found, numbers.iter().copied(), renderer),
-        (None, Some(last)) if !view.brief => show_comments(&found, found.newest(last).iter().map(|(index, _)| index + 1), renderer),
+        (Some(CommentNumbers::Several { alone, ranges }), _) => show_listed(&found, alone, ranges, renderer),
+        (None, Some(last)) if !view.brief => {
+            let newest = found.newest(last);
+            print_comments(&found, &newest, &[], renderer);
+            if newest.is_empty() {
+                renderer.emit_info(format_args!("No comments for {}.", found.task.id));
+            }
+            Ok(())
+        }
         (None, _) => {
             match renderer.format {
                 OutputFormat::Json => renderer.emit_json(&found.json(view)?),
@@ -135,6 +142,22 @@ impl Found {
             format!("{} has no comment #{number}: {range}, deleted ones left out", self.task.id).into()
         })
     }
+
+    /// The comments the ticket has, as in `it has comments #1 to #3, #5`.
+    fn which_comments(&self) -> String {
+        let mut runs: Vec<(usize, usize)> = Vec::new();
+        for (index, _) in crate::types::live_comments(&self.task.comments) {
+            match runs.last_mut() {
+                Some((_, last)) if *last == index => *last += 1,
+                _ => runs.push((index + 1, index + 1)),
+            }
+        }
+        if runs.is_empty() {
+            return "it has no comments".to_string();
+        }
+        let runs: Vec<_> = runs.iter().map(|(first, last)| if first == last { format!("#{first}") } else { format!("#{first} to #{last}") }).collect();
+        format!("it has comments {}", runs.join(", "))
+    }
 }
 
 /// Each ticket once, in the order given; one that can't be read is an error
@@ -191,35 +214,47 @@ fn show_comment(found: &Found, number: usize, renderer: &OutputRenderer) -> LoTa
     Ok(())
 }
 
-/// The comments `numbers` name; one that doesn't exist is an error after the
-/// others are printed (DEV-1554).
-fn show_comments(found: &Found, numbers: impl Iterator<Item = usize>, renderer: &OutputRenderer) -> LoTaRResult<()> {
-    let mut comments = Vec::new();
-    let mut not_found = Vec::new();
-    let mut errors = Vec::new();
-    for number in numbers {
-        match found.comment(number) {
-            Ok(comment) => comments.push(comment),
-            Err(error) => {
-                not_found.push(number);
-                errors.push(error);
-            }
+/// The comments a `--comment` list names, in number order, each once. A number
+/// given `alone` that doesn't exist and a range without any comment are errors
+/// after the others are printed (DEV-1554); a range that holds some leaves the
+/// missing ones out, and one line says which there are (DEV-1723).
+fn show_listed(found: &Found, alone: &BTreeSet<usize>, ranges: &BTreeSet<(usize, usize)>, renderer: &OutputRenderer) -> LoTaRResult<()> {
+    let live: BTreeSet<usize> = crate::types::live_comments(&found.task.comments).map(|(index, _)| index + 1).collect();
+    let mut numbers: BTreeSet<usize> = alone.intersection(&live).copied().collect();
+    let not_found: Vec<usize> = alone.difference(&live).copied().collect();
+    let mut errors: Vec<LoTaRError> = not_found.iter().filter_map(|number| found.comment(*number).err()).collect();
+    let mut left_out = false;
+    for &(first, last) in ranges {
+        let held: Vec<usize> = live.range(first..=last).copied().collect();
+        if held.is_empty() {
+            errors.push(format!("{} has no comment in {first}-{last}: {}", found.task.id, found.which_comments()).into());
+            continue;
         }
+        // A missing number that is also given alone has its own error.
+        left_out |= (first..=last).any(|number| !live.contains(&number) && !alone.contains(&number));
+        numbers.extend(held);
     }
+    let comments: Vec<_> = crate::types::live_comments(&found.task.comments).filter(|(index, _)| numbers.contains(&(index + 1))).collect();
+    print_comments(found, &comments, &not_found, renderer);
+    if left_out {
+        renderer.emit_raw_stderr(renderer.render_info(format_args!("{}: {}", found.task.id, found.which_comments())));
+    }
+    report(errors, renderer)
+}
+
+/// These comments in full; as text, nothing when there are none.
+fn print_comments(found: &Found, comments: &[(usize, &TaskComment)], not_found: &[usize], renderer: &OutputRenderer) {
     match renderer.format {
         OutputFormat::Json => {
-            let comments: Vec<_> = comments.into_iter().map(|(index, comment)| numbered_comment_json(index, comment)).collect();
+            let comments: Vec<_> = comments.iter().map(|(index, comment)| numbered_comment_json(*index, comment)).collect();
             renderer.emit_json(&json!({ "id": found.task.id, "comments": comments, "not_found": not_found }));
         }
         OutputFormat::Text if !comments.is_empty() => {
             found.target.announce(renderer);
-            renderer.emit_raw_stdout(found.comments_text(&comments));
+            renderer.emit_raw_stdout(found.comments_text(comments));
         }
-        // `--last` on a ticket without comments.
-        OutputFormat::Text if errors.is_empty() => renderer.emit_info(format_args!("No comments for {}.", found.task.id)),
         OutputFormat::Text => {}
     }
-    report(errors, renderer)
 }
 
 /// Print all errors but the last, which the caller prints as the command's own.

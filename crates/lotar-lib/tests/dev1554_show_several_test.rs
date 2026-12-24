@@ -114,7 +114,7 @@ fn comment_takes_a_list_and_ranges() {
         assert_eq!(stdout, [one("1"), one("2"), one("3"), one("5")].join("\n"), "{command:?}");
     }
 
-    let (code, stdout, stderr) = run(dir, &["show", "SH-1", "--comment", "0,3-6"]);
+    let (code, stdout, stderr) = run(dir, &["show", "SH-1", "--comment", "0,3,4,5,6"]);
     assert_eq!((code, numbers(&stdout)), (1, vec!["3", "5"]), "{stdout}");
     let usual: String = ["0", "4", "6"].map(|number| run(dir, &["show", "SH-1", "--comment", number]).2).concat();
     assert_eq!(stderr, usual);
@@ -152,7 +152,7 @@ fn several_comments_are_one_json_document() {
     assert_eq!(show(&["SH-1", "--last", "1"]), serde_json::json!({ "id": "SH-1", "comments": [all[3]], "not_found": [] }));
     assert_eq!(show(&["SH-2", "--last", "1"]), serde_json::json!({ "id": "SH-2", "comments": [], "not_found": [] }));
 
-    let (code, stdout, stderr) = run(dir, &["--format", "json", "show", "SH-1", "--comment", "3-4,9"]);
+    let (code, stdout, stderr) = run(dir, &["--format", "json", "show", "SH-1", "--comment", "3,4,9"]);
     assert_eq!((code, json(&stdout)), (1, serde_json::json!({ "id": "SH-1", "comments": [all[2]], "not_found": [4, 9] })));
     assert_eq!(stderr.lines().count(), 2, "{stderr}");
 }

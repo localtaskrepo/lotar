@@ -2,6 +2,7 @@ use clap::{Args, Subcommand, ValueEnum};
 use serde::Deserialize;
 use serde::de::{Deserializer, Error as DeError};
 use serde_json::Value as JsonValue;
+use std::collections::BTreeSet;
 
 use super::common::parse_key_value;
 
@@ -821,6 +822,7 @@ pub struct TaskShowArgs {
     #[arg(long, conflicts_with = "comment")]
     pub brief: bool,
     /// Print only these comments (the `#N` of `lotar show`) in full, as in 3,5-7.
+    /// A range may run past the last comment: it fails only when it holds none.
     /// Takes one ID, without --brief or --last
     #[arg(long, value_name = "N[,N-M...]", value_parser = parse_comment_numbers, conflicts_with = "last")]
     pub comment: Option<CommentNumbers>,
@@ -835,11 +837,12 @@ pub struct TaskShowArgs {
 pub enum CommentNumbers {
     /// One plain number, whose JSON is the comment itself.
     One(usize),
-    /// A list or range, in number order, each once.
-    Several(std::collections::BTreeSet<usize>),
+    /// A list or range. Each number of `alone` must exist; a range, first to
+    /// last number, needs only one comment in it (DEV-1723).
+    Several { alone: BTreeSet<usize>, ranges: BTreeSet<(usize, usize)> },
 }
 
-/// The most numbers one range may span: each one without a comment is an error line.
+/// The most numbers one range may span; a longer one is taken for a typo.
 const COMMENT_RANGE_MAX: usize = 1000;
 
 fn parse_comment_numbers(s: &str) -> Result<CommentNumbers, String> {
@@ -847,10 +850,10 @@ fn parse_comment_numbers(s: &str) -> Result<CommentNumbers, String> {
     if !s.contains([',', '-']) {
         return number(s).map(CommentNumbers::One);
     }
-    let mut numbers = std::collections::BTreeSet::new();
+    let (mut alone, mut ranges) = (BTreeSet::new(), BTreeSet::new());
     for part in s.split(',') {
         let Some((first, last)) = part.split_once('-') else {
-            numbers.insert(number(part)?);
+            alone.insert(number(part)?);
             continue;
         };
         let (first, last) = (number(first)?, number(last)?);
@@ -860,9 +863,9 @@ fn parse_comment_numbers(s: &str) -> Result<CommentNumbers, String> {
         if last - first >= COMMENT_RANGE_MAX {
             return Err(format!("range {first}-{last} is longer than {COMMENT_RANGE_MAX} comments"));
         }
-        numbers.extend(first..=last);
+        ranges.insert((first, last));
     }
-    Ok(CommentNumbers::Several(numbers))
+    Ok(CommentNumbers::Several { alone, ranges })
 }
 
 #[derive(Args, Deserialize, Debug)]

@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-24T11:54:32.076658+00:00
-modified: 2026-12-24T13:00:10.056866+00:00
+modified: 2026-12-24T13:23:07.007768+00:00
 effort: 3.88pt
 relationships:
   related:
@@ -14,6 +14,8 @@ relationships:
   - DEV-1719
   - DEV-1724
   - DEV-1710
+  - DEV-1707
+  - DEV-1727
 comments:
 - date: 2026-12-24T12:54:41.573214+00:00
   author: claude
@@ -70,9 +72,51 @@ comments:
     - **Not rerun:** `npm run test:changed`, the full suites and smoke (the merge runs them). I did not check that the new test fails on the old code; this is a feature, and on the old code `1-30` gives exit 1.
     - **Findings:** none. No tickets filed.
   job: job-20261224T125448.309Z-2
+- date: 2026-12-24T13:19:06.209215+00:00
+  author: claude
+  text: |-
+    Overlap with DEV-1727 (`0da6576b4`): only if it lands on `main` before this branch does.
+
+    - `agent/DEV-1723` still carries an older copy of DEV-1707 (`503215b54`, on `main` as `29e4e8e20`), which touches the same line in `docs/help/stats.md` and `docs/help/changelog.md`. `git merge-tree` shows a conflict in both.
+    - To resolve: drop `503215b54` when rebasing, or keep the text on `main` (DEV-1727's). DEV-1723's own change doesn't touch these pages.
+- date: 2026-12-24T13:23:06.025117+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: `main` holds unpushed commits that aren't this merge's, so lotar didn't push:
+    ```
+    503215b54 DEV-1707 stats and changelog take default.project from the file before LOTAR_PROJECT, so they cover another project than lotar add
+    ```.
+
+    - Rebased `agent/DEV-1723` onto `main` (`503215b5427d`): `ed4bfc0e2c56`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 15 min on `ed4bfc0e2c56`: https://github.com/localtaskrepo/lotar/actions/runs/51591495501
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1723` onto `main` (`29e4e8e20b04`): `a80dc00f1bb5`
+    - The CI run passed on `ed4bfc0e2c56`, and the rebase onto `main` was clean: `a80dc00f1bb5` landed without a new run
+    - Fast-forwarded `main` to `a80dc00f1bb5`
+    - Amended the pending `.tasks` changes into the merged commit: `45806b6e3e4f`
+  report:
+    commits:
+    - hash: 29e4e8e20
+      what: DEV-1707 stats and changelog take default.project from the file before LOTAR_PROJECT, so they cover another project than lotar add
+    - hash: f23cad594
+      what: DEV-1708 lotar show refuses --last with --brief or with several tickets, and agents try both
+    - hash: a80dc00f1
+      what: DEV-1723 lotar show --comment 1-9 fails with one error per number past the last comment
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51591495501, on `ed4bfc0e2c56` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51591495501, on `ed4bfc0e2c56` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51591495501, on `ed4bfc0e2c56` before a clean rebase'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab71e122558b9ddad74c3232b020e5a0a6636fb28095acab375909fafef6ed349
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A65384273f8c56d87a9b49226767ea865ce63be1df998853c917dc44ce3ed49d3
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1c8e846bdc1dfb73471ba1dde978361d6fe44ce7f44faf1e6e7605af8f750a4b
 description: |-
   Agents who don't know how many comments a ticket has ask for a wide range, such as `--comment 1-9` or `1-30`. `lotar show` prints the comments that exist, but also one error line per missing number, and exits with code 1. The errors bury the answer and make the call look failed.
 
@@ -171,4 +215,14 @@ history:
   - field: tags
     old: cli, spare, review-passed
     new: cli, spare
+- at: 2026-12-24T13:19:06.496198+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1707","DEV-1727"]}'
+- at: 2026-12-24T13:23:07.007768+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1c8e846bdc1dfb73471ba1dde978361d6fe44ce7f44faf1e6e7605af8f750a4b
 fix_provider: claude

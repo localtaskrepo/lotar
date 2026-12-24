@@ -85,13 +85,14 @@ lotar --format json show <TASK_ID>...
 - Several IDs print each ticket in the order given, with a blank line between them; a ticket named twice, also by another form of its ID, is printed once. An ID that isn't found prints its error on stderr after the other tickets, and the exit code is 1.
 - For the status and assignee of several tickets, one line each, use [`lotar list 'id:DEV-12,DEV-15'`](./list.md) instead: it names an ID that doesn't exist on stderr and still exits 0.
 - `--comment <N>` prints only comment `#N` in full, with its report. A list with ranges (`3,5-7`) prints those comments in number order, each once, with a blank line between them; a range spans at most 1000 numbers. `--last <N>` prints the newest `N` comments in full, all when there are fewer; 0 is an error, and deleted comments don't count.
-- A comment number that is 0, past the last comment or a deleted comment is an error (exit 1) that names the range; the other listed comments are still printed.
+- A comment number given on its own (`9`, or the 9 in `1-3,9`) that is 0, past the last comment or a deleted comment is an error (exit 1) that names the range; the other listed comments are still printed.
+- A range may run past the last comment: `--comment 1-30` prints the comments it holds, and when it leaves numbers out, one line on stderr says which comments the ticket has. Only a range that holds no comment is an error (exit 1), one line per range; the other listed comments are still printed. A number given both alone and in a range counts as given alone.
 - `--last <N>` with several IDs prints each ticket's newest comments under a line with its ID and title; a ticket without comments says so.
 - `--brief --last <N>` prints what `--brief` prints, but with the newest `N` comments in full. It takes several IDs too.
 - `--comment` takes a single ticket and can't be combined with `--brief` or `--last`, because comment numbers belong to one ticket.
 - With `--format json`, one ID prints that task and `--comment <N>` with one number prints that comment. Several print one document, also when some or all are missing; the errors go to stderr:
   - several IDs: `{"tasks": [...], "not_found": ["DEV-99"]}`, each task as for one ID, `not_found` with the IDs as typed; with `--last <N>` each task's `comments` has only the newest `N`;
-  - `--comment` with a list or range, and `--last` with any number on one ID: `{"id": "DEV-12", "comments": [...], "not_found": [9]}`, each comment with its `number`;
+  - `--comment` with a list or range, and `--last` with any number on one ID: `{"id": "DEV-12", "comments": [...], "not_found": [9]}`, each comment with its `number`, `not_found` with the missing numbers given on their own; a range that holds no comment adds nothing to it, but the exit code is 1;
   - `--brief --last <N>`: the `--brief` JSON of each task, with the newest `N` comments whole (full `text`, `report` and `review`).
 - With [`server.public_url`](./config-reference.md) set, the second line is the ticket's web link (`https://lotar.example.com/task/DEV-12`), and the JSON has it as `url`.
 

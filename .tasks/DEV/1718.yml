@@ -1,11 +1,10 @@
 title: The job prompt and the lotar-workflow skill don't name task edit --check and --append, so agents rewrite whole descriptions
-status: Merging
+status: Done
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-24T11:51:08.589182+00:00
-modified: 2026-12-24T13:06:45.028955+00:00
+modified: 2026-12-24T13:11:16.495541+00:00
 effort: 3.88pt
 relationships:
   blocks:
@@ -16,6 +15,7 @@ relationships:
   - DEV-1562
   - DEV-1711
   - DEV-1708
+  - DEV-1523
 comments:
 - date: 2026-12-24T11:56:41.426991+00:00
   author: claude
@@ -82,9 +82,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51588466226'
+- date: 2026-12-24T13:11:10.650299+00:00
+  author: automation
+  text: DEV-1718 is on main (`@localtaskrepo/lotar` at `9403396bf`, `step lotar` at `29e4e8e20`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 9403396bf0f663057cfc8f3fcf35416dd32642c6
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae131eb043f82c05c37e426dfaf28fc85878a4416231c3ec5ee8d3983c149a6b5
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aed5b8c89239b37b64e62451ca3b6dcaa4f3f500f12d82209f52edb723bf1e9ae
+releases:
+- 34
 description: |-
   `lotar task edit` can tick one checkbox (`--check <N|text>`) and add text (`--append <text>`) since DEV-1553. Agents learn the commands from the job prompt and the skill, and neither names these options.
 
@@ -109,7 +121,6 @@ description: |-
 tags:
 - spare
 - small-diff
-- live-pending
 history:
 - at: 2026-12-24T11:51:09.958520+00:00
   actor: claude
@@ -210,4 +221,37 @@ history:
   - field: tags
     old: spare, small-diff, job-paused
     new: spare, small-diff, live-pending
+- at: 2026-12-24T13:11:10.398840+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-24T13:11:10.862446+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-24T13:11:11.247323+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, small-diff, live-pending
+    new: spare, small-diff, live-closing
+- at: 2026-12-24T13:11:12.105124+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-24T13:11:16.312941+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-24T13:11:16.495541+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, small-diff, live-closing
+    new: spare, small-diff
 fix_provider: claude

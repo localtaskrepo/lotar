@@ -1,27 +1,70 @@
 title: stats.md and changelog.md list home above the tasks directory's default.project, but a hub-served folder puts home lowest
-status: Todo
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@merge'
 created: 2026-12-24T11:59:03.542381+00:00
-modified: 2026-12-24T11:59:18.414781+00:00
+modified: 2026-12-24T13:19:36.072198+00:00
 effort: 2.36pt
 relationships:
   depends_on:
   - DEV-1707
   related:
   - DEV-1707
+  - DEV-1723
+comments:
+- date: 2026-12-24T13:19:07.020845+00:00
+  author: claude
+  text: |-
+    The `stats` and `changelog` help pages no longer give an order that is wrong in a hub-served folder.
+
+    - `docs/help/stats.md` and `docs/help/changelog.md` now name the places a default project can be set (`--config`, `LOTAR_PROJECT` / `LOTAR_DEFAULT_PROJECT`, `default.project` in a config file) and leave which one wins to the linked `precedence.md`, which covers both the normal and the hub-served order.
+    - Link check: `./precedence.md#configuration-precedence` matches the heading `## Configuration precedence`.
+    - Overlap: `agent/DEV-1723` (merging) carries an older copy of DEV-1707 (`503215b54`) and conflicts on the same line if this lands first; I commented there how to resolve it. No conflict with `main`.
+  report:
+    commits:
+    - hash: 0da6576b4
+      what: both help pages link the order instead of listing it
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches these pages
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev1682_project_scope_test::/) + test(/help/)'
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Light review, then merge
+  job: job-20261224T131115.172Z-14
+- date: 2026-12-24T13:19:33.038362+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read `0da6576b4` (only `docs/help/stats.md:6`, `docs/help/changelog.md:14`) against `docs/help/precedence.md`.
+    - Both pages now name the sources (`--config`, `LOTAR_PROJECT`/`LOTAR_DEFAULT_PROJECT`, `default.project` in a config file) and leave the order to the linked page, which covers the normal and hub-served chain. Done when met.
+    - Link anchor `#configuration-precedence` matches `## Configuration precedence`.
+    - Docs-only; no instruction/check changes. No findings.
+  job: job-20261224T131916.067Z-21
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5e8a96b8243cd9f9d455e04ec6c0f42c59e64c527831a2255fd065a98b9e2745
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac640ad121c9cf8be10e40ec24efb7cf44804a063858df9d2a680733b104edcd5
 description: |-
   Found reviewing DEV-1707.
 
   `docs/help/stats.md:6` and `docs/help/changelog.md:14` spell out the default-project order as --config, env, home, then the tasks directory. In a folder a `lotar serve` hub serves (or one naming `instance:`), `load_merged_global_chain` in `crates/lotar-core/src/config/resolution.rs` puts home below the repository and instance configs (precedence.md). The code follows precedence.md; the inline list doesn't.
 
   ## Done when
-  - [ ] Both pages state the hub-served order too (or only link precedence.md instead of listing layers), matching `docs/help/precedence.md`.
-  - [ ] Link and consistency check of the two pages.
+  - [x] Both pages state the hub-served order too (or only link precedence.md instead of listing layers), matching `docs/help/precedence.md`.
+  - [x] Link and consistency check of the two pages.
 tags:
 - docs
 - cli
+- spare
+- small-diff
 history:
 - at: 2026-12-24T11:59:03.909634+00:00
   actor: claude
@@ -48,3 +91,71 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1707"]}'
+- at: 2026-12-24T13:11:14.769061+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: docs, cli
+    new: docs, cli, spare
+- at: 2026-12-24T13:11:14.931615+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-24T13:16:53.105605+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T13:16:54.299656+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5e8a96b8243cd9f9d455e04ec6c0f42c59e64c527831a2255fd065a98b9e2745
+- at: 2026-12-24T13:19:06.496411+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1723"]}'
+- at: 2026-12-24T13:19:06.882875+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+  - field: tags
+    old: docs, cli, spare
+    new: docs, cli, spare, small-diff
+- at: 2026-12-24T13:19:15.856755+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light'
+- at: 2026-12-24T13:19:27.164274+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac640ad121c9cf8be10e40ec24efb7cf44804a063858df9d2a680733b104edcd5
+- at: 2026-12-24T13:19:35.785935+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: docs, cli, spare, small-diff
+    new: docs, cli, spare, small-diff, review-passed
+- at: 2026-12-24T13:19:36.072198+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light'
+    new: '@merge'
+  - field: tags
+    old: docs, cli, spare, small-diff, review-passed
+    new: docs, cli, spare, small-diff
+fix_provider: claude
