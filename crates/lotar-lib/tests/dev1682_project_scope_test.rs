@@ -107,4 +107,43 @@ mod git_required {
             assert_covers(&cwd, &tasks, &["--project", "PL"], &[], &["PL"]);
         }
     }
+
+    /// DEV-1707: the scope is the default project `lotar add` uses: `--config`, environment, home, then the tasks directory.
+    #[test]
+    fn the_default_project_follows_the_configuration_precedence() {
+        crate::common::require_git();
+        let temp = crate::common::temp_dir();
+        let tasks = write_w1(temp.path(), "default:\n  project: PL\n", &["PL", "QA"]);
+        let cwd = temp.path().join("w1");
+        let home = temp.path().join("home");
+        std::fs::create_dir_all(&home).unwrap();
+        std::fs::write(home.join(".lotar"), "default:\n  project: QA\n").unwrap();
+        let home = home.to_str().unwrap();
+        let with_home = [("LOTAR_IGNORE_HOME_CONFIG", "0"), ("LOTAR_TEST_MODE", "0"), ("HOME", home), ("USERPROFILE", home)];
+        let home_and_env = [&with_home[..], &[("LOTAR_PROJECT", "PL")]].concat();
+        type Case<'a> = (&'a [&'a str], &'a [(&'a str, &'a str)], &'a str);
+        let cases: [Case; 6] = [
+            (&[], &[], "PL"),
+            (&[], &[("LOTAR_PROJECT", "QA")], "QA"),
+            (&[], &[("LOTAR_DEFAULT_PROJECT", "QA")], "QA"),
+            (&["--config", "default.project=QA"], &[("LOTAR_PROJECT", "PL")], "QA"),
+            (&[], &with_home, "QA"),
+            (&[], &home_and_env, "PL"),
+        ];
+        for (extra, env, project) in cases {
+            let add = lotar_in(&cwd).envs(env.iter().copied()).arg("--tasks-dir").arg(&tasks).args(extra).text_ok(&["add", "New", "--dry-run"]);
+            assert!(add.contains(project), "lotar {extra:?} add with {env:?}, {project}: {add}");
+            assert_covers(&cwd, &tasks, extra, env, &[project]);
+        }
+    }
+
+    /// DEV-1707: a config that fails validation keeps its default project, so the report doesn't widen to every project.
+    #[test]
+    fn an_invalid_done_policy_keeps_the_default_project() {
+        crate::common::require_git();
+        let temp = crate::common::temp_dir();
+        let tasks = write_w1(temp.path(), "default:\n  project: PL\nissue:\n  done_states: [Nope]\n", &["PL", "QA"]);
+        let changelog = lotar_in(temp.path().join("w1")).arg("--tasks-dir").arg(&tasks).text_ok(&["changelog"]);
+        assert!(changelog.contains("PL") && !changelog.contains("QA"), "{changelog}");
+    }
 }

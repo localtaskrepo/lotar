@@ -1,4 +1,4 @@
-use crate::utils::project::{generate_project_prefix, resolve_project_input};
+use crate::utils::project::generate_project_prefix;
 use crate::workspace::TasksDirectoryResolver;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -21,13 +21,9 @@ pub fn default_project_scope(resolver: &TasksDirectoryResolver) -> Option<String
     })
 }
 
-/// `default.project` of the tasks directory, else the project the environment names.
+/// The default project `lotar add` uses too: `default.project` resolved over every config layer (DEV-1707).
 fn configured_project(resolver: &TasksDirectoryResolver) -> Option<String> {
-    let configured = crate::config::persistence::load_global_config(Some(&resolver.path)).ok().map(|config| config.default_project);
-    configured.filter(|project| !project.is_empty()).or_else(|| {
-        let named = ["LOTAR_PROJECT", "LOTAR_DEFAULT_PROJECT"].into_iter().filter_map(|var| std::env::var(var).ok());
-        named.map(|name| name.trim().to_string()).find(|name| !name.is_empty()).map(|name| resolve_project_input(&name, &resolver.path))
-    })
+    Some(crate::config::resolution::merged_default_project(&resolver.path)).filter(|project| !project.is_empty())
 }
 
 pub fn get_project_name() -> Option<String> {

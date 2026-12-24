@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-24T11:51:08.589182+00:00
-modified: 2026-12-24T12:53:28.003140+00:00
+modified: 2026-12-24T13:06:45.028955+00:00
 effort: 3.88pt
 relationships:
   blocks:
@@ -58,6 +58,30 @@ comments:
     - Predicts, Must not change, Check on (DEV-1725, 2026-12-31) are in the fix comment.
     - Minor, not filed: "a real failure" was dropped from the sandbox section; the meaning stays.
   job: job-20261224T115653.526Z-303
+- date: 2026-12-24T13:06:41.866874+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1718` is in `main`.
+
+    - Rebase onto `main` changed nothing (`2879ca1b0e48`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 43 s on `2879ca1b0e48`: https://github.com/localtaskrepo/lotar/actions/runs/51588466226
+    - Fast-forwarded `main` to `2879ca1b0e48`
+    - Amended the pending `.tasks` changes into the merged commit: `9403396bf0f6`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 9403396bf
+      what: DEV-1718 The job prompt and the lotar-workflow skill don't name task edit --check and --append, so agents rewrite whole descriptions
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51588466226'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51588466226'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51588466226'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae131eb043f82c05c37e426dfaf28fc85878a4416231c3ec5ee8d3983c149a6b5
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aed5b8c89239b37b64e62451ca3b6dcaa4f3f500f12d82209f52edb723bf1e9ae
@@ -85,7 +109,7 @@ description: |-
 tags:
 - spare
 - small-diff
-- job-paused
+- live-pending
 history:
 - at: 2026-12-24T11:51:09.958520+00:00
   actor: claude
@@ -180,4 +204,10 @@ history:
   - field: tags
     old: spare, small-diff
     new: spare, small-diff, job-paused
+- at: 2026-12-24T13:06:45.028955+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, small-diff, job-paused
+    new: spare, small-diff, live-pending
 fix_provider: claude

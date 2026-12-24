@@ -487,6 +487,12 @@ fn load_merged_global_chain(tasks_dir: Option<&Path>) -> ResolvedConfig {
     resolved
 }
 
+/// `default.project` of the merged chain, empty when no layer sets it. Not
+/// validated: a config with another invalid setting still names its project.
+pub(crate) fn merged_default_project(tasks_dir: &Path) -> String {
+    load_merged_global_chain(Some(tasks_dir)).default_project
+}
+
 /// In a served folder, a port the repository's or the instance's config
 /// sets wins over the home one; env and `--config` still win (DEV-1031).
 fn apply_served_port_order(resolved: &mut ResolvedConfig, root: &Path, global_file: &Path) {
