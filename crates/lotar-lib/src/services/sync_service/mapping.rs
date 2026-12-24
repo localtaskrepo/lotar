@@ -37,27 +37,45 @@ pub(super) fn map_issue_to_local_fields(
     out
 }
 
+/// Whether a mapping reads and writes the issue's labels.
+fn maps_to_labels(local_key: &str, detail: &SyncFieldMappingDetail) -> bool {
+    detail.field.as_deref().unwrap_or(local_key).eq_ignore_ascii_case("labels")
+}
+
 /// Lower-case labels that the `values` of scalar fields (type, priority,
 /// status) mapped to `labels` stand for.
 fn scalar_field_labels(remote: &SyncRemoteConfig) -> HashSet<String> {
+    scalar_field_labels_where(remote, |_, _| true)
+}
+
+fn scalar_field_labels_where(remote: &SyncRemoteConfig, include: impl Fn(&str, &SyncFieldMappingDetail) -> bool) -> HashSet<String> {
     let mut labels = HashSet::new();
     for (local_key, mapping) in &remote.mapping {
         let detail = normalize_mapping_detail(local_key, mapping);
-        if is_scalar_local_field(local_key) && detail.field.as_deref().unwrap_or(local_key).eq_ignore_ascii_case("labels") {
+        if is_scalar_local_field(local_key) && maps_to_labels(local_key, &detail) && include(local_key, &detail) {
             labels.extend(detail.values.values().map(|label| label.to_ascii_lowercase()));
         }
     }
     labels
 }
 
-/// A label push replaces the issue's whole list. When an update skips the
-/// empty tags but another field still pushes labels, the issue's own labels
-/// must stay: returns the labels that push may replace (DEV-1738).
-pub(super) fn replaceable_labels_when_tags_skipped(remote: &SyncRemoteConfig, task: &TaskDTO) -> Option<HashSet<String>> {
-    let detail = normalize_mapping_detail("tags", remote.mapping.get("tags")?);
-    let field = detail.field.as_deref().unwrap_or("tags");
-    let skipped = apply_mapping_for_push(remote.provider, field, local_value_for_field(task, "tags"), &detail, SyncOperation::Update).is_none();
-    (skipped && field.eq_ignore_ascii_case("labels")).then(|| scalar_field_labels(remote))
+/// A label push replaces the issue's whole list. Only tags, or without a tags
+/// mapping to `labels` a custom field, hold that whole list. When an update
+/// sends neither, the issue's own labels must stay: returns the labels that
+/// the pushed scalar fields may replace (DEV-1738, DEV-1742).
+pub(super) fn replaceable_labels(remote: &SyncRemoteConfig, task: &TaskDTO) -> Option<HashSet<String>> {
+    let pushed = |local_key: &str, detail: &SyncFieldMappingDetail| {
+        apply_mapping_for_push(remote.provider, "labels", local_value_for_field(task, local_key), detail, SyncOperation::Update).is_some()
+    };
+    let list_fields: Vec<_> = remote
+        .mapping
+        .iter()
+        .map(|(local_key, mapping)| (local_key.as_str(), normalize_mapping_detail(local_key, mapping)))
+        .filter(|(local_key, detail)| !is_scalar_local_field(local_key) && maps_to_labels(local_key, detail))
+        .collect();
+    let has_tags = list_fields.iter().any(|(local_key, _)| *local_key == "tags");
+    let list_pushed = list_fields.iter().any(|(local_key, detail)| (!has_tags || *local_key == "tags") && pushed(local_key, detail));
+    (!list_pushed).then(|| scalar_field_labels_where(remote, pushed))
 }
 
 /// When several local statuses map to one remote value and the task has

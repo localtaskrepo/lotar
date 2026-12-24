@@ -993,6 +993,47 @@ mod empty_fields {
         }
     }
 
+    /// DEV-1742: no mapping owns the label list when `tags` is unmapped or maps elsewhere.
+    #[test]
+    fn a_priority_label_keeps_the_other_labels_without_a_tags_mapping() {
+        for provider in PROVIDERS {
+            for tags in [None, Some(("tags", detail("customfield_2", None, &[])))] {
+                let mapping = [("priority", priority_labels())].into_iter().chain(tags).collect();
+                let (_temp, resolver, remote) = mapped(provider, mapping);
+                let id = task(&resolver, provider, true, TaskCreate { priority: Some("High".into()), ..Default::default() });
+                let api = issue_api(provider, "", &["ui", "P:Low"]);
+                assert_eq!(push(&resolver, &remote, &api, &id), vec![json!({"labels": ["p:high", "ui"]})], "{provider:?}");
+                assert_eq!(push(&resolver, &remote, &api, &id).len(), 1, "{provider:?}: nothing left to push");
+            }
+        }
+    }
+
+    /// Only a field that is pushed replaces its labels: an empty assignee is skipped.
+    #[test]
+    fn a_skipped_scalar_field_keeps_its_label() {
+        for provider in PROVIDERS {
+            let assignee = SyncFieldMappingDetail { values: [("ana".to_string(), "team:ana".to_string())].into(), ..detail("labels", None, &[]) };
+            let (_temp, resolver, remote) = mapped(provider, vec![("priority", priority_labels()), ("assignee", assignee)]);
+            let id = task(&resolver, provider, true, TaskCreate { priority: Some("High".into()), ..Default::default() });
+            let api = issue_api(provider, "", &["team:ana", "p:low"]);
+            assert_eq!(push(&resolver, &remote, &api, &id), vec![json!({"labels": ["p:high", "team:ana"]})], "{provider:?}");
+        }
+    }
+
+    /// A custom field mapped to `labels` holds the whole list, as tags do.
+    #[test]
+    fn a_custom_field_mapped_to_labels_replaces_the_list() {
+        for provider in PROVIDERS {
+            let (_temp, resolver, remote) = mapped(provider, vec![("priority", priority_labels()), ("areas", detail("labels", None, &[]))]);
+            let mut areas = crate::types::CustomFields::new();
+            areas.insert("areas".into(), crate::types::custom_value_string("api"));
+            let task_dto = TaskService::get(&Storage::new(&resolver.path), &task(&resolver, provider, true, TaskCreate::default()), None).unwrap();
+            assert!(replaceable_labels(&remote, &task_dto).is_some(), "{provider:?}: empty field is skipped");
+            let task_dto = TaskDTO { custom_fields: areas, ..task_dto };
+            assert_eq!(replaceable_labels(&remote, &task_dto), None, "{provider:?}");
+        }
+    }
+
     /// Without the issue's labels, a push can't tell which it would remove.
     #[test]
     fn labels_are_left_out_when_the_issue_cannot_be_read() {
