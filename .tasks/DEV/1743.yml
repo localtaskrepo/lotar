@@ -1,12 +1,61 @@
 title: 'Spare pass (2026-12-22, round 18): repo health and quality for @localtaskrepo/lotar'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-24T16:23:04.885616+00:00
-modified: 2026-12-24T16:23:05.796237+00:00
+modified: 2026-12-24T16:55:35.835688+00:00
 effort: 1.71pt
+relationships:
+  related:
+  - DEV-1746
+  - DEV-1747
+  - DEV-123
+  - DEV-1423
+  - DEV-1468
+  - DEV-1579
+  - DEV-1613
+comments:
+- date: 2026-12-24T16:55:26.593688+00:00
+  author: claude
+  text: |-
+    Two bugs found, reproduced and filed. No code changed, nothing to commit.
+
+    - DEV-1746 (Medium): `lotar task move` back to an earlier project can put an open ticket into the archive. It then is missing from `lotar list` and read-only, though the move reports success.
+    - DEV-1747 (Low): `lotar config init --copy-from` copies a project's statuses but not which ones mean done or waiting, so the new project can count finished tickets as open. With an agent template the command fails.
+
+    Both were run with the installed `lotar` 0.18.0-next.11 in a scratch folder; the code on `main` is the same.
+
+    Looked at, nothing to file:
+    - **Tags on a move:** a moved ticket keeps tags the target project doesn't allow. `docs/help/task.md` says tags are kept, so this is not a bug.
+    - **Security:** no open Dependabot, code scanning or secret scanning alerts; `npm audit` and `cargo deny` are clean.
+    - **Dependencies:** 8 small npm updates and `mermaid` 13 wait for the monthly pass; TypeScript 7 is DEV-123.
+    - **Dead code:** `knip` lists 8 unused exported types, as in earlier rounds.
+    - **`repos.ts`:** `AGENTS.md` is at its 8 KB limit. Worktrees DEV-1423, DEV-1579 and DEV-1613 are merged and safe to remove. DEV-1468 has 5 uncommitted changes and no work since 2026-12-19. I left them alone.
+    - **CI:** the runs for the newest commit on `main` (`41935f890`) were still going; the commit before it is green.
+
+    Not covered: a full comparison of docs and code, and test coverage. This round looked at moving tickets, due dates and project setup.
+
+    Filed: DEV-1746, DEV-1747
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: node scripts/repos.ts localtaskrepo/lotar
+      result: failed
+      reason: 5 housekeeping lines, named in the comment
+    - command: node scripts/scorecard.ts
+      result: not_run
+      reason: it measures agent work, not this repo's code
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+    next: the planner picks up DEV-1746 and DEV-1747
+  job: job-20261224T162305.970Z-213
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad4b43f3cf720252f0ae23ab8f1f67b1cc0023065d77cab8bb0492d681a525d2f
 description: |-
   Spare-work pass (repo) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -38,3 +87,38 @@ history:
   changes:
   - field: effort
     new: 1.71pt
+- at: 2026-12-24T16:52:38.988274+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T16:52:40.280112+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad4b43f3cf720252f0ae23ab8f1f67b1cc0023065d77cab8bb0492d681a525d2f
+- at: 2026-12-24T16:55:15.315121+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1746"]}'
+- at: 2026-12-24T16:55:16.317033+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1747"]}'
+- at: 2026-12-24T16:55:26.874787+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-1423","DEV-1468","DEV-1579","DEV-1613"]}'
+- at: 2026-12-24T16:55:35.835688+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

@@ -1,11 +1,10 @@
 title: REST and MCP save tags the project's issue.tags list doesn't allow, the CLI refuses them
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-24T11:10:56.149066+00:00
-modified: 2026-12-24T16:46:53.464783+00:00
+modified: 2026-12-24T16:51:17.930795+00:00
 effort: 2.34pt
 relationships:
   related:
@@ -13,6 +12,9 @@ relationships:
   - DEV-1697
   - DEV-1715
   - DEV-1742
+  - DEV-1744
+  - DEV-1745
+  - DEV-1523
 comments:
 - date: 2026-12-24T12:48:26.443033+00:00
   author: claude
@@ -84,6 +86,44 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1713` onto `main` conflicts in `docs/help/mcp-tools.md`; lotar aborted the rebase, `agent/DEV-1713` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-24T16:49:09.455328+00:00
+  author: claude
+  text: |-
+    Merged and pushed: main is at `41935f890`.
+
+    - **Conflict:** `docs/help/mcp-tools.md`, the `task_create` Behavior line. Main (DEV-1715) added the git-branch type default and this branch added the tag check. They were separate insertions, so I kept both.
+    - **Rebased three times:** main moved twice while CI ran. `worktree.ts create` ran fine each time.
+    - **CI:** run [51619600257](https://github.com/localtaskrepo/lotar/actions/runs/51619600257) passed on `626baa5e2` and run [51622376825](https://github.com/localtaskrepo/lotar/actions/runs/51622376825) passed on `d470fe078`. Run [51625055593](https://github.com/localtaskrepo/lotar/actions/runs/51625055593) on `7dae153ae`: attempt 1 failed in smoke, in `ui.agent-jobs` "shows why work waits: a memory hold…", which this branch doesn't touch. Main passed that run. Attempt 2 passed. Filed as DEV-1744.
+    - **Order slip:** my command fast-forwarded main before I read attempt 1's result. Nothing was pushed until attempt 2 had passed.
+    - **`.tasks`:** ticket edits in the main checkout were folded into the commit. No rule or config files changed, so `lotar trust` wasn't needed.
+    - **Pushed:** `00480e6ac..41935f890`.
+    - **Follow-up:** DEV-1745, the tag dialog suggesting a refused tag until the page reloads (the fix comment's leftover).
+  report:
+    commits:
+    - hash: 41935f890
+      what: DEV-1713 REST and MCP refuse tags outside issue.tags (rebased; .tasks folded in)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/51625055593 on 7dae153ae (attempt 2)
+    - command: npm run -s test:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/51625055593 on 7dae153ae
+    - command: npm run -s smoke
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/51625055593 on 7dae153ae, attempt 2; attempt 1 failed one unrelated ui.agent-jobs test (DEV-1744)
+    next: delivery from repos.json (release mode)
+  job: job-20261224T155423.692Z-149
+- date: 2026-12-24T16:51:07.785312+00:00
+  author: automation
+  text: DEV-1713 is on main (`@localtaskrepo/lotar` at `41935f890`, `step lotar` at `41935f890`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 41935f89053d7f1290e72e2ee052fe4bd0d984a4
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab78bf92ef36c0ea3c15fe12382b0b059a15634c877d70f0d84b68ad2a8eef685
 - attachment: tag-refused-after-dark-1440.719cc3a81474a4fe4792d305e611401c.png
@@ -112,6 +152,8 @@ references:
 - attachment: tag-suggestions-before-light-390.ae0c8384ae790cfee26286d835c5d706.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A89a730e4168ea0e1aecdd5b96d6a31a5217f2b8f523c10bf02e5ac8e1f048ae2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A61255cb64c6ed26212e753df1a256c1e5d5d9391014fc882cb6c529ae045af10
+releases:
+- 34
 description: |-
   REST and MCP save any tag on a ticket, also one the project's `issue.tags` list doesn't allow. The CLI refuses the same tag.
 
@@ -360,4 +402,53 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1742"]}'
+- at: 2026-12-24T16:48:58.352714+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1744"]}'
+- at: 2026-12-24T16:48:58.979165+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1745"]}'
+- at: 2026-12-24T16:49:36.508233+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: api, spare, ui
+    new: api, spare, ui, live-pending
+- at: 2026-12-24T16:51:07.467375+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-24T16:51:08.010996+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-24T16:51:08.437411+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: api, spare, ui, live-pending
+    new: api, spare, ui, live-closing
+- at: 2026-12-24T16:51:09.446043+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-24T16:51:17.674588+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-24T16:51:17.930795+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: api, spare, ui, live-closing
+    new: api, spare, ui
 fix_provider: claude

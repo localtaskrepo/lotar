@@ -314,6 +314,11 @@ project is in no registered repo, or in several (the error names them; use
 `<repo>:<ID>`). Registered folders that are missing or unreadable are skipped.
 To search every registered repo at once, use
 [`lotar list --all-repos`](./list.md#all-registered-repos).
+All of this works in a linked git worktree too, without `--tasks-dir`: the repos
+registered by the [hub](./serve.md#hub) that serves its main checkout count there,
+after the worktree's own `repos` and before your home config's. This repo's own
+tickets are still read from the worktree's folder, and its other settings don't
+change.
 Commands that change a ticket (`status`, `assignee`, `comment`, `task edit`, ...)
 refuse one of another repo and write nothing; the error names the repo and the
 `--tasks-dir <folder>` to use.

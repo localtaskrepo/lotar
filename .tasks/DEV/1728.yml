@@ -1,11 +1,11 @@
 title: In a git worktree lotar show doesn't find another repo's ticket, the main checkout does
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-24T12:40:11.952645+00:00
-modified: 2026-12-24T16:45:26.822209+00:00
+modified: 2026-12-24T16:50:50.300180+00:00
 effort: 2.36pt
 relationships:
   related:
@@ -43,6 +43,38 @@ comments:
       reason: the merge runs them
     next: Review, then merge
   job: job-20261224T155828.244Z-150
+- date: 2026-12-24T16:50:26.784666+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** commit `8adf3e980` against `main` (base `4ad3cba9e`; main's 5 newer commits touch none of these files), the ticket's Done when, the fix comment, DEV-1542/DEV-1724/DEV-1736, AGENTS.md.
+    - **Done when:** each point is covered by `crates/lotar-lib/tests/dev1728_other_repos_from_a_worktree_test.rs`: reads as `<ID>` and `<repo>:<ID>`, refusals that write nothing (whole sandbox compared), `list --all-repos` once, order own > hub > home, own tickets and settings from the worktree, no main checkout / no tasks folder / no git as before. `docs/help/task.md` updated.
+    - **Failing test first:** with main's sources the new tests fail 4 of 5; the fifth guards the unchanged cases.
+    - **Scope:** `folder_settings` in `source_labels.rs` swaps the instance layer, but that layer only counts for `repos` there (it's skipped for `server.serve`, `web_ui_path`, `instance`), so other settings stay. The `project.rs` change (a refused `<repo>:<ID>` no longer saves `default.project`) serves the ticket's "write nothing".
+    - **Live:** in `/Volumes/Builds/worktrees/gairola/G-156` the branch build reads `DEV-1665` and `lotar:DEV-1665` via `show` and `task timeline`; `status DEV-1665 Done` refuses and names `--tasks-dir …/lotar/.tasks`; nothing in the worktree changed. Installed `0.18` still says not found there.
+    - **Setup:** `node ~/Development/standards/scripts/worktree.ts create` ran fine (exit 0).
+    - **Findings:** none; no tickets filed.
+  report:
+    checks:
+    - command: cargo nextest (dev1728, dev1542, dev1583, dev386, dev1063, dev153, dev979, dev1543, dev1030, dev1171, config_explain, cli_project_resolver, config::instance, source_labels; 99 tests)
+      result: passed
+    - command: dev1728 tests on main's code (4ad3cba9e sources, then restored)
+      result: passed
+      reason: 4 of 5 fail before the fix, as claimed
+    - command: cargo clippy --workspace --all-targets -D warnings
+      result: passed
+    - command: rustfmt --check and prettier --check on the changed files
+      result: passed
+    - command: live read-only in gairola worktree G-156 with the branch build
+      result: passed
+    - command: npm run test:changed
+      result: not_run
+      reason: Rust and docs only, no UI or smoke files touched
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+  job: job-20261224T164321.050Z-159
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A43efcd72aad6fc2138068d5afa4d7baf8d1c12abbfccac7383d7cd14d5b9e8df
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3d150dc20a953a8660ebd4572e848a35345fd6867d3aa3cb3bb6d71d1793488e
@@ -130,4 +162,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3d150dc20a953a8660ebd4572e848a35345fd6867d3aa3cb3bb6d71d1793488e
+- at: 2026-12-24T16:50:44.348461+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-24T16:50:50.300180+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
 fix_provider: claude

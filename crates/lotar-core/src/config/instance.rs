@@ -454,35 +454,95 @@ fn repo_entries(local_root: &Path, instance: Option<&Path>, cli: Option<GlobalCo
     repos
 }
 
+/// A tasks folder in a linked git worktree, whose repo registry is its main
+/// checkout's (DEV-1728): an instance serves that one, not the worktree.
+struct Worktree {
+    top: PathBuf,
+    main_top: PathBuf,
+    /// The same tasks folder in the main checkout.
+    main_tasks: PathBuf,
+}
+
+impl Worktree {
+    /// `None` when the main checkout has no such tasks folder.
+    fn of(tasks_dir: &Path) -> Option<Self> {
+        let (top, main_top) = crate::workspace::linked_worktree(tasks_dir)?;
+        let main_tasks = main_top.join(canonical(tasks_dir).strip_prefix(&top).ok()?);
+        main_tasks.is_dir().then_some(Self { top, main_top, main_tasks })
+    }
+
+    /// `entry` as registered in the main checkout, `None` when another
+    /// repository's config registers it.
+    fn in_main(&self, entry: &RepoEntry) -> Option<RepoEntry> {
+        let base = self.main_top.join(canonical(&entry.base).strip_prefix(&self.top).ok()?);
+        Some(RepoEntry { raw: entry.raw.clone(), base })
+    }
+
+    /// The worktree's own copy of a tasks folder in the main checkout.
+    fn own_copy(&self, tasks_dir: &Path) -> Option<PathBuf> {
+        let copy = self.top.join(canonical(tasks_dir).strip_prefix(&self.main_top).ok()?);
+        copy.is_dir().then_some(copy)
+    }
+}
+
+/// The instance whose `repos` count in `tasks_dir`: its [`layer_root`], and
+/// in a linked worktree before a named one the instance serving the main
+/// checkout, which may be the main checkout itself.
+pub fn registry_root(tasks_dir: &Path) -> Option<PathBuf> {
+    registry_root_in(tasks_dir, Worktree::of(tasks_dir).as_ref())
+}
+
+fn registry_root_in(tasks_dir: &Path, worktree: Option<&Worktree>) -> Option<PathBuf> {
+    let main = worktree.map(|worktree| worktree.main_tasks.as_path());
+    hub_layer_root(tasks_dir).or_else(|| serving(main?)).or_else(|| named(tasks_dir)).or_else(|| named(main?))
+}
+
 /// Registered repos for the tasks folder `local_root`: the home config's,
-/// then its instance's, then the workspace's own, then `--config`'s; a later
-/// one wins for the same name.
+/// then its [instance's](registry_root), then the workspace's own, then
+/// `--config`'s; a later one wins for the same name.
 pub fn repos(local_root: &Path) -> BTreeMap<String, String> {
-    repo_entries(local_root, layer_root(local_root).as_deref(), cli_config()).into_iter().map(|(name, entry)| (name, entry.raw)).collect()
+    repo_entries(local_root, registry_root(local_root).as_deref(), cli_config()).into_iter().map(|(name, entry)| (name, entry.raw)).collect()
 }
 
 /// The tasks folder of registered repo `name`. A relative path starts at
 /// the repository whose config registers it (the home config's at the
-/// repository that holds `local_root`).
+/// repository that holds `local_root`). In a linked worktree it starts at the
+/// main checkout when it leads nowhere from the worktree, and a folder of the
+/// main checkout stands for the worktree's own copy.
 pub fn repo_tasks_dir(local_root: &Path, name: &str) -> Result<PathBuf, String> {
-    entry_tasks_dir(&repo_entries(local_root, layer_root(local_root).as_deref(), cli_config()), name)
+    let worktree = Worktree::of(local_root);
+    let entries = repo_entries(local_root, registry_root_in(local_root, worktree.as_ref()).as_deref(), cli_config());
+    let found = entry_tasks_dir(&entries, name);
+    let Some(worktree) = worktree else {
+        return found;
+    };
+    let path = found.or_else(|reason| {
+        let entry = entries.get(name).and_then(|entry| worktree.in_main(entry));
+        entry.and_then(|entry| entry.tasks_dir(name).ok()).ok_or(reason)
+    })?;
+    Ok(worktree.own_copy(&path).unwrap_or(path))
 }
 
 fn entry_tasks_dir(entries: &BTreeMap<String, RepoEntry>, name: &str) -> Result<PathBuf, String> {
-    let entry = entries.get(name).ok_or_else(|| format!("repo '{name}' is not registered in the repos setting"))?;
-    let path = match entry.raw.strip_prefix("~/") {
-        Some(rest) => dirs::home_dir().ok_or("home directory not found")?.join(rest),
-        None => PathBuf::from(&entry.raw),
-    };
-    let path = if path.is_relative() { entry.base.join(path) } else { path };
-    let nested = path.join(".tasks");
-    if nested.is_dir() {
-        return Ok(nested);
+    entries.get(name).ok_or_else(|| format!("repo '{name}' is not registered in the repos setting"))?.tasks_dir(name)
+}
+
+impl RepoEntry {
+    fn tasks_dir(&self, name: &str) -> Result<PathBuf, String> {
+        let path = match self.raw.strip_prefix("~/") {
+            Some(rest) => dirs::home_dir().ok_or("home directory not found")?.join(rest),
+            None => PathBuf::from(&self.raw),
+        };
+        let path = if path.is_relative() { self.base.join(path) } else { path };
+        let nested = path.join(".tasks");
+        if nested.is_dir() {
+            return Ok(nested);
+        }
+        if path.is_dir() {
+            return Ok(path);
+        }
+        Err(format!("repo '{name}' has no tasks folder at {}", path.display()))
     }
-    if path.is_dir() {
-        return Ok(path);
-    }
-    Err(format!("repo '{name}' has no tasks folder at {}", path.display()))
 }
 
 #[cfg(test)]

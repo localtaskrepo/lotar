@@ -1,11 +1,11 @@
 title: Web settings text for cleanup_on_done still says only done tickets lose their worktree
-status: Reviewing
+status: Merging
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-24T14:21:24.053082+00:00
-modified: 2026-12-24T16:27:44.493483+00:00
+modified: 2026-12-24T17:06:57.611250+00:00
 effort: 1.69pt
 relationships:
   depends_on:
@@ -57,6 +57,19 @@ comments:
   author: automation
   text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
   job: job-20261224T160340.131Z-207
+- date: 2026-12-24T17:06:45.750882+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Diff: one line in `view/features/agents/ConfigAgentSection.vue:161` (commit `0aa7779ea`), the only commit past `main`. The ticket branch has no newer commits.
+    - New text: "Remove the worktree once the task is in a done state, or once a merge job has landed its work." It covers both cases in `docs/help/agent.md:787-788` and `config-reference.md:53`. Dropping "after a successful job" is right too: agent.md says a done ticket loses its worktree whoever set the status.
+    - The old text is gone from `view`, `smoke` and `docs`. The built bundle has only the new text.
+    - Screenshots: I read the fix agent's 8 distinct shots (the 1920 ones are identical to the 1440 ones). I also took my own from `lotar serve` on a scratch workspace, at `/config?section=agents`, light and dark, at 1920, 1440 and 390 px. The text wraps cleanly at 390 and nothing overlaps in the changed row.
+    - Reran: `npx prettier --check` on the file passed, and `npx vitest run view/__tests__/useConfigForm.fields.spec.ts` passed (97 tests). I didn't rerun lint or the smoke specs: the change is a string literal, and the merge runs them.
+    - `node ~/Development/standards/scripts/worktree.ts create` ran fine.
+    - Findings: none. No follow-up tickets filed.
+  job: job-20261224T162746.928Z-220
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af0188a85b5a2a53bf430e18a8abf13efe97a29f1cc726e309832badce6bc21e7
 - attachment: agent-cleanup-after-dark-1440.c4928d92349c864dd9f6b7330667b770.webp
@@ -71,6 +84,7 @@ references:
 - attachment: agent-cleanup-before-light-1440.35bcca21c045dd02794a5641e362d446.webp
 - attachment: agent-cleanup-before-light-1920.35bcca21c045dd02794a5641e362d446.webp
 - attachment: agent-cleanup-before-light-390.45cefbb2bf6fd83877bbc1904a105924.webp
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1859513cb852fefab4278ea84b8310d4497a95450c5ac7539234bb3df4c3c3f2
 description: |-
   Found in the DEV-1712 review: since DEV-1712, `cleanup_on_done` also removes the worktree of an open ticket once a merge job recorded its commit as landed. `view/features/agents/ConfigAgentSection.vue:161` still reads "Remove the worktree after a successful job once its task is in a done state." `docs/help/agent.md` and `config-reference.md` already describe the new behaviour.
 
@@ -149,4 +163,27 @@ history:
   - field: assignee
     old: '@review-shots'
     new: '@review'
+- at: 2026-12-24T17:03:59.533319+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1859513cb852fefab4278ea84b8310d4497a95450c5ac7539234bb3df4c3c3f2
+- at: 2026-12-24T17:06:57.413695+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: docs, ui, spare
+    new: docs, ui, spare, review-passed
+- at: 2026-12-24T17:06:57.611250+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: docs, ui, spare, review-passed
+    new: docs, ui, spare
 fix_provider: claude

@@ -1,0 +1,40 @@
+title: 'Smoke ui.agent-jobs ''shows why work waits: a memory hold and provider holds'' failed once on CI, passed on rerun'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-24T16:48:57.934888+00:00
+modified: 2026-12-24T16:53:10.434505+00:00
+effort: 2.29pt
+relationships:
+  related:
+  - DEV-1713
+description: 'Found: CI run https://github.com/localtaskrepo/lotar/actions/runs/51625055593 attempt 1 on 7dae153ae (DEV-1713 merge, a tag change that doesn''t touch the Agents page) failed: AssertionError expected { all: false, counts: false, … } to match object { head: true, counts: true } at smoke/tests/ui.agent-jobs.smoke.spec.ts:683. Attempt 2, the same commit, passed. main 00480e6ac passed. The spec is already in the wall-clock group. Check: npm run smoke repeated on CI. Done: the test waits for the hold rows instead of reading them once.'
+tags:
+- health
+- spare
+custom_fields:
+  finding: smoke-flake:ui.agent-jobs-memory-hold
+history:
+- at: 2026-12-24T16:48:58.353204+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1713"]}'
+- at: 2026-12-24T16:48:58.846100+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt
+- at: 2026-12-24T16:53:10.324227+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-24T16:53:10.434505+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

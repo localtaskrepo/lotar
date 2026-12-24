@@ -1,0 +1,63 @@
+title: config init --copy-from drops the done and waiting statuses, and fails with an agent template
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-24T16:55:16.007504+00:00
+modified: 2026-12-24T16:55:58.125384+00:00
+effort: 2.29pt
+relationships:
+  related:
+  - DEV-1743
+description: |-
+  `lotar config init --copy-from` copies a project's statuses but not which of them mean done, waiting, blocked, work, review or merging. The new project then counts finished tickets as open, without a message. Together with an agent template the command fails. Found in the spare pass DEV-1743 (2026-12-24, `lotar` 0.18.0-next.11; the code on `main` at `41935f890` is the same).
+
+  ## Reproduce
+
+  Project OLD has this config:
+
+  ```yaml
+  issue:
+    states: [Open, Shipped, Dropped, Ask]
+    done_states: [Shipped, Dropped]
+    waiting_states: [Ask]
+  ```
+
+  - `lotar config init --project=New --prefix NEW --copy-from=OLD` writes only `issue.states`.
+  - A `Shipped` ticket in a release: OLD shows `1/1 done`, NEW shows `0/1 done`.
+  - A ticket in `Ask`: `lotar list has:waiting` finds it in OLD, not in NEW.
+  - A source with its own states plus `--workflow agent-pipeline` or `agent-team`: "Generated project configuration failed validation", because the template's role lists name statuses the copied list doesn't have.
+
+  ## Cause
+
+  `copy_from_project` in `crates/lotar-lib/src/cli/handlers/config/init/mod.rs` takes `issue_states` from the source and leaves the six role lists (`issue_done_states`, `issue_waiting_states`, `issue_blocked_states`, `issue_work_states`, `issue_review_states`, `issue_merging_states`) as the template set them. `apply_agent_template_project` in `builder.rs` already keeps states and roles together.
+
+  ## Done when
+
+  - [ ] When the source project sets `issue.states`, the new project gets the source's states and all six role lists. A role the source doesn't set stays unset, so a template's role list never stays next to copied states.
+  - [ ] When the source sets role lists but no `issue.states`, they are copied if the new project's states contain them; otherwise the command fails, names the values and writes nothing.
+  - [ ] When the source sets neither, the template's states and roles stay as today.
+  - [ ] `--copy-from` with `agent-pipeline` and `agent-team` works with a source that has its own states. Decide what happens to the template's `automation.yml`, whose rules name statuses the project may not have: at least a warning names the missing statuses.
+  - [ ] `docs/help/templates.md` and `docs/help/config.md` say that the roles are copied.
+  - [ ] Tests in `crates/lotar-lib/tests/cli_init_behavior_test.rs` cover these cases and fail before the fix.
+tags:
+- cli
+- spare
+history:
+- at: 2026-12-24T16:55:17.198665+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt
+- at: 2026-12-24T16:55:58.008686+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-24T16:55:58.125384+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

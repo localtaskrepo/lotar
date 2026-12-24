@@ -1,0 +1,38 @@
+title: Tag dialog suggests a tag the project no longer allows until the page reloads
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-24T16:48:58.675552+00:00
+modified: 2026-12-24T16:53:22.541685+00:00
+effort: 2.29pt
+relationships:
+  related:
+  - DEV-1713
+description: 'Left by DEV-1713: when the page still holds an old tag list, the task panel''s tag dialog suggests a tag that issue.tags no longer allows. Choosing it shows the server''s refusal. Done when: the dialog refreshes the allowed tags (or the config change reaches the page) so the refused tag isn''t suggested.'
+tags:
+- ui
+- spare
+history:
+- at: 2026-12-24T16:48:58.979632+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1713"]}'
+- at: 2026-12-24T16:48:59.467972+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt
+- at: 2026-12-24T16:53:22.422517+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-24T16:53:22.541685+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

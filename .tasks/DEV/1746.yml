@@ -1,0 +1,62 @@
+title: lotar task move back to an earlier project puts an open ticket into the archive when its stub is archived
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-24T16:55:14.955371+00:00
+modified: 2026-12-24T16:55:51.827268+00:00
+effort: 2.29pt
+relationships:
+  related:
+  - DEV-1743
+description: |-
+  A ticket that is not archived can disappear into `@archive` when it is moved back to a project it came from. It then is missing from `lotar list` and read-only, while the move reports success. Found in the spare pass DEV-1743 (2026-12-24, `lotar` 0.18.0-next.11; the code on `main` at `41935f890` is the same).
+
+  ## Reproduce
+
+  In a scratch folder with projects AAA and BBB, where AAA-5 is an open ticket:
+
+  ```bash
+  lotar task archive AAA-5
+  lotar task move AAA-5 --to BBB --force-archived   # BBB-2, archived; the stub is AAA/@archive/5.yml
+  lotar task unarchive BBB-2
+  lotar task move BBB-2 --to AAA                    # "Moved BBB-2 to AAA-5"
+  lotar show AAA-5                                  # Archived
+  lotar status AAA-5 Done                           # refused: archived and read-only
+  ```
+
+  The reverse case takes a new number: move AAA-6 to BBB, archive it there, move it back with `--force-archived`, and it becomes AAA-7. `docs/help/task.md` (move) says "A task moved back to a project it came from takes its old number again."
+
+  ## Cause
+
+  `move_task` in `crates/lotar-tasks/src/services/task_move.rs`: `reclaimable_number` returns the stub's own path, and the task is written there even when the stub lies in `@archive`. An archived task never reclaims its number (`if !file.archived`).
+
+  ## Done when
+
+  - [ ] A ticket that is not archived, moved back onto a stub in `@archive`, takes its old number and lands in the project's normal folder. It shows in `lotar list` and can be edited.
+  - [ ] An archived ticket moved back with `--force-archived` takes its old number and lands in `@archive`, also when its stub is in the normal folder.
+  - [ ] Exactly one file has the number afterwards: the old stub file is gone, in the same transaction, so a failed move leaves both files as they were.
+  - [ ] `--dry-run` names the same ID as the real move.
+  - [ ] Older IDs in the chain still reach the ticket.
+  - [ ] Tests in `crates/lotar-lib/tests/dev183_move_test.rs` cover both cases and fail before the fix.
+tags:
+- backend
+- spare
+history:
+- at: 2026-12-24T16:55:16.653124+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt
+- at: 2026-12-24T16:55:51.711112+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend
+    new: backend, spare
+- at: 2026-12-24T16:55:51.827268+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

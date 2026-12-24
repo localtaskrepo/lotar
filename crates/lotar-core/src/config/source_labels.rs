@@ -248,10 +248,15 @@ pub fn folder_settings(layers: Layers<'_>) -> Vec<FolderSetting> {
     let env = layers.tasks_dir.map_or_else(capture_env_override_snapshot, capture_env_override_snapshot_in).global;
     let cli = crate::config::resolution::active_cli_layer().map(|(config, _)| to_value(&config));
     let file = |config: &Option<GlobalConfig>| config.as_ref().map(to_value);
+    // Of the instance only `repos` count here, in a linked worktree those of
+    // its main checkout's (DEV-1728).
+    let instance = match layers.tasks_dir {
+        Some(dir) => crate::config::instance::registry_root(dir).and_then(|root| crate::config::persistence::load_global_config(Some(&root)).ok()),
+        None => layers.instance.clone(),
+    };
     // Lowest first. The folder's own file wins over home, also where home
     // outranks it for other settings.
-    let sources =
-        [("home", file(layers.home)), ("instance", file(layers.instance)), ("global", file(layers.global)), ("env", Some(to_value(&env))), ("cli", cli)];
+    let sources = [("home", file(layers.home)), ("instance", file(&instance)), ("global", file(layers.global)), ("env", Some(to_value(&env))), ("cli", cli)];
     let set_by = |flat: &'static str, skipped: &'static [&'static str]| {
         sources.iter().filter(move |(source, _)| !skipped.contains(source)).filter_map(move |(source, config)| {
             let value = config.as_ref()?.get(flat).filter(|value| !value.is_null())?;

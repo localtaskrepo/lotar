@@ -297,6 +297,20 @@ pub fn git_common_dir(start: &Path) -> Option<PathBuf> {
     common.canonicalize().ok()
 }
 
+/// The top folder of the linked git worktree that holds `start` and of its
+/// main checkout, both canonical; `None` in a main checkout, outside a
+/// repository, for a bare one, or when the main checkout is gone.
+pub fn linked_worktree(start: &Path) -> Option<(PathBuf, PathBuf)> {
+    let start = start.canonicalize().ok()?;
+    let top = start.ancestors().find(|dir| dir.join(".git").exists())?;
+    if top.join(".git").is_dir() {
+        return None;
+    }
+    let common = git_common_dir(top)?;
+    let main = common.parent().filter(|main| common.ends_with(".git") && *main != top)?;
+    Some((top.to_path_buf(), main.to_path_buf()))
+}
+
 /// `tasks_folder` from a home config file's YAML.
 fn tasks_folder_from_yaml(content: &str) -> Option<String> {
     let value = serde_yaml_ng::from_str::<serde_yaml_ng::Value>(content).ok()?;

@@ -56,6 +56,8 @@ impl ProjectResolver {
             }
             // Only task ID prefix provided
             (None, Some(id_prefix)) => Ok(id_prefix),
+            // `<repo>:<ID>` is refused later and must not save a detected default.
+            (None, None) if crate::services::external_tasks::parse(task_id).is_some() => Ok(self.preview_default_project()),
             // Neither provided - use default
             (None, None) => {
                 // Ensure default_project is set, auto-detecting if necessary
