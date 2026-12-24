@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { cargoVersion, gotNoRunner, planNext } from '../../.github/scripts/next-prerelease.mjs';
+import { cargoVersion, gotNoRunner, holdReason, planNext } from '../../.github/scripts/next-prerelease.mjs';
 
 const commit = (sha, version = '0.17.0', tagged = false) => ({ sha, version, tagged });
 const releaseRun = (overrides) => ({ id: 7, status: 'completed', conclusion: 'success', attempt: 1, ...overrides });
@@ -152,10 +152,29 @@ test('gotNoRunner tells a missing runner from a failed job', () => {
     assert.equal(gotNoRunner([job('success')]), false);
 });
 
+test('a new tag waits for the last build, its retry and the hour (DEV-1763)', () => {
+    const now = Date.parse('2026-12-24T12:00:00Z');
+    const hold = (overrides) =>
+        holdReason(
+            releaseRun({ createdAt: '2026-12-24T10:00:00Z', updatedAt: '2026-12-24T11:55:00Z', ...overrides }),
+            now,
+        );
+    assert.equal(holdReason(undefined, now), null);
+    assert.equal(hold({}), null);
+    assert.match(hold({ createdAt: '2026-12-24T11:01:00Z' }), /less than an hour/);
+    for (const status of ['queued', 'in_progress']) assert.match(hold({ status, conclusion: '' }), /still builds/);
+    // retry-next acts on a failed run first; the wait ends if it doesn't.
+    assert.match(hold({ conclusion: 'failure', attempt: 2 }), /due a retry/);
+    assert.equal(hold({ conclusion: 'failure', updatedAt: '2026-12-24T11:49:00Z' }), null);
+    // No retry follows, so the failed or stopped build holds nothing back.
+    assert.equal(hold({ conclusion: 'failure', attempt: 3, createdAt: '2026-12-24T11:30:00Z' }), null);
+    assert.equal(hold({ conclusion: 'cancelled', createdAt: '2026-12-24T11:30:00Z' }), null);
+});
+
 // Runs the script in a scratch clone: v0.17.0-next.1 on the first commit, a
 // green commit after it. A stub `gh` answers from `state` and logs its calls. A
 // preload sends the script's `gh` calls to it: Windows starts no script by name.
-function runScript(state, env = {}) {
+function runScript(state, env = {}, args = []) {
     const dir = mkdtempSync(path.join(tmpdir(), 'lotar-next-'));
     try {
         const git = (...args) =>
@@ -179,7 +198,12 @@ const state = JSON.parse(fs.readFileSync('state.json', 'utf8'));
 const line = args.join(' ');
 fs.appendFileSync('calls.log', line + '\\n');
 if (line.includes('ci.yml')) console.log(state.head);
-else if (line.startsWith('run list')) console.log(JSON.stringify([state.run]));
+else if (line.startsWith('run list') && state.lists) {
+    const list = state.lists.shift();
+    fs.writeFileSync('state.json', JSON.stringify(state));
+    if (!list) process.exit(1);
+    console.log(JSON.stringify(list));
+} else if (line.startsWith('run list')) console.log(JSON.stringify([state.run]));
 else if (line.includes('/jobs')) console.log(JSON.stringify(state.jobs));
 else if (line.startsWith('api repos/o/r/actions/runs/')) {
     console.log(state.polls.length > 1 ? state.polls.shift() : state.polls[0]);
@@ -204,6 +228,7 @@ require('node:module').syncBuiltinESMExports();
                 '--require',
                 path.join(dir, 'preload.cjs'),
                 fileURLToPath(new URL('../../.github/scripts/next-prerelease.mjs', import.meta.url)),
+                ...args,
             ],
             {
                 cwd: dir,
@@ -268,4 +293,16 @@ test('a rerun GitHub refuses does not hold the newer commit back', () => {
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /::warning::/);
     assert.deepEqual(result.writes, ['run rerun 7 --repo o/r --failed', ...newTag(result.head)]);
+});
+
+test('--wait polls until the last next build is done, past stable runs and a failed call, and tags nothing (DEV-1763)', () => {
+    const old = '2026-01-01T00:00:00Z';
+    const building = { ...failedRun, status: 'in_progress', conclusion: '', createdAt: old, updatedAt: old };
+    const stable = { ...building, headBranch: 'v0.16.19' };
+    const done = { ...building, status: 'completed', conclusion: 'success' };
+    const result = runScript({ lists: [[stable, building], null, [stable, building], [stable, done]] }, {}, ['--wait']);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /Waiting: v0\.17\.0-next\.1 still builds/);
+    assert.equal(result.calls.length, 4);
+    assert.deepEqual(result.writes, []);
 });

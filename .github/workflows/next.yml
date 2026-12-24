@@ -2,9 +2,10 @@ name: Next Prerelease
 
 # Tags the newest main commit whose Quality Assurance run succeeded and that
 # carries main's Cargo version X.Y.Z as vX.Y.Z-next.N and starts the Release
-# workflow for it, hourly, without a person (DEV-1412). GitHub often starts the
-# schedule hours late, so a failed next build also dispatches this workflow from
-# its last job (retry-next in release.yml, DEV-1641).
+# workflow for it, at most hourly, without a person (DEV-1412). It starts when
+# Quality Assurance succeeds on main (DEV-1763). The schedule is the fallback:
+# GitHub often starts it hours late. A failed next build also dispatches this
+# workflow from its last job (retry-next in release.yml, DEV-1641).
 # The newest tag is retried: dispatched again when its Release run never
 # started, its failed jobs rerun at most twice when the run failed (DEV-1555).
 # A newer green commit gets its tag instead, but waits while the newest tag
@@ -13,6 +14,12 @@ name: Next Prerelease
 # channels only: npm and Docker `next`, the lotar-next Homebrew formula
 # (docs/release-guide.md, Prereleases).
 on:
+  # Safe with a write token: the jobs check out main only, never the commit of the
+  # run that started them, and read nothing else from it.
+  workflow_run: # zizmor: ignore[dangerous-triggers] checks out main only
+    workflows: [Quality Assurance]
+    types: [completed]
+    branches: [main]
   schedule:
     - cron: '23 * * * *'
   workflow_dispatch:
@@ -27,13 +34,51 @@ env:
 
 permissions: {}
 
-concurrency:
-  group: next-prerelease
-  cancel-in-progress: false
-
 jobs:
+  # Main gets a green commit every half hour on busy days. A new tag waits here
+  # until the last one is an hour old and its build has ended, because builds
+  # share GitHub's few macOS runners. A dispatch (by hand, or a retry) skips this.
+  wait:
+    name: Wait for the last next build
+    if: >-
+      ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_run'
+      && github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success') }}
+    # The newest green commit's run replaces one that still waits: both would end
+    # at the same time. Other triggers and results have their own group, so a
+    # cancelled Quality Assurance run or a retry never stops a waiting one.
+    concurrency:
+      group: next-wait-${{ github.event_name }}-${{ github.event.workflow_run.event }}-${{ github.event.workflow_run.conclusion }}
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
+          package-manager-cache: false
+
+      - name: Wait until a new tag may follow
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .github/scripts/next-prerelease.mjs --wait
+
   tag-next:
     name: Tag the next build
+    needs: wait
+    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || needs.wait.result == 'success') }}
+    concurrency:
+      group: next-prerelease
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     permissions:
       # contents: the tag; actions: start and rerun release.yml. A tag created with this

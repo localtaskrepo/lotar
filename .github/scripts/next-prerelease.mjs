@@ -10,6 +10,9 @@
 //
 // AFTER_RUN: the failed Release run that dispatched next.yml from its last job;
 // the script waits until that run has ended, as only an ended run can be rerun.
+//
+// --wait (next.yml's first job, DEV-1763) tags nothing: it ends when a new tag
+// may follow the last one, at most one an hour and never two builds at once.
 
 import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
@@ -87,6 +90,24 @@ export function planNext({ version, commits, green, tags, releaseRun, rerunRefus
     return { retry, rerun, target, tag: target ? `v${version}-next.${last + 1}` : null };
 }
 
+const MINUTE = 60_000;
+
+// Why a new tag has to wait, or null. release: the newest next build's Release
+// run, { status, conclusion, attempt, createdAt, updatedAt }, or undefined.
+export function holdReason(release, now) {
+    if (!release) return null;
+    if (release.status !== 'completed') return 'still builds';
+    if (failed(release)) {
+        // Its last job starts next.yml for the retry (DEV-1641), which goes
+        // first. Without that start, the job after this wait retries it.
+        const retryDue = release.attempt < MAX_ATTEMPTS && now - Date.parse(release.updatedAt) < 10 * MINUTE;
+        return retryDue ? 'failed and is due a retry' : null;
+    }
+    if (release.conclusion !== 'success') return null;
+    // A rerun keeps createdAt, so this is the age of the tag.
+    return now - Date.parse(release.createdAt) < 60 * MINUTE ? 'is less than an hour old' : null;
+}
+
 function run(command, args) {
     return execFileSync(command, args, { encoding: 'utf8' }).trim();
 }
@@ -95,13 +116,41 @@ function lines(text) {
     return text.split('\n').filter(Boolean);
 }
 
+function sleep(seconds) {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, seconds * 1000);
+}
+
 // The run ends seconds after its last job. After five minutes the plan goes on
 // without waiting: it then sees a running build and leaves it to the next run.
 function waitForEnd(status) {
     const seconds = Number(process.env.POLL_SECONDS ?? 5);
     for (let poll = 0; poll < 60 && status() !== 'completed'; poll += 1) {
-        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, seconds * 1000);
+        sleep(seconds);
     }
+}
+
+// Five hours at most, as GitHub stops a job after six.
+function waitForTurn() {
+    const seconds = Number(process.env.POLL_SECONDS ?? 60);
+    let shown = '';
+    for (let poll = 0; poll < 300; poll += 1) {
+        let reason;
+        try {
+            const args = ['run', 'list', '--repo', process.env.GITHUB_REPOSITORY, '--workflow', 'release.yml'];
+            const fields = 'headBranch,status,conclusion,attempt,createdAt,updatedAt';
+            const runs = JSON.parse(run('gh', [...args, '--limit', '100', '--json', fields]));
+            const release = runs.find((entry) => /^v.+-next\.[0-9]+$/.test(entry.headBranch));
+            const hold = holdReason(release, Date.now());
+            if (!hold) return;
+            reason = `${release.headBranch} ${hold}`;
+        } catch (error) {
+            reason = `GitHub did not answer: ${error.message}`;
+        }
+        if (reason !== shown) console.log(`Waiting: ${reason}`);
+        shown = reason;
+        sleep(seconds);
+    }
+    console.log('::warning::Stopped waiting after five hours');
 }
 
 function main() {
@@ -222,4 +271,7 @@ function main() {
     }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+    if (process.argv.includes('--wait')) waitForTurn();
+    else main();
+}

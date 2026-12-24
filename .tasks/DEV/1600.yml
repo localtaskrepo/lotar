@@ -1,11 +1,11 @@
 title: GET /api/status often takes 5 to 33 s on the standards server, while other requests take under 2 s
-status: Merging
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
+assignee: '@fix'
 created: 2026-12-22T23:08:41.030542+00:00
-modified: 2026-12-24T19:06:17.054537+00:00
+modified: 2026-12-24T21:56:52.844680+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -402,6 +402,15 @@ comments:
 - date: 2026-12-24T19:06:17.054537+00:00
   author: automation
   text: Merged. Waiting for the first lotar next build that holds `4a0fb95c4` (`brew upgrade lotar-next`, hourly).
+- date: 2026-12-24T21:56:50.486963+00:00
+  author: automation
+  text: 'DEV-1600 is on main (`@localtaskrepo/lotar` at `4a0fb95c4`, `step lotar` at `846abf958`) and live for the applicable delivery steps. Not Done: tag continues says its Done when is still open, so @fix continues it.'
+  report:
+    commits:
+    - hash: 4a0fb95c43cbfad4a64c43fccbc066a5d1c364a8
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A20675fd6adfff723cf008a3fd9a27f7e6bd865831b5eb60b740ab3960aa678b0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A761327f562477bd72627b3aed9935600a2fb82f7ee547e22cd046f3b917d6cdc
@@ -441,8 +450,6 @@ description: |-
 tags:
 - backend
 - spare
-- live-pending
-- continues
 history:
 - at: 2026-12-22T23:08:43.703217+00:00
   actor: claude
@@ -717,4 +724,28 @@ history:
   - field: tags
     old: backend, spare, live-pending, continues, review-passed
     new: backend, spare, live-pending, continues
+- at: 2026-12-24T21:56:51.509989+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, spare, live-pending, continues
+    new: backend, spare, continues, live-closing
+- at: 2026-12-24T21:56:52.030422+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, spare, continues, live-closing
+    new: backend, spare, continues
+- at: 2026-12-24T21:56:52.844680+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+  - field: tags
+    old: backend, spare, continues
+    new: backend, spare
 fix_provider: claude

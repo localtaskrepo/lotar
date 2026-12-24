@@ -9,7 +9,7 @@ this is the order and the gates. Comment each step's result on the release ticke
 
 A stable release promotes a next build, weekly (owner 2026-12-15, "Yes, weekly stable", DEV-1412):
 main's `Cargo.toml` already carries X.Y.Z, and `next.yml` has tagged green main commits
-`vX.Y.Z-next.N` every hour ([Release channels](../../../docs/release-guide.md#release-channels)).
+`vX.Y.Z-next.N`, at most one an hour ([Release channels](../../../docs/release-guide.md#release-channels)).
 That decision is the OK for the minor bump each stable makes; nothing is built for the
 promotion that did not already run as a next build.
 
@@ -37,8 +37,8 @@ promotion that did not already run as a next build.
    or a failing `ps`: no build qualifies. Quote the line and the `ps` output in the comment.
    `lotar list --tag health` shows the findings filed since it started; one against the build
    rules it out, and so does a `[patch.crates-io]` entry in its `Cargo.toml`
-   (`git show <commit>:Cargo.toml`, step 0). None qualifies (a new next build replaces it every
-   few hours on busy days):
+   (`git show <commit>:Cargo.toml`, step 0). None qualifies (a new next build replaces it
+   about hourly on busy days):
    `brew pin lotar-next` keeps the running build, comment why and wait a day;
    `brew unpin lotar-next` once the tag is pushed (step 3) or the build is ruled out.
 2. **What it ships**: `lotar release show X.Y.Z` lists the record; add the tickets merged since
@@ -63,8 +63,8 @@ promotion that did not already run as a next build.
    relate it to the ticket, and name it in that comment; the release still closes.
 6. **Bump main to the next version**, X.(Y+1).0, as the guide's
    [Pre-Release Checklist](../../../docs/release-guide.md#pre-release-checklist) says: commit it
-   on the release ticket's branch; its merge lands it on main, and the next hourly run tags
-   `vX.(Y+1).0-next.1`. Until then `next.yml` makes no build and logs a notice (X.Y.Z is released).
+   on the release ticket's branch; its merge lands it on main, and `next.yml` tags
+   `vX.(Y+1).0-next.1` once its QA is green. Until then `next.yml` makes no build and logs a notice (X.Y.Z is released).
 7. **Close the release ticket**: `lotar status <release> Done`. Tickets waiting for it go on as
    [Tickets waiting for a release](../../../docs/release-guide.md#tickets-waiting-for-a-release)
    says: check that the merged `live-pending` ones went Done and that the Blocked ones without

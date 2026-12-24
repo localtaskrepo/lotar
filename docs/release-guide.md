@@ -8,7 +8,7 @@ automation and the manual checks to run after every tag.
 
 - **GitHub workflow**: `.github/workflows/release.yml` runs when a tag matching `v*.*.*` is
   pushed (for example `v0.6.3`); tag a commit on `main`, the workflow doesn't check the branch.
-  `.github/workflows/next.yml` tags the next builds hourly and starts it with a dispatch on the
+  `.github/workflows/next.yml` tags the next builds, at most one an hour, and starts it with a dispatch on the
   tag ([Release channels](#release-channels)).
 - **Artifacts produced**:
   - Signed tarballs/zips for every supported target, attached to the GitHub Release page.
@@ -60,11 +60,14 @@ automation and the manual checks to run after every tag.
 
 ## Release channels
 
-Two channels, so a fix reaches this Mac within the hour and users once a week (owner 2026-12-15,
+Two channels, so a fix reaches this Mac in an hour or two and users once a week (owner 2026-12-15,
 "Yes, weekly stable", DEV-1412):
 
-- **next**, for the owner and the agents: every hour `next.yml`
-  (`.github/scripts/next-prerelease.mjs`) takes the newest commit on `main` whose Quality
+- **next**, for the owner and the agents: when Quality Assurance succeeds on `main`, `next.yml`
+  (`.github/scripts/next-prerelease.mjs`) waits until the last next build has ended and, if it
+  succeeded, its tag is an hour old: main often gets several green commits an hour, and builds share
+  GitHub's few macOS runners (DEV-1763). Its hourly schedule, which GitHub often runs hours late, is
+  the fallback. Then it takes the newest commit on `main` whose Quality
   Assurance run succeeded, that carries main's `Cargo.toml` version X.Y.Z and that no `v*` tag
   holds yet, tags it `vX.Y.Z-next.N` (N one more than the last), and dispatches `release.yml` on
   the tag. The tag is created with the workflow token, which starts no workflow by itself. The
@@ -81,7 +84,7 @@ Two channels, so a fix reaches this Mac within the hour and users once a week (o
   version it names now (`.github/scripts/next-channel.mjs`) and writes in the same job, one next
   run at a time (a concurrency group per pointer; the npm job waits until the registry shows its
   write). An older run that finishes last or is rerun skips them; a newer tag whose run failed
-  holds nothing back. To tag one at once:
+  holds nothing back. To tag one without the hour's wait:
   `gh workflow run next.yml`.
 - **stable**, for users: once a week the [release skill](../.github/skills/release/SKILL.md)
   promotes the next build that has been serving on this Mac for a day without a restart or a new finding: a signed
@@ -111,9 +114,9 @@ build that holds a ticket's commit ([STD-1002](https://standards.pyxzl.net/task/
 ### Failed next builds
 
 `next.yml` retries the newest next tag, or tags a newer green commit, never both in one run: two
-builds would compete for GitHub's few macOS runners (DEV-1561, DEV-1641). It starts hourly, though
-GitHub often runs the schedule hours late, and when a next build fails: the last job of its Release
-run, `retry-next`, dispatches it, and it waits for that run to end. What it does depends on the
+builds would compete for GitHub's few macOS runners (DEV-1561, DEV-1641). Besides the starts
+above, a next build that fails starts it at once: the last job of its Release run, `retry-next`,
+dispatches it, and it waits for that run to end. What it does depends on the
 newest tag's Release run:
 
 | Release run | No newer green commit | A newer green commit |

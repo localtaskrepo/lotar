@@ -1,11 +1,11 @@
 title: 'Agents page on desktop: running, issues and performance first; queue, hosts and history collapsed'
-status: Reviewing
+status: Merging
 priority: High
 type: Feature
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-23T02:02:14.202854+00:00
-modified: 2026-12-24T21:53:59.594640+00:00
+modified: 2026-12-24T21:58:49.029409+00:00
 effort: 3.96pt
 relationships:
   related:
@@ -143,6 +143,19 @@ comments:
   author: automation
   text: 'Screenshot check passed: 18 shots, 2 views; the review starts (STD-1041)'
   job: job-20261224T201409.789Z-510
+- date: 2026-12-24T21:58:34.963384+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `2de78516d` (only commit on `agent/DEV-1613`, 37 files) against the ticket's Done when, the owner's choice of layout A (2026-12-24), AGENTS.md, and main's newer commits. `git merge-tree` with main `3e656da43` is clean. Main's only overlap is `docs/help/agent.md` (DEV-1750).
+    - **Done when:** layout A with Running now, Queue summary, Issues and Performance first. Collapsed sections show counts and keep their state in `lotar.agents.open.<id>`. Links open a section for that visit only. Without storage, sections start collapsed. Issues runs worst first, shows 7 then "Show all N", and says "No issues" only after every source has answered. Each section has its own Loading, error and Retry. Running now never hides a job (`AgentRunningJobs.vue` has no slice). The docs are updated.
+    - **Setup:** `node ~/Development/standards/scripts/worktree.ts create` passed.
+    - **Rerun:** `npm run lint:frontend`, `oxlint`, `eslint .`, `fmt:js:check` and `lint:gates:js` all passed. `npm run test:changed` passed: 1863 UI unit tests, 45/45 smoke. The fix agent's one failure (`ui.config-queue-limits`) passes now. Rust lint was not run: no Rust changes.
+    - **Screenshots:** I read the fix agent's 1440×900, 1600×1000, 390, loading and error shots; none show a problem. My own came from a real `lotar serve` with 2 profiles and no jobs, at 1920 light, 1440 dark and 390 light/dark. Empty states, the Hold issue, Performance and the collapsed headers look right, with no horizontal overflow and no page errors.
+    - **Checked in the browser:** History opened, then reloaded, stays open. `/agents?job=…` left the saved state unchanged.
+    - **Findings:** none blocking; no tickets filed.
+  job: job-20261224T215345.477Z-2
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A91a4631b3e35a5b2e638cf69d9d732ea8aaa490ea6459701f93709f1e29b5d6f
 - attachment: mockup-a-dark-1440.34e9aadca742f41bacc6d9f7c0895eac.png
@@ -605,4 +618,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3ef4ae2cb27ca2d04b122f9e1cda8184ecb8d8b9efdfb115bc5772309dfeb622
+- at: 2026-12-24T21:58:35.630240+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, review-passed
+- at: 2026-12-24T21:58:49.029409+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, review-passed
+    new: ui
 fix_provider: claude

@@ -394,6 +394,31 @@ test('a failed next build starts next.yml from its last job, a stable release ne
     assert.equal(next.jobs['tag-next'].steps.at(-1).env.AFTER_RUN, '${{ inputs.after_run }}');
 });
 
+test('a green Quality Assurance run on main starts next.yml, which waits before it tags (DEV-1763)', () => {
+    const read = (name) => parse(readFileSync(new URL(`../../.github/workflows/${name}`, import.meta.url), 'utf8'));
+    const next = read('next.yml');
+    assert.deepEqual(next.on.workflow_run, {
+        workflows: [read('ci.yml').name],
+        types: ['completed'],
+        branches: ['main'],
+    });
+    assert.ok(next.on.schedule.length);
+    const { wait, 'tag-next': tag } = next.jobs;
+    assert.match(wait.if, /workflow_run\.event == 'push' && github\.event\.workflow_run\.conclusion == 'success'/);
+    assert.match(wait.steps.at(-1).run, /next-prerelease\.mjs --wait$/);
+    assert.equal(tag.needs, 'wait');
+    // A retry's dispatch skips the wait; a Quality Assurance run that isn't green tags nothing.
+    assert.equal(
+        tag.if,
+        "${{ !cancelled() && (github.event_name == 'workflow_dispatch' || needs.wait.result == 'success') }}",
+    );
+    // A waiting run must not hold back a retry.
+    assert.equal(next.concurrency, undefined);
+    assert.notEqual(wait.concurrency.group, tag.concurrency.group);
+    // The write token never runs another branch's code.
+    for (const job of [wait, tag]) assert.equal(job.steps[0].with.ref, 'main');
+});
+
 test('Docker pushes the version, then moves the channel npm uses for its dist-tag', () => {
     const push = workflow.jobs['publish-docker-image'].steps.find((step) =>
         step.uses?.startsWith('docker/build-push-action@'),
