@@ -3,7 +3,7 @@
 Read-only task analytics. History-window commands derive data from git history; snapshot commands inspect current tasks (no git writes).
 
 
-The project covered is `--project`, else the [default project](./precedence.md#configuration-precedence) `lotar add` uses too (`--config default.project=...`, then `LOTAR_PROJECT` or `LOTAR_DEFAULT_PROJECT`, then `default.project` of the home config, then of the tasks directory), else the only project in the tasks directory. When it holds several projects and none of these names one, all of them are covered. The folder you are in doesn't matter. Use `--global` to span all projects.
+The project covered is `--project`, else the [default project](./precedence.md#configuration-precedence) `lotar add` uses too (`--config default.project=...`, `LOTAR_PROJECT` or `LOTAR_DEFAULT_PROJECT`, or `default.project` in a config file; the link says which one wins), else the only project in the tasks directory. When it holds several projects and none of these names one, all of them are covered. The folder you are in doesn't matter. Use `--global` to span all projects.
 
 Performance note: some aggregations apply a safety cap to the number of tasks processed. Override via `LOTAR_STATS_EFFORT_CAP` when needed.
 

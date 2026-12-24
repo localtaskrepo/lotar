@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-24T11:54:18.357538+00:00
-modified: 2026-12-24T13:26:14.174940+00:00
+modified: 2026-12-24T13:42:18.430280+00:00
 effort: 2.36pt
 relationships:
   related:
@@ -70,6 +70,31 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51591065328'
     next: The merge agent takes over in a new session
+- date: 2026-12-24T13:42:05.451260+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `bf692928c` on `main`.
+
+    - The index.lock was another job's `.tasks` amend; it moved `main` to `7befebaee`, so I rebased again (only `.tasks/DEV/1723.yml` differed): `ecabb2b70`.
+    - Checks reran on CI for `ecabb2b70`: all jobs passed (run 51594577697). Branch `merge/DEV-1722` deleted.
+    - Fast-forwarded the main checkout, amended the pending `.tasks` files in (`bf692928c`), pushed `7befebaee..bf692928c`.
+    - No rule or profile files changed: no `lotar trust` needed.
+    - The earlier smoke flake (`ui.board-agent-filter`) passed on rerun and in this run; no follow-up left by the fix or review.
+  report:
+    commits:
+    - hash: bf692928c
+      what: DEV-1722 keep a released release's date when released again
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/51594577697 on ecabb2b70
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/51594577697 on ecabb2b70
+    - command: npm run -s smoke
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/51594577697 on ecabb2b70
+  job: job-20261224T125758.272Z-5
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A56d42ae037872bb3baf4447d50873fdf9bdbe662e008981abce97e38a0dfd4c3
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afed03cb7393cf6f89b31bda9e4fd45e5a789b4923d37019659c52068c0570897
@@ -101,6 +126,7 @@ description: |-
 tags:
 - backend
 - spare
+- live-pending
 history:
 - at: 2026-12-24T11:54:18.811870+00:00
   actor: claude
@@ -181,4 +207,10 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1dde2d4e2f78b7cbc091260e051e69750d52d257fb85e1f0b0c3e7e822a12e96
+- at: 2026-12-24T13:42:18.430280+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, spare
+    new: backend, spare, live-pending
 fix_provider: claude

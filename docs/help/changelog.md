@@ -11,7 +11,7 @@ lotar changelog --global   # include every project
 lotar --format json changelog
 ```
 
-- By default it shows one project: `--project`, else the [default project](./precedence.md#configuration-precedence) `lotar add` uses too (`--config default.project=...`, then `LOTAR_PROJECT` or `LOTAR_DEFAULT_PROJECT`, then `default.project` of the home config, then of the tasks directory), else the only project in the tasks directory. When it holds several projects and none of these names one, all of them are covered. The folder you are in doesn't matter. Add `--global` to include every project under `.tasks`.
+- By default it shows one project: `--project`, else the [default project](./precedence.md#configuration-precedence) `lotar add` uses too (`--config default.project=...`, `LOTAR_PROJECT` or `LOTAR_DEFAULT_PROJECT`, or `default.project` in a config file; the link says which one wins), else the only project in the tasks directory. When it holds several projects and none of these names one, all of them are covered. The folder you are in doesn't matter. Add `--global` to include every project under `.tasks`.
 
 - Shows per-task field changes:
   - Default: working tree (incl. staged) vs HEAD.
