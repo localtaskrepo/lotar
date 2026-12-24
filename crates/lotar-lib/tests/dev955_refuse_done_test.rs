@@ -106,6 +106,69 @@ fn commit_on(root: &Path, branch: &str, file: &str) -> String {
     commit
 }
 
+/// Main's newest commit gets the ticket files as they are now, as lotar's
+/// merge amends them in.
+fn amend_with_ticket_files(root: &Path) {
+    git(root, &["add", "-f", ".tasks"]);
+    git(root, &["commit", "-q", "--amend", "--no-edit"]);
+}
+
+/// DEV-1749: a branch made from main's tip keeps the tip's old copy when
+/// main amends ticket files into it. That copy is no work of the ticket,
+/// also after main moved on, and a commit on top of it still is.
+#[test]
+fn an_old_copy_of_an_amended_main_commit_is_no_work() {
+    let tf = repo();
+    let dir = tf.get_temp_path();
+    let id = add(dir, "Feature");
+    let branch = format!("agent/{id}");
+    std::fs::write(dir.join("other.txt"), "other\n").unwrap();
+    git(dir, &["add", "other.txt"]);
+    git(dir, &["commit", "-qm", "Other work"]);
+    amend_with_ticket_files(dir);
+    git(dir, &["branch", &branch]);
+    lotar(dir).stdout_ok(&["comment", &id, "Progress"]);
+    amend_with_ticket_files(dir);
+    std::fs::write(dir.join("later.txt"), "later\n").unwrap();
+    git(dir, &["add", "later.txt"]);
+    git(dir, &["commit", "-qm", "Later work"]);
+    assert!(git(dir, &["cherry", "HEAD", &branch]).starts_with('+'), "git itself takes the old copy for work");
+    lotar(dir).stdout_ok(&["status", &id, "Done"]);
+    assert_eq!(status(dir, &id), "Done");
+
+    lotar(dir).stdout_ok(&["status", &id, "InProgress"]);
+    let worktree = tempfile::tempdir().unwrap();
+    let path = worktree.path().join("work");
+    git(dir, &["worktree", "add", "-q", &path.to_string_lossy(), &branch]);
+    std::fs::write(path.join("feature.txt"), "feature\n").unwrap();
+    git(&path, &["add", "feature.txt"]);
+    git(&path, &["commit", "-qm", "Add feature.txt"]);
+    refused(dir, &id, "isn't on main yet");
+
+    git(dir, &["cherry-pick", &branch]);
+    lotar(dir).stdout_ok(&["status", &id, "Done"]);
+    assert_eq!(status(dir, &id), "Done");
+}
+
+/// DEV-1749: a commit that differs from main's outside the tasks directory
+/// is work main doesn't have, whatever else the two share.
+#[test]
+fn an_old_copy_that_differs_outside_the_tasks_directory_is_work() {
+    let tf = repo();
+    let dir = tf.get_temp_path();
+    let id = add(dir, "Feature");
+    std::fs::write(dir.join("other.txt"), "other\n").unwrap();
+    git(dir, &["add", "other.txt"]);
+    git(dir, &["commit", "-qm", "Other work"]);
+    amend_with_ticket_files(dir);
+    git(dir, &["branch", &format!("agent/{id}")]);
+    std::fs::write(dir.join("other.txt"), "changed\n").unwrap();
+    git(dir, &["add", "other.txt"]);
+    lotar(dir).stdout_ok(&["comment", &id, "Progress"]);
+    amend_with_ticket_files(dir);
+    refused(dir, &id, "isn't on main yet");
+}
+
 #[test]
 fn a_ticket_without_work_closes() {
     let tf = repo();

@@ -12,30 +12,101 @@ use crate::config::AgentConfigExt;
 /// nothing: that commit
 /// already holds every change the branch makes. Main may have changed those
 /// lines again since, which a merge into HEAD alone would see as a conflict.
-pub(super) fn branch_landed(repo_root: &std::path::Path, branch: &str) -> LoTaRResult<bool> {
-    commit_landed(repo_root, &format!("refs/heads/{branch}"), branch)
+/// Old copies of main's commits at the bottom of the branch are left out
+/// (`old_copy_base`).
+pub(super) fn branch_landed(repo_root: &std::path::Path, tasks_dir: &std::path::Path, branch: &str) -> LoTaRResult<bool> {
+    commit_landed(repo_root, tasks_dir, &format!("refs/heads/{branch}"), branch)
+}
+
+/// The newest of the commits `rev` starts with, since it forked from `main`,
+/// that are old copies of commits on `main`; `None` when it starts with none.
+/// A branch made from main's tip keeps such a copy once that tip is amended
+/// with ticket files, as lotar's merge does (DEV-1749): it is no work of the
+/// branch. A copy has the author, author date and subject of a commit on
+/// `main` and the same changes outside the tasks directory. A commit that
+/// differs elsewhere is work, and so is every commit after it.
+pub(super) fn old_copy_base(repo_root: &std::path::Path, tasks_dir: &std::path::Path, main: &str, rev: &str) -> Option<String> {
+    let outside = format!(":(top,exclude,literal){}", tasks_in_repo(tasks_dir)?);
+    // Hash, parents, then what a copy shares with its original.
+    let log = |from: &str, to: &str| {
+        let range = format!("{from}..{to}");
+        git_stdout(repo_root, &["log", "--topo-order", "--reverse", "--format=%H%x00%P%x00%an%x00%ae%x00%at%x00%s", &range]).ok()
+    };
+    let fields = |line: &str| {
+        let mut parts = line.splitn(3, '\0').map(str::to_string);
+        Some((parts.next()?, parts.next()?, parts.next()?))
+    };
+    let changes = |commit: &str| {
+        git_stdout(repo_root, &["diff-tree", "--root", "--no-commit-id", "--no-renames", "--no-abbrev", "-r", "-z", commit, "--", ":(top)", &outside]).ok()
+    };
+    let on_main: Vec<_> = log(rev, main)?.lines().filter_map(fields).filter(|(_, parents, _)| !parents.contains(' ')).collect();
+    let mut base: Option<String> = None;
+    for (commit, parents, identity) in log(main, rev)?.lines().filter_map(fields) {
+        if parents.contains(' ') || base.as_ref().is_some_and(|base| *base != parents) {
+            break;
+        }
+        let mut originals = on_main.iter().filter(|(_, _, original)| *original == identity).peekable();
+        if originals.peek().is_none() {
+            break;
+        }
+        let changed = changes(&commit)?;
+        if !originals.any(|(original, _, _)| changes(original).as_ref() == Some(&changed)) {
+            break;
+        }
+        base = Some(commit);
+    }
+    base
+}
+
+/// The tasks directory's path in its repository; another repository's is
+/// taken to be at the same place. `None` when it is no folder in one.
+fn tasks_in_repo(tasks_dir: &std::path::Path) -> Option<String> {
+    let tasks = crate::utils::git::repo_relative_path(&resolve_repo_root(tasks_dir)?, tasks_dir)?;
+    let parts: Vec<_> = tasks.iter().map(|part| part.to_string_lossy()).collect();
+    (!parts.is_empty()).then(|| parts.join("/"))
+}
+
+/// The commits of `rev` that `main` has neither as they are nor as an
+/// equivalent (`git cherry`), oldest first, without the old copies
+/// `old_copy_base` finds.
+pub(super) fn commits_off_main(repo_root: &std::path::Path, tasks_dir: &std::path::Path, main: &str, rev: &str) -> LoTaRResult<Vec<String>> {
+    let cherry = |args: &[&str]| -> LoTaRResult<Vec<String>> {
+        Ok(git_stdout(repo_root, args)?.lines().filter_map(|line| line.strip_prefix("+ ")).map(|commit| commit.trim().to_string()).collect())
+    };
+    let commits = cherry(&["cherry", main, rev])?;
+    if commits.is_empty() {
+        return Ok(commits);
+    }
+    match old_copy_base(repo_root, tasks_dir, main, rev) {
+        Some(base) => cherry(&["cherry", main, rev, &base]),
+        None => Ok(commits),
+    }
 }
 
 /// Whether the work of `rev`, the branch or a commit a worktree detached
 /// from `branch` holds, is in the checkout's current branch, as
 /// `branch_landed` says. `branch`'s landing records count for the commit
 /// they name.
-pub(super) fn commit_landed(repo_root: &std::path::Path, rev: &str, branch: &str) -> LoTaRResult<bool> {
+pub(super) fn commit_landed(repo_root: &std::path::Path, tasks_dir: &std::path::Path, rev: &str, branch: &str) -> LoTaRResult<bool> {
     let git_output = |args: &[&str]| git_stdout(repo_root, args);
-    if !git_output(&["cherry", "HEAD", rev])?.lines().any(|line| line.starts_with('+')) {
+    if commits_off_main(repo_root, tasks_dir, "HEAD", rev)?.is_empty() {
         return Ok(true);
     }
     if landing_recorded(repo_root, branch, rev) {
         return Ok(true);
     }
-    let base = git_output(&["merge-base", "HEAD", rev])?;
+    let copies = old_copy_base(repo_root, tasks_dir, "HEAD", rev);
+    let base = match &copies {
+        Some(copy) => copy.clone(),
+        None => git_output(&["merge-base", "HEAD", rev])?,
+    };
     let base = base.trim();
     let changed = git_output(&["diff", "--name-only", "--no-renames", "-z", base, rev])?;
     let excluded = format!("^{base}");
     let mut args = vec!["rev-list", "HEAD", excluded.as_str(), "--"];
     args.extend(changed.split('\0').filter(|path| !path.is_empty()));
     let candidates = git_output(&args)?;
-    Ok(std::iter::once("HEAD").chain(candidates.lines()).any(|commit| merge_adds_nothing(repo_root, commit, rev)))
+    Ok(std::iter::once("HEAD").chain(candidates.lines()).any(|commit| merge_adds_nothing(repo_root, commit, rev, copies.as_deref())))
 }
 
 /// Whether the ticket's work is on the main checkout's branch (DEV-955):
@@ -91,7 +162,7 @@ pub(crate) fn ticket_work_landed(
             })
     };
     for rev in revs.iter().filter(|rev| !held_by_another(rev)) {
-        if !landed_without(&repo_root, rev, &branch, &dropped_here).ok()? && superseded_removal(&repo_root, rev, ticket_id, &branch).is_none() {
+        if !landed_without(&repo_root, tasks_dir, rev, &branch, &dropped_here).ok()? && superseded_removal(&repo_root, rev, ticket_id, &branch).is_none() {
             return Some(false);
         }
     }
@@ -112,18 +183,18 @@ pub(super) fn resolve_commits(repo_root: &std::path::Path, hashes: &[String]) ->
 /// reverted commit is written to the object store only, as `merge-tree`
 /// writes its trees; a dropped commit that can't be reverted (`reverted_tree`)
 /// counts as not landed.
-pub(super) fn landed_without(repo_root: &std::path::Path, rev: &str, branch: &str, dropped: &[String]) -> LoTaRResult<bool> {
-    if commit_landed(repo_root, rev, branch)? {
+pub(super) fn landed_without(repo_root: &std::path::Path, tasks_dir: &std::path::Path, rev: &str, branch: &str, dropped: &[String]) -> LoTaRResult<bool> {
+    if commit_landed(repo_root, tasks_dir, rev, branch)? {
         return Ok(true);
     }
     if dropped.is_empty() {
         return Ok(false);
     }
-    let off_main = git_stdout(repo_root, &["cherry", "HEAD", rev])?;
+    let off_main = commits_off_main(repo_root, tasks_dir, "HEAD", rev)?;
     let mut kept = rev.to_string();
     let mut reverted = false;
-    for commit in off_main.lines().rev().filter_map(|line| line.strip_prefix("+ ")).map(str::trim) {
-        if !dropped.iter().any(|drop| drop == commit) {
+    for commit in off_main.iter().rev() {
+        if !dropped.contains(commit) {
             continue;
         }
         let Some(tree) = reverted_tree(repo_root, commit, &kept) else {
@@ -144,7 +215,7 @@ pub(super) fn landed_without(repo_root: &std::path::Path, rev: &str, branch: &st
         kept = String::from_utf8_lossy(&output.stdout).trim().to_string();
         reverted = true;
     }
-    Ok(reverted && commit_landed(repo_root, &kept, branch)?)
+    Ok(reverted && commit_landed(repo_root, tasks_dir, &kept, branch)?)
 }
 
 /// The tree of `onto` with `commit` reverted: a three-way merge, which also
@@ -279,13 +350,19 @@ fn resolve_revert<'a>(now: &[&'a str], after: &[&'a str], before: &[&'a str]) ->
 /// the repository root) are in the checkout's current branch: merging the
 /// branch into HEAD, or into a commit since the fork that touched those
 /// files, changes nothing outside `excluded`. Conflicts inside it don't
-/// count; a branch that changes nothing outside it hasn't landed.
-pub(super) fn branch_landed_outside(repo_root: &std::path::Path, branch: &str, excluded: &std::path::Path) -> LoTaRResult<bool> {
+/// count; a branch that changes nothing outside it hasn't landed. Old
+/// copies of main's commits are left out, as in `branch_landed`.
+pub(super) fn branch_landed_outside(repo_root: &std::path::Path, tasks_dir: &std::path::Path, branch: &str, excluded: &std::path::Path) -> LoTaRResult<bool> {
     let git_output = |args: &[&str]| git_stdout(repo_root, args);
     let branch_ref = format!("refs/heads/{branch}");
     let outside = format!(":(exclude){}", excluded.display());
-    let base = git_output(&["merge-base", "HEAD", &branch_ref])?;
+    let copies = old_copy_base(repo_root, tasks_dir, "HEAD", &branch_ref);
+    let base = match &copies {
+        Some(copy) => copy.clone(),
+        None => git_output(&["merge-base", "HEAD", &branch_ref])?,
+    };
     let base = base.trim();
+    let merge_base = copies.as_ref().map(|copy| format!("--merge-base={copy}"));
     let changed = git_output(&["diff", "--name-only", "--no-renames", "-z", base, &branch_ref, "--", ".", &outside])?;
     let changed: Vec<&str> = changed.split('\0').filter(|path| !path.is_empty()).collect();
     if changed.is_empty() {
@@ -299,7 +376,9 @@ pub(super) fn branch_landed_outside(repo_root: &std::path::Path, branch: &str, e
         // `merge-tree` exits 1 on a conflict and still writes the tree, with
         // conflict markers in the conflicted files.
         let merged = git_command(repo_root)
-            .args(["merge-tree", "--write-tree", "--no-messages", commit, &branch_ref])
+            .args(["merge-tree", "--write-tree", "--no-messages"])
+            .args(&merge_base)
+            .args([commit, &branch_ref])
             .current_dir(repo_root)
             .output()
             .ok()
@@ -317,7 +396,8 @@ pub(super) fn branch_landed_outside(repo_root: &std::path::Path, branch: &str, e
 
 /// Whether merging `branch` into `commit` yields `commit`'s own tree. A
 /// conflict, or a git without `merge-tree --write-tree`, counts as no.
-pub(super) fn merge_adds_nothing(repo_root: &std::path::Path, commit: &str, branch: &str) -> bool {
+/// `base` replaces their merge base: only the branch's changes since it count.
+fn merge_adds_nothing(repo_root: &std::path::Path, commit: &str, branch: &str, base: Option<&str>) -> bool {
     let tree = |args: &[&str]| {
         git_command(repo_root)
             .args(args)
@@ -327,7 +407,11 @@ pub(super) fn merge_adds_nothing(repo_root: &std::path::Path, commit: &str, bran
             .filter(|output| output.status.success())
             .and_then(|output| String::from_utf8_lossy(&output.stdout).lines().next().map(str::to_string))
     };
-    let merged = tree(&["merge-tree", "--write-tree", "--no-messages", commit, branch]);
+    let merge_base = base.map(|base| format!("--merge-base={base}"));
+    let mut merge = vec!["merge-tree", "--write-tree", "--no-messages"];
+    merge.extend(merge_base.as_deref());
+    merge.extend([commit, branch]);
+    let merged = tree(&merge);
     merged.is_some() && merged == tree(&["rev-parse", &format!("{commit}^{{tree}}")])
 }
 
@@ -382,11 +466,13 @@ pub(crate) fn forget_landings(repo_root: &std::path::Path, branch: &str) {
 /// The commits a merge job added to main since `start` that land the
 /// ticket's branch reworked: their subject starts with the ticket ID, and
 /// together they change every file the branch changes. Empty when any
-/// file is left out, or when git can't tell.
-pub(super) fn reworked_landing(repo_root: &std::path::Path, start: &str, branch: &str, ticket_id: &str) -> Vec<String> {
+/// file is left out, or when git can't tell. Old copies of main's commits on
+/// the branch don't count as its changes (`old_copy_base`).
+pub(super) fn reworked_landing(repo_root: &std::path::Path, tasks_dir: &std::path::Path, start: &str, branch: &str, ticket_id: &str) -> Vec<String> {
     let git_output = |args: &[&str]| git_stdout(repo_root, args).ok();
     let branch_ref = format!("refs/heads/{branch}");
-    let Some(base) = git_output(&["merge-base", "HEAD", &branch_ref]) else {
+    let copies = old_copy_base(repo_root, tasks_dir, "HEAD", &branch_ref);
+    let Some(base) = copies.or_else(|| git_output(&["merge-base", "HEAD", &branch_ref])) else {
         return Vec::new();
     };
     let Some(changed) = git_output(&["diff", "--name-only", "--no-renames", "-z", base.trim(), &branch_ref]) else {

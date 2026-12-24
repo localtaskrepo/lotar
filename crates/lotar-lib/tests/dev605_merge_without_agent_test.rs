@@ -194,6 +194,53 @@ fn a_clean_branch_lands_and_pushes_without_an_agent() {
     assert!(merged.text.contains("Pushed"), "{}", merged.text);
 }
 
+/// Give the ticket's branch an old copy of main's tip: main then amends
+/// ticket files into that commit, as lotar's merge does.
+fn amend_main_under_the_branch(repo: &Repo) {
+    fs::write(repo.root().join("other.txt"), "other\n").expect("write main");
+    git(repo.root(), &["add", "-f", "other.txt", ".tasks/MRG"]);
+    git(repo.root(), &["commit", "-qm", "other work"]);
+    git(repo.fix_worktree(), &["reset", "-q", "--hard", &repo.main]);
+    let mut storage = repo.fixtures.create_storage();
+    TaskService::add_comment_with_context(&mut storage, TICKET, "Progress", Default::default()).expect("comment");
+    git(repo.root(), &["add", "-f", ".tasks/MRG"]);
+    git(repo.root(), &["commit", "-q", "--amend", "--no-edit"]);
+}
+
+/// DEV-1749: main's tip was amended with ticket files after the branch was
+/// made from it. Only the ticket's own commit is rebased, so the ticket
+/// files don't conflict and no agent is needed.
+#[test]
+fn only_the_work_after_an_old_copy_of_mains_tip_lands() {
+    let repo = Repo::new(CHECKS);
+    amend_main_under_the_branch(&repo);
+    repo.commit_fix("feature.txt", "feature\n");
+    git(repo.root(), &["push", "-q"]);
+    let main = git(repo.root(), &["rev-parse", "HEAD"]);
+
+    let (progress, status, prompt) = repo.merge_job();
+
+    assert_eq!(status, "completed", "{progress:?}");
+    assert_eq!(prompt, None, "no agent started: {progress:?}");
+    assert_eq!(git(repo.root(), &["rev-parse", "HEAD^"]), main, "one commit landed");
+    assert_eq!(git(repo.root(), &["show", "--format=", "--name-only", "HEAD", "--", ".", ":(exclude).tasks"]), "feature.txt");
+}
+
+/// DEV-1749: a branch that holds only the old copy brought nothing, so the
+/// ticket isn't done (DEV-680).
+#[test]
+fn a_branch_with_only_an_old_copy_of_mains_tip_built_nothing() {
+    let repo = Repo::new(CHECKS);
+    amend_main_under_the_branch(&repo);
+
+    let (_, status, prompt) = repo.merge_job();
+
+    assert_eq!(status, "failed");
+    assert_eq!(prompt, None, "no agent started");
+    let summary = AgentJobService::list_jobs_in(&repo.fixtures.tasks_root).into_iter().find_map(|job| job.summary).unwrap_or_default();
+    assert!(summary.contains("nothing was built"), "{summary}");
+}
+
 /// DEV-784: the checks run under the machine's check lock and tell the
 /// repository's scripts in them that it is held, so they don't wait for it.
 #[test]

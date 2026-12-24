@@ -1,17 +1,19 @@
 title: 'Refactor: dequeue_startable''s per-entry decision as one function that returns keep or take'
-status: Todo
+status: InProgress
 priority: Medium
 type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-24T19:08:33.159672+00:00
-modified: 2026-12-24T19:10:48.249100+00:00
+modified: 2026-12-24T21:11:50.443708+00:00
 effort: 5.20pt
 relationships:
   related:
   - DEV-1530
   - DEV-1753
   - DEV-964
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae6e921373abade4120b0ee046b197703d95bdfd2e09c49141aa47e4537931f13
 description: |-
   Found: crates/lotar-agent/src/services/agent_queue_service.rs (8165 lines, about 4000 before #[cfg(test)] at 3986) had 136 commits in 90 days, the most of any live source file. fn dequeue_startable (lines 2906-3077, 172 lines, nesting 6) makes the whole per-entry decision inline inside the with_locked_queue closure: 10 branches end in `keep.push(entry); continue;`, with shared mutable round state between them (slots, provider_slots, pauses and state.pauses, retry_due, busy, merge_waits). git log -L: 33 commits changed it in 90 days (DEV-964, 986, 1007, 1137, 1192, 1203, 1243, 1266, 1382 and others).
   Why it matters: each queue rule (holds, retries, provider probes, check lock, agent hosts, queue: first) added another keep branch mid-loop. A branch that forgets keep.push(entry) before continue silently drops a queued entry, and nothing in the types prevents it. entries_waits (line 1941, 153 lines) repeats the same chain for the listing's reasons; 20 of the 33 commits changed both. Sharing a typed wait reason with it is a later step, out of scope here.
@@ -43,3 +45,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-24T21:11:47.740821+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-24T21:11:50.443708+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae6e921373abade4120b0ee046b197703d95bdfd2e09c49141aa47e4537931f13

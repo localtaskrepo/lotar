@@ -608,13 +608,31 @@ impl Merge<'_> {
         Ok((context.working_dir, true))
     }
 
+    /// Rebase the branch onto `target`, main's commit, without the old copies
+    /// of main's commits it starts with: replayed, they conflict in the
+    /// ticket files main's tip was amended with (DEV-1749).
     fn rebase(&mut self, worktree: &Path, target: &str) -> Result<(), Stop> {
-        let Err(err) = git(worktree, &["rebase", "--quiet", target]) else {
+        let copies = super::landing::old_copy_base(worktree, self.tasks_dir, target, "HEAD");
+        let rebased = match &copies {
+            Some(copy) => git(worktree, &["rebase", "--quiet", "--onto", target, copy]),
+            None => git(worktree, &["rebase", "--quiet", target]),
+        };
+        let Err(err) = rebased else {
+            if let Some(copy) = copies {
+                self.done.push(format!("Left `{}` out of the rebase: an old copy of a commit that `{}` has amended", short(&copy), self.main));
+            }
             return Ok(());
         };
         let conflicts = git(worktree, &["diff", "--name-only", "--diff-filter=U"]).unwrap_or_default();
         let aborted = git(worktree, &["rebase", "--abort"]).is_ok();
         let state = if aborted { format!("lotar aborted the rebase, `{}` is unchanged", self.branch) } else { "`git rebase --abort` failed too".to_string() };
+        // The merge agent's own rebase must leave the old copies out too.
+        let state = match &copies {
+            Some(copy) => {
+                format!("{state}; rebase it with `git rebase --onto {} {}`, which leaves out old copies of commits `{0}` has amended", self.main, short(copy))
+            }
+            None => state,
+        };
         if conflicts.is_empty() {
             return Err(hand_off(format!("rebasing `{}` onto `{}` failed ({state}): {err}", self.branch, self.main)));
         }
@@ -1492,10 +1510,11 @@ pub(super) fn unpassed_checks(tasks_dir: &Path, ticket_id: &str, since: &str, re
 pub(super) fn work_elsewhere(tasks_dir: &Path, ticket_id: &str, root: &Path, branch: &str, dropped: &[String]) -> Option<String> {
     named_checkouts(tasks_dir, ticket_id, root)?.into_iter().find_map(|(checkout, main)| {
         let branch_ref = format!("refs/heads/{branch}");
-        let ahead = git(&checkout, &["cherry", &main, &branch_ref]).map(|cherry| cherry.lines().filter(|line| line.starts_with('+')).count());
+        let ahead = super::landing::commits_off_main(&checkout, tasks_dir, &main, &branch_ref).map(|commits| commits.len());
         match ahead {
             Ok(ahead @ 1..)
-                if !super::landing::landed_without(&checkout, &branch_ref, branch, &super::landing::resolve_commits(&checkout, dropped)).unwrap_or(false) =>
+                if !super::landing::landed_without(&checkout, tasks_dir, &branch_ref, branch, &super::landing::resolve_commits(&checkout, dropped))
+                    .unwrap_or(false) =>
             {
                 Some(format!("`{branch}` in `{}` holds {ahead} commit{} beyond its `{main}`", checkout.display(), if ahead == 1 { "" } else { "s" }))
             }

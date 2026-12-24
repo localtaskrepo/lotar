@@ -32,7 +32,7 @@ pub(super) fn unlanded_ticket_branch(tasks_dir: &std::path::Path, ticket_id: &st
                 || owners.ticket_branch_of(branch).as_deref() == Some(ticket_branch.as_str())
                 || (logged.contains(branch) && holds_logged_work(&repo_root, branch, ticket_id, &commits))
         })
-        .filter(|(_, branch)| !branch_landed(&repo_root, branch).unwrap_or(true))
+        .filter(|(_, branch)| !branch_landed(&repo_root, tasks_dir, branch).unwrap_or(true))
         .filter(|(_, branch)| {
             rev_parse(&repo_root, &format!("refs/heads/{branch}")).is_some_and(|tip| superseded_removal(&repo_root, &tip, ticket_id, branch).is_none())
         })
@@ -89,7 +89,7 @@ pub(super) fn follow_ticket_work(tasks_dir: &std::path::Path, ticket_id: &str, c
     if let Some(ticket_tip) = rev_parse(&repo_root, &format!("refs/heads/{ticket_branch}")) {
         let builds_on = git_command(&repo_root).args(["merge-base", "--is-ancestor", &ticket_tip, &format!("refs/heads/{holder}")]).status();
         if !builds_on.is_ok_and(|status| status.success())
-            && !branch_landed(&repo_root, &ticket_branch).unwrap_or(false)
+            && !branch_landed(&repo_root, tasks_dir, &ticket_branch).unwrap_or(false)
             && branch_keeping(tasks_dir, &repo_root, &ticket_tip, ticket_id, &ticket_branch).is_none()
         {
             return Ok(None);
@@ -128,7 +128,7 @@ fn short_commit(commit: &str) -> &str {
 /// does it when git refuses a step. The note says which, for the job log.
 fn leave_superseded_tip(tasks_dir: &std::path::Path, repo_root: &std::path::Path, ticket_id: &str, ticket_branch: &str) -> Option<String> {
     let tip = rev_parse(repo_root, &format!("refs/heads/{ticket_branch}"))?;
-    if branch_landed(repo_root, ticket_branch).unwrap_or(true) {
+    if branch_landed(repo_root, tasks_dir, ticket_branch).unwrap_or(true) {
         return None;
     }
     let removal = superseded_removal(repo_root, &tip, ticket_id, ticket_branch)?;
@@ -244,8 +244,8 @@ pub(super) fn move_ticket_branch(
         if ticket_tip == tip {
             return Ok(BranchMove::Already);
         }
-        let lacks = started_from != Some(ticket_tip.as_str()) && git_output(&["cherry", &tip, &ticket_ref])?.lines().any(|line| line.starts_with('+'));
-        if lacks && !branch_landed(repo_root, ticket_branch).unwrap_or(false) {
+        let lacks = started_from != Some(ticket_tip.as_str()) && !commits_off_main(repo_root, tasks_dir, &tip, &ticket_ref)?.is_empty();
+        if lacks && !branch_landed(repo_root, tasks_dir, ticket_branch).unwrap_or(false) {
             kept = branch_keeping(tasks_dir, repo_root, &ticket_tip, ticket_id, ticket_branch);
             if kept.is_none() {
                 return Err(format!("it has commits that {thread_branch} lacks").into());
@@ -270,7 +270,7 @@ pub(super) fn move_ticket_branch(
         }
     }
     if let Err(err) = git_output(&["branch", "--force", ticket_branch, &tip]) {
-        if !commit_landed(repo_root, &tip, ticket_branch).unwrap_or(false) {
+        if !commit_landed(repo_root, tasks_dir, &tip, ticket_branch).unwrap_or(false) {
             return Err(err);
         }
         return Ok(BranchMove::Stayed(format!(

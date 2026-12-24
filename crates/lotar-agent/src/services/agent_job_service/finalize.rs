@@ -193,9 +193,9 @@ pub(super) fn ensure_branch_merged(
         };
     }
     if landed {
-        let brought_nothing = start.as_deref().is_some_and(|start| {
-            git_stdout(&repo_root, &["cherry", start, &format!("refs/heads/{branch}")]).is_ok_and(|out| !out.lines().any(|line| line.starts_with('+')))
-        });
+        let brought_nothing = start
+            .as_deref()
+            .is_some_and(|start| commits_off_main(&repo_root, tasks_dir, start, &format!("refs/heads/{branch}")).is_ok_and(|commits| commits.is_empty()));
         if brought_nothing && let Some(holder) = unlanded_ticket_branch(tasks_dir, ticket_id, prefix, Some(&branch)) {
             return Err(format!(
                 "Merge job finished, but {branch} has nothing beyond the main checkout's branch, while {holder} holds {ticket_id}'s work that isn't in it: the merge missed the fix"
@@ -221,7 +221,7 @@ pub(super) fn ensure_branch_merged(
     // The agent landed the work on main itself, reworked to resolve a
     // conflict (DEV-411): merged, whatever its reports say.
     let landed_reworked = || {
-        let reworked = start.as_deref().map(|start| reworked_landing(&repo_root, start, &branch, ticket_id)).unwrap_or_default();
+        let reworked = start.as_deref().map(|start| reworked_landing(&repo_root, tasks_dir, start, &branch, ticket_id)).unwrap_or_default();
         if reworked.is_empty() {
             return None;
         }
@@ -281,12 +281,12 @@ pub(super) fn checks_since(state: &AgentJobState) -> Option<String> {
 /// amends ticket changes into the landed commit (QIS-180), so its copy on
 /// main may differ from the branch, and conflict with it, there alone.
 pub(super) fn merged_landed(repo_root: &std::path::Path, tasks_dir: &std::path::Path, branch: &str) -> LoTaRResult<bool> {
-    if branch_landed(repo_root, branch)? {
+    if branch_landed(repo_root, tasks_dir, branch)? {
         return Ok(true);
     }
     let tasks_dir = std::path::absolute(tasks_dir).map_err(LoTaRError::IoError)?;
     match tasks_dir.strip_prefix(repo_root) {
-        Ok(tasks) => branch_landed_outside(repo_root, branch, tasks),
+        Ok(tasks) => branch_landed_outside(repo_root, &tasks_dir, branch, tasks),
         Err(_) => Ok(false),
     }
 }

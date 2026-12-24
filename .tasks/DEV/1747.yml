@@ -1,15 +1,15 @@
 title: config init --copy-from drops the done and waiting statuses, and fails with an agent template
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-24T16:55:16.007504+00:00
-modified: 2026-12-24T20:58:18.754989+00:00
+modified: 2026-12-24T21:09:16.323932+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-1743
+  - DEV-1523
 comments:
 - date: 2026-12-24T17:32:45.321071+00:00
   author: claude
@@ -78,9 +78,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51663996062'
+- date: 2026-12-24T21:08:56.345129+00:00
+  author: automation
+  text: DEV-1747 is on main (`@localtaskrepo/lotar` at `d75e77c78`, `step lotar` at `ce8fc5457`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: d75e77c78fbc020675f9e4303048a9d457ade5b5
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad41c15070617400098e1cc3bfdd36fcf76310e4293355c173ea1243975f97096
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa4279e084afbe871007da7601a05e861fbb2bdcd9fcd807e211f5a34bd864d5b
+releases:
+- 34
 description: |-
   `lotar config init --copy-from` copies a project's statuses but not which of them mean done, waiting, blocked, work, review or merging. The new project then counts finished tickets as open, without a message. Together with an agent template the command fails. Found in the spare pass DEV-1743 (2026-12-24, `lotar` 0.18.0-next.11; the code on `main` at `41935f890` is the same).
 
@@ -115,7 +127,6 @@ description: |-
 tags:
 - cli
 - spare
-- live-pending
 history:
 - at: 2026-12-24T16:55:17.198665+00:00
   actor: claude
@@ -182,4 +193,37 @@ history:
   - field: tags
     old: cli, spare
     new: cli, spare, live-pending
+- at: 2026-12-24T21:08:55.867075+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-24T21:08:56.971418+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-24T21:08:58.091447+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-pending
+    new: cli, spare, live-closing
+- at: 2026-12-24T21:09:00.044929+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-24T21:09:15.199417+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-24T21:09:16.323932+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-closing
+    new: cli, spare
 fix_provider: claude

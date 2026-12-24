@@ -273,14 +273,20 @@ pub fn ticket_done_state(tasks_dir: &std::path::Path, ticket_id: &str) -> Option
 /// worktree of this repository, on its own branch, merged into the main
 /// checkout, and hold no untracked or modified files. Git-ignored files
 /// (build output) only keep it when `allow_ignored` is false.
-pub(crate) fn check_worktree_cleanup(repo_root: &std::path::Path, path: &std::path::Path, branch: Option<&str>, allow_ignored: bool) -> LoTaRResult<()> {
+pub(crate) fn check_worktree_cleanup(
+    repo_root: &std::path::Path,
+    tasks_dir: &std::path::Path,
+    path: &std::path::Path,
+    branch: Option<&str>,
+    allow_ignored: bool,
+) -> LoTaRResult<()> {
     let (root, target) = check_worktree_clean(repo_root, path, allow_ignored)?;
     let branch = branch.ok_or_else(|| LoTaRError::ValidationError("Worktree branch is unknown".into()))?;
     let head = git_command(&target).args(["symbolic-ref", "--quiet", "HEAD"]).current_dir(&target).output().map_err(LoTaRError::IoError)?;
     if !head.status.success() || String::from_utf8_lossy(&head.stdout).trim() != format!("refs/heads/{branch}") {
         return Err(LoTaRError::ValidationError("Worktree branch changed or is unknown".into()));
     }
-    if branch_landed(&root, branch)? {
+    if branch_landed(&root, tasks_dir, branch)? {
         Ok(())
     } else {
         Err(LoTaRError::ValidationError(format!("{branch} has commits that are not in the main checkout's current branch")))
@@ -290,15 +296,20 @@ pub(crate) fn check_worktree_cleanup(repo_root: &std::path::Path, path: &std::pa
 /// Whether an agent worktree can be removed safely: on its branch as
 /// `check_worktree_cleanup` says, or detached from it (DEV-476) with its
 /// commit's work in the main checkout.
-pub fn check_agent_worktree_cleanup(repo_root: &std::path::Path, worktree: &AgentWorktree, allow_ignored: bool) -> LoTaRResult<()> {
+pub fn check_agent_worktree_cleanup(
+    repo_root: &std::path::Path,
+    tasks_dir: &std::path::Path,
+    worktree: &AgentWorktree,
+    allow_ignored: bool,
+) -> LoTaRResult<()> {
     if !worktree.detached {
-        return check_worktree_cleanup(repo_root, &worktree.path, Some(&worktree.branch), allow_ignored);
+        return check_worktree_cleanup(repo_root, tasks_dir, &worktree.path, Some(&worktree.branch), allow_ignored);
     }
     let (root, target) = check_worktree_clean(repo_root, &worktree.path, allow_ignored)?;
     let head = git_command(&target).args(["symbolic-ref", "--quiet", "HEAD"]).current_dir(&target).output().map_err(LoTaRError::IoError)?;
     let commit = rev_parse(&target, "HEAD").filter(|_| !head.status.success());
     let commit = commit.ok_or_else(|| LoTaRError::ValidationError("Worktree is no longer detached".into()))?;
-    if commit_landed(&root, &commit, &worktree.branch)? {
+    if commit_landed(&root, tasks_dir, &commit, &worktree.branch)? {
         Ok(())
     } else {
         Err(LoTaRError::ValidationError(format!("its commit {commit} has work that is not in the main checkout's current branch")))
@@ -331,16 +342,28 @@ impl Removal {
 /// that no process runs in: as `check_agent_worktree_cleanup` allows, or as
 /// a superseded version (`superseded_removal`) when it is clean and still on
 /// its branch or detached commit.
-pub fn check_done_worktree_cleanup(repo_root: &std::path::Path, worktree: &AgentWorktree, ticket_id: &str, allow_ignored: bool) -> LoTaRResult<Removal> {
-    let removal = done_worktree_removal(repo_root, worktree, ticket_id, allow_ignored)?;
+pub fn check_done_worktree_cleanup(
+    repo_root: &std::path::Path,
+    tasks_dir: &std::path::Path,
+    worktree: &AgentWorktree,
+    ticket_id: &str,
+    allow_ignored: bool,
+) -> LoTaRResult<Removal> {
+    let removal = done_worktree_removal(repo_root, tasks_dir, worktree, ticket_id, allow_ignored)?;
     if fs::canonicalize(&worktree.path).map_or(true, |target| process_runs_in(&target)) {
         return Err(LoTaRError::ValidationError("a process runs in it".into()));
     }
     Ok(removal)
 }
 
-pub(super) fn done_worktree_removal(repo_root: &std::path::Path, worktree: &AgentWorktree, ticket_id: &str, allow_ignored: bool) -> LoTaRResult<Removal> {
-    let unlanded = match check_agent_worktree_cleanup(repo_root, worktree, allow_ignored) {
+pub(super) fn done_worktree_removal(
+    repo_root: &std::path::Path,
+    tasks_dir: &std::path::Path,
+    worktree: &AgentWorktree,
+    ticket_id: &str,
+    allow_ignored: bool,
+) -> LoTaRResult<Removal> {
+    let unlanded = match check_agent_worktree_cleanup(repo_root, tasks_dir, worktree, allow_ignored) {
         Ok(()) => return Ok(Removal::Landed),
         Err(err) => err,
     };
@@ -359,8 +382,8 @@ pub(super) fn done_worktree_removal(repo_root: &std::path::Path, worktree: &Agen
 /// How cleanup may delete `branch`, an agent branch no worktree has
 /// checked out, with `done_ticket` naming its ticket when that is Done;
 /// `None` keeps it.
-pub fn branch_removal(repo_root: &std::path::Path, branch: &str, done_ticket: Option<&str>) -> Option<Removal> {
-    if branch_landed(repo_root, branch).unwrap_or(false) {
+pub fn branch_removal(repo_root: &std::path::Path, tasks_dir: &std::path::Path, branch: &str, done_ticket: Option<&str>) -> Option<Removal> {
+    if branch_landed(repo_root, tasks_dir, branch).unwrap_or(false) {
         return Some(Removal::Landed);
     }
     superseded_removal(repo_root, &rev_parse(repo_root, &format!("refs/heads/{branch}"))?, done_ticket?, branch)
@@ -807,7 +830,7 @@ fn cleanup_ticket_worktrees(tasks_dir: &std::path::Path, ticket_id: &str, done: 
         if prune_missing_worktree(&repo_root, &worktree.path, &config).unwrap_or(false) {
             continue;
         }
-        let Ok(removal) = check_done_worktree_cleanup(&repo_root, worktree, ticket_id, config.agent().agent_worktree.cleanup_ignored_files) else {
+        let Ok(removal) = check_done_worktree_cleanup(&repo_root, tasks_dir, worktree, ticket_id, config.agent().agent_worktree.cleanup_ignored_files) else {
             continue;
         };
         // A superseded branch kept without its worktree still holds its commit.
@@ -818,7 +841,7 @@ fn cleanup_ticket_worktrees(tasks_dir: &std::path::Path, ticket_id: &str, done: 
     }
     if delete_branches {
         for (_, idle) in idle_agent_branches(&repo_root, branch_prefix, Some(&branch)) {
-            if branch_removal(&repo_root, &idle, Some(ticket_id)).is_some_and(|removal| removal.archive(&repo_root).is_ok()) {
+            if branch_removal(&repo_root, tasks_dir, &idle, Some(ticket_id)).is_some_and(|removal| removal.archive(&repo_root).is_ok()) {
                 let _ = delete_landed_branch(&repo_root, branch_prefix, &idle);
             }
         }
@@ -887,7 +910,8 @@ pub(super) fn maybe_cleanup_worktree(job_id: &str, ticket_id: &str, tasks_dir: &
     if taken_over {
         return;
     }
-    if let Err(err) = check_worktree_cleanup(&repo_root, &target.path, target.branch.as_deref(), config.agent().agent_worktree.cleanup_ignored_files) {
+    if let Err(err) = check_worktree_cleanup(&repo_root, tasks_dir, &target.path, target.branch.as_deref(), config.agent().agent_worktree.cleanup_ignored_files)
+    {
         let reason = match err {
             LoTaRError::ValidationError(reason) => reason,
             other => other.to_string(),

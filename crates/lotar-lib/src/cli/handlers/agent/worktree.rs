@@ -145,9 +145,10 @@ impl AgentHandler {
             let wt_config = project_config(&wt.ticket_id);
             let allow_ignored = wt_config.agent().agent_worktree.cleanup_ignored_files;
             let removal = if wt.is_done {
-                agent_job_service::check_done_worktree_cleanup(&repo_root, &wt.worktree, &wt.ticket_id, allow_ignored)
+                agent_job_service::check_done_worktree_cleanup(&repo_root, &resolver.path, &wt.worktree, &wt.ticket_id, allow_ignored)
             } else {
-                agent_job_service::check_agent_worktree_cleanup(&repo_root, &wt.worktree, allow_ignored).map(|()| agent_job_service::Removal::Landed)
+                agent_job_service::check_agent_worktree_cleanup(&repo_root, &resolver.path, &wt.worktree, allow_ignored)
+                    .map(|()| agent_job_service::Removal::Landed)
             };
             let removal = match removal {
                 Ok(removal) => removal,
@@ -206,7 +207,7 @@ impl AgentHandler {
                     continue;
                 }
                 let done = agent_job_service::ticket_done_state(&resolver.path, &ticket_id) == Some(true);
-                let Some(removal) = agent_job_service::branch_removal(&repo_root, &branch, done.then_some(ticket_id.as_str())) else {
+                let Some(removal) = agent_job_service::branch_removal(&repo_root, &resolver.path, &branch, done.then_some(ticket_id.as_str())) else {
                     continue;
                 };
                 if args.dry_run {
