@@ -5,11 +5,12 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-23T23:28:48.112214+00:00
-modified: 2026-12-24T10:59:07.513504+00:00
+modified: 2026-12-24T11:24:59.401236+00:00
 effort: 2.36pt
 relationships:
   related:
   - DEV-1688
+  - DEV-1708
 comments:
 - date: 2026-12-24T10:49:31.205196+00:00
   author: claude
@@ -59,6 +60,37 @@ comments:
     - **Not run:** full suites and smoke (the merge runs them); no UI changes, so no screenshots needed
     - **Findings:** none
   job: job-20261224T105531.504Z-140
+- date: 2026-12-24T11:24:55.649260+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1696` is in `main`.
+
+    - Rebased `agent/DEV-1696` onto `main` (`b76133d77974`): `9695040a87a0`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 15 min on `9695040a87a0`: https://github.com/localtaskrepo/lotar/actions/runs/51571102305
+    - Fast-forwarded `main` to `9695040a87a0`
+    - Amended the pending `.tasks` changes into the merged commit: `60bf4e862972`
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/1523.yml
+     M .tasks/DEV/1696.yml
+     M .tasks/DEV/1708.yml
+    ?? .tasks/DEV/1717.yml
+    ```
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 60bf4e862
+      what: 'DEV-1696 Sprint commands and MCP tools refuse active, next and #N although the docs promise them'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51571102305'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51571102305'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51571102305'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A49c1dd1bd1b0449900873a260e81245fce1829065acba84747fc984f31541d47
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac0d8825099964a583ec23f164be05366e4841bbb464c879ea78103aa6c6d1bc5
@@ -82,6 +114,7 @@ description: |-
   - [x] Tests cover the CLI and MCP, and the help pages and MCP tool schemas match.
 tags:
 - spare
+- live-pending
 history:
 - at: 2026-12-23T23:28:48.770770+00:00
   actor: claude
@@ -152,4 +185,15 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-24T11:17:55.666903+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1708"]}'
+- at: 2026-12-24T11:24:59.401236+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
 fix_provider: claude

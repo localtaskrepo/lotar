@@ -1432,6 +1432,32 @@ fn an_update_reports_the_job_the_queue_dropped_for_it_first() {
     }
 }
 
+/// DEV-1692: a worker's job, taken from the queue file, leaves its drop there
+/// for the update, which mostly runs in another process.
+#[test]
+#[cfg(feature = "machine")]
+fn a_workers_waiting_job_leaves_its_drop_in_the_queue_file() {
+    let held = HeldJobTicket::new();
+    held.ticket("@fix", "");
+    let job = held.queue("fix");
+    held.ticket("", "history:\n  - at: '2026-01-02T00:00:00Z'\n    changes:\n      - field: assignee\n        old: '@fix'\n");
+    let (_, mut entry) = AgentJobService::waiting_jobs_on(&held.tasks_dir, "AJB-1").remove(0);
+    entry.taken_by = Some(std::process::id());
+    let in_file = || {
+        std::fs::read_dir(crate::services::agent_queue_service::queue_dir())
+            .unwrap()
+            .filter_map(|file| std::fs::read_to_string(file.unwrap().path()).ok())
+            .any(|text| text.contains("\"dropped\"") && text.contains(&job))
+    };
+    crate::services::agent_queue_service::drop_for_change(&held.tasks_dir, &entry, &job, "gone");
+    assert!(in_file());
+    let expected = crate::api_types::DroppedJob { job_id: Some(job.clone()), message: "gone".into() };
+    assert_eq!(AgentQueueService::drop_unwanted(&held.tasks_dir, "AJB-1", true), Some(expected));
+    // A second try finds no waiting job, and leaves no drop behind.
+    crate::services::agent_queue_service::drop_for_change(&held.tasks_dir, &entry, &job, "gone");
+    assert_eq!(AgentQueueService::drop_unwanted(&held.tasks_dir, "AJB-1", true), None);
+}
+
 #[test]
 #[cfg(feature = "machine")]
 fn a_held_job_does_not_start_once_its_ticket_is_done() {

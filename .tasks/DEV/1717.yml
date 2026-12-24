@@ -1,0 +1,23 @@
+title: Check that agents no longer lose lotar show --last calls (DEV-1708)
+status: Blocked
+priority: Low
+type: Chore
+reporter: claude
+created: 2026-12-24T11:18:01.821074+00:00
+due_date: 2027-01-04
+relationships:
+  depends_on:
+  - DEV-1708
+  related:
+  - DEV-1523
+description: |-
+  DEV-1708 lets `lotar show` take `--last <N>` with `--brief` and with several IDs, and the lotar skills say so. It ships in v0.18.0 (DEV-1523, due 2026-12-28). Before it, 12 Claude sessions hit the refusals on 2026-12-24 between 03:32 and 09:54.
+
+  ## Done when
+
+  - [ ] The installed `lotar` contains DEV-1708 (`lotar show <ID> --brief --last 1` works); if not, move the due date to a week after the release
+  - [ ] Session transcripts since that install are searched for `the argument '--brief' cannot be used with '--last <N>'` and `--comment and --last read the comments of one ticket`; the count is commented, expected 0
+  - [ ] `lotar show <ID> <ID> --comment 1` is still refused
+  - [ ] If agents still lose calls to `lotar show` options, a ticket with the evidence is filed
+tags:
+- waits

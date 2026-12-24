@@ -1,11 +1,11 @@
 title: lotar's merge starts the merge agent when git push is refused once, though the same push passes on a second try
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-24T10:22:45.431499+00:00
-modified: 2026-12-24T11:15:17.610027+00:00
+modified: 2026-12-24T11:25:16.544025+00:00
 effort: 2.36pt
 relationships:
   related:
@@ -14,6 +14,47 @@ relationships:
   - DEV-1659
   - DEV-1691
   - DEV-1429
+comments:
+- date: 2026-12-24T11:25:06.424891+00:00
+  author: claude
+  text: |-
+    **A push that is refused once is now tried a second time, so a flaky hook test or a dropped connection no longer starts the merge agent.**
+
+    - **Passes on the second try:** the merge comment says so and quotes the last 30 lines of the first try, so the flaky test stays visible.
+    - **Fails twice:** hands off, says how each try ended (refused, timed out) and quotes the second try's output. Never more than two tries.
+    - **Remote has commits we lack:** hands off after the first try and lists them. If the remote can't be asked, it tries once more.
+    - **Remote already has the commit** after a refusal: counts as pushed, as it did after a timeout.
+    - **Cancelled job:** no second try starts.
+    - **Beyond the ticket:** a `git push` that can't start at all also gets the second try, and a first try that timed out is quoted too.
+    - **Cost:** a push that is refused for a real reason now runs its hook twice before the hand-off.
+
+    Tests: seven tests, new or adjusted, failed before the fix and pass now. They cover a hook that fails once, one that always fails, a remote that is ahead, one that is away, a timeout plus a refusal, two timeouts and a cancel. A full merge with a refusal in between also passes; I added that one with the fix.
+
+    - Code: `crates/lotar-agent/src/services/agent_job_service/merge.rs`; docs: `docs/help/agent.md`, step 7
+    - `a_push_that_times_out_and_is_refused_hands_off_after_two_tries` waits on time limits; its name puts it in the serial `wall-clock` group
+    - Overlap: none; `main` changed none of these files since, and a trial merge is clean
+  report:
+    commits:
+    - hash: 5aabebf87
+      what: a failed push is tried once more
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: run as its parts; after a last small edit Clippy, formatting and gates again
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent -E 'test(/merge::tests::.*push/) + test(/a_hooks_wait/)'
+      result: passed
+      reason: 11 tests
+    - command: cargo nextest run --cargo-profile dev -p lotar-lib -E 'test(/^dev605_merge_without_agent_test::/)'
+      result: passed
+      reason: 68 tests
+    - command: npm run test:changed
+      result: passed
+      reason: 76 smoke tests
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review
+  job: job-20261224T103002.660Z-185
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3f538b5cfb454b8e8cf1a9b5950d2612088fecd182ec4b4a5860d6c9a9ff4aa9
 description: |-
@@ -82,3 +123,13 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3f538b5cfb454b8e8cf1a9b5950d2612088fecd182ec4b4a5860d6c9a9ff4aa9
+- at: 2026-12-24T11:25:16.544025+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

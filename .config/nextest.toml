@@ -118,6 +118,7 @@ test(=agent_automation_integration_test::auto_queue_assignment_handles_cancel_ac
 + test(=dev1614_busy_lock_cli_test::a_command_waits_out_a_busy_lock_on_the_files)
 + test(=dev1614_busy_lock_cli_test::a_command_waits_out_a_busy_lock_through_the_instance)
 + test(=dev1614_busy_lock_cli_test::a_set_wait_ends_the_command_on_both_paths)
++ test(=dev1692_worker_drops_first_test::the_command_names_the_job_a_separate_worker_dropped)
 + test(=storage::transaction::tests::a_command_waits_for_a_task_lock_without_the_sprints_lock)
 + test(/^services::agent_job_service::merge::tests::(a_push_that_times_out|a_hooks_wait_for|cancelling_the_job_ends_the_push)/)
 + test(=services::agent_job_service::check_lock::tests::the_holder_answers_within_a_few_milliseconds)

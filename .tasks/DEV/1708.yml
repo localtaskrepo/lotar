@@ -1,18 +1,58 @@
 title: lotar show refuses --last with --brief or with several tickets, and agents try both
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-24T10:22:44.043412+00:00
-modified: 2026-12-24T11:14:43.255378+00:00
+modified: 2026-12-24T11:18:11.771725+00:00
 effort: 3.88pt
 relationships:
+  blocks:
+  - DEV-1717
   related:
   - DEV-1554
   - DEV-1594
   - DEV-1562
   - DEV-1691
+  - DEV-1696
+comments:
+- date: 2026-12-24T11:17:55.179179+00:00
+  author: claude
+  text: |-
+    `lotar show` now takes `--last <N>` together with `--brief`, and with several tickets.
+
+    - **`--brief --last N`**: the brief view, with the newest N comments in full. Works with several IDs too.
+    - **Several IDs with `--last N`**: each ticket's newest comments under its ID and title; a ticket without comments says `No comments for <ID>.`
+    - **JSON**: several IDs keep `tasks` and `not_found`; each task is whole, but its `comments` has only the newest N. One ID with `--last` alone is unchanged.
+    - **`--comment`**: still refused with `--brief`, `--last` or several IDs; the message for several IDs names only `--comment`.
+    - **Tests**: new `dev1708_show_last_test.rs` covers each case, also missing IDs and another registered repo; the refusals in `dev1554_show_several_test.rs` are adapted. I also ran the new build on DEV-1691, DEV-1708 and DEV-1562.
+    - **Docs**: `lotar show --help`, `docs/help/task.md`, `docs/help/main.md` and the two lotar skills say what combines.
+    - **Built-in job prompt**: left as is; its line on `--last` is still true.
+    - **Overlap**: none. `main` has one newer commit (`9695040a8`, DEV-1696) on other files, and no other open branch changes `show.rs`, `args/task.rs` or `task.md`.
+
+    **Skill change** (one comment line in each skill)
+    - Predicts: agents combine `--last` with `--brief` or several IDs, and the two refusals quoted in this ticket stop appearing in transcripts.
+    - Must not change: `--comment` stays limited to one ticket.
+    - Check on: the next lotar-friction spare pass after v0.18.0 is installed.
+  report:
+    commits:
+    - hash: 8015df6b4
+      what: show --last works with --brief and with several tickets
+    checks:
+    - command: npm run lint (its 7 parts, run in parallel)
+      result: passed
+    - command: cargo nextest run -E 'test(/^dev1708_|^dev1554_|show|help|skill/)'
+      result: passed
+      reason: 138 tests
+    - command: npm run test:changed
+      result: passed
+      reason: no UI unit or smoke spec reaches the change
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review
+  job: job-20261224T102958.005Z-184
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac0083f10b57f5dff974fb0518f6df1e0ac9a8979ad92ea6311f738902235cc5b
 description: |-
@@ -77,3 +117,23 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac0083f10b57f5dff974fb0518f6df1e0ac9a8979ad92ea6311f738902235cc5b
+- at: 2026-12-24T11:17:55.667116+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1696"]}'
+- at: 2026-12-24T11:18:02.157679+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1717"]}'
+- at: 2026-12-24T11:18:11.771725+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude
