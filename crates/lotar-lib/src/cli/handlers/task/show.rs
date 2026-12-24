@@ -18,28 +18,42 @@ use std::path::PathBuf;
 const BRIEF_COMMENT_CHARS: usize = 200;
 
 pub fn handle_show(args: &TaskShowArgs, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
+    let view = View { brief: args.brief, last: args.last };
     let [id] = args.ids.as_slice() else {
-        if args.comment.is_some() || args.last.is_some() {
-            return Err("--comment and --last read the comments of one ticket; name only one".into());
+        if args.comment.is_some() {
+            return Err("--comment reads the comments of one ticket; name only one".into());
         }
-        return show_several(&args.ids, args.brief, project, resolver, renderer);
+        return show_several(&args.ids, view, project, resolver, renderer);
     };
     let found = Found::load(id, project, resolver)?;
     match (&args.comment, args.last) {
         (Some(CommentNumbers::One(number)), _) => show_comment(&found, *number, renderer),
         (Some(CommentNumbers::Several(numbers)), _) => show_comments(&found, numbers.iter().copied(), renderer),
-        (None, Some(last)) => {
-            let live: Vec<usize> = crate::types::live_comments(&found.task.comments).map(|(index, _)| index + 1).collect();
-            show_comments(&found, live[live.len().saturating_sub(last)..].iter().copied(), renderer)
-        }
-        (None, None) => {
+        (None, Some(last)) if !view.brief => show_comments(&found, found.newest(last).iter().map(|(index, _)| index + 1), renderer),
+        (None, _) => {
             match renderer.format {
-                OutputFormat::Json => renderer.emit_json(&found.json(args.brief)?),
-                OutputFormat::Text => found.print_text(args.brief, renderer),
+                OutputFormat::Json => renderer.emit_json(&found.json(view)?),
+                OutputFormat::Text => found.print_text(view, renderer),
             }
             Ok(())
         }
     }
+}
+
+/// How much of a ticket and its comments to show.
+#[derive(Clone, Copy)]
+struct View {
+    /// Cut each comment to one line, but for the `last` ones (DEV-884).
+    brief: bool,
+    /// The newest comments to show in full; without `brief`, only these (DEV-1708).
+    last: Option<usize>,
+}
+
+/// The index of the `last`th newest comment, deleted ones not counted: this
+/// and later ones are the newest. Past the end when there are none.
+fn newest_from(comments: &[TaskComment], last: usize) -> usize {
+    let live: Vec<usize> = crate::types::live_comments(comments).map(|(index, _)| index).collect();
+    live.get(live.len().saturating_sub(last)).copied().unwrap_or(comments.len())
 }
 
 /// A task that was looked up, and where it was found.
@@ -57,15 +71,38 @@ impl Found {
         Ok(Self { task: loaded.task, storage_root: ctx.storage_root().to_path_buf(), target })
     }
 
-    fn print_text(&self, brief: bool, renderer: &OutputRenderer) {
+    fn print_text(&self, view: View, renderer: &OutputRenderer) {
         self.target.announce(renderer);
-        renderer.emit_raw_stdout(render_task_text(&self.task, &self.target.resolver.path, brief));
+        renderer.emit_raw_stdout(render_task_text(&self.task, &self.target.resolver.path, view));
     }
 
-    fn json(&self, brief: bool) -> LoTaRResult<Value> {
+    /// The newest `last` comments under the ticket's ID and title, for `--last`
+    /// with several tickets (DEV-1708).
+    fn print_newest(&self, last: usize, renderer: &OutputRenderer) {
+        let comments = self.newest(last);
+        let text = if comments.is_empty() { format!("No comments for {}.", self.task.id) } else { self.comments_text(&comments) };
+        self.target.announce(renderer);
+        renderer.emit_raw_stdout(format!("{}  {}\n{text}", self.task.id, self.task.title));
+    }
+
+    fn newest(&self, last: usize) -> Vec<(usize, &TaskComment)> {
+        let from = newest_from(&self.task.comments, last);
+        crate::types::live_comments(&self.task.comments).filter(|(index, _)| *index >= from).collect()
+    }
+
+    /// These comments in full, a blank line between them.
+    fn comments_text(&self, comments: &[(usize, &TaskComment)]) -> String {
+        let open = crate::types::open_questions(&self.task.comments);
+        let texts: Vec<_> = comments.iter().map(|(index, comment)| comment_text(*index, comment, open.contains(index)).trim().to_string()).collect();
+        texts.join("\n\n")
+    }
+
+    fn json(&self, view: View) -> LoTaRResult<Value> {
+        let View { brief, last } = view;
         let mut task = self.task.clone();
+        let from = newest_from(&task.comments, last.unwrap_or(0));
         if brief {
-            for comment in &mut task.comments {
+            for comment in &mut task.comments[..from] {
                 comment.text = brief_line(&comment.text);
                 comment.report = None;
                 comment.review = None;
@@ -74,7 +111,10 @@ impl Found {
         // Deleted comments are left out (DEV-809), so whatever reads this
         // (the inbox mirror) sees a withdrawn question as gone; the others
         // carry their stored `number` (DEV-828).
-        let comments: Vec<_> = crate::types::live_comments(&task.comments).map(|(index, comment)| numbered_comment_json(index, comment)).collect();
+        let comments: Vec<_> = crate::types::live_comments(&task.comments)
+            .filter(|(index, _)| brief || last.is_none() || *index >= from)
+            .map(|(index, comment)| numbered_comment_json(index, comment))
+            .collect();
         let mut value = serde_json::to_value(&task).map_err(|e| format!("Failed to serialize {}: {e}", task.id))?;
         if let Some(object) = value.as_object_mut() {
             object.insert("comments".to_string(), Value::Array(comments));
@@ -99,7 +139,7 @@ impl Found {
 
 /// Each ticket once, in the order given; one that can't be read is an error
 /// after the others are printed (DEV-1554).
-fn show_several(ids: &[String], brief: bool, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
+fn show_several(ids: &[String], view: View, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
     let mut asked = HashSet::new();
     let mut shown = HashSet::new();
     let mut tasks = Vec::new();
@@ -120,12 +160,15 @@ fn show_several(ids: &[String], brief: bool, project: Option<&str>, resolver: &T
             continue;
         }
         match renderer.format {
-            OutputFormat::Json => tasks.push(found.json(brief)?),
+            OutputFormat::Json => tasks.push(found.json(view)?),
             OutputFormat::Text => {
                 if shown.len() > 1 {
                     renderer.emit_raw_stdout("");
                 }
-                found.print_text(brief, renderer);
+                match view.last {
+                    Some(last) if !view.brief => found.print_newest(last, renderer),
+                    _ => found.print_text(view, renderer),
+                }
             }
         }
     }
@@ -169,10 +212,8 @@ fn show_comments(found: &Found, numbers: impl Iterator<Item = usize>, renderer: 
             renderer.emit_json(&json!({ "id": found.task.id, "comments": comments, "not_found": not_found }));
         }
         OutputFormat::Text if !comments.is_empty() => {
-            let open = crate::types::open_questions(&found.task.comments);
-            let texts: Vec<_> = comments.into_iter().map(|(index, comment)| comment_text(index, comment, open.contains(&index)).trim().to_string()).collect();
             found.target.announce(renderer);
-            renderer.emit_raw_stdout(texts.join("\n\n"));
+            renderer.emit_raw_stdout(found.comments_text(&comments));
         }
         // `--last` on a ticket without comments.
         OutputFormat::Text if errors.is_empty() => renderer.emit_info(format_args!("No comments for {}.", found.task.id)),
@@ -217,9 +258,9 @@ fn comment_text(index: usize, comment: &TaskComment, open: bool) -> String {
 }
 
 /// Plain-text view of a task: header, fields, relationships, description,
-/// references and comments. Empty sections are left out. `brief` cuts each
-/// comment to one line (DEV-884).
-pub fn render_task_text(task: &TaskDTO, tasks_root: &std::path::Path, brief: bool) -> String {
+/// references and comments. Empty sections are left out. A brief `view` cuts
+/// each comment to one line, but for the newest ones it asks for in full.
+fn render_task_text(task: &TaskDTO, tasks_root: &std::path::Path, view: View) -> String {
     let mut out = format!("{}  {}\n", task.id, task.title);
     if let Some(url) = &task.url {
         out.push_str(&format!("{url}\n"));
@@ -340,8 +381,9 @@ pub fn render_task_text(task: &TaskDTO, tasks_root: &std::path::Path, brief: boo
     if !live.is_empty() {
         out.push_str(&format!("\nComments ({})\n", live.len()));
         let open = crate::types::open_questions(&task.comments);
+        let whole_from = if view.brief { newest_from(&task.comments, view.last.unwrap_or(0)) } else { 0 };
         for (index, comment) in live {
-            if brief {
+            if index < whole_from {
                 let author = comment.author.as_deref().map(|author| format!("{author}: ")).unwrap_or_default();
                 let marker = crate::cli::handlers::comment::comment_marker(comment, open.contains(&index));
                 out.push_str(&format!("  #{}  {}  {marker}{author}{}\n", index + 1, comment.date, brief_line(&comment.text)));
@@ -349,7 +391,7 @@ pub fn render_task_text(task: &TaskDTO, tasks_root: &std::path::Path, brief: boo
                 out.push_str(&comment_text(index, comment, open.contains(&index)));
             }
         }
-        if brief {
+        if view.brief {
             out.push_str(&format!("  One in full: lotar show {} --comment <N>\n", task.id));
         }
     }

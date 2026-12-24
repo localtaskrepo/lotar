@@ -816,13 +816,16 @@ pub struct TaskShowArgs {
     #[arg(required = true, value_name = "ID")]
     pub ids: Vec<String>,
     /// Each comment as one line, cut at 200 characters, and no history
-    /// (DEV-884): the form agents read a ticket in
-    #[arg(long, conflicts_with_all = ["comment", "last"])]
+    /// (DEV-884): the form agents read a ticket in. With --last, the newest N
+    /// comments stay in full
+    #[arg(long, conflicts_with = "comment")]
     pub brief: bool,
-    /// Print only these comments (the `#N` of `lotar show`) in full, as in 3,5-7
+    /// Print only these comments (the `#N` of `lotar show`) in full, as in 3,5-7.
+    /// Takes one ID, without --brief or --last
     #[arg(long, value_name = "N[,N-M...]", value_parser = parse_comment_numbers, conflicts_with = "last")]
     pub comment: Option<CommentNumbers>,
-    /// Print only the newest N comments in full
+    /// Print only the newest N comments in full, of each ID; with --brief, the
+    /// rest of the ticket too
     #[arg(long, value_name = "N", value_parser = parse_positive_usize)]
     pub last: Option<usize>,
 }

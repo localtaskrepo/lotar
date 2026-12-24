@@ -158,14 +158,12 @@ fn several_comments_are_one_json_document() {
 }
 
 #[test]
-fn refuses_options_that_do_not_go_together() {
+fn comment_takes_one_ticket_and_no_other_view() {
     let tmp = workspace();
     let dir = tmp.path();
-    for option in [["--comment", "1"], ["--last", "1"]] {
-        let (code, stdout, stderr) = run(dir, &[&["show", "SH-1", "SH-2"][..], &option].concat());
-        assert!(code == 1 && stdout.is_empty() && stderr.contains("one ticket"), "{option:?}: {stdout}{stderr}");
-    }
-    for options in [&["--brief", "--comment", "1"][..], &["--brief", "--last", "1"], &["--comment", "1", "--last", "1"]] {
+    let (code, stdout, stderr) = run(dir, &["show", "SH-1", "SH-2", "--comment", "1"]);
+    assert!(code == 1 && stdout.is_empty() && stderr.contains("--comment reads the comments of one ticket") && !stderr.contains("--last"), "{stdout}{stderr}");
+    for options in [&["--brief", "--comment", "1"][..], &["--comment", "1", "--last", "1"]] {
         let (code, stdout, stderr) = run(dir, &[&["show", "SH-1"], options].concat());
         assert!(code == 1 && stdout.is_empty() && stderr.contains("cannot be used with"), "{options:?}: {stdout}{stderr}");
     }

@@ -17,7 +17,7 @@ harness memory. Read-only requests and tiny fixes do not require a new ticket.
 
 ```bash
 lotar --tasks-dir .tasks list -p DEV "guidance" --limit 10
-lotar --tasks-dir .tasks show DEV-14 --brief   # takes several IDs; comments in full, one ID: --comment 3,5-7 or --last <N>
+lotar --tasks-dir .tasks show DEV-14 --brief   # takes several IDs; --last <N>: the newest comments in full; one ID, without --brief: --comment 3,5-7
 lotar --tasks-dir .tasks config show --project DEV
 lotar --tasks-dir .tasks add "<outcome>" -p DEV --type chore --description "<scope and acceptance criteria>"
 ```
