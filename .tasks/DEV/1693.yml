@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-23T22:57:43.942071+00:00
-modified: 2026-12-24T04:33:16.033718+00:00
+modified: 2026-12-24T06:33:00.576183+00:00
 effort: 2.34pt
 relationships:
   related:
@@ -51,9 +51,46 @@ comments:
     - Not reproduced under load (the failure is on record only from the DEV-1658 merge); the fix agent states the same and the residual risk. Not an instructions change, so no Predicts / Must not change check.
     - No findings, no tickets filed.
   job: job-20261224T043243.051Z-137
+- date: 2026-12-24T06:32:53.993748+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the main checkout has uncommitted changes, so lotar didn't push:
+    ```
+    M .tasks/DEV/1673.yml
+     M .tasks/DEV/1686.yml
+    ```.
+
+    - Rebase onto `main` changed nothing (`4bb2c720896b`)
+    - Waited 106 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `4bb2c720896b`: https://github.com/localtaskrepo/lotar/actions/runs/51510092576
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1693` onto `main` (`ee2b0cb80d03`): `346ff94460dd`
+    - The CI run passed on `4bb2c720896b`, and the rebase onto `main` was clean: `346ff94460dd` landed without a new run
+    - Fast-forwarded `main` to `346ff94460dd`
+    - Amended the pending `.tasks` changes into the merged commit: `a96a57ded305`
+  report:
+    commits:
+    - hash: 8999dceee
+      what: DEV-1666 lotar changelog says 'No task changes' for a deleted or restored ticket
+    - hash: ee2b0cb80
+      what: DEV-1686 Editing an open question's text drops its options from lotar show and lotar comment
+    - hash: 346ff9446
+      what: DEV-1693 a_full_queue_is_looked_at_once_per_change_not_each_poll fails under local test:agent load (2 looks, not 1)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51510092576, on `4bb2c720896b` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51510092576, on `4bb2c720896b` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51510092576, on `4bb2c720896b` before a clean rebase'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0d7ca917e20f43040388317f46be5afb1bcc96b80ba0fbc1f47e02da429aca80
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aca0086b9d81c38a50b7f016cee8bc9a7bb2b258531aeb236feb5eaa64bd626c5
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Add4e209114e1c4fa716810c5204baafc56804fab945d22873652cdc523385cae
 description: |-
   Found: during the DEV-1658 merge, the local `npm run -s test:agent` failed twice in `services::agent_queue_service::tests::a_full_queue_is_looked_at_once_per_change_not_each_poll` (`agent_queue_service.rs`): `20 polls of an unchanged full queue look at it once`, left 2, right 1, after 78 s. The branch does not touch that code; CI passed it on runs 51427718304 and 51453816332.
 
@@ -135,4 +172,9 @@ history:
   - field: tags
     old: health, spare, small-diff, review-passed
     new: health, spare, small-diff
+- at: 2026-12-24T06:33:00.576183+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Add4e209114e1c4fa716810c5204baafc56804fab945d22873652cdc523385cae
 fix_provider: claude

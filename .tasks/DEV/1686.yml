@@ -5,13 +5,14 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-23T19:58:33.711698+00:00
-modified: 2026-12-24T01:06:42.670449+00:00
+modified: 2026-12-24T06:32:41.576680+00:00
 effort: 2.30pt
 relationships:
   related:
   - DEV-1683
   - DEV-1685
   - DEV-1694
+  - DEV-1673
 comments:
 - date: 2026-12-23T23:11:25.938516+00:00
   author: claude
@@ -59,6 +60,40 @@ comments:
     - **Not run:** full `npm run lint` and the suites (the merge runs them). No UI file changed, so no browser check.
     - **Findings:** none blocking, no minor tickets filed. No stray files; the docs in `comment.md`, `api-quick-reference.md` and `mcp-tools.md` match the behavior.
   job: job-20261224T010306.992Z-41
+- date: 2026-12-24T06:31:58.482622+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1686` is in `main`.
+
+    - Rebased `agent/DEV-1686` onto `main` (`8c9c31f67628`): `7547a4ffa4de`
+    - Waited 4 h 54 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `7547a4ffa4de`: https://github.com/localtaskrepo/lotar/actions/runs/51482057594
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1686` onto `main` (`8999dceee355`): `f65b80702251`
+    - The CI run passed on `7547a4ffa4de`, and the rebase onto `main` was clean: `f65b80702251` landed without a new run
+    - Fast-forwarded `main` to `f65b80702251`
+    - Amended the pending `.tasks` changes into the merged commit: `ee2b0cb80d03`
+    - Pushed 4 commits to `origin/main`
+  report:
+    commits:
+    - hash: 470dbdd6a
+      what: DEV-1694 An unknown --project silently uses another project with the same first four letters
+    - hash: e1f6010a5
+      what: 'DEV-1676 lotar list ''-assignee:mallox merge'' says no tasks found: a quoted query that starts with an excluded filter is read as a short flag'
+    - hash: 8999dceee
+      what: DEV-1666 lotar changelog says 'No task changes' for a deleted or restored ticket
+    - hash: ee2b0cb80
+      what: DEV-1686 Editing an open question's text drops its options from lotar show and lotar comment
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51482057594, on `7547a4ffa4de` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51482057594, on `7547a4ffa4de` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51482057594, on `7547a4ffa4de` before a clean rebase'
 references:
 - file: crates/lotar-tasks/src/services/task_service.rs
 - file: crates/lotar-tasks/src/services/task_questions.rs
@@ -94,6 +129,7 @@ description: |-
 tags:
 - backend
 - spare
+- live-pending
 history:
 - at: 2026-12-23T19:58:34.182171+00:00
   actor: claude
@@ -229,4 +265,15 @@ history:
   - field: tags
     old: backend, spare, review-passed
     new: backend, spare
+- at: 2026-12-24T06:32:03.647564+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, spare
+    new: backend, spare, live-pending
+- at: 2026-12-24T06:32:41.576680+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1673"]}'
 fix_provider: claude
