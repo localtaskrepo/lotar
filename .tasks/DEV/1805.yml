@@ -1,0 +1,108 @@
+title: 'Spare pass (2026-12-22): proposals for @localtaskrepo/lotar'
+status: Done
+priority: Low
+type: Chore
+reporter: claude
+created: 2026-12-25T08:48:09.784448+00:00
+modified: 2026-12-25T09:59:30.892803+00:00
+effort: 1.73pt
+relationships:
+  related:
+  - DEV-1563
+  - DEV-1423
+  - DEV-1335
+  - DEV-1489
+  - DEV-1529
+  - DEV-1536
+  - DEV-1549
+  - DEV-1600
+  - DEV-1786
+  - DEV-1806
+comments:
+- date: 2026-12-25T09:59:17.783182+00:00
+  author: claude
+  text: |-
+    No proposals this time: I found nothing new that needs a decision from you. No code changed, no commit.
+
+    - **Already waiting for you:** DEV-1600 (is the `/api/status` speed good enough?) and DEV-1786 (delete old test folders in `/tmp`?). Both have a question with options, so I filed nothing on them.
+    - **Performance epic DEV-1335:** still held by the server's memory use. I measured 498 MB after one hour, over the 400 MB goal. Agents gave up on DEV-1423, which tracks this; I put the reading there, and why its 24-hour check may never come.
+    - **Refactor epic DEV-1489:** one step left, DEV-1529, due 2027-02-15. You approved it already.
+    - **"Later" ideas:** the same as in the last three passes (DEV-1536, DEV-1549, DEV-1563), such as sprint capacity from estimates. I saw nothing that makes them worth asking now.
+    - **Repo health:** `repos.ts` lists 6 small problems, all work for agents: `AGENTS.md` at its size limit, three merged branches, an outdated copy of `automation.yml`, and DEV-1423's passed date. The repo health pass DEV-1806 is waiting to start.
+    - **GitHub:** no open issues, pull requests or Dependabot alerts.
+    - **Why this pass ran again:** Claude's free reset started a new round. It still carried the old date, which STD-1400 has fixed.
+
+    Sources: our tickets, docs, decision records, the running server and GitHub. No web research.
+
+    Filed: none
+  report:
+    checks:
+    - command: npm run lint
+      result: not_run
+      reason: no code changed
+    - command: npm run test:changed
+      result: not_run
+      reason: no code changed
+  job: job-20261225T095729.924Z-97
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad6e69b3cce65dd2737bde4b70b73b2ecd97175e6e8a01192b594e68b4feedee0
+description: |-
+  Spare-work pass (proposals) for `~/Development/@localtaskrepo/lotar` (STD-1255).
+
+  - Look for open questions in epics and goals (`lotar list type:Epic -status:Done,WontDo`), ideas in `docs/decisions` "Later" lists, and open repo-health findings that need the owner's decision.
+  - File up to 3 Research or proposal tickets with `--tag proposal` and a picker-ready question (`lotar comment <ID> --question "..." --option "a: ..." --option "b: ..." --recommend a`).
+  - Do not change code, deploy, publish or send external messages in this pass.
+  - Skip anything already covered by an open ticket.
+  - End your closing comment with `Filed: <ID>, <ID>` (or `Filed: none`), then close this ticket with `lotar status <ID> Done` and `lotar assignee <ID> --clear`.
+tags:
+- spare-pass
+- spare
+custom_fields:
+  finding: spare-pass:2026-12-22:proposals:@localtaskrepo_lotar
+history:
+- at: 2026-12-25T08:48:10.640483+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare-pass
+    new: spare-pass, spare
+- at: 2026-12-25T08:48:10.732133+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.73pt
+- at: 2026-12-25T08:48:10.859793+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-25T09:57:40.328536+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-25T09:57:41.468227+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad6e69b3cce65dd2737bde4b70b73b2ecd97175e6e8a01192b594e68b4feedee0
+- at: 2026-12-25T09:59:15.432442+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1423"]}'
+- at: 2026-12-25T09:59:18.595377+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1335","DEV-1489","DEV-1529","DEV-1536","DEV-1549","DEV-1600","DEV-1786","DEV-1806"]}'
+- at: 2026-12-25T09:59:30.892803+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

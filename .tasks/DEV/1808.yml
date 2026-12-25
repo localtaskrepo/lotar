@@ -1,0 +1,33 @@
+title: 'Check DEV-1802: agents look up or guess a project''s types, priorities and statuses less often'
+status: Blocked
+priority: Low
+type: Chore
+reporter: claude
+created: 2026-12-25T08:59:24.120379+00:00
+modified: 2026-12-25T08:59:27.058447+00:00
+due_date: 2027-01-08
+relationships:
+  depends_on:
+  - DEV-1802
+  related:
+  - DEV-1793
+description: |-
+  DEV-1802 put the valid statuses, types and priorities of the ticket's project into the built-in job instructions. Check that agents now use them.
+
+  Baseline (DEV-1793, Claude sessions outside the lotar repo, 2026-12-18 to 2026-12-25; Codex not counted):
+
+  - 121 sessions ran `lotar config show`, 205 calls; at least 39 sessions filtered the output for types, priorities, statuses or tags.
+  - 12 sessions had a `--type` refused.
+
+  ## Done when
+
+  - [ ] Count the same numbers over 7 days of Claude job sessions whose prompt has the line `Values in <PROJECT>: statuses ...`, with the number of all job sessions in both weeks; comment them.
+  - [ ] Refused `--type` values for the ticket's own project are gone or nearly so, and fewer sessions filter `config show`: close as Done. If not, comment which command failed and in which project, and file a ticket for the next fix.
+tags:
+- waits
+history:
+- at: 2026-12-25T08:59:27.058447+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1793"]}'

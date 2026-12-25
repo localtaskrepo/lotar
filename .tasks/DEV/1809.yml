@@ -1,0 +1,42 @@
+title: lotar stats and task history answer 'nothing found' to --limit 0 instead of refusing it
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-25T10:00:22.860876+00:00
+modified: 2026-12-25T10:00:24.848529+00:00
+effort: 2.30pt
+relationships:
+  related:
+  - DEV-1806
+description: |-
+  `--limit 0` on the `lotar stats` commands and on `lotar task history` answers that there is no data, with exit code 0. A person or script then takes a wrong value for an empty result.
+
+  **Seen** (0.18.0-next.24, scratch workspace with tickets, tags and a commit):
+
+  ```text
+  $ lotar stats tags --limit 0
+  ✅ No tags found.
+  $ lotar stats changed --limit 0
+  ✅ No tickets changed in the selected window.
+  $ lotar task history 1 --limit 0
+  ✅ No history for this task.
+  ```
+
+  - The same commands without `--limit` list a tag, the changed tickets and a commit.
+  - `--format json` returns `"count":0,"items":[]`.
+  - `lotar list --page-size 0`, `sprint list`, `sprint velocity` and `sprint backlog` refuse 0 already.
+
+  **Where**: every `limit: usize` in `crates/lotar-lib/src/cli/args/stats.rs`, and those of `History` and `HistoryByField` in `args/task.rs`. `parse_positive_usize` in `args/task.rs` already does the check for `list`; reuse it.
+
+  ## Done when
+  - [ ] Failing tests come first.
+  - [ ] `--limit 0` is refused with a message that names `--limit` and exit code 1, in text and JSON, on every `lotar stats` command that has `--limit`, on `lotar task history` and on `lotar task history-by-field` (alias `history-field`).
+  - [ ] `--limit 1` and higher, and the default of 20, work as now.
+  - [ ] A command that really has no data still says so with exit code 0.
+history:
+- at: 2026-12-25T10:00:24.848529+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.30pt

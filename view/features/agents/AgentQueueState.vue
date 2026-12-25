@@ -10,7 +10,8 @@
           :key="reason.label"
           class="queue-state__reason"
           data-testid="agent-queue-state-reason"
-          ><span class="queue-state__reason-label">{{ reason.label }}</span> <strong>{{ reason.count }}</strong></span
+          ><span class="queue-state__reason-label">{{ reason.label }}</span
+          >&nbsp;<strong>{{ reason.count }}</strong></span
         >
       </span>
     </div>
@@ -133,9 +134,10 @@ function folderSlots({ queue, stats }: QueueFolder) {
   color: var(--color-muted);
 }
 
+/* A line breaks after the dot, at the space, never between a label and its count (the no-break space, DEV-1801). */
 .queue-state__reason + .queue-state__reason::before {
-  content: '·';
-  margin: 0 0.5em;
+  content: '· ';
+  margin: 0 0.25em 0 0.5em;
 }
 
 .queue-state__reason strong {

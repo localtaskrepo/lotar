@@ -138,6 +138,23 @@ async function cutOffTexts(texts: import('@playwright/test').Locator) {
     );
 }
 
+/** The reasons whose count sits on another line than the end of its label (DEV-1801). */
+async function strayCounts(reasons: import('@playwright/test').Locator) {
+    return reasons.evaluateAll((elements) =>
+        elements
+            .filter((element) => {
+                const label = element.querySelector('.queue-state__reason-label')?.firstChild;
+                const count = element.querySelector('strong');
+                if (!label?.textContent || !count) return true;
+                const end = document.createRange();
+                end.setStart(label, label.textContent.length - 1);
+                end.setEnd(label, label.textContent.length);
+                return Math.abs(end.getBoundingClientRect().bottom - count.getBoundingClientRect().bottom) > 4;
+            })
+            .map((element) => element.textContent),
+    );
+}
+
 async function waitForText(page: import('@playwright/test').Page, selector: string, expected: string) {
     const deadline = Date.now() + WAIT_BUDGET_MS;
     while (Date.now() < deadline) {
@@ -784,6 +801,12 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
                         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
                             390,
                         );
+                        // A count never starts a line away from its label (DEV-1801).
+                        for (const width of [390, 1440]) {
+                            await page.setViewportSize({ width, height: 844 });
+                            expect(await strayCounts(line.getByTestId('agent-queue-state-reason'))).toEqual([]);
+                        }
+                        await page.setViewportSize({ width: 390, height: 844 });
                     }
                     // Wait for a poll still inside the handler: a plain unroute continues it on the
                     // server, and its later fulfill rejects with "Route is already handled" (DEV-1518).

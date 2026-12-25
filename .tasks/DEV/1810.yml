@@ -1,0 +1,41 @@
+title: Short option -p is refused after config show, sprint backlog and four more commands, where --project works
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-25T10:00:29.413729+00:00
+modified: 2026-12-25T10:00:34.886355+00:00
+effort: 2.30pt
+relationships:
+  related:
+  - DEV-1806
+description: |-
+  `-p` is documented as the short form of `--project` for every command except `serve` (`docs/help/cli-tour.md`, `docs/help/serve.md`). After six commands it is refused, though `--project` works there.
+
+  **Seen** (0.18.0-next.24, scratch workspace):
+
+  ```text
+  $ lotar config show -p AUTH
+  error: unexpected argument '-p' found
+  ```
+
+  - Refused after: `config show`, `config validate`, `config normalize`, `config init`, `sprint backlog`, `release backlog`.
+  - Works: `--project AUTH` on all six, and `-p AUTH` before the command (`lotar -p AUTH config show`; tried on all six).
+
+  **Cause** (read in the code): these commands declare their own `project` argument with `#[arg(long)]` and no short form, which hides the global `-p, --project` from `crates/lotar-lib/src/cli/mod.rs`. See `crates/lotar-lib/src/cli/args/config.rs`, `sprint.rs` and `release.rs`.
+
+  **Suggestion**: drop the local argument where the global one gives the same value, else add `short = 'p'`.
+
+  ## Done when
+  - [ ] Failing tests come first.
+  - [ ] `-p X` after each of the six commands gives the same result as `--project X` there. For `config init` it is the project name, as `--project` is.
+  - [ ] `--project X`, and `-p X` before the command, behave as they do now.
+  - [ ] `lotar serve -p <PORT>` is still the port.
+  - [ ] A test goes through all commands and fails when one has a `--project` without `-p` (except `serve`).
+  - [ ] The help output of the six commands shows `-p`.
+history:
+- at: 2026-12-25T10:00:34.886355+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.30pt

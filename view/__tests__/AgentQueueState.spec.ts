@@ -151,7 +151,7 @@ describe('AgentQueueState', () => {
             `Memory gate would hold the next job: ${cpu}`,
             'Disk gate would hold the next job: 3.0 GB free, limit 10 GB',
         ])
-        const line = wrapper.get('[data-testid="agent-queue-state-line"]').text()
+        const [line] = texts(wrapper, '[data-testid="agent-queue-state-line"]')
         expect(line).not.toContain('Nothing holds work back')
         expect(line).toContain('Memory gate 2')
         expect(line).toContain('Disk gate 1')
@@ -331,7 +331,7 @@ describe('AgentQueueState', () => {
         expect(folders[2]).toContain('Nothing holds work back.')
         // The earliest folder's start counts.
         expect(items.find((item) => item.includes('3.0 GB free'))).toMatch(/1 ?h/)
-        const line = wrapper.get('[data-testid="agent-queue-state-line"]').text()
+        const [line] = texts(wrapper, '[data-testid="agent-queue-state-line"]')
         expect(line).toContain('Provider hold 2')
         expect(line).toContain('Disk gate 1')
     })

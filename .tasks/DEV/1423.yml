@@ -4,7 +4,7 @@ priority: High
 type: Bug
 reporter: triage
 created: 2026-12-17T08:02:30.974353+00:00
-modified: 2026-12-25T03:06:14.707684+00:00
+modified: 2026-12-25T10:00:39.140919+00:00
 due_date: 2026-12-24T23:55:50.100+00:00
 relationships:
   blocks:
@@ -32,6 +32,8 @@ relationships:
   - DEV-1778
   - DEV-1775
   - DEV-1787
+  - DEV-1805
+  - DEV-1806
 comments:
 - date: 2026-12-17T08:19:23.018977+00:00
   author: claude
@@ -596,6 +598,14 @@ comments:
 - date: 2026-12-24T23:57:58.286221+00:00
   author: automation
   text: 'Stuck: @fix and then @fix-fable could not fix this failure, which came back 3 times. Tried: the hand-offs above; last error: the comment above. It leaves the live queue for the stuck list (owner 2026-12-19, STD-1179); an agent''s new merge or removing tag stuck queues it again.'
+- date: 2026-12-25T09:59:15.021328+00:00
+  author: claude
+  text: |-
+    Reading from the proposals pass DEV-1805: the standards server is over 400 MB after only one hour, so the footprint goal is still missed.
+
+    - **Measured** 2026-12-25, about 02:00 PST: `footprint 20689` shows 498 MB, peak 647 MB. PID 20689 listens on port 19305 and had been up 1 h 05 min. I did not check which build it runs.
+    - **The 24 h reading may never come:** the server runs with `--exit-on-upgrade`, and it was PID 12598 the evening before (DEV-1600, comment 30). If next builds keep restarting it, no process gets to 24 h. The check needs a shorter uptime, or a separate server that isn't upgraded.
+    - **Not measured:** idle CPU. One reading only; I changed nothing on this ticket, tag `stuck` stays.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa18385e26cb92cf1dc8d54839313082fae77a3753899c9a70762bbb186bedc7b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A966d8aa0828cd72a7c4ccda39361aeea3892a4dc5ffb6208ac245f3e09446871
@@ -1151,4 +1161,14 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1787"]}'
+- at: 2026-12-25T09:59:15.430868+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1805"]}'
+- at: 2026-12-25T10:00:39.140919+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1806"]}'
 fix_provider: claude

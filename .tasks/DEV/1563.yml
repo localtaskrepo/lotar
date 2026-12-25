@@ -4,7 +4,7 @@ priority: Low
 type: Chore
 reporter: claude
 created: 2026-12-22T19:28:37.822399+00:00
-modified: 2026-12-22T19:33:57.320268+00:00
+modified: 2026-12-25T08:48:10.043660+00:00
 effort: 1.27pt
 relationships:
   related:
@@ -14,6 +14,7 @@ relationships:
   - DEV-1489
   - DEV-1529
   - DEV-1536
+  - DEV-1805
 comments:
 - date: 2026-12-22T19:32:50.528315+00:00
   author: claude
@@ -97,4 +98,9 @@ history:
     new: Done
   - field: assignee
     old: '@fix'
+- at: 2026-12-25T08:48:10.043660+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1805"]}'
 fix_provider: claude

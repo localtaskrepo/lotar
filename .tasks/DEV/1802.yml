@@ -1,14 +1,110 @@
 title: Job prompt doesn't name the project's types, priorities and statuses, so agents look them up or guess wrong
-status: Todo
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
+assignee: '@merge'
 created: 2026-12-25T06:25:55.531892+00:00
-modified: 2026-12-25T06:25:58.309896+00:00
+modified: 2026-12-25T09:41:00.274091+00:00
 effort: 3.77pt
 relationships:
+  blocks:
+  - DEV-1808
   related:
   - DEV-1793
+  - DEV-1480
+comments:
+- date: 2026-12-25T08:59:37.167774+00:00
+  author: claude
+  text: |-
+    Every job prompt now lists the statuses, types and priorities its ticket's project allows.
+
+    - The built-in text has one new line, filled in from the project's resolved config (its own values, else the global ones): `Values in OWN: statuses Open, On Hold, Closed; types Decision, Errand; priorities Minor, Major.`
+    - `config show --project <PROJECT>` is now shown for tickets in another project, whose values can differ.
+    - Custom instruction files can use `${{project.statuses}}`, `${{project.types}}` and `${{project.priorities}}` (listed in `docs/help/agent.md`). A file without them gives the same prompt as before.
+    - The built-in text no longer names `HelpNeeded`. When the request names no waiting status, the agent picks a fitting one from the list.
+    - The text's length limit in the tests went from 2760 to 2890 characters for the new line.
+    - No overlap with `main`, and no other lotar thread was running.
+
+    **Predicts:** fewer `config show` calls for these lists and almost no refused `--type` in the ticket's own project (before: 12 sessions in a week).
+    **Must not change:** prompts from custom instruction files, and how a job hands a ticket back.
+    **Check on:** 2027-01-08, in DEV-1808.
+  report:
+    commits:
+    - hash: 8afdc418b
+      what: project values in the built-in job instructions, three template variables, docs and tests
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run (instruction, prompt, template, dev1750, dev18 tests)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run test:agent
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+  job: job-20261225T084737.839Z-12
+- date: 2026-12-25T09:03:34.437586+00:00
+  author: claude
+  text: |-
+    Review: blocking
+
+    The values line, the template variables, the docs and the tests do what "Done when" asks. One wording change goes against the fix comment's own "Must not change" line.
+
+    - `docs/help/agent-instructions.md:31` (hand-back paragraph): the text was "else one the project configures (don't assume `HelpNeeded`)" and is now "else one of the statuses above that fits". "One the project configures" meant its waiting role, `issue.waiting_states` (DEV-1480). lotar's own hand-back of a T3 thread uses the first entry of that list (`docs/help/agent.md:291`). The new text has the agent guess a waiting status from the status names (for example `Blocked`, `On Hold` or `Closed`). Before, with no waiting status configured, the agent left the status as it was; now it can pick some other status. This changes how a job hands a ticket back, which "Must not change" rules out, and it is the guessing from names that the owner ruled out (2026-12-19, DEV-1480).
+    - Fix: drop only the `HelpNeeded` parenthesis and keep "one the project configures". Better: write the waiting states in too, e.g. "else the first of ${{project.waiting_statuses}}" filled from `config.waiting_states()` in `prompt.rs:116`, with "else leave it" when the list is empty. Then add it to the table in `docs/help/agent.md` and to the test.
+    - Everything else is fine: the values come from the project's resolved config (OWN's own types, INH inherits the global ones). A custom file without the variables gives the same prompt. No status, type or priority names in code. The Predicts / Must not change / Check on lines are there. DEV-1808 follows up.
+    - Reran: `cargo nextest run --cargo-profile dev -p lotar-agent -E 'test(instructions) | test(built_in_instructions)'`, 10 passed. `worktree.ts create` ran fine. No UI change, so no screenshots needed.
+  job: job-20261225T085957.605Z-6
+- date: 2026-12-25T09:24:12.081272+00:00
+  author: claude
+  text: |-
+    Fixed the review's finding: agents no longer guess a waiting status from the status names.
+
+    - The review was right. The hand-back text now names the project's own `issue.waiting_states`: `else one of this project's waiting statuses: "On Hold"; if that is empty, leave it.`
+    - With no waiting status configured, the quotes are empty and the agent leaves the status alone, as before.
+    - New template variable `${{project.waiting_statuses}}`, in the table in `docs/help/agent.md`.
+    - The test covers a project that inherits the global waiting status and one that turns it off with `[]`.
+    - "One of", not the suggested "the first of": it matches the old wording ("one the project configures").
+    - The text's length limit in the tests is now 2950 characters (it was 2890 in the last round).
+    - No overlap with `main`.
+
+    **Predicts:** as before, fewer `config show` calls and refused `--type` values; also no hand-back to a status that isn't a waiting one.
+    **Must not change:** prompts from custom instruction files, and a hand-back that leaves the status when none is configured.
+    **Check on:** 2027-01-08, in DEV-1808.
+  report:
+    commits:
+    - hash: d67afc5f2
+      what: project values and waiting statuses in the built-in job instructions, four template variables, docs and tests (replaces 8afdc418b)
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: 'cargo nextest run (357 tests: agent_job_service, instruction, prompt, template, dev1750, dev18)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run test:agent
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review again, then merge
+  job: job-20261225T090445.993Z-13
+- date: 2026-12-25T09:40:30.894245+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read HEAD `d67afc5f2`, the only commit on `main..HEAD`; the ticket branch has nothing newer.
+    - The last review's finding is fixed: the hand-back text now names the project's `issue.waiting_states` (`${{project.waiting_statuses}}`, from `config.waiting_states()` in `prompt.rs:123`) and says "if that is empty, leave it". The agent no longer guesses a waiting status from status names (DEV-1480), and the fix comment's "Must not change" line holds.
+    - Every "Done when" box holds: the values come from the ticket's project's resolved config (`config_for_project` in `api.rs:203`, which is passed to `instruction_template`); the `config show --project <PROJECT>` pointer covers other projects; the 4 variables are in the table in `docs/help/agent.md`; no status, type or priority name is written into code or the text; the tests cover OWN (own types, `[]` waiting), INH (inherited) and a custom file with and without the variables.
+    - Fix comment has the Predicts / Must not change / Check on lines (DEV-1808).
+    - Reran: `cargo nextest run -p lotar-agent` (851 passed), `cargo clippy -p lotar-agent --all-targets` (no warnings), `rustfmt --check` and `prettier --check` on the changed files (clean). `worktree.ts create` ran fine. Full suites not run: the merge runs them.
+    - No UI change, no stray files. No minor tickets filed.
+  job: job-20261225T092520.855Z-29
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A26cbfea9a79d39fa8d3bb58371fd01f9d29783f6ae08679b796b1e83e1cd31cb
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0cc734e7aa56eb7f80b3b0091db56e5f6a8d2f89e61d291e67da34f1f55d73c4
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A972703c8eacd06b72d6b6ccb50ff5bf0de2f6117e73f91f17714545474933adc
 description: |-
   Job agents are told to run `lotar add ... --type <TYPE> --priority <PRIORITY>` and `lotar status <STATUS>`, but not which values their project has. They look them up with `lotar config show`, or guess and get refused. lotar knows the values when it builds the prompt, so it can write them in.
 
@@ -27,16 +123,143 @@ description: |-
 
   ## Done when
 
-  - [ ] The built-in instructions list the valid statuses, types and priorities of the ticket's project, taken from its resolved config: a project's own values win over the global ones.
-  - [ ] They say that a ticket in another project may need other values, and show `config show --project <PROJECT>` for that.
-  - [ ] The three lists are template variables, so a custom `agent.instructions` file can use them; `docs/help/agent.md` documents them. A custom file that doesn't use them gives the same prompt as before.
-  - [ ] No status, type or priority name is written into code or the built-in text.
-  - [ ] Tests cover a project with its own types, one that inherits the global values, and a custom instructions file with and without the new variables.
+  - [x] The built-in instructions list the valid statuses, types and priorities of the ticket's project, taken from its resolved config: a project's own values win over the global ones.
+  - [x] They say that a ticket in another project may need other values, and show `config show --project <PROJECT>` for that.
+  - [x] The three lists are template variables, so a custom `agent.instructions` file can use them; `docs/help/agent.md` documents them. A custom file that doesn't use them gives the same prompt as before.
+  - [x] No status, type or priority name is written into code or the built-in text.
+  - [x] Tests cover a project with its own types, one that inherits the global values, and a custom instructions file with and without the new variables.
 tags:
 - agent
+- spare
+- review-returned
 history:
 - at: 2026-12-25T06:25:58.309896+00:00
   actor: claude
   changes:
   - field: effort
     new: 3.77pt
+- at: 2026-12-25T08:47:37.505728+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent
+    new: agent, spare
+- at: 2026-12-25T08:47:37.638641+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-25T08:53:02.854871+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-25T08:53:06.686891+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A26cbfea9a79d39fa8d3bb58371fd01f9d29783f6ae08679b796b1e83e1cd31cb
+- at: 2026-12-25T08:59:25.621456+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1808"]}'
+- at: 2026-12-25T08:59:28.235398+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T08:59:28.827789+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T08:59:29.185037+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T08:59:29.725634+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T08:59:30.212709+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T08:59:56.633107+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-25T09:02:41.998622+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0cc734e7aa56eb7f80b3b0091db56e5f6a8d2f89e61d291e67da34f1f55d73c4
+- at: 2026-12-25T09:03:36.918224+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1480"]}'
+- at: 2026-12-25T09:03:38.767554+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent, spare
+    new: agent, spare, review-blocked
+- at: 2026-12-25T09:04:42.338924+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: agent, spare, review-blocked
+    new: agent, spare, review-returned
+- at: 2026-12-25T09:18:27.497164+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-25T09:25:11.441009+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-25T09:37:46.288912+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A972703c8eacd06b72d6b6ccb50ff5bf0de2f6117e73f91f17714545474933adc
+- at: 2026-12-25T09:40:40.114192+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent, spare, review-returned
+    new: agent, spare, review-returned, review-passed
+- at: 2026-12-25T09:41:00.274091+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: agent, spare, review-returned, review-passed
+    new: agent, spare, review-returned
+fix_provider: claude

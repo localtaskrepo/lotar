@@ -1,14 +1,96 @@
 title: 'Agents page Why work waits line: a count wraps to the next line, away from its reason'
-status: Todo
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@merge'
 created: 2026-12-25T06:24:05.151054+00:00
-modified: 2026-12-25T06:24:08.005423+00:00
+modified: 2026-12-25T09:46:19.178677+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-1756
+comments:
+- date: 2026-12-25T09:08:41.784396+00:00
+  author: claude
+  text: |-
+    A count in the opened "Why work waits" line now always stays on the line where its label ends.
+
+    - `view/features/agents/AgentQueueState.vue`: a no-break space joins label and count. The line can now break after the `·` between reasons, so a dot may end a line.
+    - The smoke test `shows why work waits` checks this with 8 and 20 reasons at 390 and 1440 px. It failed before the fix at 1440 px (2 stray counts with 8 reasons, 4 with 20) and passes now.
+    - At 1920 px, 20 reasons had 1 stray count before, none now. At 390 px my test data showed none before the fix either, so those before and after shots look the same.
+    - `view/__tests__/AgentQueueState.spec.ts`: two tests compared the raw text with a plain space; they now normalise spaces like the others in that file.
+    - No overlap with `main`: nothing landed on these files, and the merge is clean.
+
+    Worst case, 20 reasons at 1440 px, before and after:
+
+    ![agents-waits-20-reasons-before-light-1440](attachment:agents-waits-20-reasons-before-light-1440.a645ffd4fffdc58963e48a87cbe331b3.png)
+
+    ![agents-waits-20-reasons-after-light-1440](attachment:agents-waits-20-reasons-after-light-1440.7ada2416fa094efc602fd1a391cfdbfd.png)
+
+    All shots:
+
+    - 8 reasons, before: [light 1920](attachment:agents-waits-8-reasons-before-light-1920.46040c0df21a15b58d79b923dbc3f59b.png), [light 1440](attachment:agents-waits-8-reasons-before-light-1440.5e660b1812f6de76dc4e3eb43adf62a2.png), [light 390](attachment:agents-waits-8-reasons-before-light-390.80627abead77fac8fd2067cb3a9cf09a.png), [dark 1920](attachment:agents-waits-8-reasons-before-dark-1920.2cc12c574c71921743b670d2baa07abe.png), [dark 1440](attachment:agents-waits-8-reasons-before-dark-1440.0b05d7959f9fe201d9cdc8c0da23e412.png), [dark 390](attachment:agents-waits-8-reasons-before-dark-390.498ff7897fe0989973a816f98edbb10f.png)
+    - 8 reasons, after: [light 1920](attachment:agents-waits-8-reasons-after-light-1920.221f06cc6dee3cfd1fa6dae8ad41402e.png), [light 1440](attachment:agents-waits-8-reasons-after-light-1440.a4ff0aa2121c641c6d554809c3585fa4.png), [light 390](attachment:agents-waits-8-reasons-after-light-390.862990cf55617cc563672cc314ef281b.png), [dark 1920](attachment:agents-waits-8-reasons-after-dark-1920.2a620984ed6b8b4d8eaac75162632080.png), [dark 1440](attachment:agents-waits-8-reasons-after-dark-1440.2ec466725996c9cab01ff1ca87052cfa.png), [dark 390](attachment:agents-waits-8-reasons-after-dark-390.ecd27a21af3dc8d2113f7efdc31b27e9.png)
+    - 20 reasons, before: [light 1920](attachment:agents-waits-20-reasons-before-light-1920.f4862c4f966ce85e090b1c99efb9f89f.png), [light 1440](attachment:agents-waits-20-reasons-before-light-1440.a645ffd4fffdc58963e48a87cbe331b3.png), [light 390](attachment:agents-waits-20-reasons-before-light-390.984f60bb768edcdfb580a6c799ae5091.png), [dark 1920](attachment:agents-waits-20-reasons-before-dark-1920.41ae54af9f3af70bd53133b1156c6760.png), [dark 1440](attachment:agents-waits-20-reasons-before-dark-1440.3db26114750255c7fe3e1d0df650e82e.png), [dark 390](attachment:agents-waits-20-reasons-before-dark-390.21e49a2b0ad5a71d5b27f1c6ec463354.png)
+    - 20 reasons, after: [light 1920](attachment:agents-waits-20-reasons-after-light-1920.40c1af9d0c9092083df44a81ccfbc7b3.png), [light 1440](attachment:agents-waits-20-reasons-after-light-1440.7ada2416fa094efc602fd1a391cfdbfd.png), [light 390](attachment:agents-waits-20-reasons-after-light-390.e83315093a256be35e9d562443112ee5.png), [dark 1920](attachment:agents-waits-20-reasons-after-dark-1920.5b6042398cb58fbd04d10652c7be0ecd.png), [dark 1440](attachment:agents-waits-20-reasons-after-dark-1440.80a1d69b5bbbd422d343f937a2a013ae.png), [dark 390](attachment:agents-waits-20-reasons-after-dark-390.801308850776932ef35b4c9950f21b56.png)
+  report:
+    commits:
+    - hash: 2d662e795
+      what: keep each count on its label's line, with smoke assertion
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261225T085944.947Z-13
+- date: 2026-12-25T09:23:43.249105+00:00
+  author: automation
+  text: 'Screenshot check passed: 24 shots, 2 views; the review starts (STD-1041)'
+  job: job-20261225T092316.553Z-46
+- date: 2026-12-25T09:46:07.847710+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read: commit `2d662e795` (3 files), the ticket, DEV-1756, recent `main` commits to the touched files (`aaa4037e0` DEV-1756 is the base; nothing newer).
+    - Fix: a no-break space joins each label and its count in `view/features/agents/AgentQueueState.vue`; the `·` separator now ends in a space, so the line breaks there. Meets "Done when": a count never starts a line.
+    - Failing test first: with `main`'s component restored for a moment, the `shows why work waits` smoke test failed (`expected [ 'Waiting for a free slot 1' ] to deeply equal []`); with the fix it passes. File put back afterwards.
+    - Reran: `npx vitest run --config view/vitest.config.ts view/__tests__/AgentQueueState.spec.ts` (8 passed), `npm run test:smoke:agent -- smoke/tests/ui.agent-jobs.smoke.spec.ts -t "shows why work waits"` (passed), `prettier --check` and `oxlint` on the 3 files (clean). `node ~/Development/standards/scripts/worktree.ts create` ran fine.
+    - Screenshots: read the fix agent's before/after shots; took my own, 8 and 20 reasons, light and dark, at 1920, 1440 and 390 px. No count is cut off from its label, and nothing else looks wrong.
+    - No stray files, no second branch. No minor findings filed.
+  job: job-20261225T094415.100Z-70
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2245ebb2a87fe51443e2a86ce4792b1d590ad892d8a61ac8dbfe0c02ab7d4941
+- attachment: agents-waits-20-reasons-after-dark-1440.80a1d69b5bbbd422d343f937a2a013ae.png
+- attachment: agents-waits-20-reasons-after-dark-1920.5b6042398cb58fbd04d10652c7be0ecd.png
+- attachment: agents-waits-20-reasons-after-dark-390.801308850776932ef35b4c9950f21b56.png
+- attachment: agents-waits-20-reasons-after-light-1440.7ada2416fa094efc602fd1a391cfdbfd.png
+- attachment: agents-waits-20-reasons-after-light-1920.40c1af9d0c9092083df44a81ccfbc7b3.png
+- attachment: agents-waits-20-reasons-after-light-390.e83315093a256be35e9d562443112ee5.png
+- attachment: agents-waits-20-reasons-before-dark-1440.3db26114750255c7fe3e1d0df650e82e.png
+- attachment: agents-waits-20-reasons-before-dark-1920.41ae54af9f3af70bd53133b1156c6760.png
+- attachment: agents-waits-20-reasons-before-dark-390.21e49a2b0ad5a71d5b27f1c6ec463354.png
+- attachment: agents-waits-20-reasons-before-light-1440.a645ffd4fffdc58963e48a87cbe331b3.png
+- attachment: agents-waits-20-reasons-before-light-1920.f4862c4f966ce85e090b1c99efb9f89f.png
+- attachment: agents-waits-20-reasons-before-light-390.984f60bb768edcdfb580a6c799ae5091.png
+- attachment: agents-waits-8-reasons-after-dark-1440.2ec466725996c9cab01ff1ca87052cfa.png
+- attachment: agents-waits-8-reasons-after-dark-1920.2a620984ed6b8b4d8eaac75162632080.png
+- attachment: agents-waits-8-reasons-after-dark-390.ecd27a21af3dc8d2113f7efdc31b27e9.png
+- attachment: agents-waits-8-reasons-after-light-1440.a4ff0aa2121c641c6d554809c3585fa4.png
+- attachment: agents-waits-8-reasons-after-light-1920.221f06cc6dee3cfd1fa6dae8ad41402e.png
+- attachment: agents-waits-8-reasons-after-light-390.862990cf55617cc563672cc314ef281b.png
+- attachment: agents-waits-8-reasons-before-dark-1440.0b05d7959f9fe201d9cdc8c0da23e412.png
+- attachment: agents-waits-8-reasons-before-dark-1920.2cc12c574c71921743b670d2baa07abe.png
+- attachment: agents-waits-8-reasons-before-dark-390.498ff7897fe0989973a816f98edbb10f.png
+- attachment: agents-waits-8-reasons-before-light-1440.5e660b1812f6de76dc4e3eb43adf62a2.png
+- attachment: agents-waits-8-reasons-before-light-1920.46040c0df21a15b58d79b923dbc3f59b.png
+- attachment: agents-waits-8-reasons-before-light-390.80627abead77fac8fd2067cb3a9cf09a.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1bc7e491e94416d5c8db9622520943e406e24e7068d3cdc95096086e139c5df6
 description: |-
   Found: reviewing DEV-1756. In the opened "Why work waits" line (`view/features/agents/AgentQueueState.vue`, `flex-wrap: wrap`), a reason's count can wrap to the start of the next line, away from its label: at 390 px with 8 reasons it reads "Waiting for example 1 / 1 · Waiting for the claude usage hold…", as if the 1 belonged to the next reason. This shows at 390, 1440 and 1920 px.
 
@@ -18,9 +100,191 @@ description: |-
 tags:
 - ui
 - health
+- spare
 history:
 - at: 2026-12-25T06:24:08.005423+00:00
   actor: claude
   changes:
   - field: effort
     new: 2.29pt
+- at: 2026-12-25T08:47:57.108134+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, health
+    new: ui, health, spare
+- at: 2026-12-25T08:47:57.240656+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-25T09:00:41.042024+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-25T09:00:55.286402+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2245ebb2a87fe51443e2a86ce4792b1d590ad892d8a61ac8dbfe0c02ab7d4941
+- at: 2026-12-25T09:08:29.737375+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-waits-20-reasons-after-dark-1440.80a1d69b5bbbd422d343f937a2a013ae.png
+- at: 2026-12-25T09:08:29.881163+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-waits-20-reasons-after-dark-1920.5b6042398cb58fbd04d10652c7be0ecd.png
+- at: 2026-12-25T09:08:30.012536+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-waits-20-reasons-after-dark-390.801308850776932ef35b4c9950f21b56.png
+- at: 2026-12-25T09:08:30.150510+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-waits-20-reasons-after-light-1440.7ada2416fa094efc602fd1a391cfdbfd.png
+- at: 2026-12-25T09:08:30.285478+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-waits-20-reasons-after-light-1920.40c1af9d0c9092083df44a81ccfbc7b3.png
+- at: 2026-12-25T09:08:30.411047+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-waits-20-reasons-after-light-390.e83315093a256be35e9d562443112ee5.png
+- at: 2026-12-25T09:08:30.541195+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-waits-20-reasons-before-dark-1440.3db26114750255c7fe3e1d0df650e82e.png
+- at: 2026-12-25T09:08:30.676552+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-waits-20-reasons-before-dark-1920.41ae54af9f3af70bd53133b1156c6760.png
+- at: 2026-12-25T09:08:30.812985+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-waits-20-reasons-before-dark-390.21e49a2b0ad5a71d5b27f1c6ec463354.png
+- at: 2026-12-25T09:08:30.942482+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-waits-20-reasons-before-light-1440.a645ffd4fffdc58963e48a87cbe331b3.png
+- at: 2026-12-25T09:08:31.068461+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-waits-20-reasons-before-light-1920.f4862c4f966ce85e090b1c99efb9f89f.png
+- at: 2026-12-25T09:08:31.190074+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-waits-20-reasons-before-light-390.984f60bb768edcdfb580a6c799ae5091.png
+- at: 2026-12-25T09:08:31.317795+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-waits-8-reasons-after-dark-1440.2ec466725996c9cab01ff1ca87052cfa.png
+- at: 2026-12-25T09:08:31.454106+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-waits-8-reasons-after-dark-1920.2a620984ed6b8b4d8eaac75162632080.png
+- at: 2026-12-25T09:08:31.606629+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-waits-8-reasons-after-dark-390.ecd27a21af3dc8d2113f7efdc31b27e9.png
+- at: 2026-12-25T09:08:31.761802+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-waits-8-reasons-after-light-1440.a4ff0aa2121c641c6d554809c3585fa4.png
+- at: 2026-12-25T09:08:31.905403+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-waits-8-reasons-after-light-1920.221f06cc6dee3cfd1fa6dae8ad41402e.png
+- at: 2026-12-25T09:08:32.064774+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-waits-8-reasons-after-light-390.862990cf55617cc563672cc314ef281b.png
+- at: 2026-12-25T09:08:32.215309+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-waits-8-reasons-before-dark-1440.0b05d7959f9fe201d9cdc8c0da23e412.png
+- at: 2026-12-25T09:08:32.362463+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-waits-8-reasons-before-dark-1920.2cc12c574c71921743b670d2baa07abe.png
+- at: 2026-12-25T09:08:32.495265+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-waits-8-reasons-before-dark-390.498ff7897fe0989973a816f98edbb10f.png
+- at: 2026-12-25T09:08:32.624369+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-waits-8-reasons-before-light-1440.5e660b1812f6de76dc4e3eb43adf62a2.png
+- at: 2026-12-25T09:08:32.762861+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-waits-8-reasons-before-light-1920.46040c0df21a15b58d79b923dbc3f59b.png
+- at: 2026-12-25T09:08:32.910497+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-waits-8-reasons-before-light-390.80627abead77fac8fd2067cb3a9cf09a.png
+- at: 2026-12-25T09:08:52.219090+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-25T09:23:54.115482+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-25T09:44:21.739431+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1bc7e491e94416d5c8db9622520943e406e24e7068d3cdc95096086e139c5df6
+- at: 2026-12-25T09:46:18.755131+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, health, spare
+    new: ui, health, spare, review-passed
+- at: 2026-12-25T09:46:19.178677+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, health, spare, review-passed
+    new: ui, health, spare
+fix_provider: claude

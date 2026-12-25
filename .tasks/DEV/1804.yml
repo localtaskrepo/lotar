@@ -1,14 +1,174 @@
 title: 'Custom accent colour: button text is white where black is far easier to read (2.8:1 with the default #0ea5e9)'
-status: Todo
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@merge'
 created: 2026-12-25T06:29:59.127515+00:00
-modified: 2026-12-25T06:30:04.868320+00:00
+modified: 2026-12-25T10:00:41.826145+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-1794
+  - DEV-1803
+comments:
+- date: 2026-12-25T09:55:19.348752+00:00
+  author: claude
+  text: |-
+    Accent buttons now use black or white text, whichever is easier to read, also on hover.
+
+    - **Text colour:** `getContrastingColor` in `view/utils/color.ts` compares the two WCAG ratios. All four colours in the ticket now get black text (`#0ea5e9`: 2.8:1 → 7.6:1).
+    - **Hover needed a fix too:** 20% darker left black text on `#ec4899` at 4.05:1. `view/utils/theme.ts` now darkens less when the text would drop below 4.5:1. Hover ratios: `#0ea5e9` 5.0, `#22c55e` 6.0, `#f59e0b` 6.3, `#ec4899` 4.6 (14% darker).
+    - **Side effect:** links and headings in the accent colour use that same shade, so they are slightly lighter for such colours (see the pink 404). For accents close to the black/white tipping point, the hover change is barely visible.
+    - **Also fixed, affects every theme, without a custom accent too:** the selected month in the calendar's month picker used a colour variable that doesn't exist, so it had ordinary page text on the accent. It now uses the accent's own text colour (`view/pages/Calendar.vue`).
+    - **Tests:** new `view/__tests__/color.spec.ts`, 18 tests; 10 failed before the fix. The month picker change has screenshots only.
+    - **Docs:** `docs/help/preferences.md` says what the preview chip shows.
+    - No overlap with `main` in these files. DEV-1803, the only other running job, is about the velocity chart.
+
+    Screenshots: `#0ea5e9`, and `#ec4899` for the hovered button.
+
+    - [calendar-month-picker-after-dark-1440](attachment:calendar-month-picker-after-dark-1440.a0aaaf742c21756cea849824b56aa8ff.png)
+    - [calendar-month-picker-after-dark-1920](attachment:calendar-month-picker-after-dark-1920.a1a807b0710afd0d72fd8b862e72b4dd.png)
+    - [calendar-month-picker-after-dark-390](attachment:calendar-month-picker-after-dark-390.9367f3a52890afa4f7289608f39d4c4d.png)
+    - [calendar-month-picker-after-light-1440](attachment:calendar-month-picker-after-light-1440.f3694566a8fcb1ffb5964e5116637fed.png)
+    - [calendar-month-picker-after-light-1920](attachment:calendar-month-picker-after-light-1920.b23379d61e81338a389ea9fbef98c81e.png)
+    - [calendar-month-picker-after-light-390](attachment:calendar-month-picker-after-light-390.389090fcb15965c90310ae082d67563d.png)
+    - [calendar-month-picker-before-dark-1440](attachment:calendar-month-picker-before-dark-1440.5cdd772bb2cc14a35ec3786146ba5a28.png)
+    - [calendar-month-picker-before-dark-1920](attachment:calendar-month-picker-before-dark-1920.d1886331c45a7a5a4e4282c3fb6e3e7f.png)
+    - [calendar-month-picker-before-dark-390](attachment:calendar-month-picker-before-dark-390.73177b7db3cae118415e90e8b41a9196.png)
+    - [calendar-month-picker-before-light-1440](attachment:calendar-month-picker-before-light-1440.7549839e38c239a3e2785f7754ad76d1.png)
+    - [calendar-month-picker-before-light-1920](attachment:calendar-month-picker-before-light-1920.ac1b2e7480a1d334b13eff6460e7f8f1.png)
+    - [calendar-month-picker-before-light-390](attachment:calendar-month-picker-before-light-390.b3ce93250a8320dffd128229bba9c740.png)
+    - [not-found-after-dark-1440](attachment:not-found-after-dark-1440.120093abef972b6b3e14e9e73f633134.png)
+    - [not-found-after-dark-1920](attachment:not-found-after-dark-1920.b73c298eb904c666dc282fe57136ba7c.png)
+    - [not-found-after-dark-390](attachment:not-found-after-dark-390.6d72b21b27b2819b8e198f0e579959d2.png)
+    - [not-found-after-light-1440](attachment:not-found-after-light-1440.69479ae3b753e1e9a624eb627bb4f04f.png)
+    - [not-found-after-light-1920](attachment:not-found-after-light-1920.2dd4f911071382b29fcab960d9b88fa7.png)
+    - [not-found-after-light-390](attachment:not-found-after-light-390.74ecbac76fc59e221860405abd65dda2.png)
+    - [not-found-before-dark-1440](attachment:not-found-before-dark-1440.e0de8e8079a475c33912f2b0d7af6bb6.png)
+    - [not-found-before-dark-1920](attachment:not-found-before-dark-1920.9e86785493f9e65f5e47fc6ddef86354.png)
+    - [not-found-before-dark-390](attachment:not-found-before-dark-390.c965c6dd44ee531013e0e1087743cf01.png)
+    - [not-found-before-light-1440](attachment:not-found-before-light-1440.c3c612025923a41612f6ae77527deeea.png)
+    - [not-found-before-light-1920](attachment:not-found-before-light-1920.c7e1df0a313d2d18cc30dc633de9bc28.png)
+    - [not-found-before-light-390](attachment:not-found-before-light-390.b93245edf8d8a597d6f71c70f989f7a6.png)
+    - [not-found-hover-after-dark-1440](attachment:not-found-hover-after-dark-1440.68332439ebbe65cd65cc0720c9798f5a.png)
+    - [not-found-hover-after-dark-1920](attachment:not-found-hover-after-dark-1920.15ecb6601500655ef9801b6d9fb2dc4c.png)
+    - [not-found-hover-after-dark-390](attachment:not-found-hover-after-dark-390.9d69a1c88660fe13d01407aac1e41b16.png)
+    - [not-found-hover-after-light-1440](attachment:not-found-hover-after-light-1440.0a947dc1371e6208c1b098ade6e72390.png)
+    - [not-found-hover-after-light-1920](attachment:not-found-hover-after-light-1920.fc04f88a2bd53c790ad3679ddbd4c4ee.png)
+    - [not-found-hover-after-light-390](attachment:not-found-hover-after-light-390.650f4a6201a178162d012f963cf2b04b.png)
+    - [not-found-hover-before-dark-1440](attachment:not-found-hover-before-dark-1440.ad8fe2de2ca25a398cdb4263795d38d9.png)
+    - [not-found-hover-before-dark-1920](attachment:not-found-hover-before-dark-1920.85652703d119dcddb4d10157b3198163.png)
+    - [not-found-hover-before-dark-390](attachment:not-found-hover-before-dark-390.0b207bbb352c76665aeb7f80912fcb33.png)
+    - [not-found-hover-before-light-1440](attachment:not-found-hover-before-light-1440.a636da9610764d828c91de70b76fdf5c.png)
+    - [not-found-hover-before-light-1920](attachment:not-found-hover-before-light-1920.a976b3fdb2f2691c7969d0272909f2e7.png)
+    - [not-found-hover-before-light-390](attachment:not-found-hover-before-light-390.39de9e10d0078d648c396b838cf121ec.png)
+    - [preferences-after-dark-1440](attachment:preferences-after-dark-1440.f3a1d9c87412e984e4e4fd6063c4739e.png)
+    - [preferences-after-dark-1920](attachment:preferences-after-dark-1920.066a18435d4504bebef1de45a5af292b.png)
+    - [preferences-after-dark-390](attachment:preferences-after-dark-390.a8060740f9417b29ae4dbd862719ae1d.png)
+    - [preferences-after-light-1440](attachment:preferences-after-light-1440.aa62c417b28c538ac168bb7d8de31709.png)
+    - [preferences-after-light-1920](attachment:preferences-after-light-1920.420d72063ed19072161500337d35adfc.png)
+    - [preferences-after-light-390](attachment:preferences-after-light-390.381155666a80945876a483cb18c50367.png)
+    - [preferences-before-dark-1440](attachment:preferences-before-dark-1440.bfe9f67b6a67fe988c203f812ed797de.png)
+    - [preferences-before-dark-1920](attachment:preferences-before-dark-1920.2f9153143a8435e5a2f6c142d4d3f4b2.png)
+    - [preferences-before-dark-390](attachment:preferences-before-dark-390.ddb1b8fc9a3a88f00bcfb5ac7dc52a04.png)
+    - [preferences-before-light-1440](attachment:preferences-before-light-1440.62fcdfea25a651ea787a71a7d65defa2.png)
+    - [preferences-before-light-1920](attachment:preferences-before-light-1920.dc4bdc38ecfbcfd764e600473c4e387b.png)
+    - [preferences-before-light-390](attachment:preferences-before-light-390.017d144bee5e0ba024a9f7d5ed79c2d5.png)
+  report:
+    commits:
+    - hash: 0fa431701
+      what: accent text colour, hover shade, calendar month picker, unit test, help page
+    checks:
+    - command: npm run lint (its parts, run in parallel)
+      result: passed
+    - command: 'npm run test:changed (its picks: 80 unit specs, 15 smoke specs)'
+      result: passed
+    - command: npm run check:themes
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261225T094921.119Z-84
+- date: 2026-12-25T09:57:19.980377+00:00
+  author: automation
+  text: 'Screenshot check passed: 48 shots, 4 views; the review starts (STD-1041)'
+  job: job-20261225T095715.498Z-94
+- date: 2026-12-25T10:00:25.372704+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `0fa431701` (the only commit on `main..HEAD`; the branch has nothing newer). It changes 5 files: `view/utils/color.ts`, `view/utils/theme.ts`, `view/pages/Calendar.vue`, the new `view/__tests__/color.spec.ts` and `docs/help/preferences.md`. Recent `main` commits to these files don't touch the code the fix relies on.
+    - **Done when:**
+      - `getContrastingColor` now picks the colour with the higher WCAG ratio.
+      - The spec covers the four colours from the ticket, a dark and a light colour, and both sides of the tipping point.
+      - Hover keeps text at 4.5:1 or more through `strongAccent`.
+      - Screenshots: 48 shots, before and after, light and dark, 1920/1440/390.
+    - **Test fails before the fix:** I put `main`'s `color.ts` and `theme.ts` back and the spec failed 10 of 18. On the branch, 18 of 18 pass. Files restored afterwards.
+    - **Side effect checked:** `--color-accent-strong` is also the colour of links on the page background. With black button text, the lighter shade keeps links at about 4.6:1 on white: `#ec4899` 5.19 → 4.60, `#6366f1` 6.35 → 4.62, `#a855f7` 5.74 → 4.66. That is still at least 4.5. Accents with white text keep the full 20% darkening.
+    - **Calendar change:** before the fix, `--accent-contrast` didn't exist, so the text colour was inherited. It now uses `--color-accent-contrast`, the same text colour primary buttons use. The default light theme looks the same before and after (white, frozen palette per `check:themes`).
+    - **Checks I reran:**
+      - `npm run lint`: passed
+      - `npm run check:themes`: passed
+      - `npx vitest run --config view/vitest.config.ts view/__tests__/color.spec.ts`: passed
+      - `node ~/Development/standards/scripts/worktree.ts create`: ran with no errors
+    - **My own screenshots:** I built the branch UI and served it with `lotar serve --web-ui-path` on a scratch workspace, accent `#ec4899`. Preferences and the 404 page with the button hovered, light and dark, 1920/1440/390. The computed hover colour is `#cb3e84` with black text, as the fix comment says. No visible problems.
+    - **Fix agent's screenshots** (read): Preferences, 404 hovered, month picker. No problems.
+    - No minor findings, no tickets filed.
+  job: job-20261225T095723.717Z-96
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aec5e69eccce811c9e4c7b1987f52c25dab65908cfc252db181d706834a92424c
+- attachment: calendar-month-picker-after-dark-1440.a0aaaf742c21756cea849824b56aa8ff.png
+- attachment: calendar-month-picker-after-dark-1920.a1a807b0710afd0d72fd8b862e72b4dd.png
+- attachment: calendar-month-picker-after-dark-390.9367f3a52890afa4f7289608f39d4c4d.png
+- attachment: calendar-month-picker-after-light-1440.f3694566a8fcb1ffb5964e5116637fed.png
+- attachment: calendar-month-picker-after-light-1920.b23379d61e81338a389ea9fbef98c81e.png
+- attachment: calendar-month-picker-after-light-390.389090fcb15965c90310ae082d67563d.png
+- attachment: calendar-month-picker-before-dark-1440.5cdd772bb2cc14a35ec3786146ba5a28.png
+- attachment: calendar-month-picker-before-dark-1920.d1886331c45a7a5a4e4282c3fb6e3e7f.png
+- attachment: calendar-month-picker-before-dark-390.73177b7db3cae118415e90e8b41a9196.png
+- attachment: calendar-month-picker-before-light-1440.7549839e38c239a3e2785f7754ad76d1.png
+- attachment: calendar-month-picker-before-light-1920.ac1b2e7480a1d334b13eff6460e7f8f1.png
+- attachment: calendar-month-picker-before-light-390.b3ce93250a8320dffd128229bba9c740.png
+- attachment: not-found-after-dark-1440.120093abef972b6b3e14e9e73f633134.png
+- attachment: not-found-after-dark-1920.b73c298eb904c666dc282fe57136ba7c.png
+- attachment: not-found-after-dark-390.6d72b21b27b2819b8e198f0e579959d2.png
+- attachment: not-found-after-light-1440.69479ae3b753e1e9a624eb627bb4f04f.png
+- attachment: not-found-after-light-1920.2dd4f911071382b29fcab960d9b88fa7.png
+- attachment: not-found-after-light-390.74ecbac76fc59e221860405abd65dda2.png
+- attachment: not-found-before-dark-1440.e0de8e8079a475c33912f2b0d7af6bb6.png
+- attachment: not-found-before-dark-1920.9e86785493f9e65f5e47fc6ddef86354.png
+- attachment: not-found-before-dark-390.c965c6dd44ee531013e0e1087743cf01.png
+- attachment: not-found-before-light-1440.c3c612025923a41612f6ae77527deeea.png
+- attachment: not-found-before-light-1920.c7e1df0a313d2d18cc30dc633de9bc28.png
+- attachment: not-found-before-light-390.b93245edf8d8a597d6f71c70f989f7a6.png
+- attachment: not-found-hover-after-dark-1440.68332439ebbe65cd65cc0720c9798f5a.png
+- attachment: not-found-hover-after-dark-1920.15ecb6601500655ef9801b6d9fb2dc4c.png
+- attachment: not-found-hover-after-dark-390.9d69a1c88660fe13d01407aac1e41b16.png
+- attachment: not-found-hover-after-light-1440.0a947dc1371e6208c1b098ade6e72390.png
+- attachment: not-found-hover-after-light-1920.fc04f88a2bd53c790ad3679ddbd4c4ee.png
+- attachment: not-found-hover-after-light-390.650f4a6201a178162d012f963cf2b04b.png
+- attachment: not-found-hover-before-dark-1440.ad8fe2de2ca25a398cdb4263795d38d9.png
+- attachment: not-found-hover-before-dark-1920.85652703d119dcddb4d10157b3198163.png
+- attachment: not-found-hover-before-dark-390.0b207bbb352c76665aeb7f80912fcb33.png
+- attachment: not-found-hover-before-light-1440.a636da9610764d828c91de70b76fdf5c.png
+- attachment: not-found-hover-before-light-1920.a976b3fdb2f2691c7969d0272909f2e7.png
+- attachment: not-found-hover-before-light-390.39de9e10d0078d648c396b838cf121ec.png
+- attachment: preferences-after-dark-1440.f3a1d9c87412e984e4e4fd6063c4739e.png
+- attachment: preferences-after-dark-1920.066a18435d4504bebef1de45a5af292b.png
+- attachment: preferences-after-dark-390.a8060740f9417b29ae4dbd862719ae1d.png
+- attachment: preferences-after-light-1440.aa62c417b28c538ac168bb7d8de31709.png
+- attachment: preferences-after-light-1920.420d72063ed19072161500337d35adfc.png
+- attachment: preferences-after-light-390.381155666a80945876a483cb18c50367.png
+- attachment: preferences-before-dark-1440.bfe9f67b6a67fe988c203f812ed797de.png
+- attachment: preferences-before-dark-1920.2f9153143a8435e5a2f6c142d4d3f4b2.png
+- attachment: preferences-before-dark-390.ddb1b8fc9a3a88f00bcfb5ac7dc52a04.png
+- attachment: preferences-before-light-1440.62fcdfea25a651ea787a71a7d65defa2.png
+- attachment: preferences-before-light-1920.dc4bdc38ecfbcfd764e600473c4e387b.png
+- attachment: preferences-before-light-390.017d144bee5e0ba024a9f7d5ed79c2d5.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad34149ca5b03db8e9a6e23798f355f6e086e16205c5115e9139f1330ad7761e6
 description: |-
   With a custom accent colour (Preferences), the text on accent buttons is white for most mid-tone colours, where black is far easier to read.
 
@@ -25,15 +185,342 @@ description: |-
 
   ## Done when
 
-  - [ ] `getContrastingColor` returns whichever of black and white has the higher WCAG contrast with the given colour.
-  - [ ] A unit test covers the four colours above plus a dark and a light one, and fails before the change. `view/utils/color.ts` has 5% unit coverage now.
-  - [ ] Text on accent buttons that darken on hover (`--color-accent-strong`) is still readable with these colours: checked, and fixed if not.
-  - [ ] Before/after screenshots of Preferences and one page with an accent button, with a custom accent, light and dark.
+  - [x] `getContrastingColor` returns whichever of black and white has the higher WCAG contrast with the given colour.
+  - [x] A unit test covers the four colours above plus a dark and a light one, and fails before the change. `view/utils/color.ts` has 5% unit coverage now.
+  - [x] Text on accent buttons that darken on hover (`--color-accent-strong`) is still readable with these colours: checked, and fixed if not.
+  - [x] Before/after screenshots of Preferences and one page with an accent button, with a custom accent, light and dark.
 tags:
 - ui
+- spare
 history:
 - at: 2026-12-25T06:30:04.868320+00:00
   actor: claude
   changes:
   - field: effort
     new: 2.29pt
+- at: 2026-12-25T08:48:00.399273+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-25T08:48:00.531446+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-25T09:49:33.095874+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-25T09:49:34.385205+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aec5e69eccce811c9e4c7b1987f52c25dab65908cfc252db181d706834a92424c
+- at: 2026-12-25T09:54:41.937218+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-month-picker-after-dark-1440.a0aaaf742c21756cea849824b56aa8ff.png
+- at: 2026-12-25T09:54:42.100215+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-month-picker-after-dark-1920.a1a807b0710afd0d72fd8b862e72b4dd.png
+- at: 2026-12-25T09:54:42.237553+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-month-picker-after-dark-390.9367f3a52890afa4f7289608f39d4c4d.png
+- at: 2026-12-25T09:54:42.371123+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-month-picker-after-light-1440.f3694566a8fcb1ffb5964e5116637fed.png
+- at: 2026-12-25T09:54:42.502947+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-month-picker-after-light-1920.b23379d61e81338a389ea9fbef98c81e.png
+- at: 2026-12-25T09:54:42.646352+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-month-picker-after-light-390.389090fcb15965c90310ae082d67563d.png
+- at: 2026-12-25T09:54:42.776934+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-month-picker-before-dark-1440.5cdd772bb2cc14a35ec3786146ba5a28.png
+- at: 2026-12-25T09:54:42.950331+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-month-picker-before-dark-1920.d1886331c45a7a5a4e4282c3fb6e3e7f.png
+- at: 2026-12-25T09:54:43.099732+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-month-picker-before-dark-390.73177b7db3cae118415e90e8b41a9196.png
+- at: 2026-12-25T09:54:43.245815+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-month-picker-before-light-1440.7549839e38c239a3e2785f7754ad76d1.png
+- at: 2026-12-25T09:54:43.410395+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-month-picker-before-light-1920.ac1b2e7480a1d334b13eff6460e7f8f1.png
+- at: 2026-12-25T09:54:43.558277+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-month-picker-before-light-390.b3ce93250a8320dffd128229bba9c740.png
+- at: 2026-12-25T09:54:43.689835+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:not-found-after-dark-1440.120093abef972b6b3e14e9e73f633134.png
+- at: 2026-12-25T09:54:43.821926+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:not-found-after-dark-1920.b73c298eb904c666dc282fe57136ba7c.png
+- at: 2026-12-25T09:54:43.953951+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:not-found-after-dark-390.6d72b21b27b2819b8e198f0e579959d2.png
+- at: 2026-12-25T09:54:44.088746+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:not-found-after-light-1440.69479ae3b753e1e9a624eb627bb4f04f.png
+- at: 2026-12-25T09:54:44.216247+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:not-found-after-light-1920.2dd4f911071382b29fcab960d9b88fa7.png
+- at: 2026-12-25T09:54:44.342719+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:not-found-after-light-390.74ecbac76fc59e221860405abd65dda2.png
+- at: 2026-12-25T09:54:44.473508+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:not-found-before-dark-1440.e0de8e8079a475c33912f2b0d7af6bb6.png
+- at: 2026-12-25T09:54:44.615314+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:not-found-before-dark-1920.9e86785493f9e65f5e47fc6ddef86354.png
+- at: 2026-12-25T09:54:44.749574+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:not-found-before-dark-390.c965c6dd44ee531013e0e1087743cf01.png
+- at: 2026-12-25T09:54:44.884695+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:not-found-before-light-1440.c3c612025923a41612f6ae77527deeea.png
+- at: 2026-12-25T09:54:45.027013+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:not-found-before-light-1920.c7e1df0a313d2d18cc30dc633de9bc28.png
+- at: 2026-12-25T09:54:45.163176+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:not-found-before-light-390.b93245edf8d8a597d6f71c70f989f7a6.png
+- at: 2026-12-25T09:54:45.295877+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:not-found-hover-after-dark-1440.68332439ebbe65cd65cc0720c9798f5a.png
+- at: 2026-12-25T09:54:45.424714+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:not-found-hover-after-dark-1920.15ecb6601500655ef9801b6d9fb2dc4c.png
+- at: 2026-12-25T09:54:45.562532+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:not-found-hover-after-dark-390.9d69a1c88660fe13d01407aac1e41b16.png
+- at: 2026-12-25T09:54:45.705034+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:not-found-hover-after-light-1440.0a947dc1371e6208c1b098ade6e72390.png
+- at: 2026-12-25T09:54:45.837131+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:not-found-hover-after-light-1920.fc04f88a2bd53c790ad3679ddbd4c4ee.png
+- at: 2026-12-25T09:54:45.966979+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:not-found-hover-after-light-390.650f4a6201a178162d012f963cf2b04b.png
+- at: 2026-12-25T09:54:46.109301+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:not-found-hover-before-dark-1440.ad8fe2de2ca25a398cdb4263795d38d9.png
+- at: 2026-12-25T09:54:46.246903+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:not-found-hover-before-dark-1920.85652703d119dcddb4d10157b3198163.png
+- at: 2026-12-25T09:54:46.391012+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:not-found-hover-before-dark-390.0b207bbb352c76665aeb7f80912fcb33.png
+- at: 2026-12-25T09:54:46.530793+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:not-found-hover-before-light-1440.a636da9610764d828c91de70b76fdf5c.png
+- at: 2026-12-25T09:54:46.663412+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:not-found-hover-before-light-1920.a976b3fdb2f2691c7969d0272909f2e7.png
+- at: 2026-12-25T09:54:46.795090+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:not-found-hover-before-light-390.39de9e10d0078d648c396b838cf121ec.png
+- at: 2026-12-25T09:54:46.925293+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-after-dark-1440.f3a1d9c87412e984e4e4fd6063c4739e.png
+- at: 2026-12-25T09:54:47.061777+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-after-dark-1920.066a18435d4504bebef1de45a5af292b.png
+- at: 2026-12-25T09:54:47.195311+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-after-dark-390.a8060740f9417b29ae4dbd862719ae1d.png
+- at: 2026-12-25T09:54:47.342290+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-after-light-1440.aa62c417b28c538ac168bb7d8de31709.png
+- at: 2026-12-25T09:54:47.475192+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-after-light-1920.420d72063ed19072161500337d35adfc.png
+- at: 2026-12-25T09:54:47.623657+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-after-light-390.381155666a80945876a483cb18c50367.png
+- at: 2026-12-25T09:54:47.750137+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-before-dark-1440.bfe9f67b6a67fe988c203f812ed797de.png
+- at: 2026-12-25T09:54:47.890363+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-before-dark-1920.2f9153143a8435e5a2f6c142d4d3f4b2.png
+- at: 2026-12-25T09:54:48.032421+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-before-dark-390.ddb1b8fc9a3a88f00bcfb5ac7dc52a04.png
+- at: 2026-12-25T09:54:48.167113+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-before-light-1440.62fcdfea25a651ea787a71a7d65defa2.png
+- at: 2026-12-25T09:54:48.313703+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-before-light-1920.dc4bdc38ecfbcfd764e600473c4e387b.png
+- at: 2026-12-25T09:54:48.457314+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-before-light-390.017d144bee5e0ba024a9f7d5ed79c2d5.png
+- at: 2026-12-25T09:55:11.033467+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T09:55:11.555342+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T09:55:12.103399+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T09:55:18.540390+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T09:55:21.711599+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1803"]}'
+- at: 2026-12-25T09:55:33.255980+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-25T09:57:21.564196+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-25T09:57:27.263617+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad34149ca5b03db8e9a6e23798f355f6e086e16205c5115e9139f1330ad7761e6
+- at: 2026-12-25T10:00:39.449196+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, review-passed
+- at: 2026-12-25T10:00:41.826145+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, spare, review-passed
+    new: ui, spare
+fix_provider: claude

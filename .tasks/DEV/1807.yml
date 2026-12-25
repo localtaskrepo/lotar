@@ -1,0 +1,55 @@
+title: 'Spare pass (2026-12-22): lotar improvements from agent friction'
+status: InProgress
+priority: Low
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-25T08:50:10.812689+00:00
+modified: 2026-12-25T10:00:34.023646+00:00
+effort: 1.73pt
+relationships:
+  related:
+  - DEV-1566
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4f137088734d1d8cb2b0ec3e2f0a788f2af6e8fbbf2871ee8522dc2c111361cc
+description: |-
+  Spare-work pass (lotar-friction) for `~/Development/@localtaskrepo/lotar` (STD-1255).
+
+  - Read `~/Development/standards/docs/evidence/session-corrections.md`, `~/Development/standards/docs/evidence/communication.md` and `node ~/Development/standards/scripts/scorecard.ts`.
+  - Find recurring agent friction that lotar can fix at the source and file up to 3 normal DEV tickets (unassigned Todo, clear `## Done when`, no `spare` or `urgent` tag).
+  - Do not change code, deploy, publish or send external messages in this pass.
+  - Skip anything already covered by an open ticket.
+  - End your closing comment with `Filed: <ID>, <ID>` (or `Filed: none`), then close this ticket with `lotar status <ID> Done` and `lotar assignee <ID> --clear`.
+tags:
+- spare-pass
+- spare
+custom_fields:
+  finding: spare-pass:2026-12-22:lotar-friction:@localtaskrepo_lotar
+history:
+- at: 2026-12-25T08:50:12.610443+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare-pass
+    new: spare-pass, spare
+- at: 2026-12-25T08:50:12.935659+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.73pt
+- at: 2026-12-25T08:50:13.018515+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-25T10:00:31.518751+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-25T10:00:34.023646+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4f137088734d1d8cb2b0ec3e2f0a788f2af6e8fbbf2871ee8522dc2c111361cc

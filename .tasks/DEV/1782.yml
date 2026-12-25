@@ -1,16 +1,16 @@
 title: A takeover leaves a paused shell stopped for good on Linux when it was stopped while starting a process
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-25T01:44:16.808452+00:00
-modified: 2026-12-25T06:40:05.350123+00:00
+modified: 2026-12-25T07:01:33.225578+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-1769
   - DEV-1249
+  - DEV-1523
 comments:
 - date: 2026-12-25T06:31:04.058873+00:00
   author: claude
@@ -59,9 +59,45 @@ comments:
     - Building with only `-p lotar-lib --test integration` doesn't compile, because `test-support` items are missing. That is how the command is invoked, not this change; `--workspace` builds.
     - No stray files, one commit, nothing touched on main since. No minor findings filed.
   job: job-20261225T063245.554Z-44
+- date: 2026-12-25T06:57:05.360587+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1782` is in `main`.
+
+    - Rebased `agent/DEV-1782` onto `main` (`aaa4037e0909`): `be1e20f79b9e`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 16 min on `be1e20f79b9e`: https://github.com/localtaskrepo/lotar/actions/runs/51741348267
+    - Fast-forwarded `main` to `be1e20f79b9e`
+    - Amended the pending `.tasks` changes into the merged commit: `abe1b3ae79f4`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: abe1b3ae7
+      what: DEV-1782 A takeover leaves a paused shell stopped for good on Linux when it was stopped while starting a process
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51741348267'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51741348267'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51741348267'
+- date: 2026-12-25T07:01:25.053394+00:00
+  author: automation
+  text: DEV-1782 is on main (`@localtaskrepo/lotar` at `abe1b3ae7`, `step lotar` at `abe1b3ae7`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: abe1b3ae79f4a22648048ccf3d8547672a0d61a9
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aae28e26fc2326931cb1c96c247e5b8eb9c12032e08f8e3d7da7a965937f49fcf
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5e78502c68f78544b2f35a18f96b3a3a13d55603d6713ea2012c7be90b6d3f8f
+releases:
+- 34
 description: |-
   Found while working on DEV-1769.
 
@@ -158,5 +194,44 @@ history:
     new: '@merge'
   - field: tags
     old: agent, spare, review-passed
+    new: agent, spare
+- at: 2026-12-25T06:57:07.592647+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent, spare
+    new: agent, spare, live-pending
+- at: 2026-12-25T07:01:24.776201+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-25T07:01:25.313970+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-25T07:01:25.725358+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, spare, live-pending
+    new: agent, spare, live-closing
+- at: 2026-12-25T07:01:26.637730+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-25T07:01:32.977799+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-25T07:01:33.225578+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, spare, live-closing
     new: agent, spare
 fix_provider: claude
