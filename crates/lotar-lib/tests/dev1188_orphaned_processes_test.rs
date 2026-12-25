@@ -11,6 +11,7 @@ use lotar::api_types::TaskCreate;
 use lotar::services::agent_active_jobs::{self, ActiveJob};
 use lotar::services::agent_job_service::AgentJobService;
 use lotar::services::task_service::TaskService;
+use std::io::Write;
 use std::net::{Ipv4Addr, TcpListener};
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::process::CommandExt;
@@ -161,16 +162,22 @@ fn a_takeover_continues_the_stopped_processes_of_the_jobs_worktree() {
     let tasks_dir: PathBuf = fixture.tasks_root.clone();
     let worktree = fixture.get_temp_path().join("job-worktree");
     std::fs::create_dir_all(&worktree).unwrap();
-    // A build the agent left in the worktree, stopped with the paused job.
+    // A build the agent left in the worktree, stopped with the paused job. It
+    // waits in the shell's own `read`: a shell stopped while it starts a
+    // process waits for that one in state `D` on Linux, not `T` (DEV-1769).
     let mut build = Command::new("sh")
-        .args(["-c", "i=0; while [ $i -lt 10 ]; do i=$((i+1)); echo $i > ticks; sleep 0.05; done"])
+        .args(["-c", "echo > ready; read line; echo $line > built"])
         .current_dir(&worktree)
         .process_group(0)
+        .stdin(Stdio::piped())
         .spawn()
         .unwrap();
+    wait_until("the build to start", || worktree.join("ready").exists());
     // SAFETY: stops only the process this test started.
     unsafe { libc::kill(-(build.id() as i32), libc::SIGSTOP) };
     wait_until("the build to stop", || state(build.id()).starts_with('T'));
+    // What it waits for is there: only its stop keeps it from its end.
+    build.stdin.take().unwrap().write_all(b"done\n").unwrap();
     let mut dead = Command::new("true").spawn().unwrap();
     dead.wait().unwrap();
     let job_id = "job-paused";
@@ -193,11 +200,12 @@ fn a_takeover_continues_the_stopped_processes_of_the_jobs_worktree() {
     )
     .unwrap();
     agent_active_jobs::register(&tasks_dir, &record(job_id, &ticket, dead.id(), 0, None));
+    assert!(!worktree.join("built").exists(), "the build is stopped until the takeover");
 
     AgentJobService::recover_orphaned_jobs(&tasks_dir);
 
     wait_until("the build to run to its end", || build.try_wait().unwrap().is_some());
-    assert_eq!(std::fs::read_to_string(worktree.join("ticks")).unwrap().trim(), "10");
+    assert_eq!(std::fs::read_to_string(worktree.join("built")).unwrap().trim(), "done");
     wait_until_settled(&[job_id]);
 }
 

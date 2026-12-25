@@ -1,11 +1,10 @@
 title: lotar pull sets priority, type or status to the issue's first label when that field maps to labels without values
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-24T18:21:22.233940+00:00
-modified: 2026-12-25T01:38:29.193810+00:00
+modified: 2026-12-25T02:03:24.324081+00:00
 effort: 2.29pt
 relationships:
   depends_on:
@@ -13,6 +12,7 @@ relationships:
   related:
   - DEV-1752
   - DEV-1759
+  - DEV-1523
 comments:
 - date: 2026-12-24T20:13:44.553993+00:00
   author: claude
@@ -57,9 +57,49 @@ comments:
     - **Behaviour note:** a mapping with neither `values` nor a readable config now leaves the field alone instead of taking the first label. This fits the ticket, so there is no finding.
     - **Findings:** none, and no tickets filed.
   job: job-20261225T013317.734Z-70
+- date: 2026-12-25T01:56:35.807257+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1758` is in `main`.
+
+    - Left `b203e0c7ac55` out of the rebase: an old copy of a commit that `main` has amended
+    - Rebased `agent/DEV-1758` onto `main` (`d513019d53ff`): `080dd26f0380`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 15 min on `080dd26f0380`: https://github.com/localtaskrepo/lotar/actions/runs/51703290752
+    - Fast-forwarded `main` to `080dd26f0380`
+    - Amended the pending `.tasks` changes into the merged commit: `9529d70c8c04`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[sync-pull:scalar-labels-without-values]`
+  report:
+    commits:
+    - hash: 9529d70c8
+      what: DEV-1758 lotar pull sets priority, type or status to the issue's first label when that field maps to labels without values
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51703290752'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51703290752'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51703290752'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-25T02:03:06.691343+00:00
+  author: automation
+  text: DEV-1758 is on main (`@localtaskrepo/lotar` at `9529d70c8`, `step lotar` at `9529d70c8`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 9529d70c8c047552eea1b0e21650400592b1713a
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abfa23c9204ccd6e45335061f66f1504d2a37e92a2623915abc3ec19c46e8e4fc
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1981e63b5f3294d62011049f4d04184540f296dca2e130fe0011b53dd5232a87
+releases:
+- 34
 description: |-
   Found while fixing DEV-1752, by reading the code; not reproduced with a run.
 
@@ -164,5 +204,44 @@ history:
     new: '@merge'
   - field: tags
     old: sync, spare, review-passed
+    new: sync, spare
+- at: 2026-12-25T01:56:37.496905+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: sync, spare
+    new: sync, spare, live-pending
+- at: 2026-12-25T02:03:06.084476+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-25T02:03:07.130872+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-25T02:03:07.826198+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: sync, spare, live-pending
+    new: sync, spare, live-closing
+- at: 2026-12-25T02:03:09.123729+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-25T02:03:23.545809+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-25T02:03:24.324081+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: sync, spare, live-closing
     new: sync, spare
 fix_provider: claude

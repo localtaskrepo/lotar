@@ -1,11 +1,11 @@
 title: Test a_takeover_continues_the_stopped_processes fails on Linux when SIGSTOP lands while the shell starts sleep
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-24T20:25:22.014999+00:00
-modified: 2026-12-25T01:45:22.872535+00:00
+modified: 2026-12-25T02:21:52.841091+00:00
 effort: 2.30pt
 relationships:
   related:
@@ -41,8 +41,23 @@ comments:
       reason: only the spawn and stop step ran there, in a container; the merge runs them on GitHub Actions
     next: Review, then merge
   job: job-20261225T013329.276Z-71
+- date: 2026-12-25T02:21:28.575251+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `6655bb1e7` (the only commit on `main..HEAD`, no newer ticket branch), the ticket, DEV-1249, DEV-1782, the last 5 `main` commits to both files.
+    - **Takeover test** (`crates/lotar-lib/tests/dev1188_orphaned_processes_test.rs:168`): the build is `echo > ready; read line; echo $line > built`. Everything is a dash builtin, so it never forks and SIGSTOP always gives `T`. The line it waits for is sent while it is stopped, so only the takeover's SIGCONT lets it write `built`. The `built` check before `recover_orphaned_jobs` covers DEV-1249.
+    - **`load_pause.rs:392`:** the same race had the same fix (`while read line`, all builtins). Its 1 + 29 lines still end at 30 ticks, as the old test did.
+    - **Other SIGSTOP users:** `orphans.rs` only sends SIGCONT. `git.rs` `kill_tree` is product code, not a test loop. Nothing missed.
+    - **DEV-1782** is filed with its own Done when for the lotar fault the fix agent found. Splitting it out is the agents' call.
+    - **Reran on macOS:** `cargo nextest run -p lotar-agent --features machine -E 'test(a_paused_job_stops_and_resumes_its_processes)'` passed (1). `-E 'test(/^dev1188_orphaned_processes_test::/)'` passed (6). `rustfmt --check` on both files passed.
+    - **Not rerun:** the Linux 5,000-try count and the `continue_stopped` fault injection. The fix agent reported both. Linux CI first runs the tests at the merge.
+    - **Findings:** none.
+  job: job-20261225T021910.275Z-38
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7221dfa3526b56664a042c8f5905bef84504c4e9e377115ee0b62a85456edbb8
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A77fbe2e58ceea11f94939aa9d47351c99cc3a9643fdb0ba860c3292a5860b870
 description: |-
   `dev1188_orphaned_processes_test::a_takeover_continues_the_stopped_processes_of_the_jobs_worktree` failed in 5 of the last 18 finished Rust coverage runs (e.g. 51656717300, 51619047537), each after 60 s with `timed out waiting for the build to stop`. Nine Quality Assurance logs from the same day show no failure, but the same race can stop a merge there.
 
@@ -128,4 +143,27 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-25T02:19:29.025361+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A77fbe2e58ceea11f94939aa9d47351c99cc3a9643fdb0ba860c3292a5860b870
+- at: 2026-12-25T02:21:51.604352+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ci, spare
+    new: ci, spare, review-passed
+- at: 2026-12-25T02:21:52.841091+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ci, spare, review-passed
+    new: ci, spare
 fix_provider: claude

@@ -357,6 +357,8 @@ fn processes_of(mut roots: Vec<u32>, worktree: Option<JobWorktree<'_>>) -> Optio
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
+    #[cfg(feature = "machine")]
+    use std::io::Write;
 
     #[cfg(feature = "machine")]
     fn state(pid: u32) -> String {
@@ -384,13 +386,23 @@ mod tests {
         job.record.worktree_path = Some(worktree.to_string_lossy().into_owned());
         job.record.started_at = Some(crate::utils::time::now_rfc3339());
         JOB_REGISTRY.lock().unwrap().jobs.insert(id.to_string(), job);
-        // An agent's build: a shell in the worktree that counts and ends after 30 ticks.
+        // An agent's build: a shell in the worktree that counts the lines it gets. It waits
+        // for them in its own `read`: a shell stopped while it starts a process waits for
+        // that one in state `D` on Linux, not `T` (DEV-1769).
         let mut child = std::process::Command::new("sh")
-            .args(["-c", "i=0; while [ $i -lt 30 ]; do i=$((i+1)); echo $i > ticks; sleep 0.05; done"])
+            .args(["-c", "i=0; while read line; do i=$((i+1)); echo $i > ticks; done"])
             .current_dir(&worktree)
+            .stdin(std::process::Stdio::piped())
             .spawn()
             .unwrap();
+        let mut lines = child.stdin.take().unwrap();
         let ticks = || std::fs::read_to_string(worktree.join("ticks")).unwrap_or_default();
+        lines.write_all(b"line\n").unwrap();
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while ticks().trim() != "1" {
+            assert!(Instant::now() < deadline, "the build starts");
+            std::thread::sleep(Duration::from_millis(20));
+        }
 
         let allowance = serde_json::json!({
             "jobs": 1, "why": "halved", "adjusted_at": "2026-12-08T20:00:00Z",
@@ -406,9 +418,11 @@ mod tests {
         pause.tick();
         assert!(pause.is_stopped());
         assert!(state(child.id()).starts_with('T'), "stopped: {}", state(child.id()));
-        let at_pause = ticks();
+        // More work for it, and the end of it.
+        lines.write_all(&b"line\n".repeat(29)).unwrap();
+        drop(lines);
         std::thread::sleep(Duration::from_millis(300));
-        assert_eq!(ticks(), at_pause, "a stopped job makes no progress");
+        assert_eq!(ticks().trim(), "1", "a stopped job makes no progress");
         assert!(paused_time(id) >= Duration::from_millis(300));
 
         std::fs::write(&path, serde_json::json!({ "jobs": 2, "why": "one more", "adjusted_at": "2026-12-08T20:01:00Z" }).to_string()).unwrap();
