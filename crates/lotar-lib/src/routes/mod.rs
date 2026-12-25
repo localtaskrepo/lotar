@@ -109,6 +109,22 @@ pub(super) fn bad_request(msg: String) -> HttpResponse {
     error_json(400, "INVALID_ARGUMENT", msg)
 }
 
+/// The request's `limit`: a count from 1 to `max` (no upper bound when
+/// `None`). Absent or empty is `None`; anything else is a 400, not a silent
+/// default or an empty answer (DEV-1819).
+pub(super) fn query_limit(req: &HttpRequest, max: Option<usize>) -> Result<Option<usize>, HttpResponse> {
+    let Some(raw) = req.query.get("limit").map(|s| s.trim()).filter(|s| !s.is_empty()) else {
+        return Ok(None);
+    };
+    match raw.parse::<usize>() {
+        Ok(limit) if limit >= 1 && max.is_none_or(|max| limit <= max) => Ok(Some(limit)),
+        _ => {
+            let allowed = max.map_or_else(|| "of 1 or more".to_string(), |max| format!("from 1 to {max}"));
+            Err(bad_request(format!("Invalid limit '{raw}': use a number {allowed}")))
+        }
+    }
+}
+
 /// 500 response in the shared `{"error": {"code": "INTERNAL", ...}}` envelope.
 pub(super) fn internal_error(message: impl std::fmt::Display) -> HttpResponse {
     error_json(500, "INTERNAL", message.to_string())

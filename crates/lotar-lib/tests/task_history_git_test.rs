@@ -226,4 +226,38 @@ mod symlinked_workspace {
             assert_eq!(rest_commits, cli_commits);
         }
     }
+
+    /// `limit` cuts the newest commits; without it all of them come (DEV-1819).
+    #[test]
+    fn rest_history_limit() {
+        crate::common::require_git();
+        let temp = crate::common::temp_dir();
+        let root = temp.path();
+        init_repo(&temp);
+        write_file(root, ".tasks/TEST/config.yml", "project_name: TEST\n");
+        for day in 1..=3 {
+            write_file(root, ".tasks/TEST/1.yml", &format!("title: Edit {day}\nstatus: TODO\n"));
+            add_and_commit(root, ".tasks/TEST/1.yml", ("A", "a@example.com"), &format!("2025-08-0{day}T10:00:00Z"), &format!("edit {day}"));
+        }
+        let _tasks = crate::common::env_mutex::EnvVarGuard::set("LOTAR_TASKS_DIR", &root.join(".tasks").to_string_lossy());
+        let mut api = lotar::api_server::ApiServer::new();
+        lotar::routes::initialize(&mut api);
+        for (limit, expected) in
+            [(None, vec!["edit 3", "edit 2", "edit 1"]), (Some("2"), vec!["edit 3", "edit 2"]), (Some("9"), vec!["edit 3", "edit 2", "edit 1"])]
+        {
+            let mut query = std::collections::HashMap::from([("id".to_string(), "TEST-1".to_string())]);
+            query.extend(limit.map(|limit: &str| ("limit".to_string(), limit.to_string())));
+            let resp = api.handle_request(&lotar::api_server::HttpRequest {
+                method: "GET".into(),
+                path: "/api/tasks/history".into(),
+                query,
+                headers: std::collections::HashMap::new(),
+                body: Vec::new(),
+            });
+            let body: Value = serde_json::from_slice(&resp.body).unwrap();
+            assert_eq!(resp.status, 200, "limit={limit:?}: {body}");
+            let messages: Vec<&str> = body["data"].as_array().unwrap().iter().map(|item| item["message"].as_str().unwrap()).collect();
+            assert_eq!(messages, expected, "limit={limit:?}");
+        }
+    }
 }

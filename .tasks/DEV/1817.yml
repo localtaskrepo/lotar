@@ -5,12 +5,13 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-25T11:26:58.253716+00:00
-modified: 2026-12-25T12:19:23.755830+00:00
+modified: 2026-12-25T12:39:06.202657+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-1813
   - DEV-1672
+  - DEV-1814
 comments:
 - date: 2026-12-25T12:06:44.621134+00:00
   author: claude
@@ -59,6 +60,37 @@ comments:
     - **Docs:** step 3 of `agent.merge.ci` in `docs/help/agent.md` describes the wait and the `--attempt` commands.
     - No stray files, no UI change, no findings to file.
   job: job-20261225T120657.917Z-20
+- date: 2026-12-25T12:39:03.524724+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1817` is in `main`.
+
+    - Rebase onto `main` changed nothing (`256edaf4a66c`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 15 min on `256edaf4a66c`: https://github.com/localtaskrepo/lotar/actions/runs/51784183686
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1817` onto `main` (`b3c0f4b1910a`): `f6ddec481d91`
+    - The CI run passed on `256edaf4a66c`, and the rebase onto `main` was clean: `f6ddec481d91` landed without a new run
+    - Fast-forwarded `main` to `f6ddec481d91`
+    - Waited 3 min for the merge of DEV-1814 to push
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/1814.yml
+    ```
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: f6ddec481
+      what: DEV-1817 lotar's merge starts the merge agent when a workflow has already rerun the failed CI run, instead of waiting for that rerun
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51784183686, on `256edaf4a66c` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51784183686, on `256edaf4a66c` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51784183686, on `256edaf4a66c` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A78050c17bc658dae04a77e9557b0efada9cb85a6fb5d2ff4120ef322d983aa27
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abf7cc13fab70aceed3dc59fbb9955b0959e248cabf6e89b5a617f84f479bd712
@@ -96,6 +128,7 @@ description: |-
 tags:
 - agent
 - spare
+- live-pending
 history:
 - at: 2026-12-25T11:27:00.994090+00:00
   actor: claude
@@ -161,4 +194,15 @@ history:
   - field: tags
     old: agent, spare, review-passed
     new: agent, spare
+- at: 2026-12-25T12:39:04.013813+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1814"]}'
+- at: 2026-12-25T12:39:06.202657+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent, spare
+    new: agent, spare, live-pending
 fix_provider: claude

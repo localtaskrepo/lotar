@@ -256,11 +256,11 @@ pub(super) fn register(api_server: &mut ApiServer) {
     // GET /api/tasks/suggest?q=TEXT[&project=PREFIX][&limit=N]
 
     api_server.register_handler("GET", "/api/tasks/suggest", |req: &HttpRequest| {
+        let limit = try_response!(query_limit(req, None)).unwrap_or(20);
         let resolver = try_response!(resolve_tasks_dir());
         let storage = read_storage(&resolver);
         let q = req.query.get("q").cloned().unwrap_or_default();
         let project = req.query.get("project").cloned();
-        let limit: usize = req.query.get("limit").and_then(|s| s.parse::<usize>().ok()).unwrap_or(20);
         let tasks = if let Some(hub) = hub::unscoped() {
             let hub = hub.as_ref();
             let tasks = hub.roots().flat_map(|root| {

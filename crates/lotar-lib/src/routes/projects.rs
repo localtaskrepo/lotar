@@ -69,6 +69,4 @@ pub(super) fn register(api_server: &mut ApiServer) {
         let stats = ProjectService::stats(&storage, &name);
         ok_json(200, json!({"data": stats}))
     });
-
-    // GET /api/tasks/history?id=ID[&limit=N]
 }

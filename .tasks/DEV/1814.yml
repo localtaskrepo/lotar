@@ -5,13 +5,14 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-25T11:22:55.402955+00:00
-modified: 2026-12-25T12:17:30.862492+00:00
+modified: 2026-12-25T12:39:04.010975+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-1812
   - DEV-1820
   - DEV-1819
+  - DEV-1817
 comments:
 - date: 2026-12-25T11:40:37.488367+00:00
   author: claude
@@ -147,6 +148,32 @@ comments:
     - Not run: full lint and smoke suites (the merge runs them).
     - No new findings.
   job: job-20261225T121557.994Z-6
+- date: 2026-12-25T12:38:30.606535+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1814` is in `main`.
+
+    - Rebase onto `main` changed nothing (`9c94aeae08f3`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 16 min on `9c94aeae08f3`: https://github.com/localtaskrepo/lotar/actions/runs/51783814210
+    - Fast-forwarded `main` to `9c94aeae08f3`
+    - Amended the pending `.tasks` changes into the merged commit: `b3c0f4b1910a`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: b3c0f4b19
+      what: DEV-1814 lotar list --sort-by effort and --sort-by due list tickets without an effort or due date first
+    - hash: f6ddec481
+      what: DEV-1817 lotar's merge starts the merge agent when a workflow has already rerun the failed CI run, instead of waiting for that rerun
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51783814210'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51783814210'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51783814210'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad93e249f88249bbb7147e9432ce36848bb48a50db2a8bdaea824b7734018ada1
 - attachment: board-after-dark-1440.6c21437aa80729d4bdd7f467fe516855.webp
@@ -643,4 +670,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1819"]}'
+- at: 2026-12-25T12:39:04.010975+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1817"]}'
 fix_provider: claude

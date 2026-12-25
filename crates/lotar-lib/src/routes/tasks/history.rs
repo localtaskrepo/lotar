@@ -3,13 +3,14 @@
 use super::*;
 
 pub(super) fn register(api_server: &mut ApiServer) {
-    // GET /api/tasks/history?id=ID
+    // GET /api/tasks/history?id=ID[&limit=N]
 
     api_server.register_handler("GET", "/api/tasks/history", |req: &HttpRequest| {
         let id = match req.query.get("id") {
             Some(v) if !v.is_empty() => v.clone(),
             _ => return bad_request("Missing id".into()),
         };
+        let limit = try_response!(query_limit(req, None));
         let (repo_root, tasks_rel) = try_response!(resolve_repo_tasks_paths());
         // An old ID of a moved task shows the task's whole history (DEV-183).
         let tasks_abs = repo_root.join(&tasks_rel);
@@ -29,10 +30,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
         if commits.is_empty() && parsed.locate(&tasks_abs).is_empty() {
             return not_found(format!("Task '{id}' not found"));
         }
-        if let Some(limit_s) = req.query.get("limit")
-            && let Ok(limit) = limit_s.parse::<usize>()
-            && commits.len() > limit
-        {
+        if let Some(limit) = limit {
             commits.truncate(limit);
         }
         ok_json(200, json!({"data": commits}))

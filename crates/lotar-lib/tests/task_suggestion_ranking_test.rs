@@ -112,7 +112,6 @@ fn suggestion_text_relevance_and_rest_service_order_agree() {
     let expected = ["TP-6", "TP-5", "TP-4", "TP-3", "TP-2", "TP-1"];
     assert_eq!(suggest("REPAIR", None, 20), expected);
     assert_eq!(TaskService::suggest(&Storage::new(tmp.path()), "REPAIR", None, 20).into_iter().map(|(id, _)| id).collect::<Vec<_>>(), expected);
-    assert!(suggest("repair", None, 0).is_empty());
 
     let mut api = ApiServer::new();
     lotar::routes::initialize(&mut api);

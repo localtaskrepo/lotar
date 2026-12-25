@@ -83,6 +83,43 @@ fn unknown_resources_and_wrong_methods_are_not_200s() {
     }
 }
 
+/// A wrong `limit` is refused, not ignored or answered with an empty list (DEV-1819).
+#[test]
+fn history_and_suggest_refuse_a_wrong_limit() {
+    let api = Api::new();
+    for (path, arg) in [("/api/tasks/history", ("id", "DEMO-1")), ("/api/tasks/suggest", ("q", "One"))] {
+        for bad in ["0", "-1", "abc"] {
+            let (status, body) = api.call("GET", path, &[arg, ("limit", bad)], b"");
+            assert_eq!(status, 400, "{path} limit={bad}: {body}");
+            assert_eq!(body["error"]["code"], "INVALID_ARGUMENT", "{path} limit={bad}: {body}");
+            assert_eq!(body["error"]["message"], format!("Invalid limit '{bad}': use a number of 1 or more"), "{path}");
+        }
+    }
+    // An empty value counts as no limit.
+    let (status, body) = api.call("GET", "/api/tasks/suggest", &[("q", "One"), ("limit", "")], b"");
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body["data"][0]["id"], "DEMO-1");
+}
+
+#[test]
+fn suggest_returns_20_by_default_and_as_many_as_a_higher_limit_asks_for() {
+    let api = Api::new();
+    for number in 2..=60 {
+        std::fs::write(
+            api._tmp.path().join(format!(".tasks/DEMO/{number}.yml")),
+            "title: One\nstatus: Todo\npriority: Low\ntype: Feature\ncreated: 2026-01-01T00:00:00Z\n",
+        )
+        .unwrap();
+    }
+    for (limit, expected) in [(None, 20), (Some("1"), 1), (Some("50"), 50), (Some("55"), 55), (Some("1000"), 60)] {
+        let mut query = vec![("q", "One")];
+        query.extend(limit.map(|limit| ("limit", limit)));
+        let (status, body) = api.call("GET", "/api/tasks/suggest", &query, b"");
+        assert_eq!(status, 200, "limit={limit:?}: {body}");
+        assert_eq!(body["data"].as_array().unwrap().len(), expected, "limit={limit:?}");
+    }
+}
+
 #[test]
 fn task_collections_are_always_present() {
     let api = Api::new();

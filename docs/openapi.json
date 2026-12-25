@@ -1653,7 +1653,7 @@
     "/api/tasks/suggest": {
       "get": {
         "summary": "Suggest tasks by text query",
-        "description": "Returns a lightweight list of matching tasks for shared quick lookups. Exact canonical task IDs and exact numeric suffixes rank before ID prefixes/substrings and textual matches; padded numeric aliases preserve project identity and case. Ties use natural project/numeric-ID ordering. Relevance is applied before the maximum of 50 results (default 20), without changing explicit task-list sort behavior.",
+        "description": "Returns a lightweight list of matching tasks for shared quick lookups. Exact canonical task IDs and exact numeric suffixes rank before ID prefixes/substrings and textual matches; padded numeric aliases preserve project identity and case. Ties use natural project/numeric-ID ordering. Relevance is applied before the limit (default 20), without changing explicit task-list sort behavior.",
         "parameters": [
           {
             "name": "q",
@@ -1681,10 +1681,9 @@
               "type": "integer",
               "format": "int32",
               "minimum": 1,
-              "maximum": 50,
               "default": 20
             },
-            "description": "Maximum number of suggestions to return."
+            "description": "Maximum number of suggestions to return. There is no upper bound: a limit above the number of matches returns all of them. Values that are not a number of 1 or more return 400."
           }
         ],
         "responses": {
@@ -1697,6 +1696,9 @@
                 }
               }
             }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
           },
           "500": {
             "$ref": "#/components/responses/InternalError"
@@ -1727,7 +1729,7 @@
               "format": "int32",
               "minimum": 1
             },
-            "description": "Maximum number of commits to include."
+            "description": "Maximum number of commits to include, newest first; all commits when unset. Values that are not a number of 1 or more return 400."
           }
         ],
         "responses": {
