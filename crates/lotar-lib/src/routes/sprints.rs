@@ -214,8 +214,8 @@ pub(super) fn register(api_server: &mut ApiServer) {
     // GET /api/sprints/backlog
 
     api_server.register_handler("GET", "/api/sprints/backlog", |req: &HttpRequest| {
+        let limit = try_response!(query_limit(req, None)).unwrap_or(20);
         let resolver = try_response!(resolve_tasks_dir());
-        let limit = req.query.get("limit").and_then(|value| value.parse::<usize>().ok()).unwrap_or(20);
 
         let mut missing = sprint_integrity::MissingSprintReport::default();
         let mut opened = false;
@@ -236,9 +236,6 @@ pub(super) fn register(api_server: &mut ApiServer) {
             let payload =
                 SprintBacklogResponse { status: "ok".to_string(), count: 0, truncated: false, tasks: Vec::new(), missing_sprints: Vec::new(), integrity: None };
             return ok_json(200, json!({"data": payload}));
-        }
-        if limit == 0 {
-            return bad_request("--limit must be greater than zero".to_string());
         }
         let integrity = sprint_integrity::IntegrityCheck::unchanged(missing);
 
@@ -385,6 +382,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
     // GET /api/sprints/velocity
 
     api_server.register_handler("GET", "/api/sprints/velocity", |req: &HttpRequest| {
+        let limit = try_response!(query_limit(req, None)).unwrap_or(DEFAULT_VELOCITY_WINDOW);
         let resolver = try_response!(resolve_tasks_dir());
 
         let include_active = req
@@ -395,11 +393,6 @@ pub(super) fn register(api_server: &mut ApiServer) {
                 matches!(lowered.as_str(), "1" | "true" | "yes")
             })
             .unwrap_or(false);
-
-        let limit = req.query.get("limit").and_then(|value| value.parse::<usize>().ok()).unwrap_or(DEFAULT_VELOCITY_WINDOW);
-        if limit == 0 {
-            return bad_request("--limit must be greater than zero".to_string());
-        }
 
         let metric = match req.query.get("metric") {
             Some(value) => {

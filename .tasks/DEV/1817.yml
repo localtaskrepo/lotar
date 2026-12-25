@@ -1,11 +1,10 @@
 title: lotar's merge starts the merge agent when a workflow has already rerun the failed CI run, instead of waiting for that rerun
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-25T11:26:58.253716+00:00
-modified: 2026-12-25T12:39:22.867005+00:00
+modified: 2026-12-25T12:41:54.955025+00:00
 effort: 2.29pt
 relationships:
   related:
@@ -13,6 +12,7 @@ relationships:
   - DEV-1672
   - DEV-1814
   - DEV-1819
+  - DEV-1523
 comments:
 - date: 2026-12-25T12:06:44.621134+00:00
   author: claude
@@ -92,9 +92,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51784183686, on `256edaf4a66c` before a clean rebase'
+- date: 2026-12-25T12:41:51.656730+00:00
+  author: automation
+  text: DEV-1817 is on main (`@localtaskrepo/lotar` at `f6ddec481`, `step lotar` at `f20f898bf`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: f6ddec481d918d26c20ba99f5b0eee7dea371598
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A78050c17bc658dae04a77e9557b0efada9cb85a6fb5d2ff4120ef322d983aa27
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abf7cc13fab70aceed3dc59fbb9955b0959e248cabf6e89b5a617f84f479bd712
+releases:
+- 34
 description: |-
   When a merge's CI run fails, lotar reruns its failed jobs with `gh run rerun --failed`. If something else has already started that rerun, GitHub answers `This workflow is already running`. lotar then hands off to the merge agent, although the run it needs is in progress. It should wait for that attempt instead.
 
@@ -129,7 +141,6 @@ description: |-
 tags:
 - agent
 - spare
-- live-pending
 history:
 - at: 2026-12-25T11:27:00.994090+00:00
   actor: claude
@@ -211,4 +222,37 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1819"]}'
+- at: 2026-12-25T12:41:51.325934+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-25T12:41:51.928271+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-25T12:41:52.459051+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, spare, live-pending
+    new: agent, spare, live-closing
+- at: 2026-12-25T12:41:53.325447+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-25T12:41:54.713750+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-25T12:41:54.955025+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, spare, live-closing
+    new: agent, spare
 fix_provider: claude

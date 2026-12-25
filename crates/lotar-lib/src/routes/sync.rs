@@ -35,7 +35,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
 
     api_server.register_handler("GET", "/api/sync/reports/list", |req: &HttpRequest| {
         let project = report_project(req);
-        let limit: usize = req.query.get("limit").and_then(|s| s.parse::<usize>().ok()).unwrap_or(20).clamp(1, 200);
+        let limit = try_response!(query_limit(req, None)).unwrap_or(20).min(200);
         let offset: usize = req.query.get("offset").and_then(|s| s.parse::<usize>().ok()).unwrap_or(0);
 
         let mut reports = Vec::new();

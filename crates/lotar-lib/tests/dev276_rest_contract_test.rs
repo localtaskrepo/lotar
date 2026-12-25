@@ -101,6 +101,53 @@ fn history_and_suggest_refuse_a_wrong_limit() {
     assert_eq!(body["data"][0]["id"], "DEMO-1");
 }
 
+/// References, sync reports, backlog and velocity refuse a wrong `limit` too (DEV-1821).
+#[test]
+fn files_reports_backlog_and_velocity_refuse_a_wrong_limit() {
+    let api = Api::new();
+    for path in ["/api/references/files", "/api/sync/reports/list", "/api/sprints/backlog", "/api/sprints/velocity"] {
+        for bad in ["0", "-1", "abc"] {
+            let (status, body) = api.call("GET", path, &[("limit", bad)], b"");
+            assert_eq!(status, 400, "{path} limit={bad}: {body}");
+            assert_eq!(body["error"]["code"], "INVALID_ARGUMENT", "{path} limit={bad}: {body}");
+            assert_eq!(body["error"]["message"], format!("Invalid limit '{bad}': use a number of 1 or more"), "{path}");
+        }
+        for good in ["", "1", "1000"] {
+            let (status, body) = api.call("GET", path, &[("limit", good)], b"");
+            assert_eq!(status, 200, "{path} limit={good}: {body}");
+        }
+    }
+}
+
+/// File suggestions and sync reports: 20 by default, at most 200, a higher limit counts as 200.
+#[test]
+fn files_and_reports_cap_a_high_limit_at_200() {
+    let api = Api::new();
+    let root = api._tmp.path();
+    std::fs::create_dir_all(root.join(".git")).unwrap();
+    std::fs::create_dir_all(root.join("src")).unwrap();
+    std::fs::create_dir_all(root.join(".tasks/@reports")).unwrap();
+    for number in 0..205 {
+        std::fs::write(root.join(format!("src/file{number}.txt")), "").unwrap();
+        let report = json!({
+            "id": format!("r{number}"), "created_at": "2026-01-01T00:00:00Z", "status": "ok", "direction": "pull",
+            "provider": "github", "remote": "origin", "dry_run": false, "entries": [], "warnings": [],
+            "summary": {"created": 0, "updated": 0, "skipped": 0, "failed": 0}
+        });
+        std::fs::write(root.join(format!(".tasks/@reports/r{number}.json")), report.to_string()).unwrap();
+    }
+    for (limit, expected) in [(None, 20), (Some("3"), 3), (Some("200"), 200), (Some("201"), 200), (Some("5000"), 200)] {
+        let mut query = vec![("q", "file")];
+        query.extend(limit.map(|limit| ("limit", limit)));
+        let (status, body) = api.call("GET", "/api/references/files", &query, b"");
+        assert_eq!(status, 200, "limit={limit:?}: {body}");
+        assert_eq!(body["data"].as_array().unwrap().len(), expected, "files limit={limit:?}");
+        let (status, body) = api.call("GET", "/api/sync/reports/list", &query[1..], b"");
+        assert_eq!(status, 200, "limit={limit:?}: {body}");
+        assert_eq!(body["data"]["reports"].as_array().unwrap().len(), expected, "reports limit={limit:?}: {}", body["data"]["total"]);
+    }
+}
+
 #[test]
 fn suggest_returns_20_by_default_and_as_many_as_a_higher_limit_asks_for() {
     let api = Api::new();

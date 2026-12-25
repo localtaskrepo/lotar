@@ -1,11 +1,10 @@
 title: lotar list --sort-by effort and --sort-by due list tickets without an effort or due date first
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-25T11:22:55.402955+00:00
-modified: 2026-12-25T12:39:04.010975+00:00
+modified: 2026-12-25T12:41:59.377972+00:00
 effort: 2.29pt
 relationships:
   related:
@@ -13,6 +12,7 @@ relationships:
   - DEV-1820
   - DEV-1819
   - DEV-1817
+  - DEV-1523
 comments:
 - date: 2026-12-25T11:40:37.488367+00:00
   author: claude
@@ -174,6 +174,16 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51783814210'
+- date: 2026-12-25T12:41:56.419299+00:00
+  author: automation
+  text: DEV-1814 is on main (`@localtaskrepo/lotar` at `b3c0f4b19`, `step lotar` at `f20f898bf`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: b3c0f4b1910ac9dc33e172773c52f9537d633494
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad93e249f88249bbb7147e9432ce36848bb48a50db2a8bdaea824b7734018ada1
 - attachment: board-after-dark-1440.6c21437aa80729d4bdd7f467fe516855.webp
@@ -228,6 +238,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae430c0bee6107989ad80596ce133f02bdaf98702659591ad55c3a08d9ce99c4b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6c9d580312f453a326cf4525697025b152c294d693d5fb2f089006742307ebb2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0271c2d49ce247d90f5706ecee4d80f2c06aa5fb16cb4e0f7b268386bc560f8e
+releases:
+- 34
 description: |-
   `lotar list --sort-by effort` starts with the tickets that have no effort, though `docs/help/list.md` says a sort key lists "highest, latest or best first". `--sort-by due` does the same with tickets that have no due date. On this backlog (2026-12-25), `lotar list -status:Done,WontDo --sort-by effort --limit 6` shows six tickets without an effort.
 
@@ -248,7 +260,6 @@ description: |-
 tags:
 - spare
 - ui
-- live-pending
 history:
 - at: 2026-12-25T11:22:57.948732+00:00
   actor: claude
@@ -675,4 +686,37 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1817"]}'
+- at: 2026-12-25T12:41:56.111782+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-25T12:41:56.671398+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-25T12:41:57.066069+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, ui, live-pending
+    new: spare, ui, live-closing
+- at: 2026-12-25T12:41:58.077544+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-25T12:41:59.190165+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-25T12:41:59.377972+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, ui, live-closing
+    new: spare, ui
 fix_provider: claude

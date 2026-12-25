@@ -31,14 +31,12 @@ pub(super) fn register(api_server: &mut ApiServer) {
     // GET /api/references/files?q=TEXT[&limit=N]
 
     api_server.register_handler("GET", "/api/references/files", |req: &HttpRequest| {
+        let limit = try_response!(query_limit(req, None)).unwrap_or(20).min(200);
         let q = req.query.get("q").cloned().unwrap_or_default();
         let q = q.trim().to_string();
         if q.is_empty() {
             return ok_json(200, json!({"data": Vec::<String>::new()}));
         }
-
-        let limit: usize = req.query.get("limit").and_then(|s| s.parse::<usize>().ok()).unwrap_or(20);
-        let limit = limit.clamp(1, 200);
 
         let resolver = try_response!(resolve_tasks_dir());
         let repo_root = match crate::utils::git::find_repo_root(&resolver.path) {

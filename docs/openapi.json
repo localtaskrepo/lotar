@@ -1855,10 +1855,9 @@
               "type": "integer",
               "format": "int32",
               "minimum": 1,
-              "maximum": 200,
               "default": 20
             },
-            "description": "Maximum number of suggestions to return."
+            "description": "Maximum number of suggestions to return. A limit above 200 counts as 200. Values that are not a number of 1 or more return 400."
           },
           {
             "name": "project",
@@ -3297,8 +3296,10 @@
             "schema": {
               "type": "integer",
               "format": "int64",
+              "minimum": 1,
               "default": 20
-            }
+            },
+            "description": "Maximum number of reports to return, newest first. A limit above 200 counts as 200. Values that are not a number of 1 or more return 400."
           },
           {
             "name": "offset",
@@ -3536,10 +3537,10 @@
             "schema": {
               "type": "integer",
               "format": "int32",
-              "default": 8,
+              "default": 6,
               "minimum": 1
             },
-            "description": "Maximum number of sprints to include (defaults to 8)."
+            "description": "Maximum number of sprints to include (defaults to 6). There is no upper bound. Values that are not a number of 1 or more return 400."
           },
           {
             "name": "include_active",
@@ -3547,7 +3548,7 @@
             "required": false,
             "schema": {
               "type": "boolean",
-              "default": true
+              "default": false
             },
             "description": "When true, include active/overdue sprints in the computation."
           },
@@ -4182,18 +4183,11 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": "integer"
+              "type": "integer",
+              "minimum": 1,
+              "default": 20
             },
-            "description": "Page size"
-          },
-          {
-            "name": "offset",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer"
-            },
-            "description": "Page offset"
+            "description": "Maximum number of tasks to return, from the start of the order; `truncated` says that more match. There is no upper bound. Values that are not a number of 1 or more return 400."
           }
         ]
       }

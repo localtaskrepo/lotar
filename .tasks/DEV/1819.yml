@@ -1,11 +1,10 @@
 title: REST /api/tasks/history and /api/tasks/suggest ignore a wrong limit or answer 'nothing found' to 0
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-25T11:32:31.829789+00:00
-modified: 2026-12-25T12:39:23.821057+00:00
+modified: 2026-12-25T12:41:49.647529+00:00
 effort: 2.30pt
 relationships:
   related:
@@ -15,6 +14,7 @@ relationships:
   - DEV-1814
   - DEV-1818
   - DEV-1817
+  - DEV-1523
 comments:
 - date: 2026-12-25T12:17:29.560238+00:00
   author: claude
@@ -88,9 +88,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51784664140, on `13ef4fdd60ce` before a clean rebase'
+- date: 2026-12-25T12:41:43.730921+00:00
+  author: automation
+  text: DEV-1819 is on main (`@localtaskrepo/lotar` at `a944c4d82`, `step lotar` at `f20f898bf`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: a944c4d820784d7b391c33014e36e0aab546da3b
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A61a24dffbee83f4505c0d54131818055307250572f586bdb9c96e80590ad8753
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aae177b4393e909adfb14adfba017d13d0fb2740d4c77d2c7ea1574974e1d6771
+releases:
+- 34
 description: |-
   Two REST endpoints ignore a `limit` they can't use, though `docs/openapi.json` gives it a minimum of 1 (and a maximum of 50 for suggest). DEV-1809 fixed the same for the CLI.
 
@@ -116,7 +128,6 @@ description: |-
   - [x] `docs/openapi.json` lists the 400 answer for `/api/tasks/suggest`.
 tags:
 - spare
-- live-pending
 history:
 - at: 2026-12-25T11:32:39.142679+00:00
   actor: claude
@@ -203,4 +214,37 @@ history:
   - field: tags
     old: spare
     new: spare, live-pending
+- at: 2026-12-25T12:41:43.191886+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-25T12:41:44.212540+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-25T12:41:45.095328+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-25T12:41:46.560971+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-25T12:41:49.171094+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-25T12:41:49.647529+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
 fix_provider: claude

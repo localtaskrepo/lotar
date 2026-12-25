@@ -1,15 +1,16 @@
 title: 'Narrow Tasks page: the Sort by select is blank when the list is sorted by a hidden column such as Effort'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-25T11:48:27.649597+00:00
-modified: 2026-12-25T12:41:16.625363+00:00
+modified: 2026-12-25T12:45:56.478782+00:00
 effort: 2.30pt
 relationships:
   related:
   - DEV-1814
+  - DEV-1818
+  - DEV-1523
 comments:
 - date: 2026-12-25T12:08:35.451817+00:00
   author: claude
@@ -96,6 +97,16 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51784787331, on `7c49cd2d196c` before a clean rebase'
+- date: 2026-12-25T12:45:53.620634+00:00
+  author: automation
+  text: DEV-1820 is on main (`@localtaskrepo/lotar` at `0ccbb4d56`, `step lotar` at `f20f898bf`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 0ccbb4d56ec104a5bc9e9422d84364f76a6fa240
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9423c777e386bc7dbdbbf4a47a50bfc7220932e86f68b8dca937304a9dfbe0fa
 - attachment: tasks-after-dark-1440.fe28141ecd26c85f275ff81c1d321c26.png
@@ -111,6 +122,8 @@ references:
 - attachment: tasks-before-light-1920.c3072a7a699b0808385b8e2c8dc54e02.png
 - attachment: tasks-before-light-390.f2c72f47fbb90e5f2561a0c259b14f00.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A66cb08a6ab1f477cc7c2eb64b8c4a819190e7b12c75f51a3cab1f261379d4546
+releases:
+- 34
 description: |-
   On a narrow screen (390 px), the Tasks page's "Sort by" select is blank when the list is sorted by a column that is hidden, such as Effort (the default column set has no Effort column).
 
@@ -125,7 +138,6 @@ description: |-
 tags:
 - ui
 - spare
-- live-pending
 history:
 - at: 2026-12-25T11:48:28.582563+00:00
   actor: claude
@@ -263,4 +275,42 @@ history:
   - field: tags
     old: ui, spare
     new: ui, spare, live-pending
+- at: 2026-12-25T12:41:33.769314+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1818"]}'
+- at: 2026-12-25T12:45:53.326398+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-25T12:45:53.833162+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-25T12:45:54.165520+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-pending
+    new: ui, spare, live-closing
+- at: 2026-12-25T12:45:55.145956+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-25T12:45:56.301510+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-25T12:45:56.478782+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-closing
+    new: ui, spare
 fix_provider: claude
