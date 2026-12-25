@@ -2363,9 +2363,24 @@ automation:
               Kinds agents decide (owner 2026-12-22, STD-1258, docs/decisions/2026-12-22-kinds-agents-decide.md in
               ~/Development/standards): you answer an open question of these kinds yourself, as in 1, with the option
               you recommend after reading the ticket (the asking agent's recommendation is a hint, not the answer):
+              - restarts: restart our own servers and workers, remove build output that can be rebuilt, commit another
+                agent's finished work that blocks a push. You restart, remove and commit nothing: your answer hands it to
+                the ticket's agent, which does it only while no other job runs there (lotar agent list-running --all) or
+                the queue is stopped anyway; else it waits for the jobs. Say so in the answer. Still his: a live site's
+                server, deleting a file that can't be rebuilt (STD-746), T3 tasks (STD-679), a repo's first push
+                (STD-856), global settings (STD-1134).
               - technical: how to build, test or store something, when users see no effect and reverting a commit
                 undoes all of it. A slow or failing test: the option that finds the cause, not a longer deadline
                 (HARN-79).
+              - checks: close, extend or accept a follow-up check that has little to measure, or whose rest another
+                ticket owns. Look for the evidence yourself first. Extend only to a date by which there is likely more
+                to measure; else close. The answer's text says what evidence there is, what is missing and that
+                reopening the ticket undoes it. Then, instead of what 1 sets: Close or accept: lotar status
+                ${{ticket.id}} Done. Extend: lotar task edit ${{ticket.id}} --tag waits --due <date>, lotar status
+                ${{ticket.id}} Blocked. Both: lotar assignee ${{ticket.id}} --clear. Only when its branch has commits
+                not on main: Todo and @fix instead, so its agent lands them before it closes or extends.
+                A check that found a fault is never closed, extended or accepted this way: the fault gets a fix (the
+                option that fixes it; none: comment the fault, then Todo and @fix as in 1), as STD-802 did.
               Still his (4), also when the question fits a kind: money, publishing, access (tokens, logins,
               permissions, the network, a file agents may not edit), deletions or data changes a revert doesn't bring
               back, product direction, whether to start a proposal, agents' rules, skills and prompts. So G-70 (a
