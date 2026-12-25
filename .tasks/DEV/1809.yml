@@ -1,15 +1,49 @@
 title: lotar stats and task history answer 'nothing found' to --limit 0 instead of refusing it
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-25T10:00:22.860876+00:00
-modified: 2026-12-25T10:01:07.329858+00:00
+modified: 2026-12-25T10:21:10.384193+00:00
 effort: 2.30pt
 relationships:
   related:
   - DEV-1806
+  - DEV-1810
+comments:
+- date: 2026-12-25T10:20:33.326942+00:00
+  author: claude
+  text: |-
+    `--limit 0` is now an error with exit code 1 on all 14 `lotar stats` commands with a limit and on both task history commands.
+
+    - **Message:** `invalid value '0' for '--limit <LIMIT>': Value must be >= 1`, the same check and wording as `lotar list --page-size 0`. It is plain text on stderr with `--format json` too, as for `list`.
+    - **Also refused:** the other spellings, `-L 0` on the history commands and `stats tags --top 0`.
+    - **Unchanged:** `--limit 1`, the default of 20, and "nothing found" with exit code 0 when there really is no data.
+    - **Tests first:** `dev1809_limit_zero_test.rs` failed before the fix. It finds the `stats` commands itself, so a new one with `--limit` is covered.
+    - **Help:** `docs/help/stats.md` and `docs/help/history.md` say the limit starts at 1.
+    - **Callers:** no script or doc in `~/Development` passes 0.
+    - **Left alone:** `lotar agent list-jobs --limit 0`; when jobs exist it already says how many it left out.
+    - **Overlap with main:** none. I told the running `DEV-1810` thread which files I change.
+  report:
+    commits:
+    - hash: 6fa4035fc
+      what: refuse --limit 0 on lotar stats and task history
+    checks:
+    - command: 'cargo nextest run (dev1809, stats, task_history, cli, help, dev1544: 433 tests)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261225T100108.286Z-62
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A94e0b5c1d08f10fbcd50338f17ba6342d86ace27b2b2492fa04fd6317f95539c
 description: |-
   `--limit 0` on the `lotar stats` commands and on `lotar task history` answers that there is no data, with exit code 0. A person or script then takes a wrong value for an empty result.
 
@@ -31,10 +65,10 @@ description: |-
   **Where**: every `limit: usize` in `crates/lotar-lib/src/cli/args/stats.rs`, and those of `History` and `HistoryByField` in `args/task.rs`. `parse_positive_usize` in `args/task.rs` already does the check for `list`; reuse it.
 
   ## Done when
-  - [ ] Failing tests come first.
-  - [ ] `--limit 0` is refused with a message that names `--limit` and exit code 1, in text and JSON, on every `lotar stats` command that has `--limit`, on `lotar task history` and on `lotar task history-by-field` (alias `history-field`).
-  - [ ] `--limit 1` and higher, and the default of 20, work as now.
-  - [ ] A command that really has no data still says so with exit code 0.
+  - [x] Failing tests come first.
+  - [x] `--limit 0` is refused with a message that names `--limit` and exit code 1, in text and JSON, on every `lotar stats` command that has `--limit`, on `lotar task history` and on `lotar task history-by-field` (alias `history-field`).
+  - [x] `--limit 1` and higher, and the default of 20, work as now.
+  - [x] A command that really has no data still says so with exit code 0.
 tags:
 - spare
 history:
@@ -54,3 +88,34 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-25T10:14:18.730625+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-25T10:14:32.231389+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A94e0b5c1d08f10fbcd50338f17ba6342d86ace27b2b2492fa04fd6317f95539c
+- at: 2026-12-25T10:16:09.130390+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1810"]}'
+- at: 2026-12-25T10:19:26.590774+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +4 -4 lines
+- at: 2026-12-25T10:21:10.384193+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

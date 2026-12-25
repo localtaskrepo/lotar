@@ -76,7 +76,7 @@ const series = computed(() => {
   if (!visibleEntries.value.length) return []
   return visibleEntries.value.map((entry) => ({
     key: fallbackLabel(entry),
-    breakdown: {
+    values: {
       committed: Math.max(0, entry.committed),
       completed: Math.max(0, entry.completed),
     },

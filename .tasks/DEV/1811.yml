@@ -1,0 +1,61 @@
+title: 'lotar list -- -status:Done --limit 100 finds nothing: options after -- are searched as words, and the hint hides it'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-25T10:03:04.336474+00:00
+modified: 2026-12-25T10:03:39.813379+00:00
+effort: 2.30pt
+relationships:
+  related:
+  - DEV-1807
+  - DEV-1584
+  - DEV-1676
+  - DEV-1771
+description: |-
+  `lotar list -- -status:Done,WontDo --limit 100` finds nothing, although the project has open tickets. Everything after `--` is search text, so `--limit` and `100` become words that every ticket must contain. `--tasks-dir <dir>` after `--` is lost the same way, so another folder may be searched too.
+
+  The answer hides the cause. It says `No tasks found`, exits 0, and suggests a command built from the options:
+
+  ```
+  ⚠️  No tasks found matching the search criteria.
+  ⚠️  Every word must match; for any of them: lotar list '/--limit|100/ -status:Done'
+  ```
+
+  Agents write `--` because `-status:` looks like a flag. It isn't needed: `lotar list -status:Done,WontDo --limit 100` works.
+
+  ## Evidence
+
+  - Claude sessions on this Mac, 2026-12-21 to 12-25, spare pass DEV-1807: 12 sessions got this suggestion with lotar's own options in it, for example LOCA-1605, FND-324 and DEV-1771. Most were listing open tickets before filing new ones, where "none found" can lead to a duplicate.
+  - Reproduced with `0.18.0-next.24` in a scratch project with two open tickets. `--format json` returns `"total":0` and no hint.
+
+  ## Cause
+
+  `crates/lotar-lib/src/cli/handlers/task/search.rs` builds the "any of them" command (DEV-1584) from all query words. It doesn't know that some of them are options given after `--`.
+
+  ## Proposal
+
+  Keep the `--` convention (what follows stays search text) and say what happened. Refusing the command would break a search for a literal option name.
+
+  ## Done when
+
+  - [ ] When an argument after `--` is exactly one of the command's options (long or short, also `--limit=100`, also global ones such as `--tasks-dir`), `lotar list` prints a warning on stderr that names it as search text and gives the working command: the same call without `--`, for example ``lotar list -status:Done,WontDo --limit 100``.
+  - [ ] The warning is printed whether or not tickets match, and with `--format json` too; stdout, the JSON shape and the exit code stay as they are.
+  - [ ] It replaces the "Every word must match" suggestion in that case.
+  - [ ] If the call without `--` would mean something else (a search word after `--` that starts with a dash and is no filter), the warning says to put the options before `--` instead.
+  - [ ] No warning for `lotar list -- -status:Done`, for `--limit 100` before `--`, or for an option name inside a longer argument such as `'"--limit 0"'`.
+  - [ ] `lotar ls`, `lotar task list`, `lotar sprint backlog` and `lotar release backlog` do the same where they take a query after `--`.
+  - [ ] A test that fails first covers each case. `docs/help/list.md` says that `--` isn't needed before an excluded filter and that options go before it.
+tags:
+- cli
+history:
+- at: 2026-12-25T10:03:19.711669+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1771"]}'
+- at: 2026-12-25T10:03:39.813379+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.30pt

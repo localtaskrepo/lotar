@@ -1,14 +1,46 @@
 title: Short option -p is refused after config show, sprint backlog and four more commands, where --project works
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@review'
 created: 2026-12-25T10:00:29.413729+00:00
-modified: 2026-12-25T10:01:33.229786+00:00
+modified: 2026-12-25T10:16:35.476268+00:00
 effort: 2.30pt
 relationships:
   related:
   - DEV-1806
+  - DEV-1809
+comments:
+- date: 2026-12-25T10:16:02.899824+00:00
+  author: claude
+  text: |-
+    `-p` now works after all six commands, and after `lotar init`, which had the same gap.
+
+    - **Fix**: added `short = 'p'` to the commands' own `--project` in `cli/args/config.rs`, `sprint.rs` and `release.rs`. I kept the local options because their help text says what the project means there (for `config init`, its name).
+    - **Tests first**: `dev1810_short_project_option_test.rs` failed on all three tests before the fix. It checks every command except `serve` for `-p, --project`, compares the output of `-p X`, `-pX`, `--project X` and `-p X` before the command, and reads the help output.
+    - **`serve -p <PORT>`** is still the port: the existing `cli_serve_*` tests pass.
+    - **Docs**: no change, `docs/help/cli-tour.md` already describes `-p` for every command.
+    - **Overlap**: none with `main`. DEV-1809 is running and edits `stats.rs` and `task.rs`, not these files.
+  report:
+    commits:
+    - hash: 494862f92
+      what: -p for the commands' own --project, with tests
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: 'cargo nextest run (396 targeted tests: dev1810, serve, help, config, init, sprint, backlog, completions)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261225T100141.150Z-65
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad9398824d2de4b9ecc21d301820809ccf9ba4dd4ea0028f1a02261aaae3d58a8
 description: |-
   `-p` is documented as the short form of `--project` for every command except `serve` (`docs/help/cli-tour.md`, `docs/help/serve.md`). After six commands it is refused, though `--project` works there.
 
@@ -27,12 +59,12 @@ description: |-
   **Suggestion**: drop the local argument where the global one gives the same value, else add `short = 'p'`.
 
   ## Done when
-  - [ ] Failing tests come first.
-  - [ ] `-p X` after each of the six commands gives the same result as `--project X` there. For `config init` it is the project name, as `--project` is.
-  - [ ] `--project X`, and `-p X` before the command, behave as they do now.
-  - [ ] `lotar serve -p <PORT>` is still the port.
-  - [ ] A test goes through all commands and fails when one has a `--project` without `-p` (except `serve`).
-  - [ ] The help output of the six commands shows `-p`.
+  - [x] Failing tests come first.
+  - [x] `-p X` after each of the six commands gives the same result as `--project X` there. For `config init` it is the project name, as `--project` is.
+  - [x] `--project X`, and `-p X` before the command, behave as they do now.
+  - [x] `lotar serve -p <PORT>` is still the port.
+  - [x] A test goes through all commands and fails when one has a `--project` without `-p` (except `serve`).
+  - [x] The help output of the six commands shows `-p`.
 tags:
 - spare
 history:
@@ -47,3 +79,39 @@ history:
   - field: tags
     old: ''
     new: spare
+- at: 2026-12-25T10:01:35.840093+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-25T10:12:41.609027+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-25T10:13:03.708229+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad9398824d2de4b9ecc21d301820809ccf9ba4dd4ea0028f1a02261aaae3d58a8
+- at: 2026-12-25T10:16:02.339294+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+- at: 2026-12-25T10:16:09.130692+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1809"]}'
+- at: 2026-12-25T10:16:35.476268+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

@@ -1,15 +1,16 @@
 title: 'Agents page Why work waits line: a count wraps to the next line, away from its reason'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-25T06:24:05.151054+00:00
-modified: 2026-12-25T09:46:19.178677+00:00
+modified: 2026-12-25T10:13:54.270270+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-1756
+  - DEV-1802
+  - DEV-1523
 comments:
 - date: 2026-12-25T09:08:41.784396+00:00
   author: claude
@@ -64,6 +65,46 @@ comments:
     - Screenshots: read the fix agent's before/after shots; took my own, 8 and 20 reasons, light and dark, at 1920, 1440 and 390 px. No count is cut off from its label, and nothing else looks wrong.
     - No stray files, no second branch. No minor findings filed.
   job: job-20261225T094415.100Z-70
+- date: 2026-12-25T10:06:57.118437+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1801` is in `main`.
+
+    - Rebase onto `main` changed nothing (`2d662e79555b`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `2d662e79555b`: https://github.com/localtaskrepo/lotar/actions/runs/51765497675
+    - Fast-forwarded `main` to `2d662e79555b`
+    - Amended the pending `.tasks` changes into the merged commit: `353b47e69718`
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/1806.yml
+    ```
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 353b47e69
+      what: 'DEV-1801 Agents page Why work waits line: a count wraps to the next line, away from its reason'
+    - hash: bef38caf6
+      what: DEV-1802 Job prompt doesn't name the project's types, priorities and statuses, so agents look them up or guess wrong
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51765497675'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51765497675'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51765497675'
+- date: 2026-12-25T10:13:34.510250+00:00
+  author: automation
+  text: DEV-1801 is on main (`@localtaskrepo/lotar` at `353b47e69`, `step lotar` at `bef38caf6`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 353b47e6971853c32f55abc06b8b6e4a1326d919
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2245ebb2a87fe51443e2a86ce4792b1d590ad892d8a61ac8dbfe0c02ab7d4941
 - attachment: agents-waits-20-reasons-after-dark-1440.80a1d69b5bbbd422d343f937a2a013ae.png
@@ -91,6 +132,8 @@ references:
 - attachment: agents-waits-8-reasons-before-light-1920.46040c0df21a15b58d79b923dbc3f59b.png
 - attachment: agents-waits-8-reasons-before-light-390.80627abead77fac8fd2067cb3a9cf09a.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1bc7e491e94416d5c8db9622520943e406e24e7068d3cdc95096086e139c5df6
+releases:
+- 34
 description: |-
   Found: reviewing DEV-1756. In the opened "Why work waits" line (`view/features/agents/AgentQueueState.vue`, `flex-wrap: wrap`), a reason's count can wrap to the start of the next line, away from its label: at 390 px with 8 reasons it reads "Waiting for example 1 / 1 · Waiting for the claude usage hold…", as if the 1 belonged to the next reason. This shows at 390, 1440 and 1920 px.
 
@@ -286,5 +329,49 @@ history:
     new: '@merge'
   - field: tags
     old: ui, health, spare, review-passed
+    new: ui, health, spare
+- at: 2026-12-25T10:06:59.032886+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, health, spare
+    new: ui, health, spare, live-pending
+- at: 2026-12-25T10:07:22.729531+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1802"]}'
+- at: 2026-12-25T10:13:34.003083+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-25T10:13:34.912359+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-25T10:13:36.436737+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, health, spare, live-pending
+    new: ui, health, spare, live-closing
+- at: 2026-12-25T10:13:38.123006+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-25T10:13:43.995595+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-25T10:13:54.270270+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, health, spare, live-closing
     new: ui, health, spare
 fix_provider: claude

@@ -1,11 +1,10 @@
 title: Job prompt doesn't name the project's types, priorities and statuses, so agents look them up or guess wrong
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-25T06:25:55.531892+00:00
-modified: 2026-12-25T09:41:00.274091+00:00
+modified: 2026-12-25T10:13:30.462076+00:00
 effort: 3.77pt
 relationships:
   blocks:
@@ -13,6 +12,8 @@ relationships:
   related:
   - DEV-1793
   - DEV-1480
+  - DEV-1801
+  - DEV-1523
 comments:
 - date: 2026-12-25T08:59:37.167774+00:00
   author: claude
@@ -101,10 +102,63 @@ comments:
     - Reran: `cargo nextest run -p lotar-agent` (851 passed), `cargo clippy -p lotar-agent --all-targets` (no warnings), `rustfmt --check` and `prettier --check` on the changed files (clean). `worktree.ts create` ran fine. Full suites not run: the merge runs them.
     - No UI change, no stray files. No minor tickets filed.
   job: job-20261225T092520.855Z-29
+- date: 2026-12-25T10:07:22.174986+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1802` is in `main`.
+
+    - Rebase onto `main` changed nothing (`d67afc5f28bd`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 15 min on `d67afc5f28bd`: https://github.com/localtaskrepo/lotar/actions/runs/51765338962
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1802` onto `main` (`353b47e69718`): `5c73deef5719`
+    - The CI run passed on `d67afc5f28bd`, and the rebase onto `main` was clean: `5c73deef5719` landed without a new run
+    - Fast-forwarded `main` to `5c73deef5719`
+    - Amended the pending `.tasks` changes into the merged commit: `bef38caf6219`
+    - Waited 5 min for the merge of DEV-1801 to push
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/1584.yml
+     M .tasks/DEV/1626.yml
+     M .tasks/DEV/1676.yml
+     M .tasks/DEV/1708.yml
+     M .tasks/DEV/1771.yml
+     M .tasks/DEV/1777.yml
+     M .tasks/DEV/1790.yml
+     M .tasks/DEV/1793.yml
+     M .tasks/DEV/1801.yml
+     M .tasks/DEV/1807.yml
+    ```
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: bef38caf6
+      what: DEV-1802 Job prompt doesn't name the project's types, priorities and statuses, so agents look them up or guess wrong
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51765338962, on `d67afc5f28bd` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51765338962, on `d67afc5f28bd` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51765338962, on `d67afc5f28bd` before a clean rebase'
+- date: 2026-12-25T10:13:05.184273+00:00
+  author: automation
+  text: DEV-1802 is on main (`@localtaskrepo/lotar` at `bef38caf6`, `step lotar` at `bef38caf6`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: bef38caf62194b760726ec2c68c62efe6e648771
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A26cbfea9a79d39fa8d3bb58371fd01f9d29783f6ae08679b796b1e83e1cd31cb
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0cc734e7aa56eb7f80b3b0091db56e5f6a8d2f89e61d291e67da34f1f55d73c4
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A972703c8eacd06b72d6b6ccb50ff5bf0de2f6117e73f91f17714545474933adc
+releases:
+- 34
 description: |-
   Job agents are told to run `lotar add ... --type <TYPE> --priority <PRIORITY>` and `lotar status <STATUS>`, but not which values their project has. They look them up with `lotar config show`, or guess and get refused. lotar knows the values when it builds the prompt, so it can write them in.
 
@@ -131,7 +185,6 @@ description: |-
 tags:
 - agent
 - spare
-- review-returned
 history:
 - at: 2026-12-25T06:25:58.309896+00:00
   actor: claude
@@ -262,4 +315,48 @@ history:
   - field: tags
     old: agent, spare, review-returned, review-passed
     new: agent, spare, review-returned
+- at: 2026-12-25T10:07:22.730858+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1801"]}'
+- at: 2026-12-25T10:07:27.049364+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent, spare, review-returned
+    new: agent, spare, live-pending
+- at: 2026-12-25T10:13:03.411551+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-25T10:13:08.286722+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-25T10:13:12.174109+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, spare, live-pending
+    new: agent, spare, live-closing
+- at: 2026-12-25T10:13:15.713482+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-25T10:13:28.255990+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-25T10:13:30.462076+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, spare, live-closing
+    new: agent, spare
 fix_provider: claude

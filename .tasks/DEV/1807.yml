@@ -1,15 +1,48 @@
 title: 'Spare pass (2026-12-22): lotar improvements from agent friction'
-status: InProgress
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-25T08:50:10.812689+00:00
-modified: 2026-12-25T10:00:34.023646+00:00
+modified: 2026-12-25T10:04:18.118136+00:00
 effort: 1.73pt
 relationships:
   related:
   - DEV-1566
+  - DEV-1811
+  - DEV-1626
+  - DEV-1708
+  - DEV-1777
+  - DEV-1790
+  - DEV-1793
+comments:
+- date: 2026-12-25T10:03:38.197009+00:00
+  author: claude
+  text: |-
+    One lotar ticket filed. No code changed, nothing to commit.
+
+    - **[DEV-1811](https://lotar.pyxzl.net/task/DEV-1811)** (Low): `lotar list -- -status:Done,WontDo --limit 100` says no tasks found, though there are open tickets. lotar searches for the words `--limit` and `100`, and its hint hides that. 12 agent sessions hit it in 4 days, mostly while checking for existing tickets before filing.
+
+    **Seen, not filed**
+    - `lotar add --related A,B` refuses a comma list, though `--tag a,b` takes one since DEV-1790: 3 sessions in 4 days, all in this repo, with a clear error.
+    - `lotar show --brief --last` (25 sessions) and a refused `--check` result (8): fixed by DEV-1708 and DEV-1626, and the installed version has both.
+    - Merge problems: I only skimmed the automation comments since 2026-12-24 18:00Z and saw no new frequent cause. DEV-1777 and DEV-1793 looked at them closely.
+
+    **Read:** the two standards evidence docs, the scorecard, the results of the earlier friction passes, and lotar errors in Claude transcripts of the last 4 days (counted by text pattern, so approximate).
+    **Not read:** Codex and Antigravity sessions, outside sources.
+
+    Filed: DEV-1811
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/scorecard.ts
+      result: passed
+    - command: reproduced DEV-1811 on lotar 0.18.0-next.24 in a scratch project
+      result: passed
+    - command: npm run lint, tests, smoke
+      result: not_run
+      reason: no code changed
+    next: the planner picks up DEV-1811
+  job: job-20261225T095955.919Z-99
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4f137088734d1d8cb2b0ec3e2f0a788f2af6e8fbbf2871ee8522dc2c111361cc
 description: |-
@@ -53,3 +86,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4f137088734d1d8cb2b0ec3e2f0a788f2af6e8fbbf2871ee8522dc2c111361cc
+- at: 2026-12-25T10:03:13.557579+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1811"]}'
+- at: 2026-12-25T10:03:45.692703+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1626","DEV-1708","DEV-1777","DEV-1790","DEV-1793"]}'
+- at: 2026-12-25T10:04:18.118136+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude
