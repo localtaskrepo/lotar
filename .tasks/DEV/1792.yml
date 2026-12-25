@@ -4,7 +4,7 @@ priority: Medium
 type: Bug
 reporter: claude
 created: 2026-12-25T03:06:05.224986+00:00
-modified: 2026-12-25T04:21:50.454311+00:00
+modified: 2026-12-25T22:32:31.527762+00:00
 effort: 2.28pt
 relationships:
   blocks:
@@ -26,6 +26,7 @@ relationships:
   - DEV-1754
   - DEV-1785
   - DEV-1523
+  - DEV-1845
 comments:
 - date: 2026-12-25T03:22:53.044740+00:00
   author: claude
@@ -309,4 +310,9 @@ history:
   - field: tags
     old: agent, spare, live-closing
     new: agent, spare
+- at: 2026-12-25T22:32:31.527762+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1845"]}'
 fix_provider: claude

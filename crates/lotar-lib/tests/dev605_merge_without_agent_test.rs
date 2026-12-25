@@ -285,6 +285,7 @@ fn a_branch_landed_already_has_nothing_to_merge() {
     let repo = Repo::new(CHECKS);
     repo.commit_fix("feature.txt", "feature\n");
     git(repo.root(), &["merge", "-q", "--ff-only", BRANCH]);
+    git(repo.root(), &["push", "-q"]);
 
     let (status, prompt) = repo.merge();
 
@@ -2214,4 +2215,62 @@ fn cancelling_the_merge_ends_its_wait_for_the_index_lock() {
     assert_eq!((status.as_str(), prompt), ("cancelled", None));
     assert!(cancelled.elapsed() < Duration::from_secs(30), "not at the wait's limit");
     assert!(lock.exists() && !repo.on_main("feature.txt"));
+}
+
+/// DEV-1845: end the ticket's merge after its fast-forward, before the amend
+/// and the push, as an exit of lotar does.
+fn end_merge_after_landing(repo: &Repo) {
+    hold_index_lock_after_landing(repo);
+    let id = start_until_locked(repo);
+    AgentJobService::cancel_job(&id).expect("cancel");
+    let (_, status, _) = repo.wait(&id);
+    assert_eq!(status, "cancelled");
+    fs::remove_file(repo.root().join(".git").join("index.lock")).expect("release the lock");
+    fs::remove_file(repo.root().join(".git").join("hooks").join("post-merge")).expect("remove the hook");
+    assert_ne!(repo.remote_head(), git(repo.root(), &["rev-parse", "HEAD"]), "landed, not pushed");
+}
+
+/// DEV-1845: the rerun of a merge that ended between landing and push takes
+/// the steps that were left, instead of answering "Nothing to merge".
+#[test]
+fn a_rerun_after_a_merge_that_ended_before_the_push_takes_the_steps_left() {
+    let marker = tempfile::tempdir().expect("tempdir");
+    let (installed, found) = (marker.path().join("installed"), marker.path().join("found"));
+    let repo = Repo::new(&format!("{}    finding_check: 'echo \"$LOTAR_FINDING\" >> \"{}\"; echo clean'\n", install_config(&installed, 0), found.display()));
+    set_findings(&repo, &["a:x"]);
+    repo.commit_fix("package-lock.json", "{}\n");
+    end_merge_after_landing(&repo);
+    fs::remove_file(&installed).expect("the first merge ran the install");
+
+    let (progress, status, prompt) = repo.merge_job();
+
+    assert_eq!((status.as_str(), prompt), ("completed", None), "{progress:?}");
+    assert_eq!(repo.remote_head(), git(repo.root(), &["rev-parse", "HEAD"]), "main is pushed");
+    assert!(installed.exists(), "the install ran in the main checkout");
+    assert_eq!(fs::read_to_string(&found).expect("the finding check ran"), "a:x\n");
+    let comments = repo.comments();
+    assert!(!comments.iter().any(|comment| comment.text.starts_with("Nothing to merge")), "{comments:?}");
+    let merged = comments.iter().find(|comment| comment.text.starts_with("Merged without an agent")).expect("the outcome comment");
+    assert!(merged.text.contains("Amended the pending `.tasks` changes") && merged.text.contains("Pushed 1 commit"), "{}", merged.text);
+    let commits = &merged.report.as_ref().expect("a report").commits;
+    assert_eq!(commits.iter().map(|commit| commit.what.as_deref()).collect::<Vec<_>>(), vec![Some("MRG-1 Merge me")]);
+}
+
+/// DEV-1845: someone else's commit landed on top meanwhile: the rerun
+/// neither pushes nor amends it, and hands off.
+#[test]
+fn a_rerun_leaves_a_commit_of_others_on_top_of_the_landed_one_alone() {
+    let repo = Repo::new(CHECKS);
+    repo.commit_fix("feature.txt", "feature\n");
+    end_merge_after_landing(&repo);
+    repo.commit_main("other.txt", "someone else's unfinished work\n");
+    let (tip, pushed) = (git(repo.root(), &["rev-parse", "HEAD"]), repo.remote_head());
+
+    let (_, prompt) = repo.merge();
+
+    let prompt = prompt.expect("the merge agent ran");
+    assert!(prompt.contains("unpushed commits that aren't this merge's") && prompt.contains("other work on other.txt"), "{prompt}");
+    assert!(prompt.contains("don't stop at \"nothing to merge\""), "{prompt}");
+    assert_eq!(git(repo.root(), &["rev-parse", "HEAD"]), tip, "the other commit is still main's tip");
+    assert_eq!(repo.remote_head(), pushed, "nothing was pushed");
 }

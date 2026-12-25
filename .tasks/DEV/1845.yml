@@ -1,0 +1,182 @@
+title: A merge taken over after lotar exits between landing and push answers 'Nothing to merge' and never pushes main
+status: Merging
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-25T22:22:00.278160+00:00
+modified: 2026-12-25T22:32:43.003412+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-1178
+  - DEV-1754
+  - DEV-1792
+  - DEV-1817
+comments:
+- date: 2026-12-25T22:28:36.285618+00:00
+  author: claude
+  text: |-
+    Fixed: a rerun after a merge that ended between landing and push now finishes the job and pushes `main`.
+
+    - **Change** (`merge.rs`, `land()`): with `push: true`, a landed branch whose ticket still has unpushed commits on `main` gets the steps left: install, ticket amend, push, finding check. `docs/help/agent.md` says so
+    - **Test**: a merge is cancelled after the fast-forward, before amend and push; the rerun pushes. It failed before the fix. It stands in for lotar exiting; no process was killed
+    - **Others' commits**: with another unpushed commit on top, lotar amends and pushes nothing and hands off to the merge agent (second test)
+    - **Landed and pushed** still answers "Nothing to merge"
+    - **Trust is not rerun**: a merge that changed rules leaves the repository untrusted, so lotar's own merge doesn't start there and the merge agent takes over. lotar can't tell afterwards whether it was trusted before
+    - **Not covered**: a merge that ended after the push but before the finding check still answers "Nothing to merge"; so does any rerun with `push: false`
+    - **For the reviewer**: `checks` aren't rerun. A branch someone fast-forwarded by hand looks the same as an interrupted merge, so it is now pushed too
+    - **Overlap**: none, `main` hasn't moved
+  report:
+    commits:
+    - hash: 9b72bb075
+      what: rerun of an interrupted merge takes the steps left and pushes main
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev605_merge_without_agent_test::/) | test(/agent_job_service::/)'
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+  job: job-20261225T222227.094Z-5
+- date: 2026-12-25T22:32:31.349815+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read**: `9b72bb075` (`merge.rs`, `dev605_merge_without_agent_test.rs`, `docs/help/agent.md`), the ticket and the fix comment, `push()`, `amend_tasks()`, `install_main()`, `finding_check()`, `trust()`; recent `merge.rs` commits on main (DEV-1817, DEV-1792, DEV-1754) don't conflict with it
+    - **Done when**: the rerun pushes `main` (new test); install, amend and finding check run on the rerun; why trust doesn't is in the ticket and docs. The claim holds: `finalize.rs:382` starts lotar's merge only when `allows_commands`. Landed and pushed still answers "Nothing to merge" (the existing test now pushes first)
+    - **Safety**: `push("HEAD")` counts every unpushed commit that doesn't name the ticket as someone else's and hands off. The amend runs only while main's tip is this ticket's commit. With no upstream, `unpushed_landing` returns `None` and the rerun answers "Nothing to merge"
+    - **Failed before the fix**: in a scratch copy with `merge.rs` from main, both new tests failed; with the fix all 86 tests in the file pass
+    - **Lint**: `npm run lint` exit 0; worktree setup passed; tree left clean
+    - **Not covered, known**: a merge that ended after its push but before the finding check, and reruns with `push: false`. The fix comment names both and the ticket doesn't ask for them. No follow-up filed
+    - **No UI change**, no instruction or check changes
+  report:
+    commits:
+    - hash: 9b72bb075
+      what: rerun of a merge that ended before its push takes the steps left
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(/dev605_merge_without_agent_test::/)'
+      result: passed
+      reason: 86 tests
+    - command: new tests on main's merge.rs
+      result: failed
+      reason: both new tests fail without the fix, as they should
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: not_run
+      reason: Rust-only change, no UI specs reach it
+  job: job-20261225T222849.025Z-6
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A40156b2a4edc5cbc8bbd1f3083a770648dc4677263df358ee12627c15ac15c9d
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A02dfac503473083e318fbe384a62c29aea132d7009940743b7db9685ed7fcb90
+description: |-
+  **Found** in QIS-638 (quarter-inch-studio), 2026-12-25, read from the job logs, the reflog and the code; not reproduced in a test.
+
+  - `job-20261225T212746.936Z-91` fast-forwarded `main` and amended it to `d3dcd21b` at 21:52:49 UTC. lotar (pid 94947) exited for an upgrade at 21:53:18; the next process ended the job's merge step (pid 81366) and paused the job. Nothing was pushed
+  - The rerun, `job-20261225T221159.731Z-8`, ended in 1 s: "Nothing to merge: `agent/QIS-638` is in `main` already", completed
+  - `main` stayed 1 commit ahead of `origin/main`. The live step then failed with "Main must be pushed before delivery" and started a fix agent
+
+  **Cause:** `land()` in `crates/lotar-agent/src/services/agent_job_service/merge.rs` returns `Stop::Nothing` when the branch has landed, before the steps after the fast-forward: `install_main`, `amend_tasks`, `trust`, `push`, `finding_check`.
+
+  **Effect:** the next merge finds another ticket's unpushed commit and hands off to the merge agent (`push()`, `others_unpushed`).
+
+  **Proposal:** when the branch has landed and `settings.push` is on, run what the ended merge left out, at least the push if the unpushed commits are this ticket's.
+
+  ## Done when
+
+  - [x] A test ends a merge after the fast-forward and before the push; the rerun pushes `main`
+  - [x] The other steps after the fast-forward (install, ticket amend, trust, finding check) are run on the rerun too, or the ticket says why not
+  - [x] A branch that landed and is pushed still answers "Nothing to merge"
+tags:
+- health
+- agent-jobs
+- spare
+custom_fields:
+  finding: agent-jobs:landed-merge-not-pushed
+history:
+- at: 2026-12-25T22:22:01.395002+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-25T22:22:26.699634+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, agent-jobs
+    new: health, agent-jobs, spare
+- at: 2026-12-25T22:22:26.869217+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-25T22:22:37.995283+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-25T22:22:40.630576+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A40156b2a4edc5cbc8bbd1f3083a770648dc4677263df358ee12627c15ac15c9d
+- at: 2026-12-25T22:28:34.958945+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T22:28:35.411846+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T22:28:35.885170+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T22:28:48.138206+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-25T22:29:01.464187+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A02dfac503473083e318fbe384a62c29aea132d7009940743b7db9685ed7fcb90
+- at: 2026-12-25T22:32:31.528372+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1754","DEV-1792","DEV-1817"]}'
+- at: 2026-12-25T22:32:42.624378+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, agent-jobs, spare
+    new: health, agent-jobs, spare, review-passed
+- at: 2026-12-25T22:32:43.003412+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, agent-jobs, spare, review-passed
+    new: health, agent-jobs, spare
+fix_provider: claude

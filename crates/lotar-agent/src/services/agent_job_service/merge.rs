@@ -454,6 +454,9 @@ impl Merge<'_> {
             )));
         }
         if landed {
+            if let Some(landed_on) = self.unpushed_landing() {
+                return self.finish_landing(&landed_on);
+            }
             return Err(Stop::Nothing(format!("`{branch}` is in `{}` already", self.main)));
         }
         let trusted_before = TrustService::state(self.tasks_dir) == TrustState::Trusted;
@@ -609,6 +612,45 @@ impl Merge<'_> {
         self.finding_check()?;
         // The amend rewrote the tip: the report names the commits on main.
         self.landed = landed_commits(&root, &landed_on);
+        Ok(())
+    }
+
+    /// With `push`, the commit below the oldest of this ticket's unpushed
+    /// commits on main: an earlier merge landed them and ended before its
+    /// push, such as when lotar exited (DEV-1845). `None` when none is left.
+    fn unpushed_landing(&self) -> Option<String> {
+        if !self.settings.push {
+            return None;
+        }
+        let commits = git(&self.repo_root, &["log", "--format=%H %s", "@{u}..HEAD"]).ok()?;
+        let oldest = commits.lines().rfind(|line| names_ticket(subject_of(line), self.ticket_id))?;
+        rev_parse(&self.repo_root, &format!("{}^", oldest.split_once(' ')?.0))
+    }
+
+    /// The steps after the fast-forward that an earlier merge left out, for
+    /// the ticket's commits after `landed_on`; each may run twice. Trust isn't
+    /// one: a merge that changed rules leaves the repository untrusted, and
+    /// lotar's merge doesn't start there. Whether it was trusted before is
+    /// unknown by now, so that stays with the merge agent.
+    fn finish_landing(&mut self, landed_on: &str) -> Result<(), Stop> {
+        let root = self.repo_root.clone();
+        let ours = |merge: &Self| {
+            let mut commits = landed_commits(&root, landed_on);
+            commits.retain(|commit| commit.what.as_deref().is_some_and(|subject| names_ticket(subject, merge.ticket_id)));
+            commits
+        };
+        let tip = rev_parse(&root, "HEAD").ok_or_else(|| hand_off("the main checkout has no commit"))?;
+        self.done.push(format!("`{}` was in `{}` already, but not pushed: took the steps an earlier merge left", self.branch, self.main));
+        self.landed = ours(self);
+        self.install_main(landed_on, &tip)?;
+        // Another ticket's commit may be main's tip by now: it isn't ours to amend.
+        if git(&root, &["log", "-1", "--format=%s", &tip]).is_ok_and(|subject| names_ticket(&subject, self.ticket_id)) {
+            self.amend_tasks(&tip)?;
+        }
+        // Commits on top of the landed ones count as others' too.
+        self.push("HEAD")?;
+        self.finding_check()?;
+        self.landed = ours(self);
         Ok(())
     }
 

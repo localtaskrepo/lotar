@@ -1,12 +1,14 @@
 title: 'Budget planner: the cost factor jumps at a window''s start, 5 closed tickets are too few'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-25T19:07:48.389937+00:00
-modified: 2026-12-25T21:53:19.980660+00:00
+modified: 2026-12-25T22:03:40.940245+00:00
 effort: 2.28pt
+relationships:
+  related:
+  - DEV-1523
 comments:
 - date: 2026-12-25T21:29:21.939834+00:00
   author: claude
@@ -50,9 +52,45 @@ comments:
     - Reran: `cargo nextest run --cargo-profile dev -E 'test(/budget_planner/)'` (20 passed), `rustfmt --check` on both Rust files, `cargo clippy -p lotar-agent --all-targets -D warnings` (clean).
     - Not UI work; no stray files. No findings filed.
   job: job-20261225T212946.467Z-97
+- date: 2026-12-25T22:01:46.739546+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1844` is in `main`.
+
+    - Rebase onto `main` changed nothing (`397e61ce2b57`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 8 min on `397e61ce2b57`: https://github.com/localtaskrepo/lotar/actions/runs/51852780023
+    - Fast-forwarded `main` to `397e61ce2b57`
+    - Amended the pending `.tasks` changes into the merged commit: `361e6edb7a5c`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 361e6edb7
+      what: 'DEV-1844 Budget planner: the cost factor jumps at a window''s start, 5 closed tickets are too few'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51852780023'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51852780023'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51852780023'
+- date: 2026-12-25T22:03:25.761569+00:00
+  author: automation
+  text: DEV-1844 is on main (`@localtaskrepo/lotar` at `361e6edb7`, `step lotar` at `361e6edb7`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 361e6edb7a5c3b82c9ecdaca42a6cae6cd66ca5c
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4539624d7eca5b5285b33aa2d5b548317447ef002c4d0a6b40b6f099dde3eb49
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A25ed019b750cfa0f7cd3a555968e00bd4b3e5eef93565b25a1f849584b0fbdfa
+releases:
+- 34
 description: |-
   `fit_cost_factor` in `crates/lotar-agent/src/services/budget_planner.rs` trusts any 5 closed tickets (`MIN_CLOSED`). standards' `scripts/planner.ts` had the same rule and its factor went from 1.18 to 1.79 within an hour of the 2026-12-22 reset, then settled near 1.28 (standards STD-1433). It matters when many tickets wait right after a reset, and once standards switches to this planner (standards STD-1175).
 
@@ -67,7 +105,6 @@ description: |-
   - [x] `docs/help/agent.md` ("Costs") describes the rule.
 tags:
 - spare
-- job-paused
 history:
 - at: 2026-12-25T19:07:52.504377+00:00
   actor: claude
@@ -149,4 +186,43 @@ history:
   - field: tags
     old: spare
     new: spare, job-paused
+- at: 2026-12-25T22:01:48.159171+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, job-paused
+    new: spare, live-pending
+- at: 2026-12-25T22:03:25.280312+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-25T22:03:26.154977+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-25T22:03:26.785670+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-25T22:03:28.213160+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-25T22:03:40.414701+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-25T22:03:40.940245+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
 fix_provider: claude
