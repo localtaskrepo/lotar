@@ -431,7 +431,7 @@ pub struct SprintBacklogArgs {
     #[arg(long = "query-term", hide = true, allow_hyphen_values = true)]
     pub query_terms: Vec<String>,
     /// Restrict results to a specific project prefix (e.g. TEST)
-    #[arg(long)]
+    #[arg(long, short = 'p')]
     pub project: Option<String>,
     /// Filter by one or more task tags
     #[arg(long = "tag")]

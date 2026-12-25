@@ -1,11 +1,11 @@
 title: Short option -p is refused after config show, sprint backlog and four more commands, where --project works
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-25T10:00:29.413729+00:00
-modified: 2026-12-25T10:16:35.476268+00:00
+modified: 2026-12-25T10:37:20.335031+00:00
 effort: 2.30pt
 relationships:
   related:
@@ -39,8 +39,22 @@ comments:
       reason: the merge runs them
     next: Review
   job: job-20261225T100141.150Z-65
+- date: 2026-12-25T10:37:03.405994+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read**: `494862f92` (`git diff main...HEAD`: `config.rs`, `sprint.rs`, `release.rs` get `short = 'p'`, plus `dev1810_short_project_option_test.rs`), the ticket, DEV-1806, DEV-1809, `docs/help/cli-tour.md`, `serve.rs`. No stray files, one commit.
+    - **Done when**: every box holds. `config init`/`init` keep `-p` as the project name, as `--project` is. The command-walk test catches a regression: clap skips propagating the global `--project` when a command has its own, so a local `--project` without `-p` shows up in the list.
+    - **Reran**: `cargo nextest run -E 'test(/^dev1810_/) | test(/cli_serve/)'`: 106 passed. `cargo clippy --all-targets --all-features -D warnings`: clean. `rustfmt --check` on the 4 files: clean.
+    - **By hand**: the installed `lotar config show -p AUTH` still fails (`unexpected argument '-p'`), so the bug is real. With the branch build, `serve --help` lists `-p, --port` and `sprint backlog --help` lists `-p, --project`.
+    - **Not run**: full suites and smoke, which the merge runs. No UI is touched, so there was no UI review.
+    - `worktree.ts create` printed nothing and didn't fail.
+    - No minor findings, so no tickets filed.
+  job: job-20261225T101639.044Z-77
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad9398824d2de4b9ecc21d301820809ccf9ba4dd4ea0028f1a02261aaae3d58a8
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6ef30cd790198626743720c56625a3e4e6c6612b3d87c53df7fea7b1efcf14b4
 description: |-
   `-p` is documented as the short form of `--project` for every command except `serve` (`docs/help/cli-tour.md`, `docs/help/serve.md`). After six commands it is refused, though `--project` works there.
 
@@ -114,4 +128,27 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-25T10:34:57.894443+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6ef30cd790198626743720c56625a3e4e6c6612b3d87c53df7fea7b1efcf14b4
+- at: 2026-12-25T10:37:20.109645+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-25T10:37:20.335031+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
 fix_provider: claude

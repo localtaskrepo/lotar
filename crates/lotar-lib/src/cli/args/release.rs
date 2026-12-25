@@ -117,7 +117,7 @@ pub struct ReleaseBacklogArgs {
     #[arg(long = "query-term", hide = true, allow_hyphen_values = true)]
     pub query_terms: Vec<String>,
     /// Restrict results to a project prefix (e.g. TEST)
-    #[arg(long)]
+    #[arg(long, short = 'p')]
     pub project: Option<String>,
     /// Maximum number of tickets to show
     #[arg(long, default_value_t = 20)]

@@ -19,7 +19,7 @@ pub enum ConfigAction {
 #[derive(Args)]
 pub struct ConfigShowArgs {
     /// Show project-specific configuration
-    #[arg(long)]
+    #[arg(long, short = 'p')]
     pub project: Option<String>,
 
     /// Explain where each value comes from (env, home, global, project, default)
@@ -64,7 +64,7 @@ pub struct ConfigInitArgs {
     pub prefix: Option<String>,
 
     /// Project name
-    #[arg(long)]
+    #[arg(long, short = 'p')]
     pub project: Option<String>,
 
     /// Copy settings from another project
@@ -127,7 +127,7 @@ pub struct ConfigInitArgs {
 #[derive(Args)]
 pub struct ConfigValidateArgs {
     /// Validate specific project configuration
-    #[arg(long)]
+    #[arg(long, short = 'p')]
     pub project: Option<String>,
 
     /// Validate global configuration instead of project
@@ -150,7 +150,7 @@ pub struct ConfigNormalizeArgs {
     pub global: bool,
 
     /// Normalize a specific project configuration (by prefix)
-    #[arg(long)]
+    #[arg(long, short = 'p')]
     pub project: Option<String>,
 
     /// Actually write the normalized file(s) to disk (otherwise dry-run)

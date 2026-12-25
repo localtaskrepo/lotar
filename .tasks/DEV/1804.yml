@@ -1,16 +1,16 @@
 title: 'Custom accent colour: button text is white where black is far easier to read (2.8:1 with the default #0ea5e9)'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-25T06:29:59.127515+00:00
-modified: 2026-12-25T10:00:41.826145+00:00
+modified: 2026-12-25T10:31:38.735367+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-1794
   - DEV-1803
+  - DEV-1523
 comments:
 - date: 2026-12-25T09:55:19.348752+00:00
   author: claude
@@ -118,6 +118,44 @@ comments:
     - **Fix agent's screenshots** (read): Preferences, 404 hovered, month picker. No problems.
     - No minor findings, no tickets filed.
   job: job-20261225T095723.717Z-96
+- date: 2026-12-25T10:25:38.196650+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1804` is in `main`.
+
+    - Rebased `agent/DEV-1804` onto `main` (`bef38caf6219`): `53f0d7ac09ce`
+    - Waited 2 min after CI for the merge of DEV-1803 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 16 min on `53f0d7ac09ce`: https://github.com/localtaskrepo/lotar/actions/runs/51767965333
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1804` onto `main` (`ec8d0e75eac3`): `2bd9edec56cc`
+    - The CI run passed on `53f0d7ac09ce`, and the rebase onto `main` was clean: `2bd9edec56cc` landed without a new run
+    - Fast-forwarded `main` to `2bd9edec56cc`
+    - Amended the pending `.tasks` changes into the merged commit: `5c2afe2076c9`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 5c2afe207
+      what: 'DEV-1804 Custom accent colour: button text is white where black is far easier to read (2.8:1 with the default #0ea5e9)'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51767965333, on `53f0d7ac09ce` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51767965333, on `53f0d7ac09ce` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51767965333, on `53f0d7ac09ce` before a clean rebase'
+- date: 2026-12-25T10:31:18.658361+00:00
+  author: automation
+  text: DEV-1804 is on main (`@localtaskrepo/lotar` at `5c2afe207`, `step lotar` at `5c2afe207`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 5c2afe2076c9667feae11fdf4b30b9f6ee98452b
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aec5e69eccce811c9e4c7b1987f52c25dab65908cfc252db181d706834a92424c
 - attachment: calendar-month-picker-after-dark-1440.a0aaaf742c21756cea849824b56aa8ff.png
@@ -169,6 +207,8 @@ references:
 - attachment: preferences-before-light-1920.dc4bdc38ecfbcfd764e600473c4e387b.png
 - attachment: preferences-before-light-390.017d144bee5e0ba024a9f7d5ed79c2d5.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad34149ca5b03db8e9a6e23798f355f6e086e16205c5115e9139f1330ad7761e6
+releases:
+- 34
 description: |-
   With a custom accent colour (Preferences), the text on accent buttons is white for most mid-tone colours, where black is far easier to read.
 
@@ -522,5 +562,44 @@ history:
     new: '@merge'
   - field: tags
     old: ui, spare, review-passed
+    new: ui, spare
+- at: 2026-12-25T10:25:39.893770+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, live-pending
+- at: 2026-12-25T10:31:18.204132+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-25T10:31:19.113024+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-25T10:31:19.750806+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-pending
+    new: ui, spare, live-closing
+- at: 2026-12-25T10:31:20.983794+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-25T10:31:38.234244+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-25T10:31:38.735367+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-closing
     new: ui, spare
 fix_provider: claude
