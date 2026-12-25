@@ -1,0 +1,67 @@
+title: 'lotar effort saves another value than typed: +1h sets 1h instead of adding, 1 2 becomes 3pt, 0.004h becomes 0'
+status: InProgress
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-25T03:05:38.615123+00:00
+modified: 2026-12-25T03:16:02.997533+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-1787
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A60fa863e5e0dd883356f358604e82c87345b6ec4956dd60b7fd6736baa8e8ce6
+description: |-
+  Some effort values are accepted and saved as something else, without a warning. Found in spare pass DEV-1787 with `lotar` 0.18.0-next.18.
+
+  | Typed on a ticket with 1.50h | Saved | Why it misleads |
+  | --- | --- | --- |
+  | `lotar effort 2 +1h` | `1.00h` | `+1d` is relative in `lotar due-date`; here the estimate shrinks |
+  | `lotar effort 2 "1 2"` | `3pt` | two bare numbers are added up |
+  | `lotar effort 2 0.004h` | `0.00h` | rounds to zero |
+  | `lotar effort 2 0.001` | `0.00pt` | rounds to zero |
+
+  `lotar edit --effort +2h` and REST `/api/tasks/update` with `"effort": "+1h"` save the plain value too. `1h30m` is refused, but only with `invalid number`.
+
+  **Cause**: `parse_effort` in `crates/lotar-core/src/utils/effort.rs`. Rust's number parser reads `+1` as 1, `sum_tokens` adds bare numbers, and the saved text is rounded to two decimals after the checks.
+
+  ## Done when
+
+  - [ ] A value with a leading `+` is refused; the message says effort takes the full value, such as `2.5h`. (Adding to the present value would be a new feature and isn't part of this.)
+  - [ ] Two bare numbers such as `1 2` are refused. `1 hr 30 min`, `1d 2h` and `90m` work as today.
+  - [ ] A value above zero that would be saved as `0.00h` or `0.00pt` is refused; `0` still works.
+  - [ ] `1h30m` is either read as 1.5 hours or refused with a message that names `1h 30m`.
+  - [ ] The CLI (`add`, `edit`, `effort`), REST, MCP, automation `set:` and question options refuse the same values, and a refused value leaves the ticket unchanged.
+  - [ ] A ticket whose file already holds such a value still loads and can be edited, as `docs/help/effort.md` says.
+  - [ ] Failing test first; `docs/help/effort.md` lists the refused forms and minutes (`90m`).
+tags:
+- spare
+history:
+- at: 2026-12-25T03:05:40.570918+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-25T03:06:54.217098+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-25T03:06:54.618543+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-25T03:15:49.121056+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-25T03:16:02.997533+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A60fa863e5e0dd883356f358604e82c87345b6ec4956dd60b7fd6736baa8e8ce6

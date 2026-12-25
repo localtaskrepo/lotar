@@ -1,16 +1,65 @@
 title: lotar scan leaves trailing spaces in source files where it removes [key=value] blocks
-status: Todo
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-24T20:32:46.576482+00:00
-modified: 2026-12-24T20:34:57.797972+00:00
+modified: 2026-12-25T03:00:38.421240+00:00
 effort: 2.30pt
 relationships:
   related:
   - DEV-1771
   - DEV-1630
+  - DEV-1774
+  - DEV-1628
+  - DEV-1733
+comments:
+- date: 2026-12-25T02:58:20.566372+00:00
+  author: claude
+  text: |-
+    `lotar scan` no longer leaves stray spaces where it removes `[key=value]` blocks.
+
+    - **Rule**: one space stays before following text or a closing `*/` / `-->`, none at the line's end. Tabs next to a block count as spaces. Everything else on the line stays as written.
+    - **No spaces around the block**: none are added (`glued[tag=a]on` becomes `gluedon`, as before).
+    - **Where**: `strip_comment_attributes` in `crates/lotar-core/src/utils/scan.rs`, used by the CLI, dry run and REST. Ticket titles are unchanged.
+    - **Test**: `removed_blocks_leave_no_stray_spaces_on_any_surface` compares dry run and real scan, CLI and scan service (behind `POST /api/scan/run`), strip on and off, `\n` and `\r\n`. It failed before the fix.
+    - **Updated expectations**: four existing tests had the old stray spaces written in (`scan_bidir_references_test.rs`, `dev1628_scan_failed_line_test.rs`).
+    - **Your examples**, on the built binary in a scratch repository: clean lines, `git diff --check` reports nothing.
+    - **Docs**: one line in `docs/help/scan.md`.
+    - No overlap with `main`; no other running thread to tell.
+  report:
+    commits:
+    - hash: 4b7442bf8
+      what: a removed block takes the spaces next to it along
+    checks:
+    - command: npm run lint (each step run separately)
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/scan/)' (123 tests)
+      result: passed
+    - command: npm run test:changed (no UI or smoke spec reaches the change)
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261225T025259.523Z-61
+- date: 2026-12-25T03:00:15.594416+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read**: `4b7442bf8` (only commit on `main..HEAD`, no newer ticket branch), the ticket's Done when, the fix comment, DEV-1630's `coerce_entry_title`, recent `main` commits to the touched files (DEV-1733, DEV-1630, DEV-1628: nothing the fix conflicts with).
+    - **Logic**: `strip_comment_attributes` in `crates/lotar-core/src/utils/scan.rs:130` copies the comment verbatim and only trims blanks next to a removed top-level metadata block; one space stays before text or a closing token (`range.end < line.len()`), none at the line's end. Malformed, nested and unbalanced brackets behave as before; a line without a removed block comes back byte-identical, so `coerce_entry_title` titles are unchanged.
+    - **Surfaces**: `suggest_source_insertion` and `strip_scan_attributes` (`crates/lotar-core/src/scanner.rs:671,684`) both use it, so CLI, dry run and `POST /api/scan/run` agree; the new test `removed_blocks_leave_no_stray_spaces_on_any_surface` checks all of them, strip on/off, `\n` and `\r\n`, end / middle / `*/` / `-->` cases.
+    - **Failed before**: the old expectations in `scan_bidir_references_test.rs` and `dev1628_scan_failed_line_test.rs` held the stray spaces, so the new cases could not pass on the old code.
+    - **Reran**: `cargo nextest run --cargo-profile dev -E 'test(/scan/)'` 123 passed (incl. `strip_does_not_collapse_spacing_or_alignments`); `cargo clippy --workspace --all-targets -- -D warnings` clean; `rustfmt --check` and `prettier --check` on the changed files clean.
+    - **Docs**: one line next to `--strip-attributes` in `docs/help/scan.md`, matches the code.
+    - No UI change, no stray files; no minor findings filed. `worktree.ts create` ran without output.
+  job: job-20261225T025855.855Z-15
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abdcedd66353d4d04eee269ee7615e297d84fd9710b7be368f0b63bd0e4848244
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2b4453d9b4c0a75c378afba2bfc01efbcace791291ffec3968ad4cc709867060
 description: |-
   `lotar scan` writes the ticket key into the source line and removes the `[key=value]` blocks (`scan.strip_attributes`, on by default). The spaces around the blocks stay, so the changed line ends in spaces or has a double space in the middle. `git diff --check` reports it, and whitespace hooks and formatters object.
 
@@ -24,12 +73,12 @@ description: |-
   Cause: `strip_bracket_attributes` (`crates/lotar-core/src/utils/scan.rs`) drops only the block. `Scanner::suggest_source_insertion` and `strip_scan_attributes` (`crates/lotar-core/src/scanner.rs`) use it for the source line. `coerce_entry_title` (`crates/lotar-lib/src/services/scan_service.rs`) already cleans ticket titles (DEV-1630); the source line was not covered.
 
   ## Done when
-  - [ ] A removed block takes the spaces next to it along: no spaces at the line's end, one space where text follows, one space before a closing `*/` or `-->`.
-  - [ ] Everything else on the line stays as written: indentation, alignment before the comment, double spaces not next to a removed block, brackets that are no metadata, and `\r\n` endings. `strip_does_not_collapse_spacing_or_alignments` still passes.
-  - [ ] A line without a removed block, and every line with `--strip-attributes false`, changes only by the key.
-  - [ ] The dry run, the real CLI scan and REST `POST /api/scan/run` give the same line.
-  - [ ] Tests, failing before the fix, cover blocks at the end, in the middle and before `*/` and `-->`.
-  - [ ] `docs/help/scan.md` says it in one line next to `--strip-attributes`.
+  - [x] A removed block takes the spaces next to it along: no spaces at the line's end, one space where text follows, one space before a closing `*/` or `-->`.
+  - [x] Everything else on the line stays as written: indentation, alignment before the comment, double spaces not next to a removed block, brackets that are no metadata, and `\r\n` endings. `strip_does_not_collapse_spacing_or_alignments` still passes.
+  - [x] A line without a removed block, and every line with `--strip-attributes false`, changes only by the key.
+  - [x] The dry run, the real CLI scan and REST `POST /api/scan/run` give the same line.
+  - [x] Tests, failing before the fix, cover blocks at the end, in the middle and before `*/` and `-->`.
+  - [x] `docs/help/scan.md` says it in one line next to `--strip-attributes`.
 tags:
 - spare
 history:
@@ -54,3 +103,62 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-25T02:53:14.145659+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-25T02:53:15.795998+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abdcedd66353d4d04eee269ee7615e297d84fd9710b7be368f0b63bd0e4848244
+- at: 2026-12-25T02:58:20.223264+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+- at: 2026-12-25T02:58:34.098270+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-25T02:58:35.635222+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1774"]}'
+- at: 2026-12-25T02:59:04.184961+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2b4453d9b4c0a75c378afba2bfc01efbcace791291ffec3968ad4cc709867060
+- at: 2026-12-25T03:00:16.875723+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1628","DEV-1733"]}'
+- at: 2026-12-25T03:00:18.059122+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-25T03:00:38.421240+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude

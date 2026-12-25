@@ -1,11 +1,11 @@
 title: Due date 'this friday' or 'by friday' typed on a Friday means a week later
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-24T18:21:47.702433+00:00
-modified: 2026-12-25T01:05:20.895289+00:00
+modified: 2026-12-25T03:17:37.952421+00:00
 effort: 2.29pt
 relationships:
   related:
@@ -55,9 +55,52 @@ comments:
     - **Otherwise OK:** the `parse_weekday_phrases` change and its fixed-date test in `crates/lotar-core/src/utils/time.rs` do what Done when asks. `next friday` and `fri` are unchanged, and `this week` and `next week monday` still fall through. The line in `docs/help/due-date.md:52` is accurate. `rustfmt --check` passes, and so does `cargo nextest ... -E 'test(weekday)'`.
     - **Not run:** `npm run lint`, `npm run test:changed`. `worktree.ts create` passed.
   job: job-20261225T010416.402Z-11
+- date: 2026-12-25T03:14:34.709979+00:00
+  author: claude
+  text: |-
+    Fixed the review's finding: the older weekday test now also passes on a Friday.
+
+    - **Finding:** valid, and the review read HEAD (`9c45bd1f6`). `parse_weekday_phrases` in `crates/lotar-lib/tests/due_date_new_formats_test.rs` now accepts today for `this friday` and `by fri`. `fri` and `next week monday` must still be later than today.
+    - **Seen on a Friday:** with `TZ=Pacific/Kiritimati` (already Friday 2026-12-25 there) all 6 targeted tests pass, and also with the local date (Thursday).
+    - **Unchanged:** the parser, its fixed-date test and the help page.
+    - **Commit:** amended, `9c45bd1f6` is now `838731d1f`.
+  report:
+    commits:
+    - hash: 838731d1f
+      what: this/by <weekday> give today on the named day; older test accepts that
+    checks:
+    - command: TZ=Pacific/Kiritimati cargo nextest run --cargo-profile dev -E 'test(/^due_date_new_formats_test::/) | test(weekday)'
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^due_date_new_formats_test::/) | test(weekday)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches these files
+    next: Review 838731d1f
+  job: job-20261225T031155.186Z-35
+- date: 2026-12-25T03:17:17.814092+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    The fix in `838731d1f` (HEAD) does what Done when asks, and the earlier Friday test failure is fixed.
+
+    - **Parser:** in `crates/lotar-core/src/utils/time.rs:368`, `this`/`by` now return today when today is the named day. `next <day>` and a bare weekday still go to `next_occurrence`, which adds a week on that day. `next_occurrence` is only called here. `this week` and `next week monday` still fall through.
+    - **Test:** `weekday_phrases_on_the_named_day_and_on_another_day` uses a fixed date (Friday 2026-12-25 and a Wednesday) and covers all four forms. With the old code it fails, because `this friday` on a Friday gave a week later.
+    - **Older test:** `due_date_new_formats_test.rs:73-77` now accepts today only for `this`/`by`.
+    - **Docs:** the line added at `docs/help/due-date.md:52` matches the code.
+    - **Main:** DEV-1760 (`37268db23`) also edits `due-date.md`, but `git merge-tree` shows no conflict.
+    - **Rerun:** `cargo nextest run --cargo-profile dev -E 'test(weekday) | test(/^due_date_new_formats_test::/)'`: 6/6 passed, both locally (Thursday) and with `TZ=Pacific/Kiritimati` (already Friday there). `rustfmt --check` on both files passes. `cargo clippy -p lotar-core --all-targets -D warnings` is clean. `worktree.ts create` passed.
+    - **Not run:** `npm run lint`, `npm run test:changed`. The fix agent reports both passed; the merge runs the full suites.
+    - No stray files, no UI changes, no minor findings, no tickets filed.
+  job: job-20261225T031535.648Z-43
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac419e35c9e5cd578763c3e8a7c7e1b4ed7388d6d4cf4e5c4541c7939d7d4e3c1
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3dbb1978fdc7b8c83ae199cabd685018df538686fae3ecee36a95daaa10a9457
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A759726360fcc8223e091c008914e7f0290e45256abcf4d82351377d874882a2f
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5caaef48dae716c472aa1bb5e8b5beb3ae968777942bcf5b93410392506a045a
 description: |-
   On the named day itself, `this <weekday>` and `by <weekday>` give the date one week later, so a ticket due today gets a due date seven days too late.
 
@@ -68,11 +111,11 @@ description: |-
   - The same parser reads scan attributes (`[due=...]`), sprint `--at` values and dates in automation conditions.
 
   ## Done when
-  - [ ] On the named day, `this <weekday>` and `by <weekday>` give today. On other days they give the same date as now.
-  - [ ] `next <weekday>` stays as it is: on the named day it gives the date a week later.
-  - [ ] A bare weekday (`fri`) stays as it is.
-  - [ ] `docs/help/due-date.md` says what each form gives on the named day.
-  - [ ] A test with a fixed date, not the day it runs on, covers all four forms on the named day and on another day. It fails before the fix.
+  - [x] On the named day, `this <weekday>` and `by <weekday>` give today. On other days they give the same date as now.
+  - [x] `next <weekday>` stays as it is: on the named day it gives the date a week later.
+  - [x] A bare weekday (`fri`) stays as it is.
+  - [x] `docs/help/due-date.md` says what each form gives on the named day.
+  - [x] A test with a fixed date, not the day it runs on, covers all four forms on the named day and on another day. It fails before the fix.
 tags:
 - spare
 - review-returned
@@ -142,5 +185,53 @@ history:
     new: '@fix'
   - field: tags
     old: spare, review-blocked
+    new: spare, review-returned
+- at: 2026-12-25T03:12:13.779332+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-25T03:12:17.860155+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A759726360fcc8223e091c008914e7f0290e45256abcf4d82351377d874882a2f
+- at: 2026-12-25T03:14:34.472033+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -5 lines
+- at: 2026-12-25T03:14:47.260916+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-25T03:16:15.404782+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5caaef48dae716c472aa1bb5e8b5beb3ae968777942bcf5b93410392506a045a
+- at: 2026-12-25T03:17:22.854233+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare, review-returned
+    new: spare, review-returned, review-passed
+- at: 2026-12-25T03:17:37.952421+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-returned, review-passed
     new: spare, review-returned
 fix_provider: claude

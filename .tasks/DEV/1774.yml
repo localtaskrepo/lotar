@@ -1,15 +1,61 @@
 title: lotar completions generate crashes (abort, exit 134) when its reader closes the pipe
-status: Todo
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-24T20:32:57.365539+00:00
-modified: 2026-12-24T20:39:19.454112+00:00
+modified: 2026-12-25T03:10:32.855184+00:00
 effort: 2.30pt
 relationships:
   related:
   - DEV-1771
+  - DEV-1772
+comments:
+- date: 2026-12-25T02:58:34.890830+00:00
+  author: claude
+  text: |-
+    `lotar completions generate` no longer crashes when its reader closes the pipe; it exits 0 with nothing on stderr.
+
+    - **Fix** (`crates/lotar-lib/src/cli/handlers/completions.rs`): `render_completion` alone generates the script, in memory; stdout, `--output` and `install` write its result.
+    - **Write errors**: a failed write to `--output` (file or folder) or with `install --shell bash` is now a normal message with exit code 1. `install` for all shells still warns per shell and fails only when none could be installed, as its help says.
+    - **Other stdout errors** (such as a full disk behind `>`) are also an error with exit 1; only a closed pipe counts as success.
+    - **Tests**: two new ones in `completions_command_test.rs`, both failing before the fix with the `clap_complete` panic. One closes the pipe after 16 bytes for all five shells; the other limits the file size so the write fails (not on Windows).
+    - **Same scripts**: `diff -r` of the debug build's output before and after shows no difference for all five shells, on stdout, with `--output`, `--print` and `install`.
+    - **Overlap**: none; main has no commits beyond this branch's base, and the other running thread (DEV-1772) works on `lotar scan`.
+  report:
+    commits:
+    - hash: 99fd1bed4
+      what: generate completion scripts in memory, then write them
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^completions_command_test::/)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches these files
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+  job: job-20261225T025423.149Z-3
+- date: 2026-12-25T03:10:21.970394+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read**: `git diff main..HEAD` (one commit `99fd1bed4`, `completions.rs` + `completions_command_test.rs`), the ticket's Done when, and the fix comment. No recent main commits touch the file (last: `7d2585f8e`).
+    - **Done when**: `render_completion` alone generates the script, in memory. Stdout, `--output` (file or folder) and `install` write its result. Only `BrokenPipe` on stdout counts as success. The folder case keeps clap's file name (`Generator::file_name`, the same one `generate_to` used).
+    - **Test fails before the fix**: with main's `completions.rs` put back, both new tests fail with the `clap_complete` `shell.rs:86` panic; with the branch's code, `cargo nextest run --cargo-profile dev -E 'test(/^completions_command_test::/)'` gives 5/5 passed.
+    - **Same scripts**: I built the debug binary from main's code and from the branch's, and diffed all five shells on stdout, `--output` files and `--print`: identical; only the path in the success message differs, because the scratch folders differ.
+    - **Pipe**: `lotar completions generate --shell zsh | head -1` exits 0 with the branch's build, 101 with the panic before.
+    - **Lint**: `npm run lint:backend` (clippy `-D warnings`) and `npm run lint:fmt` pass. I didn't rerun the frontend lint: the branch changes no UI files.
+    - **Findings**: none; no stray files. No UI, so no ui-review. Setup with `worktree.ts create` passed.
+  job: job-20261225T030714.723Z-26
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae7ecc5b6b4573593e58dd844f593765a834be694170a6ef694d41af16d6b65a4
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3267b37ae40bcc6f0d189e4b036c14c98fe73bf01d1963cf60ecab39fd3cd32c
 description: |-
   `lotar completions generate --shell zsh | head -1` ends with a Rust panic on stderr and exit code 134. Other commands end quietly: `lotar help agent`, `list`, `changelog` and `--format json config show` each exited 0 in the same test, 3 of 3 times.
 
@@ -26,11 +72,11 @@ description: |-
   `render_completion` in the same file already generates into memory.
 
   ## Done when
-  - [ ] `lotar completions generate --shell <any of the five>` with a reader that closes early prints no panic and exits 0, like the other commands.
-  - [ ] A write error on `--output <file>` or `completions install` is a normal error message with exit code 1, no panic.
-  - [ ] The scripts themselves are byte for byte the same as before, on stdout, with `--output` and with `--print`.
-  - [ ] One function generates the script; the stdout and file branches write its result.
-  - [ ] A test, failing before the fix, closes the pipe after the first bytes and checks the exit code and stderr (in `completions_command_test.rs`).
+  - [x] `lotar completions generate --shell <any of the five>` with a reader that closes early prints no panic and exits 0, like the other commands.
+  - [x] A write error on `--output <file>` or `completions install` is a normal error message with exit code 1, no panic.
+  - [x] The scripts themselves are byte for byte the same as before, on stdout, with `--output` and with `--print`.
+  - [x] One function generates the script; the stdout and file branches write its result.
+  - [x] A test, failing before the fix, closes the pipe after the first bytes and checks the exit code and stderr (in `completions_command_test.rs`).
 tags:
 - spare
 history:
@@ -50,3 +96,57 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-25T02:55:08.399966+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-25T02:55:21.557819+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae7ecc5b6b4573593e58dd844f593765a834be694170a6ef694d41af16d6b65a4
+- at: 2026-12-25T02:58:34.332540+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -5 lines
+- at: 2026-12-25T02:58:35.635413+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1772"]}'
+- at: 2026-12-25T02:58:48.859048+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-25T03:07:22.368680+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3267b37ae40bcc6f0d189e4b036c14c98fe73bf01d1963cf60ecab39fd3cd32c
+- at: 2026-12-25T03:10:32.069854+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-25T03:10:32.855184+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude

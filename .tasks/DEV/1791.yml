@@ -1,0 +1,63 @@
+title: 'A queued merge loses its place in the check-lock line while a provider hold is set: merges wait up to 14 h'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-25T03:06:03.331551+00:00
+modified: 2026-12-25T03:06:46.133579+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-1192
+  - DEV-1265
+  - DEV-1280
+  - DEV-1777
+description: |-
+  A queued merge loses its place in the machine's check-lock line while any provider hold is set, so runs that come later go first. Repositories whose merges need the whole lock suffer most. Found in the friction pass DEV-1777.
+
+  ## Evidence
+
+  - On 2026-12-25 at about 03:00Z some 75 merges waited in 9 folders, most for the check lock. OPGA had 34, the oldest for 14 h; its first in line, OPGA-164 (Medium), had waited 9.5 h.
+  - OPGA and CUR set no `agent.merge.check_cores`, so their merges need all 14 cores free. Merges with a share (QIS 6, LOCA 2, G 2) and other check runs keep taking cores.
+  - Watched `/tmp/lotar-check-lock-47586`: the file of the queued merge LOCA-1565 was made at 03:00:18Z and still not touched again 120 s later. No file of an OPGA or CUR merge was seen from 03:01:34 to about 03:05Z (samples with short gaps), though both queues said their first merge waits for the lock. At 03:04:07Z 12 of 14 cores were free and no queued merge was in line.
+  - These folders have held `antigravity` since 2026-12-22 and `codex` since 2026-12-23.
+
+  ## Cause (read in the code, not yet reproduced in a test)
+
+  - DEV-1192: the queue worker keeps a file for the first queued merge and touches it "each round". A file untouched for 30 s counts as gone (`STALE` in `crates/lotar-agent/src/services/agent_job_service/check_lock.rs`).
+  - DEV-1265 and DEV-1280, a day later: `held_looks` in `agent_queue_service.rs` skips the look at an unchanged queue for 30 s (`LOOK_EVERY`) when a gate, usage hold or pause is set, also one of a provider the merge doesn't use. Only that look touches the file.
+  - So the file goes stale before the next look, and that look makes a new file at the end of the line. The 120 s gap shows that looks can also come much later than 30 s; why is not known.
+
+  ## Fix (proposal)
+
+  Touch the place of a waiting merge in every worker pass, also when the look is skipped, or from a small timer of its own so a slow pass over many folders can't let it go stale. Don't bring back the full look on every pass: DEV-1265 removed it for its CPU cost.
+
+  ## Done when
+
+  - [ ] A queued merge that waits only for the check lock keeps the same place in line until it starts, also while a provider hold or pause is set and when one worker pass takes longer than 30 s
+  - [ ] A run that joins the line later waits behind it, also when that run needs fewer cores
+  - [ ] When the merge starts, leaves the queue or its worker dies, its place goes within about 30 s, as today
+  - [ ] A test with a held provider and a merge waiting for the lock fails before the fix and passes after it
+  - [ ] The worker still skips looks at an unchanged held queue (the DEV-1265 and DEV-1280 tests pass)
+  - [ ] `docs/help/agent.md` agrees with the behaviour
+tags:
+- agent
+- spare
+history:
+- at: 2026-12-25T03:06:05.974452+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-25T03:06:45.930014+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent
+    new: agent, spare
+- at: 2026-12-25T03:06:46.133579+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

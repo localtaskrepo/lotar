@@ -85,7 +85,7 @@ fn metadata_and_ticket_detection_ignore_literals_before_real_comment() {
                 assert!(tasks[0].1.priority.as_str().eq_ignore_ascii_case("high"));
                 assert_eq!(
                     fs::read_to_string(&source).unwrap(),
-                    format!("{prefix}{token} TODO ({}): real {}\n", tasks[0].0, if strip { "" } else { "[priority=high]" })
+                    format!("{prefix}{token} TODO ({}): real{}\n", tasks[0].0, if strip { "" } else { " [priority=high]" })
                 );
             }
         }
@@ -140,7 +140,7 @@ fn json_and_text_apply_equally_and_dry_run_never_writes() {
         let tasks = tf.create_storage().search(&Default::default());
         assert_eq!(tasks.len(), 1);
         assert_eq!(tasks[0].1.priority.as_str(), "High");
-        assert_eq!(fs::read_to_string(&source).unwrap(), format!("const [value = 1] = values; // TODO ({}): repair \n", tasks[0].0));
+        assert_eq!(fs::read_to_string(&source).unwrap(), format!("const [value = 1] = values; // TODO ({}): repair\n", tasks[0].0));
     }
 }
 
@@ -248,11 +248,78 @@ fn failed_atomic_source_write_compensates_created_task() {
 fn metadata_stripping_is_confined_to_comment_segment() {
     let scanner = lotar::scanner::Scanner::new(std::path::PathBuf::from("."));
     for (input, expected) in [
-        ("const [value = 1] = xs; // TODO: fix [priority=high] [not metadata =]", "const [value = 1] = xs; // TODO: fix  [not metadata =]"),
-        ("/* TODO: fix [tag=scan] */ const [value = 1] = xs;", "/* TODO: fix  */ const [value = 1] = xs;"),
-        ("// TODO: fix [broken=[value=1]] [tag=scan]", "// TODO: fix [broken=[value=1]] "),
+        ("const [value = 1] = xs; // TODO: fix [priority=high] [not metadata =]", "const [value = 1] = xs; // TODO: fix [not metadata =]"),
+        ("/* TODO: fix [tag=scan] */ const [value = 1] = xs;", "/* TODO: fix */ const [value = 1] = xs;"),
+        ("// TODO: fix [broken=[value=1]] [tag=scan]", "// TODO: fix [broken=[value=1]]"),
     ] {
         assert_eq!(scanner.strip_scan_attributes(input), expected);
+    }
+}
+
+/// DEV-1772: a removed block takes the spaces next to it along, the rest of
+/// the line stays, and every scan surface writes or shows the same line.
+#[test]
+fn removed_blocks_leave_no_stray_spaces_on_any_surface() {
+    let cases = [
+        // (file, line, the line stripped, `KEY` standing for the ticket key)
+        ("main.rs", "// TODO: first thing [assignee=sam] [priority=high]  [tags=x,y]", "// TODO KEY: first thing"),
+        ("main.rs", "// TODO: end [tag=a]  ", "// TODO KEY: end"),
+        ("main.rs", "// TODO: one [priority=high] two [tag=a]", "// TODO KEY: one two"),
+        ("main.rs", "// TODO: tabs\t[tag=a]\ttwo", "// TODO KEY: tabs two"),
+        ("main.rs", "// TODO: glued[tag=a]on", "// TODO KEY: gluedon"),
+        ("main.rs", "// TODO: [priority=high]", "// TODO KEY:"),
+        ("main.rs", "/* TODO: b [priority=low] */", "/* TODO KEY: b */"),
+        ("main.rs", "/* TODO: b [priority=low]*/ let x = 1;  ", "/* TODO KEY: b */ let x = 1;  "),
+        ("main.rs", "/* TODO: opens [tag=a] ", "/* TODO KEY: opens"),
+        ("main.html", "<!-- TODO: b [priority=low] [tag=a] -->", "<!-- TODO KEY: b -->"),
+        (
+            "main.rs",
+            "\t  let a  =  1;     // TODO: keep  this [tag=a] arr[0]  [not metadata]  ",
+            "\t  let a  =  1;     // TODO KEY: keep  this arr[0]  [not metadata]  ",
+        ),
+        ("main.rs", "// TODO: no  block [not metadata]  ", "// TODO KEY: no  block [not metadata]  "),
+    ];
+    for (file, line, stripped) in cases {
+        for strip in [true, false] {
+            let expected = if strip { stripped.to_string() } else { line.replacen("TODO", "TODO KEY", 1) };
+            for ending in ["\n", "\r\n"] {
+                let original = format!("{line}{ending}");
+                for service in [false, true] {
+                    let case = format!("{original:?} strip={strip} service={service}");
+                    let tf = TestFixtures::new();
+                    let source = tf.temp_dir.path().join(file);
+                    fs::write(&source, &original).unwrap();
+                    let (preview, applied) = if service {
+                        let resolver = lotar::workspace::TasksDirectoryResolver::resolve(Some(tf.tasks_root.to_str().unwrap()), None).unwrap();
+                        let run = |dry_run| {
+                            let mut scan = request(&source);
+                            scan.dry_run = dry_run;
+                            scan.strip_attributes = Some(strip);
+                            let response = lotar::services::scan_service::ScanService::run(&resolver, scan).unwrap();
+                            response.entries[0].updated_line.clone().unwrap()
+                        };
+                        (run(true), run(false))
+                    } else {
+                        let run = |extra: &[&str]| {
+                            let output = common::cargo_bin_in(&tf).args(["scan", &format!("--strip-attributes={strip}")]).args(extra).assert().success();
+                            let stdout = String::from_utf8(output.get_output().stdout.clone()).unwrap();
+                            let added = stdout.split('\n').find_map(|row| row.strip_prefix("    + "));
+                            added.unwrap_or_else(|| panic!("{case}: {stdout}")).to_string()
+                        };
+                        (run(&["--dry-run"]), run(&[]))
+                    };
+                    let id = tf.create_storage().search(&Default::default())[0].0.clone();
+                    let written = fs::read_to_string(&source).unwrap();
+                    assert_eq!(written, format!("{}{ending}", expected.replace("KEY", &format!("({id})"))), "{case}");
+                    let keyless = |text: &str| {
+                        let (before, rest) = text.split_once(" (").unwrap();
+                        format!("{before} KEY{}", rest.split_once(')').unwrap().1)
+                    };
+                    assert_eq!(keyless(&preview), expected, "{case}: dry run");
+                    assert_eq!(keyless(&applied), expected, "{case}: reported line");
+                }
+            }
+        }
     }
 }
 

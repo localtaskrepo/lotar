@@ -117,61 +117,49 @@ pub fn replace_line_contents(contents: &str, line_number_1based: usize, new_line
     found.then_some(out)
 }
 
-/// Strip parsed metadata from a comment segment, never from the surrounding source.
-pub fn strip_bracket_attributes(line: &str) -> String {
-    let mut out = String::with_capacity(line.len());
-    let mut depth = 0usize;
-    let mut buf = String::new(); // collect content when inside brackets
+/// Strip parsed metadata blocks from a comment's text; see [`strip_comment_attributes`].
+pub fn strip_bracket_attributes(text: &str) -> String {
+    strip_comment_attributes(text, 0..text.len())
+}
 
-    for ch in line.chars() {
+/// The comment at `range` of `line` without its parsed metadata blocks, never
+/// touching the surrounding source. A removed block takes the blanks next to it
+/// along: one space stays before following text or the comment's closing token,
+/// none at the line's end (DEV-1772). Malformed blocks and nested source
+/// expressions stay verbatim.
+pub(crate) fn strip_comment_attributes(line: &str, range: std::ops::Range<usize>) -> String {
+    const BLANKS: [char; 2] = [' ', '\t'];
+    let comment = &line[range.clone()];
+    let mut out = String::with_capacity(comment.len());
+    let (mut depth, mut open, mut copied) = (0usize, 0usize, 0usize);
+    for (index, ch) in comment.char_indices() {
         match ch {
             '[' => {
                 if depth == 0 {
-                    // starting a new top-level bracket; reset buffer and decide later
-                    buf.clear();
-                } else {
-                    // nested bracket content
-                    buf.push('[');
+                    open = index;
                 }
                 depth += 1;
             }
-            ']' => {
-                if depth > 0 {
-                    depth -= 1;
-                    if depth == 0 {
-                        // Keep malformed blocks and nested source expressions verbatim.
-                        if is_metadata_block(&buf) {
-                            // drop entire [ ... ] including its content; do not write anything
-                        } else {
-                            out.push('[');
-                            out.push_str(&buf);
-                            out.push(']');
-                        }
-                        buf.clear();
-                        continue;
-                    } else {
-                        // closing a nested level inside top-level; record literal
-                        buf.push(']');
-                        continue;
-                    }
+            ']' if depth > 0 => {
+                depth -= 1;
+                if depth > 0 || !is_metadata_block(&comment[open + 1..index]) {
+                    continue;
                 }
-                // Unbalanced ']' outside any bracket: write through
-                out.push(']');
-            }
-            c => {
-                if depth == 0 {
-                    out.push(c);
-                } else {
-                    buf.push(c);
+                out.push_str(&comment[copied..open]);
+                let text_end = out.trim_end_matches(BLANKS).len();
+                let after = &comment[index + 1..];
+                let rest = after.trim_start_matches(BLANKS);
+                let spaced = text_end < out.len() || rest.len() < after.len();
+                out.truncate(text_end);
+                if spaced && (!rest.is_empty() || range.end < line.len()) {
+                    out.push(' ');
                 }
+                copied = comment.len() - rest.len();
             }
+            _ => {}
         }
     }
-    // If brackets are unbalanced and we're still inside, write them back literally
-    if depth > 0 {
-        out.push('[');
-        out.push_str(&buf);
-    }
+    out.push_str(&comment[copied..]);
     out
 }
 

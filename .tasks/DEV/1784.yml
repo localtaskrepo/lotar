@@ -1,0 +1,52 @@
+title: stats effort --transitions finds nothing for 'done' or a misspelled status, without an error
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-25T02:59:24.639557+00:00
+modified: 2026-12-25T03:04:12.648883+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-1775
+  - DEV-1604
+description: |-
+  `lotar stats effort --transitions <STATUS>` compares the status letter by letter and never checks that it exists. A wrong result looks like "no work finished". Found in spare pass DEV-1775 with `lotar` 0.18.0-next.18 in a scratch project.
+
+  **Reproduce** (one ticket with effort `3h` went to `Done` in a commit)
+
+  - `--transitions Done` prints `3.00h  claude`.
+  - `--transitions done` prints `No tasks with effort found.`, exit code 0.
+  - `--transitions Dnoe` prints the same, exit code 0.
+  - For comparison: `lotar list status:done` finds the ticket, and `lotar list status:Dnoe` exits 1 and names the valid statuses.
+
+  **Cause**: `curr_status == trans_status` in `crates/lotar-lib/src/cli/handlers/stats/effort.rs`. DEV-1604 noted the exact comparison as unchanged; it was outside that ticket.
+
+  ## Done when
+
+  - [ ] Upper and lower case don't matter: `done`, `DONE` and `Done` give the same rows. A file that changes only the spelling of its status (`done` to `Done`) counts as no transition.
+  - [ ] A status that no covered project configures exits 1 and names the valid statuses, in text and JSON, as `lotar list` does. With `--global`, or without a chosen project, a status configured in any covered project is accepted.
+  - [ ] A valid status that no ticket reached in the window still prints the empty result with exit code 0.
+  - [ ] The rule for a status that was removed from the config but is in git history is the same as for a misspelled one: refused, with the list of valid statuses.
+  - [ ] Failing tests first; `docs/help/stats.md` says both.
+tags:
+- cli
+- spare
+history:
+- at: 2026-12-25T02:59:30.280854+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-25T03:04:12.304599+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-25T03:04:12.648883+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

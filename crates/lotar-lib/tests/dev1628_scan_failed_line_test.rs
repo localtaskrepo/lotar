@@ -62,7 +62,7 @@ fn an_invalid_line_is_reported_and_the_later_steps_still_run() {
     assert!(stderr.contains("a.rs:2: ") && stderr.contains("'zzz'"), "{stderr}");
     assert_eq!(
         fs::read_to_string(root.join("src/a.rs")).unwrap(),
-        "// TODO (SC-2): first thing \n// FIXME: bad prio [priority=zzz]\n// TODO (SC-3): third thing\n"
+        "// TODO (SC-2): first thing\n// FIXME: bad prio [priority=zzz]\n// TODO (SC-3): third thing\n"
     );
     assert_eq!(titles(&fixtures), ["first thing", "moved item", "third thing"]);
     let moved = fs::read_to_string(fixtures.tasks_root.join("SC/1.yml")).unwrap();

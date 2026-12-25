@@ -668,7 +668,7 @@ impl Scanner {
         let line = contents.lines().nth(line_number.checked_sub(1)?)?;
         let range = self.matched_source_comment_range(path, contents, line_number)?;
         if strip {
-            let stripped = crate::utils::scan::strip_bracket_attributes(&line[range.clone()]);
+            let stripped = crate::utils::scan::strip_comment_attributes(line, range.clone());
             let next_range = range.start..range.start + stripped.len();
             let line = format!("{}{}{}", &line[..range.start], stripped, &line[range.end..]);
             self.suggest_insertion_in_range(&line, key, next_range)
@@ -681,7 +681,7 @@ impl Scanner {
         let Some(range) = self.matched_comment_range(line) else {
             return line.to_string();
         };
-        format!("{}{}{}", &line[..range.start], crate::utils::scan::strip_bracket_attributes(&line[range.clone()]), &line[range.end..])
+        format!("{}{}{}", &line[..range.start], crate::utils::scan::strip_comment_attributes(line, range.clone()), &line[range.end..])
     }
 
     /// Suggest an idempotent insertion of ` (KEY)` right after the first signal word on the line.

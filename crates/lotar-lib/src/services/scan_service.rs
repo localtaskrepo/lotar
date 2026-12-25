@@ -562,7 +562,7 @@ pub(crate) fn coerce_entry_title(title: &str, rel_path: &str, line: usize) -> St
     let text = if stripped == title {
         title.trim().to_string()
     } else {
-        // A block removed mid-sentence leaves a double space.
+        // A title that lost a block gets single spaces throughout.
         stripped.split_whitespace().collect::<Vec<_>>().join(" ")
     };
     if text.is_empty() { format!("TODO in {}:{}", rel_path, line) } else { text }

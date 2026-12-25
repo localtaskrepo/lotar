@@ -1,0 +1,101 @@
+title: lotar's merge starts the merge agent when main holds another ticket's commit that is still being pushed
+status: InProgress
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-25T03:06:05.224986+00:00
+modified: 2026-12-25T03:09:17.198143+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-1709
+  - DEV-1673
+  - DEV-1659
+  - DEV-1777
+  - DEV-1693
+  - DEV-1698
+  - DEV-1707
+  - DEV-1723
+  - DEV-1730
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abd13ae919fbcde055ab20116e9091897ae948a31a69d1ce2b4bbcf69b66f4a2f
+description: |-
+  lotar's merge starts a paid merge agent when `main` holds another ticket's unpushed commit, though that commit is often being pushed at that moment. The checks have passed and the work is already on the local `main`; the agent only pushes. Found in the friction pass DEV-1777.
+
+  ## Evidence
+
+  4 times in the 30 h to 2026-12-25 03:00Z, among 344 merges without an agent. An earlier pass (DEV-1730) counted 6 in a week.
+
+  - DEV-1698: `main` held DEV-1693's commit. Its agent found that commit already on `origin` 53 s later and pushed only its own.
+  - DEV-1723: the same with DEV-1707's commit, about 40 s later.
+  - QIS-575: the list held its own earlier landed commit and QIS-581's. Its agent pushed both.
+  - QIS-581: waited behind QIS-575's landed but unpushed commit. Its agent couldn't push either.
+
+  ## Cause
+
+  Corrected 2026-12-25 from the git history: in none of the 4 cases was a push under way.
+
+  - DEV-1698, DEV-1723: `Merge::land` in `crates/lotar-agent/src/services/agent_job_service/merge.rs` reads main's tip once, before the checks. While this merge waited on CI, the other merge amended its commit (`346ff9446` became `0c7bcf8fd`, `503215b54` became `29e4e8e20`) and pushed it. `push()` then listed `@{u}..<old tip>`: a replaced copy that isn't on `main` at all. The other commit had been pushed 15 min before.
+  - QIS-575: the list held its own earlier landed commit, and QIS-581's finished one, which no running merge accounted for.
+  - QIS-581: a correct hand-off. QIS-575's commit had failed its push gate.
+
+  A push under way in another lotar process is still possible: the merge slot is per process, and several workers run on this Mac.
+
+  ## Fix
+
+  - Compare with main's tip right before the fast-forward, not the one from the merge's start.
+  - A commit whose subject starts with this ticket's ID counts as this merge's.
+  - When a merge job in another lotar process accounts for every other commit (its ticket's ID starts the subject), wait up to 10 minutes for it, then compare again. Within one process the merge slot rules this out.
+  - Otherwise hand off as today. Only finished work is pushed (owner 2026-11-12): never push another ticket's commit just because it is there.
+
+  ## Done when
+
+  - [ ] A commit another merge amended and pushed while this one waited on CI doesn't stop the push (DEV-1698, DEV-1723), and the report names only this ticket's commits
+  - [ ] A merge that finds another ticket's commit while that ticket's push is under way waits, then pushes without a merge agent
+  - [ ] An unpushed commit this ticket landed in an earlier round doesn't stop the push
+  - [ ] Commits no running merge or push accounts for still hand off, with the list as today, and are not pushed
+  - [ ] The wait has a limit, shows in the job's progress, and the merge comment says how long it took
+  - [ ] Tests cover the four cases; the first three fail before the fix
+  - [ ] `docs/help/agent.md` describes the wait
+tags:
+- agent
+- spare
+history:
+- at: 2026-12-25T03:06:06.561819+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1693","DEV-1698","DEV-1707","DEV-1723","DEV-1730"]}'
+- at: 2026-12-25T03:06:07.574881+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-25T03:06:48.922649+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent
+    new: agent, spare
+- at: 2026-12-25T03:06:49.088927+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-25T03:07:15.948500+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-25T03:07:23.422278+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abd13ae919fbcde055ab20116e9091897ae948a31a69d1ce2b4bbcf69b66f4a2f
+- at: 2026-12-25T03:09:17.198143+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +13 -5 lines

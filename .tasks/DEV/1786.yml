@@ -1,0 +1,66 @@
+title: lotar's tests leave harnessmux sockets in /tmp/harnessmux-<hash> for good (about 19,000 on this Mac)
+status: InProgress
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-25T02:59:48.506843+00:00
+modified: 2026-12-25T03:06:09.879162+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - harnessmux:HARN-239
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1e359fe9c9c98eb70eb9f6bf0a1f37760918c6484bcf910e09fcab3f90fbe238
+description: |-
+  Each run of the tests that start a harnessmux session leaves `/tmp/harnessmux-<hash>/<session>.sock` behind. Found in HARN-239.
+
+  **Cause (checked 2026-12-24)**
+  - The tests put `HARNESSMUX_HOME` in a temp directory. On macOS its path plus `sockets/<session>.sock` is over 100 bytes, so harnessmux puts the socket in `/tmp/harnessmux-<hash of the path>/`.
+  - lotar keeps its sessions open in the static `OWNED` (`crates/lotar-agent/src/services/agent_runner.rs`). A test process that exits doesn't drop it, so the session never ends and its socket stays.
+  - The temp directory is deleted; no `harnessmux prune` can find the hash again.
+
+  **Evidence**
+  - The built `lotar_agent` test binary, run with `a_taken_over_headless_job_resumes_its_session_on_the_host_and_brings`: passed, and left a new `/tmp/harnessmux-93daeafac4b6e244/lotar-dev933-job-dev933-resumed.sock` that no process holds.
+  - About 22,000 directories here, 2,362 of them empty. The names point to `hosted/tests.rs` (`lotar-dev998-t3`, `lotar-dev933-job-…`), the TEST project's jobs (`tmp…-TEST-1-fix`; `dev503_harness_jobs_test.rs` is one candidate, not run) and the UI smoke tests (`lotar-smoke-ui.agent-…`).
+
+  **Possible fix**
+  - Close the owned sessions at the end of a test fixture (its `Drop`, before the temp directory goes), or give the tests a `HARNESSMUX_HOME` short enough for `<home>/sockets/`, which goes with the temp directory.
+  - HARN-239 removes the directory when a session ends; that needs a harnessmux with the change, and does nothing for a session that never ends.
+
+  ## Done when
+  - The Rust tests and the UI smoke tests that start harnessmux sessions leave no new `/tmp/harnessmux-*` directory, compared before and after a run.
+  - The directories already in `/tmp` are deleted only with the owner's OK: ask him once the tests leave no new ones.
+tags:
+- health
+- spare
+custom_fields:
+  finding: tests:harnessmux-socket-leftovers
+history:
+- at: 2026-12-25T02:59:53.321609+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-25T03:04:17.009674+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-25T03:04:17.352344+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-25T03:06:08.163853+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-25T03:06:09.879162+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1e359fe9c9c98eb70eb9f6bf0a1f37760918c6484bcf910e09fcab3f90fbe238

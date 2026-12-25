@@ -1,0 +1,60 @@
+title: 'Calendar: Back to /calendar keeps showing the later month until the page reloads'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-25T02:59:24.631521+00:00
+modified: 2026-12-25T03:04:01.780828+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-1775
+  - DEV-1468
+description: |-
+  After paging forward in the calendar, the browser's Back button returns to the first address but not to the first month. Found in spare pass DEV-1775 with `lotar` 0.18.0-next.18 in Chromium, 1440 px wide.
+
+  **Reproduce** (in December 2026)
+
+  | Step | Address | Month shown |
+  | --- | --- | --- |
+  | Open the calendar | `/calendar` | December 2026 |
+  | Next month, twice | `/calendar?month=2027-02` | February 2027 |
+  | Back | `/calendar?month=2027-01` | January 2027 |
+  | Back | `/calendar` | **January 2027**, expected December 2026 |
+  | Reload | `/calendar` | December 2026 |
+
+  **Cause**: the route watcher in `view/pages/Calendar.vue` sets the month only when the address has `month`. Without it, the old month stays.
+
+  ## Done when
+
+  - [ ] Back or Forward to an address without `month` shows the current month, the same as opening that address.
+  - [ ] Back and Forward between addresses with `month` work as today.
+  - [ ] Opening or closing a ticket on the calendar, and changing the project or a filter, doesn't change the month shown (DEV-1468).
+  - [ ] The sprint schedule button still follows the address on Back.
+  - [ ] Failing test first in `view/__tests__/Calendar.spec.ts`.
+tags:
+- ui
+- spare
+history:
+- at: 2026-12-25T02:59:26.846418+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1468"]}'
+- at: 2026-12-25T02:59:29.080403+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-25T03:04:01.392727+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-25T03:04:01.780828+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

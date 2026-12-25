@@ -1,17 +1,17 @@
 title: Test a_takeover_continues_the_stopped_processes fails on Linux when SIGSTOP lands while the shell starts sleep
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-24T20:25:22.014999+00:00
-modified: 2026-12-25T02:21:52.841091+00:00
+modified: 2026-12-25T02:58:19.357508+00:00
 effort: 2.30pt
 relationships:
   related:
   - DEV-1762
   - DEV-1249
   - DEV-1782
+  - DEV-1523
 comments:
 - date: 2026-12-25T01:45:10.528346+00:00
   author: claude
@@ -55,9 +55,45 @@ comments:
     - **Not rerun:** the Linux 5,000-try count and the `continue_stopped` fault injection. The fix agent reported both. Linux CI first runs the tests at the merge.
     - **Findings:** none.
   job: job-20261225T021910.275Z-38
+- date: 2026-12-25T02:51:03.873747+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1769` is in `main`.
+
+    - Rebased `agent/DEV-1769` onto `main` (`9529d70c8c04`): `9e9e9deaa377`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `9e9e9deaa377`: https://github.com/localtaskrepo/lotar/actions/runs/51710816254
+    - Fast-forwarded `main` to `9e9e9deaa377`
+    - Amended the pending `.tasks` changes into the merged commit: `c42a70704061`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: c42a70704
+      what: DEV-1769 Test a_takeover_continues_the_stopped_processes fails on Linux when SIGSTOP lands while the shell starts sleep
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51710816254'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51710816254'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51710816254'
+- date: 2026-12-25T02:57:24.325063+00:00
+  author: automation
+  text: DEV-1769 is on main (`@localtaskrepo/lotar` at `c42a70704`, `step lotar` at `c42a70704`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: c42a70704061b267ca47d0721ec00ecb97ce697d
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7221dfa3526b56664a042c8f5905bef84504c4e9e377115ee0b62a85456edbb8
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A77fbe2e58ceea11f94939aa9d47351c99cc3a9643fdb0ba860c3292a5860b870
+releases:
+- 34
 description: |-
   `dev1188_orphaned_processes_test::a_takeover_continues_the_stopped_processes_of_the_jobs_worktree` failed in 5 of the last 18 finished Rust coverage runs (e.g. 51656717300, 51619047537), each after 60 s with `timed out waiting for the build to stop`. Nine Quality Assurance logs from the same day show no failure, but the same race can stop a merge there.
 
@@ -165,5 +201,44 @@ history:
     new: '@merge'
   - field: tags
     old: ci, spare, review-passed
+    new: ci, spare
+- at: 2026-12-25T02:51:04.980129+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ci, spare
+    new: ci, spare, live-pending
+- at: 2026-12-25T02:57:23.494997+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-25T02:57:26.089442+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-25T02:57:27.533548+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ci, spare, live-pending
+    new: ci, spare, live-closing
+- at: 2026-12-25T02:57:29.665430+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-25T02:58:18.764420+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-25T02:58:19.357508+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ci, spare, live-closing
     new: ci, spare
 fix_provider: claude

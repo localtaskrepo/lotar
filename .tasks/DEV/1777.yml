@@ -1,12 +1,43 @@
 title: 'Spare pass (2026-12-22, round 19): lotar improvements from agent friction'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-24T21:24:43.206070+00:00
-modified: 2026-12-24T21:24:50.228955+00:00
+modified: 2026-12-25T03:06:26.727301+00:00
 effort: 1.71pt
+relationships:
+  related:
+  - DEV-1791
+  - DEV-1792
+comments:
+- date: 2026-12-25T03:06:14.843816+00:00
+  author: claude
+  text: |-
+    **Two tickets filed from the friction pass; nothing to commit, as this pass changes no code.**
+
+    - **DEV-1791**: queued merges lose their place in the check-lock line while a provider hold is set. About 75 merges were waiting on 2026-12-25 at 03:00Z, the oldest for 14 h (OPGA). The cause comes from reading the code and watching the line live; no test reproduces it yet. It is Medium, so no agent starts on it by itself; I suggest High.
+    - **DEV-1792**: lotar's merge starts a paid agent when `main` holds another ticket's unpushed commit, often one being pushed at that moment. 4 times in 30 h.
+
+    **Seen, not filed**
+    - OPGA and CUR set no `check_cores`, so each of their merges needs all 14 cores free. A share in their configs may shorten the wait; that is a setting in those repos.
+    - Low merges wait behind every later Medium one (LOCA-1516 over 10 h). That is the documented queue order; look again after DEV-1791.
+    - The live check restarted 5 queued merges as stalled, which put them at the back. I did not find out whether lotar or the standards script causes it.
+    - `gh run rerun` refused because the run was already running (HARN-227): seen once.
+    - Command-line mistakes by agents: mostly covered by existing tickets.
+
+    **Read:** the two standards evidence docs, the scorecard, Claude transcripts of 40 h, automation comments of 30 h in all repos, the merge and queue code.
+    **Not read:** Codex and Antigravity sessions, outside sources.
+
+    Filed: DEV-1791, DEV-1792
+  report:
+    checks:
+    - command: npm run lint and tests
+      result: not_run
+      reason: no code changed
+  job: job-20261225T025639.507Z-9
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac842276eb0c62a7af62ff9d18dfc4c07d791cb9c7cef248d50923e509234f2bd
 description: |-
   Spare-work pass (lotar-friction) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -37,3 +68,33 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-25T02:57:37.325524+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-25T02:57:45.532546+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac842276eb0c62a7af62ff9d18dfc4c07d791cb9c7cef248d50923e509234f2bd
+- at: 2026-12-25T03:06:03.934819+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1791"]}'
+- at: 2026-12-25T03:06:05.803608+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1792"]}'
+- at: 2026-12-25T03:06:26.727301+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

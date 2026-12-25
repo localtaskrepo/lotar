@@ -1,0 +1,71 @@
+title: 'Sprint dates and stats activity days are counted in UTC: a sprint planned from 28 Dec shows 27 Dec'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-25T03:05:37.283785+00:00
+modified: 2026-12-25T03:06:44.303136+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-1787
+description: |-
+  A date without a time means local midnight (`docs/help/sprints.md`), but several places print or count that instant as a UTC day. East of UTC, planned sprints start and end a day early. Found in spare pass DEV-1787 with `lotar` 0.18.0-next.18; the code is the same on main.
+
+  **Reproduce** (`TZ=Europe/Berlin`)
+
+  ```bash
+  lotar sprint create --label Planned --starts-at 2026-12-28 --ends-at 2027-01-08
+  ```
+
+  | Command | Shows | Expected |
+  | --- | --- | --- |
+  | `lotar sprint list` | `Dec 27 23:00 -> Jan 7 23:00` | `Dec 28 -> Jan 8` |
+  | `lotar sprint calendar` | `2026-12-27 -> 2027-01-07` | `2026-12-28 -> 2027-01-08` |
+  | `lotar sprint burndown 2` | first day `2026-12-27` | `2026-12-28` |
+
+  In Los Angeles, `sprint list` shows the same plan as `Dec 28 08:00 -> Jan 8 08:00`.
+
+  `lotar stats activity` has the same fault: a commit at `2026-12-20 23:30 -0800` (a Sunday) counts on `2026-12-21`, and with `--group-by week` in W52 instead of W51.
+
+  **Web burndown chart** (read in the code, not seen in a browser): the series' `date` is midnight UTC, and `formatLabel` in `view/components/analytics/BurndownChart.vue` prints it as a local date. West of UTC every label is then a day early (`2026-12-28T00:00:00Z` prints as Dec 27 in Los Angeles).
+
+  **Cause**
+
+  - `format_short_datetime` in `crates/lotar-lib/src/cli/handlers/sprint/reporting/list.rs`
+  - `format_calendar_date` in `crates/lotar-tasks/src/services/sprint_timing.rs`, and the Closed column in `sprint/reporting/velocity.rs`
+  - `generate_burndown_series` in `crates/lotar-tasks/src/services/sprint_reports.rs` and `sprint/reporting/burndown.rs` (`time::utc_date`)
+  - the Day and Week groups in `crates/lotar-lib/src/services/git_history/activity.rs`
+
+  `time::local_date` in `crates/lotar-core/src/utils/time.rs` exists already.
+
+  ## Done when
+
+  - [ ] `sprint list`, `sprint calendar` and the Closed column of `sprint velocity` show days and times in the machine's time zone; a plan date without a time shows as that date, without a time.
+  - [ ] The burndown (CLI, REST, MCP) starts on the sprint's local start day and ends on its local end day; a ticket finished at 00:30 local time counts on that local day.
+  - [ ] The web burndown chart labels each point with the day the server counted, also in a browser in another time zone.
+  - [ ] `stats activity` and `/api/activity/series` group by local day and local ISO week.
+  - [ ] Timestamps in JSON, REST and MCP stay RFC 3339; only the burndown points' `date` may change value, and `docs/openapi.json` says what it means.
+  - [ ] A burndown across a daylight saving change has each day exactly once.
+  - [ ] Failing tests first, with a fixed time zone east and one west of UTC.
+  - [ ] `docs/help/sprints.md` and `docs/help/stats.md` say that days are local.
+tags:
+- spare
+history:
+- at: 2026-12-25T03:05:39.248958+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-25T03:06:44.115657+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-25T03:06:44.303136+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

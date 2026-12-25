@@ -1,0 +1,155 @@
+title: lotar changelog shows an archived ticket as deleted and created, and a moved one with its fields emptied
+status: Reviewing
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@review'
+created: 2026-12-25T02:59:24.639324+00:00
+modified: 2026-12-25T03:13:31.956440+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-1775
+  - DEV-1666
+comments:
+- date: 2026-12-25T03:13:06.809296+00:00
+  author: claude
+  text: |-
+    `lotar changelog` now shows an archived or moved ticket as that, not as deleted and created.
+
+    - Archive: `ABC-1  archived: ∅ → true`; unarchive: `unarchived`. Other changes follow on the same line.
+    - Move: `ABC-2  moved_to: ∅ → "OTH-1"` and `OTH-1  moved_from: ∅ → "ABC-2"`. Other changes are on the new ID. `--project` shows that project's side.
+    - JSON uses the same names as `field`.
+    - Ran this ticket's archive and move examples with the built binary in a scratch repo, working tree and range: output as above.
+
+    Cases the ticket left open, as I chose them:
+    - Created and archived in the range: `created` and `archived`.
+    - Created and moved in the range: `created` once, on the new ID.
+    - Moved several times: `moved_from` names the ID at the start of the range.
+    - **Changed too**: a file only put in another folder of its project is now left out; it showed as `created` (or deleted and created). One existing test got a real edit for that.
+
+    Tests came first: 10 of the 11 new ones failed before the fix; the other checks that a second file with the same ID still shows as `created`.
+    No overlap: `main` has no newer commits, and no running thread works on these files.
+  report:
+    commits:
+    - hash: e180bb0a9
+      what: changelog follows archived and moved tickets
+    checks:
+    - command: npm run lint (its seven parts, run separately)
+      result: passed
+    - command: 'cargo nextest: changelog, dev283, dev1682, dev1656, comment_task_parity, help_module, audit_last_change (53 tests)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: it picks no UI or smoke spec for these files
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261225T030357.786Z-12
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa29220e1ca9f792563c028695e9b743200426c88c51a78fbe5406b1d816bfb21
+description: |-
+  `lotar changelog` misreports tickets that were only archived, unarchived or moved to another project. Someone reading it thinks a ticket was deleted or is new. Found in spare pass DEV-1775 with `lotar` 0.18.0-next.18 in a scratch project.
+
+  **Reproduce** (tickets committed in git)
+
+  - `lotar task archive ABC-1`, then `lotar changelog -p ABC` prints two lines for one ticket:
+    `ABC-1  deleted: true → ∅` and `ABC-1  created: ∅ → "One"`.
+  - After committing that, `lotar changelog HEAD~1 -p ABC` prints only `ABC-1  created: ∅ → "One"`. `lotar task unarchive` gives the same.
+  - `lotar task move ABC-2 --to OTH`, then `lotar changelog --global` prints
+    `ABC-2  deleted: true → ∅; status: "Todo" → ""; priority: "Medium" → ""; …` and `OTH-1  created: ∅ → "Two"`.
+
+  **Cause**: `crates/lotar-lib/src/cli/handlers/changelog.rs` compares each changed path with the same path on the other side. An archived ticket has another path (`ABC/@archive/1.yml`), and a moved one leaves a redirect file that is compared as if it were a ticket.
+
+  ## Done when
+
+  - [x] Archiving gives one line per ticket that says `archived`, unarchiving one that says `unarchived`, both for the working tree and for `<ref>..HEAD`, in text and JSON. Neither shows `created` or `deleted`.
+  - [x] Other changes to the ticket in the same range (such as status `Todo` → `Done` before the archive) are listed on that line too.
+  - [x] A move shows on the old ID as moved, with the new ID, without emptied fields. The new ID says which ticket it came from instead of looking newly created.
+  - [x] A ticket that is really new, deleted, restored, or whose file was removed shows as today.
+  - [x] A ticket created and archived within the range still shows as created.
+  - [x] With `--project`, a move into or out of that project still shows the side that belongs to it.
+  - [x] Failing tests first; `docs/help/changelog.md` describes the new entries.
+tags:
+- cli
+- spare
+history:
+- at: 2026-12-25T02:59:30.618594+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-25T03:03:56.589815+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-25T03:03:56.918073+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-25T03:08:04.672335+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-25T03:08:09.782372+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa29220e1ca9f792563c028695e9b743200426c88c51a78fbe5406b1d816bfb21
+- at: 2026-12-25T03:12:59.546357+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -7 lines
+- at: 2026-12-25T03:13:14.961742+00:00
+  actor: claude
+  changes:
+  - field: comment#1
+    old: |-
+      `lotar changelog` now shows an archived or moved ticket as that, not as deleted and created.
+
+      - Archive: `ABC-1  archived: ∅ → true`; unarchive: `unarchived`. Other changes follow on the same line.
+      - Move: `ABC-2  moved_to: ∅ → "OTH-1"` and `OTH-1  moved_from: ∅ → "ABC-2"`. Other changes are on the new ID. `--project` shows that project's side.
+      - JSON uses the same names as `field`.
+      - Ran this ticket's archive and move examples with the built binary in a scratch repo, working tree and range: output as above.
+
+      Cases the ticket left open, as I chose them:
+      - Created and archived in the range: `created` and `archived`.
+      - Created and moved in the range: `created` once, on the new ID.
+      - Moved several times: `moved_from` names the ID at the start of the range.
+      - **Changed too**: a file only put in another folder of its project is now left out; it showed as `created` (or deleted and created). One existing test got a real edit for that.
+
+      Tests came first: 10 of the 12 new ones failed before the fix; the other 2 covered cases that already worked or passed.
+      No overlap: `main` has no newer commits, and no running thread works on these files.
+    new: |-
+      `lotar changelog` now shows an archived or moved ticket as that, not as deleted and created.
+
+      - Archive: `ABC-1  archived: ∅ → true`; unarchive: `unarchived`. Other changes follow on the same line.
+      - Move: `ABC-2  moved_to: ∅ → "OTH-1"` and `OTH-1  moved_from: ∅ → "ABC-2"`. Other changes are on the new ID. `--project` shows that project's side.
+      - JSON uses the same names as `field`.
+      - Ran this ticket's archive and move examples with the built binary in a scratch repo, working tree and range: output as above.
+
+      Cases the ticket left open, as I chose them:
+      - Created and archived in the range: `created` and `archived`.
+      - Created and moved in the range: `created` once, on the new ID.
+      - Moved several times: `moved_from` names the ID at the start of the range.
+      - **Changed too**: a file only put in another folder of its project is now left out; it showed as `created` (or deleted and created). One existing test got a real edit for that.
+
+      Tests came first: 10 of the 11 new ones failed before the fix; the other checks that a second file with the same ID still shows as `created`.
+      No overlap: `main` has no newer commits, and no running thread works on these files.
+- at: 2026-12-25T03:13:31.956440+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

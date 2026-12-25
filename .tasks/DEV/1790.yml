@@ -1,0 +1,55 @@
+title: lotar add --tag ui,api saves one tag named 'ui,api' instead of two tags
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-25T03:05:39.823014+00:00
+modified: 2026-12-25T03:07:01.111437+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-1787
+description: |-
+  `--tag` on `add` and `edit` keeps a comma list as one tag, without a warning. `lotar list --status todo,done`, `list tag:a,b`, a question option's `--set "<key>:tags=a,b"` and `[tags=a,b]` in `lotar scan` all read commas as separators. Found in spare pass DEV-1787 with `lotar` 0.18.0-next.18.
+
+  **Reproduce**
+
+  ```bash
+  lotar add t3 --tag billing,web
+  lotar stats tags          # counts one tag, "billing,web"
+  ```
+
+  - `/api/tasks/values`, which lists a project's known tags, then offers `billing,web` as a tag.
+  - `lotar edit <ID> --tag c,d` saves `c,d` the same way.
+  - With `issue.tags: [ui, api]`, `--tag ui,api` is refused as `Tag 'ui,api' is not allowed`, though both tags are.
+
+  **Cause**: `tags` in `crates/lotar-lib/src/cli/args/task.rs` (`add` and `edit`) is taken as typed.
+
+  ## Done when
+
+  - [ ] `lotar add`, `lotar task add` and `lotar edit --tag a,b` save the tags `a` and `b`, the same as `--tag a --tag b`: spaces around a comma are trimmed, empty parts and repeats are dropped.
+  - [ ] Each part is checked against `issue.tags` on its own; the error names the part that isn't allowed, and nothing is saved.
+  - [ ] `--untag a,b` first removes a tag saved as `a,b`, so old ones can be cleaned up; without one it removes `a` and `b`.
+  - [ ] Tag arrays in REST and MCP stay as sent.
+  - [ ] `lotar list --tag a,b` still finds what it finds today.
+  - [ ] Failing test first; the option help and `docs/help/add.md` and `docs/help/task.md` mention comma lists.
+tags:
+- spare
+history:
+- at: 2026-12-25T03:05:41.692581+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-25T03:07:00.847765+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-25T03:07:01.111437+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
