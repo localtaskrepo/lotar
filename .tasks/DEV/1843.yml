@@ -1,14 +1,62 @@
 title: lotar agent queue shows the author's provider for a review avoid_author moves to its fallback
-status: Todo
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
+assignee: '@merge'
 created: 2026-12-25T19:05:39.773529+00:00
-modified: 2026-12-25T19:05:40.907543+00:00
+modified: 2026-12-25T21:15:03.794733+00:00
 effort: 3.77pt
 relationships:
   related:
   - DEV-1839
+comments:
+- date: 2026-12-25T21:12:22.250217+00:00
+  author: claude
+  text: |-
+    `lotar agent queue` now names the provider and model a review runs on after `avoid_author` moves it.
+
+    - **Cause:** `planned_provider_model` read the profile without the ticket's `fix_provider`. It now applies the same `avoid_author` rule as the job's start.
+    - **Checked:** a new test queues a review of a Claude fix. It showed `claude`/`sonnet` before the fix, and shows `codex`/`gpt-6.2-sol` now.
+    - **Model:** the listed model is now always the one the job runs. The fallback's model wins over the run's own `--model`, and a name from `agent.models` shows as its model ID.
+    - **Unchanged:** a run's own `--provider` still wins. With no fallback left, the profile's own provider is shown (the job's start refuses it).
+    - **Limit:** the listing never calls T3 Code, so a `t3` profile without a `provider` still shows `t3`, also when T3 Code's default is the author's provider.
+    - **API:** same fields; only their descriptions changed in `docs/openapi.json`, `api_types.rs` and `agentTypes.ts`.
+    - **Overlap with main:** none.
+  report:
+    commits:
+    - hash: '386187563'
+      what: the queue names the provider and model avoid_author routes to
+    checks:
+    - command: npm run lint (its seven parts, run in parallel)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: 'cargo nextest: 195 lotar-agent queue, profile and avoid_author tests'
+      result: passed
+    - command: 'cargo nextest: 77 integration tests (queue, dev1839, openapi, avoid_author)'
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review on another model, then merge
+  job: job-20261225T205927.148Z-7
+- date: 2026-12-25T21:14:51.527859+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `386187563` (only commit on `main..HEAD`, no newer ticket branch), the ticket, DEV-1839's commit `22bdce0a6` on the same files.
+    - **Done when:** `planned_provider_model` (`profile.rs:340`) now runs `avoid_ticket_author` with the same `run_provider` rule as the job's start (`api.rs:52`). It reads only the ticket's `fix_provider`, with no T3 Code call.
+    - **Model:** `to_api` now takes the resolved profile's model (`agent_queue_service.rs:1935`). `resolve_profile` already applies the run's `--model`, so a run's own model still shows unless the fallback replaces it, as the job does.
+    - **Test:** `the_queue_names_the_provider_avoid_author_moves_a_review_to` covers a fallback, a run's model, a run's provider, a non-author ticket and no fallback left. Without the fix it would show `claude`.
+    - **API:** only descriptions changed, and `api_types.rs`, `agentTypes.ts` and `openapi.json` agree.
+    - **Reran:** `cargo nextest run -p lotar-agent -E 'test(/agent_queue_service::/) | test(/agent_job_service::/)'` passed (419 tests), and `npm run lint` passed. `worktree.ts create` ran.
+    - **Findings:** none. No tickets filed.
+  job: job-20261225T211234.255Z-31
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A51b8be64e3fe61ca72ea17b5139c47f4e75b04d4ccddbe055ea91355ee59dba8
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aed8ccd14baa1939e05f735d18e5df103324df8535091493e8b61088e7fa7c53b
 description: |-
   Found while fixing DEV-1839: `planned_provider_model` (`crates/lotar-agent/src/services/agent_job_service/profile.rs`) resolves the profile without `avoid_author`. A queued review of a Claude fix, whose job runs on Codex, shows `provider: claude, model: sonnet` in `lotar agent queue --format json`. Display only; dispatch routes correctly.
 
@@ -17,6 +65,7 @@ description: |-
   Done when the queue names the provider the job will run on, without a T3 Code call per listed entry.
 tags:
 - health
+- spare
 custom_fields:
   finding: agent-queue:planned-provider-avoid-author
 history:
@@ -30,3 +79,58 @@ history:
   changes:
   - field: effort
     new: 3.77pt
+- at: 2026-12-25T20:59:26.830947+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-25T20:59:26.959343+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-25T21:03:10.255101+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-25T21:03:14.149571+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A51b8be64e3fe61ca72ea17b5139c47f4e75b04d4ccddbe055ea91355ee59dba8
+- at: 2026-12-25T21:12:33.202293+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-25T21:12:47.396690+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aed8ccd14baa1939e05f735d18e5df103324df8535091493e8b61088e7fa7c53b
+- at: 2026-12-25T21:15:03.123671+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-passed
+- at: 2026-12-25T21:15:03.794733+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-passed
+    new: health, spare
+fix_provider: claude

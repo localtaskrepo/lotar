@@ -12702,8 +12702,8 @@
           "starting": {"type": "boolean", "description": "A worker is starting its job: it can't be moved."},
           "waits_for": {"type": "string", "description": "What the ticket waits for: a queue worker, memory, a usage limit's reset, a provider usage hold, a paused queue, a free slot, its ticket's running job, or `starting`."},
           "held_until": {"type": "string", "format": "date-time", "description": "A queue pause or a usage limit's reset holds the entry back, whatever it waits for first; the pause tries again or the limit resets then (DEV-1362)."},
-          "provider": {"type": "string", "description": "The provider its job would run on: the entry's own, else its profile's, else its runner (DEV-1362)."},
-          "model": {"type": "string", "description": "The model its job would run: the entry's own, else its profile's (DEV-1362)."}
+          "provider": {"type": "string", "description": "The provider its job would run on: the entry's own, else its profile's, else its runner; the usage fallback's when avoid_author keeps the job off its profile's (DEV-1362, DEV-1843)."},
+          "model": {"type": "string", "description": "The model its job would run: the entry's own, else its profile's; the usage fallback's when avoid_author moves the job there (DEV-1362, DEV-1843)."}
         },
         "required": ["ticket_id", "agent", "queued_at", "attempts", "kind", "pinned", "starting", "waits_for"]
       },

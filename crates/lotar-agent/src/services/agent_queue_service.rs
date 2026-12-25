@@ -1923,7 +1923,7 @@ pub struct QueuedEntry {
     pub held_until: Option<String>,
     /// A worker took it and is starting its job: it can't be moved.
     pub starting: bool,
-    /// The provider and model its job would run on, from its profile (DEV-1362).
+    /// The provider and model its job would run on, from its settings and profile (DEV-1362).
     pub planned: Option<(String, Option<String>)>,
 }
 
@@ -1932,7 +1932,7 @@ impl QueuedEntry {
         let mut api = self.entry.to_api(self.waits_for.clone(), self.starting, self.held_until.clone());
         if let Some((provider, model)) = &self.planned {
             api.provider = Some(provider.clone());
-            api.model = api.model.or_else(|| model.clone());
+            api.model = model.clone();
         }
         api
     }
@@ -1948,7 +1948,7 @@ fn planned_runs(tasks_dir: &Path, pending: &[AgentQueueEntry]) -> Vec<Option<(St
             let project = ticket_project(&entry.ticket_id);
             let config =
                 configs.entry(project.clone()).or_insert_with(|| crate::config::resolution::config_for_project(tasks_dir, project.as_deref()).ok()).as_ref()?;
-            crate::services::agent_job_service::planned_provider_model(config, &entry.request())
+            crate::services::agent_job_service::planned_provider_model(tasks_dir, config, &entry.request())
         })
         .collect()
 }
@@ -6550,6 +6550,62 @@ agents:
         assert_eq!(fallback_of("review", "TEST-1"), Some(Some(("claude".to_string(), "opus".to_string()))), "an Antigravity fix skips the agy entry");
         assert_eq!(fallback_of("review", "TEST-2"), Some(Some(("agy".to_string(), "gemini-exact".to_string()))), "no fix_provider: the full order");
         assert_eq!(fallback_of("review-agy-only", "TEST-3"), None, "every entry is the author's: the review waits for codex");
+    }
+
+    /// DEV-1843: the queue names the provider and model a review runs on once
+    /// `avoid_author` moved it off the fix's provider, over the run's own
+    /// model; a run's own provider stays, and so does the profile's when no
+    /// entry is left.
+    #[test]
+    fn the_queue_names_the_provider_avoid_author_moves_a_review_to() {
+        let dir = tempdir().unwrap();
+        let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let tasks_dir = dir.path().join(".tasks");
+        std::fs::create_dir_all(tasks_dir.join("TEST")).unwrap();
+        std::fs::write(
+            tasks_dir.join("config.yml"),
+            r#"agents:
+  review:
+    runner: t3
+    provider: claudeAgent
+    model: sonnet
+    avoid_author: [claude]
+    usage_fallback: {provider: codex, model: gpt-6.2-sol}
+  review-claude-only:
+    runner: claude
+    model: sonnet
+    avoid_author: [claude]
+"#,
+        )
+        .unwrap();
+        std::fs::write(tasks_dir.join("TEST/config.yml"), "project:\n  name: Test\n").unwrap();
+        for (id, author) in [(1, "claude"), (2, "codex")] {
+            std::fs::write(
+                tasks_dir.join(format!("TEST/{id}.yml")),
+                format!(
+                    "title: Review\nstatus: Reviewing\npriority: High\ntype: Bug\nfix_provider: {author}\ncreated: 2026-01-01T00:00:00Z\nmodified: 2026-01-01T00:00:00Z\n"
+                ),
+            )
+            .unwrap();
+        }
+        let shown = |ticket: &str, agent: &str, provider: Option<&str>, model: Option<&str>| {
+            let request = AgentJobCreateRequest {
+                provider: provider.map(str::to_string),
+                model: model.map(str::to_string),
+                ..AgentQueueEntry { agent: agent.into(), ..entry(ticket) }.request()
+            };
+            AgentQueueService::enqueue(&tasks_dir, request).unwrap();
+            let queue = AgentQueueService::status_overview(&tasks_dir).unwrap().to_api();
+            AgentQueueService::remove(&tasks_dir, ticket).unwrap();
+            (queue.pending[0].provider.clone().unwrap(), queue.pending[0].model.clone().unwrap())
+        };
+        let on = |provider: &str, model: &str| (provider.to_string(), model.to_string());
+        assert_eq!(shown("TEST-1", "review", None, None), on("codex", "gpt-6.2-sol"));
+        assert_eq!(shown("TEST-1", "review", None, Some("opus")), on("codex", "gpt-6.2-sol"));
+        assert_eq!(shown("TEST-1", "review", Some("claudeAgent"), Some("opus")), on("claude", "opus"));
+        assert_eq!(shown("TEST-2", "review", None, None), on("claude", "sonnet"));
+        assert_eq!(shown("TEST-1", "review-claude-only", None, None), on("claude", "sonnet"));
     }
 
     /// DEV-835: a login pause holds only the jobs on its provider, beside a

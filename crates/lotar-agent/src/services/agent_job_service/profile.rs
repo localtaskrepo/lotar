@@ -333,9 +333,15 @@ pub(crate) fn profile_quota_function(tasks_dir: &std::path::Path, req: &AgentJob
 }
 
 /// The provider and model a queued `req` would run on, as its job would
-/// report them (DEV-1362); `None` when its profile can't be resolved.
-pub(crate) fn planned_provider_model(config: &ResolvedConfig, req: &AgentJobCreateRequest) -> Option<(String, Option<String>)> {
-    let profile = resolve_profile(config, req).ok()?;
+/// report them (DEV-1362), off the fix's provider when `avoid_author` moves
+/// it (DEV-1843); `None` when its profile can't be resolved. The queue lists
+/// every entry with it, so it doesn't ask T3 Code: a t3 profile without a
+/// provider stays `t3`.
+pub(crate) fn planned_provider_model(tasks_dir: &std::path::Path, config: &ResolvedConfig, req: &AgentJobCreateRequest) -> Option<(String, Option<String>)> {
+    let mut profile = resolve_profile(config, req).ok()?;
+    let run_provider = non_blank(req.provider.as_deref()).is_some();
+    // With no entry left the job's start refuses it: its own provider stays.
+    let _ = avoid_ticket_author(tasks_dir, &req.ticket_id, &mut profile, req.agent.as_deref(), run_provider);
     Some((job_provider(&ProviderRegistry::of(config), &profile), profile.model))
 }
 

@@ -338,9 +338,9 @@ export interface AgentQueuedTicket {
     waits_for: string
     /** A queue pause or a usage limit's reset holds the entry back; the pause tries again or the limit resets then (DEV-1362) */
     held_until?: string | null
-    /** The provider its job would run on: the entry's own, else its profile's, else its runner (DEV-1362) */
+    /** The provider its job would run on: the entry's own, else its profile's, else its runner; the usage fallback's when avoid_author keeps the job off its profile's (DEV-1362, DEV-1843) */
     provider?: string | null
-    /** The model its job would run: the entry's own, else its profile's (DEV-1362) */
+    /** The model its job would run: the entry's own, else its profile's; the usage fallback's when avoid_author moves the job there (DEV-1362, DEV-1843) */
     model?: string | null
 }
 

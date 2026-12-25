@@ -881,10 +881,10 @@ pub struct AgentQueuedTicket {
     /// A queue pause or a usage limit's reset holds the entry back; the pause tries again or the limit resets then (DEV-1362)
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub held_until: Option<String>,
-    /// The provider its job would run on: the entry's own, else its profile's, else its runner (DEV-1362)
+    /// The provider its job would run on: the entry's own, else its profile's, else its runner; the usage fallback's when avoid_author keeps the job off its profile's (DEV-1362, DEV-1843)
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub provider: Option<String>,
-    /// The model its job would run: the entry's own, else its profile's (DEV-1362)
+    /// The model its job would run: the entry's own, else its profile's; the usage fallback's when avoid_author moves the job there (DEV-1362, DEV-1843)
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub model: Option<String>,
 }
