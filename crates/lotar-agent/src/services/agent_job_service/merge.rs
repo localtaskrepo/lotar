@@ -50,6 +50,11 @@ const PUSH_LIMIT: Duration = crate::utils::git::GIT_LONG_TIMEOUT;
 const INDEX_LOCK_LIMIT: Duration = Duration::from_mins(1);
 /// How long a wait for `index.lock` pauses before it looks again.
 const INDEX_LOCK_POLL: Duration = Duration::from_millis(250);
+/// How long the merge waits for merges in other lotar processes to push the
+/// commits they landed before it (DEV-1792).
+const OTHERS_PUSH_LIMIT: Duration = Duration::from_mins(10);
+/// How long that wait pauses before it looks again.
+const OTHERS_PUSH_POLL: Duration = Duration::from_secs(1);
 /// How long asking the remote for the pushed branch may take.
 const REMOTE_LIMIT: Duration = Duration::from_mins(1);
 /// How often a running push is looked at for a wait for the check lock.
@@ -450,6 +455,10 @@ impl Merge<'_> {
         let trusted_before = TrustService::state(self.tasks_dir) == TrustState::Trusted;
         let (worktree, fresh) = self.worktree()?;
         let main_before = rev_parse(&root, "HEAD").ok_or_else(|| hand_off("the main checkout has no commit"))?;
+        // Main's tip right before the fast-forward: while this merge waited
+        // on CI, another may have landed and amended its commit, so
+        // `main_before` can be a copy main no longer holds (DEV-1792).
+        let mut landed_on = main_before.clone();
 
         let mut local_rounds = 0;
         // The commit whose checks all passed on CI before another merge
@@ -469,7 +478,8 @@ impl Merge<'_> {
             }
             if let Some(passed) = passed_on_ci.take() {
                 match fast_forward(self.job_id, &root, &branch)? {
-                    Ok(_) => {
+                    Ok(tip) => {
+                        landed_on = tip.unwrap_or(target);
                         self.done.push(format!(
                             "The CI run passed on `{}`, and the rebase onto `{}` was clean: `{}` landed without a new run",
                             short(&passed),
@@ -562,7 +572,10 @@ impl Merge<'_> {
                 return Err(hand_off(format!("`{branch}` moved during the checks, from `{}`", short(&after))));
             }
             match fast_forward(self.job_id, &root, &branch)? {
-                Ok(_) => break,
+                Ok(tip) => {
+                    landed_on = tip.unwrap_or(target);
+                    break;
+                }
                 Err(err) => {
                     let moved = rev_parse(&root, "HEAD").as_deref() != Some(target.as_str());
                     let all_on_ci = ran_on_ci && local.is_empty();
@@ -581,17 +594,17 @@ impl Merge<'_> {
         }
         let merged = rev_parse(&root, "HEAD").unwrap_or_default();
         self.done.push(format!("Fast-forwarded `{}` to `{}`", self.main, short(&merged)));
-        self.landed = landed_commits(&root, &main_before);
+        self.landed = landed_commits(&root, &landed_on);
 
         self.install_main(&main_before, &merged)?;
         self.amend_tasks(&merged)?;
         self.trust(trusted_before)?;
         if self.settings.push {
-            self.push(&main_before)?;
+            self.push(&landed_on)?;
         }
         self.finding_check()?;
         // The amend rewrote the tip: the report names the commits on main.
-        self.landed = landed_commits(&root, &main_before);
+        self.landed = landed_commits(&root, &landed_on);
         Ok(())
     }
 
@@ -1159,12 +1172,46 @@ impl Merge<'_> {
         Ok(())
     }
 
+    /// Main's unpushed commits up to `main_before` that aren't this ticket's,
+    /// as `<hash> <subject>`. One it landed in an earlier round is its own.
+    fn others_unpushed(&self, main_before: &str) -> Result<Vec<String>, Stop> {
+        let commits = git(&self.repo_root, &["log", "--format=%h %s", &format!("@{{u}}..{main_before}")]).map_err(hand_off)?;
+        Ok(commits.lines().filter(|line| !names_ticket(subject_of(line), self.ticket_id)).map(str::to_string).collect())
+    }
+
+    /// The tickets whose merges in other lotar processes account for every
+    /// one of `others`; `None` when one has no such merge. A merge in this
+    /// process can't be pushing: this one holds the merge slot.
+    fn merges_pushing(&self, others: &[String]) -> Option<Vec<String>> {
+        if others.is_empty() {
+            return None;
+        }
+        let running: Vec<String> = crate::services::agent_active_jobs::list_all()
+            .into_iter()
+            .filter(|(_, job)| job.merge && job.owner_pid != std::process::id())
+            .filter(|(dir, _)| dir.as_deref().is_some_and(|dir| super::dispatch::shares_merge_slot(self.tasks_dir, dir)))
+            .map(|(_, job)| job.ticket_id)
+            .collect();
+        let mut tickets =
+            others.iter().map(|line| running.iter().find(|ticket| names_ticket(subject_of(line), ticket)).cloned()).collect::<Option<Vec<_>>>()?;
+        tickets.sort();
+        tickets.dedup();
+        Some(tickets)
+    }
+
     /// Push only finished work (owner 2026-11-12): a clean main checkout
-    /// whose unpushed commits are all this merge's. Untracked files can't
+    /// whose unpushed commits are all this ticket's, after a wait for merges
+    /// in other lotar processes that still push theirs (DEV-1792). Untracked files can't
     /// be in the pushed commits, so they don't count (DEV-1199), and neither
     /// do ticket changes, which other sessions write at any time (DEV-1659).
     fn push(&mut self, main_before: &str) -> Result<(), Stop> {
         let root = self.repo_root.clone();
+        // Without an upstream there is nothing to compare; the step below says so.
+        if git(&root, &["rev-parse", "--verify", "--quiet", "@{u}"]).is_ok() {
+            let pushing = || Ok(self.merges_pushing(&self.others_unpushed(main_before)?));
+            let waited = wait_for_pushes(self.job_id, OTHERS_PUSH_LIMIT, pushing, &|line| self.progress(line))?;
+            self.done.extend(waited);
+        }
         if head_is_pushed(&root).map_err(hand_off)? {
             let upstream = git(&root, &["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"]).unwrap_or_else(|_| "@{u}".to_string());
             self.done.push(format!("`{}` is already on `{upstream}`: nothing to push", self.main));
@@ -1186,13 +1233,13 @@ impl Merge<'_> {
         }
         let upstream = git(&root, &["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"])
             .map_err(|_| hand_off(format!("`{}` has no upstream, so lotar didn't push", self.main)))?;
-        let ours = git(&root, &["rev-list", &format!("{main_before}..HEAD")]).map_err(hand_off)?;
-        let others = git(&root, &["log", "--format=%h %s", &format!("@{{u}}..{main_before}")]).map_err(hand_off)?;
+        let ours = git(&root, &["rev-list", "@{u}..HEAD"]).map_err(hand_off)?;
+        let others = self.others_unpushed(main_before)?;
         if !others.is_empty() {
             return Err(hand_off(format!(
                 "`{}` holds unpushed commits that aren't this merge's, so lotar didn't push:\n```\n{}\n```",
                 self.main,
-                first_lines(&others, 10)
+                first_lines(&others.join("\n"), 10)
             )));
         }
         let waits = |pid| crate::services::check_gate::gate().waits_below(pid);
@@ -1279,6 +1326,37 @@ fn pause(job_id: &str, duration: Duration) -> Result<(), Stop> {
         std::thread::sleep(Duration::from_millis(100));
     }
     Ok(())
+}
+
+/// Wait while `pushing` names tickets whose merges still push, for up to
+/// `limit`: the comment's line about the wait, `None` without one.
+fn wait_for_pushes(job_id: &str, limit: Duration, pushing: impl Fn() -> Result<Option<Vec<String>>, Stop>, say: &dyn Fn(&str)) -> Result<Option<String>, Stop> {
+    let since = std::time::Instant::now();
+    let mut waited_for = None;
+    while let Some(tickets) = pushing()? {
+        let tickets = tickets.join(", ");
+        if waited_for.as_ref() != Some(&tickets) {
+            say(&format!("Waiting up to {} for the merge of {tickets} to push", crate::services::text::duration_text(limit)));
+            waited_for = Some(tickets);
+        }
+        if since.elapsed() >= limit {
+            break;
+        }
+        pause(job_id, OTHERS_PUSH_POLL.min(limit))?;
+    }
+    Ok(waited_for.map(|tickets| format!("Waited {} for the merge of {tickets} to push", crate::services::text::duration_text(since.elapsed()))))
+}
+
+/// The subject in a `<hash> <subject>` line.
+fn subject_of(line: &str) -> &str {
+    line.split_once(' ').map_or("", |(_, subject)| subject)
+}
+
+/// Whether a commit's subject starts with the ticket's ID: `DEV-1 Title`,
+/// `DEV-1: ...`, `DEV-1-fix`, not `DEV-10`.
+fn names_ticket(subject: &str, ticket_id: &str) -> bool {
+    subject.get(..ticket_id.len()).is_some_and(|start| start.eq_ignore_ascii_case(ticket_id))
+        && !subject[ticket_id.len()..].starts_with(|ch: char| ch.is_ascii_alphanumeric())
 }
 
 /// Fast-forward the main checkout to `branch`, waiting for another git
@@ -1611,19 +1689,14 @@ pub(super) fn built_anywhere(tasks_dir: &Path, ticket_id: &str, root: &Path) -> 
     let Some(others) = named_checkouts(tasks_dir, ticket_id, root) else {
         return true;
     };
-    // The subject starts with the ID: `DEV-1 Title`, `DEV-1: ...`, `DEV-1-fix`, not `DEV-10`.
-    let starts_with_id = |subject: &str| {
-        subject.get(..ticket_id.len()).is_some_and(|start| start.eq_ignore_ascii_case(ticket_id))
-            && !subject[ticket_id.len()..].starts_with(|ch: char| ch.is_ascii_alphanumeric())
-    };
-    let names_ticket = |dir: &Path, main: &str| {
+    let on_main = |dir: &Path, main: &str| {
         git(dir, &["log", "--format=%s", "--regexp-ignore-case", "--fixed-strings", &format!("--grep={ticket_id}"), main])
-            .map(|subjects| subjects.lines().any(starts_with_id))
+            .map(|subjects| subjects.lines().any(|subject| names_ticket(subject, ticket_id)))
     };
-    if names_ticket(root, "HEAD").unwrap_or(true) {
+    if on_main(root, "HEAD").unwrap_or(true) {
         return true;
     }
-    others.iter().any(|(checkout, main)| names_ticket(checkout, main).unwrap_or(true))
+    others.iter().any(|(checkout, main)| on_main(checkout, main).unwrap_or(true))
 }
 
 /// The main checkouts of the other repositories the ticket names, by a path
@@ -1876,6 +1949,16 @@ mod tests {
 
     /// A main checkout with one commit its bare remote lacks, and `hook` as
     /// its pre-push hook.
+    #[test]
+    fn a_wait_for_other_merges_ends_at_its_limit() {
+        let said = std::cell::RefCell::new(Vec::new());
+        let say = |line: &str| said.borrow_mut().push(line.to_string());
+        let pushing = || Ok(Some(vec!["DEV-1".to_string(), "DEV-2".to_string()]));
+        let note = wait_for_pushes("no-job", Duration::from_millis(200), pushing, &say).expect("not cancelled").expect("a note");
+        assert!(note.starts_with("Waited ") && note.ends_with(" for the merge of DEV-1, DEV-2 to push"), "{note}");
+        assert_eq!(*said.borrow(), vec!["Waiting up to 200 ms for the merge of DEV-1, DEV-2 to push"]);
+    }
+
     #[cfg(unix)]
     fn unpushed_checkout(hook: &str) -> tempfile::TempDir {
         use std::os::unix::fs::PermissionsExt;

@@ -414,6 +414,8 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
                         await card.getByTestId('agent-retry').click();
                         await expect.poll(() => error.count(), { timeout: 10_000 }).toBe(0);
                         expect(await count('last-hour')).toBe('4 last hour');
+                        // A list request can still be in its route handler.
+                        await page.unrouteAll({ behavior: 'wait' });
                     });
                 } finally {
                     await server.stop();

@@ -7,6 +7,7 @@ use crate::common::TestFixtures;
 use crate::common::git::git;
 use lotar::api_types::{AgentJobCreateRequest, TaskCreate, TaskUpdate};
 use lotar::config::AgentConfigExt;
+use lotar::services::agent_active_jobs;
 use lotar::services::agent_job_service::{AgentJobService, AgentOrchestratorMode};
 use lotar::services::task_service::TaskService;
 use std::fs;
@@ -590,6 +591,135 @@ fn unpushed_commits_of_others_hand_off_after_landing() {
     assert!(prompt.contains("unpushed commits that aren't this merge's") && prompt.contains("other work on other.txt"), "{prompt}");
     assert!(prompt.contains("don't stop at \"nothing to merge\""), "{prompt}");
     assert!(repo.on_main("feature.txt"), "the merge landed before the push");
+    assert_eq!(repo.remote_head(), pushed, "nothing was pushed");
+}
+
+/// DEV-1792: while this merge waits on CI, another one amends ticket files
+/// into its commit and pushes it (DEV-1698, DEV-1723). The replaced copy isn't
+/// on main: it doesn't stop the push, and the report names only this ticket's.
+#[test]
+fn a_commit_amended_and_pushed_during_the_ci_wait_doesnt_stop_the_push() {
+    let state = tempfile::tempdir().expect("tempdir");
+    let gh = fake_gh(state.path(), &["success"]);
+    let repo = Repo::new(&pushing_ci_config(&gh));
+    repo.commit_fix("feature.txt", "feature\n");
+    repo.commit_main("other.txt", "another ticket's work\n");
+    fs::write(state.path().join("in_progress"), "").expect("write in_progress");
+
+    let job = repo.start("merge");
+    let deadline = Instant::now() + Duration::from_secs(60);
+    while !state.path().join("sha").exists() {
+        assert!(Instant::now() < deadline, "the merge didn't wait on CI");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    fs::write(repo.root().join("ticket.txt"), "its ticket's file\n").expect("write main");
+    git(repo.root(), &["add", "ticket.txt"]);
+    git(repo.root(), &["commit", "-q", "--amend", "--no-edit"]);
+    git(repo.root(), &["push", "-q"]);
+    fs::remove_file(state.path().join("in_progress")).expect("end the run");
+    let (progress, status, prompt) = repo.wait(&job);
+
+    assert_eq!(status, "completed", "{progress:?}");
+    assert_eq!(prompt, None, "no agent started");
+    assert_eq!(repo.remote_head(), git(repo.root(), &["rev-parse", "HEAD"]), "main is pushed");
+    let comments = repo.comments();
+    let merged = comments.iter().find(|comment| comment.text.starts_with("Merged without an agent")).expect("the outcome comment");
+    assert!(merged.text.contains("Pushed 1 commit to"), "{}", merged.text);
+    let landed: Vec<_> = merged.report.as_ref().expect("a report").commits.iter().filter_map(|commit| commit.what.as_deref()).collect();
+    assert_eq!(landed, vec!["MRG-1 Merge me"]);
+}
+
+/// DEV-1792: a commit the ticket landed in an earlier round, still unpushed,
+/// is pushed with this round's.
+#[test]
+fn an_unpushed_commit_of_an_earlier_round_is_pushed_too() {
+    let repo = Repo::new(CHECKS);
+    repo.commit_fix("first.txt", "first round\n");
+    git(repo.root(), &["merge", "-q", "--ff-only", BRANCH]);
+    repo.commit_fix("feature.txt", "feature\n");
+
+    let (status, prompt) = repo.merge();
+
+    assert_eq!(status, "completed");
+    assert_eq!(prompt, None, "no agent started");
+    assert_eq!(repo.remote_head(), git(repo.root(), &["rev-parse", "HEAD"]), "main is pushed");
+    let comments = repo.comments();
+    let merged = comments.iter().find(|comment| comment.text.starts_with("Merged without an agent")).expect("the outcome comment");
+    assert!(merged.text.contains("Pushed 2 commits to"), "{}", merged.text);
+}
+
+/// Checks on CI and a push. Only merges whose checks run on CI start beside
+/// another process's merge; the others wait for it in the queue.
+fn pushing_ci_config(gh: &Path) -> String {
+    format!("{}    push: true\n", ci_config(gh, "['false']", "[]"))
+}
+
+/// A merge of `MRG-2` that another lotar process runs, stood in for by a
+/// `sleep`, with its commit on main, not pushed yet.
+fn merge_elsewhere(repo: &Repo) -> std::process::Child {
+    let owner = Command::new("sleep").arg("120").spawn().expect("the other process");
+    let job = serde_json::json!({
+        "job_id": "job-elsewhere", "ticket_id": "MRG-2", "runner": "command", "owner_pid": owner.id(), "child_pid": 0,
+        "started_at": "2026-01-01T00:00:00Z", "merge": true,
+    });
+    agent_active_jobs::register(&repo.fixtures.tasks_root, &serde_json::from_value(job).expect("record"));
+    fs::write(repo.root().join("other.txt"), "MRG-2's work\n").expect("write main");
+    git(repo.root(), &["add", "other.txt"]);
+    git(repo.root(), &["commit", "-qm", "MRG-2 Another ticket"]);
+    owner
+}
+
+/// Wait until job `id` says it waits for MRG-2's merge.
+fn wait_for_the_other_merge(id: &str) {
+    let deadline = Instant::now() + Duration::from_secs(60);
+    while !AgentJobService::events_for(id).iter().filter_map(|event| event.message.as_deref()).any(|line| line.contains("for the merge of MRG-2 to push")) {
+        assert!(Instant::now() < deadline, "the merge didn't wait: {:?}", AgentJobService::events_for(id));
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+/// DEV-1792: main holds the commit of a merge another lotar process is still
+/// pushing: this one waits for it, then pushes its own.
+#[test]
+fn a_push_under_way_in_another_process_is_waited_for() {
+    let state = tempfile::tempdir().expect("tempdir");
+    let repo = Repo::new(&pushing_ci_config(&fake_gh(state.path(), &["success"])));
+    let mut owner = merge_elsewhere(&repo);
+    let theirs = git(repo.root(), &["rev-parse", "HEAD"]);
+    repo.commit_fix("feature.txt", "feature\n");
+
+    let job = repo.start("merge");
+    wait_for_the_other_merge(&job);
+    git(repo.root(), &["push", "-q", "origin", &format!("{theirs}:refs/heads/{}", repo.main)]);
+    let (progress, status, prompt) = repo.wait(&job);
+    owner.kill().and_then(|()| owner.wait()).expect("end the other process");
+
+    assert_eq!(status, "completed", "{progress:?}");
+    assert_eq!(prompt, None, "no agent started");
+    assert_eq!(repo.remote_head(), git(repo.root(), &["rev-parse", "HEAD"]), "main is pushed");
+    let comments = repo.comments();
+    let merged = comments.iter().find(|comment| comment.text.starts_with("Merged without an agent")).expect("the outcome comment");
+    assert!(merged.text.contains("for the merge of MRG-2 to push") && merged.text.contains("Pushed 1 commit to"), "{}", merged.text);
+}
+
+/// DEV-1792: the other merge ends without pushing: its commit isn't this
+/// merge's to push, so lotar hands off.
+#[test]
+fn a_merge_elsewhere_that_ends_without_a_push_hands_off() {
+    let state = tempfile::tempdir().expect("tempdir");
+    let repo = Repo::new(&pushing_ci_config(&fake_gh(state.path(), &["success"])));
+    let mut owner = merge_elsewhere(&repo);
+    repo.commit_fix("feature.txt", "feature\n");
+    let pushed = repo.remote_head();
+
+    let job = repo.start("merge");
+    wait_for_the_other_merge(&job);
+    owner.kill().and_then(|()| owner.wait()).expect("end the other process");
+    let (_, _, prompt) = repo.wait(&job);
+
+    let prompt = prompt.expect("the merge agent ran");
+    assert!(prompt.contains("unpushed commits that aren't this merge's") && prompt.contains("MRG-2 Another ticket"), "{prompt}");
+    assert!(prompt.contains("- Waited ") && prompt.contains("for the merge of MRG-2 to push"), "the hand-off says it waited: {prompt}");
     assert_eq!(repo.remote_head(), pushed, "nothing was pushed");
 }
 

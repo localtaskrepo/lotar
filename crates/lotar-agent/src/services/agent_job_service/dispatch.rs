@@ -293,7 +293,7 @@ pub(super) fn watch_pending_queue() {
 /// the same repository, also from two tasks folders or linked worktrees of
 /// it (DEV-1671). A folder whose repository can't be determined shares
 /// every slot.
-fn shares_merge_slot(tasks_dir: &std::path::Path, other: &std::path::Path) -> bool {
+pub(super) fn shares_merge_slot(tasks_dir: &std::path::Path, other: &std::path::Path) -> bool {
     let repository = |dir: &std::path::Path| resolve_repo_root(dir).and_then(|root| crate::workspace::git_common_dir(&root));
     tasks_dir == other || repository(tasks_dir).zip(repository(other)).is_none_or(|(one, two)| one == two)
 }
