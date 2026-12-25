@@ -354,7 +354,7 @@ pub fn parse_due_within(raw: &str) -> Result<u32, String> {
 
 /// `effort_min` / `effort_max`: an effort such as `2h`, `1d 4h` or `5pt`.
 pub fn parse_effort_bound(name: &str, raw: &str) -> Result<crate::utils::effort::EffortParsed, String> {
-    crate::utils::effort::parse_effort(raw).map_err(|e| format!("Invalid {name}: {e}"))
+    crate::utils::effort::parse_effort_bound(raw).map_err(|e| format!("Invalid {name}: {e}"))
 }
 
 /// Strict `needs` CSV parser: every non-blank token must be `effort` or

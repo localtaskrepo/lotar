@@ -1,11 +1,11 @@
 title: Sprints page shows a planned start a day early in a browser west of the server
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-25T03:58:57.778965+00:00
-modified: 2026-12-25T04:43:39.690684+00:00
+modified: 2026-12-25T04:48:53.236183+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -60,6 +60,18 @@ comments:
   author: automation
   text: 'Screenshot check passed: 60 shots, 5 views; the review starts (STD-1041)'
   job: job-20261225T042826.798Z-25
+- date: 2026-12-25T04:48:39.174557+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `cff61c968` vs `main` (17 files), the ticket, the fix comment, recent `main` commits to the touched files. The REST shape agrees across `api_types/sprint.rs`, `view/api/types.ts`, `docs/openapi.json` and `docs/help/sprints.md`.
+    - **Done when:** a plain date now goes out as `dates.*` (`YYYY-MM-DD`) next to the unchanged timestamps. The header, Health, History, calendar and edit form show it as given. Timestamps still use the browser's zone. `plain_dates` in `sprint_status.rs` picks `computed_end` in the same order as `derive_status`.
+    - **Failing test first:** the new Rust, UI and smoke tests assert `dates`, which `main` lacks, so they can't pass there.
+    - **Reran:** `npm run lint:agent` passed. `vitest --config view/vitest.config.ts view/__tests__/sprintDates.spec.ts` passed (7). `cargo nextest … 'test(/^dev1799|sprint_status|^dev1590/)'` passed (15). `npm run test:changed` passed (71). `npm run test:smoke:quick:agent -- smoke/tests/ui.sprint-dates.smoke.spec.ts` passed.
+    - **UI:** I read the fix agent's before/after shots (Sprints, Health, History, edit form, calendar). Then I took my own: server `TZ=Europe/Berlin`, browser `America/Los_Angeles`, light and dark at 1920/1440/390. A date-only sprint (21 to 28 Dec) shows Dec 21 and Dec 28 everywhere. A timestamped sprint (09:00 / 00:00 Berlin) shows Dec 21 and Dec 24, in LA time. No layout problems.
+    - **Findings:** none blocking and none filed. Overlap: DEV-1797 conflicts with this in `sprint_status.rs`, as the fix comment says.
+  job: job-20261225T044316.676Z-38
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5d9d5e81781fe319dfb062e2f599bcfbbef5a22d4aecaaaf7b6092fd21e24190
 - attachment: calendar-after-dark-1440.d4a391c416687f4162307dbdbcd6f036.png
@@ -496,4 +508,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9ccac51f1a0eb182272c843d1324ffbdaf9659f245cd5055376269c86879e720
+- at: 2026-12-25T04:48:52.922830+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, review-passed
+- at: 2026-12-25T04:48:53.236183+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, spare, review-passed
+    new: ui, spare
 fix_provider: claude

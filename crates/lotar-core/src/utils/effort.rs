@@ -99,19 +99,38 @@ fn amount_of(number: f64, unit: Unit) -> Result<EffortKind, String> {
 fn parse_token(token: &str) -> Result<EffortKind, String> {
     for (word, unit) in UNITS {
         if let Some(number) = token.strip_suffix(word) {
-            return amount_of(number.parse().map_err(|_| "invalid number")?, unit);
+            return amount_of(number.parse().map_err(|_| not_a_number(token, "invalid number"))?, unit);
         }
     }
-    amount_of(token.parse().map_err(|_| "unrecognized effort token")?, Unit::Points)
+    amount_of(token.parse().map_err(|_| not_a_number(token, "unrecognized effort token"))?, Unit::Points)
 }
 
-/// Parse an effort string. Supports combined time expressions by summing tokens.
+/// Why a token is no amount: parts written together (`1h30m`), else `reason`.
+fn not_a_number(token: &str, reason: &str) -> String {
+    let joined = token.starts_with(|first: char| first.is_ascii_digit())
+        && token.match_indices(|c: char| c.is_ascii_digit()).any(|(at, _)| UNITS.iter().any(|(word, _)| token[..at].ends_with(word)));
+    if joined { "separate the parts with a space, such as 1h 30m".into() } else { reason.into() }
+}
+
+/// Parse an effort to save. Supports combined time expressions by summing tokens.
 /// Examples: "2h", "1.5d", "90m", "1d 2h", "1 hr 30 min" => TimeHours; "3pt", "5" => Points
 pub fn parse_effort(input: &str) -> Result<EffortParsed, String> {
+    let parsed = parse_effort_bound(input)?;
+    let (EffortKind::TimeHours(amount) | EffortKind::Points(amount)) = parsed.kind;
+    if amount > 0.0 && matches!(parsed.canonical.as_str(), "0.00h" | "0.00pt" | "0pt") {
+        return Err("the value rounds to 0; the smallest effort is 0.01h or 0.01pt".into());
+    }
+    Ok(parsed)
+}
+
+/// Parse an effort that is only compared with others, such as a filter's
+/// `effort_min`: it may be smaller than the two saved decimals can hold.
+pub fn parse_effort_bound(input: &str) -> Result<EffortParsed, String> {
     let lower = input.to_lowercase();
     let parts: Vec<&str> = lower.split_whitespace().collect();
     let kind = match parts.as_slice() {
         [] => return Err("empty effort".into()),
+        [first, ..] if first.starts_with('+') => return Err("effort takes the full value, such as 2.5h, not an amount to add".into()),
         [token] => parse_token(token)?,
         tokens => sum_tokens(tokens)?,
     };
@@ -129,11 +148,13 @@ fn sum_tokens(tokens: &[&str]) -> Result<EffortKind, String> {
         rest = tail;
         // A bare number takes the unit word after it.
         let unit = tail.first().and_then(|next| UNITS.iter().find(|(word, _)| word == next));
-        let amount = match (token.parse(), unit) {
+        let amount = match (token.parse::<f64>(), unit) {
             (Ok(number), Some((_, unit))) => {
                 rest = &tail[1..];
                 amount_of(number, *unit)?
             }
+            // Only a number on its own is points: `1 2` could mean anything.
+            (Ok(_), None) => return Err(format!("'{token}' has no unit, such as h or pt")),
             _ => parse_token(token)?,
         };
         match amount {

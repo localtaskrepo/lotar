@@ -1,17 +1,42 @@
 title: A merge.rs test helper's doc comment documents the DEV-1792 wait test instead
-status: InProgress
+status: Reviewing
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@review-light'
 created: 2026-12-25T03:58:41.894661+00:00
-modified: 2026-12-25T04:42:48.165111+00:00
+modified: 2026-12-25T04:46:40.165186+00:00
 effort: 1.73pt
 relationships:
   depends_on:
   - DEV-1792
   related:
   - DEV-1792
+comments:
+- date: 2026-12-25T04:46:28.260414+00:00
+  author: claude
+  text: |-
+    The doc comment sits directly above `unpushed_checkout` again; no code changed.
+
+    - Moved its two lines in `crates/lotar-agent/src/services/agent_job_service/merge.rs`; the DEV-1792 test stays just above the helper
+    - Commit `40ebe6433`
+    - No overlap with `main`, and no other running thread to tell
+  report:
+    commits:
+    - hash: 40ebe6433
+      what: doc comment moved back above unpushed_checkout
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run (wait and push-timeout tests in merge.rs)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Light review, then merge
+  job: job-20261225T042201.054Z-19
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6938d61bb4b130da44b34d415f9c08dd5ffafd96c128637ffdea463f7ad9015a
 description: |-
@@ -19,11 +44,12 @@ description: |-
 
   ## Done when
 
-  - [ ] The doc comment sits directly above `unpushed_checkout` again, and the new test sits above it or elsewhere in `mod tests`
-  - [ ] `npm run lint` passes
+  - [x] The doc comment sits directly above `unpushed_checkout` again, and the new test sits above it or elsewhere in `mod tests`
+  - [x] `npm run lint` passes
 tags:
 - cleanup
 - spare
+- small-diff
 history:
 - at: 2026-12-25T03:58:47.019212+00:00
   actor: claude
@@ -57,3 +83,21 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6938d61bb4b130da44b34d415f9c08dd5ffafd96c128637ffdea463f7ad9015a
+- at: 2026-12-25T04:46:27.730036+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+  - field: tags
+    old: cleanup, spare
+    new: cleanup, spare, small-diff
+- at: 2026-12-25T04:46:40.165186+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light'
+fix_provider: claude

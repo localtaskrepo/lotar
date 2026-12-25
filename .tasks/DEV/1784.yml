@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-25T02:59:24.639557+00:00
-modified: 2026-12-25T03:43:59.238597+00:00
+modified: 2026-12-25T04:49:01.087648+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -43,6 +43,7 @@ comments:
   job: job-20261225T030413.157Z-16
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A44d402c5eabc52ca19e3d120408f6a68533b2954e721e2ae7fc189d0f9391bc2
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3083a24b4db5bd73373c7f6f75d79a56176dc7d8188dba26c9795c3b7957a3f8
 description: |-
   `lotar stats effort --transitions <STATUS>` compares the status letter by letter and never checks that it exists. A wrong result looks like "no work finished". Found in spare pass DEV-1775 with `lotar` 0.18.0-next.18 in a scratch project.
 
@@ -127,4 +128,9 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-25T04:49:01.087648+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3083a24b4db5bd73373c7f6f75d79a56176dc7d8188dba26c9795c3b7957a3f8
 fix_provider: claude

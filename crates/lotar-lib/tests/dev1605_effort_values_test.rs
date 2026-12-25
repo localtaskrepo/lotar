@@ -1,4 +1,5 @@
-//! DEV-1605: an effort that is no finite number is refused on every way in.
+//! DEV-1605, DEV-1789: an effort that is no finite number, or that would be
+//! saved as another value than typed, is refused on every way in.
 //!
 //! The rule sits in `utils::effort` and the task service applies it, so the
 //! CLI, REST and MCP refuse the same values and write nothing. A ticket that
@@ -13,7 +14,7 @@ use std::path::{Path, PathBuf};
 use tempfile::TempDir;
 
 /// Efforts nobody may set, each with what the refusal says.
-const REFUSED: [(&str, &str); 11] = [
+const REFUSED: [(&str, &str); 21] = [
     ("nan", "finite"),
     ("inf", "finite"),
     ("infinity", "finite"),
@@ -25,6 +26,16 @@ const REFUSED: [(&str, &str); 11] = [
     ("1e308h 1e308h", "finite"),
     ("-2h", "negative"),
     ("banana", "unrecognized"),
+    ("+1h", "full value, such as 2.5h"),
+    ("+ 1h", "full value, such as 2.5h"),
+    ("+3", "full value, such as 2.5h"),
+    ("1 2", "'1' has no unit"),
+    ("1h 30", "'30' has no unit"),
+    ("0.004h", "rounds to 0"),
+    ("0.2m", "rounds to 0"),
+    ("0.001", "rounds to 0"),
+    ("1e-20pt", "rounds to 0"),
+    ("1h30m", "such as 1h 30m"),
 ];
 
 fn workspace(effort: &str) -> (TempDir, PathBuf) {
@@ -84,6 +95,12 @@ fn the_parser_refuses_what_is_no_finite_amount_and_keeps_the_rest() {
         ("3pt", "3pt"),
         ("2.5 points", "2.50pt"),
         ("0", "0pt"),
+        ("0h", "0.00h"),
+        ("0.005001h", "0.01h"),
+        ("0.003h 0.003h", "0.01h"),
+        ("1 hr 30 min", "1.50h"),
+        ("1d 2h", "10.00h"),
+        ("1h 30m", "1.50h"),
         ("1e20", "100000000000000000000pt"),
     ] {
         assert_eq!(parse_effort(value).map(|parsed| parsed.canonical).as_deref(), Ok(canonical), "{value}");
@@ -116,6 +133,9 @@ fn rest_and_mcp_refuse_them_and_write_nothing() {
             assert_eq!(status, 400, "{path} {value}: {answer}");
             assert!(answer.to_string().contains(reason), "{path} {value}: {answer}");
         }
+        let option = json!({"key": "a", "label": "Take it", "set": {"effort": value}});
+        let (status, answer) = rest("/api/tasks/comment", &json!({"id": "DEMO-1", "text": "Which?", "question": {"options": [option]}}));
+        assert!(status == 400 && answer.to_string().contains(reason), "question {value}: {status} {answer}");
         for (tool, arguments) in
             [("task_create", json!({"title": "New", "effort": value})), ("task_update", json!({"id": "DEMO-1", "patch": {"effort": value}}))]
         {
@@ -127,9 +147,20 @@ fn rest_and_mcp_refuse_them_and_write_nothing() {
     assert_eq!(ticket_count(&tasks_dir), 2);
 }
 
+/// A filter bound is compared, not saved, so it may be smaller than the
+/// smallest effort a ticket can hold.
+#[test]
+fn a_filter_takes_a_bound_that_rounds_to_zero_but_no_plus() {
+    let (tmp, _tasks_dir) = workspace("0.01h");
+    let (ok, out) = cli(&tmp, &["list", "--effort-min", "0.004h"]);
+    assert!(ok && out.contains("DEMO-1") && !out.contains("DEMO-2"), "{out}");
+    let (ok, out) = cli(&tmp, &["list", "--effort-min", "+1h"]);
+    assert!(!ok && out.contains("Invalid effort_min"), "{out}");
+}
+
 #[test]
 fn a_ticket_that_holds_one_stays_editable_and_counts_as_zero() {
-    for held in ["NaNpt", "infh", "infpt"] {
+    for held in ["NaNpt", "infh", "infpt", "+1h", "1 2", "0.004h", "1h30m"] {
         let (tmp, tasks_dir) = workspace(held);
         let (ok, out) = cli(&tmp, &["--format", "json", "stats", "effort", "--by", "status"]);
         assert!(ok, "{out}");

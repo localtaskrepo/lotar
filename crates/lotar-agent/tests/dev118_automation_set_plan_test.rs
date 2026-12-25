@@ -88,6 +88,30 @@ fn apply_prefers_tags_over_labels_and_skips_unknown_enums() {
     }
 }
 
+/// DEV-1789: values that would be saved as another effort than written.
+#[test]
+fn apply_skips_an_effort_that_would_be_saved_as_another_value() {
+    for effort in ["+1h", "1 2", "0.004h", "0.001", "1h30m"] {
+        let (_tmp, tasks_dir) = workspace();
+        let mut storage = Storage::new(&tasks_dir);
+        let task = create_task(&mut storage, "Estimate");
+        TaskService::update(&mut storage, &task.id, TaskUpdate { effort: Some("1.5h".to_string()), ..TaskUpdate::default() }).unwrap();
+        set_automation(
+            &tasks_dir,
+            &format!(
+                "    - name: estimate\n      when: {{status: InProgress}}\n      on:\n        updated:\n          set:\n            effort: \"{effort}\"\n"
+            ),
+        );
+
+        start_in_progress(&mut storage, &task.id);
+
+        let after = TaskService::get(&storage, &task.id, None).unwrap();
+        assert_eq!(after.effort.as_deref(), Some("1.50h"), "{effort}");
+        let expected = format!("didn't set effort '{effort}'");
+        assert!(after.comments.iter().any(|comment| comment.text.contains(&expected)), "{effort}: {:?}", after.comments);
+    }
+}
+
 #[test]
 fn preview_matches_apply_for_every_set_field() {
     // Preview on one workspace, real apply on an identical one.

@@ -10,10 +10,16 @@ lotar effort <TASK_ID> [NEW_EFFORT] [--clear] [--dry-run] [--explain]
 
 - NEW_EFFORT is optional. If omitted (and not using --clear), the current effort is shown.
 - Effort strings support time units and points:
-  - Time: h (hours), d (days=8h), w (weeks=40h). Examples: 5h, 2d, 1w.
+  - Time: m (minutes), h (hours), d (days=8h), w (weeks=40h). Examples: 90m, 5h, 2d, 1w. Parts separated by a space are added up: `1d 2h`, `1 hr 30 min`.
   - Points: plain numbers are treated as story points. Example: 3 (-> 3pt).
 - Values are normalized on write (e.g., 1d -> 8.00h; 3 -> 3pt).
-- Negative values, `nan`, `inf`, numbers too large to store and text that is no effort are refused, here as in the REST API and MCP; the ticket stays unchanged. A ticket whose file already holds such a value can still be edited, and counts as 0 in totals.
+- Refused, here as in `lotar add`, `lotar edit`, the REST API, MCP, automation `set:` and question options; the ticket stays unchanged:
+  - a leading `+` (`+1h`): effort takes the full value, such as `2.5h`, and never adds to the present one
+  - a number without a unit next to another part (`1 2`, `1h 30`)
+  - parts without a space between them (`1h30m`): write `1h 30m`
+  - a value above zero that rounds to 0 (`0.004h`, `0.001`): two decimals are saved; `0` itself works
+  - negative values, `nan`, `inf`, numbers too large to store and text that is no effort
+- A ticket whose file already holds such a value can still be edited, and counts as 0 in totals.
 
 Options
 

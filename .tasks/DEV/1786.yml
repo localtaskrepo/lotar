@@ -1,11 +1,11 @@
 title: lotar's tests leave harnessmux sockets in /tmp/harnessmux-<hash> for good (about 19,000 on this Mac)
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-25T02:59:48.506843+00:00
-modified: 2026-12-25T04:43:23.042515+00:00
+modified: 2026-12-25T04:47:36.366641+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -44,6 +44,20 @@ comments:
       reason: the merge runs them
     next: Review and merge; then ask the owner whether the directories already in /tmp may be deleted
   job: job-20261225T030417.987Z-17
+- date: 2026-12-25T04:47:21.588714+00:00
+  author: claude
+  text: |-
+    Review: passed. Commit `6ba10a0a1` stops the tests from leaving `/tmp/harnessmux-*` directories.
+
+    - **Read:** the diff and the ticket. The fixture's hash in `harnessmux_sockets.rs` uses `Registry::socket_name` from harnessmux 0.6.3, which hashes the same state-dir text harnessmux builds from `HARNESSMUX_HOME`. The lotar-lib tests that start sessions (`dev503`, `dev510`, `dev626`, `dev800`, `dev584`, `dev1237`) all put the home at `<fixture temp>/harnessmux`, so the fixture covers them.
+    - **Rust rerun:** `cargo nextest run` on the session tests (dev503/510/626/800/584/1237/1786, `agent_runner::`, `hosted::`, `agent_job_service::`, `kept::`, `state::`): 501 passed. Comparing `ls /tmp/harnessmux-*` before and after: **0 new** directories (22,356 before).
+    - **Smoke rerun:** `ui.agent-jobs` and `ui.task-timeline-conversation`: 24 passed, 0 new `/tmp/harnessmux-*` directories, no `/tmp/lotar-smoke-hm-*` home left behind.
+    - **Regression test:** `dev1786_harnessmux_sockets_test` checks the fixture's `Drop`. Without the fix nothing removes the directory, so the test fails.
+    - **Checks:** `rustfmt --check` on the changed files, `prettier --check` on the smoke spec and `cargo clippy --workspace --all-targets`: clean. `git merge-tree` with main: clean.
+    - **Not run:** the full suites; the merge runs them.
+    - **Continues:** tag `continues` is set. Deleting the about 22,000 old directories waits for the owner's OK after the merge, as Done when asks.
+    - **Findings:** none, no tickets filed. No guidance correction.
+  job: job-20261225T044319.690Z-47
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1e359fe9c9c98eb70eb9f6bf0a1f37760918c6484bcf910e09fcab3f90fbe238
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0e231c2e32793de752017a76b5ed03965f0998021232789a13148f4890877584
@@ -125,4 +139,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0e231c2e32793de752017a76b5ed03965f0998021232789a13148f4890877584
+- at: 2026-12-25T04:47:34.908833+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare, continues
+    new: health, spare, continues, review-passed
+- at: 2026-12-25T04:47:36.366641+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, continues, review-passed
+    new: health, spare, continues
 fix_provider: claude

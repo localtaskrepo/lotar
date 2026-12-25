@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-25T03:43:59.475434+00:00
-modified: 2026-12-25T04:27:57.271892+00:00
+modified: 2026-12-25T04:48:19.466251+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -75,6 +75,43 @@ comments:
     - **DEV-1783 overlap**: the expected conflict in `view/pages/Calendar.vue` `pushRoute` is noted on both tickets.
     - No minor findings filed.
   job: job-20261225T041425.334Z-19
+- date: 2026-12-25T04:48:18.103498+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1795` is in `main`.
+
+    - Rebased `agent/DEV-1795` onto `main` (`baf86bcdeaf4`): `5fc7583b3bce`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 26 min on `5fc7583b3bce`: https://github.com/localtaskrepo/lotar/actions/runs/51723646621
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1795` onto `main` (`967298577f1a`): `7bed68900429`
+    - The CI run passed on `5fc7583b3bce`, and the rebase onto `main` was clean: `7bed68900429` landed without a new run
+    - Fast-forwarded `main` to `7bed68900429`
+    - Amended the pending `.tasks` changes into the merged commit: `48ddc1890184`
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/1796.yml
+    ```
+    - Pushed 4 commits to `origin/main`
+  report:
+    commits:
+    - hash: 4d6efc464
+      what: DEV-1785 lotar changelog shows an archived ticket as deleted and created, and a moved one with its fields emptied
+    - hash: 3764931f5
+      what: 'DEV-1791 A queued merge loses its place in the check-lock line while a provider hold is set: merges wait up to 14 h'
+    - hash: '967298577'
+      what: 'DEV-1788 Sprint dates and stats activity days are counted in UTC: a sprint planned from 28 Dec shows 27 Dec'
+    - hash: 48ddc1890
+      what: 'DEV-1795 With one project, Back can''t leave Boards, Sprints or Calendar: the automatic project selection adds a history entry each time'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51723646621, on `5fc7583b3bce` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51723646621, on `5fc7583b3bce` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51723646621, on `5fc7583b3bce` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab83735d28ab4add47060583539643664893e31007bba94b30b5d61bc2f893a6a
 - attachment: boards-after-dark-1440.a994cb3bde6ee1a92b1ecd38c12eb53c.png
@@ -137,6 +174,7 @@ description: |-
 tags:
 - ui
 - spare
+- live-pending
 history:
 - at: 2026-12-25T03:44:07.978911+00:00
   actor: claude
@@ -238,4 +276,10 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1799"]}'
+- at: 2026-12-25T04:48:19.466251+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, live-pending
 fix_provider: claude

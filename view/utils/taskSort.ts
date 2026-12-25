@@ -229,15 +229,16 @@ function trimFloat(n: number): string {
 
 function finishEffort(kind: 'hours' | 'points', value: number): EffortParsed | null {
     if (!Number.isFinite(value)) return null
-    return kind === 'hours'
-        ? { kind, value, canonical: `${value.toFixed(2)}h` }
-        : { kind, value, canonical: `${trimFloat(value)}pt` }
+    const canonical = kind === 'hours' ? `${value.toFixed(2)}h` : `${trimFloat(value)}pt`
+    // An amount the two saved decimals can't hold.
+    if (value > 0 && Number.parseFloat(canonical) === 0) return null
+    return { kind, value, canonical }
 }
 
 /** Parse an effort string the way the backend does; null when unparseable. */
 export function parseEffort(input: string | null | undefined): EffortParsed | null {
-    const s = (input ?? '').trim()
-    if (!s) return null
+    const s = (input ?? '').trim().toLowerCase()
+    if (!s || s.startsWith('+')) return null
     const parts = s.split(/\s+/)
     if (parts.length === 1) {
         const parsed = parseEffortToken(itemAt(parts, 0))
@@ -245,60 +246,23 @@ export function parseEffort(input: string | null | undefined): EffortParsed | nu
     }
     let totalHours = 0
     let totalPoints = 0
-    let i = 0
-    while (i < parts.length) {
-        const tok = itemAt(parts, i).trim()
-        const following = parts[i + 1]
-        if (!tok) {
+    for (let i = 0; i < parts.length; i += 1) {
+        const tok = itemAt(parts, i)
+        const bare = tryNumber(tok)
+        if (bare !== null) {
+            // A bare number takes the unit word after it; without one it is refused.
+            const unit = parts[i + 1] ?? ''
+            const factor = timeWordUnitFactor(unit)
+            if (bare < 0 || (factor === null && !isPointsUnitWord(unit))) return null
+            if (factor === null) totalPoints += bare
+            else totalHours += bare * factor
             i += 1
             continue
         }
         const parsed = parseEffortToken(tok)
-        if (parsed) {
-            if (parsed.kind === 'hours') {
-                totalHours += parsed.value
-                i += 1
-                continue
-            }
-            const bare = tryNumber(tok)
-            if (bare !== null && following !== undefined) {
-                const unit = following.trim().toLowerCase()
-                const factor = timeWordUnitFactor(unit)
-                if (factor !== null) {
-                    if (parsed.value < 0) return null
-                    totalHours += parsed.value * factor
-                    i += 2
-                    continue
-                }
-                if (isPointsUnitWord(unit)) {
-                    if (parsed.value < 0) return null
-                    totalPoints += parsed.value
-                    i += 2
-                    continue
-                }
-            }
-            totalPoints += parsed.value
-            i += 1
-            continue
-        }
-        const n = tryNumber(tok)
-        if (n !== null && following !== undefined) {
-            const unit = following.trim().toLowerCase()
-            const factor = timeWordUnitFactor(unit)
-            if (factor !== null) {
-                if (n < 0) return null
-                totalHours += n * factor
-                i += 2
-                continue
-            }
-            if (isPointsUnitWord(unit)) {
-                if (n < 0) return null
-                totalPoints += n
-                i += 2
-                continue
-            }
-        }
-        return null
+        if (!parsed) return null
+        if (parsed.kind === 'hours') totalHours += parsed.value
+        else totalPoints += parsed.value
     }
     if (totalHours > 0 && totalPoints > 0) return null
     if (totalPoints > 0) return finishEffort('points', totalPoints)

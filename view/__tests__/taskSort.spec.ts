@@ -150,6 +150,11 @@ describe('parseEffort (backend parity)', () => {
         for (const value of ['nan', 'inf', 'infinity', 'inf h', '1e999h', '1e308w', '1e308h 1e308h']) {
             expect(parseEffort(value), value).toBeNull()
         }
+        for (const value of ['+1h', '+ 1h', '+3', '1 2', '1h 30', '0.004h', '0.2m', '0.001', '1h30m']) {
+            expect(parseEffort(value), value).toBeNull()
+        }
+        expect(parseEffort('0h')).toEqual({ kind: 'hours', value: 0, canonical: '0.00h' })
+        expect(parseEffort('0')).toEqual({ kind: 'points', value: 0, canonical: '0pt' })
         expect(parseEffort('')).toBeNull()
         expect(parseEffort(null)).toBeNull()
     })
