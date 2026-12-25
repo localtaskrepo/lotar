@@ -1,10 +1,11 @@
 title: 'lotar list -- -status:Done --limit 100 finds nothing: options after -- are searched as words, and the hint hides it'
-status: Todo
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@merge'
 created: 2026-12-25T10:03:04.336474+00:00
-modified: 2026-12-25T10:03:39.813379+00:00
+modified: 2026-12-25T11:01:51.461729+00:00
 effort: 2.30pt
 relationships:
   related:
@@ -12,6 +13,55 @@ relationships:
   - DEV-1584
   - DEV-1676
   - DEV-1771
+comments:
+- date: 2026-12-25T10:59:50.604188+00:00
+  author: claude
+  text: |-
+    Options after `--` now print a warning that names them and gives the call that works.
+
+    - `lotar list -- -status:Done --limit 100` says: `--limit` after `--` is search text, not an option. To use it: `lotar list -status:Done --limit 100`
+    - It goes to stderr, also when tickets match and with `--format json`. Stdout and the exit code stay the same, and it replaces the "Every word must match" hint.
+    - When the call without `--` would mean something else (`-oauth`) or be refused (`--limit` without a value), it says to put the option before `--`.
+    - Same for `lotar ls`, `task list`, `sprint backlog` and `release backlog`.
+    - Short options count only on their own (`-s`): `-sTodo` could be an excluded word.
+    - The code is in `crates/lotar-lib/src/cli/separator.rs`. `docs/help/list.md` says `--` isn't needed before an excluded filter.
+    - 4 of the 5 new tests fail without the change; the fifth checks the calls that must stay silent.
+    - No overlap: `main` has no newer commits, and no other thread was running.
+  report:
+    commits:
+    - hash: aa58e9d2f
+      what: warning for options after --, tests, help
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: its 7 parts, run side by side
+    - command: cargo nextest run (dev1811, dev1584, dev1644, dev1676, dev1699, dev75, help, preprocess)
+      result: passed
+      reason: 108 tests
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches these files
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: review
+  job: job-20261225T105414.329Z-99
+- date: 2026-12-25T11:01:41.398431+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `aa58e9d2f` (the only commit on `main..HEAD`; `main` is at its parent `3447ca5f9`, so nothing newer to conflict with).
+    - Every Done-when point is met: the warning goes to stderr, names the option and the call that works, appears also when tickets match and with `--format json`, replaces the "Every word must match" hint, and falls back to "put it before `--`" when needed. Covered for `ls`, `task list`, `sprint backlog` and `release backlog`. `docs/help/list.md` is updated.
+    - Reran `cargo nextest run --cargo-profile dev --workspace -E 'test(/dev1811|search|preprocess|dash_text|any_word|separator/)'`: 118 passed.
+    - `cargo clippy --all-targets --all-features -- -D warnings`, `rustfmt --check` on the changed files and `prettier --check docs/help/list.md` all pass.
+    - Tried by hand in a scratch workspace: `list -- -status:Done,WontDo --limit 100`, `--tasks-dir`, `--format json`, `--project=CP`, a repeated `--limit` (falls back to "before `--`"), `list -- foo bar` (keeps the any-word hint) and `add -- --limit` (no warning). All behave as the ticket asks.
+    - I didn't rerun the new tests against `main`: their expected warning text doesn't exist there, which matches the fix agent's "4 of 5 fail first".
+    - No stray files, and the worktree is left clean. No minor findings, so no tickets filed.
+  job: job-20261225T110004.432Z-102
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af412a097b71ecba4b66749d5787a492eeae58a0d352f905a1ba1b1ac386139b9
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad956e3442ed44aa1d0c2a82e8b60b9beebe9788b8c8d2cbbd4f5005012ece78d
 description: |-
   `lotar list -- -status:Done,WontDo --limit 100` finds nothing, although the project has open tickets. Everything after `--` is search text, so `--limit` and `100` become words that every ticket must contain. `--tasks-dir <dir>` after `--` is lost the same way, so another folder may be searched too.
 
@@ -39,15 +89,16 @@ description: |-
 
   ## Done when
 
-  - [ ] When an argument after `--` is exactly one of the command's options (long or short, also `--limit=100`, also global ones such as `--tasks-dir`), `lotar list` prints a warning on stderr that names it as search text and gives the working command: the same call without `--`, for example ``lotar list -status:Done,WontDo --limit 100``.
-  - [ ] The warning is printed whether or not tickets match, and with `--format json` too; stdout, the JSON shape and the exit code stay as they are.
-  - [ ] It replaces the "Every word must match" suggestion in that case.
-  - [ ] If the call without `--` would mean something else (a search word after `--` that starts with a dash and is no filter), the warning says to put the options before `--` instead.
-  - [ ] No warning for `lotar list -- -status:Done`, for `--limit 100` before `--`, or for an option name inside a longer argument such as `'"--limit 0"'`.
-  - [ ] `lotar ls`, `lotar task list`, `lotar sprint backlog` and `lotar release backlog` do the same where they take a query after `--`.
-  - [ ] A test that fails first covers each case. `docs/help/list.md` says that `--` isn't needed before an excluded filter and that options go before it.
+  - [x] When an argument after `--` is exactly one of the command's options (long or short, also `--limit=100`, also global ones such as `--tasks-dir`), `lotar list` prints a warning on stderr that names it as search text and gives the working command: the same call without `--`, for example ``lotar list -status:Done,WontDo --limit 100``.
+  - [x] The warning is printed whether or not tickets match, and with `--format json` too; stdout, the JSON shape and the exit code stay as they are.
+  - [x] It replaces the "Every word must match" suggestion in that case.
+  - [x] If the call without `--` would mean something else (a search word after `--` that starts with a dash and is no filter), the warning says to put the options before `--` instead.
+  - [x] No warning for `lotar list -- -status:Done`, for `--limit 100` before `--`, or for an option name inside a longer argument such as `'"--limit 0"'`.
+  - [x] `lotar ls`, `lotar task list`, `lotar sprint backlog` and `lotar release backlog` do the same where they take a query after `--`.
+  - [x] A test that fails first covers each case. `docs/help/list.md` says that `--` isn't needed before an excluded filter and that options go before it.
 tags:
 - cli
+- spare
 history:
 - at: 2026-12-25T10:03:19.711669+00:00
   actor: claude
@@ -59,3 +110,63 @@ history:
   changes:
   - field: effort
     new: 2.30pt
+- at: 2026-12-25T10:54:13.600134+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-25T10:54:13.829848+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-25T10:54:51.655269+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-25T10:54:58.905046+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af412a097b71ecba4b66749d5787a492eeae58a0d352f905a1ba1b1ac386139b9
+- at: 2026-12-25T10:59:50.413511+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -7 lines
+- at: 2026-12-25T11:00:03.460735+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-25T11:00:25.942729+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad956e3442ed44aa1d0c2a82e8b60b9beebe9788b8c8d2cbbd4f5005012ece78d
+- at: 2026-12-25T11:01:51.121810+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, review-passed
+- at: 2026-12-25T11:01:51.461729+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, spare, review-passed
+    new: cli, spare
+fix_provider: claude

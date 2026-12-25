@@ -15,6 +15,7 @@ pub use args::{
 pub mod command_tip;
 pub mod dash_text;
 pub mod preprocess;
+pub mod separator;
 pub mod subcommand_help;
 
 #[derive(Parser)]

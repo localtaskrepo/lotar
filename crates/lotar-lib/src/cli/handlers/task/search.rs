@@ -293,13 +293,15 @@ impl SearchHandler {
     /// same filters, project and workspace (DEV-1584). `None` when the query
     /// is not two or more plain words.
     fn any_word_command(args: &TaskSearchArgs, project: Option<&str>, resolver: &TasksDirectoryResolver) -> Option<String> {
-        use crate::services::agent_hosts::quote;
+        use crate::cli::separator::{has_list_option, shell_word};
+        // The warning about options after `--` names the command then (DEV-1811).
+        if has_list_option(&args.query) {
+            return None;
+        }
         let query = crate::utils::search_syntax::any_word_query(&Self::query_text(args))?;
-        let mut command = format!("lotar list {}", quote(&query));
+        let mut command = format!("lotar list {}", shell_word(&query));
         let mut flag = |name: &str, value: &str| {
-            let plain = !value.is_empty() && value.chars().all(|c| c.is_alphanumeric() || "-_./,:@".contains(c));
-            let value = if plain { value.to_string() } else { quote(value) };
-            command.push_str(&format!(" {name} {value}"));
+            command.push_str(&format!(" {name} {}", shell_word(value)));
         };
         let lists = [
             ("--status", &args.status),

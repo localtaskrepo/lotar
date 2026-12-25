@@ -160,6 +160,9 @@ fn main() {
     let effective_level = if cli.verbose { output::LogLevel::Info } else { cli.log_level };
     let renderer = output::OutputRenderer::new(cli.format, effective_level);
     warn_unreadable_env(&cli.command, &renderer);
+    if let Some(warning) = lotar::cli::separator::options_as_text_warning(&args) {
+        renderer.emit_warning(warning);
+    }
 
     // Execute the command
     let result = match cli.command {

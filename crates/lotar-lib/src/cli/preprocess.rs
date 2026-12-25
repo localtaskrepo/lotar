@@ -67,7 +67,7 @@ fn route_query_exclusions(args: &[String]) -> Vec<String> {
 
 /// Index of the first argument after a command that takes a query:
 /// `list`, `task list`, `sprint backlog` or `release backlog`.
-fn query_start(args: &[String]) -> Option<usize> {
+pub(super) fn query_start(args: &[String]) -> Option<usize> {
     let command = command_index(args)?;
     let subcommand = || command_index(&args[command..]).map(|offset| command + offset);
     let last = match args[command].as_str() {
@@ -98,7 +98,7 @@ fn takes_query_value(option: &str) -> bool {
 /// Whether the first term of `arg` is an excluded filter (`-status:done`) or
 /// field term (`-id:DEV-1`) with a key of two or more characters, so short
 /// flags such as `-s Todo`, `-s=Todo` or `-sTodo` keep working.
-fn starts_with_exclusion(arg: &str) -> bool {
+pub(super) fn starts_with_exclusion(arg: &str) -> bool {
     if !arg.starts_with('-') || arg.starts_with("--") {
         return false;
     }

@@ -198,7 +198,7 @@ fn loses_text(command: &Command, arg: &str) -> bool {
 }
 
 /// Whether `arg` is an option whose value is the next argument.
-fn takes_next(command: &Command, arg: &str, next: Option<&String>) -> bool {
+pub(super) fn takes_next(command: &Command, arg: &str, next: Option<&String>) -> bool {
     let option = match arg.strip_prefix("--") {
         Some(name) => long_option(command, name).filter(|option| option.get_action().takes_values()),
         None => short_option(command, arg).filter(|(_, value)| value.is_empty()).map(|(option, _)| option),
@@ -210,7 +210,7 @@ fn takes_next(command: &Command, arg: &str, next: Option<&String>) -> bool {
     })
 }
 
-fn long_option<'a>(command: &'a Command, name: &str) -> Option<&'a Arg> {
+pub(super) fn long_option<'a>(command: &'a Command, name: &str) -> Option<&'a Arg> {
     command.get_arguments().find(|arg| long_names(arg).any(|long| long == name))
 }
 
