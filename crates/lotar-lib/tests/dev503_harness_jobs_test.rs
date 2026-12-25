@@ -3100,6 +3100,95 @@ fn a_taken_over_t3_job_that_hits_a_usage_limit_pauses_and_its_retry_continues_th
     assert_eq!(sends[0]["threadId"], "thread-0", "the retry's turn goes to the taken-over thread");
 }
 
+/// A `review` profile on a fake T3 Code thread whose turn posts the file `verdict` as the thread's comment, once. The
+/// rules are as a repository has them: a started review drops an earlier pass, and one that completes without a verdict
+/// gets `no-verdict`. The first review comments `verdict` and then pauses on a usage limit.
+fn a_review_paused_after_its_verdict(verdict: &str) -> (TestFixtures, Vec<EnvVarGuard>) {
+    let post = format!(
+        "[ -e ../../verdict ] && T3CODE_THREAD_ID=thread-0 {} comment TEST-1 -F ../../verdict; rm -f ../../verdict",
+        crate::common::lotar_bin().display()
+    );
+    let (fixtures, mut env) = t3_harness_with(&[("review", &post, "    continue_within_minutes: 0\n"), ("fix", "", "")]);
+    let root = fixtures.get_temp_path();
+    std::fs::write(
+        fixtures.tasks_root.join("automation.yml"),
+        "automation:\n  rules:\n    - name: Review starts\n      when:\n        assignee: \"@review\"\n      on:\n        job_started:\n          remove:\n            tags: [review-passed]\n    - name: No verdict\n      when:\n        assignee: \"@review\"\n        not:\n          any:\n            - tags: review-passed\n            - tags: review-blocked\n      on:\n        job_completed:\n          add:\n            tags: [no-verdict]\n",
+    )
+    .unwrap();
+    env.extend([
+        EnvVarGuard::set("LOTAR_AGENT_QUEUE_DIR", root.join("queue").to_str().unwrap()),
+        EnvVarGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1"),
+        EnvVarGuard::set("LOTAR_AGENT_USAGE_LIMIT_WAIT_SECONDS", "1"),
+    ]);
+    let assign = lotar::api_types::TaskUpdate { assignee: Some("@review".into()), ..Default::default() };
+    let quiet = lotar::services::task_service::TaskUpdateContext::automation_disabled();
+    TaskService::update_with_context(&mut fixtures.create_storage(), "TEST-1", assign, quiet).unwrap();
+    std::fs::write(root.join("verdict"), verdict).unwrap();
+    std::fs::write(root.join("failed-thread-0"), "").unwrap();
+    std::fs::write(root.join("limit-thread-0"), "Claude API rate limit reached. Try again later.").unwrap();
+    let _ = run_t3(&fixtures, "review");
+    let task = ticket(&fixtures);
+    let comment = task.comments.iter().find(|comment| comment.text == verdict).unwrap_or_else(|| panic!("{:?}\n{}", task.comments, job_logs(&fixtures)));
+    assert!(comment.job.is_some(), "the comment is the job's: {comment:?}");
+    assert_eq!(AgentQueueService::list_pending(&fixtures.tasks_root).unwrap().len(), 1, "the review paused: {}", job_logs(&fixtures));
+    assert!(task.tags.is_empty(), "a paused review gets no tag yet: {:?}", task.tags);
+    std::fs::remove_file(root.join("failed-thread-0")).unwrap();
+    std::fs::remove_file(root.join("limit-thread-0")).unwrap();
+    (fixtures, env)
+}
+
+fn ticket(fixtures: &TestFixtures) -> lotar::api_types::TaskDTO {
+    TaskService::get(&fixtures.create_storage(), "TEST-1", None).unwrap()
+}
+
+/// T3 Code runs the ticket's thread again, lotar takes it over, and its run ends without another comment.
+fn take_over_and_end(fixtures: &TestFixtures) {
+    let root = fixtures.get_temp_path();
+    std::fs::write(root.join("list-threads"), "").unwrap();
+    std::fs::write(root.join("running-thread-0"), "").unwrap();
+    AgentJobService::adopt_resumed_t3_threads(&fixtures.tasks_root);
+    assert!(lotar::services::agent_active_jobs::for_ticket(&fixtures.tasks_root, "TEST-1").is_some(), "a job takes the thread over");
+    std::fs::remove_file(root.join("running-thread-0")).unwrap();
+    wait_for_jobs_to_end(&fixtures.tasks_root);
+}
+
+/// DEV-1838 (foundera FND-151): the job that takes over a paused review's thread ended with nothing left to say, and the
+/// verdict the paused job had commented didn't count, so the work was reviewed again.
+#[test]
+fn a_taken_over_reviews_verdict_from_before_its_pause_counts() {
+    for (verdict, tag) in [("Review: passed", "review-passed"), ("Review: blocking. No test.", "review-blocked")] {
+        let (fixtures, _env) = a_review_paused_after_its_verdict(verdict);
+        take_over_and_end(&fixtures);
+        assert_eq!(ticket(&fixtures).tags, [tag], "{}", job_logs(&fixtures));
+        assert!(AgentQueueService::list_pending(&fixtures.tasks_root).unwrap().is_empty(), "no second review waits");
+        assert_eq!(mcp_calls(fixtures.get_temp_path(), "t3_thread_launch").len(), 1, "one review thread");
+        assert!(mcp_calls(fixtures.get_temp_path(), "t3_thread_send").is_empty(), "no second turn");
+    }
+}
+
+/// DEV-1838: the queue's own retry after the pause continues the thread as a new job, with the same gap.
+#[test]
+fn a_retried_reviews_verdict_from_before_its_pause_counts() {
+    let (fixtures, _env) = a_review_paused_after_its_verdict("Review: passed");
+    AgentQueueService::run_worker(&fixtures.tasks_root).unwrap();
+    wait_for_jobs_to_end(&fixtures.tasks_root);
+    assert_eq!(mcp_calls(fixtures.get_temp_path(), "t3_thread_send").len(), 1, "the retry ran in the thread");
+    assert_eq!(ticket(&fixtures).tags, ["review-passed"], "{}", job_logs(&fixtures));
+}
+
+/// DEV-1838: a ticket moved since the verdict, as for a rework, is in a new review round.
+#[test]
+fn a_paused_reviews_verdict_from_before_a_rework_does_not_count() {
+    let (fixtures, _env) = a_review_paused_after_its_verdict("Review: passed");
+    for status in ["InProgress", "Todo"] {
+        let quiet = lotar::services::task_service::TaskUpdateContext::automation_disabled();
+        let update = lotar::api_types::TaskUpdate { status: Some(status.into()), ..Default::default() };
+        TaskService::update_with_context(&mut fixtures.create_storage(), "TEST-1", update, quiet).unwrap();
+    }
+    take_over_and_end(&fixtures);
+    assert_eq!(ticket(&fixtures).tags, ["no-verdict"], "{}", job_logs(&fixtures));
+}
+
 /// DEV-920 (local LOCA-631): a job taken over from a taken-over job asked only "Go on with the ticket's work in this
 /// thread": a taken-over job writes no prompt to its log, and the usage-limit retry it replaced, which held the
 /// request, went unused. It now asks what the thread's first job asked, on its profile, from that retry, else from

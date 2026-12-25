@@ -1,11 +1,10 @@
 title: A busy storage lock at a review job's end drops the verdict of its comment, and a second review starts
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-25T18:27:04.037101+00:00
-modified: 2026-12-25T19:09:23.359700+00:00
+modified: 2026-12-25T19:36:06.456200+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -13,6 +12,7 @@ relationships:
   - DEV-1356
   - DEV-1614
   - DEV-1838
+  - DEV-1523
 comments:
 - date: 2026-12-25T18:48:10.590345+00:00
   author: claude
@@ -53,9 +53,48 @@ comments:
     - New wall-clock test joined the serial group in `.config/nextest.toml`. No UI change, no stray files. DEV-1838 touches the same `agent.md` line: a small rebase for the second to land, already noted.
     - No minor findings filed.
   job: job-20261225T190554.803Z-23
+- date: 2026-12-25T19:31:11.746188+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1837` is in `main`.
+
+    - Rebased `agent/DEV-1837` onto `main` (`cc766e06e77e`): `1e36cdf86585`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 15 min on `1e36cdf86585`: https://github.com/localtaskrepo/lotar/actions/runs/51834959513
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1837` onto `main` (`22bdce0a64da`): `238cf5669f05`
+    - The CI run passed on `1e36cdf86585`, and the rebase onto `main` was clean: `238cf5669f05` landed without a new run
+    - Fast-forwarded `main` to `238cf5669f05`
+    - Amended the pending `.tasks` changes into the merged commit: `b801c8a9ff78`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: b801c8a9f
+      what: DEV-1837 A busy storage lock at a review job's end drops the verdict of its comment, and a second review starts
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51834959513, on `1e36cdf86585` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51834959513, on `1e36cdf86585` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51834959513, on `1e36cdf86585` before a clean rebase'
+- date: 2026-12-25T19:36:03.040072+00:00
+  author: automation
+  text: DEV-1837 is on main (`@localtaskrepo/lotar` at `b801c8a9f`, `step lotar` at `b801c8a9f`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: b801c8a9ff789b4c782f84d24262fdb92d638aac
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0766658535510cc9b13b8cd20ff8808915e623433d0adf7ade4c31d832a0ac90
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa17155746808b3e528935abd6f282f6b7dfb75f3772a5d4234e8d460f499acd5
+releases:
+- 34
 description: |-
   When a storage lock is busy at a review job's end, lotar drops the verdict from the review's own comment after one 2 s wait. The ticket then has no verdict tag, so the rules start a second review turn. Found by the check STD-1078 (standards), 2026-12-25.
 
@@ -146,5 +185,44 @@ history:
     new: '@merge'
   - field: tags
     old: spare, review-passed
+    new: spare
+- at: 2026-12-25T19:31:12.726096+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2026-12-25T19:36:02.739695+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-25T19:36:03.224861+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-25T19:36:03.561256+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-25T19:36:04.556209+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-25T19:36:06.228578+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-25T19:36:06.456200+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
     new: spare
 fix_provider: claude

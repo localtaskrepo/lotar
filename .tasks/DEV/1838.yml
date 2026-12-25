@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-25T18:27:11.284254+00:00
-modified: 2026-12-25T18:59:03.322257+00:00
+modified: 2026-12-25T19:44:51.873329+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -62,9 +62,30 @@ comments:
     - **Known overlap:** DEV-1837 also changes line 647 of `agent.md` (see comment #2). Whichever lands second rebases and keeps both sentences.
     - No minor findings, no tickets filed.
   job: job-20261225T185644.106Z-2
+- date: 2026-12-25T19:44:50.781529+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1838` onto `main` conflicts in `docs/help/agent.md`; lotar aborted the rebase, `agent/DEV-1838` is unchanged.
+
+    - Rebased `agent/DEV-1838` onto `main` (`cc766e06e77e`): `1587434945c0`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 42 min on `1587434945c0`: https://github.com/localtaskrepo/lotar/actions/runs/51833516544
+    - `main` moved on during the checks: rebasing again
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51833516544'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51833516544'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51833516544'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae264b2d7f33c16360c466e02e52e377ed804fb02709c8f8754441239ea911de3
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A43c27e17fafae3e369ec83c76858e9a22b9bcace1faa4131aa7b9ae10c397164
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7194d0917f3cf82456df606dfd9b1670c792634b79521a47c80fd23f25aaf50e
 description: |-
   A review that a usage limit pauses after it posted its verdict loses that verdict when lotar takes its T3 Code thread over as a new job. The work is then reviewed again. Found by the check STD-1078 (standards), 2026-12-25.
 
@@ -157,4 +178,9 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-25T19:44:51.873329+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7194d0917f3cf82456df606dfd9b1670c792634b79521a47c80fd23f25aaf50e
 fix_provider: claude

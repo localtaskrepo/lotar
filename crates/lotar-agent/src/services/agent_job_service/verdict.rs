@@ -82,6 +82,61 @@ pub(super) fn own_verdict(comments: &[crate::types::TaskComment], job_id: &str) 
     if verdicts.contains(&Verdict::Blocking) { Some(Verdict::Blocking) } else { verdicts.first().copied() }
 }
 
+/// The verdict review job `job_id` left: its own, else that of the paused job
+/// whose thread it continues (DEV-1838). T3 Code's resumed turn, or a retry in
+/// the same thread, often has nothing left to say once the comment is there.
+/// The nearest job with a verdict decides.
+fn round_verdict(task: &crate::api_types::TaskDTO, tasks_dir: &std::path::Path, job_id: &str) -> Option<Verdict> {
+    own_verdict(&task.comments, job_id).or_else(|| {
+        let another = |comment: &crate::types::TaskComment| comment.job.is_some() && comment.deleted_at.is_none() && comment_verdict(comment).is_some();
+        if !task.comments.iter().any(another) {
+            return None;
+        }
+        let jobs = saved_job_summaries(tasks_dir).into_iter().filter(|job| crate::storage::identity::aliases_match(&job.header.ticket_id, &task.id)).collect();
+        continued_jobs(jobs, job_id).iter().find_map(|job| own_verdict(&since_last_move(task), job))
+    })
+}
+
+/// The ticket's comments since its status last changed: a move ends the
+/// review round, also when a person did the rework without a job.
+fn since_last_move(task: &crate::api_types::TaskDTO) -> Vec<crate::types::TaskComment> {
+    let moves = task.history.iter().filter(|entry| entry.changes.iter().any(|change| change.field == "status"));
+    let moved = moves.filter_map(|entry| crate::utils::time::parse_rfc3339(&entry.at).ok()).max();
+    let since =
+        |comment: &&crate::types::TaskComment| moved.is_none_or(|moved| crate::utils::time::parse_rfc3339(&comment.date).is_ok_and(|date| date >= moved));
+    task.comments.iter().filter(since).cloned().collect()
+}
+
+/// The paused jobs whose thread `job_id` continues, newest first, from the
+/// ticket's job logs: each ran right before the next one, on the same profile
+/// and runner. Any other job in between (a rework, a review that ended) ends
+/// the round. A job without a thread (a retry that only makes the commit, or
+/// one paused before its session started) is passed over.
+fn continued_jobs(mut jobs: Vec<crate::services::agent_log_service::SavedJob>, job_id: &str) -> Vec<String> {
+    jobs.sort_by_cached_key(|job| std::cmp::Reverse(crate::utils::time::parse_rfc3339(&job.header.created_at).ok()));
+    let thread_of = |job: &crate::services::agent_log_service::SavedJob| job.status.as_ref().and_then(|status| status.agent_session.clone());
+    let mut jobs = jobs.into_iter().skip_while(|job| job.header.job_id != job_id);
+    let Some(ending) = jobs.next() else {
+        return Vec::new();
+    };
+    let mut thread = thread_of(&ending);
+    let mut continued = Vec::new();
+    for job in jobs {
+        let paused = job.status.as_ref().is_some_and(|status| status.status == AgentJobStatus::Paused.as_str());
+        if !paused || job.header.agent_profile != ending.header.agent_profile || job.header.runner != ending.header.runner {
+            break;
+        }
+        let Some(ran_in) = thread_of(&job) else {
+            continue;
+        };
+        if thread.get_or_insert_with(|| ran_in.clone()) != &ran_in {
+            break;
+        }
+        continued.push(job.header.job_id);
+    }
+    continued
+}
+
 /// The tags with the verdict's tag added, or `None` when they need none: a
 /// tag the reviewer set stays, and a pass adds nothing to a blocking tag
 /// (with both verdicts, blocking wins).
@@ -129,7 +184,7 @@ pub(crate) fn tag_kept_review_verdict(tasks_dir: &std::path::Path, ticket_id: &s
     }
 }
 
-/// Tag the verdict of review job `job_id`'s own comment; the note to log.
+/// Tag the verdict of review job `job_id` ([`round_verdict`]); the note to log.
 fn tag_verdict(
     job_id: &str,
     ticket_id: &str,
@@ -150,7 +205,7 @@ fn tag_verdict(
         if job.is_some_and(|job| crate::services::automation_service::reassigned_during_job(job, task.assignee.as_deref())) {
             break;
         }
-        let Some(verdict) = own_verdict(&task.comments, job_id).filter(|verdict| completed || *verdict == Verdict::Blocking) else {
+        let Some(verdict) = round_verdict(&task, tasks_dir, job_id).filter(|verdict| completed || *verdict == Verdict::Blocking) else {
             break;
         };
         let Some(tags) = tags_with_verdict(&task.tags, verdict) else {
@@ -264,6 +319,35 @@ mod tests {
         let mut deleted = passed;
         deleted.deleted_at = Some("2026-12-12T10:03:00Z".into());
         assert_eq!(own_verdict(&[deleted], job), None);
+    }
+
+    /// DEV-1838: only paused jobs right before the ending one, in its thread, are continued.
+    #[test]
+    fn a_job_continues_the_paused_jobs_of_its_thread_until_another_job_ran() {
+        let job = |at: u32, status: &str, thread: Option<&str>, profile: &str| -> crate::services::agent_log_service::SavedJob {
+            let at = format!("2026-12-22T03:{at:02}:00Z");
+            crate::services::agent_log_service::SavedJob {
+                header: serde_json::from_value(serde_json::json!({
+                    "job_id": format!("job-{}", &at[14..16]), "ticket_id": "TEST-1", "runner": "t3", "created_at": at, "agent_profile": profile,
+                }))
+                .unwrap(),
+                events: Vec::new(),
+                status: Some(serde_json::from_value(serde_json::json!({"status": status, "at": at, "agent_session": thread})).unwrap()),
+            }
+        };
+        let paused = |at, thread| job(at, "paused", thread, "review");
+        let ending = || job(40, "completed", Some("t1"), "review");
+        assert_eq!(continued_jobs(vec![paused(10, Some("t1")), ending(), paused(20, Some("t1"))], "job-40"), ["job-20", "job-10"]);
+        assert_eq!(continued_jobs(vec![paused(10, Some("t1")), paused(20, None), ending()], "job-40"), ["job-10"], "paused before its session started");
+        let commit_only = job(40, "completed", None, "review");
+        assert_eq!(continued_jobs(vec![paused(10, Some("t0")), paused(20, Some("t1")), commit_only], "job-40"), ["job-20"], "a retry that only commits");
+        for between in
+            [job(20, "completed", Some("t9"), "fix"), job(20, "completed", Some("t1"), "review"), job(20, "paused", Some("t1"), "fix"), paused(20, Some("t2"))]
+        {
+            assert!(continued_jobs(vec![paused(10, Some("t1")), between.clone(), ending()], "job-40").is_empty(), "{between:?}");
+        }
+        assert!(continued_jobs(vec![ending(), paused(50, Some("t1"))], "job-40").is_empty(), "a later job");
+        assert!(continued_jobs(vec![paused(10, Some("t1"))], "job-40").is_empty(), "no log of the ending job");
     }
 
     #[test]

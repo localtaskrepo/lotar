@@ -1,15 +1,15 @@
 title: 'A job on its avoid_author fallback records the fallback''s usage limit under the author''s provider: Codex''s limit holds Gemini'
-status: Merging
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-25T18:37:27.102695+00:00
-modified: 2026-12-25T19:27:53.484032+00:00
+modified: 2026-12-25T19:32:28.827456+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1843
+  - DEV-1523
 comments:
 - date: 2026-12-25T19:05:40.989524+00:00
   author: claude
@@ -80,9 +80,21 @@ comments:
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51834592801'
     - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
       result: passed
+- date: 2026-12-25T19:32:04.456315+00:00
+  author: automation
+  text: DEV-1839 is on main (`@localtaskrepo/lotar` at `22bdce0a6`, `step lotar` at `b801c8a9f`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 22bdce0a64da2264fc04d72a2f3a9e42a9262e75
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0194aae0047ceacf9865f795f4db7cd253de401d6cc92b188982ff77655b98c3
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aed3d42174da50ffd36661cb59a18a8392c8a2e22b997cdb112a003ae29003850
+releases:
+- 34
 description: |-
   A review that ran on its Codex usage fallback hit Codex's limit, and lotar recorded the limit under `antigravity`, with Codex's reset time. The usage readings then say Gemini is rejected for a day longer than it is.
 
@@ -109,7 +121,6 @@ description: |-
   `scripts/credit.ts` in standards reads this reading as a hold, so Gemini jobs likely wait until 2026-12-26T22:34Z although its five-hour limit is back at 2026-12-25T20:14Z. `node ~/Development/standards/scripts/credit.ts --reset antigravity` after that time should clear it (not run).
 tags:
 - health
-- live-pending
 custom_fields:
   finding: usage-limit:wrong-provider
 history:
@@ -182,4 +193,37 @@ history:
   - field: tags
     old: health
     new: health, live-pending
+- at: 2026-12-25T19:32:03.531864+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-25T19:32:06.768388+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-25T19:32:11.171651+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health, live-closing
+- at: 2026-12-25T19:32:16.535727+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-25T19:32:26.986245+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-25T19:32:28.827456+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-closing
+    new: health
 fix_provider: claude

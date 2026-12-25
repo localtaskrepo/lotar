@@ -1,15 +1,61 @@
 title: Sprint tables cut labels, goals and titles that fit when they contain umlauts or other non-English letters
-status: Todo
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-25T18:38:05.042472+00:00
-modified: 2026-12-25T18:39:34.954152+00:00
+modified: 2026-12-25T19:37:25.024612+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1836
+comments:
+- date: 2026-12-25T19:35:24.984797+00:00
+  author: claude
+  text: |-
+    Sprint tables now cut a text only when it has more characters than its column: `Überprüfung der Größenänderung für Köln` prints in full.
+
+    - **Cutting:** `truncate` in `sprint/shared.rs` counts characters. `sprint list`, `calendar`, `velocity` and `backlog` all use it.
+    - **Column widths:** `sprint list` sizes its columns in characters too, so they are no longer wider than their text. Plain English output is the same.
+    - **Tests:** new `dev1842_sprint_table_widths_test.rs` and a unit test for `truncate`. They cover all four tables, and the list table with `COLUMNS` at 60, 100, 120 and 300.
+    - **Before the fix:** the `truncate`, label and cut tests failed. The `calendar`/`velocity`/`backlog` test failed with the old `truncate` put back. The `COLUMNS` test also passes on the old code: it covers behaviour that had no test.
+    - **Out of scope:** double-width characters (Chinese, Japanese, emoji) still count as one; the repository has no width helper.
+    - **Overlap:** none with `main`, and no other running thread in this project.
+  report:
+    commits:
+    - hash: 66d901f81
+      what: sprint tables measure text in characters
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/sprint/)' (184 tests, incl. the 5 new)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261225T193108.050Z-47
+- date: 2026-12-25T19:37:14.412058+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `66d901f81` (only commit on `main..HEAD`, no newer ticket branch), the ticket, DEV-1836, AGENTS.md, recent `main` commits to `sprint/`.
+    - **Code:** `truncate` in `sprint/shared.rs` counts `chars()`, as `format!` padding does; `compute_column_widths` in `sprint/reporting/list.rs` uses a char-count `widest` helper. `calendar`, `velocity` and `backlog` all go through `truncate`. Header names stay ASCII `len()`, which is fine.
+    - **Tests:** `cargo nextest run --cargo-profile dev --workspace --all-features -E 'test(/dev1842/) | test(/truncate_counts/) | test(/sprint/)'`: 184 passed.
+    - **Before the fix:** with `main`'s `shared.rs` and `list.rs` put back, 3 of the 4 `dev1842_sprint_table_widths_test` tests fail. The `COLUMNS` test passes either way, as the fix comment says. Files restored, tree clean.
+    - **Lint:** `cargo clippy --workspace --all-targets --all-features -- -D warnings` clean; `rustfmt --check` on the 3 files clean.
+    - **Scope:** every Done when item holds; double-width characters left out, as the ticket allows. No stray files, no UI change.
+    - **Setup:** `worktree.ts create` ran.
+    - **Findings:** none, no tickets filed.
+  job: job-20261225T193535.071Z-49
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac47af874de0d94857cf3d57f87f881084d6470e5d23c35537ef9a5264ea732a1
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abd439962121964aaf2e8745267c733167683cb7a62720e6320cb59c8ddc578e4
 description: |-
   `lotar sprint list` cuts a label that fits its column when the text has letters such as `ü` or `ö`. The width is measured in bytes, where `ü` counts as two, but the text is cut and padded in characters. Found in spare pass DEV-1836.
 
@@ -24,12 +70,12 @@ description: |-
 
   ## Done when
 
-  - [ ] The label above prints in full in `sprint list`; text is cut only when it has more characters than the column.
-  - [ ] Column widths in `sprint list` follow the number of characters, not bytes.
-  - [ ] `sprint calendar`, `sprint velocity` and `sprint backlog` cut by the same rule.
-  - [ ] Output for plain English text doesn't change.
-  - [ ] Tests that fail before the fix cover `truncate` and the `sprint list` table; a test covers the table with `COLUMNS` narrower and wider than its default width, which no test reaches today.
-  - [ ] Double-width characters (Chinese, Japanese, emoji) are out of scope, unless a width helper is already in the repository.
+  - [x] The label above prints in full in `sprint list`; text is cut only when it has more characters than the column.
+  - [x] Column widths in `sprint list` follow the number of characters, not bytes.
+  - [x] `sprint calendar`, `sprint velocity` and `sprint backlog` cut by the same rule.
+  - [x] Output for plain English text doesn't change.
+  - [x] Tests that fail before the fix cover `truncate` and the `sprint list` table; a test covers the table with `COLUMNS` narrower and wider than its default width, which no test reaches today.
+  - [x] Double-width characters (Chinese, Japanese, emoji) are out of scope, unless a width helper is already in the repository.
 tags:
 - spare
 history:
@@ -49,3 +95,52 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-25T19:31:22.059229+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-25T19:31:23.722968+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac47af874de0d94857cf3d57f87f881084d6470e5d23c35537ef9a5264ea732a1
+- at: 2026-12-25T19:35:24.852793+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+- at: 2026-12-25T19:35:34.231042+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-25T19:35:40.162333+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abd439962121964aaf2e8745267c733167683cb7a62720e6320cb59c8ddc578e4
+- at: 2026-12-25T19:37:24.857814+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-25T19:37:25.024612+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude
