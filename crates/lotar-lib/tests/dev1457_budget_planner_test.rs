@@ -157,3 +157,52 @@ fn a_reading_found_by_a_read_only_plan_starts_nothing() {
     assert!(!tags(root, "TEST-1").contains(&"go".to_string()), "a read-only plan started TEST-1");
     assert!(!root.join("queue/planner.json").exists(), "a read-only plan saved the planner's state");
 }
+
+/// DEV-1844: a new window keeps near the last window's cost factor while few
+/// tickets closed, and planning again doesn't blend from the blended factor.
+#[test]
+fn a_new_window_moves_the_cost_factor_in_step_with_its_closed_tickets() {
+    let fixtures = TestFixtures::new();
+    let root = fixtures.get_temp_path();
+    std::fs::write(fixtures.tasks_root.join("config.yml"), PLANNER).unwrap();
+    let queue = root.join("queue");
+    let logs = fixtures.tasks_root.join("@agent-logs");
+    std::fs::create_dir_all(&queue).unwrap();
+    std::fs::create_dir_all(&logs).unwrap();
+    let now = jiff::Timestamp::now();
+    let hours = |hours: i64| now.checked_add(jiff::SignedDuration::from_hours(hours)).unwrap().to_string();
+    let (reset, last_reset, started, finished) = (hours(100), hours(-68), hours(-20), hours(-10));
+    std::fs::write(
+        queue.join("usage.json"),
+        format!(r#"{{"readings":[{{"provider":"claude","account":null,"window":"seven_day","status":"allowed","used_percent":10.0,"resets_at":"{reset}","read_at":"{now}","job_id":null}}]}}"#),
+    )
+    .unwrap();
+    let mut starts = Vec::new();
+    let mut records = String::new();
+    for n in 1..=5 {
+        let id = format!("TEST-{n}");
+        lotar(root).stdout_ok(&["add", &format!("Closed {n}"), "--effort", "1pt"]);
+        lotar(root).stdout_ok(&["status", &id, "Done"]);
+        let record = serde_json::json!({
+            "job_id": format!("job-{n}"), "ticket_id": id, "round_kind": "fix", "runner": "claude", "provider": "claude",
+            "started_at": started, "finished_at": finished, "outcome": "completed", "list_price_cost_usd": 2.0
+        });
+        records += &format!("{record}\n");
+        starts.push(serde_json::json!({"id": id, "at": started}));
+    }
+    std::fs::write(logs.join("usage-history.jsonl"), records).unwrap();
+    let state = serde_json::json!({"providers": {"claude": {
+        "started": starts,
+        "calibration": {"reset": last_reset, "per_percent": 3.0, "factor": 1.2}
+    }}});
+    std::fs::write(queue.join("planner.json"), state.to_string()).unwrap();
+
+    // 5 of 100 closed tickets at $2 a point: 1.2 * 0.95 + 2 * 0.05.
+    for run in 1..=3 {
+        let planned = plan(root, true);
+        let claude = &planned["providers"][0];
+        let factor = claude["cost_factor"].as_f64().unwrap();
+        assert!((factor - 1.24).abs() < 1e-9, "plan {run}: {planned}");
+        assert_eq!(claude["cost_factor_from"], "blend", "{planned}");
+    }
+}

@@ -31,8 +31,9 @@ const HOUR: f64 = 3600.0;
 /// Readings with use a dollars-per-percent fit needs; the history keeps
 /// whole-percent changes, so about 5 points used.
 const MIN_POINTS: usize = 5;
-/// Closed planner tickets a cost factor needs.
-const MIN_CLOSED: usize = 5;
+/// Closed planner tickets from which a window's own cost factor counts alone:
+/// the first ones cost more than the window's mean (DEV-1844).
+const FULL_CLOSED: usize = 100;
 /// How far below the budget's end the forecast may land before it drifts behind.
 const BAND: f64 = 10.0;
 /// The readings the pace is measured over, and the span they must cover.
@@ -77,16 +78,23 @@ pub fn fit_per_percent(points: &[(f64, f64)]) -> Option<f64> {
     Some(dot / square).filter(|fit| fit.is_finite() && *fit > 0.0)
 }
 
-/// Dollars per effort unit over closed tickets' `(dollars, effort)`; none
-/// below [`MIN_CLOSED`].
-pub fn fit_cost_factor(closed: &[(f64, f64)]) -> Option<f64> {
+/// Dollars per effort unit, and where from: the last window's factor (1
+/// without one) moves to the ratio of sums over this window's closed tickets'
+/// `(dollars, effort)` in step with their number, all the way at
+/// [`FULL_CLOSED`].
+pub fn fit_cost_factor(closed: &[(f64, f64)], last: Option<f64>) -> (f64, &'static str) {
     let closed: Vec<_> = closed.iter().filter(|(_, effort)| *effort > 0.0).collect();
-    if closed.len() < MIN_CLOSED {
-        return None;
-    }
     let dollars: f64 = closed.iter().map(|(dollars, _)| dollars).sum();
     let effort: f64 = closed.iter().map(|(_, effort)| effort).sum();
-    Some(dollars / effort).filter(|factor| factor.is_finite() && *factor > 0.0)
+    let measured = dollars / effort;
+    if !(measured.is_finite() && measured > 0.0) {
+        return last.map_or((1.0, "default"), |last| (last, "previous window"));
+    }
+    if closed.len() >= FULL_CLOSED {
+        return (measured, "fit");
+    }
+    let weight = closed.len() as f64 / FULL_CLOSED as f64;
+    (last.unwrap_or(1.0) * (1.0 - weight) + measured * weight, "blend")
 }
 
 /// Mean hours a ticket is in flight, from each ticket's queued and running
@@ -254,7 +262,7 @@ pub struct ProviderPlan {
     pub dollars_per_percent_from: String,
     /// Dollars per effort unit.
     pub cost_factor: f64,
-    /// `fit`, `previous window` or `default`.
+    /// `fit`, `blend` (of the last window's and this one's), `previous window` or `default`.
     pub cost_factor_from: String,
     pub flight_hours: f64,
     pub in_flight: Vec<PlannedTicket>,
@@ -311,9 +319,11 @@ struct ProviderState {
     /// Tickets the planner started, and when.
     #[serde(default)]
     started: Vec<Started>,
-    /// This window's fits, and the last window's.
+    /// This window's fits.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     calibration: Option<Calibration>,
+    /// The newest fits from before this window, unchanged while it lasts: its
+    /// cost factor blends from here, never from its own blended one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     previous: Option<Calibration>,
     /// Drift alarms sent: `<kind>:<reset>`.
@@ -697,10 +707,8 @@ fn plan_provider(
 
     // Calibration: dollars per 1% and per effort unit.
     if state.calibration.as_ref().is_some_and(|calibration| !same_reset(&calibration.reset, reset)) {
-        let old = state.calibration.take();
-        if old.as_ref().is_some_and(|old| old.per_percent.is_some() || old.factor.is_some()) {
-            state.previous = old;
-        }
+        let (old, before) = (state.calibration.take().unwrap_or_default(), state.previous.take().unwrap_or_default());
+        state.previous = Some(Calibration { reset: old.reset, per_percent: old.per_percent.or(before.per_percent), factor: old.factor.or(before.factor) });
     }
     let window_readings: Vec<&UsageReading> = inputs
         .history
@@ -751,14 +759,10 @@ fn plan_provider(
             started_tickets.push(Candidate { folder, effort: effort_of(&task), task });
         }
     }
-    let (factor, factor_from) = match (fit_cost_factor(&closed), previous.factor) {
-        (Some(fit), _) => (fit, "fit"),
-        (None, Some(last)) => (last, "previous window"),
-        _ => (1.0, "default"),
-    };
+    let (factor, factor_from) = fit_cost_factor(&closed, previous.factor);
     plan.cost_factor = factor;
     plan.cost_factor_from = factor_from.to_string();
-    state.calibration = Some(Calibration { reset: reset.to_string(), per_percent: fit, factor: fit_cost_factor(&closed) });
+    state.calibration = Some(Calibration { reset: reset.to_string(), per_percent: fit, factor: (factor_from != "default").then_some(factor) });
 
     // Background: what the planner's tickets didn't use, per hour so far.
     let hours_elapsed = hours_between(window_start, now).max(1.0);
@@ -1054,9 +1058,18 @@ mod tests {
     }
 
     #[test]
-    fn the_cost_factor_needs_five_closed_tickets() {
-        assert_eq!(fit_cost_factor(&[(6.0, 3.0); 4]), None);
-        assert_eq!(fit_cost_factor(&[(6.0, 3.0); 5]), Some(2.0));
+    fn the_cost_factor_moves_from_the_last_windows_to_its_own_ratio() {
+        let factor = |count: usize, last: Option<f64>| fit_cost_factor(&vec![(6.0, 3.0); count], last);
+        assert_eq!(factor(0, None), (1.0, "default"));
+        assert_eq!(factor(0, Some(1.2)), (1.2, "previous window"));
+        let (few, from) = factor(5, Some(1.2));
+        assert!((few - 1.24).abs() < 1e-9 && from == "blend", "{few} {from}");
+        let (first, _) = factor(5, None);
+        assert!((first - 1.05).abs() < 1e-9, "{first}");
+        // A ratio of sums, not a mean of ratios: 60 * $2 + 60 * $9 over 60 + 180.
+        let mixed: Vec<_> = [(2.0, 1.0), (9.0, 3.0)].repeat(60);
+        assert_eq!(fit_cost_factor(&mixed, Some(9.0)), (2.75, "fit"));
+        assert_eq!(factor(100, Some(9.0)), (2.0, "fit"));
     }
 
     #[test]

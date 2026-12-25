@@ -1,11 +1,11 @@
 title: 'Budget planner: the cost factor jumps at a window''s start, 5 closed tickets are too few'
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-25T19:07:48.389937+00:00
-modified: 2026-12-25T21:29:21.939834+00:00
+modified: 2026-12-25T21:53:19.980660+00:00
 effort: 2.28pt
 comments:
 - date: 2026-12-25T21:29:21.939834+00:00
@@ -36,8 +36,23 @@ comments:
       reason: the merge runs them
     next: Review, then merge
   job: job-20261225T211633.570Z-53
+- date: 2026-12-25T21:35:19.651680+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read `1abf2e563` (only commit on `main..HEAD`), the ticket and fix comment, `docs/help/agent.md` "Costs", recent `main` commits to `budget_planner.rs`.
+    - `fit_cost_factor` blends `last * (1 - w) + measured * w`, `w = closed / 100`, own ratio of sums from 100: matches the ticket's rule (STD-1433).
+    - Start value: `previous` is only rewritten at a reset, so replanning in a window never blends from a blended factor; the new integration test plans 3 times and stays at 1.24.
+    - Test first: on `main`'s code that test's 5 closed tickets give 2.0 `fit` (old `MIN_CLOSED = 5`), so it fails before the fix.
+    - Reset now keeps the older per-1% fit/factor when a window had none: sensible, small, follows the ticket's intent.
+    - `cost_factor_from` isn't part of the REST types or `openapi.json`; only the CLI prints it.
+    - Reran: `cargo nextest run --cargo-profile dev -E 'test(/budget_planner/)'` (20 passed), `rustfmt --check` on both Rust files, `cargo clippy -p lotar-agent --all-targets -D warnings` (clean).
+    - Not UI work; no stray files. No findings filed.
+  job: job-20261225T212946.467Z-97
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4539624d7eca5b5285b33aa2d5b548317447ef002c4d0a6b40b6f099dde3eb49
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A25ed019b750cfa0f7cd3a555968e00bd4b3e5eef93565b25a1f849584b0fbdfa
 description: |-
   `fit_cost_factor` in `crates/lotar-agent/src/services/budget_planner.rs` trusts any 5 closed tickets (`MIN_CLOSED`). standards' `scripts/planner.ts` had the same rule and its factor went from 1.18 to 1.79 within an hour of the 2026-12-22 reset, then settled near 1.28 (standards STD-1433). It matters when many tickets wait right after a reset, and once standards switches to this planner (standards STD-1175).
 
@@ -52,6 +67,7 @@ description: |-
   - [x] `docs/help/agent.md` ("Costs") describes the rule.
 tags:
 - spare
+- job-paused
 history:
 - at: 2026-12-25T19:07:52.504377+00:00
   actor: claude
@@ -95,3 +111,42 @@ history:
   changes:
   - field: description
     new: +1 -1 lines
+- at: 2026-12-25T21:29:44.220498+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-25T21:34:13.616464+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A25ed019b750cfa0f7cd3a555968e00bd4b3e5eef93565b25a1f849584b0fbdfa
+- at: 2026-12-25T21:35:33.203818+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-25T21:35:34.692727+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+- at: 2026-12-25T21:53:19.980660+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, job-paused
+fix_provider: claude
