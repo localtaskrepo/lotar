@@ -8,7 +8,7 @@
 //! the task services reach them only through [`hooks`].
 
 // Re-exported so `crate::config` and the like resolve here as in lotar-lib.
-pub use lotar_core::{api_events, api_types, config, env, errors, output, project, scanner, storage, types, utils, workspace};
+pub use lotar_core::{api_events, api_types, config, env, errors, output, project, rule_changes, scanner, storage, types, utils, workspace};
 
 pub use errors::{LoTaRError, LoTaRResult};
 pub use storage::{TaskFilter, manager::Storage, task::Task};

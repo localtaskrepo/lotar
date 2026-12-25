@@ -198,7 +198,31 @@ impl OutputRenderer {
     }
 
     /// Emit a JSON payload, honoring pretty-printing when verbose logging is enabled.
+    /// An object also names what automation rules changed so far (DEV-1779).
     pub fn emit_json<T: Serialize>(&self, value: &T) {
+        let changes = crate::rule_changes::take();
+        if !changes.is_empty() {
+            if let Ok(serde_json::Value::Object(mut fields)) = serde_json::to_value(value) {
+                fields.insert(crate::rule_changes::KEY.to_string(), serde_json::json!(changes));
+                return self.emit_json_body(&fields);
+            }
+            crate::rule_changes::record(changes);
+        }
+        self.emit_json_body(value);
+    }
+
+    /// Name what automation rules changed since the last call or JSON object,
+    /// one line each (DEV-1779). In JSON mode what no object carried goes to stderr.
+    pub fn emit_rule_changes(&self) {
+        for change in crate::rule_changes::take() {
+            match self.format {
+                OutputFormat::Json => self.emit_raw_stderr(change),
+                OutputFormat::Text => self.emit_info(change),
+            }
+        }
+    }
+
+    fn emit_json_body<T: Serialize>(&self, value: &T) {
         let body = if self.pretty_json {
             serde_json::to_string_pretty(value).unwrap_or_else(|_| "{}".to_string())
         } else {

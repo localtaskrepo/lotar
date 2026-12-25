@@ -7492,7 +7492,8 @@
         "properties": {
           "data": { "$ref": "#/components/schemas/TaskDTO" },
           "skipped": { "type": "boolean", "description": "Present and true when the question was already open." },
-          "open_question": { "type": "string", "format": "date-time", "description": "Date of the identical open question." }
+          "open_question": { "type": "string", "format": "date-time", "description": "Date of the identical open question." },
+          "rule_changes": { "$ref": "#/components/schemas/RuleChanges" }
         }
       },
       "TaskCommentRequest": {
@@ -10688,6 +10689,21 @@
         },
         "required": ["message"]
       },
+      "RuleChanges": {
+        "type": "array",
+        "description": "What automation rules changed while the request ran, in order (DEV-1779). Any request but a GET answers it next to `data` (or `error`); left out when no rule changed anything.",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": { "type": "string", "description": "The changed ticket." },
+            "rule": { "type": "string", "description": "The rule's name, or its key when it has none." },
+            "field": { "type": "string", "description": "As in the ticket's history; `comment` for a comment the rule wrote, `sprints` for its sprints." },
+            "old": { "type": "string", "description": "Left out when the field was empty." },
+            "new": { "type": "string", "description": "Left out when the field was cleared." }
+          },
+          "required": ["id", "rule", "field"]
+        }
+      },
       "FindingReport": {
         "type": "object",
         "description": "How a finding report was handled (DEV-317).",
@@ -10722,7 +10738,8 @@
         "properties": {
           "data": { "$ref": "#/components/schemas/TaskDTO" },
           "deferred": { "$ref": "#/components/schemas/JobOutcome" },
-          "dropped_job": { "$ref": "#/components/schemas/DroppedJob" }
+          "dropped_job": { "$ref": "#/components/schemas/DroppedJob" },
+          "rule_changes": { "$ref": "#/components/schemas/RuleChanges" }
         },
         "required": ["data"]
       },
@@ -10745,7 +10762,8 @@
             "type": "array",
             "items": { "$ref": "#/components/schemas/SimilarTask" },
             "description": "Open tickets with a similar title; left out when there are none."
-          }
+          },
+          "rule_changes": { "$ref": "#/components/schemas/RuleChanges" }
         },
         "required": [
           "data"
@@ -10764,7 +10782,8 @@
             "type": "array",
             "items": { "$ref": "#/components/schemas/SimilarTask" },
             "description": "Open tickets with a similar title when a ticket was created; left out when there are none, and for a bundle."
-          }
+          },
+          "rule_changes": { "$ref": "#/components/schemas/RuleChanges" }
         },
         "required": [
           "data",

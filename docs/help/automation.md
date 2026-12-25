@@ -699,6 +699,17 @@ A new ticket is checked too: `lotar add "Move DNS" --type Change --status Done` 
 - Actions in one dispatch run sequentially but are not atomic: another writer editing the task between two actions can still interleave with the sequence.
 - When a rule's action fails (a `run` command exits non-zero without `ignore_failure`, a timeout, a missing program), the rules after it still run. The failure is printed to stderr (`Automation rule '<name>' failed on <ID>: ...`) and sent as an `automation_failed` SSE event; the change that triggered the rules is kept.
 
+### What a command's rules changed
+
+After a command, the CLI prints each change a rule made meanwhile: the rule, the ticket, the field, and its old and new value.
+
+```text
+ℹ️  Automation rule 'Review' changed DEV-1: assignee ana → @review
+ℹ️  Automation rule 'Review' changed DEV-1: tags again → (cleared)
+```
+
+It prints nothing more when no rule changed anything. `--format json` has the same as `rule_changes` (`id`, `rule`, `field`, `old`, `new`), and so does the REST answer to any request but a GET. `field` is named as in the ticket's history, plus `comment` for a comment the rule wrote and `sprints`. Tickets the command unblocked are included. Whatever changes on the ticket while a rule's `run` works is listed under that rule; a run with `wait: false` is not waited for, so its changes aren't listed.
+
 ## Rule and job-end gotchas
 
 Behaviour above that surprises people writing or testing rules:

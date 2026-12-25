@@ -127,10 +127,14 @@ impl Instance {
         }
         let mut response = request.send_json(body).map_err(|err| LoTaRError::IoError(std::io::Error::other(format!("the instance at {}: {err}", self.url))))?;
         let status = response.status().as_u16();
-        let json: serde_json::Value = response
+        let mut json: serde_json::Value = response
             .body_mut()
             .read_json()
             .map_err(|err| LoTaRError::SerializationError(format!("the instance at {} answered {status} without JSON: {err}", self.url)))?;
+        // What the instance's rules changed, for this command to print (DEV-1779).
+        if let Some(changes) = json.as_object_mut().and_then(|answer| answer.remove(crate::rule_changes::KEY)) {
+            crate::rule_changes::record(serde_json::from_value::<Vec<crate::rule_changes::RuleChange>>(changes).unwrap_or_default());
+        }
         if (200..300).contains(&status) {
             return Ok(json);
         }

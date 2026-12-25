@@ -38,7 +38,7 @@ pub fn render_timeline_text(timeline: &TaskTimeline) -> String {
     for entry in &timeline.entries {
         let (kind, head, body) = match entry {
             TaskTimelineEntry::Change { actor, changes, .. } => {
-                let list = changes.iter().map(describe_change).collect::<Vec<_>>().join("; ");
+                let list = changes.iter().map(ToString::to_string).collect::<Vec<_>>().join("; ");
                 ("change", format!("{}: {list}", actor.as_deref().unwrap_or("unknown")), Vec::new())
             }
             TaskTimelineEntry::Comment { comment, .. } => ("comment", comment.author.clone().unwrap_or_else(|| "unknown".into()), vec![comment.text.clone()]),
@@ -66,15 +66,6 @@ pub fn render_timeline_text(timeline: &TaskTimeline) -> String {
         }
     }
     out
-}
-
-fn describe_change(change: &crate::types::TaskChange) -> String {
-    match (change.old.as_deref(), change.new.as_deref()) {
-        (Some(old), Some(new)) => format!("{} {old} → {new}", change.field),
-        (None, Some(new)) => format!("{} → {new}", change.field),
-        (Some(old), None) => format!("{} {old} → (cleared)", change.field),
-        (None, None) => change.field.clone(),
-    }
 }
 
 /// "fix (t3, claude-opus-5-5) completed in 3m 05s, $0.1234 [job-…]".

@@ -2,6 +2,8 @@
 
 Endpoints with quick examples. For full schema see [OpenAPI](../openapi.json).
 
+Any answer but a GET's has `rule_changes` (`[{ id, rule, field, old?, new? }]`) next to `data` when automation rules changed a ticket while the request ran ([details](automation.md#what-a-commands-rules-changed)).
+
 - POST /api/tasks/add (TaskCreate) -> { data: TaskDTO, similar?: [{ id, title }] }; with `finding` (and `bundle`) -> { data: TaskDTO, finding: { created, state, id }, similar? } (201 created, 200 already reported or bundled; see [Findings](add.md#findings), [Similar open tickets](add.md#similar-open-tickets))
 - GET  /api/tasks/list[?include=history][&ids=A-1,A-2] -> { data: { total, limit, offset, tasks?, positions? } }; `tasks` is a
   `TaskListRow[]` page and is omitted when the page is empty (treat missing as `[]`); empty page:

@@ -591,6 +591,19 @@ pub struct TaskChange {
     pub new: Option<String>,
 }
 
+impl std::fmt::Display for TaskChange {
+    /// "status Todo → Done", "assignee → ana", "assignee ana → (cleared)".
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let field = &self.field;
+        match (self.old.as_deref(), self.new.as_deref()) {
+            (Some(old), Some(new)) => write!(f, "{field} {old} → {new}"),
+            (None, Some(new)) => write!(f, "{field} → {new}"),
+            (Some(old), None) => write!(f, "{field} {old} → (cleared)"),
+            (None, None) => write!(f, "{field}"),
+        }
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, Default, PartialEq)]
 pub struct TaskChangeLogEntry {
     pub at: String,

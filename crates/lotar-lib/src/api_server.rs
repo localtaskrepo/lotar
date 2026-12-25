@@ -102,6 +102,23 @@ impl ApiServer {
         // The sender inferred status, type and tags from its own branch and
         // folder; the instance's checkout says nothing about them (DEV-1171).
         let _inference = req.headers.contains_key(CALLER_HEADER).then(crate::utils::task_intel::InferencePaused::new);
+        if req.method.eq_ignore_ascii_case("GET") {
+            return self.dispatch(req);
+        }
+        let (mut response, changes) = crate::rule_changes::collect(|| self.dispatch(req));
+        if !changes.is_empty()
+            && let Ok(serde_json::Value::Object(mut answer)) = serde_json::from_slice(&response.body)
+        {
+            // Next to `data` or `error`: a refused request may have run rules first (DEV-1779).
+            answer.insert(crate::rule_changes::KEY.to_string(), serde_json::json!(changes));
+            if let Ok(body) = serde_json::to_vec(&answer) {
+                response.body = body;
+            }
+        }
+        response
+    }
+
+    fn dispatch(&self, req: &HttpRequest) -> HttpResponse {
         let key = Self::normalize_key(&req.method, &req.path);
         if let Some(handler) = self.handlers.get(&key) {
             (handler.callback)(req)

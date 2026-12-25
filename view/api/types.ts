@@ -1523,6 +1523,17 @@ export interface ApiEnvelope<T> {
     data: T
     meta?: unknown
     error?: { code: string; message: string; details?: ApiErrorDetails }
+    /** What automation rules changed while the request ran; left out when nothing. */
+    rule_changes?: RuleChange[]
+}
+
+/** One field an automation rule changed on a ticket (DEV-1779). */
+export interface RuleChange {
+    id: string
+    rule: string
+    field: string
+    old?: string
+    new?: string
 }
 
 /** `/api/tasks/update` and `/api/tasks/status`: the task, and what the change meant for its agent job. */

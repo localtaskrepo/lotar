@@ -121,6 +121,8 @@ fn main() {
     // storage lock than the processes that serve others (DEV-1614).
     if !cli.command.serves_others() {
         lotar::storage::safety::wait_as_command();
+        // What automation rules change meanwhile is printed at the end (DEV-1779).
+        lotar::rule_changes::start();
     }
 
     // Resolve tasks directory
@@ -633,6 +635,8 @@ fn main() {
             }
         }
     };
+
+    renderer.emit_rule_changes();
 
     if let Err(_error) = result {
         std::process::exit(1);

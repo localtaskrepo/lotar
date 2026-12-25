@@ -13,6 +13,7 @@ pub mod env;
 pub mod errors;
 pub mod output;
 pub mod project;
+pub mod rule_changes;
 pub mod scanner;
 pub mod storage;
 pub mod types;

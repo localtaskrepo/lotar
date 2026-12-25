@@ -9,6 +9,7 @@ use crate::config::types::ResolvedConfig;
 use crate::config::validation::errors::ValidationResult;
 use crate::errors::AgentResult;
 use crate::errors::{LoTaRError, LoTaRResult};
+use crate::rule_changes::RuleChange;
 use crate::services::agent_job_service::{AgentJobService, AgentOrchestratorMode};
 use crate::services::agent_queue_service::{AgentQueueEntry, AgentQueueService};
 use crate::services::automation_matching::{
@@ -20,7 +21,7 @@ use crate::services::task_service::{CommentContext, TaskService, TaskUpdateConte
 use crate::services::task_validation as validation;
 use crate::storage::manager::Storage;
 use crate::trust::{SkippedRun, TrustService};
-use crate::types::{Priority, TaskStatus, TaskType};
+use crate::types::{Priority, TaskChange, TaskStatus, TaskType};
 use crate::utils::identity::resolve_me_alias;
 use crate::utils::tags::normalize_tags;
 use crate::utils::time;
@@ -3161,7 +3162,34 @@ fn apply_action(
     action_context: &AutomationActionContext,
 ) -> LoTaRResult<Vec<String>> {
     let job_end = action_context.job.as_ref().filter(|_| is_job_end(action_context.event)).map(|job| job.job_id.as_str());
-    noting_refusal(storage, &current.id, job_end, |storage| apply_action_steps(storage, current, config, action, action_context))
+    let before = crate::rule_changes::collecting().then(|| TaskService::get_without_progress(storage, &current.id, None).ok()).flatten();
+    let result = noting_refusal(storage, &current.id, job_end, |storage| apply_action_steps(storage, current, config, action, action_context));
+    // A rule that failed partway may have changed the ticket too.
+    if let Some(before) = before
+        && let Ok(after) = TaskService::get_without_progress(storage, &current.id, None)
+    {
+        let rule = &action_context.rule;
+        crate::rule_changes::record(changes_between(&before, &after).into_iter().map(|change| RuleChange { id: after.id.clone(), rule: rule.clone(), change }));
+    }
+    result
+}
+
+/// What happened to a ticket between two reads: its new history entries and
+/// comments, and its sprints, which its history doesn't record.
+fn changes_between(before: &TaskDTO, after: &TaskDTO) -> Vec<TaskChange> {
+    let mut changes: Vec<TaskChange> = after.history.iter().skip(before.history.len()).flat_map(|entry| entry.changes.clone()).collect();
+    if before.sprints != after.sprints {
+        let listed = |sprints: &[u32]| (!sprints.is_empty()).then(|| sprints.iter().map(u32::to_string).collect::<Vec<_>>().join(", "));
+        changes.push(TaskChange { field: "sprints".into(), old: listed(&before.sprints), new: listed(&after.sprints) });
+    }
+    let comments = after.comments.iter().skip(before.comments.len());
+    changes.extend(comments.map(|comment| TaskChange { field: "comment".into(), old: None, new: Some(comment.text.clone()) }));
+    // The history writes an emptied list as an empty value.
+    for change in &mut changes {
+        change.old.take_if(|old| old.is_empty());
+        change.new.take_if(|new| new.is_empty());
+    }
+    changes
 }
 
 fn apply_action_steps(
