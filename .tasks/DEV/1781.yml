@@ -4,7 +4,7 @@ priority: Medium
 type: Bug
 reporter: claude
 created: 2026-12-25T00:48:47.722794+00:00
-modified: 2026-12-25T01:47:54.472661+00:00
+modified: 2026-12-25T04:20:16.103331+00:00
 effort: 2.30pt
 relationships:
   related:
@@ -12,6 +12,7 @@ relationships:
   - DEV-1480
   - DEV-1776
   - DEV-1523
+  - DEV-1795
 comments:
 - date: 2026-12-25T01:06:10.517115+00:00
   author: claude
@@ -335,4 +336,9 @@ history:
   - field: tags
     old: health, ui, spare, live-closing
     new: health, ui, spare
+- at: 2026-12-25T04:20:16.103331+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1795"]}'
 fix_provider: claude

@@ -1,15 +1,18 @@
 title: 'With one project, Back can''t leave Boards, Sprints or Calendar: the automatic project selection adds a history entry each time'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-25T03:43:59.475434+00:00
-modified: 2026-12-25T04:14:31.229823+00:00
+modified: 2026-12-25T04:20:29.693117+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1783
+  - DEV-1217
+  - DEV-1572
+  - DEV-1781
 comments:
 - date: 2026-12-25T04:03:05.891261+00:00
   author: claude
@@ -58,6 +61,19 @@ comments:
   author: automation
   text: 'Screenshot check passed: 36 shots, 3 views; the review starts (STD-1041)'
   job: job-20261225T041416.335Z-18
+- date: 2026-12-25T04:20:15.505309+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Reviewed**: `8e75fa8a7` (only commit on `agent/DEV-1795` past main `d71cb61d1`). The filter bar marks a project it set by itself (lone project, or restored saved one) as automatic; `useProjectFilterSync` then does `router.replace` keeping the rest of the address, a picked project still pushes. Calendar's `pushRoute(desired)` fixes a pick being undone. No stray files, no other copy of the fix; recent main commits to the touched files (DEV-1781, DEV-1572, DEV-1217) don't change what it relies on.
+    - **Done when**: all four hold. Back leaves all three pages (one project); the address still gets `project`; a pick adds one entry and Back restores the project before.
+    - **Failing test first**: built main's UI (`vite build` of main's 4 view files) and ran `smoke/tests/ui.single-project-back.smoke.spec.ts` against it with `LOTAR_WEB_UI_PATH`: all 3 tests fail (Back stays on `/boards`; the Calendar pick stays `CBK`). On the branch they pass.
+    - **Checks rerun**: `worktree.ts create` ok; `lint:frontend`, `oxlint`, `eslint .`, prettier on the changed files passed; `npm run test:changed` passed (1825 UI unit, 28 smoke). Rust lint, full suites not run (no Rust change; the merge runs them).
+    - **UI**: read the fix agent's before/after shots (36, complete). Own run of this build (`lotar serve`, one project `CBK`): light and dark at 1920, 1440, 390 for Boards, Sprints, Calendar; each loads with `?project=CBK` and Back returns to `/preferences` in all 18 runs. No visual problem.
+    - **DEV-1783 overlap**: the expected conflict in `view/pages/Calendar.vue` `pushRoute` is noted on both tickets.
+    - No minor findings filed.
+  job: job-20261225T041425.334Z-19
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab83735d28ab4add47060583539643664893e31007bba94b30b5d61bc2f893a6a
 - attachment: boards-after-dark-1440.a994cb3bde6ee1a92b1ecd38c12eb53c.png
@@ -193,4 +209,27 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aef5e60ba6c252f9f90398a6157c9ec20afa8e447a246a552b3cfacb8bb41477a
+- at: 2026-12-25T04:20:16.104495+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1217","DEV-1572","DEV-1781"]}'
+- at: 2026-12-25T04:20:29.356621+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, review-passed
+- at: 2026-12-25T04:20:29.693117+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, spare, review-passed
+    new: ui, spare
 fix_provider: claude

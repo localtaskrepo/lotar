@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-25T03:05:39.823014+00:00
-modified: 2026-12-25T04:01:50.149714+00:00
+modified: 2026-12-25T04:19:09.464641+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -67,6 +67,32 @@ comments:
       result: not_run
       reason: the merge runs them
   job: job-20261225T035729.674Z-1
+- date: 2026-12-25T04:19:05.227408+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1790` is in `main`.
+
+    - Rebased `agent/DEV-1790` onto `main` (`d71cb61d1442`): `2cf69fe3050d`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `2cf69fe3050d`: https://github.com/localtaskrepo/lotar/actions/runs/51721334494
+    - Fast-forwarded `main` to `2cf69fe3050d`
+    - Amended the pending `.tasks` changes into the merged commit: `59dae319f1a6`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 59dae319f
+      what: DEV-1790 lotar add --tag ui,api saves one tag named 'ui,api' instead of two tags
+    - hash: baf86bcde
+      what: DEV-1792 lotar's merge starts the merge agent when main holds another ticket's commit that is still being pushed
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51721334494'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51721334494'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51721334494'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2f55d3894f01cfb4d8e6defdb6e7e0cc8d90caeeae37dca78190d88ebc2a5386
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac67e92eef7f5b0ee57c81154e76e7366ce47285016d3dcb342d848c869c89b2c
@@ -96,6 +122,7 @@ description: |-
   - [x] Failing test first; the option help and `docs/help/add.md` and `docs/help/task.md` mention comma lists.
 tags:
 - spare
+- live-pending
 history:
 - at: 2026-12-25T03:05:41.692581+00:00
   actor: claude
@@ -171,4 +198,10 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-25T04:19:09.464641+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
 fix_provider: claude

@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-25T03:06:05.224986+00:00
-modified: 2026-12-25T03:59:14.915515+00:00
+modified: 2026-12-25T04:20:52.911489+00:00
 effort: 2.28pt
 relationships:
   blocks:
@@ -70,6 +70,44 @@ comments:
     - **Minor, filed:** [DEV-1796](https://lotar.pyxzl.net/task/DEV-1796). The new unit test was put between `unpushed_checkout`'s doc comment and that function (`merge.rs:1950`). It depends on this ticket.
     - `node ~/Development/standards/scripts/worktree.ts create` passed.
   job: job-20261225T035321.560Z-66
+- date: 2026-12-25T04:20:51.600171+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1792` is in `main`.
+
+    - Rebased `agent/DEV-1792` onto `main` (`d71cb61d1442`): `764d2df9fa4b`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 15 min on `764d2df9fa4b`: https://github.com/localtaskrepo/lotar/actions/runs/51721307849
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1792` onto `main` (`2cf69fe3050d`): `5769f51d8923`
+    - `main` moved on during the rebase: rebasing again
+    - Left `2cf69fe3050d` out of the rebase: an old copy of a commit that `main` has amended
+    - Rebased `agent/DEV-1792` onto `main` (`59dae319f1a6`): `baf86bcdeaf4`
+    - The CI run passed on `764d2df9fa4b`, and the rebase onto `main` was clean: `baf86bcdeaf4` landed without a new run
+    - Fast-forwarded `main` to `baf86bcdeaf4`
+    - Pushed 2 commits to `origin/main` (on the second try; the first was refused); the first try printed last:
+    ```
+    ✓ Rust: formatting and clippy
+    ✓ Frontend: typecheck, oxlint, ESLint and Prettier
+    To github.com:localtaskrepo/lotar.git
+     ! [remote rejected]     main -> main (cannot lock ref 'refs/heads/main': is at 59dae319f1a6caf3a54956c7eeb47e110ce1279a but expected d71cb61d1442fd5aa21cc11af429558647dc781e)
+    error: failed to push some refs to 'github.com:localtaskrepo/lotar.git'
+    ```
+  report:
+    commits:
+    - hash: 59dae319f
+      what: DEV-1790 lotar add --tag ui,api saves one tag named 'ui,api' instead of two tags
+    - hash: baf86bcde
+      what: DEV-1792 lotar's merge starts the merge agent when main holds another ticket's commit that is still being pushed
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51721307849, on `764d2df9fa4b` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51721307849, on `764d2df9fa4b` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51721307849, on `764d2df9fa4b` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abd13ae919fbcde055ab20116e9091897ae948a31a69d1ce2b4bbcf69b66f4a2f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adc02e8ce884382ba27a9c4b1cd2bde8be60213f06b028a7990f662ea26ddce24
@@ -114,6 +152,7 @@ description: |-
 tags:
 - agent
 - spare
+- live-pending
 history:
 - at: 2026-12-25T03:06:06.561819+00:00
   actor: claude
@@ -214,4 +253,10 @@ history:
   - field: tags
     old: agent, spare, review-passed
     new: agent, spare
+- at: 2026-12-25T04:20:52.911489+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent, spare
+    new: agent, spare, live-pending
 fix_provider: claude

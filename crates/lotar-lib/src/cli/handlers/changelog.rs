@@ -2,9 +2,14 @@ use crate::cli::handlers::CommandHandler;
 use crate::errors::LoTaRResult;
 use crate::output::{OutputFormat, OutputRenderer};
 use crate::services::task_field_diff::{FieldChange, attached_changes, field_changes};
+use crate::storage::identity::aliases_match;
+use crate::storage::layout::{RelativeTask, parse_relative};
+use crate::storage::task::{Task, parse_task_yaml_tolerant};
 use crate::utils::resolve_project_input;
 use crate::workspace::TasksDirectoryResolver;
 use serde_json::Value;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 
 /// Longest relationships or custom fields (as JSON) the text output shows in full.
 const MAX_OBJECT_TEXT: usize = 80;
@@ -38,10 +43,11 @@ impl CommandHandler for ChangelogHandler {
 
                 // Gather changed task files. `-z`: git quotes paths with
                 // spaces or non-ASCII letters otherwise (DEV-1657).
-                let mut changed_files: Vec<std::path::PathBuf> = if let Some(ref_base) = &since {
+                // `--no-renames`: both paths of a moved file (DEV-1785).
+                let changed_files: Vec<PathBuf> = if let Some(ref_base) = &since {
                     let range = format!("{ref_base}..HEAD");
                     let mut cmd = crate::utils::git::git_command(&repo_root);
-                    cmd.args(["diff", "--name-only", "-z", &range, "--"]);
+                    cmd.args(["diff", "--name-only", "--no-renames", "-z", &range, "--"]);
                     // Git refuses an empty pathspec: the tasks directory is
                     // the repository root then.
                     if !tasks_rel.as_os_str().is_empty() {
@@ -58,7 +64,7 @@ impl CommandHandler for ChangelogHandler {
                     // Working tree and staged changes. New project folders
                     // list their files, not just `?? .tasks/NEW/` (DEV-283).
                     let output = crate::utils::git::git_command(&repo_root)
-                        .args(["status", "--porcelain", "-z", "--untracked-files=all"])
+                        .args(["status", "--porcelain", "-z", "--no-renames", "--untracked-files=all"])
                         .output()
                         .map_err(|e| format!("Failed to run git: {e}"))?;
                     if !output.status.success() {
@@ -67,10 +73,42 @@ impl CommandHandler for ChangelogHandler {
                     crate::utils::git::parse_status(&output.stdout).into_iter().map(|entry| entry.path).collect()
                 };
                 let scope = project_filter.map_or_else(|| tasks_rel.clone(), |project| tasks_rel.join(project));
-                changed_files.retain(|path| path.starts_with(&scope));
+                // `.tasks/<PROJECT>/[folders/]<NUM>.yml`, every project: a
+                // moved ticket's other side may be out of scope.
+                let changed: Vec<(PathBuf, RelativeTask)> = changed_files
+                    .into_iter()
+                    .filter(|path| path.extension().and_then(|e| e.to_str()) == Some("yml"))
+                    .filter_map(|path| {
+                        let task = parse_relative(path.strip_prefix(&tasks_rel).ok()?)?;
+                        Some((path, task))
+                    })
+                    .collect();
 
-                // For each changed file, compute field-level deltas
-                #[derive(Clone, Debug)]
+                let read_commit = |commit: &str, path: &Path| {
+                    let content = crate::services::git_history::GitHistory::show_file_at(&repo_root, commit, path).ok()?;
+                    parse_task_yaml_tolerant(&content)
+                };
+                let read_base = |path: &Path| read_commit(since.as_deref().unwrap_or("HEAD"), path);
+                let read_current = |path: &Path| match since {
+                    Some(_) => read_commit("HEAD", path),
+                    None => parse_task_yaml_tolerant(&std::fs::read_to_string(repo_root.join(path)).ok()?),
+                };
+
+                let in_scope = changed.iter().filter(|(path, _)| path.starts_with(&scope));
+                let tickets = pair_moved_files(in_scope.map(|(path, task)| {
+                    let version = |content: Option<Task>| content.map(|content| Version { file: path.clone(), archived: task.archived, task: content });
+                    ChangedTicket { id: task.id(), project: task.project.clone(), base: version(read_base(path)), current: version(read_current(path)) }
+                }));
+                let earlier = |id: &str| -> EarlierId {
+                    let mut files = changed.iter().filter(|(_, task)| aliases_match(&task.id(), id)).peekable();
+                    if files.peek().is_none() {
+                        return EarlierId::Unchanged;
+                    }
+                    files
+                        .find_map(|(path, task)| Some(Version { file: path.clone(), archived: task.archived, task: read_base(path)? }))
+                        .map_or(EarlierId::New, |version| EarlierId::Existed(Box::new(version)))
+                };
+
                 struct Item {
                     id: String,
                     project: String,
@@ -79,58 +117,11 @@ impl CommandHandler for ChangelogHandler {
                 }
 
                 let mut items: Vec<Item> = Vec::new();
-                for rel_path in changed_files {
-                    if rel_path.extension().and_then(|e| e.to_str()) != Some("yml") {
-                        continue;
-                    }
-                    // Resolve ID from .tasks/<PROJECT>/[folders/]<NUM>.yml
-                    let Some(task_path) = rel_path.strip_prefix(&tasks_rel).ok().and_then(crate::storage::layout::parse_relative) else {
-                        continue;
-                    };
-                    let id = task_path.id();
-                    let project = task_path.project.clone();
-
-                    // Load snapshots with tolerant fallback for mixed-case enums in YAML
-                    let load_yaml_as_task = |content: &str| -> Option<crate::storage::task::Task> { crate::storage::task::parse_task_yaml_tolerant(content) };
-
-                    // Current content (right side)
-                    let current_content: Option<String> = if since.is_some() {
-                        // Right = HEAD version
-                        crate::services::git_history::GitHistory::show_file_at(&repo_root, "HEAD", &rel_path).ok()
-                    } else {
-                        // Working tree absolute path
-                        let abs = repo_root.join(&rel_path);
-                        std::fs::read_to_string(abs).ok()
-                    };
-
-                    // Base content (left side)
-                    let base_content: Option<String> = if let Some(ref_base) = &since {
-                        crate::services::git_history::GitHistory::show_file_at(&repo_root, ref_base, &rel_path).ok()
-                    } else {
-                        // HEAD version
-                        crate::services::git_history::GitHistory::show_file_at(&repo_root, "HEAD", &rel_path).ok()
-                    };
-
-                    let cur_task = current_content.as_deref().and_then(load_yaml_as_task);
-                    let base_task = base_content.as_deref().and_then(load_yaml_as_task);
-
-                    let deltas = match (cur_task.as_ref(), base_task.as_ref()) {
-                        (Some(cur), Some(prev)) => {
-                            let mut changes = field_changes(prev, cur);
-                            changes.extend(attached_changes(prev, cur));
-                            changes
-                        }
-                        (Some(cur), None) => {
-                            let mut changes = vec![FieldChange { field: "created", old: Value::Null, new: Value::from(cur.title.as_str()) }];
-                            changes.extend(cur.deleted_at.is_some().then(FieldChange::deleted));
-                            changes
-                        }
-                        (None, Some(_)) => vec![FieldChange::deleted()],
-                        (None, None) => continue,
-                    };
-
-                    if !deltas.is_empty() {
-                        items.push(Item { id, project, file: rel_path.to_string_lossy().to_string(), changes: deltas });
+                for ticket in tickets {
+                    let changes = ticket_changes(&ticket, &earlier);
+                    let Some(version) = ticket.current.or(ticket.base) else { continue };
+                    if !changes.is_empty() {
+                        items.push(Item { id: ticket.id, project: ticket.project, file: version.file.to_string_lossy().to_string(), changes });
                     }
                 }
 
@@ -193,6 +184,124 @@ impl CommandHandler for ChangelogHandler {
             }
         }
     }
+}
+
+/// A ticket file on one side of the comparison.
+struct Version {
+    file: PathBuf,
+    archived: bool,
+    task: Task,
+}
+
+impl Version {
+    /// The new ID, when the file is the redirect a move leaves behind.
+    fn moved_to(&self) -> Option<&str> {
+        self.task.moved_to.as_deref()
+    }
+}
+
+/// A ticket ID with changed files: before and after, `None` when absent.
+struct ChangedTicket {
+    id: String,
+    project: String,
+    base: Option<Version>,
+    current: Option<Version>,
+}
+
+/// What the range says about an ID that a moved ticket had earlier.
+enum EarlierId {
+    /// No changed file: the move, or its old half, is not in the range.
+    Unchanged,
+    /// Its files are new in the range.
+    New,
+    Existed(Box<Version>),
+}
+
+/// Join a removed and an added file of one ID: archiving a ticket, or putting
+/// it in another folder, moves its file (DEV-1785).
+fn pair_moved_files(files: impl Iterator<Item = ChangedTicket>) -> Vec<ChangedTicket> {
+    let (removed, mut tickets): (Vec<_>, Vec<_>) = files.partition(|file| file.current.is_none());
+    let mut added: HashMap<String, Vec<usize>> = HashMap::new();
+    for (index, ticket) in tickets.iter().enumerate().rev().filter(|(_, ticket)| ticket.base.is_none()) {
+        added.entry(ticket.id.clone()).or_default().push(index);
+    }
+    for file in removed {
+        // Neither side holds a readable ticket.
+        if file.base.is_none() {
+            continue;
+        }
+        match added.get_mut(&file.id).and_then(Vec::pop) {
+            Some(index) => tickets[index].base = file.base,
+            None => tickets.push(file),
+        }
+    }
+    tickets
+}
+
+/// The changes to list for a ticket. `earlier` looks up an ID the ticket had
+/// before a move.
+fn ticket_changes(ticket: &ChangedTicket, earlier: &dyn Fn(&str) -> EarlierId) -> Vec<FieldChange> {
+    let set = |field, value: Value| FieldChange { field, old: Value::Null, new: value };
+    let Some(current) = &ticket.current else {
+        return ticket.base.iter().map(|_| FieldChange::deleted()).collect();
+    };
+    let base = ticket.base.as_ref();
+
+    // A redirect has none of the ticket's fields; they are on the new ID.
+    if let Some(target) = current.moved_to()
+        && base.and_then(Version::moved_to) != Some(target)
+    {
+        let old = base.and_then(Version::moved_to).map_or(Value::Null, Value::from);
+        return vec![FieldChange { field: "moved_to", old, new: Value::from(target) }];
+    }
+
+    let moved_from = &current.task.moved_from;
+    let ticket_base = base.filter(|base| base.moved_to().is_none() || current.moved_to().is_some() || moved_from.is_empty());
+    let mut changes = Vec::new();
+    let mut origin = None;
+    if let Some(base) = ticket_base {
+        let gained = moved_from.iter().rev().find(|id| !base.task.moved_from.contains(id));
+        changes.extend(gained.map(|id| set("moved_from", Value::from(id.as_str()))));
+    } else {
+        // The ID is new in the range, or was a redirect: compare with the
+        // ticket under the ID it had at the start of the range.
+        let mut is_new = base.is_none();
+        let mut from = moved_from.last();
+        for id in moved_from.iter().rev() {
+            match earlier(id) {
+                EarlierId::New => {}
+                EarlierId::Unchanged => {
+                    is_new = false;
+                    break;
+                }
+                EarlierId::Existed(version) => {
+                    is_new = false;
+                    if version.moved_to().is_none() {
+                        from = Some(id);
+                        origin = Some(version);
+                    }
+                    break;
+                }
+            }
+        }
+        changes.extend(is_new.then(|| set("created", Value::from(current.task.title.as_str()))));
+        changes.extend(from.map(|id| set("moved_from", Value::from(id.as_str()))));
+    }
+
+    let previous = ticket_base.or(origin.as_deref());
+    match (previous.is_some_and(|previous| previous.archived), current.archived) {
+        (false, true) => changes.push(set("archived", Value::Bool(true))),
+        (true, false) => changes.push(set("unarchived", Value::Bool(true))),
+        _ => {}
+    }
+    match previous {
+        Some(previous) => {
+            changes.extend(field_changes(&previous.task, &current.task));
+            changes.extend(attached_changes(&previous.task, &current.task));
+        }
+        None => changes.extend(current.task.deleted_at.is_some().then(FieldChange::deleted)),
+    }
+    changes
 }
 
 /// One change in the text output. Long values are a short note, so a ticket

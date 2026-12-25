@@ -225,6 +225,7 @@ mod git_required {
             write(&project.join("2.yml"), "tags: [new]\n");
             fs::create_dir_all(project.join("sub dir")).unwrap();
             git(root, &["mv", &format!("{folder}/.tasks/APP/3.yml"), &format!("{folder}/.tasks/APP/sub dir/3.yml")]);
+            write(&project.join("sub dir/3.yml"), "description: moved to another folder\n");
 
             let expected = vec![
                 ("APP-1".to_string(), format!("{folder}/.tasks/APP/1.yml")),
@@ -379,6 +380,184 @@ mod git_required {
             commit(temp.path());
             let json: Value = serde_json::from_str(&stdout(temp.path(), &["--format", "json", "task", "diff", "TEST-1", "--fields"])).unwrap();
             assert_eq!(json["diff"], json!({"deleted": {"old": true, "new": null}}));
+        }
+
+        /// Tickets whose file moved: archived, or moved to another project
+        /// (DEV-1785).
+        mod archived_and_moved {
+            use super::*;
+
+            fn lotar(root: &Path, args: &[&str]) {
+                crate::common::lotar_cmd().unwrap().current_dir(root).args(args).assert().success();
+            }
+
+            /// TEST-1 and OTH-1 committed; a move to OTH makes OTH-2.
+            fn repo(body: &str) -> tempfile::TempDir {
+                let temp = repo_with_edit(body, body);
+                write(&temp.path().join(".tasks/OTH/1.yml"), "");
+                commit(temp.path());
+                temp
+            }
+
+            /// The text lines for `scope`, checked to list the same changes
+            /// in JSON.
+            fn lines(root: &Path, scope: &[&str], since: Option<&str>) -> Vec<String> {
+                let mut args = vec!["changelog"];
+                args.extend(scope);
+                args.extend(since);
+                let text = stdout(root, &args);
+                let lines: Vec<String> = text.lines().filter(|line| !line.ends_with("No task changes.")).map(str::to_string).collect();
+                args.splice(0..0, ["--format", "json"]);
+                let json: Value = serde_json::from_str(&stdout(root, &args)).unwrap();
+                let names = |item: &Value| -> Vec<String> {
+                    item["changes"].as_array().unwrap().iter().map(|change| change["field"].as_str().unwrap().to_string()).collect()
+                };
+                let items = json["items"].as_array().unwrap();
+                assert_eq!(items.len(), lines.len(), "{items:?}");
+                for (item, line) in items.iter().zip(&lines) {
+                    assert!(line.starts_with(item["id"].as_str().unwrap()), "{line}: {item}");
+                    assert!(names(item).iter().all(|name| line.contains(&format!("{name}: "))), "{line}: {item}");
+                }
+                lines
+            }
+
+            /// The lines in the working tree, staged, and as a commit range.
+            fn assert_lines(root: &Path, scope: &[&str], expected: &[&str]) {
+                assert_eq!(lines(root, scope, None), expected, "working tree");
+                git(root, &["add", "-A"]);
+                assert_eq!(lines(root, scope, None), expected, "staged");
+                git(root, &["commit", "-m", "change"]);
+                assert_eq!(lines(root, scope, Some("HEAD~1")), expected, "range");
+                git(root, &["reset", "--soft", "HEAD~1"]);
+                git(root, &["reset"]);
+            }
+
+            const GLOBAL: &[&str] = &["--global"];
+
+            #[test]
+            fn an_archived_ticket_is_one_line_and_so_is_an_unarchived_one() {
+                let temp = repo("");
+                let root = temp.path();
+                lotar(root, &["task", "archive", "TEST-1"]);
+                assert_lines(root, GLOBAL, &["TEST-1  archived: ∅ → true"]);
+                let found = items(root, None);
+                assert_eq!(found[0]["file"], ".tasks/TEST/@archive/1.yml");
+                assert_eq!(found[0]["changes"], json!([{"field": "archived", "old": null, "new": true}]));
+
+                commit(root);
+                lotar(root, &["task", "unarchive", "TEST-1"]);
+                assert_lines(root, GLOBAL, &["TEST-1  unarchived: ∅ → true"]);
+                assert_eq!(items(root, None)[0]["file"], ".tasks/TEST/1.yml");
+            }
+
+            #[test]
+            fn an_archived_ticket_lists_its_other_changes() {
+                let temp = repo("");
+                let root = temp.path();
+                lotar(root, &["status", "TEST-1", "Done"]);
+                lotar(root, &["task", "archive", "TEST-1"]);
+                let found = lines(root, GLOBAL, None);
+                assert_eq!(found.len(), 1, "{found:?}");
+                assert!(found[0].starts_with(r#"TEST-1  archived: ∅ → true; status: "Todo" → "Done""#), "{found:?}");
+                assert_lines(root, GLOBAL, &[&found[0]]);
+            }
+
+            #[test]
+            fn a_ticket_created_and_archived_shows_both() {
+                let temp = repo("");
+                let root = temp.path();
+                write(&root.join(".tasks/TEST/@archive/2.yml"), "");
+                assert_lines(root, GLOBAL, &[r#"TEST-2  created: ∅ → "One"; archived: ∅ → true"#]);
+            }
+
+            #[test]
+            fn a_ticket_in_another_folder_lists_only_its_changes() {
+                let temp = repo("");
+                let root = temp.path();
+                fs::remove_file(root.join(".tasks/TEST/1.yml")).unwrap();
+                write(&root.join(".tasks/TEST/web/1.yml"), "");
+                assert_lines(root, GLOBAL, &[]);
+                write(&root.join(".tasks/TEST/web/1.yml"), "assignee: alice\n");
+                assert_lines(root, GLOBAL, &[r#"TEST-1  assignee: ∅ → "alice""#]);
+            }
+
+            /// Two files with one ID are two tickets by mistake.
+            #[test]
+            fn a_second_file_with_the_same_id_shows_as_created() {
+                let temp = repo("");
+                let root = temp.path();
+                write(&root.join(".tasks/TEST/1.yml"), "assignee: alice\n");
+                write(&root.join(".tasks/TEST/web/1.yml"), "");
+                assert_lines(root, GLOBAL, &[r#"TEST-1  assignee: ∅ → "alice""#, r#"TEST-1  created: ∅ → "One""#]);
+            }
+
+            #[test]
+            fn a_moved_ticket_names_the_other_id_on_both_sides() {
+                let temp = repo("description: text\ntags: [a]\n");
+                let root = temp.path();
+                lotar(root, &["task", "move", "TEST-1", "--to", "OTH"]);
+                let (old, new) = (r#"TEST-1  moved_to: ∅ → "OTH-2""#, r#"OTH-2  moved_from: ∅ → "TEST-1""#);
+                assert_lines(root, GLOBAL, &[new, old]);
+                assert_lines(root, &["--project", "TEST"], &[old]);
+                assert_lines(root, &["--project", "OTH"], &[new]);
+            }
+
+            #[test]
+            fn a_moved_ticket_lists_its_other_changes_on_the_new_id() {
+                let temp = repo("");
+                let root = temp.path();
+                write(&root.join(".tasks/TEST/1.yml"), "assignee: alice\n");
+                lotar(root, &["task", "move", "TEST-1", "--to", "OTH"]);
+                assert_lines(root, &["--project", "OTH"], &[r#"OTH-2  moved_from: ∅ → "TEST-1"; assignee: ∅ → "alice""#]);
+                lotar(root, &["task", "archive", "OTH-2"]);
+                assert_lines(
+                    root,
+                    GLOBAL,
+                    &[r#"OTH-2  moved_from: ∅ → "TEST-1"; archived: ∅ → true; assignee: ∅ → "alice""#, r#"TEST-1  moved_to: ∅ → "OTH-2""#],
+                );
+            }
+
+            #[test]
+            fn a_ticket_moved_twice_came_from_its_first_id() {
+                let temp = repo("");
+                let root = temp.path();
+                write(&root.join(".tasks/WEB/1.yml"), "");
+                commit(root);
+                lotar(root, &["task", "move", "TEST-1", "--to", "OTH"]);
+                lotar(root, &["task", "move", "OTH-2", "--to", "WEB"]);
+                assert_lines(root, GLOBAL, &[r#"OTH-2  moved_to: ∅ → "WEB-2""#, r#"TEST-1  moved_to: ∅ → "OTH-2""#, r#"WEB-2  moved_from: ∅ → "TEST-1""#]);
+            }
+
+            #[test]
+            fn a_ticket_moved_back_shows_like_any_move() {
+                let temp = repo("");
+                let root = temp.path();
+                lotar(root, &["task", "move", "TEST-1", "--to", "OTH"]);
+                commit(root);
+                lotar(root, &["task", "move", "OTH-2", "--to", "TEST"]);
+                assert_lines(root, GLOBAL, &[r#"OTH-2  moved_to: ∅ → "TEST-1""#, r#"TEST-1  moved_from: ∅ → "OTH-2""#]);
+            }
+
+            /// The ticket is new: its current ID says so.
+            #[test]
+            fn a_ticket_created_and_moved_shows_as_created() {
+                let temp = repo("");
+                let root = temp.path();
+                write(&root.join(".tasks/TEST/2.yml"), "");
+                lotar(root, &["task", "move", "TEST-2", "--to", "OTH"]);
+                assert_lines(root, GLOBAL, &[r#"OTH-2  created: ∅ → "One"; moved_from: ∅ → "TEST-2""#, r#"TEST-2  moved_to: ∅ → "OTH-2""#]);
+            }
+
+            /// Only the old project's side was committed.
+            #[test]
+            fn a_half_committed_move_does_not_look_created() {
+                let temp = repo("");
+                let root = temp.path();
+                lotar(root, &["task", "move", "TEST-1", "--to", "OTH"]);
+                git(root, &["add", ".tasks/TEST"]);
+                git(root, &["commit", "-m", "old side"]);
+                assert_eq!(lines(root, GLOBAL, None), [r#"OTH-2  moved_from: ∅ → "TEST-1""#]);
+            }
         }
     }
 }
