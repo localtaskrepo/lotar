@@ -1,6 +1,6 @@
 use crate::errors::LoTaRResult;
-use clap_complete::{generate, generate_to};
-use std::fs::{self, File};
+use clap_complete::{Generator, generate};
+use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
@@ -22,28 +22,19 @@ impl CommandHandler for CompletionsHandler {
                 Ok(())
             }
             Some(CompletionsAction::Generate { shell, output, print }) => {
-                let (target_path, wrote_to_stdout) = match output {
+                let script = render_completion(shell).map_err(|err| format!("Failed to render completion script: {}", err))?;
+
+                match output {
                     Some(path) => {
                         ensure_parent_exists(&path).map_err(|err| format!("Failed to prepare output directory {}: {}", path.display(), err))?;
-                        let generated_path = write_completion(shell, Some(&path)).map_err(|err| format!("Failed to write completion: {}", err))?;
-                        if let Some(path) = generated_path.clone() {
-                            renderer.emit_success(format_args!("Generated {shell} completion at {}", path.display()));
-                        }
-                        (generated_path, false)
+                        let written = write_completion(shell, &script, &path).map_err(|err| format!("Failed to write completion: {}", err))?;
+                        renderer.emit_success(format_args!("Generated {shell} completion at {}", written.display()));
                     }
-                    None => {
-                        write_completion(shell, None).map_err(|err| format!("Failed to write completion: {}", err))?;
-                        (None, true)
-                    }
-                };
+                    None => print_completion(&script).map_err(|err| format!("Failed to write completion: {}", err))?,
+                }
 
                 if print {
-                    let script = render_completion(shell).map_err(|err| format!("Failed to render completion script: {}", err))?;
                     renderer.emit_raw_stdout(&script);
-                } else if wrote_to_stdout {
-                    // Completion script already emitted to stdout
-                } else if target_path.is_none() {
-                    renderer.emit_warning("Completion script was written but resulting path is unknown");
                 }
 
                 Ok(())
@@ -70,13 +61,10 @@ impl CommandHandler for CompletionsHandler {
                         continue;
                     }
 
-                    match write_completion(shell, Some(&target)) {
-                        Ok(Some(actual)) => {
+                    let written = render_completion(shell).and_then(|script| Ok(write_completion(shell, &script, &target)?));
+                    match written {
+                        Ok(actual) => {
                             renderer.emit_success(format_args!("Installed {shell} completion at {}", actual.display()));
-                            installed_any = true;
-                        }
-                        Ok(None) => {
-                            warnings.push(format!("Installed {shell} completion but could not determine the target path"));
                             installed_any = true;
                         }
                         Err(err) => {
@@ -110,43 +98,29 @@ fn ensure_parent_exists(path: &Path) -> io::Result<()> {
     }
 }
 
-fn write_completion(shell: CompletionShell, target: Option<&Path>) -> io::Result<Option<PathBuf>> {
-    let mut cmd = crate::cli::base_command();
-    let binary_name = cmd.get_name().to_string();
-    let clap_shell = shell.as_clap_shell();
-
-    match target {
-        Some(path) if path.exists() && path.is_dir() => {
-            let generated = generate_to(clap_shell, &mut cmd, &binary_name, path)?;
-            Ok(Some(generated))
-        }
-        Some(path) => {
-            if let Some(parent) = path.parent()
-                && !parent.as_os_str().is_empty()
-            {
-                fs::create_dir_all(parent)?;
-            }
-            let mut file = File::create(path)?;
-            generate(clap_shell, &mut cmd, &binary_name, &mut file);
-            file.flush()?;
-            Ok(Some(path.to_path_buf()))
-        }
-        None => {
-            let mut stdout = io::stdout();
-            generate(clap_shell, &mut cmd, &binary_name, &mut stdout);
-            stdout.flush()?;
-            Ok(None)
-        }
-    }
-}
-
+/// Generates into memory: `clap_complete` panics when it can't write (DEV-1774).
 fn render_completion(shell: CompletionShell) -> LoTaRResult<String> {
     let mut cmd = crate::cli::base_command();
-    let mut buffer = Vec::new();
-    let clap_shell = shell.as_clap_shell();
     let binary_name = cmd.get_name().to_string();
-    generate(clap_shell, &mut cmd, &binary_name, &mut buffer);
+    let mut buffer = Vec::new();
+    generate(shell.as_clap_shell(), &mut cmd, &binary_name, &mut buffer);
     String::from_utf8(buffer).map_err(|err| format!("Completion script is not valid UTF-8: {}", err).into())
+}
+
+/// Writes the script to `path`, under the shell's usual file name when that is a directory.
+fn write_completion(shell: CompletionShell, script: &str, path: &Path) -> io::Result<PathBuf> {
+    let target = if path.is_dir() { path.join(shell.as_clap_shell().file_name(crate::cli::base_command().get_name())) } else { path.to_path_buf() };
+    fs::write(&target, script)?;
+    Ok(target)
+}
+
+/// A reader that closes the pipe early (`| head -1`) has what it wants: no error.
+fn print_completion(script: &str) -> io::Result<()> {
+    let mut stdout = io::stdout();
+    match stdout.write_all(script.as_bytes()).and_then(|()| stdout.flush()) {
+        Err(err) if err.kind() == io::ErrorKind::BrokenPipe => Ok(()),
+        result => result,
+    }
 }
 
 fn default_install_path(shell: CompletionShell) -> Option<PathBuf> {

@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-24T20:32:46.576482+00:00
-modified: 2026-12-25T03:00:38.421240+00:00
+modified: 2026-12-25T03:23:51.536311+00:00
 effort: 2.30pt
 relationships:
   related:
@@ -57,6 +57,30 @@ comments:
     - **Docs**: one line next to `--strip-attributes` in `docs/help/scan.md`, matches the code.
     - No UI change, no stray files; no minor findings filed. `worktree.ts create` ran without output.
   job: job-20261225T025855.855Z-15
+- date: 2026-12-25T03:23:49.757033+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1772` is in `main`.
+
+    - Rebase onto `main` changed nothing (`4b7442bf8d23`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 16 min on `4b7442bf8d23`: https://github.com/localtaskrepo/lotar/actions/runs/51714378218
+    - Fast-forwarded `main` to `4b7442bf8d23`
+    - Amended the pending `.tasks` changes into the merged commit: `ac8c0757f31c`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: ac8c0757f
+      what: DEV-1772 lotar scan leaves trailing spaces in source files where it removes [key=value] blocks
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51714378218'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51714378218'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51714378218'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abdcedd66353d4d04eee269ee7615e297d84fd9710b7be368f0b63bd0e4848244
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2b4453d9b4c0a75c378afba2bfc01efbcace791291ffec3968ad4cc709867060
@@ -81,6 +105,7 @@ description: |-
   - [x] `docs/help/scan.md` says it in one line next to `--strip-attributes`.
 tags:
 - spare
+- live-pending
 history:
 - at: 2026-12-24T20:32:50.449223+00:00
   actor: claude
@@ -161,4 +186,10 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-25T03:23:51.536311+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
 fix_provider: claude

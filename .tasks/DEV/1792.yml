@@ -1,11 +1,11 @@
 title: lotar's merge starts the merge agent when main holds another ticket's commit that is still being pushed
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-25T03:06:05.224986+00:00
-modified: 2026-12-25T03:09:17.198143+00:00
+modified: 2026-12-25T03:23:25.473896+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -18,6 +18,40 @@ relationships:
   - DEV-1707
   - DEV-1723
   - DEV-1730
+  - DEV-1600
+comments:
+- date: 2026-12-25T03:22:53.044740+00:00
+  author: claude
+  text: |-
+    lotar's merge no longer starts an agent over a commit another merge already pushed, and it waits for one still being pushed.
+
+    - **Cause differs from the ticket's:** in none of the 4 cases was a push under way. In DEV-1698 and DEV-1723, lotar compared with main's tip from before the CI wait. The other merge had since amended and pushed that commit, so the list showed a copy no longer on `main`.
+    - **Fix:** it compares with main's tip right before landing. The report also stops naming other tickets' commits.
+    - **Own earlier commits:** an unpushed one from an earlier round of the same ticket is pushed too.
+    - **Wait:** if merges in other lotar processes account for every other commit, it waits up to 10 min. The job log and merge comment say so.
+    - **Still hands off:** when a commit has no running merge, or the wait runs out. Nothing is pushed then. QIS-575 and QIS-581 would still have handed off.
+    - **Tests:** the 4 new merge tests fail on the old code. The 10 min limit has its own unit test, with a short limit; cancelling during the wait has no test.
+    - **Also fixed:** a flaky test in `ui.agent-jobs.smoke.spec.ts`. It ended with a request still in its route handler, which failed the first `test:changed` run with an unhandled error; the rerun passed.
+    - **Overlap:** no conflict with `main`. Unmerged DEV-1600 changes `agent_active_jobs.rs`, which this only calls.
+  report:
+    commits:
+    - hash: f028b6ff7
+      what: compare with main's tip right before landing, wait for other processes' pushes
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev605_merge_without_agent_test::/) | test(/agent_job_service::/)'
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+  job: job-20261225T030649.495Z-24
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abd13ae919fbcde055ab20116e9091897ae948a31a69d1ce2b4bbcf69b66f4a2f
 description: |-
@@ -51,13 +85,13 @@ description: |-
 
   ## Done when
 
-  - [ ] A commit another merge amended and pushed while this one waited on CI doesn't stop the push (DEV-1698, DEV-1723), and the report names only this ticket's commits
-  - [ ] A merge that finds another ticket's commit while that ticket's push is under way waits, then pushes without a merge agent
-  - [ ] An unpushed commit this ticket landed in an earlier round doesn't stop the push
-  - [ ] Commits no running merge or push accounts for still hand off, with the list as today, and are not pushed
-  - [ ] The wait has a limit, shows in the job's progress, and the merge comment says how long it took
-  - [ ] Tests cover the four cases; the first three fail before the fix
-  - [ ] `docs/help/agent.md` describes the wait
+  - [x] A commit another merge amended and pushed while this one waited on CI doesn't stop the push (DEV-1698, DEV-1723), and the report names only this ticket's commits
+  - [x] A merge that finds another ticket's commit while that ticket's push is under way waits, then pushes without a merge agent
+  - [x] An unpushed commit this ticket landed in an earlier round doesn't stop the push
+  - [x] Commits no running merge or push accounts for still hand off, with the list as today, and are not pushed
+  - [x] The wait has a limit, shows in the job's progress, and the merge comment says how long it took
+  - [x] Tests cover the four cases; the first three fail before the fix
+  - [x] `docs/help/agent.md` describes the wait
 tags:
 - agent
 - spare
@@ -99,3 +133,23 @@ history:
   changes:
   - field: description
     new: +13 -5 lines
+- at: 2026-12-25T03:22:51.460588+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -7 lines
+- at: 2026-12-25T03:22:56.700491+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1600"]}'
+- at: 2026-12-25T03:23:25.473896+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude
