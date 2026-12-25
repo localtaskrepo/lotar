@@ -1,0 +1,32 @@
+title: lotar agent queue shows the author's provider for a review avoid_author moves to its fallback
+status: Todo
+priority: Medium
+type: Feature
+reporter: claude
+created: 2026-12-25T19:05:39.773529+00:00
+modified: 2026-12-25T19:05:40.907543+00:00
+effort: 3.77pt
+relationships:
+  related:
+  - DEV-1839
+description: |-
+  Found while fixing DEV-1839: `planned_provider_model` (`crates/lotar-agent/src/services/agent_job_service/profile.rs`) resolves the profile without `avoid_author`. A queued review of a Claude fix, whose job runs on Codex, shows `provider: claude, model: sonnet` in `lotar agent queue --format json`. Display only; dispatch routes correctly.
+
+  Check: queue a review with `avoid_author` and a matching `fix_provider`, read `pending[0].provider`.
+
+  Done when the queue names the provider the job will run on, without a T3 Code call per listed entry.
+tags:
+- health
+custom_fields:
+  finding: agent-queue:planned-provider-avoid-author
+history:
+- at: 2026-12-25T19:05:40.355600+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1839"]}'
+- at: 2026-12-25T19:05:40.907543+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.77pt

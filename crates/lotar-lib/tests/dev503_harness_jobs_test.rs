@@ -2169,6 +2169,99 @@ fn dev963_a_project_default_retry_does_not_continue_the_fallbacks_thread() {
     assert!(mcp_calls(root, "t3_thread_send").is_empty(), "the retry must not continue the Codex thread");
 }
 
+/// DEV-1839: a T3 harness whose `review` profile runs on Claude with `avoid_author: [claude]` and a Codex usage
+/// fallback, plus one on `next`. Its review of a Claude fix runs on Codex and stops at Codex's usage limit, with
+/// `setup` run on the harness's folder before.
+fn dev1839_codex_limit_on_a_claude_fix(next: Option<&str>, setup: impl FnOnce(&Path)) -> (TestFixtures, Vec<EnvVarGuard>) {
+    let entry = next.map(|provider| format!("      - provider: {provider}\n        model: custom-model\n")).unwrap_or_default();
+    let (fixtures, mut env) = t3_harness_with(&[(
+        "review",
+        "",
+        &format!(
+            "    provider: claudeAgent\n    model: sonnet\n    session: continue\n    avoid_author: [claude]\n    usage_fallback:\n      - provider: codex\n        model: gpt-6.2-sol\n{entry}"
+        ),
+    )]);
+    let root = fixtures.get_temp_path().to_path_buf();
+    env.push(EnvVarGuard::set("LOTAR_AGENT_QUEUE_DIR", root.join("queue").to_str().unwrap()));
+    env.push(EnvVarGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1"));
+    let ticket = fixtures.tasks_root.join("TEST/1.yml");
+    std::fs::write(&ticket, format!("{}\nfix_provider: claude\n", std::fs::read_to_string(&ticket).unwrap().trim_end())).unwrap();
+    std::fs::write(root.join("list-threads"), "").unwrap();
+    std::fs::write(root.join("failed-thread-0"), "").unwrap();
+    std::fs::write(root.join("limit-thread-0"), "Codex usage limit reached. Try again later.").unwrap();
+    setup(&root);
+    let _ = run_t3(&fixtures, "review");
+    std::fs::remove_file(root.join("failed-thread-0")).unwrap();
+    std::fs::remove_file(root.join("limit-thread-0")).unwrap();
+    assert_eq!(dev1839_launched_on(&root), ["codex"]);
+    (fixtures, env)
+}
+
+/// The provider instance of each thread the harness launched.
+fn dev1839_launched_on(root: &Path) -> Vec<String> {
+    mcp_calls(root, "t3_thread_launch").iter().map(|launch| launch["modelSelection"]["instanceId"].as_str().unwrap_or_default().to_string()).collect()
+}
+
+/// DEV-1839: a review its `avoid_author` moved to Codex hits Codex's limit. The reading, the note and what the retry
+/// keeps off name Codex; the retry takes the next entry at once in a fresh thread, or waits for Codex's reset when
+/// there is none, and never goes to Claude, the fix's author.
+#[test]
+fn dev1839_a_limit_on_the_avoid_author_fallback_counts_for_the_provider_the_job_ran_on() {
+    for next in [Some("other"), None] {
+        let (fixtures, _env) = dev1839_codex_limit_on_a_claude_fix(next, |_| {});
+        let root = fixtures.get_temp_path();
+        let usage = crate::common::lotar_cmd().unwrap().current_dir(root).args(["--format", "json", "usage"]).assert().success();
+        let usage: serde_json::Value = serde_json::from_slice(&usage.get_output().stdout).unwrap();
+        let limited: Vec<_> =
+            usage["readings"].as_array().unwrap().iter().filter(|reading| reading["status"] == "rejected").map(|reading| &reading["provider"]).collect();
+        assert_eq!(limited, ["codex"], "{usage}");
+        let logs = job_logs(&fixtures);
+        assert!(logs.contains("codex, this job's usage fallback, hit its usage limit"), "{logs}");
+
+        let retry = dev963_retry(&fixtures);
+        assert_eq!((retry.provider.as_deref(), retry.session), (None, Some(lotar::config::types::AgentSession::Fresh)), "{retry:?}");
+        assert_eq!(retry.fallback_limited.iter().map(|limit| limit.provider.as_str()).collect::<Vec<_>>(), ["codex"], "{retry:?}");
+        assert_eq!(retry.not_before.as_deref(), Some(retry.fallback_limited[0].until.as_str()), "without another entry it waits: {retry:?}");
+        assert!(root.join("t3-threads/thread-0/settled").exists(), "T3 Code doesn't resume the Codex thread beside the retry");
+
+        if next.is_none() {
+            // Codex reset: the review runs there again.
+            AgentQueueService::remove(&fixtures.tasks_root, "TEST-1").unwrap();
+            let mut reset = retry.clone();
+            for at in [&mut reset.not_before, &mut reset.fallback_not_before] {
+                *at = Some("2000-01-01T00:00:00Z".into());
+            }
+            reset.fallback_limited[0].until = "2000-01-01T00:00:00Z".into();
+            AgentQueueService::requeue_first(&fixtures.tasks_root, &reset).unwrap();
+        }
+        AgentQueueService::run_worker(&fixtures.tasks_root).unwrap();
+        wait_for_jobs_to_end(&fixtures.tasks_root);
+        assert_eq!(dev1839_launched_on(root), ["codex", next.unwrap_or("codex")]);
+        assert!(mcp_calls(root, "t3_thread_send").is_empty(), "the retry doesn't continue the Codex thread");
+    }
+}
+
+/// DEV-1839: T3 Code doesn't settle the Codex thread and resumes it at the reset: the retry waits and continues in it.
+#[test]
+fn dev1839_a_retry_stays_in_the_avoid_author_fallbacks_thread_it_cannot_settle() {
+    let (fixtures, _env) = dev1839_codex_limit_on_a_claude_fix(Some("other"), |root| std::fs::write(root.join("ws-refuse"), "").unwrap());
+    let root = fixtures.get_temp_path();
+    std::fs::remove_file(root.join("ws-refuse")).unwrap();
+    let logs = job_logs(&fixtures);
+    assert!(logs.contains("Paused, not failed: codex hit its usage limit"), "{logs}");
+    let mut retry = dev963_retry(&fixtures);
+    assert_eq!(retry.session, Some(lotar::config::types::AgentSession::Continue), "{retry:?}");
+    assert!(retry.not_before.is_some(), "{retry:?}");
+
+    AgentQueueService::remove(&fixtures.tasks_root, "TEST-1").unwrap();
+    retry.not_before = Some("2000-01-01T00:00:00Z".into());
+    AgentQueueService::requeue_first(&fixtures.tasks_root, &retry).unwrap();
+    AgentQueueService::run_worker(&fixtures.tasks_root).unwrap();
+    wait_for_jobs_to_end(&fixtures.tasks_root);
+    assert_eq!(dev1839_launched_on(root), ["codex"], "no thread runs beside the resumed one");
+    assert_eq!(mcp_calls(root, "t3_thread_send").len(), 1);
+}
+
 /// DEV-963: the process that ran a fallback job exits, another one takes the job over, and then Codex's limit
 /// stops it: the retry still takes the profile's usual route.
 #[test]

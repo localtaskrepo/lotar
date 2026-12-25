@@ -1,11 +1,11 @@
 title: A busy storage lock at a review job's end drops the verdict of its comment, and a second review starts
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-25T18:27:04.037101+00:00
-modified: 2026-12-25T18:50:54.533610+00:00
+modified: 2026-12-25T19:09:23.359700+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -40,8 +40,22 @@ comments:
       reason: the merge runs them
     next: Review, then merge; if DEV-1838 lands first, rebase and keep both changes in docs/help/agent.md line 647
   job: job-20261225T182945.672Z-29
+- date: 2026-12-25T19:08:58.888586+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `51fbb01e6` (only commit on `main..HEAD`; merges cleanly with `main` `cc766e06e`).
+    - `tag_verdict` (`verdict.rs`) now writes through `retry_while_busy`: only `WouldBlock` (busy lock) retries, 10×(2 s wait + 0.5 s) ≈ 25 s as `docs/help/agent.md` says; `Conflict` still re-reads, other errors end at once. In a command process it skips the retry, which already waits 30 s (DEV-1614).
+    - All three "Done when" boxes hold: worker test with a 3 s sprints lock gets `review-passed`, Done, one review; unit test keeps today's log line for a lock that never frees.
+    - Test fails without the fix: with `retry_while_busy` swapped back for `write()`, the worker test got `review-no-verdict` (restored afterwards, tree clean).
+    - Reran: `cargo nextest run` on `dev1356_review_comment_verdict_test`, `verdict::tests`, `automation_service::` (67 passed); `npm run lint` passed. `worktree.ts create` ran fine.
+    - New wall-clock test joined the serial group in `.config/nextest.toml`. No UI change, no stray files. DEV-1838 touches the same `agent.md` line: a small rebase for the second to land, already noted.
+    - No minor findings filed.
+  job: job-20261225T190554.803Z-23
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0766658535510cc9b13b8cd20ff8808915e623433d0adf7ade4c31d832a0ac90
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa17155746808b3e528935abd6f282f6b7dfb75f3772a5d4234e8d460f499acd5
 description: |-
   When a storage lock is busy at a review job's end, lotar drops the verdict from the review's own comment after one 2 s wait. The ticket then has no verdict tag, so the rules start a second review turn. Found by the check STD-1078 (standards), 2026-12-25.
 
@@ -110,4 +124,27 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-25T19:05:59.843859+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa17155746808b3e528935abd6f282f6b7dfb75f3772a5d4234e8d460f499acd5
+- at: 2026-12-25T19:09:17.057510+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-25T19:09:23.359700+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
 fix_provider: claude

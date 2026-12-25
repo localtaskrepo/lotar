@@ -1,12 +1,61 @@
 title: 'A job on its avoid_author fallback records the fallback''s usage limit under the author''s provider: Codex''s limit holds Gemini'
-status: Todo
+status: Merging
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-25T18:37:27.102695+00:00
-modified: 2026-12-25T18:37:30.829471+00:00
+modified: 2026-12-25T19:08:47.987198+00:00
 effort: 2.28pt
+relationships:
+  related:
+  - DEV-1843
+comments:
+- date: 2026-12-25T19:05:40.989524+00:00
+  author: claude
+  text: |-
+    A review that `avoid_author` moved to its fallback now records that fallback's usage limit, not the author's.
+
+    - **Cause:** as suspected, `usage_limit_pause` read the provider from the job's request, which doesn't show the move `avoid_author` makes at the start.
+    - **Reading and note:** both name the provider the job ran on; the author's provider gets no reading, so nothing holds it.
+    - **Retry:** fresh thread, kept off the limited provider only. It takes another free `usage_fallback` entry at once, else waits for the reset. It never goes to the author's provider.
+    - **T3 thread that can't be settled:** the retry waits and continues in that thread. Before, `avoid_author` would have started a second thread beside it.
+    - **Tests:** the headless and T3 tests failed first with the wrong provider, then passed. A third covers the unsettled thread and fails without its part of the fix.
+    - **Docs:** `docs/help/agent.md` describes the retry.
+    - **Overlap:** none, `main` has no newer commits.
+    - **Not done:** the wrong `antigravity` reading already saved stays until its reset or the `credit.ts --reset` in the ticket.
+    - **Separate finding filed:** `lotar agent queue` still shows the author's provider for such a queued review (display only).
+  report:
+    commits:
+    - hash: 4c154e78b
+      what: usage limit of an avoid_author fallback counts for the provider the job ran on
+    checks:
+    - command: targeted nextest (dev503, dev584, dev1368, agent_queue_service, agent_job_service; 536 tests)
+      result: passed
+    - command: npm run lint (run as its separate parts)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review and merge
+  job: job-20261225T185643.251Z-1
+- date: 2026-12-25T19:08:31.510873+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `4c154e78b` diff (`pause.rs`, `profile.rs`, `api.rs`, two test files, `docs/help/agent.md`), the ticket, DEV-1843, the fix session log.
+    - **Done when:** the reading, note and hold now come from `author_routed` (the entry `avoid_author` picked); the retry keeps off only that provider, takes another `usage_fallback` entry or waits for its reset, never the author's. Tests check all three, headless and T3.
+    - **Failing first:** the fix log shows `dev1839_a_limit_on_the_avoid_author_fallback_counts_for_the_provider_the_job_ran_on`, `a_limit_on_the_avoid_author_fallback_is_not_the_authors` and the unsettled-thread test failing before the fix.
+    - **Reran:** `cargo nextest run --cargo-profile dev -E 'test(/^dev584_usage_limit_pause_test::/) | test(/^dev503_harness_jobs_test::/)'`: 120 passed (includes DEV-833/963 regressions); `npm run lint` passed. `worktree.ts create` ran fine.
+    - **Noted, not filed:** `api.rs` forces `session: continue` for a waiting retry even if `avoid_author` would route it elsewhere at retry time; only reachable when `fix_provider` changes during the pause.
+    - **Already filed:** DEV-1843 (queue shows the author's provider).
+  job: job-20261225T190552.486Z-22
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0194aae0047ceacf9865f795f4db7cd253de401d6cc92b188982ff77655b98c3
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aed3d42174da50ffd36661cb59a18a8392c8a2e22b997cdb112a003ae29003850
 description: |-
   A review that ran on its Codex usage fallback hit Codex's limit, and lotar recorded the limit under `antigravity`, with Codex's reset time. The usage readings then say Gemini is rejected for a day longer than it is.
 
@@ -25,9 +74,9 @@ description: |-
   A test: a job routed to a fallback by `avoid_author` whose runner reports a usage limit.
 
   ## Done when
-  - [ ] The reading, the pause note and the hold name the provider the job ran on, also for a fallback chosen by `avoid_author`; the author's provider gets no reading.
-  - [ ] The retry keeps off that provider only, and does not go to the author's provider either.
-  - [ ] A failing test first, then the fix.
+  - [x] The reading, the pause note and the hold name the provider the job ran on, also for a fallback chosen by `avoid_author`; the author's provider gets no reading.
+  - [x] The retry keeps off that provider only, and does not go to the author's provider either.
+  - [x] A failing test first, then the fix.
 
   ## Until fixed
   `scripts/credit.ts` in standards reads this reading as a hold, so Gemini jobs likely wait until 2026-12-26T22:34Z although its five-hour limit is back at 2026-12-25T20:14Z. `node ~/Development/standards/scripts/credit.ts --reset antigravity` after that time should clear it (not run).
@@ -46,3 +95,57 @@ history:
   changes:
   - field: effort
     new: 2.28pt
+- at: 2026-12-25T18:56:52.481142+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-25T18:56:53.558251+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0194aae0047ceacf9865f795f4db7cd253de401d6cc92b188982ff77655b98c3
+- at: 2026-12-25T19:05:40.355483+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1843"]}'
+- at: 2026-12-25T19:05:40.807357+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +3 -3 lines
+- at: 2026-12-25T19:05:51.644188+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-25T19:05:58.072106+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aed3d42174da50ffd36661cb59a18a8392c8a2e22b997cdb112a003ae29003850
+- at: 2026-12-25T19:08:46.343994+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, review-passed
+- at: 2026-12-25T19:08:47.987198+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, review-passed
+    new: health
+fix_provider: claude

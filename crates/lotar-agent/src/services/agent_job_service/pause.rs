@@ -93,7 +93,11 @@ pub(super) fn usage_limit_pause(job_id: &str, tasks_dir: &std::path::Path, confi
     if limit.resets_at.is_none() {
         limit.resets_at = crate::services::usage_limit::reset_named_in(failure_texts(job_id, None).iter().map(String::as_str), now);
     }
-    let profile = resolve_profile(config, &request).unwrap_or_else(|_| AgentProfileDetail {
+    // `avoid_author` moves a job to a usage fallback entry when it starts,
+    // which its request doesn't say: the limit is that entry's (DEV-1839).
+    let author_moved = author_routed(tasks_dir, config, &ticket_id, &request);
+    let unrouted = unrouted.or_else(|| author_moved.is_some().then(|| request.clone()));
+    let profile = author_moved.or_else(|| resolve_profile(config, &request).ok()).unwrap_or_else(|| AgentProfileDetail {
         runner: runner.clone(),
         provider: request.provider.clone(),
         model: request.model.clone(),
@@ -123,6 +127,13 @@ pub(super) fn usage_limit_pause(job_id: &str, tasks_dir: &std::path::Path, confi
         }
         None => (request, fallback_kept_off),
     };
+    // `avoid_author` sends the retry to its entry again: when that one's
+    // provider is limited, the retry waits for it unless another entry can
+    // take it (DEV-1839).
+    let author_limit = author_routed(tasks_dir, config, &ticket_id, &request).filter(|_| rerouted).and_then(|routed| {
+        let provider = job_provider(&providers, &routed);
+        fallback_limited.iter().find(|limit| limit.provider == provider && limit.waits()).cloned()
+    });
     request.ticket_id = ticket_id;
     // T3 Code pauses the thread's turn and resumes it at the reset by
     // itself: the retry runs in that thread, so each retry while the limit
@@ -133,7 +144,7 @@ pub(super) fn usage_limit_pause(job_id: &str, tasks_dir: &std::path::Path, confi
     }
     save_retry(tasks_dir, job_id, &request.ticket_id, |carried| {
         let mut retry = AgentQueueEntry::retry_of(&request, None, carried);
-        retry.not_before = (!rerouted).then(|| resumes_at.clone());
+        retry.not_before = if rerouted { author_limit.as_ref().map(|limit| limit.until.clone()) } else { Some(resumes_at.clone()) };
         retry.fallback_not_before = fallback_not_before;
         retry.fallback_limited = fallback_limited;
         AgentQueueService::requeue_first(tasks_dir, &retry)
@@ -146,8 +157,12 @@ pub(super) fn usage_limit_pause(job_id: &str, tasks_dir: &std::path::Path, confi
     };
     let thread = if same_thread { ", in the same T3 Code thread" } else { "" };
     let note = if rerouted {
+        let route = match &author_limit {
+            Some(limit) => format!("on another usage fallback entry of {profile}, or on {} at {}", limit.provider, limit.until),
+            None => format!("on {profile}'s usual route once its provider's hold ends or on another usage fallback entry"),
+        };
         format!(
-            "Paused, not failed: {provider}, this job's usage fallback, hit its usage limit ({}). The job runs again in a fresh thread, on {profile}'s usual route once its provider's hold ends or on another usage fallback entry; it keeps off {provider} until {resumes_at}, {when}.",
+            "Paused, not failed: {provider}, this job's usage fallback, hit its usage limit ({}). The job runs again in a fresh thread, {route}; it keeps off {provider} until {resumes_at}, {when}.",
             limit.line
         )
     } else {

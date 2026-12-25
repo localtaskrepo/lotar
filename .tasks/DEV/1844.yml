@@ -1,0 +1,26 @@
+title: 'Budget planner: the cost factor jumps at a window''s start, 5 closed tickets are too few'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-25T19:07:48.389937+00:00
+modified: 2026-12-25T19:07:52.504377+00:00
+effort: 2.28pt
+description: |-
+  `fit_cost_factor` in `crates/lotar-agent/src/services/budget_planner.rs` trusts any 5 closed tickets (`MIN_CLOSED`). standards' `scripts/planner.ts` had the same rule and its factor went from 1.18 to 1.79 within an hour of the 2026-12-22 reset, then settled near 1.28 (standards STD-1433). It matters when many tickets wait right after a reset, and once standards switches to this planner (standards STD-1175).
+
+  ## Fix (as in standards STD-1433)
+
+  Start each window at the last window's factor (1 without one) and blend: `start * (1 - w) + measured * w`, `w = min(1, closed / 100)`. Keep the window's start value in the state, so a recalibration doesn't blend from an already blended factor. Measured there: the ratio was 1.67 after 5 closed, 1.86 after 20, 1.45 after 100, 1.28 at the end.
+
+  ## Done when
+
+  - [ ] A failing test first: a new window with 5 closed tickets stays near the last window's factor.
+  - [ ] With 100 or more closed tickets the factor is this window's ratio of sums.
+  - [ ] `docs/help/agent.md` ("Costs") describes the rule.
+history:
+- at: 2026-12-25T19:07:52.504377+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt

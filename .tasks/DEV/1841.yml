@@ -1,15 +1,60 @@
 title: whoami is blank, and @me clears the assignee, when Cargo.toml's first author is only '<mail@example.com>'
-status: Todo
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-25T18:37:59.498685+00:00
-modified: 2026-12-25T18:39:30.987529+00:00
+modified: 2026-12-25T19:21:59.553418+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1836
+  - DEV-1840
+comments:
+- date: 2026-12-25T19:13:41.495951+00:00
+  author: claude
+  text: |-
+    An author without a name now gives the email, and an empty author counts as none, so `whoami` is no longer blank and `@me` no longer clears the assignee.
+
+    - `identity_detectors.rs`: one rule for text authors in `Cargo.toml` and `package.json`. Empty ones are skipped: next author, then next manifest, then "no identity".
+    - `package.json`: `Jane Doe <jane@example.com> (https://x.y)` gives `Jane Doe`. All `contributors` are tried, not only the first. An object with an empty `name` now falls to its `email`.
+    - `whoami --explain`: the resolution order ends with `project manifest author`.
+    - Tests: `dev1841_manifest_author_test.rs`, 6 tests; 5 failed before the fix, the `.csproj` one passed already (its behaviour is unchanged).
+    - Docs: `docs/help/identity.md`, `docs/help/whoami.md`, `docs/developers/identity.md`.
+    - No overlap with `main`; the other running job (DEV-1840) works on the activity feed.
+  report:
+    commits:
+    - hash: a158d4fd9
+      what: manifest authors give a name, else an email, else nothing
+    checks:
+    - command: npm run lint (its parts, run side by side)
+      result: passed
+    - command: cargo nextest run -E 'test(/dev1841|identity|whoami|dev1681|smart_defaults/)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261225T190851.806Z-29
+- date: 2026-12-25T19:21:38.729559+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `a158d4fd9`, the only commit on `main..HEAD`. The ticket branch has nothing newer.
+    - Every "Done when" item is met. `name_or_email` in `identity_detectors.rs` gives the name, else the email, else none, so empty authors are skipped. `package.json` drops the `(url)` part and tries every contributor. `whoami --explain` now ends with `project manifest author`.
+    - The new tests failed before the fix. With `main`'s `identity_detectors.rs` and `src/main.rs` in a detached copy, 5 of the 6 `dev1841_manifest_author_test` tests failed, as the fix agent said. The `.csproj` test passed there too, as expected.
+    - Reran: `cargo nextest run -E 'test(/dev1841_manifest_author_test::/) | test(/identity/) | test(/whoami/)'` gave 85 passed. `cargo clippy --all-targets --all-features -D warnings`, `cargo fmt --check` and `prettier --check` on the three docs all passed.
+    - The docs match the code. The new link in `whoami.md` to `identity.md#sources-and-resolution-order` points to a heading that exists.
+    - No stray files, nothing owner-only decided, no UI changes. `worktree.ts create` ran without errors.
+    - Findings: none. Filed: none.
+  job: job-20261225T191827.410Z-40
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad7b4d03dc1693e44e2efe3ced9ce8423cb3da843ffe5d9a94b4446c0a79dfe03
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad0d0987a96f908737cfa3dd0ad900788998f429f0acc87474b91ad57f788d267
 description: |-
   Without a configured reporter, a git user in the repository's config and `$USER`/`$USERNAME` (a bare container, some CI), lotar takes the current user from the project manifest. For a `Cargo.toml` author without a name it takes an empty text and treats it as a person. Rare, but it saves wrong data without a word. Found in spare pass DEV-1836.
 
@@ -32,11 +77,11 @@ description: |-
 
   ## Done when
 
-  - [ ] An author `<only@example.com>` gives `only@example.com`; `Jane <jane@example.com>` still gives `Jane`.
-  - [ ] An empty author (`""`, `"<>"`, only spaces) counts as none: the next author in the list or the next source is used. Without any, `whoami`, `@me` and the reporter behave as when no identity is found.
-  - [ ] String authors and contributors in `package.json` follow the same rule, so the example above gives `Jane Doe`. An object with `name` or `email` works as before.
-  - [ ] The resolution order in `whoami --explain` names the manifest as its last step.
-  - [ ] Tests that fail before the fix cover these cases for `Cargo.toml` and `package.json`; a test covers `<Authors>` in a `.csproj`. `docs/help/identity.md` says what is taken from an author.
+  - [x] An author `<only@example.com>` gives `only@example.com`; `Jane <jane@example.com>` still gives `Jane`.
+  - [x] An empty author (`""`, `"<>"`, only spaces) counts as none: the next author in the list or the next source is used. Without any, `whoami`, `@me` and the reporter behave as when no identity is found.
+  - [x] String authors and contributors in `package.json` follow the same rule, so the example above gives `Jane Doe`. An object with `name` or `email` works as before.
+  - [x] The resolution order in `whoami --explain` names the manifest as its last step.
+  - [x] Tests that fail before the fix cover these cases for `Cargo.toml` and `package.json`; a test covers `<Authors>` in a `.csproj`. `docs/help/identity.md` says what is taken from an author.
 tags:
 - spare
 history:
@@ -56,3 +101,57 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-25T19:10:16.933677+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-25T19:10:41.130456+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad7b4d03dc1693e44e2efe3ced9ce8423cb3da843ffe5d9a94b4446c0a79dfe03
+- at: 2026-12-25T19:13:40.561335+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -5 lines
+- at: 2026-12-25T19:13:46.061046+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1840"]}'
+- at: 2026-12-25T19:14:33.183208+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-25T19:18:47.699489+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad0d0987a96f908737cfa3dd0ad900788998f429f0acc87474b91ad57f788d267
+- at: 2026-12-25T19:21:54.338459+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-25T19:21:59.553418+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude

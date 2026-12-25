@@ -227,6 +227,23 @@ pub(super) fn route_profile(
     avoid_ticket_author(tasks_dir, ticket_id, profile, agent, run_provider)
 }
 
+/// The profile a job of `req` on `ticket_id` runs with when `avoid_author`
+/// moved it off its own provider, onto its first usage fallback entry left
+/// (DEV-1839); `None` when the job runs on its own provider.
+pub(super) fn author_routed(tasks_dir: &std::path::Path, config: &ResolvedConfig, ticket_id: &str, req: &AgentJobCreateRequest) -> Option<AgentProfileDetail> {
+    let mut profile = resolve_profile(config, req).ok()?;
+    if non_blank(req.provider.as_deref()).is_some() || !avoids_ticket_author(tasks_dir, ticket_id, &profile) {
+        return None;
+    }
+    if let Some(selection) = runner_backend_named(&profile.runner).default_model(tasks_dir, &profile, &[], true) {
+        selection.apply(&mut profile);
+    }
+    let providers = ProviderRegistry::of(config);
+    let own = job_provider(&providers, &profile);
+    avoid_ticket_author(tasks_dir, ticket_id, &mut profile, req.agent.as_deref(), false).ok()?;
+    (job_provider(&providers, &profile) != own).then_some(profile)
+}
+
 /// Whether `avoid_author` may move a job on `ticket_id` off its provider:
 /// a t3 job then needs T3 Code's default provider to compare (DEV-1368).
 pub(super) fn avoids_ticket_author(tasks_dir: &std::path::Path, ticket_id: &str, profile: &AgentProfileDetail) -> bool {

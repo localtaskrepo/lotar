@@ -115,8 +115,9 @@ impl AgentJobService {
     /// The provider and signing scope at dispatch. A job whose profile
     /// can't be read commits, on the run's provider or runner.
     /// `not_before` is the usage-limit reset the queue entry waits for: a
-    /// `t3` entry keeps its route then (T3 Code resumes its thread at the
-    /// reset, DEV-833); a headless one may move to its fallback (DEV-986).
+    /// `t3` entry that continues its thread keeps its route then (T3 Code
+    /// resumes the thread at the reset, DEV-833); one in a fresh thread
+    /// (DEV-1839) or a headless one (DEV-986) may move to its fallback.
     /// `slots`: the provider slots a job whose own provider is full moves
     /// to a fallback with a free one by (DEV-1085). `kept_off`: the fallback
     /// providers whose usage limits the job hit (DEV-1092).
@@ -154,7 +155,7 @@ impl AgentJobService {
         }
         let commits = profile.runner.parse::<AgentRunnerKind>().is_err() || job_commits_with(config, &profile);
         let scope = JobScope { commits, provider: job_provider(&providers, &profile), function: job_function(Some(req), &profile) };
-        let resumes_thread = not_before.is_some() && headless_runner(&profile.runner).is_none();
+        let resumes_thread = not_before.is_some() && req.session != Some(AgentSession::Fresh) && headless_runner(&profile.runner).is_none();
         let own_wait = not_before.and_then(|at| time::parse_rfc3339(at).ok()).filter(|at| *at > Timestamp::now());
         let choice = if allow_fallback && !resumes_thread {
             provider_fallback(&providers, req, &profile, &scope, pauses, FallbackWaits { own_wait, kept_off }, slots)
@@ -221,6 +222,14 @@ impl AgentJobService {
         // one its usage fallback set in `req` is the queue's.
         let run_provider = queued.as_ref().map_or(req.provider.as_deref(), |entry| entry.provider.as_deref());
         let author_note = route_profile(tasks_dir, &ticket_id, &mut profile, t3_default.as_ref(), req.agent.as_deref(), non_blank(run_provider).is_some())?;
+        // A retry in the thread T3 Code resumes at the reset stays in it
+        // (DEV-833), also on the entry `avoid_author` picked (DEV-1839).
+        if queued.as_ref().is_some_and(|entry| entry.not_before.is_some())
+            && req.session == Some(AgentSession::Continue)
+            && runner_backend_named(&profile.runner).runs_on()
+        {
+            profile.session = Some(AgentSession::Continue);
+        }
         let runner_kind = profile.runner.parse::<AgentRunnerKind>().map_err(|_| {
             LoTaRError::ValidationError(format!(
                 "Unsupported runner '{}'. Expected {}",

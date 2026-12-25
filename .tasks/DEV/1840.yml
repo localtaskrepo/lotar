@@ -1,16 +1,74 @@
 title: Activity feed files a change to ABC-1 under a commit that names ABC-12, with that commit's date and author
-status: Todo
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-25T18:37:53.386800+00:00
-modified: 2026-12-25T18:38:27.999652+00:00
+modified: 2026-12-25T19:20:21.870741+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1836
   - DEV-1834
+  - DEV-1841
+comments:
+- date: 2026-12-25T19:11:50.941331+00:00
+  author: claude
+  text: |-
+    The activity feed no longer files a change to `ABC-1` under a commit that names `ABC-12`.
+
+    - **Fix:** `match_commit_for_entry` in `crates/lotar-lib/src/services/git_history/activity.rs` now looks for the whole ID, in any case. Old IDs from `moved_from` follow the same rule.
+    - **Edge cases:** `X-ABC-1` doesn't count, `ABC-1-fix` does. That is the ticket timeline's rule (`list_commits_mentioning`).
+    - **Existing matchers:** none fits as code. The timeline's is a case-sensitive `git log --grep`, which would need a git run per ticket. `mentioned_ids` skips code spans and is case-sensitive, and the merge job's `names_ticket` reads only the start of a subject. So I added a small `names_whole_id` with the timeline's rule.
+    - **Tests:** `crates/lotar-lib/tests/dev1840_feed_commit_match_test.rs`, all through the feed. The case under "Seen" and "closest commit wins" failed before the fix. Both fallbacks are covered at their 10 and 5 minute limits and are unchanged.
+    - **Overlap:** none with main or the open branches `agent/DEV-1832`, `1837`, `1838`, `1839`.
+  report:
+    commits:
+    - hash: 016b4f491
+      what: feed matches whole ticket IDs, with tests
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run (dev1840, dev1035, dev1338, dev292, dev1656, task_history_git, git_history)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review
+  job: job-20261225T190706.232Z-25
+- date: 2026-12-25T19:19:29.826838+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `016b4f491` (only commit on `main..HEAD`): `names_whole_id` in `crates/lotar-lib/src/services/git_history/activity.rs:149`, used in `match_commit_for_entry`. It follows the timeline's `--grep` rule in `commits.rs:118` (`(^|[^[:alnum:]_-])ID($|[^[:alnum:]_])`).
+    - "Done when": `ABC-12`, `XABC-1`, `X-ABC-1` don't count. `ABC-1:`, `(ABC-1)`, `ABC-1.`, IDs at the start or end and lower case do. `moved_from` IDs follow the same rule. The closest commit still wins, and the 10- and 5-minute fallbacks are unchanged and tested at their limits.
+    - Failed before the fix: with the old `message.contains` line put back, `commit_naming_a_longer_id_is_not_the_tickets` and `closest_commit_naming_the_ticket_wins` fail. Restored afterwards; the worktree is clean.
+    - The tests call `GitHistory::list_activity_feed`, which serves `GET /api/activity/feed`, in a repository with an untracked `.tasks`.
+    - No stray files and no UI change. `worktree.ts create` ran fine. No minor findings to file.
+  report:
+    checks:
+    - command: nextest dev1840_feed_commit_match_test
+      result: passed
+      reason: 5/5
+    - command: same tests with old message.contains matcher
+      result: failed
+      reason: 2/5 fail as expected
+    - command: rustfmt --check on changed files
+      result: passed
+    - command: cargo clippy --all-targets --all-features -D warnings
+      result: passed
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs them
+  job: job-20261225T191704.299Z-39
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa7dd39b747166bda9769c61e85007ca266c9791d34037dc2fa68d7a48ac4e7d5
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9e7771b13f419e62e34439f805757e9c60d5baa2c47684ba0378b725dff8e3a6
 description: |-
   In a repository whose `.tasks` folder isn't tracked by git, the activity feed (`GET /api/activity/feed`, shown on the Insights page and in the activity drawer) looks for a commit that names the ticket. It searches for the ID as plain text, so `ABC-1` is also found in `ABC-12`. The change then appears with the other ticket's commit message, author and date. Found in spare pass DEV-1836.
 
@@ -28,12 +86,12 @@ description: |-
 
   ## Done when
 
-  - [ ] A commit counts for a ticket only when its message holds the whole ID: `ABC-1` is not found in `ABC-12`, `ABC-1` is not found in `XABC-1`. Upper and lower case still don't matter.
-  - [ ] `ABC-1: fix`, `(ABC-1)`, `ABC-1.` and an ID at the start or end of the message still count.
-  - [ ] An old ID from `moved_from` follows the same rule.
-  - [ ] The closest commit in time still wins when several name the ticket, and the fallbacks (same author within 10 minutes, any commit within 5 minutes) stay as they are.
-  - [ ] A test that fails before the fix covers the case under "Seen" through the feed; further tests cover the two fallbacks.
-  - [ ] An existing whole-ID matcher is reused if one fits.
+  - [x] A commit counts for a ticket only when its message holds the whole ID: `ABC-1` is not found in `ABC-12`, `ABC-1` is not found in `XABC-1`. Upper and lower case still don't matter.
+  - [x] `ABC-1: fix`, `(ABC-1)`, `ABC-1.` and an ID at the start or end of the message still count.
+  - [x] An old ID from `moved_from` follows the same rule.
+  - [x] The closest commit in time still wins when several name the ticket, and the fallbacks (same author within 10 minutes, any commit within 5 minutes) stay as they are.
+  - [x] A test that fails before the fix covers the case under "Seen" through the feed; further tests cover the two fallbacks.
+  - [x] An existing whole-ID matcher is reused if one fits.
 tags:
 - spare
 history:
@@ -58,3 +116,82 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-25T19:07:47.975834+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-25T19:07:53.479124+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa7dd39b747166bda9769c61e85007ca266c9791d34037dc2fa68d7a48ac4e7d5
+- at: 2026-12-25T19:11:34.970920+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T19:11:37.503428+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T19:11:40.186092+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T19:11:43.467692+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T19:11:45.801136+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T19:11:49.183686+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T19:12:23.338211+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-25T19:13:46.053031+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1841"]}'
+- at: 2026-12-25T19:17:31.672053+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9e7771b13f419e62e34439f805757e9c60d5baa2c47684ba0378b725dff8e3a6
+- at: 2026-12-25T19:20:13.351625+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-25T19:20:21.870741+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude

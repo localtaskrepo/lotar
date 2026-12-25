@@ -1,11 +1,11 @@
 title: A review paused by a usage limit after its verdict comment loses the verdict when lotar takes its thread over
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-25T18:27:11.284254+00:00
-modified: 2026-12-25T18:50:19.506993+00:00
+modified: 2026-12-25T18:59:03.322257+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -49,8 +49,22 @@ comments:
     Overlap with DEV-1837 (`51fbb01e6`): both change line 647 of `docs/help/agent.md`.
 
     - Whichever lands second rebases and keeps both sentences; `verdict.rs` merges cleanly.
+- date: 2026-12-25T18:58:52.238344+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `5e13dc156` against `main` (`cc766e06e`): `verdict.rs`, three tests in `dev503_harness_jobs_test.rs`, `agent.md`, `automation.md`, `comment.md`. It merges cleanly, and `main` has no newer change to `verdict.rs`.
+    - **Done when:** all four points are met. The takeover and the usage-limit retry both count the paused review's verdict. A status change since the comment ends the round. The takeover test checks the tag, an empty queue and a single thread with no second turn. The docs say which comments count.
+    - **Failed before the fix:** with the call switched back to `own_verdict`, the takeover and retry tests fail and the rework test passes. File restored.
+    - **Reran:** the `dev503_harness_jobs_test` module plus the verdict tests (121 passed), `cargo clippy -p lotar-agent -p lotar-lib --all-targets -D warnings`, `rustfmt --check` and `prettier --check` on the changed files. All pass.
+    - **Not rerun:** full `npm run lint` and `npm run test:changed`. The merge runs the full suites.
+    - **Known overlap:** DEV-1837 also changes line 647 of `agent.md` (see comment #2). Whichever lands second rebases and keeps both sentences.
+    - No minor findings, no tickets filed.
+  job: job-20261225T185644.106Z-2
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae264b2d7f33c16360c466e02e52e377ed804fb02709c8f8754441239ea911de3
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A43c27e17fafae3e369ec83c76858e9a22b9bcace1faa4131aa7b9ae10c397164
 description: |-
   A review that a usage limit pauses after it posted its verdict loses that verdict when lotar takes its T3 Code thread over as a new job. The work is then reviewed again. Found by the check STD-1078 (standards), 2026-12-25.
 
@@ -120,4 +134,27 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1837"]}'
+- at: 2026-12-25T18:56:47.543493+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A43c27e17fafae3e369ec83c76858e9a22b9bcace1faa4131aa7b9ae10c397164
+- at: 2026-12-25T18:59:03.147969+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-25T18:59:03.322257+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
 fix_provider: claude

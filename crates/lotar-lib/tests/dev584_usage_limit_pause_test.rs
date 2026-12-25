@@ -603,6 +603,35 @@ fn a_headless_reviews_fallback_that_hits_its_limit_retries_on_the_usual_route() 
     assert_eq!(starts(&ws.t3), 1, "neither codex nor claude starts while both wait");
 }
 
+/// DEV-1839: a headless review of a Codex fix runs on Claude, its usage fallback (`avoid_author`), whose limit stops it:
+/// the reading, the note and the retry's wait are Claude's, none Codex's, and the retry doesn't go to Codex.
+#[test]
+fn a_limit_on_the_avoid_author_fallback_is_not_the_authors() {
+    let ws = workspace_on(
+        FAKE_ACP,
+        "[agents.claude]\n",
+        "    runner: codex\n    model: gpt-5.5\n  reviewer:\n    runner: codex\n    model: gpt-5.5\n    avoid_author: [codex]\n    usage_fallback:\n      provider: claude\n      model: opus\n",
+    );
+    let ticket = ws.root.join(".tasks/TEST/1.yml");
+    std::fs::write(&ticket, format!("{}\nfix_provider: codex\n", std::fs::read_to_string(&ticket).unwrap().trim_end())).unwrap();
+    let reset = Timestamp::from_second(Timestamp::now().as_second() + 3 * 3600).unwrap();
+    std::fs::write(ws.t3.join("resets_at"), reset.as_second().to_string()).unwrap();
+    lotar(&ws).succeeds(&["agent", "run", "TEST-1", "Review it", "--agent", "reviewer"]);
+    wait_for("the review to pause", || !jobs(&ws, "paused").is_empty());
+    let paused = jobs(&ws, "paused").remove(0);
+    assert_eq!(paused["runner"].as_str(), Some("claude"), "{paused}");
+    assert!(paused["summary"].as_str().is_some_and(|note| note.contains("claude, this job's usage fallback, hit its usage limit")), "{paused}");
+    let usage = json(&ws, &["usage"]);
+    let limited: Vec<_> =
+        usage["readings"].as_array().unwrap().iter().filter(|reading| reading["status"] == "rejected").map(|reading| &reading["provider"]).collect();
+    assert_eq!(limited, ["claude"], "{usage}");
+
+    let entry = json(&ws, &["agent", "queue"])["pending"][0].clone();
+    assert_eq!(entry["not_before"].as_str().and_then(|at| at.parse::<Timestamp>().ok()), Some(reset), "{entry}");
+    std::thread::sleep(Duration::from_secs(1));
+    assert_eq!(starts(&ws.t3), 1, "the retry waits for Claude's reset");
+}
+
 /// DEV-832: T3 Code resumes each thread it paused on a usage limit after the
 /// reset, so a retry that started its own thread ran beside the paused one
 /// in the same worktree. A t3 job's retry continues the paused job's thread,
