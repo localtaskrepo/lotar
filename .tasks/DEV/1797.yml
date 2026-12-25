@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-25T03:58:51.609340+00:00
-modified: 2026-12-25T04:35:28.594642+00:00
+modified: 2026-12-25T04:50:12.704250+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -56,9 +56,16 @@ comments:
     - **Claims checked:** the web form already counts calendar days (`addPlanLength` in `view/utils/sprintPlanning.ts` uses `addLocalDays`). The `overdue_after` change is the same fault and is documented. `sprint list` and `sprint calendar` dates, and the burndown's last day, change only once DEV-1788 lands; that ticket is in Merging.
     - **Findings:** none. No UI change, no stray files, no tickets filed.
   job: job-20261225T040828.691Z-12
+- date: 2026-12-25T04:50:09.692413+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1797` onto `main` conflicts in `crates/lotar-core/src/utils/time.rs`; lotar aborted the rebase, `agent/DEV-1797` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afcbe5136dcc24a82c393acdbad465f18b89309539d9e1992c03b8b655472bce3
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A606a1a313d4dfdc21a15b6fc78c211259e944684d221f3d5d51e38c96a3ce210
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9891ea04228410b7da2583323aa3ef2db04e6dbb6699bdf9e610c8f46116b440
 description: |-
   A sprint's `length` is added as hours (2 weeks = 336 h), not as calendar days, so its computed end shifts when the clocks change in between. Seen while working on DEV-1788.
 
@@ -158,4 +165,9 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-25T04:50:12.704250+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9891ea04228410b7da2583323aa3ef2db04e6dbb6699bdf9e610c8f46116b440
 fix_provider: claude

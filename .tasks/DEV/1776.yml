@@ -4,7 +4,7 @@ priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-24T21:19:45.640057+00:00
-modified: 2026-12-25T01:07:17.870387+00:00
+modified: 2026-12-25T05:01:22.331982+00:00
 effort: 3.69pt
 relationships:
   related:
@@ -12,6 +12,7 @@ relationships:
   - DEV-1525
   - DEV-1781
   - DEV-1523
+  - DEV-1784
 comments:
 - date: 2026-12-24T23:17:54.338386+00:00
   author: claude
@@ -328,4 +329,9 @@ history:
   - field: tags
     old: cli, spare, live-closing
     new: cli, spare
+- at: 2026-12-25T05:01:22.331982+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1784"]}'
 fix_provider: claude

@@ -16,6 +16,10 @@ use tempfile::TempDir;
 #[path = "../../../lotar-core/tests/common/env_mutex.rs"]
 pub mod env_mutex;
 
+// Removes the sockets of a test's harnessmux sessions (DEV-1786).
+#[path = "../../../lotar-core/tests/common/harnessmux_sockets.rs"]
+mod harnessmux_sockets;
+
 // Minimal OpenAPI schema validator for semantic contract tests (DEV-82).
 // Compiled into every test binary via `mod common`; only contract tests use it.
 pub mod openapi_semantics;
@@ -57,6 +61,8 @@ pub fn process_runs(pid: u32) -> bool {
 pub struct TestFixtures {
     pub temp_dir: TempDir,
     pub tasks_root: PathBuf,
+    /// Of the `HARNESSMUX_HOME` a test puts at `harnessmux` in `temp_dir`.
+    _sockets: harnessmux_sockets::HarnessmuxSockets,
 }
 
 /// A binary of the root package (`lotar`, `lotar-agent-wrapper`, DEV-497).
@@ -417,7 +423,8 @@ impl TestFixtures {
         let tasks_root = temp_dir.path().join(".tasks");
         fs::create_dir_all(&tasks_root).expect("Failed to create tasks directory");
 
-        Self { temp_dir, tasks_root }
+        let _sockets = harnessmux_sockets::HarnessmuxSockets::of(&temp_dir.path().join("harnessmux"));
+        Self { temp_dir, tasks_root, _sockets }
     }
 
     pub fn create_storage(&self) -> Storage {

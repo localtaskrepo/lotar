@@ -18,6 +18,8 @@ struct Fixture {
     root: PathBuf,
     /// This machine's check of the host: here one that takes every host.
     local: Arc<dyn ThreadHost>,
+    /// Of the `HARNESSMUX_HOME` a test puts at `<root>/harnessmux`.
+    _sockets: crate::test_harnessmux_sockets::HarnessmuxSockets,
 }
 
 /// A host check that takes every host: the t3 runner's own check is crate
@@ -162,7 +164,8 @@ T3CODE_HOME="{root}/host-t3" PATH="{root}/host-bin:$PATH" exec sh -c "$cmd"
     run_git(&repo, &["worktree", "add", "-q", "-b", "agent/DEV-1", &root.join("mac/wt").to_string_lossy()]);
     super::super::register_runner_backend(crate::config::types::AgentRunnerKind::T3, &HostThreads);
     let local: Arc<dyn ThreadHost> = Arc::new(AnyHost);
-    Fixture { _dir: dir, root, local }
+    let _sockets = crate::test_harnessmux_sockets::HarnessmuxSockets::of(&root.join("harnessmux"));
+    Fixture { _dir: dir, root, local, _sockets }
 }
 
 fn dyson() -> AgentHostConfig {

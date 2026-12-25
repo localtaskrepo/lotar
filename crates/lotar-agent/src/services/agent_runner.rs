@@ -918,6 +918,7 @@ mod tests {
     #[test]
     fn a_session_start_past_its_limit_ends_the_agent_process() {
         let dir = tempfile::tempdir().expect("tempdir");
+        let _sockets = crate::test_harnessmux_sockets::HarnessmuxSockets::of(&dir.path().join("harnessmux"));
         // SAFETY: nextest runs each test in its own process.
         unsafe {
             std::env::set_var("HARNESSMUX_HOME", dir.path().join("harnessmux"));
@@ -966,6 +967,7 @@ done
     #[test]
     fn a_finished_session_leaves_the_owned_sessions() {
         let dir = tempfile::tempdir().expect("tempdir");
+        let _sockets = crate::test_harnessmux_sockets::HarnessmuxSockets::of(&dir.path().join("harnessmux"));
         // SAFETY: nextest runs each test in its own process.
         unsafe { std::env::set_var("HARNESSMUX_HOME", dir.path().join("harnessmux")) };
         let table = fake_claude(dir.path());
@@ -988,6 +990,7 @@ done
     #[test]
     fn a_job_waits_until_the_sessions_last_owner_lets_go() {
         let dir = tempfile::tempdir().expect("tempdir");
+        let _sockets = crate::test_harnessmux_sockets::HarnessmuxSockets::of(&dir.path().join("harnessmux"));
         // SAFETY: nextest runs each test in its own process.
         unsafe {
             std::env::set_var("HARNESSMUX_HOME", dir.path().join("harnessmux"));
@@ -1273,6 +1276,7 @@ done
     #[test]
     fn a_resumed_t3_or_amp_session_drops_its_saved_bans() {
         let dir = tempfile::tempdir().expect("tempdir");
+        let _sockets = crate::test_harnessmux_sockets::HarnessmuxSockets::of(&dir.path().join("harnessmux"));
         // SAFETY: nextest runs each test in its own process.
         unsafe { std::env::set_var("HARNESSMUX_HOME", dir.path().join("harnessmux")) };
         let script = dir.path().join("fake-cli.sh");

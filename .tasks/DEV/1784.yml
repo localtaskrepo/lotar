@@ -1,16 +1,17 @@
 title: stats effort --transitions finds nothing for 'done' or a misspelled status, without an error
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-25T02:59:24.639557+00:00
-modified: 2026-12-25T04:49:01.087648+00:00
+modified: 2026-12-25T05:01:42.758798+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1775
   - DEV-1604
+  - DEV-1776
 comments:
 - date: 2026-12-25T03:43:39.791380+00:00
   author: claude
@@ -41,6 +42,18 @@ comments:
       reason: the merge runs them
     next: Review, then merge
   job: job-20261225T030413.157Z-16
+- date: 2026-12-25T05:01:15.975677+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `d77f838da` (only commit in `main..HEAD`, no newer ticket branch): `effort.rs`, `stats_git_test.rs`, `task_list.rs` (`distinct` now `pub`), `docs/help/stats.md`.
+    - Every "Done when" box holds: the comparison is `enum_token_eq` both ways, so a `done`→`Done` rewrite is no transition; the status is checked with `TaskStatus::parse_with_config` against the covered projects (from `scope_configs`, whose first entry is skipped when there are project configs) before the git walk, so a status only the history knows is refused; with `--global` the error lists each covered project's statuses once.
+    - Failing test first: the 3 new tests fail on `main`'s `effort.rs`/`task_list.rs` (I swapped those files in and put them back) and pass on the branch: `cargo nextest run --cargo-profile dev -E 'test(/stats_git_test::/) | test(/stats_effort/) | test(/task_list::/)'`, 16 passed.
+    - Manual run on this backlog with the branch build: `--transitions done` gives the same rows as `Done`, exit 0; `Dnoe` exits 1 with the valid statuses in text and in `--format json`.
+    - `npm run lint` passed. `node ~/Development/standards/scripts/worktree.ts create` ran fine. No UI change, so no screenshots needed.
+    - No findings, no tickets filed. Recent `main` commits to `task_list.rs` (DEV-1776) don't conflict with the change.
+  job: job-20261225T044857.115Z-58
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A44d402c5eabc52ca19e3d120408f6a68533b2954e721e2ae7fc189d0f9391bc2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3083a24b4db5bd73373c7f6f75d79a56176dc7d8188dba26c9795c3b7957a3f8
@@ -133,4 +146,27 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3083a24b4db5bd73373c7f6f75d79a56176dc7d8188dba26c9795c3b7957a3f8
+- at: 2026-12-25T05:01:22.496089+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1776"]}'
+- at: 2026-12-25T05:01:40.745228+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, review-passed
+- at: 2026-12-25T05:01:42.758798+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, spare, review-passed
+    new: cli, spare
 fix_provider: claude

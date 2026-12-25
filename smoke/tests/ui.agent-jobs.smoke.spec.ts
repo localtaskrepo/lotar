@@ -1631,7 +1631,12 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
     it("shows the agent's permission question in the job view and answers it", { timeout: 300_000 }, async () => {
         // The claude runner is the harnessmux claude agent; its agents.toml
         // under HARNESSMUX_HOME runs the fake ACP agent instead (DEV-503).
-        const harnessmuxHome = await mkdtemp(path.join(tmpdir(), 'lotar-smoke-harnessmux-'));
+        // The home is directly in /tmp: with a path as long as the run's temp
+        // folder, harnessmux puts the session's socket in
+        // `/tmp/harnessmux-<hash>/`, which stays when the server stops
+        // (DEV-1786). Windows has named pipes instead.
+        const onWindows = process.platform === 'win32';
+        const harnessmuxHome = await mkdtemp(path.join(onWindows ? tmpdir() : '/tmp', 'lotar-smoke-hm-'));
         await fs.outputFile(
             path.join(harnessmuxHome, 'config', 'agents.toml'),
             `[agents.claude]\ncommand = [${JSON.stringify(nodeExecutable())}, ${JSON.stringify(ACP_AGENT_SCRIPT)}]\n`,
@@ -1653,6 +1658,9 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
                     const question = page.locator(`${DETAIL} .job-question`);
                     await question.waitFor({ timeout: WAIT_BUDGET_MS });
                     expect(await question.textContent()).toContain('The agent asks: Edit notes.md');
+                    if (!onWindows) {
+                        expect(await fs.readdir(path.join(harnessmuxHome, 'state', 'sockets'))).toHaveLength(1);
+                    }
                     await question.getByRole('button', { name: 'Allow', exact: true }).click();
                     await waitForJobStatusViaApi(server.url, task.id, 'completed');
                     await page.locator('.job-question').waitFor({ state: 'detached', timeout: WAIT_BUDGET_MS });

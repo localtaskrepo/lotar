@@ -47,6 +47,10 @@ pub(crate) mod test_env;
 #[path = "../../lotar-core/tests/common/unit_test_environment.rs"]
 mod test_environment;
 
+#[cfg(test)]
+#[path = "../../lotar-core/tests/common/harnessmux_sockets.rs"]
+pub(crate) mod test_harnessmux_sockets;
+
 // The unit tests save tasks through the task services, which reach
 // automation only once the hooks are installed.
 #[cfg(test)]
