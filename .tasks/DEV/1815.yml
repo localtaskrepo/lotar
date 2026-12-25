@@ -1,0 +1,141 @@
+title: Help link to agent.md#queue-stall leads nowhere, and no test checks links between the docs
+status: Merging
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-25T11:22:57.177963+00:00
+modified: 2026-12-25T11:34:27.815814+00:00
+effort: 2.29pt
+relationships:
+  related:
+  - DEV-1812
+comments:
+- date: 2026-12-25T11:28:43.632651+00:00
+  author: claude
+  text: |-
+    The queue stall link works, and a UI unit test now fails on any dead link between the docs.
+
+    - **Fix:** `docs/help/agent.md` links `#queue-stalls`.
+    - **Test:** `view/__tests__/docLinks.spec.ts` checks relative links, images and `#headings` in the four sets of files, with the `micromark` library the app already uses. It takes about 2 s and needs no network.
+    - **Proof:** with the old link it fails with `docs/help/agent.md: #queue-stall (no heading #queue-stall in docs/help/agent.md)`; with the fix it passes. No other dead links.
+    - **The `url` hits** in both `sync.md` files are syntax examples in inline code, not links; the test ignores them.
+    - **CI change:** a push that changes only docs used to run no CI job, so it would have skipped this test. It now runs the UI unit test job (`.github/workflows/ci.yml`, described in `docs/developers/testing.md`). Ticket-only pushes still run none.
+    - **`npm run test:changed`** picks the test when a docs page changes.
+    - **Limit:** headings are named by GitHub's rules as written in the test, not checked against GitHub itself.
+    - No overlap with `main`; no other T3 thread was running in this project.
+  report:
+    commits:
+    - hash: 6deb5cba3
+      what: link fix, docs link spec, CI and test:changed run it for docs changes
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: node --test scripts/tests/changed-tests.test.mjs
+      result: passed
+    - command: nextest ci_windows_reporting_contract_test, dev291_workflow_hardening_test
+      result: passed
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review on another model, then merge
+  job: job-20261225T112335.176Z-125
+- date: 2026-12-25T11:34:12.144216+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `6deb5cba3` (the only commit on `main..HEAD`), the ticket, DEV-1812, AGENTS.md, recent `main` history of `ci.yml` and `changed-tests.mjs`. No stray files, no second branch.
+    - **Done when:** `docs/help/agent.md` now links `#queue-stalls`. `view/__tests__/docLinks.spec.ts` reuses `micromark` (already a dependency) and jsdom. It ignores code and web links and needs no network.
+    - **Proof rerun:** I put back the old `#queue-stall`. The spec then failed with `docs/help/agent.md: #queue-stall (no heading #queue-stall in docs/help/agent.md)`. With the fix it passes (4/4, about 2 s). The file is restored and the tree is clean.
+    - **Reran:** `npx vitest run --config view/vitest.config.ts view/__tests__/docLinks.spec.ts`, `node --test scripts/tests/changed-tests.test.mjs` (11/11), `cargo nextest run --workspace -E 'test(/^ci_windows_reporting_contract_test::/)'` (7/7, with `RUSTC_WRAPPER=`), plus oxlint and prettier on the changed files. All passed.
+    - **CI change:** docs-only pushes now run the UI unit test job, so they are covered by the new test. This is needed for the test to guard docs edits, and `docs/developers/testing.md` describes it.
+    - **Note:** the fix comment has no Predicts / Must not change / Check on lines for the CI change (STD-390). Nothing in the diff drops an existing check.
+    - **Minor findings:** none filed.
+  job: job-20261225T112855.899Z-131
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0e346e1c8f007246b123b88bf6ee98048cab45d8870baeaa22d2f6bf8cdeb67e
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4007ef85726bbae4a71280237f4d393c41fd3e0b238ab0f48140b2cb599bf0c0
+description: |-
+  In `docs/help/agent.md`, the **Issues** bullet links `[queue stall](#queue-stall)`, but the heading is `### Queue stalls`, so its anchor is `#queue-stalls`. The other help pages link to `agent.md#queue-stalls`.
+
+  A throwaway script compared every relative link and `#anchor` in `docs/**/*.md`, `README.md`, `AGENTS.md` and `.github/**/*.md` with the files and headings (2026-12-25). This was the only dead one. It also printed `url` in `docs/help/sync.md` and `docs/developers/sync.md`: check whether those are links or only syntax examples.
+
+  A search of the Rust, UI, smoke and script tests found no check for this, so a renamed heading can break links unnoticed.
+
+  ## Done when
+
+  - [x] The link in `docs/help/agent.md` opens the "Queue stalls" section
+  - [x] An existing test suite (no new library or wrapper script) fails on a relative link to a missing file or heading in `docs/**/*.md`, `README.md`, `AGENTS.md` and `.github/**/*.md`, naming the file and the link
+  - [x] The test ignores links in code blocks and inline code, and web links; it needs no network
+  - [x] The test fails with today's `#queue-stall` link and passes with the fix
+tags:
+- spare
+history:
+- at: 2026-12-25T11:22:59.047485+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt
+- at: 2026-12-25T11:23:34.866887+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-25T11:23:34.989842+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-25T11:23:46.764805+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-25T11:23:47.898403+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0e346e1c8f007246b123b88bf6ee98048cab45d8870baeaa22d2f6bf8cdeb67e
+- at: 2026-12-25T11:28:43.375279+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +4 -4 lines
+- at: 2026-12-25T11:28:55.338632+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-25T11:31:48.906447+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4007ef85726bbae4a71280237f4d393c41fd3e0b238ab0f48140b2cb599bf0c0
+- at: 2026-12-25T11:34:26.010591+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-25T11:34:27.815814+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude

@@ -1,0 +1,41 @@
+title: REST /api/tasks/history and /api/tasks/suggest ignore a wrong limit or answer 'nothing found' to 0
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-25T11:32:31.829789+00:00
+modified: 2026-12-25T11:32:39.142679+00:00
+effort: 2.30pt
+relationships:
+  related:
+  - DEV-1816
+  - DEV-1809
+description: |-
+  Two REST endpoints ignore a `limit` they can't use, though `docs/openapi.json` gives it a minimum of 1 (and a maximum of 50 for suggest). DEV-1809 fixed the same for the CLI.
+
+  **Seen** (0.18.0-next.24, scratch workspace; AUTH-1 has one commit and matches `on`):
+
+  ```text
+  GET /api/tasks/history?id=AUTH-1&limit=0     {"data":[]}
+  GET /api/tasks/history?id=AUTH-1&limit=-1    all commits
+  GET /api/tasks/history?id=AUTH-1&limit=abc   all commits
+  GET /api/tasks/suggest?q=on&limit=0          {"data":[]}
+  GET /api/tasks/suggest?q=on&limit=abc        the default 20
+  ```
+
+  `/api/tasks/list` and `/api/activity/feed` answer 400 with a message for such values.
+
+  **Where**: `crates/lotar-lib/src/routes/tasks/history.rs` and the suggest handler in `crates/lotar-lib/src/routes/tasks/crud.rs`. `crates/lotar-lib/src/routes/activity.rs` has the check and message for the feed; share it instead of writing a third one.
+
+  ## Done when
+  - [ ] Failing tests come first.
+  - [ ] `limit=0`, `-1` and `abc` answer 400 `INVALID_ARGUMENT` with a message that names `limit`, the value and the allowed numbers, on both endpoints.
+  - [ ] `/api/tasks/suggest` with a limit above 50 does what it does now; `docs/openapi.json` and `docs/help/api-quick-reference.md` say what that is.
+  - [ ] Without `limit`, and with a valid one, both answer as now. The callers in `view/` send only valid limits.
+  - [ ] `docs/openapi.json` lists the 400 answer for `/api/tasks/suggest`.
+history:
+- at: 2026-12-25T11:32:39.142679+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.30pt

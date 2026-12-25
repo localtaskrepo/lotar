@@ -1,0 +1,452 @@
+title: lotar list --sort-by effort and --sort-by due list tickets without an effort or due date first
+status: Reviewing
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@review'
+created: 2026-12-25T11:22:55.402955+00:00
+modified: 2026-12-25T11:48:27.918735+00:00
+effort: 2.29pt
+relationships:
+  related:
+  - DEV-1812
+  - DEV-1820
+comments:
+- date: 2026-12-25T11:40:37.488367+00:00
+  author: claude
+  text: |-
+    Tickets without an effort or due date now come last in both directions, in the CLI, REST, MCP and the web UI.
+
+    - Fix: `crates/lotar-tasks/src/services/task_query.rs` applies the direction only between two tickets that have a value. An unreadable effort or due date counts as missing, as before; ties still go by ID.
+    - Beyond the ticket's text: the web UI has its own copy of this sort (`view/utils/taskSort.ts`), used by the board, the sprint tables and the dependency diagram. I changed it too, or those pages would now differ from the Tasks page.
+    - Test: `missing_effort_and_due_sort_last_in_both_orders_across_transports` covers CLI, REST, export and MCP. It failed before the fix. UI specs that pinned the old order now expect the new one.
+    - Not changed: the web UI copy still sorts an unreadable due date as text; the server counts it as missing.
+    - Docs: `docs/help/list.md` and `docs/help/sprints.md`.
+    - No overlap with `main`; it merges cleanly.
+    - "Before" shots are from the installed `0.18.0-next.24`, "after" from this branch, both with example data. The board, sprints and tasks shots sort by effort, the dependencies shots by due date, all descending.
+
+    - tasks: [after-dark-1440](attachment:tasks-after-dark-1440.b3f9324341f06d962cf55db305d22083.webp), [after-dark-1920](attachment:tasks-after-dark-1920.d1d1355a933968d5161a5d7753d3ad93.webp), [after-dark-390](attachment:tasks-after-dark-390.6ee2d96f429b89087ab348c547b90eff.webp), [after-light-1440](attachment:tasks-after-light-1440.7c285b1156c32322a37add5a288815cb.webp), [after-light-1920](attachment:tasks-after-light-1920.8f8576cc5b2baadf0eade003697423c1.webp), [after-light-390](attachment:tasks-after-light-390.00b6de37e37cddf7eff7acf6b4d37907.webp), [before-dark-1440](attachment:tasks-before-dark-1440.4d20f688d8a26abe63aff27f0d85647b.webp), [before-dark-1920](attachment:tasks-before-dark-1920.005061b5ae805d6c5215902f5e45dc92.webp), [before-dark-390](attachment:tasks-before-dark-390.7563c3e61bd6d1d3e3471eca0c07cd77.webp), [before-light-1440](attachment:tasks-before-light-1440.fdab68bbf14cc32d5bb4794e43d2de17.webp), [before-light-1920](attachment:tasks-before-light-1920.c54cf09ea5ebe2212d6241b7bc354cfd.webp), [before-light-390](attachment:tasks-before-light-390.0698ca9d47274c0ae2380e996f470d8c.webp)
+    - board: [after-dark-1440](attachment:board-after-dark-1440.6c21437aa80729d4bdd7f467fe516855.webp), [after-dark-1920](attachment:board-after-dark-1920.0a53f08decca852d46bd17d49fb714b6.webp), [after-dark-390](attachment:board-after-dark-390.06a50585b6e7efa3afb864eb4bbd5e95.webp), [after-light-1440](attachment:board-after-light-1440.67daf99c4e061b5e85aa458eb9305e64.webp), [after-light-1920](attachment:board-after-light-1920.6a373b8403af2f4b298de53dbab68ce8.webp), [after-light-390](attachment:board-after-light-390.32eb3dffc9bacf6fc3c562218c0d49a5.webp), [before-dark-1440](attachment:board-before-dark-1440.d9e93f57366b0143a07213f49dcaee34.webp), [before-dark-1920](attachment:board-before-dark-1920.38c2707b5009f6301fd57d2324bdb84e.webp), [before-dark-390](attachment:board-before-dark-390.ea6e6d7cf780102a1c0712f6646e8499.webp), [before-light-1440](attachment:board-before-light-1440.0183e06d6c1b89af2a1476beaa09706c.webp), [before-light-1920](attachment:board-before-light-1920.72a7c29227e52741ea24bb30a5bc0e09.webp), [before-light-390](attachment:board-before-light-390.b8ba62c60cec411908174270841f7902.webp)
+    - sprints: [after-dark-1440](attachment:sprints-after-dark-1440.045fd0109591d7425a68954b00c39855.webp), [after-dark-1920](attachment:sprints-after-dark-1920.a671da6709e8dcfb554f01339da6a8ee.webp), [after-dark-390](attachment:sprints-after-dark-390.ee197ebfd379ee9e47477ba6a432ddd3.webp), [after-light-1440](attachment:sprints-after-light-1440.cb91b9e6d135f44383ba39a90c398173.webp), [after-light-1920](attachment:sprints-after-light-1920.40593374faada8b0ff096eb661a47d40.webp), [after-light-390](attachment:sprints-after-light-390.dc5d1bbda6df2d98827d194c379a1e9e.webp), [before-dark-1440](attachment:sprints-before-dark-1440.d8b3eff908ec1ac90b9f737f2c9abf4e.webp), [before-dark-1920](attachment:sprints-before-dark-1920.6777f9757c5576b3ae80f4147d1d0cc8.webp), [before-dark-390](attachment:sprints-before-dark-390.5a0464738535aeb47bad9df453a049f4.webp), [before-light-1440](attachment:sprints-before-light-1440.638f5af8e713ca3ae63cda0dac433d58.webp), [before-light-1920](attachment:sprints-before-light-1920.a3971c0b25e46aecf8462ff4714afe72.webp), [before-light-390](attachment:sprints-before-light-390.66cf6e2cb6dee42634110ff6ed2ae24c.webp)
+    - dependencies: [after-dark-1440](attachment:dependencies-after-dark-1440.e093ce7167ad125a3ad27a128dfa191d.webp), [after-dark-1920](attachment:dependencies-after-dark-1920.58f9b70790f336e82fae4b3151bda8c3.webp), [after-dark-390](attachment:dependencies-after-dark-390.f31ef39b34f9c830b98e046b8782c755.webp), [after-light-1440](attachment:dependencies-after-light-1440.8a8349721f7a409bd30e97888153c686.webp), [after-light-1920](attachment:dependencies-after-light-1920.825567e8ba566c4b87955ca7d9c107fb.webp), [after-light-390](attachment:dependencies-after-light-390.d65b5bb80cccdfd661e9162f642e05cd.webp), [before-dark-1440](attachment:dependencies-before-dark-1440.286b8262d231c10b871c1ada6e5a2006.webp), [before-dark-1920](attachment:dependencies-before-dark-1920.0a8c20b6ae822dda9f3a7a4cb448d53a.webp), [before-dark-390](attachment:dependencies-before-dark-390.abce2d8818edd30a3e62adbcc261e713.webp), [before-light-1440](attachment:dependencies-before-light-1440.ea8cfc220665e4e54bea676468a09daa.webp), [before-light-1920](attachment:dependencies-before-light-1920.1b4004153542ac2ba91d4f4286fb8f8e.webp), [before-light-390](attachment:dependencies-before-light-390.a4e6468697268ca37a9262a4e3093f9c.webp)
+  report:
+    commits:
+    - hash: 6008c9dee4db4aee9a7d2319cff4151419ac87db
+      what: missing effort and due date sort last in both orders
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest run (dev57_task_query, cli_list_*, dev230, dev236, dev1583, custom_field_versions, task_query unit tests)
+      result: passed
+    - command: npm test and npm run smoke (full suites)
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261225T112333.474Z-124
+- date: 2026-12-25T11:41:24.079895+00:00
+  author: automation
+  text: 'Screenshot check passed: 48 shots, 4 views; the review starts (STD-1041)'
+  job: job-20261225T114117.700Z-139
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad93e249f88249bbb7147e9432ce36848bb48a50db2a8bdaea824b7734018ada1
+- attachment: board-after-dark-1440.6c21437aa80729d4bdd7f467fe516855.webp
+- attachment: board-after-dark-1920.0a53f08decca852d46bd17d49fb714b6.webp
+- attachment: board-after-dark-390.06a50585b6e7efa3afb864eb4bbd5e95.webp
+- attachment: board-after-light-1440.67daf99c4e061b5e85aa458eb9305e64.webp
+- attachment: board-after-light-1920.6a373b8403af2f4b298de53dbab68ce8.webp
+- attachment: board-after-light-390.32eb3dffc9bacf6fc3c562218c0d49a5.webp
+- attachment: board-before-dark-1440.d9e93f57366b0143a07213f49dcaee34.webp
+- attachment: board-before-dark-1920.38c2707b5009f6301fd57d2324bdb84e.webp
+- attachment: board-before-dark-390.ea6e6d7cf780102a1c0712f6646e8499.webp
+- attachment: board-before-light-1440.0183e06d6c1b89af2a1476beaa09706c.webp
+- attachment: board-before-light-1920.72a7c29227e52741ea24bb30a5bc0e09.webp
+- attachment: board-before-light-390.b8ba62c60cec411908174270841f7902.webp
+- attachment: dependencies-after-dark-1440.e093ce7167ad125a3ad27a128dfa191d.webp
+- attachment: dependencies-after-dark-1920.58f9b70790f336e82fae4b3151bda8c3.webp
+- attachment: dependencies-after-dark-390.f31ef39b34f9c830b98e046b8782c755.webp
+- attachment: dependencies-after-light-1440.8a8349721f7a409bd30e97888153c686.webp
+- attachment: dependencies-after-light-1920.825567e8ba566c4b87955ca7d9c107fb.webp
+- attachment: dependencies-after-light-390.d65b5bb80cccdfd661e9162f642e05cd.webp
+- attachment: dependencies-before-dark-1440.286b8262d231c10b871c1ada6e5a2006.webp
+- attachment: dependencies-before-dark-1920.0a8c20b6ae822dda9f3a7a4cb448d53a.webp
+- attachment: dependencies-before-dark-390.abce2d8818edd30a3e62adbcc261e713.webp
+- attachment: dependencies-before-light-1440.ea8cfc220665e4e54bea676468a09daa.webp
+- attachment: dependencies-before-light-1920.1b4004153542ac2ba91d4f4286fb8f8e.webp
+- attachment: dependencies-before-light-390.a4e6468697268ca37a9262a4e3093f9c.webp
+- attachment: sprints-after-dark-1440.045fd0109591d7425a68954b00c39855.webp
+- attachment: sprints-after-dark-1920.a671da6709e8dcfb554f01339da6a8ee.webp
+- attachment: sprints-after-dark-390.ee197ebfd379ee9e47477ba6a432ddd3.webp
+- attachment: sprints-after-light-1440.cb91b9e6d135f44383ba39a90c398173.webp
+- attachment: sprints-after-light-1920.40593374faada8b0ff096eb661a47d40.webp
+- attachment: sprints-after-light-390.dc5d1bbda6df2d98827d194c379a1e9e.webp
+- attachment: sprints-before-dark-1440.d8b3eff908ec1ac90b9f737f2c9abf4e.webp
+- attachment: sprints-before-dark-1920.6777f9757c5576b3ae80f4147d1d0cc8.webp
+- attachment: sprints-before-dark-390.5a0464738535aeb47bad9df453a049f4.webp
+- attachment: sprints-before-light-1440.638f5af8e713ca3ae63cda0dac433d58.webp
+- attachment: sprints-before-light-1920.a3971c0b25e46aecf8462ff4714afe72.webp
+- attachment: sprints-before-light-390.66cf6e2cb6dee42634110ff6ed2ae24c.webp
+- attachment: tasks-after-dark-1440.b3f9324341f06d962cf55db305d22083.webp
+- attachment: tasks-after-dark-1920.d1d1355a933968d5161a5d7753d3ad93.webp
+- attachment: tasks-after-dark-390.6ee2d96f429b89087ab348c547b90eff.webp
+- attachment: tasks-after-light-1440.7c285b1156c32322a37add5a288815cb.webp
+- attachment: tasks-after-light-1920.8f8576cc5b2baadf0eade003697423c1.webp
+- attachment: tasks-after-light-390.00b6de37e37cddf7eff7acf6b4d37907.webp
+- attachment: tasks-before-dark-1440.4d20f688d8a26abe63aff27f0d85647b.webp
+- attachment: tasks-before-dark-1920.005061b5ae805d6c5215902f5e45dc92.webp
+- attachment: tasks-before-dark-390.7563c3e61bd6d1d3e3471eca0c07cd77.webp
+- attachment: tasks-before-light-1440.fdab68bbf14cc32d5bb4794e43d2de17.webp
+- attachment: tasks-before-light-1920.c54cf09ea5ebe2212d6241b7bc354cfd.webp
+- attachment: tasks-before-light-390.0698ca9d47274c0ae2380e996f470d8c.webp
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afcef88b0f2b0f3627eaf875242b0541ffdf3256f966023d18bc1236a1e290a09
+description: |-
+  `lotar list --sort-by effort` starts with the tickets that have no effort, though `docs/help/list.md` says a sort key lists "highest, latest or best first". `--sort-by due` does the same with tickets that have no due date. On this backlog (2026-12-25), `lotar list -status:Done,WontDo --sort-by effort --limit 6` shows six tickets without an effort.
+
+  Reproduced with 0.18.0-next.24 in a scratch folder: of four tickets, the only one with an effort comes last.
+
+  Cause: in `crates/lotar-tasks/src/services/task_query.rs`, `compare_effort` and `compare_optional_due` put a missing value after a present one, and `sort_rows_ranked` reverses the whole comparison for descending order, which is the default. REST and MCP use the same code, by reading; only the CLI was tried.
+
+  Ascending order already puts missing values last (`effort_sort_compares_parsed_values_across_transports` in `dev57_task_query_test.rs`), so the fix proposed here keeps them last in both directions.
+
+  ## Done when
+
+  - [x] Descending (the default) and ascending (`--reverse`, `order=asc`) both list tickets without an effort last with `--sort-by effort`, and tickets without a due date last with `--sort-by due`
+  - [x] An effort or due date that can't be read counts as missing, as it does now
+  - [x] Tickets with a value keep today's order in both directions; ties, including between tickets without a value, still break by ID ascending
+  - [x] CLI, REST and MCP give the same order, with a test that failed before the fix
+  - [x] The other sort keys keep their order (custom fields: missing first ascending, last descending)
+  - [x] `docs/help/list.md` says where tickets without an effort or due date go
+tags:
+- spare
+- ui
+history:
+- at: 2026-12-25T11:22:57.948732+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt
+- at: 2026-12-25T11:23:33.086775+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-25T11:23:33.253618+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-25T11:29:32.942918+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-25T11:29:37.110135+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad93e249f88249bbb7147e9432ce36848bb48a50db2a8bdaea824b7734018ada1
+- at: 2026-12-25T11:40:19.073063+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-dark-1440.6c21437aa80729d4bdd7f467fe516855.webp
+- at: 2026-12-25T11:40:19.203695+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-dark-1920.0a53f08decca852d46bd17d49fb714b6.webp
+- at: 2026-12-25T11:40:19.326346+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-dark-390.06a50585b6e7efa3afb864eb4bbd5e95.webp
+- at: 2026-12-25T11:40:19.445926+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-light-1440.67daf99c4e061b5e85aa458eb9305e64.webp
+- at: 2026-12-25T11:40:19.573082+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-light-1920.6a373b8403af2f4b298de53dbab68ce8.webp
+- at: 2026-12-25T11:40:19.696469+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-light-390.32eb3dffc9bacf6fc3c562218c0d49a5.webp
+- at: 2026-12-25T11:40:19.823582+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-dark-1440.d9e93f57366b0143a07213f49dcaee34.webp
+- at: 2026-12-25T11:40:19.954152+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-dark-1920.38c2707b5009f6301fd57d2324bdb84e.webp
+- at: 2026-12-25T11:40:20.090694+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-dark-390.ea6e6d7cf780102a1c0712f6646e8499.webp
+- at: 2026-12-25T11:40:20.228810+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-light-1440.0183e06d6c1b89af2a1476beaa09706c.webp
+- at: 2026-12-25T11:40:20.357214+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-light-1920.72a7c29227e52741ea24bb30a5bc0e09.webp
+- at: 2026-12-25T11:40:20.487972+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-light-390.b8ba62c60cec411908174270841f7902.webp
+- at: 2026-12-25T11:40:20.617440+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-after-dark-1440.e093ce7167ad125a3ad27a128dfa191d.webp
+- at: 2026-12-25T11:40:20.744952+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-after-dark-1920.58f9b70790f336e82fae4b3151bda8c3.webp
+- at: 2026-12-25T11:40:20.870227+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-after-dark-390.f31ef39b34f9c830b98e046b8782c755.webp
+- at: 2026-12-25T11:40:20.997614+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-after-light-1440.8a8349721f7a409bd30e97888153c686.webp
+- at: 2026-12-25T11:40:21.123457+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-after-light-1920.825567e8ba566c4b87955ca7d9c107fb.webp
+- at: 2026-12-25T11:40:21.237977+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-after-light-390.d65b5bb80cccdfd661e9162f642e05cd.webp
+- at: 2026-12-25T11:40:21.359678+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-before-dark-1440.286b8262d231c10b871c1ada6e5a2006.webp
+- at: 2026-12-25T11:40:21.481749+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-before-dark-1920.0a8c20b6ae822dda9f3a7a4cb448d53a.webp
+- at: 2026-12-25T11:40:21.602443+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-before-dark-390.abce2d8818edd30a3e62adbcc261e713.webp
+- at: 2026-12-25T11:40:21.750956+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-before-light-1440.ea8cfc220665e4e54bea676468a09daa.webp
+- at: 2026-12-25T11:40:21.886812+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-before-light-1920.1b4004153542ac2ba91d4f4286fb8f8e.webp
+- at: 2026-12-25T11:40:22.022246+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-before-light-390.a4e6468697268ca37a9262a4e3093f9c.webp
+- at: 2026-12-25T11:40:22.151938+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-dark-1440.045fd0109591d7425a68954b00c39855.webp
+- at: 2026-12-25T11:40:22.275218+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-dark-1920.a671da6709e8dcfb554f01339da6a8ee.webp
+- at: 2026-12-25T11:40:22.410069+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-dark-390.ee197ebfd379ee9e47477ba6a432ddd3.webp
+- at: 2026-12-25T11:40:22.546486+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-light-1440.cb91b9e6d135f44383ba39a90c398173.webp
+- at: 2026-12-25T11:40:22.672686+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-light-1920.40593374faada8b0ff096eb661a47d40.webp
+- at: 2026-12-25T11:40:22.804736+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-light-390.dc5d1bbda6df2d98827d194c379a1e9e.webp
+- at: 2026-12-25T11:40:22.929824+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-dark-1440.d8b3eff908ec1ac90b9f737f2c9abf4e.webp
+- at: 2026-12-25T11:40:23.064979+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-dark-1920.6777f9757c5576b3ae80f4147d1d0cc8.webp
+- at: 2026-12-25T11:40:23.194717+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-dark-390.5a0464738535aeb47bad9df453a049f4.webp
+- at: 2026-12-25T11:40:23.309900+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-light-1440.638f5af8e713ca3ae63cda0dac433d58.webp
+- at: 2026-12-25T11:40:23.442381+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-light-1920.a3971c0b25e46aecf8462ff4714afe72.webp
+- at: 2026-12-25T11:40:23.556473+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-light-390.66cf6e2cb6dee42634110ff6ed2ae24c.webp
+- at: 2026-12-25T11:40:23.681982+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-dark-1440.b3f9324341f06d962cf55db305d22083.webp
+- at: 2026-12-25T11:40:23.802501+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-dark-1920.d1d1355a933968d5161a5d7753d3ad93.webp
+- at: 2026-12-25T11:40:23.931796+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-dark-390.6ee2d96f429b89087ab348c547b90eff.webp
+- at: 2026-12-25T11:40:24.067314+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-light-1440.7c285b1156c32322a37add5a288815cb.webp
+- at: 2026-12-25T11:40:24.193059+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-light-1920.8f8576cc5b2baadf0eade003697423c1.webp
+- at: 2026-12-25T11:40:24.338871+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-light-390.00b6de37e37cddf7eff7acf6b4d37907.webp
+- at: 2026-12-25T11:40:24.461538+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-dark-1440.4d20f688d8a26abe63aff27f0d85647b.webp
+- at: 2026-12-25T11:40:24.599576+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-dark-1920.005061b5ae805d6c5215902f5e45dc92.webp
+- at: 2026-12-25T11:40:24.724027+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-dark-390.7563c3e61bd6d1d3e3471eca0c07cd77.webp
+- at: 2026-12-25T11:40:24.845783+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-light-1440.fdab68bbf14cc32d5bb4794e43d2de17.webp
+- at: 2026-12-25T11:40:24.966585+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-light-1920.c54cf09ea5ebe2212d6241b7bc354cfd.webp
+- at: 2026-12-25T11:40:25.091064+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-light-390.0698ca9d47274c0ae2380e996f470d8c.webp
+- at: 2026-12-25T11:40:25.401173+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T11:40:25.762911+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T11:40:26.275526+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T11:40:26.652472+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T11:40:27.073647+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T11:40:27.513160+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T11:40:27.938875+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, ui
+- at: 2026-12-25T11:41:16.856808+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-25T11:41:25.863663+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-25T11:41:45.775184+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afcef88b0f2b0f3627eaf875242b0541ffdf3256f966023d18bc1236a1e290a09
+- at: 2026-12-25T11:48:27.918735+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1820"]}'
+fix_provider: claude

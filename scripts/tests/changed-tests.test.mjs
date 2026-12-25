@@ -76,6 +76,13 @@ test('a helper change picks the specs that use the export it changed', () => {
     assert.deepEqual([...smoke.keys()], ['smoke/tests/ui.agent-jobs.smoke.spec.ts']);
 });
 
+test('DEV-1815: a changed docs page picks the spec that checks the links between the docs', () => {
+    const { unit, smoke, unmapped } = select('docs/help/agent.md', '.github/copilot-instructions.md', 'AGENTS.md');
+    assert.deepEqual([...unit.keys()], ['view/__tests__/docLinks.spec.ts']);
+    assert.equal(smoke.size, 0);
+    assert.deepEqual(unmapped, []);
+});
+
 test('a file no spec reaches is listed as unmapped', () => {
     const { unit, smoke, unmapped } = select('crates/lotar-core/src/api_types.rs');
     assert.equal(unit.size + smoke.size, 0);

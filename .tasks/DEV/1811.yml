@@ -1,11 +1,10 @@
 title: 'lotar list -- -status:Done --limit 100 finds nothing: options after -- are searched as words, and the hint hides it'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-25T10:03:04.336474+00:00
-modified: 2026-12-25T11:01:51.461729+00:00
+modified: 2026-12-25T11:21:13.991535+00:00
 effort: 2.30pt
 relationships:
   related:
@@ -13,6 +12,7 @@ relationships:
   - DEV-1584
   - DEV-1676
   - DEV-1771
+  - DEV-1523
 comments:
 - date: 2026-12-25T10:59:50.604188+00:00
   author: claude
@@ -59,9 +59,45 @@ comments:
     - I didn't rerun the new tests against `main`: their expected warning text doesn't exist there, which matches the fix agent's "4 of 5 fail first".
     - No stray files, and the worktree is left clean. No minor findings, so no tickets filed.
   job: job-20261225T110004.432Z-102
+- date: 2026-12-25T11:16:32.908618+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1811` is in `main`.
+
+    - Rebase onto `main` changed nothing (`aa58e9d2f4a5`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `aa58e9d2f4a5`: https://github.com/localtaskrepo/lotar/actions/runs/51774624064
+    - Fast-forwarded `main` to `aa58e9d2f4a5`
+    - Amended the pending `.tasks` changes into the merged commit: `652a9bd7e924`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 652a9bd7e
+      what: 'DEV-1811 lotar list -- -status:Done --limit 100 finds nothing: options after -- are searched as words, and the hint hides it'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51774624064'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51774624064'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51774624064'
+- date: 2026-12-25T11:21:07.806962+00:00
+  author: automation
+  text: DEV-1811 is on main (`@localtaskrepo/lotar` at `652a9bd7e`, `step lotar` at `652a9bd7e`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 652a9bd7e924f3f1606ff1839bcba7980f296dec
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af412a097b71ecba4b66749d5787a492eeae58a0d352f905a1ba1b1ac386139b9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad956e3442ed44aa1d0c2a82e8b60b9beebe9788b8c8d2cbbd4f5005012ece78d
+releases:
+- 34
 description: |-
   `lotar list -- -status:Done,WontDo --limit 100` finds nothing, although the project has open tickets. Everything after `--` is search text, so `--limit` and `100` become words that every ticket must contain. `--tasks-dir <dir>` after `--` is lost the same way, so another folder may be searched too.
 
@@ -168,5 +204,44 @@ history:
     new: '@merge'
   - field: tags
     old: cli, spare, review-passed
+    new: cli, spare
+- at: 2026-12-25T11:16:33.946704+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, live-pending
+- at: 2026-12-25T11:21:07.372548+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-25T11:21:08.219611+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-25T11:21:08.920162+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-pending
+    new: cli, spare, live-closing
+- at: 2026-12-25T11:21:10.324942+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-25T11:21:13.715978+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-25T11:21:13.991535+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-closing
     new: cli, spare
 fix_provider: claude

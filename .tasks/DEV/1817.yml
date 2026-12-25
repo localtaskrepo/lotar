@@ -1,0 +1,51 @@
+title: lotar's merge starts the merge agent when a workflow has already rerun the failed CI run, instead of waiting for that rerun
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+created: 2026-12-25T11:26:58.253716+00:00
+modified: 2026-12-25T11:27:00.994090+00:00
+effort: 2.29pt
+relationships:
+  related:
+  - DEV-1813
+  - DEV-1672
+description: |-
+  When a merge's CI run fails, lotar reruns its failed jobs with `gh run rerun --failed`. If something else has already started that rerun, GitHub answers `This workflow is already running`. lotar then hands off to the merge agent, although the run it needs is in progress. It should wait for that attempt instead.
+
+  ## Evidence
+
+  Found in spare pass DEV-1813. Both cases are in harnessmux, in the 12 hours after its `ci-rerun.yml` landed (`98ef53a`, 2026-12-24 22:56Z). That workflow reruns a run that is red only because GitHub had no macOS runner.
+
+  - **HARN-227** (run 51683485734): attempt 1 ended at 23:21:38Z, `github-actions[bot]` started attempt 2 at 23:21:50Z, and lotar handed off at 23:22:20Z. The merge agent reran it, and attempt 3 passed.
+  - **HARN-253** (run 51765519496): handed off at 10:49:02Z with the same refusal, while attempt 5 was in progress. The merge agent pushed again, and CI passed.
+
+  No check had failed in either case. The hand-off comments show a second fault: `Failed: test (macos-latest) ()`, with an empty result, and `run ... is still in progress` in place of the log. lotar asked about the latest attempt, which was already the new one, so it could not see that the first attempt had only lacked a runner.
+
+  ## Where
+
+  `crates/lotar-agent/src/services/agent_job_service/merge.rs`:
+
+  - `ci_wait`: the `refused` branch after `gh run rerun`.
+  - `ci_failure`, `ci_unsuccessful_jobs`, `ci_failed_log`: they read the run without naming an attempt. `gh run view` has `--attempt`.
+  - `ci_until_done` can already wait for an attempt after a given one.
+
+  Tests with a fake `gh`: `crates/lotar-lib/tests/dev605_merge_without_agent_test.rs`. Docs: `docs/help/agent.md`, the numbered CI steps under `agent.merge.ci`.
+
+  ## Done when
+
+  - [ ] `gh run rerun` is refused and the run has a newer attempt than the failed one (in progress or finished): lotar waits for that attempt as if it had started it. It counts as the one rerun, within the same `timeout_minutes`.
+  - [ ] That attempt passes: the merge lands without an agent. It fails: the rules for a failed rerun apply unchanged (no runner: the checks run here; a real failure: hand-off).
+  - [ ] `gh run rerun` is refused and there is no newer attempt, or GitHub doesn't answer about it: as today (no runner: the checks run here; otherwise hand-off with the refusal).
+  - [ ] The failed jobs and their log are read from the attempt that failed, also when a newer one has started.
+  - [ ] The decision uses the run's attempt number, not the wording of GitHub's error.
+  - [ ] A failing test comes first for the refused rerun with a newer attempt. Tests also cover: the newer attempt passes, fails, and the refusal without a newer attempt.
+  - [ ] `docs/help/agent.md` says that a rerun started by something else is waited for.
+tags:
+- agent
+history:
+- at: 2026-12-25T11:27:00.994090+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt

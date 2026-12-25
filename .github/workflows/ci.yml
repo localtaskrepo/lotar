@@ -49,6 +49,7 @@ jobs:
       node: ${{ steps.paths.outputs.node }}
       smoke: ${{ steps.paths.outputs.smoke }}
       workflows: ${{ steps.paths.outputs.workflows }}
+      docs: ${{ steps.paths.outputs.docs }}
     steps:
     - name: Checkout code
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -104,12 +105,15 @@ jobs:
         node=$(any '^(scripts/|\.githooks/|docs/releases/|packaging/npm/)')
         smoke=$(any '^smoke/')
         workflows=$(any '^\.github/(workflows/|zizmor\.yml$)')
+        # The pages whose links view/__tests__/docLinks.spec.ts checks (DEV-1815).
+        docs=$(any '^((docs|\.github)/.*\.md|README\.md|AGENTS\.md)$')
         {
           echo "rust=$([[ $all == true ]] && echo true || echo "$rust")"
           echo "web=$([[ $all == true ]] && echo true || echo "$web")"
           echo "node=$([[ $all == true ]] && echo true || echo "$node")"
           echo "smoke=$([[ $all == true ]] && echo true || echo "$smoke")"
           echo "workflows=$([[ $all == true ]] && echo true || echo "$workflows")"
+          echo "docs=$([[ $all == true ]] && echo true || echo "$docs")"
         } | tee -a "$GITHUB_OUTPUT"
 
   build_artifacts:
@@ -374,7 +378,7 @@ jobs:
     name: UI Unit Tests
     runs-on: ubuntu-latest
     needs: [changes]
-    if: needs.changes.outputs.web == 'true' || needs.changes.outputs.node == 'true' || needs.changes.outputs.smoke == 'true'
+    if: needs.changes.outputs.web == 'true' || needs.changes.outputs.node == 'true' || needs.changes.outputs.smoke == 'true' || needs.changes.outputs.docs == 'true'
     steps:
     - name: Checkout code
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

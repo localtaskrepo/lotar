@@ -1,0 +1,43 @@
+title: 'Refused relationship links don''t say why: ''Scalar relationship replacement requires expected_current'', and cycles name the tickets backwards'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-25T11:32:25.054433+00:00
+modified: 2026-12-25T11:32:34.292923+00:00
+effort: 2.30pt
+relationships:
+  related:
+  - DEV-1816
+description: |-
+  Adding one link that is refused gives an error that doesn't say what to do. The same refusal in a call with several links is clear.
+
+  **Seen** (0.18.0-next.24, scratch workspace; AUTH-5 has the parent AUTH-3, AUTH-1 depends on AUTH-2):
+
+  ```text
+  $ lotar task relationships add AUTH-5 --parent AUTH-1
+  ❌ Validation error: Scalar relationship replacement requires expected_current
+  $ lotar task relationships add AUTH-5 --parent AUTH-1 --related AUTH-4
+  - parent AUTH-1: AUTH-5 already has parent AUTH-3; replace it in a call of its own that names the expected current one
+
+  $ lotar task relationships add AUTH-2 --kind depends-on AUTH-1
+  ❌ Validation error: Relationship Dependency AUTH-1 -> AUTH-2 creates a self-link, cycle, or parent conflict
+  ```
+
+  - The first message names neither the current parent nor the option `--expected-current`. A second `duplicate-of` and `--kind children` with a ticket that has a parent answer the same. REST `POST /api/relationships/mutate` returns the same text.
+  - The cycle message names the tickets in the opposite order to the command, and gives three possible reasons instead of the one that applies.
+
+  **Where**: `crates/lotar-tasks/src/services/relationships/mutate.rs`: `Scalar relationship replacement requires expected_current` (twice: local and cross-repo parent) and `validate_additions`. The clear wording for several links is in the same file ("already has"); reuse it.
+
+  ## Done when
+  - [ ] Failing tests come first.
+  - [ ] A refused replacement of a parent or `duplicate-of` names the ticket, its current value and how to replace it: `--expected-current <ID>` on the CLI, `expected_current` over REST and MCP. This covers `--kind parent`, `--parent`, `--kind children`, `--kind duplicate-of` and a parent in another repo.
+  - [ ] A refused cycle names the tickets and kind as the caller wrote them (`AUTH-2 depends-on AUTH-1`) and says it is a cycle; a link to itself says that.
+  - [ ] What is refused doesn't change, nothing is written on a refusal, and exit codes and REST error codes stay the same.
+  - [ ] The call with several links still names every refused link; its hint for a replacement also names the option.
+history:
+- at: 2026-12-25T11:32:34.292923+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.30pt

@@ -303,7 +303,10 @@ fn path_filters_pick_the_jobs_each_kind_of_change_needs() {
     let filters = PathFilters::load();
     let every_job: Vec<&str> = filters.jobs.iter().map(|(name, _)| name.as_str()).collect();
     for (path, expected) in [
-        ("docs/developers/testing.md", vec![]),
+        // The UI unit tests check the links between the docs (DEV-1815).
+        ("docs/developers/testing.md", vec!["ui_tests"]),
+        ("AGENTS.md", vec!["ui_tests"]),
+        (".github/skills/release/SKILL.md", vec!["ui_tests"]),
         (".tasks/DEV/493.yml", vec![]),
         ("view/components/TaskList.vue", vec!["build_artifacts", "ui_tests", "smoke_tests"]),
         ("smoke/tests/ui.spec.ts", vec!["build_artifacts", "ui_tests", "smoke_tests", "windows_checks"]),
@@ -413,7 +416,7 @@ fn a_push_runs_the_jobs_of_earlier_pushes_whose_runs_were_cancelled() {
     // A successful run of a commit off this history is no base.
     assert_eq!(classify(&["0123456789abcdef0123456789abcdef01234567", &green], "refs/heads/main"), ["rust", "node"]);
     // No successful run found, or the API fails: every job runs.
-    assert_eq!(classify(&[], "refs/heads/main"), ["rust", "web", "node", "smoke", "workflows"]);
+    assert_eq!(classify(&[], "refs/heads/main"), ["rust", "web", "node", "smoke", "workflows", "docs"]);
     // A merge check runs every job.
-    assert_eq!(classify(&[&cancelled], "refs/heads/merge/DEV-1"), ["rust", "web", "node", "smoke", "workflows"]);
+    assert_eq!(classify(&[&cancelled], "refs/heads/merge/DEV-1"), ["rust", "web", "node", "smoke", "workflows", "docs"]);
 }

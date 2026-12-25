@@ -1,0 +1,30 @@
+title: 'Narrow Tasks page: the Sort by select is blank when the list is sorted by a hidden column such as Effort'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-25T11:48:27.649597+00:00
+modified: 2026-12-25T11:48:28.582563+00:00
+effort: 2.30pt
+relationships:
+  related:
+  - DEV-1814
+description: |-
+  On a narrow screen (390 px), the Tasks page's "Sort by" select is blank when the list is sorted by a column that is hidden, such as Effort (the default column set has no Effort column).
+
+  - Found while reviewing DEV-1814: its before and after shots `tasks-*-dark-390` sorted by effort both show an empty select; same on main.
+  - Cause: `view/components/TaskTable.vue:455` builds `sortOptions` from the visible columns only, and the "Choose a field" placeholder shows only when no sort key is set (line 20).
+  - Proposed: add the current sort key to the options when its column is hidden, so the select names it.
+
+  ## Done when
+
+  - [ ] Sorted by a hidden column, the compact "Sort by" select shows that column's name
+  - [ ] A UI unit test covers it and failed before the fix
+tags:
+- ui
+history:
+- at: 2026-12-25T11:48:28.582563+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.30pt

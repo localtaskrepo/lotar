@@ -14,7 +14,8 @@
 //   fake agent script; a changed page's route; an API path a changed view line calls (specs that watch those requests,
 //   and the ones that watch every `/api/` request) or a changed HTTP route serves; agent job code (specs that run a fake
 //   agent); a CSS class or test id the change removed from the UI (specs that look for it); and perf.budgets for any
-//   change under view/ or the HTTP routes (it counts requests per page).
+//   change under view/ or the HTTP routes (it counts requests per page);
+// - the spec that checks the links between the docs, for a changed page of theirs.
 // It prints each pick with its reason and lists the changed files it found no spec for. Rust tests stay with nextest.
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -24,6 +25,8 @@ import { fileURLToPath } from 'node:url';
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const PERF_BUDGETS = 'smoke/tests/perf.budgets.smoke.spec.ts';
+const DOC_LINKS = 'view/__tests__/docLinks.spec.ts';
+const DOC_PAGE = /^(?:(?:docs|\.github)\/.*\.md|README\.md|AGENTS\.md)$/;
 const HTTP_ROUTES = ['crates/lotar-lib/src/routes/', 'crates/lotar-lib/src/web_server.rs'];
 // Rust code a spec reaches only by running an agent job: the specs that run one of the fake agents.
 // The T3 Code runner is a crate of its own (DEV-1516).
@@ -435,6 +438,8 @@ export function selectTests(changes, reader) {
             }
         } else if (AGENT_JOB_CODE.some((prefix) => file.startsWith(prefix)) && file.endsWith('.rs')) {
             pickHelperUsers(AGENT_FIXTURES, null, `runs a fake agent; ${file} runs agent jobs`, file);
+        } else if (DOC_PAGE.test(file)) {
+            pick(unit, DOC_LINKS, `checks the links from and to ${file}`, file);
         }
     }
 
