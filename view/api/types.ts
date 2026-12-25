@@ -1320,6 +1320,7 @@ export interface SprintBurndownTotalsPayload {
 }
 
 export interface SprintBurndownPointPayload {
+    /** Start of the day counted, with the server's UTC offset; its date part is that day. */
     date: string
     remaining_tasks: number
     ideal_tasks: number

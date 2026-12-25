@@ -11,6 +11,7 @@ use crate::services::sprint_integrity::{self, MissingSprintReport};
 use crate::services::sprint_service::{SprintRecord, SprintService};
 use crate::services::sprint_status;
 use crate::storage::manager::Storage;
+use crate::utils::time::{self, StoredDue};
 
 const MIN_ID_COL_WIDTH: usize = 4;
 const MIN_STATUS_COL_WIDTH: usize = 11; // fits [complete!]
@@ -317,9 +318,13 @@ fn format_short_datetime(raw: &str) -> String {
         return "-".to_string();
     }
 
-    match crate::utils::time::parse_human_datetime_to_utc(raw) {
+    // A date keeps its day also where a clock change skips its midnight.
+    if let Some(StoredDue::Date(date)) = time::parse_stored_due(raw) {
+        return date.strftime("%b %-d").to_string();
+    }
+    match time::parse_human_datetime_to_utc(raw) {
         Ok(at) => {
-            let dt = jiff::tz::Offset::UTC.to_datetime(at);
+            let dt = time::local_tz().to_datetime(at);
             if dt.hour() == 0 && dt.minute() == 0 && dt.second() == 0 { dt.strftime("%b %-d").to_string() } else { dt.strftime("%b %-d %H:%M").to_string() }
         }
         Err(_) => raw.to_string(),

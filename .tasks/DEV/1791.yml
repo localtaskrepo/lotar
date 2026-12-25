@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-25T03:06:03.331551+00:00
-modified: 2026-12-25T04:05:48.783349+00:00
+modified: 2026-12-25T04:35:33.457045+00:00
 effort: 2.28pt
 relationships:
   blocks:
@@ -72,6 +72,35 @@ comments:
     - **Follow-up:** DEV-1800 builds on `kept_place`; added `depends-on DEV-1791` to it. No new tickets.
     - **UI:** none (no pages or styles changed).
   job: job-20261225T040134.658Z-2
+- date: 2026-12-25T04:35:25.093142+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1791` is in `main`.
+
+    - Rebased `agent/DEV-1791` onto `main` (`baf86bcdeaf4`): `a2480b8693c0`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `a2480b8693c0`: https://github.com/localtaskrepo/lotar/actions/runs/51723546542
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1791` onto `main` (`4d6efc464805`): `3c0dfeb90870`
+    - The CI run passed on `a2480b8693c0`, and the rebase onto `main` was clean: `3c0dfeb90870` landed without a new run
+    - Fast-forwarded `main` to `3c0dfeb90870`
+    - Amended the pending `.tasks` changes into the merged commit: `3764931f5fb4`
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: 4d6efc464
+      what: DEV-1785 lotar changelog shows an archived ticket as deleted and created, and a moved one with its fields emptied
+    - hash: 3764931f5
+      what: 'DEV-1791 A queued merge loses its place in the check-lock line while a provider hold is set: merges wait up to 14 h'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51723546542, on `a2480b8693c0` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51723546542, on `a2480b8693c0` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51723546542, on `a2480b8693c0` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab62eeeda499c3ed254286035922936f2f146812fd5f905021e58951547a04a8c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aecaa9b2754eb9c08da1c9027ad274ba502ef7d72db499cfa4657144026bbfac9
@@ -106,6 +135,7 @@ description: |-
 tags:
 - agent
 - spare
+- live-pending
 history:
 - at: 2026-12-25T03:06:05.974452+00:00
   actor: claude
@@ -221,4 +251,10 @@ history:
   - field: tags
     old: agent, spare, review-passed
     new: agent, spare
+- at: 2026-12-25T04:35:33.457045+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent, spare
+    new: agent, spare, live-pending
 fix_provider: claude

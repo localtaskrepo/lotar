@@ -57,6 +57,8 @@ Dates (`--starts-at`, `--ends-at`, `--actual-started-at`, `--actual-closed-at` a
 
 `--length` takes days or weeks (`10d`, `2w`), longer than zero; `--overdue-after` takes hours, days or weeks (`12h`, `1d`), zero included. Both go up to ten years.
 
+Sprint commands show and count days in the time zone of the machine they run on (`TZ` when set); MCP and the web burndown chart use the server's. `sprint list` leaves the time out at local midnight, so a sprint planned from `2026-12-28` shows `Dec 28` everywhere. Timestamps in JSON keep their UTC offset.
+
 A value that can't be read, and an end at or before its start (planned or actual), is an error that names the field and the value, and nothing is saved. The planned end may come before the actual start: that sprint started late. REST answers `400 INVALID_ARGUMENT`, MCP invalid params (`-32602`), and the web form shows the error and keeps what you typed. An update checks only the fields it sets, so a sprint file with an older bad value still loads with a warning and can be renamed or repaired.
 
 ### Lifecycle example
@@ -77,6 +79,7 @@ The web sprint list mirrors these flows: pending sprints expose a **Start** butt
 ## Sprint analytics
 
 - `lotar sprint burndown [<id>] [--metric tasks|points|hours]` — generates day-by-day burn data for charting. Omit the sprint ID to reuse the same “most relevant sprint” heuristic as `review`. When the requested metric lacks data (for example, no point estimates) the handler falls back to tasks, emits a warning, and still includes the full JSON series for dashboards.
+  - **Days:** the chart has one point per local day, from the sprint's start day to its end day; a ticket finished at 00:30 counts on that day. In JSON a point's `date` is the start of its day with the UTC offset, `2026-12-28T00:00:00+01:00`: read the day from its date part.
   - **Where the chart ends:** a closed sprint's on the day it was closed, an open one's on its planned end (or the one its length gives), an overdue one's today. An open sprint without a planned end runs to the latest ticket change.
   - **Closed sprints stay as they were:** finishing, editing or commenting on a ticket after the close, also later that day, doesn't change the chart.
   - **Ideal line:** reaches 0 on the planned end and stays there, so an overdue sprint shows its delay and one closed early ends above 0. Without a planned end it aims at the end of the chart. `Ideal horizon` is the number of days until it reaches 0. A sprint that starts and ends on the same day has 0 days and an ideal of 0.
@@ -86,7 +89,7 @@ The web sprint list mirrors these flows: pending sprints expose a **Start** butt
 
 Task completion follows each task's own resolved project [Done States](./config.md#done-states), including sprints containing tasks from different projects. A sprint's lifecycle completion is separate from whether its tasks are finished. Reopening a task makes it remaining work again; later completion starts a new completion interval, while moving between two finished states does not restart the clock. Historical burndown replays these transitions, so remaining work can increase after a reopen. History-less tasks retain best-effort timestamp inference rather than gaining a new persisted completion field.
 
-Mixed-project status breakdowns still group by label, but the row's `done` flag is true only when every task in that row is finished under its own policy. Task, point, and hour totals classify each task independently. Burndown retains its existing UTC daily chart grid; due-date buckets and runtime `task_state.calendar_day` use the server-local calendar. DST regression coverage keeps offset-carrying transitions unambiguous rather than silently skipping repeated hours.
+Mixed-project status breakdowns still group by label, but the row's `done` flag is true only when every task in that row is finished under its own policy. Task, point, and hour totals classify each task independently. The burndown's days, due-date buckets and runtime `task_state.calendar_day` use the server-local calendar. DST regression coverage keeps offset-carrying transitions unambiguous rather than silently skipping repeated hours.
 
 ## Task assignments
 

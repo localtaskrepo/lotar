@@ -1,5 +1,4 @@
 use crate::errors::LoTaRResult;
-use crate::utils::time;
 use jiff::Timestamp;
 use std::path::Path;
 
@@ -79,7 +78,7 @@ fn render_burndown_text(renderer: &OutputRenderer, context: &SprintBurndownConte
         SprintBurndownMetric::Tasks => {
             renderer.emit_raw_stdout(format_args!("Total tasks: {} | Ideal horizon: {} days", computation.totals.tasks, computation.ideal_days));
             for point in &context.computation.series {
-                let date_display = time::utc_date(point.date);
+                let date_display = point.date.date();
                 renderer.emit_raw_stdout(format_args!("{}  {:>9}  {:>5.1}", date_display, point.remaining_tasks, point.ideal_tasks));
             }
         }
@@ -90,7 +89,7 @@ fn render_burndown_text(renderer: &OutputRenderer, context: &SprintBurndownConte
                 computation.ideal_days
             ));
             for point in &context.computation.series {
-                let date_display = time::utc_date(point.date);
+                let date_display = point.date.date();
                 renderer.emit_raw_stdout(format_args!(
                     "{}  {:>9}  {:>5.1}",
                     date_display,
@@ -106,7 +105,7 @@ fn render_burndown_text(renderer: &OutputRenderer, context: &SprintBurndownConte
                 computation.ideal_days
             ));
             for point in &context.computation.series {
-                let date_display = time::utc_date(point.date);
+                let date_display = point.date.date();
                 renderer.emit_raw_stdout(format_args!(
                     "{}  {:>9}  {:>5.1}",
                     date_display,

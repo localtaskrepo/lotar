@@ -1,4 +1,5 @@
 use crate::errors::LoTaRResult;
+use crate::utils::time;
 use jiff::Timestamp;
 use std::path::Path;
 
@@ -61,7 +62,7 @@ fn render_velocity_text(renderer: &OutputRenderer, computation: &VelocityComputa
 
     for entry in &computation.entries {
         let label = entry.summary.label.clone().unwrap_or_else(|| format!("Sprint {}", entry.sprint_id));
-        let closed_display = entry.actual_end.or(entry.end).map(|dt| dt.strftime("%Y-%m-%d").to_string()).unwrap_or_else(|| "-".to_string());
+        let closed_display = entry.actual_end.or(entry.end).map(|dt| time::local_date(dt).to_string()).unwrap_or_else(|| "-".to_string());
         let committed_display = format_velocity_value(computation.metric, entry.committed);
         let completed_display = format_velocity_value(computation.metric, entry.completed);
         let percentage_display = format_percentage(entry.completion_ratio);

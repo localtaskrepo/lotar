@@ -665,7 +665,8 @@ impl GitHistory {
         Ok(items)
     }
 
-    /// Group commits touching the tasks directory by author|day|week|project
+    /// Group commits touching the tasks directory by author|day|week|project;
+    /// days and ISO weeks are local
     pub fn list_activity(
         repo_root: &Path,
         tasks_rel: &Path,
@@ -729,7 +730,7 @@ impl GitHistory {
                             }
                         }
                         GroupBy::Day => {
-                            let key = date.strftime("%Y-%m-%d").to_string();
+                            let key = time::local_date(*date).to_string();
                             let entry = map.entry(key.clone()).or_insert_with(|| ActivityItem { key: key.clone(), count: 0, last_date: *date });
                             entry.count += 1;
                             if *date > entry.last_date {
@@ -738,7 +739,7 @@ impl GitHistory {
                         }
                         GroupBy::Week => {
                             // ISO week key: YYYY-Www
-                            let iso_week = time::utc_date(*date).iso_week_date();
+                            let iso_week = time::local_date(*date).iso_week_date();
                             let key = format!("{}-W{:02}", iso_week.year(), iso_week.week());
                             let entry = map.entry(key.clone()).or_insert_with(|| ActivityItem { key: key.clone(), count: 0, last_date: *date });
                             entry.count += 1;

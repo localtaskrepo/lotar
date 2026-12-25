@@ -2,6 +2,7 @@ use crate::utils::time;
 use crate::utils::time::Rfc3339;
 use jiff::SignedDuration;
 use jiff::Timestamp;
+use jiff::ZonedDateTime;
 use serde::Serialize;
 use std::borrow::Cow;
 use std::collections::{BTreeMap, HashSet};
@@ -315,7 +316,8 @@ pub struct SprintBurndownTotals {
 
 #[derive(Debug, Clone)]
 pub struct SprintBurndownPoint {
-    pub date: Timestamp,
+    /// The start of the local day.
+    pub date: ZonedDateTime,
     pub remaining_tasks: usize,
     pub ideal_tasks: f64,
     pub remaining_points: Option<f64>,
@@ -555,7 +557,7 @@ pub fn compute_sprint_burndown(storage: &Storage, record: &SprintRecord, _config
             .series
             .iter()
             .map(|point| SprintBurndownPointPayload {
-                date: point.date.to_rfc3339(),
+                date: point.date.strftime("%Y-%m-%dT%H:%M:%S%:z").to_string(),
                 remaining_tasks: point.remaining_tasks,
                 ideal_tasks: point.ideal_tasks,
                 remaining_points: point.remaining_points,
@@ -734,11 +736,14 @@ pub fn generate_burndown_series(
         })
         .collect();
 
-    let start_day = time::utc_date(window.start);
-    let days_from_start = |at: Timestamp| time::whole_days(time::utc_date(at).duration_since(start_day)).max(0) as usize;
+    let start_day = time::local_date(window.start);
+    let days_from_start = |at: Timestamp| time::whole_days(time::local_date(at).duration_since(start_day)).max(0) as usize;
     let day_span = days_from_start(window.end);
     let ideal_days = days_from_start(window.ideal_end);
     let series_len = day_span + 1;
+    // By calendar day, as a day with a clock change isn't 24 hours long.
+    let local_day_start =
+        |index: usize| start_day.checked_add(time::days(index as i64)).and_then(time::local_day_start).map_err(|err| format!("Sprint #{}: {err}", record.id));
 
     let mut items = Vec::with_capacity(tasks.len());
     let mut total_points = 0.0f64;
@@ -755,12 +760,11 @@ pub fn generate_burndown_series(
     let points_available = if total_points > 0.000_1 { Some(total_points) } else { None };
     let hours_available = if total_hours > 0.000_1 { Some(total_hours) } else { None };
 
-    let start_anchor = time::utc(start_day, 0, 0, 0);
     let mut series = Vec::with_capacity(series_len.max(1));
 
     for i in 0..=day_span {
-        let day_start = start_anchor + time::days(i as i64);
-        let day_end = day_start + time::days(1);
+        let day_start = local_day_start(i)?;
+        let day_end = local_day_start(i + 1)?.timestamp();
         // What finishes after the close, also on the same day, doesn't count.
         let cut = closed.map_or(day_end, |closed| day_end.min(closed));
 

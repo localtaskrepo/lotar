@@ -8,6 +8,7 @@
 import type { SprintMetric } from '../../composables/useSprintAnalytics'
 import { CategoryScale, Chart, Legend, LineController, LineElement, LinearScale, PointElement, Tooltip } from 'chart.js'
 import { computed, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
+import { formatTaskDate } from '../../utils/date'
 import { resolveCssVar } from '../../utils/theme'
 import type { SprintBurndownPointPayload } from '../../api/types'
 
@@ -30,14 +31,9 @@ const props = withDefaults(
 const canvasEl = shallowRef<HTMLCanvasElement | null>(null)
 const chart = shallowRef<Chart<'line'> | null>(null)
 
+// `date` is the start of a day on the server: its date part is the day counted, whatever the browser's time zone.
 function formatLabel(value: string) {
-  try {
-    const date = new Date(value)
-    if (Number.isNaN(date.getTime())) return value
-    return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
-  } catch {
-    return value
-  }
+  return formatTaskDate(value.slice(0, 10), { month: 'short', day: 'numeric' })
 }
 
 function extractValue(

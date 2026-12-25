@@ -1,5 +1,6 @@
 //! DEV-1720: a burndown ends with its sprint, not with the last ticket edit,
-//! and its ideal line reaches 0 on the computed end.
+//! and its ideal line reaches 0 on the computed end. The sprints here are in
+//! UTC, so the days are too.
 
 use crate::common::cli::{Run, silent_in};
 use jiff::Timestamp;
@@ -40,6 +41,7 @@ fn workspace(plan: &str, actual: &str, tickets: &[&str]) -> TempDir {
 }
 
 fn burndown(tmp: &TempDir, now: &str) -> SprintBurndownComputation {
+    let _tz = crate::common::env_mutex::EnvVarGuard::set("TZ", "UTC");
     let storage = Storage::new(&tmp.path().join(".tasks"));
     let record = SprintService::get(&storage, 1).unwrap();
     let config = ResolvedConfig::from_global(GlobalConfig::default());
@@ -72,7 +74,7 @@ fn closed_sprint_ends_on_the_close_day_despite_later_edits() {
     assert_eq!(ideal(&result), [4.0, 3.0, 2.0, 1.0, 0.0]);
     assert_eq!(result.totals.points, Some(4.0));
     assert_eq!(result.totals.hours, Some(8.0));
-    let out = silent_in(tmp.path()).env_remove("LOTAR_TASKS_DIR").stdout_ok(&["sprint", "burndown", "1"]);
+    let out = silent_in(tmp.path()).env("TZ", "UTC").env_remove("LOTAR_TASKS_DIR").stdout_ok(&["sprint", "burndown", "1"]);
     assert!(out.contains("Ideal horizon: 4 days"), "{out}");
 }
 
@@ -127,5 +129,5 @@ fn closed_sprint_without_a_start_ends_on_the_close_day_before_its_tickets() {
     let closed = "  closed_at: 2026-05-20T12:00:00Z\n";
     let result = burndown(&workspace("", closed, &[EDITED_LATER]), "2026-12-24T12:00:00Z");
     assert_eq!(result.series.len(), 1);
-    assert_eq!(result.series[0].date.to_string(), "2026-05-20T00:00:00Z");
+    assert_eq!(result.series[0].date.date().to_string(), "2026-05-20");
 }

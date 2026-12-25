@@ -3656,7 +3656,7 @@
     "/api/activity/series": {
       "get": {
         "summary": "Activity aggregations over time",
-        "description": "Summarizes activity grouped by author, day, week, or project within the specified window.",
+        "description": "Summarizes activity grouped by author, day, week, or project within the specified window. Days and ISO weeks are those of the server's time zone.",
         "parameters": [
           {
             "name": "group",
@@ -9181,7 +9181,9 @@
         "type": "object",
         "properties": {
           "date": {
-            "type": "string"
+            "type": "string",
+            "format": "date-time",
+            "description": "Start of the day this point counts, in the server's time zone and with its UTC offset, such as 2026-12-28T00:00:00+01:00. The date part is that day: show it as it is, not converted to the reader's time zone."
           },
           "remaining_tasks": {
             "type": "integer",

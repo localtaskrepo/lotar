@@ -143,7 +143,7 @@ pub fn format_calendar_window(start: Option<Timestamp>, end: Option<Timestamp>, 
 }
 
 fn format_calendar_date(value: Timestamp) -> String {
-    value.strftime("%Y-%m-%d").to_string()
+    time::local_date(value).to_string()
 }
 
 /// The time a burndown covers, and where its ideal line reaches 0.

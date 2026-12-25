@@ -68,6 +68,8 @@ lotar stats activity [--since <when>] [--until <when>] [--group-by author|day|we
 ```
 Defaults: `--group-by day`, `--limit 20`.
 
+Days and ISO weeks (`2026-W51`) are local, in the time zone of the machine the command runs on (`TZ` when set), whatever zone a commit was made in.
+
 Examples:
 ```bash
 # Group by day in the last 60 days
@@ -359,4 +361,4 @@ Activity (excerpt):
 ## Notes
 - The git-history commands (changed, churn, authors, activity, time-in-status, status, and `effort --transitions`) read the git repository that holds the tasks directory, also when `--tasks-dir` or `LOTAR_TASKS_DIR` points outside the current folder.
 - When the tasks directory is in no git repository, they return an empty set with a note (`effort --transitions` returns an error), even if the current folder is in one; snapshot commands work as usual.
-- Time parsing is shared across commands and accepts RFC3339, YYYY-MM-DD, and relative forms like `14d`, `yesterday`, weekday names, etc.
+- Time parsing is shared across commands and accepts RFC3339, YYYY-MM-DD, and relative forms like `14d`, `yesterday`, weekday names, etc. `--since 14d` starts at local midnight 14 days ago.

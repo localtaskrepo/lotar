@@ -1,6 +1,6 @@
 use jiff::civil::{Date, Weekday};
 use jiff::tz::{Offset, TimeZone};
-use jiff::{SignedDuration as Duration, Timestamp};
+use jiff::{SignedDuration as Duration, Timestamp, ZonedDateTime};
 
 /// RFC 3339 text for a [`Timestamp`] in the shapes chrono wrote, so stored
 /// and printed timestamps keep their exact bytes.
@@ -99,9 +99,10 @@ pub fn local_date(ts: Timestamp) -> Date {
     local_tz().to_datetime(ts).date()
 }
 
-/// The calendar date of `ts` in UTC.
-pub fn utc_date(ts: Timestamp) -> Date {
-    Offset::UTC.to_datetime(ts).date()
+/// The first instant of `date` in the system time zone: midnight, or the
+/// first time that exists when a DST change skips midnight.
+pub fn local_day_start(date: Date) -> Result<ZonedDateTime, jiff::Error> {
+    date.to_zoned_datetime(local_tz())
 }
 
 /// The UTC instant at `date` and the given wall-clock time, for fixtures and fixed boundaries.
@@ -205,8 +206,8 @@ pub fn parse_since_until(since: Option<&str>, until: Option<&str>) -> Result<(Ti
                 // Interpret bare offsets for convenience: "14d" => now - 14 days
                 if let Some(off) = parse_unsigned_days_or_weeks(&lower) {
                     let base = now.checked_sub(off).map_err(|_| format!("Invalid --since offset: '{}' is out of range", s))?;
-                    // Snap bare offsets to the start of the resulting UTC day so whole-day ranges include early activity
-                    Offset::UTC.to_timestamp(Offset::UTC.to_datetime(base).date().to_datetime(jiff::civil::Time::midnight())).unwrap_or(base)
+                    // Snap bare offsets to the start of the resulting local day so whole-day ranges include early activity
+                    local_day_start(local_date(base)).map_or(base, |start| start.timestamp())
                 } else {
                     return Err(format!("Invalid --since offset: '{}' is out of range", s));
                 }

@@ -1,0 +1,222 @@
+//! DEV-1788: sprint dates, burndown days and activity days are days in the
+//! machine's time zone. Each test runs in a zone east and one west of UTC.
+
+use crate::common::cli::{Run, silent_in};
+use assert_cmd::Command;
+use serde_json::{Value, json};
+use std::fs;
+use std::path::Path;
+use tempfile::TempDir;
+
+const EAST: &str = "Europe/Berlin";
+const WEST: &str = "America/Los_Angeles";
+
+fn lotar(tmp: &TempDir, tz: &str) -> Command {
+    let mut cmd = silent_in(tmp.path());
+    cmd.env_remove("LOTAR_TASKS_DIR").env("TZ", tz);
+    cmd
+}
+
+/// A workspace with sprints 1, 2, ... of the given YAML.
+fn workspace(sprints: &[&str]) -> TempDir {
+    let tmp = crate::common::temp_dir();
+    let tasks_dir = tmp.path().join(".tasks");
+    fs::create_dir_all(tasks_dir.join("DEMO")).unwrap();
+    fs::create_dir_all(tasks_dir.join("@sprints")).unwrap();
+    fs::write(tasks_dir.join("config.yml"), "default:\n  project: DEMO\nissue:\n  states: [Todo, Done]\n").unwrap();
+    for (index, sprint) in sprints.iter().enumerate() {
+        fs::write(tasks_dir.join(format!("@sprints/{}.yml", index + 1)), sprint).unwrap();
+    }
+    tmp
+}
+
+fn done_ticket(tmp: &TempDir, id: u32, done_at: &str) {
+    let task = format!(
+        "title: T\nstatus: Done\npriority: Medium\ntype: Feature\ncreated: 2026-01-01T00:00:00Z\nmodified: {done_at}\n\
+         history:\n- at: {done_at}\n  changes:\n  - field: status\n    old: Todo\n    new: Done\n"
+    );
+    fs::write(tmp.path().join(format!(".tasks/DEMO/{id}.yml")), task).unwrap();
+}
+
+/// A sprint closed on its planned last day, both given as dates.
+fn closed_sprint(start: &str, end: &str) -> String {
+    format!("plan:\n  label: S\n  starts_at: {start}\n  ends_at: {end}\nactual:\n  started_at: {start}\n  closed_at: {end}\n")
+}
+
+fn series(burndown: &Value) -> Vec<(String, u64)> {
+    let points = burndown["series"].as_array().unwrap();
+    points.iter().map(|point| (point["date"].as_str().unwrap().to_string(), point["remaining_tasks"].as_u64().unwrap())).collect()
+}
+
+/// The first column of the rows that begin with a year.
+fn printed_days(text: &str) -> Vec<&str> {
+    text.lines().filter(|line| line.starts_with("20")).filter_map(|line| line.split_whitespace().next()).collect()
+}
+
+#[test]
+fn list_and_calendar_show_planned_dates_as_given() {
+    let tmp = workspace(&["plan:\n  label: Planned\n  starts_at: 2026-12-28\n  ends_at: 2027-01-08\n"]);
+    for tz in [EAST, WEST] {
+        let list = lotar(&tmp, tz).stdout_ok(&["sprint", "list"]);
+        assert!(list.contains(" Dec 28 -> Jan 8 "), "{tz}: {list}");
+        let calendar = lotar(&tmp, tz).stdout_ok(&["sprint", "calendar"]);
+        assert!(calendar.contains("2026-12-28 -> 2027-01-08"), "{tz}: {calendar}");
+    }
+    // Santiago's clocks skip midnight on this day.
+    let tmp = workspace(&["plan:\n  label: Skipped\n  starts_at: 2025-09-07\n  ends_at: 2025-09-09\n"]);
+    let list = lotar(&tmp, "America/Santiago").stdout_ok(&["sprint", "list"]);
+    assert!(list.contains(" Sep 7 -> Sep 9 "), "{list}");
+}
+
+#[test]
+fn list_calendar_and_velocity_show_timestamps_in_local_time() {
+    let tmp = workspace(&["plan:\n  label: Timed\n  starts_at: 2026-06-01T23:30:00Z\n  ends_at: 2026-06-05T12:00:00Z\n\
+        actual:\n  started_at: 2026-06-01T23:30:00Z\n  closed_at: 2026-06-05T23:00:00Z\n"]);
+    for (tz, window, days, closed) in [
+        (EAST, "Jun 2 01:30 -> Jun 5 14:00", "2026-06-02 -> 2026-06-06", "2026-06-06"),
+        (WEST, "Jun 1 16:30 -> Jun 5 05:00", "2026-06-01 -> 2026-06-05", "2026-06-05"),
+    ] {
+        let list = lotar(&tmp, tz).stdout_ok(&["sprint", "list"]);
+        assert!(list.contains(window), "{tz}: {list}");
+        let calendar = lotar(&tmp, tz).stdout_ok(&["sprint", "calendar", "--include-complete"]);
+        assert!(calendar.contains(days), "{tz}: {calendar}");
+        let velocity = lotar(&tmp, tz).stdout_ok(&["sprint", "velocity"]);
+        let row = velocity.lines().find(|line| line.contains("Timed")).unwrap();
+        assert!(row.contains(closed), "{tz}: {row}");
+
+        let json = lotar(&tmp, tz).json_ok(&["--format", "json", "sprint", "calendar", "--include-complete"]);
+        assert_eq!(json["sprints"][0]["start"], "2026-06-01T23:30:00+00:00", "{tz}");
+    }
+}
+
+#[test]
+fn burndown_covers_the_sprints_local_days() {
+    let mut sprint = closed_sprint("2026-06-01", "2026-06-05");
+    sprint.push_str("tasks:\n- id: DEMO-1\n- id: DEMO-2\n");
+    for (tz, offset) in [(EAST, "+02:00"), (WEST, "-07:00")] {
+        let tmp = workspace(&[&sprint]);
+        done_ticket(&tmp, 1, &format!("2026-06-03T00:30:00{offset}"));
+        done_ticket(&tmp, 2, &format!("2026-06-03T23:30:00{offset}"));
+
+        let text = lotar(&tmp, tz).stdout_ok(&["sprint", "burndown", "1"]);
+        assert_eq!(printed_days(&text), ["2026-06-01", "2026-06-02", "2026-06-03", "2026-06-04", "2026-06-05"], "{tz}: {text}");
+
+        let expected: Vec<(String, u64)> =
+            [(1, 2), (2, 2), (3, 0), (4, 0), (5, 0)].map(|(day, left)| (format!("2026-06-0{day}T00:00:00{offset}"), left)).into();
+        let burndown = lotar(&tmp, tz).json_ok(&["--format", "json", "sprint", "burndown", "1"]);
+        assert_eq!(series(&burndown), expected, "{tz}");
+
+        let frames = [
+            json!({"jsonrpc": "2.0", "id": 0, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "test", "version": "1"}}}),
+            json!({"jsonrpc": "2.0", "method": "notifications/initialized"}),
+            json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "sprint_burndown", "arguments": {"sprint": 1}}}),
+        ];
+        let out = lotar(&tmp, tz).arg("mcp").write_stdin(frames.map(|frame| format!("{frame}\n")).concat()).output().unwrap();
+        let reply: Value =
+            String::from_utf8_lossy(&out.stdout).lines().filter_map(|line| serde_json::from_str(line).ok()).find(|v: &Value| v["id"] == 1).unwrap();
+        let burndown: Value = serde_json::from_str(reply["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+        assert_eq!(series(&burndown), expected, "{tz}, MCP: {reply}");
+    }
+}
+
+#[test]
+fn burndown_has_each_day_once_across_a_clock_change() {
+    for (tz, start, end, starts) in [
+        (EAST, "2026-10-24", "2026-10-26", ["2026-10-24T00:00:00+02:00", "2026-10-25T00:00:00+02:00", "2026-10-26T00:00:00+01:00"]),
+        (EAST, "2026-03-28", "2026-03-30", ["2026-03-28T00:00:00+01:00", "2026-03-29T00:00:00+01:00", "2026-03-30T00:00:00+02:00"]),
+        (WEST, "2026-10-31", "2026-11-02", ["2026-10-31T00:00:00-07:00", "2026-11-01T00:00:00-07:00", "2026-11-02T00:00:00-08:00"]),
+        (WEST, "2026-03-07", "2026-03-09", ["2026-03-07T00:00:00-08:00", "2026-03-08T00:00:00-08:00", "2026-03-09T00:00:00-07:00"]),
+        // Midnight is skipped, then repeated.
+        ("America/Santiago", "2025-09-06", "2025-09-08", ["2025-09-06T00:00:00-04:00", "2025-09-07T01:00:00-03:00", "2025-09-08T00:00:00-03:00"]),
+        ("America/Havana", "2025-11-01", "2025-11-03", ["2025-11-01T00:00:00-04:00", "2025-11-02T00:00:00-04:00", "2025-11-03T00:00:00-05:00"]),
+    ] {
+        let tmp = workspace(&[&closed_sprint(start, end)]);
+        let burndown = lotar(&tmp, tz).json_ok(&["--format", "json", "sprint", "burndown", "1"]);
+        let dates: Vec<String> = series(&burndown).into_iter().map(|(date, _)| date).collect();
+        assert_eq!(dates, starts, "{tz}");
+    }
+}
+
+/// The REST answer to `path`, with this process in time zone `tz`.
+fn rest(tmp: &Path, tz: &str, path: &str, query: &[(&str, &str)]) -> Value {
+    let _tz = crate::common::env_mutex::EnvVarGuard::set("TZ", tz);
+    let _tasks = crate::common::env_mutex::EnvVarGuard::set("LOTAR_TASKS_DIR", &tmp.join(".tasks").to_string_lossy());
+    let mut api = lotar::api_server::ApiServer::new();
+    lotar::routes::initialize(&mut api);
+    let resp = api.handle_request(&lotar::api_server::HttpRequest {
+        method: "GET".to_string(),
+        path: path.to_string(),
+        query: query.iter().map(|(key, value)| (key.to_string(), value.to_string())).collect(),
+        headers: Default::default(),
+        body: Vec::new(),
+    });
+    let body: Value = serde_json::from_slice(&resp.body).unwrap();
+    assert_eq!(resp.status, 200, "{body}");
+    body["data"].clone()
+}
+
+fn rest_burndown_days(tz: &str) -> Vec<String> {
+    let tmp = workspace(&[&closed_sprint("2026-06-01", "2026-06-02")]);
+    series(&rest(tmp.path(), tz, "/api/sprints/burndown", &[("sprint", "1")])).into_iter().map(|(date, _)| date).collect()
+}
+
+#[test]
+fn rest_burndown_starts_on_the_local_day_east_of_utc() {
+    assert_eq!(rest_burndown_days(EAST), ["2026-06-01T00:00:00+02:00", "2026-06-02T00:00:00+02:00"]);
+}
+
+#[test]
+fn rest_burndown_starts_on_the_local_day_west_of_utc() {
+    assert_eq!(rest_burndown_days(WEST), ["2026-06-01T00:00:00-07:00", "2026-06-02T00:00:00-07:00"]);
+}
+
+mod git_required {
+    use super::*;
+    use crate::common::git::{git, git_with, init_repo};
+
+    fn committed_at(date: &str) -> TempDir {
+        crate::common::require_git();
+        let tmp = workspace(&[]);
+        init_repo(&tmp);
+        done_ticket(&tmp, 1, "2026-01-02T00:00:00Z");
+        git(&tmp, &["add", "."]);
+        git_with(&tmp, &["commit", "-qm", "add"], &[("GIT_AUTHOR_DATE", date), ("GIT_COMMITTER_DATE", date)]);
+        tmp
+    }
+
+    // The first is a Sunday in its zone and a Monday, the next ISO week, in UTC;
+    // the second a Monday in its zone and still Sunday in UTC.
+    const CASES: [(&str, &str, &str, &str); 2] =
+        [(WEST, "2026-12-20T23:30:00-08:00", "2026-12-20", "2026-W51"), (EAST, "2026-12-21T00:30:00+01:00", "2026-12-21", "2026-W52")];
+
+    #[test]
+    fn stats_activity_groups_by_local_day_and_week() {
+        for (tz, at, day, week) in CASES {
+            let tmp = committed_at(at);
+            for (group, key) in [("day", day), ("week", week)] {
+                let args = ["--format", "json", "stats", "activity", "--group-by", group, "--since", "2026-12-01", "--until", "2026-12-31"];
+                let items = lotar(&tmp, tz).json_ok(&args)["items"].clone();
+                assert_eq!(items[0]["key"], key, "{tz}: {items}");
+                assert!(items[0]["last_date"].as_str().unwrap().ends_with("+00:00"), "{items}");
+            }
+        }
+    }
+
+    fn rest_activity_groups((tz, at, day, week): (&str, &str, &str, &str)) {
+        let tmp = committed_at(at);
+        for (group, key) in [("day", day), ("week", week)] {
+            let window = [("group", group), ("since", "2026-12-01T00:00:00Z"), ("until", "2026-12-31T00:00:00Z")];
+            assert_eq!(rest(tmp.path(), tz, "/api/activity/series", &window)[0]["key"], key, "{tz}");
+        }
+    }
+
+    #[test]
+    fn rest_activity_groups_by_local_day_and_week_west_of_utc() {
+        rest_activity_groups(CASES[0]);
+    }
+
+    #[test]
+    fn rest_activity_groups_by_local_day_and_week_east_of_utc() {
+        rest_activity_groups(CASES[1]);
+    }
+}

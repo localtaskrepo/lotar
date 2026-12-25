@@ -3,9 +3,9 @@ status: HelpNeeded
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@triage'
+assignee: mallox
 created: 2026-12-22T23:08:41.030542+00:00
-modified: 2026-12-25T04:33:06.484855+00:00
+modified: 2026-12-25T04:34:51.650869+00:00
 effort: 2.22pt
 relationships:
   blocks:
@@ -628,6 +628,7 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A94f3ce7a45385b3019b4d149975301d929f0971926a924b456a2ad7a0b9c0739
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adecb44a52530bff0e4de322a9509d1415e2a0d32e1b41558e95a00a5860067c4
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4e296cff2ba9ce61a2ff6c23026ab7405a6c7f3240dbc8d1c067cca54cca905c
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7b10b63e62c84cd69c836625c672d590c599dbb02d96e97e0985313973fde85f
 description: |-
   `GET /api/status` on the standards server often takes 5 to 33 s while other requests to the same process answer in under 2 s. staff's stall alarm (STAF-191) gave a feed 5 s and so missed 52 looks at the queues; it now waits 45 s, but the status page still gives up after 5 s and shows no feed.
 
@@ -656,6 +657,7 @@ description: |-
 tags:
 - backend
 - spare
+- triaged
 history:
 - at: 2026-12-22T23:08:43.703217+00:00
   actor: claude
@@ -1132,4 +1134,21 @@ history:
   - field: tags
     old: backend, spare, triage-start
     new: backend, spare
+- at: 2026-12-25T04:34:34.793520+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, spare
+    new: backend, spare, triaged
+- at: 2026-12-25T04:34:36.596292+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7b10b63e62c84cd69c836625c672d590c599dbb02d96e97e0985313973fde85f
+- at: 2026-12-25T04:34:51.650869+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@triage'
+    new: mallox
 fix_provider: claude

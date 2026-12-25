@@ -1,11 +1,11 @@
 title: 'A sprint with length 2w ends an hour off when the clocks change: 23:00 the day before in autumn'
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-25T03:58:51.609340+00:00
-modified: 2026-12-25T04:31:21.938740+00:00
+modified: 2026-12-25T04:35:28.594642+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -44,6 +44,18 @@ comments:
       reason: the merge runs them
     next: Review
   job: job-20261225T040216.985Z-5
+- date: 2026-12-25T04:35:06.985926+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `95ea6b00c` on `agent/DEV-1797` (the only commit past main `4d6efc464`), and DEV-1788 and DEV-1799.
+    - **Done when:** all three boxes hold. `derive_status` adds `length` as a jiff `Span` in the local zone through `time::add_local_span`, so days and weeks are calendar days. `length` still takes no hours; hours in `overdue_after` stay elapsed time. `docs/help/sprints.md` says how both count.
+    - **Test first:** I put main's code back, kept the new test, and both `dev1797_sprint_length_dst_test` tests failed (`2026-11-01T22:00` instead of `23:00`, and the same for `1d` grace). With the fix they pass. Files restored afterwards.
+    - **Reran:** `cargo nextest ... -E 'test(/sprint/) | test(/time/)'`: 283 passed. `npm run lint` passed. `worktree.ts create` ran clean.
+    - **Claims checked:** the web form already counts calendar days (`addPlanLength` in `view/utils/sprintPlanning.ts` uses `addLocalDays`). The `overdue_after` change is the same fault and is documented. `sprint list` and `sprint calendar` dates, and the burndown's last day, change only once DEV-1788 lands; that ticket is in Merging.
+    - **Findings:** none. No UI change, no stray files, no tickets filed.
+  job: job-20261225T040828.691Z-12
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afcbe5136dcc24a82c393acdbad465f18b89309539d9e1992c03b8b655472bce3
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A606a1a313d4dfdc21a15b6fc78c211259e944684d221f3d5d51e38c96a3ce210
@@ -128,4 +140,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A606a1a313d4dfdc21a15b6fc78c211259e944684d221f3d5d51e38c96a3ce210
+- at: 2026-12-25T04:35:26.191386+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-25T04:35:28.594642+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
 fix_provider: claude

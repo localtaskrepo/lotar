@@ -201,7 +201,7 @@ fn sprint_calendar_leaves_missing_dates_out() {
     assert_eq!(labels, ["Closed", "Open end", "With length", "Undated", "Unreadable", "End only"], "sprints without a start come last, by ID");
 
     let entry = |label: &str| entries.iter().find(|entry| entry["summary"]["label"] == label).expect("find sprint");
-    let date = |value: Timestamp| value.strftime("%Y-%m-%d").to_string();
+    let date = |value: Timestamp| time::local_date(value).to_string();
 
     for label in ["Undated", "Unreadable"] {
         assert_eq!(entry(label)["window"], "window pending");
