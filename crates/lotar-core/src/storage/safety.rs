@@ -30,7 +30,7 @@ pub fn validate_project_prefix(name: &str) -> Result<(), String> {
     if is_valid_project_prefix(name) {
         Ok(())
     } else {
-        Err(format!("Invalid project prefix '{name}': must be 1-64 alphanumeric characters (or '_'/'-'), without path separators"))
+        Err(format!("Invalid project prefix '{name}': use letters, digits, '-' and '_', starting with a letter or digit, up to {MAX_PROJECT_PREFIX_LEN} bytes"))
     }
 }
 

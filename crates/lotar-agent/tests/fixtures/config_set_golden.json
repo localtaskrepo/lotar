@@ -4870,10 +4870,28 @@
       "error: Parse Error: Unknown project config field: default_project": ["","  ","inherit","true"," FALSE ","maybe","0","-1","-2","42","70000","unlimited","High","Todo"," a , b ","x,,y","[x, y]","Done, done","feat=Feature; bug:Bug","{ui: {color: red}}","ui=#zzz","{affects: {type: version}}","{fix: claude}","{fix: nope}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}","all","https://lotar.example/","config","2w","@team","status","../escape","theme.css","abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw"]
     },
     "validate": {
-      "error: Parse Error: Project prefix can only contain alphanumeric characters, hyphens, and underscores": ["  "," FALSE "," a , b ","x,,y","[x, y]","Done, done","feat=Feature; bug:Bug","{ui: {color: red}}","ui=#zzz","{affects: {type: version}}","{fix: claude}","{fix: nope}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}","https://lotar.example/","../escape","theme.css"],
-      "error: Parse Error: Project prefix cannot be longer than 20 characters": ["abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw"],
-      "error: Parse Error: Project prefixes starting with '@' are reserved for internal folders (e.g., @sprints). Choose a different prefix.": ["@team"],
-      "ok": ["","inherit","true","maybe","0","-1","-2","42","70000","unlimited","High","Todo","all","config","2w","status"]
+      "error: Parse Error: Invalid project prefix '  ': use letters, digits, '-' and '_', starting with a letter or digit, up to 64 bytes": ["  "],
+      "error: Parse Error: Invalid project prefix ' FALSE ': use letters, digits, '-' and '_', starting with a letter or digit, up to 64 bytes": [" FALSE "],
+      "error: Parse Error: Invalid project prefix ' a , b ': use letters, digits, '-' and '_', starting with a letter or digit, up to 64 bytes": [" a , b "],
+      "error: Parse Error: Invalid project prefix '-1': use letters, digits, '-' and '_', starting with a letter or digit, up to 64 bytes": ["-1"],
+      "error: Parse Error: Invalid project prefix '-2': use letters, digits, '-' and '_', starting with a letter or digit, up to 64 bytes": ["-2"],
+      "error: Parse Error: Invalid project prefix '../escape': use letters, digits, '-' and '_', starting with a letter or digit, up to 64 bytes": ["../escape"],
+      "error: Parse Error: Invalid project prefix '@team': use letters, digits, '-' and '_', starting with a letter or digit, up to 64 bytes": ["@team"],
+      "error: Parse Error: Invalid project prefix 'Done, done': use letters, digits, '-' and '_', starting with a letter or digit, up to 64 bytes": ["Done, done"],
+      "error: Parse Error: Invalid project prefix '[x, y]': use letters, digits, '-' and '_', starting with a letter or digit, up to 64 bytes": ["[x, y]"],
+      "error: Parse Error: Invalid project prefix 'abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw': use letters, digits, '-' and '_', starting with a letter or digit, up to 64 bytes": ["abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw"],
+      "error: Parse Error: Invalid project prefix 'feat=Feature; bug:Bug': use letters, digits, '-' and '_', starting with a letter or digit, up to 64 bytes": ["feat=Feature; bug:Bug"],
+      "error: Parse Error: Invalid project prefix 'https://lotar.example/': use letters, digits, '-' and '_', starting with a letter or digit, up to 64 bytes": ["https://lotar.example/"],
+      "error: Parse Error: Invalid project prefix 'theme.css': use letters, digits, '-' and '_', starting with a letter or digit, up to 64 bytes": ["theme.css"],
+      "error: Parse Error: Invalid project prefix 'ui=#zzz': use letters, digits, '-' and '_', starting with a letter or digit, up to 64 bytes": ["ui=#zzz"],
+      "error: Parse Error: Invalid project prefix 'x,,y': use letters, digits, '-' and '_', starting with a letter or digit, up to 64 bytes": ["x,,y"],
+      "error: Parse Error: Invalid project prefix '{affects: {type: version}}': use letters, digits, '-' and '_', starting with a letter or digit, up to 64 bytes": ["{affects: {type: version}}"],
+      "error: Parse Error: Invalid project prefix '{fix: claude}': use letters, digits, '-' and '_', starting with a letter or digit, up to 64 bytes": ["{fix: claude}"],
+      "error: Parse Error: Invalid project prefix '{fix: nope}': use letters, digits, '-' and '_', starting with a letter or digit, up to 64 bytes": ["{fix: nope}"],
+      "error: Parse Error: Invalid project prefix '{gh: {provider: github, repo: o/r}}': use letters, digits, '-' and '_', starting with a letter or digit, up to 64 bytes": ["{gh: {provider: github, repo: o/r}}"],
+      "error: Parse Error: Invalid project prefix '{lotar: ~/repo}': use letters, digits, '-' and '_', starting with a letter or digit, up to 64 bytes": ["{lotar: ~/repo}"],
+      "error: Parse Error: Invalid project prefix '{ui: {color: red}}': use letters, digits, '-' and '_', starting with a letter or digit, up to 64 bytes": ["{ui: {color: red}}"],
+      "ok": ["","inherit","true","maybe","0","42","70000","unlimited","High","Todo","all","config","2w","status"]
     }
   },
   "default_reporter": {

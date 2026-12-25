@@ -89,7 +89,7 @@
         <UiInput
           :id="`${uid}-project`"
           v-model="defaultProject"
-          maxlength="20"
+          maxlength="64"
           placeholder="ACME"
           @blur="emit('validate', 'default_project')"
         />

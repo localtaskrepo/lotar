@@ -1,0 +1,62 @@
+title: A job cut off in its worktree setup by a lotar restart fails and costs a fix job and a second review, instead of starting again
+status: InProgress
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-25T17:54:02.904749+00:00
+modified: 2026-12-25T18:06:15.047277+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-1834
+  - DEV-598
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A659970fef33d31d43e1714616a7955cfa2cf1da77171b50ca4b69a6dbd25fc0d
+description: |-
+  When lotar restarts (here a prerelease update) while a job is still setting up its worktree, the next lotar process marks the job failed. No agent had started, so nothing was lost, but the `job_failed` rules treat it as a failed attempt.
+
+  **Found** on DEV-1834, 2026-12-25:
+  - Merge job `job-20261225T175247.191Z-140` began at 17:52:47Z. The server restarted at 17:53:17Z, the time Homebrew linked `0.18.0-next.30`. The job was failed at 17:53:19Z: "The lotar process running the job exited while it set up the job's worktree, before the job started."
+  - The rules then tagged the ticket `merge-retried` and started a fix job on a branch that had passed review and needed no change.
+  - Code: `crates/lotar-agent/src/services/agent_job_service/orphans.rs:558`. DEV-598 made it fail (before that it left no trace); its test is `a_t3_job_killed_during_its_worktree_setup_fails_once_taken_over`.
+
+  **Proposal:** start such a job again once, with the same agent, prompt and ticket; fail it only when the second setup is cut off too.
+
+  ## Done when
+  - [ ] A job whose lotar process exits during worktree setup, before any session started, is started again once by the process that takes it over, and its `job_failed` rules don't run.
+  - [ ] A second cut-off in setup fails the job with today's reason, and its `job_failed` rules run once.
+  - [ ] A job whose ticket was closed, cancelled or given to someone else meanwhile isn't started again.
+  - [ ] The job log says that the job was started again and why; `docs/help/agent.md` describes it.
+  - [ ] Tests cover the restart, the second cut-off and the changed ticket.
+tags:
+- agent
+- spare
+history:
+- at: 2026-12-25T17:54:16.344609+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-25T18:05:25.741708+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent
+    new: agent, spare
+- at: 2026-12-25T18:05:26.216269+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-25T18:06:04.076050+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-25T18:06:15.047277+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A659970fef33d31d43e1714616a7955cfa2cf1da77171b50ca4b69a6dbd25fc0d

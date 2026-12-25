@@ -1,6 +1,6 @@
 import type { ProjectDTO } from '../api/types'
 
-const MAX_PREFIX_LENGTH = 20
+const MAX_PREFIX_BYTES = 64
 const MAX_NAME_LENGTH = 100
 
 function stripLeadingDots(value: string): string {
@@ -28,9 +28,17 @@ export function generateProjectPrefix(name: string): string {
 }
 
 export function normalizePrefixInput(prefix: string): string {
-    const upper = prefix.toUpperCase()
-    const cleaned = upper.replace(/[^A-Z0-9_-]/g, '')
-    return cleaned.slice(0, MAX_PREFIX_LENGTH)
+    return prefix.toUpperCase().replace(/[^\p{Alphabetic}\p{N}_-]/gu, '')
+}
+
+/** The server's rule (`is_valid_project_prefix`): letters and digits of any script, length in UTF-8 bytes. */
+export function prefixFormatError(prefix: string): string | null {
+    const valid =
+        /^[\p{Alphabetic}\p{N}][\p{Alphabetic}\p{N}_-]*$/u.test(prefix) &&
+        new TextEncoder().encode(prefix).length <= MAX_PREFIX_BYTES
+    return valid
+        ? null
+        : `Use letters, digits, hyphens and underscores, starting with a letter or digit, up to ${MAX_PREFIX_BYTES} bytes.`
 }
 
 function prefixConflicts(prefix: string, projects: ProjectDTO[]): boolean {
@@ -44,7 +52,7 @@ function prefixConflicts(prefix: string, projects: ProjectDTO[]): boolean {
 }
 
 export function suggestUniquePrefix(name: string, projects: ProjectDTO[]): string {
-    const base = normalizePrefixInput(generateProjectPrefix(name))
+    const base = normalizePrefixInput(generateProjectPrefix(name)).replace(/^[-_]+/, '')
     if (!base) {
         return ''
     }
@@ -54,12 +62,9 @@ export function suggestUniquePrefix(name: string, projects: ProjectDTO[]): strin
     let attempt = 1
     while (attempt < 1000) {
         attempt += 1
-        const suffix = attempt.toString()
-        const baseSlice = base.slice(0, Math.max(0, MAX_PREFIX_LENGTH - suffix.length))
-        const candidate = `${baseSlice}${suffix}`
-        const normalized = normalizePrefixInput(candidate)
-        if (!prefixConflicts(normalized, projects)) {
-            return normalized
+        const candidate = `${base}${attempt}`
+        if (!prefixConflicts(candidate, projects)) {
+            return candidate
         }
     }
     return base
@@ -88,13 +93,7 @@ export function validateProjectPrefix(prefix: string): string | null {
     if (!normalized) {
         return 'Project prefix is required.'
     }
-    if (normalized.length > MAX_PREFIX_LENGTH) {
-        return `Project prefix cannot exceed ${MAX_PREFIX_LENGTH} characters.`
-    }
-    if (!/^[A-Z0-9_-]+$/.test(normalized)) {
-        return 'Use only letters, numbers, hyphens, or underscores for the prefix.'
-    }
-    return null
+    return prefixFormatError(normalized)
 }
 
 export function detectPrefixConflict(prefix: string, projects: ProjectDTO[]): string | null {

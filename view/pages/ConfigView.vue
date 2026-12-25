@@ -621,7 +621,7 @@
               <UiInput
                 id="create-project-prefix"
                 :modelValue="createPrefix"
-                maxlength="20"
+                maxlength="64"
                 @update:modelValue="handleCreatePrefixInput"
                 placeholder="AUTO"
               />

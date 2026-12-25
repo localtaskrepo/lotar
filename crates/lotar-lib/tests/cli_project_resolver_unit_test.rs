@@ -220,5 +220,5 @@ fn reserved_prefixes_are_rejected() {
     assert!(err.contains("reserved"));
 
     let cfg_err = lotar::config::operations::validate_field_value("default_project", "@team").unwrap_err();
-    assert!(cfg_err.to_string().contains("prefixes starting with '@'"));
+    assert!(cfg_err.to_string().contains("Invalid project prefix '@team'"));
 }

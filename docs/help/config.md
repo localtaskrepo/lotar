@@ -463,7 +463,7 @@ Automation (defaults inherited from global):
 
 ### Global
 - `server.port` - Web server port
-- `default.project` - Default project prefix. `config set` also takes a project's name, finds it as [`--project`](#automatic-prefix-generation) does and stores the prefix
+- `default.project` - Default project prefix: letters, digits, `-` and `_`, starting with a letter or digit, up to 64 bytes (an accented letter takes 2 or more). `config set` also takes a project's name, finds it as [`--project`](#automatic-prefix-generation) does and stores the prefix
 - `issue.states` - Default task statuses for all projects
 - `issue.done_states` - Optional default finished task statuses. When unset throughout the precedence chain, use automatic inference for each resolved project workflow.
 - `issue.waiting_states` - Optional default statuses that wait for the assignee. Unset, nothing counts as waiting.

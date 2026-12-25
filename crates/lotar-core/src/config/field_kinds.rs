@@ -13,8 +13,9 @@ use crate::config::operations::{
     parse_tag_properties, parse_token_list, validate_public_url,
 };
 use crate::config::types::*;
+use crate::storage::safety::validate_project_prefix;
 use crate::types::{Priority, TaskStatus, TaskType};
-use crate::utils::project::{RESERVED_PREFIX_MESSAGE, generate_project_prefix, is_reserved_project_prefix};
+use crate::utils::project::generate_project_prefix;
 use std::collections::BTreeMap;
 
 /// Reads a value (`field`, `value`).
@@ -513,17 +514,9 @@ pub fn check_priority(field: &str, value: &str) -> Result<(), ConfigError> {
     if value.trim().is_empty() { Ok(()) } else { priority(field, value).map(drop) }
 }
 
+/// A prefix a project can have, or blank.
 pub fn check_project_prefix(_field: &str, value: &str) -> Result<(), ConfigError> {
-    if is_reserved_project_prefix(value) {
-        return Err(ConfigError::ParseError(RESERVED_PREFIX_MESSAGE.to_string()));
-    }
-    if !value.chars().all(|c| c.is_alphanumeric() || c == '-' || c == '_') {
-        return Err(ConfigError::ParseError("Project prefix can only contain alphanumeric characters, hyphens, and underscores".to_string()));
-    }
-    if value.len() > 20 {
-        return Err(ConfigError::ParseError("Project prefix cannot be longer than 20 characters".to_string()));
-    }
-    Ok(())
+    if value.is_empty() { Ok(()) } else { validate_project_prefix(value).map_err(ConfigError::ParseError) }
 }
 
 /// -1 (unlimited), 0 (off) or a positive whole number of MiB, or blank.

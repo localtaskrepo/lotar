@@ -752,8 +752,14 @@ describe('config form fields (DEV-1511)', () => {
             { attachmentsMaxUploadMb: '-2' },
             'Use -1 (unlimited), 0 (disabled), or a positive integer.',
         ],
-        ['', 'default_project', { defaultProject: 'a b' }, 'Only letters, numbers, hyphen, or underscore allowed.'],
-        ['', 'default_project', { defaultProject: 'A'.repeat(21) }, 'Keep prefixes under 20 characters.'],
+        ...['a b', '_AB', 'A'.repeat(65), 'É'.repeat(33)].map(
+            (defaultProject): [string, string, Partial<ConfigFormState>, string] => [
+                '',
+                'default_project',
+                { defaultProject },
+                'Use letters, digits, hyphens and underscores, starting with a letter or digit, up to 64 bytes.',
+            ],
+        ),
         ['TEST', 'project_name', { projectName: ' ' }, 'Project name cannot be empty.'],
         ['TEST', 'project_name', { projectName: 'x'.repeat(101) }, 'Project name must be under 100 characters.'],
         ['', 'default_reporter', { defaultReporter: 'x'.repeat(101) }, 'Keep names under 100 characters.'],

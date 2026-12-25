@@ -1,11 +1,11 @@
 title: config set default.project caps a prefix at 20 characters, but verify accepts 64
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-25T17:10:52.057904+00:00
-modified: 2026-12-25T17:49:05.945284+00:00
+modified: 2026-12-25T17:59:14.133165+00:00
 effort: 2.28pt
 relationships:
   depends_on:
@@ -14,6 +14,8 @@ relationships:
   - DEV-1831
   - DEV-1698
   - DEV-1832
+  - DEV-1835
+  - DEV-1833
 comments:
 - date: 2026-12-25T17:48:13.788256+00:00
   author: claude
@@ -72,6 +74,68 @@ comments:
   author: automation
   text: 'Screenshot check passed: 24 shots, 2 views; the review starts (STD-1041)'
   job: job-20261225T174842.722Z-135
+- date: 2026-12-25T17:52:30.766211+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `84f7feec2` (the only commit on `main..HEAD`), the ticket's Done when, the fix comment, DEV-1831/DEV-1698 behaviour in `crates/lotar-core/src/config/candidate.rs`, and recent `main` commits to `field_kinds.rs` and `projectPrefix.ts` (nothing after the fix's base).
+    - **Done when 1:** `check_project_prefix` (`crates/lotar-core/src/config/field_kinds.rs:518`) now calls `validate_project_prefix`, the same rule as `verify`, with one message for every refusal. CLI, REST and MCP all go through it. An empty value is still accepted, as before.
+    - **Done when 2:** `prefixFormatError` (`view/utils/projectPrefix.ts`) counts UTF-8 bytes, refuses a leading `-`/`_`, and uses `\p{Alphabetic}\p{N}`, which matches Rust's `char::is_alphanumeric`. The "Default project prefix" field and the "New project" dialog both use it.
+    - **Done when 3:** `dev1834_default_project_prefix_test.rs` covers 21, 64 and 65 characters, 12 accented letters, 32 and 33 `É`, and `_AB` in `config set` (CLI, REST, MCP), `verify` and `config validate`. Before the fix the 20-character cap would fail on 21 to 64 characters.
+    - **Golden fixtures:** `-1` and `-2` now fail as a default project. That is right, because a prefix can't start with `-`.
+    - **Reran:** `npm run lint` passed. nextest for `dev1834*`, `cli_project_resolver_unit_test`, the `dev1698`/`dev1831` tests and the lib `golden` tests passed (28 + 34 + 9 tests). vitest for `projectPrefix.spec.ts` and `useConfigForm.fields.spec.ts` passed (115 tests). I didn't run `npm run test:changed`. The full suites didn't run either: the merge runs them.
+    - **UI:** I read the fix agent's 24 before/after shots. My own shots from a scratch workspace at 1440 light and 390 dark agree with them: `_AB` shows the new error, a 33-character prefix with accents is accepted, and the dialog keeps `ÉTÉ-OPERATIONS-AND-PLANNING`. Nothing looks broken.
+    - **Findings:** none blocking and no minor tickets. The worktree is left clean.
+  job: job-20261225T174855.072Z-136
+- date: 2026-12-25T17:53:24.760120+00:00
+  author: automation
+  text: The merge agent's job job-20261225T175247.191Z-140 failed (lotar agent logs job-20261225T175247.191Z-140); the fix agent retries it on branch agent/DEV-1834.
+- date: 2026-12-25T17:54:17.835021+00:00
+  author: claude
+  text: |-
+    The branch needed no change: the merge failed because lotar restarted, not because of this work.
+
+    - **Cause:** the merge job began at 17:52:47Z. lotar was updated to `0.18.0-next.30` and its server restarted at 17:53:17Z, while the job was still setting up its worktree. No merge agent started and no check ran.
+    - **Branch:** still the one reviewed commit, `84f7feec2`; the worktree is clean.
+    - **Overlap with `main`:** only `3b0acd512` (DEV-1833) is newer. It changes none of the same files, and `git merge-tree` finds no conflict.
+    - **Screenshots:** the 24 before/after shots on the ticket still match, as the commit is the same.
+    - **Filed:** [DEV-1835](https://lotar.pyxzl.net/task/DEV-1835), so a job cut off this way starts again instead of costing a fix job.
+  report:
+    commits:
+    - hash: 84f7feec2
+      what: config set, config page and verify accept the same project prefixes (unchanged since the review)
+    checks:
+    - command: git merge-tree --write-tree main HEAD
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: commit unchanged, passed in the review
+    - command: targeted nextest and vitest
+      result: not_run
+      reason: commit unchanged, passed in the review
+    - command: npm run test:changed
+      result: not_run
+      reason: not run in this retry or the review
+    next: Merge 84f7feec2; the merge runs the full suites
+  job: job-20261225T175322.818Z-1
+- date: 2026-12-25T17:55:06.505663+00:00
+  author: automation
+  text: 'Screenshot check passed: 24 shots, 2 views; the review starts (STD-1041)'
+  job: job-20261225T175440.728Z-3
+- date: 2026-12-25T17:59:00.374318+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `84f7feec2` (the only commit on `main..HEAD`, same as the first review), the ticket's Done when, the fix and retry comments. `main` has moved only by `3b0acd512` (DEV-1833), which touches none of these files. No later `main` commits to `field_kinds.rs`, `safety.rs` or `projectPrefix.ts`.
+    - **Done when 1:** `check_project_prefix` (`crates/lotar-core/src/config/field_kinds.rs:518`) now calls `validate_project_prefix`, so CLI, REST and MCP use the `verify` rule with one message. Dropping the separate `@` check loses nothing, because `is_valid_project_prefix` refuses a leading `@`.
+    - **Done when 2:** `prefixFormatError` (`view/utils/projectPrefix.ts`) counts UTF-8 bytes and refuses a leading `-`/`_`. Both the config field and the New project dialog use it.
+    - **Done when 3:** `crates/lotar-lib/tests/dev1834_default_project_prefix_test.rs` covers 21/64/65 characters, 12 accented letters, 32/33 `É` and `_AB` in CLI, REST and MCP `config set` and in `verify`/`config validate`.
+    - **Reran:** `npm run lint` passed. nextest `dev1834*`, `dev1831*`, `dev1698*`, `cli_project_resolver_unit_test`, `golden` passed (28 tests). vitest `projectPrefix.spec.ts` and `useConfigForm.fields.spec.ts` passed (115). `npm run test:changed` passed (16 files, 41 tests). `worktree.ts create` ran without errors.
+    - **UI:** I read the fix agent's before/after shots. I also ran the branch's build myself (dark, 1440 and 390 px): `_AB` and 33 `É` show the new message, and a 33-character ASCII prefix is accepted. Nothing looks wrong.
+    - **Findings:** none. No tickets filed.
+  job: job-20261225T175512.526Z-6
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A503c5bf5835a3f2bcfbda1f41c48dd22ec7f63d44611fc6f4685fd55fc0aa2a3
 - attachment: config-create-project-after-dark-1440.d6e01fd5611334c584e29e14d6f540dc.png
@@ -99,6 +163,8 @@ references:
 - attachment: config-defaults-before-light-1920.e98caf54f25e7bfe07dacb8432795e96.png
 - attachment: config-defaults-before-light-390.865b748979430d8f66b652ebf0633a3f.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A67cb6f2736d70d217a45181af14e890595bf4abe1cf9311f0a8eb8c69b784b8c
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A812c963f9008efcf9956f2bf0a24ca3b4bc85ed8397c16b5b68461000a7fd97c
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A01a06b3ed9fe07bba419d770f42a1b19ebb98f9f58e5f5f820537734117886c2
 description: |-
   After DEV-1831, three checks of a project prefix disagree on its length: `lotar verify` and `config validate` accept up to 64 bytes, while `lotar config set default.project` and the config page cap it at 20.
 
@@ -116,6 +182,7 @@ tags:
 - consistency
 - spare
 - ui
+- merge-retried
 history:
 - at: 2026-12-25T17:10:56.074043+00:00
   actor: claude
@@ -389,4 +456,90 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A67cb6f2736d70d217a45181af14e890595bf4abe1cf9311f0a8eb8c69b784b8c
+- at: 2026-12-25T17:52:46.296042+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: config, consistency, spare, ui
+    new: config, consistency, spare, ui, review-passed
+- at: 2026-12-25T17:52:46.836834+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: config, consistency, spare, ui, review-passed
+    new: config, consistency, spare, ui
+- at: 2026-12-25T17:53:19.941052+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+  - field: tags
+    old: config, consistency, spare, ui
+    new: config, consistency, spare, ui, merge-retried
+- at: 2026-12-25T17:53:28.986534+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+- at: 2026-12-25T17:53:31.953915+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A812c963f9008efcf9956f2bf0a24ca3b4bc85ed8397c16b5b68461000a7fd97c
+- at: 2026-12-25T17:54:06.959510+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1835"]}'
+- at: 2026-12-25T17:54:20.659806+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1833"]}'
+- at: 2026-12-25T17:54:37.951081+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-25T17:55:11.037941+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-25T17:55:37.137617+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A01a06b3ed9fe07bba419d770f42a1b19ebb98f9f58e5f5f820537734117886c2
+- at: 2026-12-25T17:59:13.921402+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: config, consistency, spare, ui, merge-retried
+    new: config, consistency, spare, ui, merge-retried, review-passed
+- at: 2026-12-25T17:59:14.133165+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: config, consistency, spare, ui, merge-retried, review-passed
+    new: config, consistency, spare, ui, merge-retried
 fix_provider: claude

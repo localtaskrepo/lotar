@@ -27,6 +27,7 @@ import {
     type ConfigFieldRule,
 } from './configFieldRules'
 import { itemAt } from './lookup'
+import { prefixFormatError } from './projectPrefix'
 import { parseThemeValue } from './themes'
 
 /** A section of the Config page (DEV-19); features add their own. */
@@ -160,9 +161,7 @@ const SECTIONS: readonly ConfigSectionSpec[] = [
                 scope: 'global',
                 run: ({ form }) => {
                     const value = form.defaultProject.trim()
-                    if (!value) return null
-                    if (!/^[A-Za-z0-9_-]+$/.test(value)) return 'Only letters, numbers, hyphen, or underscore allowed.'
-                    return value.length > 20 ? 'Keep prefixes under 20 characters.' : null
+                    return value ? prefixFormatError(value) : null
                 },
             },
             default_status: {
