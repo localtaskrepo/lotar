@@ -1036,6 +1036,19 @@ export interface SprintIntegrityDiagnostics {
 }
 
 /**
+ * The sprint times given as a date without a time, as `YYYY-MM-DD`. Their
+ * timestamps are midnight in the server's zone, which can be another day here:
+ * show these (`utils/sprintDates.ts`). A time given with a time is left out.
+ */
+export interface SprintDates {
+    planned_start?: string
+    planned_end?: string
+    actual_start?: string
+    actual_end?: string
+    computed_end?: string
+}
+
+/**
  * Optional members are omitted (not `null`) by the server when unset and
  * omitted when empty for `warnings`.
  */
@@ -1054,6 +1067,7 @@ export interface SprintListItem {
     actual_start?: string
     actual_end?: string
     computed_end?: string
+    dates?: SprintDates
     goal?: string
     plan_length?: string
     overdue_after?: string
@@ -1221,6 +1235,7 @@ export interface SprintReviewLifecyclePayload {
     actual_start?: string | null
     actual_end?: string | null
     computed_end?: string | null
+    dates?: SprintDates
 }
 
 export interface SprintSummary {

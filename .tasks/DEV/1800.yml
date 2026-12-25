@@ -1,11 +1,11 @@
 title: A higher-priority merge that is queued later puts its folder at the end of the check-lock line
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-25T04:00:25.727073+00:00
-modified: 2026-12-25T04:39:18.432613+00:00
+modified: 2026-12-25T05:51:41.310700+00:00
 effort: 2.25pt
 relationships:
   depends_on:
@@ -27,8 +27,53 @@ comments:
   report:
     next: 'When DEV-1791 is on main: rebase agent/DEV-1800 onto main, write the failing test, then the fix'
   job: job-20261225T040402.467Z-9
+- date: 2026-12-25T05:41:50.548809+00:00
+  author: claude
+  text: |-
+    A merge queued ahead of the waiting one now takes over its folder's place in the check-lock line instead of joining at the end.
+
+    - **Reproduced:** without the fix, the new test finds two files, the new merge's at the end.
+    - **Fix:** `kept_place::pass` renames the folder's file to the new first merge (same time prefix) and removes the folder's other files. `Round::lock_waits` calls it before the merge joins.
+    - **Differs from my plan above:** the place also passes when the earlier merge is still queued but something else holds it, and goes back once that ends. Otherwise the folder would have two files.
+    - **Merge left the queue:** its file is removed at the next look that finds a merge waiting only for the lock; that one joins at the end.
+    - **Merge started:** its file stays for its job. If the next merge joins meanwhile, both files can be fresh for up to 30 s, or while the job waits in line.
+    - **Docs:** `docs/help/agent.md` describes this.
+    - **Guidance:** no durable finding.
+  report:
+    commits:
+    - hash: 6845b4fea
+      what: the folder's new first merge takes over its place in line
+    checks:
+    - command: npm run lint (each part on its own)
+      result: passed
+    - command: cargo nextest -p lotar-agent, queue, check lock and gate tests (140)
+      result: passed
+    - command: npm run test:changed (76 smoke tests)
+      result: passed
+    - command: new test and the DEV-1791 test, 25 repeats
+      result: passed
+    - command: npm test, npm run smoke (full suites)
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261225T053515.545Z-29
+- date: 2026-12-25T05:51:27.149259+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `6845b4fea` (the only commit on `main..HEAD`), the ticket and its Done when, DEV-1791's commit `3764931f5` that the fix builds on, and the `docs/help/agent.md` check-lock section.
+    - **Done when:** all five hold. `kept_place::pass` gives the folder's earliest fresh file (or the kept one) to the new first merge under its own ticket, with the same `<ms>`, and removes the folder's other files. It removes the file of a merge that left the queue, and leaves the file of a started merge in `busy` to its job. The next merge then joins at the end. The docs describe this.
+    - **Failing test first:** with the `pass_place` call in `Round::lock_waits` taken out, `a_merge_queued_ahead_takes_over_its_folders_place_in_line` fails ("the merge queued ahead has the folder's place"). With the call back in, it passes. The file is restored and the worktree is clean.
+    - **Locks:** `pass` holds the `kept` mutex while the look holds the queue file. `touch_kept` reads the queue without that mutex, so neither waits on the other and they can't deadlock.
+    - **Reran:** `npm run lint` passed. `cargo nextest run --cargo-profile dev -E 'test(/agent_queue_service::|check_lock|check_gate/)'` passed: 140 tests. `npm run test:changed` passed: 76 tests. `worktree.ts create` succeeded.
+    - **Findings:** none blocking and no minor tickets filed. The started-merge overlap of up to 30 s is documented in the fix comment and fits Done when 3.
+    - **Not run:** the full suites and smoke. The merge runs them.
+  job: job-20261225T054721.310Z-48
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab97e207ccaea7229485bcfc8eb01dd676194ab935d7ee7f775bc9256fea06160
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A620a8d7e52f7f903b5ef4e406f32dd1e9d4455e5a3aafdbdb6f53c988c8ebcc4
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af28036c9d12d4a5699a43845581b849ede97e153cca73b304e4a2f0282b32a57
 description: |-
   When a merge with a higher priority (or an earlier place in the queue order) is queued, it takes over as its folder's first merge but joins the machine's check-lock line at the end. The merge that waited until then stops being touched and loses its place after 30 s. So a folder that waited for hours starts again at the end of the line. Read in the code while fixing DEV-1791, not reproduced.
 
@@ -43,11 +88,11 @@ description: |-
 
   ## Done when
 
-  - [ ] When a merge that starts earlier in the queue order is queued, it gets the place in line of the folder's merge that waited until then
-  - [ ] The folder has one fresh file in the line at any time
-  - [ ] A merge that starts or leaves the queue doesn't pass its place on to the folder's next merge, which joins at the end
-  - [ ] A test fails before the fix and passes after it
-  - [ ] `docs/help/agent.md` agrees with the behaviour
+  - [x] When a merge that starts earlier in the queue order is queued, it gets the place in line of the folder's merge that waited until then
+  - [x] The folder has one fresh file in the line at any time
+  - [x] A merge that starts or leaves the queue doesn't pass its place on to the folder's next merge, which joins at the end
+  - [x] A test fails before the fix and passes after it
+  - [x] `docs/help/agent.md` agrees with the behaviour
 tags:
 - agent
 - spare
@@ -104,5 +149,67 @@ history:
     new: InProgress
   - field: tags
     old: agent, spare, waits
+    new: agent, spare
+- at: 2026-12-25T05:35:22.288774+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A620a8d7e52f7f903b5ef4e406f32dd1e9d4455e5a3aafdbdb6f53c988c8ebcc4
+- at: 2026-12-25T05:41:47.841269+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T05:41:48.420081+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T05:41:48.793072+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T05:41:49.405802+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T05:41:49.971231+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T05:42:04.138979+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-25T05:47:27.738774+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af28036c9d12d4a5699a43845581b849ede97e153cca73b304e4a2f0282b32a57
+- at: 2026-12-25T05:51:40.599543+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent, spare
+    new: agent, spare, review-passed
+- at: 2026-12-25T05:51:41.310700+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: agent, spare, review-passed
     new: agent, spare
 fix_provider: claude

@@ -21,15 +21,15 @@
         </div>
         <div>
           <dt>Start</dt>
-          <dd>{{ formatDate(summary.lifecycle.actual_start || summary.lifecycle.planned_start) }}</dd>
+          <dd>{{ formatDate(shown.actual_start || shown.planned_start) }}</dd>
         </div>
         <div>
           <dt>End (planned)</dt>
-          <dd>{{ formatDate(summary.lifecycle.planned_end) }}</dd>
+          <dd>{{ formatDate(shown.planned_end) }}</dd>
         </div>
         <div>
           <dt>End (actual)</dt>
-          <dd>{{ formatDate(summary.lifecycle.actual_end || summary.lifecycle.computed_end) }}</dd>
+          <dd>{{ formatDate(shown.actual_end || shown.computed_end) }}</dd>
         </div>
         <div>
           <dt>Blocked tasks</dt>
@@ -140,7 +140,7 @@
 
 <script setup lang="ts">
 import { computed, toRefs } from 'vue'
-import { formatDateTime } from '../../utils/date'
+import { formatSprintTime, shownSprintTimes } from '../../utils/sprintDates'
 import type { SprintSummaryReportResponse } from '../../api/types'
 
 import UiLoader from '../UiLoader.vue'
@@ -166,7 +166,8 @@ function statusClass(state: string) {
   return 'badge--muted'
 }
 
-const formatDate = (value?: string | null) => formatDateTime(value, { empty: '—', mediumShort: true })
+const shown = computed(() => (summary.value ? shownSprintTimes(summary.value.lifecycle) : {}))
+const formatDate = (value?: string | null) => formatSprintTime(value, { empty: '—' })
 
 function formatNumber(value: number | null | undefined) {
   if (value === null || value === undefined || Number.isNaN(value)) return '0'

@@ -1,5 +1,7 @@
+use crate::api_types::SprintDates;
 use crate::storage::sprint::Sprint;
 use crate::utils::time;
+use jiff::civil::Date;
 use jiff::{Span, Timestamp};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -62,6 +64,8 @@ pub struct SprintLifecycleStatus {
     pub actual_start: Option<Timestamp>,
     pub actual_end: Option<Timestamp>,
     pub computed_end: Option<Timestamp>,
+    /// Which of these were given as a date without a time.
+    pub dates: SprintDates,
     /// When the sprint turns overdue: `computed_end` plus `plan.overdue_after`.
     pub overdue_at: Option<Timestamp>,
     pub warnings: Vec<SprintStatusWarning>,
@@ -129,7 +133,51 @@ pub fn derive_status(sprint: &Sprint, now: Timestamp) -> SprintLifecycleStatus {
         SprintLifecycleState::Pending
     };
 
-    SprintLifecycleStatus { state, planned_start, planned_end, actual_start, actual_end, computed_end, overdue_at, warnings }
+    let mut status = SprintLifecycleStatus {
+        state,
+        planned_start,
+        planned_end,
+        actual_start,
+        actual_end,
+        computed_end,
+        dates: SprintDates::default(),
+        overdue_at,
+        warnings,
+    };
+    status.dates = plain_dates(sprint, &status, length);
+    status
+}
+
+/// The sprint's times that were given as a date without a time. The end its
+/// length gives is one when the start it counts from is.
+fn plain_dates(sprint: &Sprint, status: &SprintLifecycleStatus, length: Option<Span>) -> SprintDates {
+    let plan = sprint.plan.as_ref();
+    let actual = sprint.actual.as_ref();
+    let given = |value: Option<&String>| {
+        value.and_then(|raw| time::parse_stored_due(raw)).and_then(|stored| match stored {
+            time::StoredDue::Date(date) => Some(date),
+            time::StoredDue::Instant(_) => None,
+        })
+    };
+    let planned_start = given(plan.and_then(|p| p.starts_at.as_ref()));
+    let planned_end = given(plan.and_then(|p| p.ends_at.as_ref()));
+    let actual_start = given(actual.and_then(|a| a.started_at.as_ref()));
+    let actual_end = given(actual.and_then(|a| a.closed_at.as_ref()));
+    // The same order as `computed_end` in `derive_status`.
+    let computed_end = if status.planned_end.is_some() {
+        planned_end
+    } else {
+        let start = if status.actual_start.is_some() { actual_start } else { planned_start };
+        start.zip(length).and_then(|(start, length)| start.checked_add(length).ok())
+    };
+    let text = |date: Option<Date>| date.map(|date| date.to_string());
+    SprintDates {
+        planned_start: text(planned_start),
+        planned_end: text(planned_end),
+        actual_start: text(actual_start),
+        actual_end: text(actual_end),
+        computed_end: text(computed_end),
+    }
 }
 
 fn parse_timestamp(field: &'static str, value: Option<&String>, warnings: &mut Vec<SprintStatusWarning>) -> Option<Timestamp> {

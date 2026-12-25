@@ -1,16 +1,18 @@
 title: 'A sprint with length 2w ends an hour off when the clocks change: 23:00 the day before in autumn'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-25T03:58:51.609340+00:00
-modified: 2026-12-25T04:50:12.704250+00:00
+modified: 2026-12-25T05:28:52.729840+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1788
   - DEV-1799
+  - DEV-1523
+  - DEV-1786
+  - DEV-1789
 comments:
 - date: 2026-12-25T04:08:09.121905+00:00
   author: claude
@@ -62,10 +64,47 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1797` onto `main` conflicts in `crates/lotar-core/src/utils/time.rs`; lotar aborted the rebase, `agent/DEV-1797` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-25T05:24:03.923160+00:00
+  author: claude
+  text: |-
+    Merged into main and pushed as `0993f98f4`.
+
+    - **Conflict:** `crates/lotar-core/src/utils/time.rs`, the `use jiff::{...}` line only: kept both sides (`Span` from this ticket, `ZonedDateTime` from DEV-1788), `cargo check -p lotar-core` clean.
+    - **Rebased twice:** main moved on (DEV-1786) after the first CI run; reran CI on the final commit `be62c7768`: https://github.com/localtaskrepo/lotar/actions/runs/51729246231 passed (lint, Rust tests, UI tests, smoke). First run 51727396970 passed too.
+    - **Lotar files:** `.tasks` changes (DEV-1523, DEV-1786, DEV-1789) amended into the merge commit.
+    - **Trust:** no rule or config files changed, not needed.
+    - **Follow-ups:** none; DEV-1788 is already on main, so `sprint list` and `sprint calendar` now show the local end.
+  report:
+    commits:
+    - hash: 0993f98f4
+      what: sprint length counts local calendar days
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/51729246231
+    - command: npm run -s test:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/51729246231
+    - command: npm run -s smoke
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/51729246231
+  job: job-20261225T043532.088Z-29
+- date: 2026-12-25T05:28:46.826979+00:00
+  author: automation
+  text: DEV-1797 is on main (`@localtaskrepo/lotar` at `0993f98f4`, `step lotar` at `0993f98f4`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 0993f98f441dfa00a0bafe099cbe20179d86bf5c
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afcbe5136dcc24a82c393acdbad465f18b89309539d9e1992c03b8b655472bce3
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A606a1a313d4dfdc21a15b6fc78c211259e944684d221f3d5d51e38c96a3ce210
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9891ea04228410b7da2583323aa3ef2db04e6dbb6699bdf9e610c8f46116b440
+releases:
+- 34
 description: |-
   A sprint's `length` is added as hours (2 weeks = 336 h), not as calendar days, so its computed end shifts when the clocks change in between. Seen while working on DEV-1788.
 
@@ -170,4 +209,43 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9891ea04228410b7da2583323aa3ef2db04e6dbb6699bdf9e610c8f46116b440
+- at: 2026-12-25T05:24:11.847205+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523","DEV-1786","DEV-1789"]}'
+- at: 2026-12-25T05:24:28.029684+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2026-12-25T05:28:45.767745+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-25T05:28:48.064550+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-25T05:28:49.940457+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-25T05:28:52.253721+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-25T05:28:52.729840+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
 fix_provider: claude

@@ -1,6 +1,7 @@
 import { reactive, watch } from 'vue'
-import type { SprintCreateRequest, SprintListItem, SprintUpdateRequest } from '../api/types'
+import type { SprintCreateRequest, SprintDates, SprintListItem, SprintUpdateRequest } from '../api/types'
 import { fromDateTimeInputValue, toDateTimeInputValue } from '../utils/date'
+import { shownSprintTimes } from '../utils/sprintDates'
 import {
     addPlanLength,
     dateTimeInputToTimestamp,
@@ -48,6 +49,8 @@ export function useSprintForm() {
     const form = reactive<SprintFormState>(emptyForm())
     /** The form as filled from the sprint being edited. */
     let filled: SprintFormState | null = null
+    /** Its dates without a time. */
+    let plainDates: SprintDates = {}
 
     let updatingLengthFromDates = false
     let updatingEndFromLength = false
@@ -110,11 +113,14 @@ export function useSprintForm() {
     function resetForm() {
         Object.assign(form, emptyForm())
         filled = null
+        plainDates = {}
     }
 
     function fillFormFromSprint(sprint: SprintListItem) {
-        const starts_at = toDateTimeInputValue(sprint.planned_start)
-        const ends_at = toDateTimeInputValue(sprint.planned_end)
+        const shown = shownSprintTimes(sprint)
+        plainDates = sprint.dates ?? {}
+        const starts_at = toDateTimeInputValue(shown.planned_start)
+        const ends_at = toDateTimeInputValue(shown.planned_end)
         const startTs = dateTimeInputToTimestamp(starts_at)
         const endTs = dateTimeInputToTimestamp(ends_at)
         // The length the dates give, as the watchers above would set it.
@@ -146,6 +152,15 @@ export function useSprintForm() {
 
     function edited(...fields: Array<keyof SprintFormState>): boolean {
         return fields.some((field) => !filled || form[field] !== filled[field])
+    }
+
+    /**
+     * The start or end to send. One the sprint holds as a date without a
+     * time stays a date while it is at midnight, so it doesn't become this
+     * browser's midnight.
+     */
+    function timeToSend(value: string, plain?: string): string | null {
+        return plain && value.endsWith('T00:00') ? value.slice(0, 'YYYY-MM-DD'.length) : fromDateTimeInputValue(value)
     }
 
     /** Create payload with only the fields that were filled in. */
@@ -187,8 +202,8 @@ export function useSprintForm() {
         }
         if (edited('starts_at', 'ends_at', 'plan_length')) {
             payload.plan_length = lengthToSend()
-            payload.ends_at = fromDateTimeInputValue(form.ends_at) ?? ''
-            payload.starts_at = fromDateTimeInputValue(form.starts_at) ?? ''
+            payload.ends_at = timeToSend(form.ends_at, plainDates.planned_end ?? plainDates.computed_end) ?? ''
+            payload.starts_at = timeToSend(form.starts_at, plainDates.planned_start) ?? ''
         }
         if (edited('overdue_after')) payload.overdue_after = toTrimmedString(form.overdue_after)
         return payload

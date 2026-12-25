@@ -1,3 +1,4 @@
+use crate::api_types::SprintDates;
 use crate::services::sprint_service::SprintRecord;
 use crate::services::sprint_status::{SprintLifecycleStatus, SprintStatusWarning};
 use crate::storage::sprint::Sprint;
@@ -28,6 +29,8 @@ pub struct SprintReviewLifecyclePayload {
     pub actual_end: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub computed_end: Option<String>,
+    #[serde(skip_serializing_if = "SprintDates::is_empty", default)]
+    pub dates: SprintDates,
 }
 
 impl SprintReviewLifecyclePayload {
@@ -40,6 +43,7 @@ impl SprintReviewLifecyclePayload {
             actual_start: status.actual_start.as_ref().map(|dt| dt.to_rfc3339()),
             actual_end: status.actual_end.as_ref().map(|dt| dt.to_rfc3339()),
             computed_end: status.computed_end.as_ref().map(|dt| dt.to_rfc3339()),
+            dates: status.dates.clone(),
         }
     }
 }

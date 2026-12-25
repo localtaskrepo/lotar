@@ -2,6 +2,11 @@ export const MS_PER_DAY = 24 * 60 * 60 * 1000
 
 const DATE_ONLY_REGEX = /^([0-9]{4})-([0-9]{2})-([0-9]{2})$/
 
+/** Whether `value` is a date without a time (`YYYY-MM-DD`). */
+export function isPlainDate(value?: string | null): boolean {
+    return !!value && DATE_ONLY_REGEX.test(value.trim())
+}
+
 export function parseTaskDate(value?: string | null): Date | null {
     if (!value) return null
     const trimmed = value.trim()
@@ -78,11 +83,10 @@ export function toDateTimeInputValue(value?: string | null): string {
     if (!value) return ''
     const trimmed = value.trim()
     if (!trimmed) return ''
-    const timestamp = safeTimestamp(trimmed)
-    if (timestamp === null) {
+    const date = parseTaskDate(trimmed)
+    if (!date) {
         return trimmed
     }
-    const date = new Date(timestamp)
     return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}T${pad2(date.getHours())}:${pad2(date.getMinutes())}`
 }
 

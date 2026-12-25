@@ -59,6 +59,8 @@ Dates (`--starts-at`, `--ends-at`, `--actual-started-at`, `--actual-closed-at` a
 
 Sprint commands show and count days in the time zone of the machine they run on (`TZ` when set); MCP and the web burndown chart use the server's. `sprint list` leaves the time out at local midnight, so a sprint planned from `2026-12-28` shows `Dec 28` everywhere. Timestamps in JSON keep their UTC offset.
 
+The web UI shows a date saved without a time as that day in every browser time zone, and a timestamp in the browser's zone. Editing a sprint there keeps such a date a date while its time is 00:00. REST and MCP answer with timestamps, and name the plain dates in `dates` (`{"planned_start": "2026-12-20"}`).
+
 A value that can't be read, and an end at or before its start (planned or actual), is an error that names the field and the value, and nothing is saved. The planned end may come before the actual start: that sprint started late. REST answers `400 INVALID_ARGUMENT`, MCP invalid params (`-32602`), and the web form shows the error and keeps what you typed. An update checks only the fields it sets, so a sprint file with an older bad value still loads with a warning and can be renamed or repaired.
 
 ### Lifecycle example

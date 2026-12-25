@@ -12,7 +12,7 @@
       <div class="meta-item">
         <span class="meta-label">Started</span>
         <span class="meta-value" :title="formatRelative(sprint.actual_start)">
-          {{ formatShortDate(sprint.actual_start) || formatRelative(sprint.actual_start) }}
+          {{ formatShortDate(shown.actual_start) || formatRelative(sprint.actual_start) }}
         </span>
       </div>
     </template>
@@ -20,7 +20,7 @@
       <div class="meta-item">
         <span class="meta-label">Planned start</span>
         <span class="meta-value" :title="formatRelative(sprint.planned_start)">
-          {{ formatShortDate(sprint.planned_start) }}
+          {{ formatShortDate(shown.planned_start) }}
         </span>
       </div>
     </template>
@@ -38,7 +38,7 @@
       <div class="meta-item">
         <span class="meta-label">Completed</span>
         <span class="meta-value" :title="formatRelative(sprint.actual_end)">
-          {{ formatShortDate(sprint.actual_end) || formatRelative(sprint.actual_end) }}
+          {{ formatShortDate(shown.actual_end) || formatRelative(sprint.actual_end) }}
         </span>
       </div>
     </template>
@@ -46,7 +46,7 @@
       <div class="meta-item">
         <span class="meta-label">Planned end</span>
         <span class="meta-value" :title="formatRelative(sprint.planned_end)">
-          {{ formatShortDate(sprint.planned_end) }}
+          {{ formatShortDate(shown.planned_end) }}
         </span>
       </div>
     </template>
@@ -148,9 +148,10 @@ import type { StartDelayInfo } from '../../composables/sprints/useSprintWindow'
 import { useRecordProjects } from '../../composables/useRecordProjects'
 import { featureSprintMeta } from '../../features/registry'
 import type { BreakdownRow } from '../../utils/breakdown'
-import { formatRelativeTime } from '../../utils/date'
+import { formatRelativeTime, formatTaskDate } from '../../utils/date'
 import { effortTotals, roundTenth } from '../../utils/insightsMetrics'
 import { recordId } from '../../utils/recordFolders'
+import { shownSprintTimes } from '../../utils/sprintDates'
 import UiBreakdown from '../UiBreakdown.vue'
 import UiHoverButton from '../UiHoverButton.vue'
 
@@ -206,15 +207,8 @@ function capacitySummary(sprint: SprintListItem): string {
   return `${hours} h`
 }
 
-function formatShortDate(value?: string | null) {
-  if (!value) return ''
-  try {
-    return new Date(value).toLocaleDateString(undefined, { dateStyle: 'medium' })
-  } catch {
-    return value || ''
-  }
-}
-
+const shown = computed(() => shownSprintTimes(props.sprint))
+const formatShortDate = (value?: string | null) => formatTaskDate(value, { dateStyle: 'medium' })
 const formatRelative = (value?: string | null) => formatRelativeTime(value, { empty: '—' })
 </script>
 

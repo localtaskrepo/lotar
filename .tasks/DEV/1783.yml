@@ -1,11 +1,11 @@
 title: 'Calendar: Back to /calendar keeps showing the later month until the page reloads'
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review-shots'
+assignee: '@merge'
 created: 2026-12-25T02:59:24.631521+00:00
-modified: 2026-12-25T04:27:57.271531+00:00
+modified: 2026-12-25T06:08:59.805852+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -53,6 +53,23 @@ comments:
 
     - `agent/DEV-1795` (`8e75fa8a7`) has the same picked-project fix in `view/pages/Calendar.vue` and conflicts at `pushRoute`. Whoever merges second keeps this ticket's side (with `monthFromQuery`).
     - Both together, resolved that way, pass the Calendar unit tests and the Back smoke tests.
+- date: 2026-12-25T06:01:23.216860+00:00
+  author: automation
+  text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
+  job: job-20261225T060113.446Z-13
+- date: 2026-12-25T06:08:44.704943+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read**: `be6c9acc4` (only commit on `agent/DEV-1783`, no rework branch), ticket, comments, DEV-1468 / DEV-1795; `view/utils/overlayQuery.ts`, `useFilterBuilder.ts`. All five Done when are met; no stray files.
+    - **Logic**: the route watcher in `view/pages/Calendar.vue` now sets month and sprint schedule from every address (`monthFromQuery`, no valid month = current month) and skips other paths. Calendar filters live in localStorage, not the address, so a filter change can't reset the month; `taskPanel` is an overlay key the watcher ignores.
+    - **Failing first**: with the old `Calendar.vue` and the new spec, 3 of 21 tests fail (Back, sprint schedule, picked project); with the fix, 21/21 pass.
+    - **Reran**: `node ~/Development/standards/scripts/worktree.ts create` ok; `npm run lint` passed; `npx vitest run --config view/vitest.config.ts view/__tests__/Calendar.spec.ts` 21 passed; `npm run test:changed` 26 smoke tests in 14 files passed (incl. new `ui.calendar-back.smoke.spec.ts`).
+    - **UI**: read the fix agent's before/after shots; own after shots from a fresh `npm run build:web` served by `target/debug/lotar`: Next twice then Back twice shows December 2026 at `/calendar` in light and dark at 1920, 1440, 390. No visual problem.
+    - **Merge note**: main now has `48ddc1890` (DEV-1795) with the same `pushRoute(desired)` change; the rebase conflicts in `Calendar.vue` at `pushRoute`. Keep this branch's side (adds `monthFromQuery`), as comment #2 says.
+    - No minor findings filed.
+  job: job-20261225T060317.445Z-21
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7dd8a3ab71e1ce387c8ed0e10d7f32692d9c8761a474f63cc5445ba7e1494e4b
 - attachment: calendar-after-dark-1440.05e776d8abf2f0dce4a457ae6f606e2e.png
@@ -67,6 +84,7 @@ references:
 - attachment: calendar-before-light-1440.03a50f17ee4561c9a1400bd44609b608.png
 - attachment: calendar-before-light-1920.96240116d7bb5cf87e02907830c2f256.png
 - attachment: calendar-before-light-390.46bbe39284c03a4697c30a83a2c61623.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af5dc91dafba8d54b23b2299f23481b081098b899cfbd6a96f17961ce0ea7ac4d
 description: |-
   After paging forward in the calendar, the browser's Back button returns to the first address but not to the first month. Found in spare pass DEV-1775 with `lotar` 0.18.0-next.18 in Chromium, 1440 px wide.
 
@@ -229,4 +247,33 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1799"]}'
+- at: 2026-12-25T06:01:27.555908+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-25T06:03:24.310122+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af5dc91dafba8d54b23b2299f23481b081098b899cfbd6a96f17961ce0ea7ac4d
+- at: 2026-12-25T06:08:58.707822+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, review-passed
+- at: 2026-12-25T06:08:59.805852+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, spare, review-passed
+    new: ui, spare
 fix_provider: claude

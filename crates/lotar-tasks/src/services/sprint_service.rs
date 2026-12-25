@@ -780,6 +780,7 @@ pub fn sprint_record_to_list_item(record: &SprintRecord, reference: Timestamp) -
         actual_start: lifecycle.actual_start.map(|dt| dt.to_rfc3339()),
         actual_end: lifecycle.actual_end.map(|dt| dt.to_rfc3339()),
         computed_end: lifecycle.computed_end.map(|dt| dt.to_rfc3339()),
+        dates: lifecycle.dates,
         goal: plan.and_then(|plan| plan.goal.clone()),
         plan_length: plan.and_then(|plan| plan.length.clone()),
         overdue_after: plan.and_then(|plan| plan.overdue_after.clone()),

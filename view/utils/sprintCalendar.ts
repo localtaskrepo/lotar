@@ -1,6 +1,7 @@
 import type { SprintListItem } from '../api/types'
 import { parseTaskDate, startOfLocalDay, toDateKey } from './date'
 import { recordId } from './recordFolders'
+import { shownSprintTimes } from './sprintDates'
 
 export interface SprintCalendarDayEntry {
     id: number
@@ -56,9 +57,10 @@ function parsePlanLengthDays(value?: string | null): number | null {
 }
 
 function normalizeSprintWindow(sprint: SprintListItem): SprintWindow | null {
-    const plannedStart = parseDate(sprint.planned_start) || parseDate(sprint.actual_start)
+    const times = shownSprintTimes(sprint)
+    const plannedStart = parseDate(times.planned_start) || parseDate(times.actual_start)
     let plannedEnd =
-        parseDate(sprint.planned_end) || parseDate(sprint.computed_end) || parseDate(sprint.actual_end) || null
+        parseDate(times.planned_end) || parseDate(times.computed_end) || parseDate(times.actual_end) || null
 
     if (!plannedStart) {
         return null
@@ -77,8 +79,8 @@ function normalizeSprintWindow(sprint: SprintListItem): SprintWindow | null {
         plannedEnd = new Date(plannedStart)
     }
 
-    const actualStart = parseDate(sprint.actual_start)
-    const actualEnd = parseDate(sprint.actual_end)
+    const actualStart = parseDate(times.actual_start)
+    const actualEnd = parseDate(times.actual_end)
 
     return { plannedStart, plannedEnd, actualStart, actualEnd }
 }

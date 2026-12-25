@@ -1,11 +1,11 @@
 title: A merge.rs test helper's doc comment documents the DEV-1792 wait test instead
-status: Reviewing
+status: Merging
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@review-light'
+assignee: '@merge'
 created: 2026-12-25T03:58:41.894661+00:00
-modified: 2026-12-25T04:46:40.165186+00:00
+modified: 2026-12-25T06:02:23.865936+00:00
 effort: 1.73pt
 relationships:
   depends_on:
@@ -37,8 +37,18 @@ comments:
       reason: the merge runs them
     next: Light review, then merge
   job: job-20261225T042201.054Z-19
+- date: 2026-12-25T06:02:20.688817+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Diff `40ebe6433` moves only the two doc-comment lines in `merge.rs`, now directly above `unpushed_checkout`; the DEV-1792 test sits just above it
+    - Reran `rustfmt --check` on the file and the `a_wait_for_other_merges_ends_at_its_limit` test: both pass
+    - No code change, no stray files; the merge runs the full lint
+  job: job-20261225T060206.842Z-17
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6938d61bb4b130da44b34d415f9c08dd5ffafd96c128637ffdea463f7ad9015a
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afadde88fe4f45e9b40b6e5ce72e65b0ce7f53fc366456f201be2c76d5dd1da0d
 description: |-
   DEV-1792 added the unit test `a_wait_for_other_merges_ends_at_its_limit` in `crates/lotar-agent/src/services/agent_job_service/merge.rs` (around line 1952) between the doc comment of `unpushed_checkout` ("A main checkout with one commit its bare remote lacks, and `hook` as its pre-push hook.") and the function itself. That comment now documents the wrong function, and `unpushed_checkout` has none.
 
@@ -100,4 +110,27 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-light'
+- at: 2026-12-25T06:02:11.919541+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afadde88fe4f45e9b40b6e5ce72e65b0ce7f53fc366456f201be2c76d5dd1da0d
+- at: 2026-12-25T06:02:23.319888+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cleanup, spare, small-diff
+    new: cleanup, spare, small-diff, review-passed
+- at: 2026-12-25T06:02:23.865936+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light'
+    new: '@merge'
+  - field: tags
+    old: cleanup, spare, small-diff, review-passed
+    new: cleanup, spare, small-diff
 fix_provider: claude

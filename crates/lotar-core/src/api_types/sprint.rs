@@ -202,6 +202,29 @@ pub struct SprintBacklogResponse {
     pub integrity: Option<SprintIntegrityDiagnostics>,
 }
 
+/// The sprint times given as a date without a time, as `YYYY-MM-DD`. Their
+/// timestamps are midnight in the server's zone, which a client in another
+/// zone can't tell from a time (DEV-1799).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SprintDates {
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub planned_start: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub planned_end: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub actual_start: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub actual_end: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub computed_end: Option<String>,
+}
+
+impl SprintDates {
+    pub fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SprintListItem {
     /// Unique in its folder only.
@@ -227,6 +250,8 @@ pub struct SprintListItem {
     pub actual_end: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub computed_end: Option<String>,
+    #[serde(skip_serializing_if = "SprintDates::is_empty", default)]
+    pub dates: SprintDates,
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub goal: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none", default)]

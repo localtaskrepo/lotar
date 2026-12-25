@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-25T03:58:57.778965+00:00
-modified: 2026-12-25T04:48:53.236183+00:00
+modified: 2026-12-25T05:36:22.139738+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -72,6 +72,12 @@ comments:
     - **UI:** I read the fix agent's before/after shots (Sprints, Health, History, edit form, calendar). Then I took my own: server `TZ=Europe/Berlin`, browser `America/Los_Angeles`, light and dark at 1920/1440/390. A date-only sprint (21 to 28 Dec) shows Dec 21 and Dec 28 everywhere. A timestamped sprint (09:00 / 00:00 Berlin) shows Dec 21 and Dec 24, in LA time. No layout problems.
     - **Findings:** none blocking and none filed. Overlap: DEV-1797 conflicts with this in `sprint_status.rs`, as the fix comment says.
   job: job-20261225T044316.676Z-38
+- date: 2026-12-25T05:36:21.106609+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1799` onto `main` conflicts in `crates/lotar-tasks/src/services/sprint_status.rs`, `docs/help/sprints.md`; lotar aborted the rebase, `agent/DEV-1799` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5d9d5e81781fe319dfb062e2f599bcfbbef5a22d4aecaaaf7b6092fd21e24190
 - attachment: calendar-after-dark-1440.d4a391c416687f4162307dbdbcd6f036.png
@@ -135,6 +141,7 @@ references:
 - attachment: sprints-before-light-1920.b999e7349fde93d23d994e277e2cfee0.png
 - attachment: sprints-before-light-390.d7ed7b24a3b607a47009d2c968641718.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9ccac51f1a0eb182272c843d1324ffbdaf9659f245cd5055376269c86879e720
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa749540c7d483224346284b73f07f4b9b7b1fa9f2bc0509c512374e36edaeddb
 description: |-
   A sprint planned with dates only shows them in the browser's time zone. Seen in the screenshots of DEV-1788: server in `Europe/Berlin`, browser in `America/Los_Angeles`, sprint planned `2026-12-21` to `2026-12-25`: the Sprints page header says `Started Dec 20, 2026` and `Planned end Dec 24, 2026`, while its burndown says Dec 21 to 25.
 
@@ -526,4 +533,9 @@ history:
   - field: tags
     old: ui, spare, review-passed
     new: ui, spare
+- at: 2026-12-25T05:36:22.139738+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa749540c7d483224346284b73f07f4b9b7b1fa9f2bc0509c512374e36edaeddb
 fix_provider: claude

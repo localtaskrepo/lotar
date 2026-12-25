@@ -8387,6 +8387,9 @@
           "computed_end": {
             "type": "string"
           },
+          "dates": {
+            "$ref": "#/components/schemas/SprintDates"
+          },
           "goal": {
             "type": "string"
           },
@@ -8882,6 +8885,32 @@
           "message"
         ]
       },
+      "SprintDates": {
+        "type": "object",
+        "description": "The sprint times given as a date without a time, as `YYYY-MM-DD`; the others, and the whole object when there are none, are left out. The timestamp of the same name is midnight of that day in the server's time zone: show the date instead, so it is the same day in every zone. `computed_end` is a date when it comes from a planned end or a start that is one.",
+        "properties": {
+          "planned_start": {
+            "type": "string",
+            "format": "date"
+          },
+          "planned_end": {
+            "type": "string",
+            "format": "date"
+          },
+          "actual_start": {
+            "type": "string",
+            "format": "date"
+          },
+          "actual_end": {
+            "type": "string",
+            "format": "date"
+          },
+          "computed_end": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
       "SprintReviewLifecyclePayload": {
         "type": "object",
         "properties": {
@@ -8905,6 +8934,9 @@
           },
           "computed_end": {
             "type": ["string", "null"]
+          },
+          "dates": {
+            "$ref": "#/components/schemas/SprintDates"
           }
         },
         "required": [

@@ -178,6 +178,7 @@ import type { SprintMetric } from '../../composables/useSprintAnalytics'
 import { computed, onMounted, onUnmounted, ref, toRefs, watch } from 'vue'
 import type {
   SprintBurndownResponse,
+  SprintDates,
   SprintListItem,
   SprintSummaryReportResponse,
   SprintVelocityEntryPayload,
@@ -185,6 +186,7 @@ import type {
 } from '../../api/types'
 import IconGlyph from '../IconGlyph.vue'
 import { recordId } from '../../utils/recordFolders'
+import { formatSprintTime, shownSprintTimes } from '../../utils/sprintDates'
 import ReloadButton from '../ReloadButton.vue'
 import UiButton from '../UiButton.vue'
 import UiCard from '../UiCard.vue'
@@ -362,32 +364,29 @@ const historyEvents = computed<HistoryEvent[]>(() => {
   const summary = props.summary
   if (!summary) return []
   const { lifecycle, sprint } = summary
+  const shown = shownSprintTimes(lifecycle)
   type RichEvent = HistoryEvent & { order: number }
   const events: RichEvent[] = []
 
-  const pushEvent = (
-    date: string | null | undefined,
-    label: string,
-    description: string,
-    kind: HistoryEvent['kind'],
-  ) => {
+  const pushEvent = (field: keyof SprintDates, label: string, description: string, kind: HistoryEvent['kind']) => {
+    const date = lifecycle[field]
     if (!date) return
     const timestamp = parseTimestamp(date)
     events.push({
       id: `${kind}-${label}-${date}`,
       label,
-      dateLabel: formatFullDate(date),
+      dateLabel: formatSprintTime(shown[field]),
       description,
       kind,
       order: timestamp ?? Number.MAX_SAFE_INTEGER,
     })
   }
 
-  pushEvent(lifecycle.planned_start, 'Planned start', 'Initial schedule', 'plan')
-  pushEvent(lifecycle.actual_start, 'Started', 'Sprint kicked off', 'actual')
-  pushEvent(lifecycle.planned_end, 'Planned end', 'Target completion date', 'plan')
-  pushEvent(lifecycle.computed_end, 'Projected end', 'Projection based on current progress', 'projected')
-  pushEvent(lifecycle.actual_end, 'Completed', 'Sprint closed', 'actual')
+  pushEvent('planned_start', 'Planned start', 'Initial schedule', 'plan')
+  pushEvent('actual_start', 'Started', 'Sprint kicked off', 'actual')
+  pushEvent('planned_end', 'Planned end', 'Target completion date', 'plan')
+  pushEvent('computed_end', 'Projected end', 'Projection based on current progress', 'projected')
+  pushEvent('actual_end', 'Completed', 'Sprint closed', 'actual')
 
   if (Array.isArray(sprint.status_warnings)) {
     sprint.status_warnings.forEach((warning, index) => {
@@ -468,15 +467,6 @@ function parseTimestamp(value?: string | null) {
   const date = new Date(value)
   const ts = date.getTime()
   return Number.isFinite(ts) ? ts : null
-}
-
-function formatFullDate(value?: string | null) {
-  if (!value) return ''
-  try {
-    return new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
-  } catch {
-    return value
-  }
 }
 
 function burndownSeriesHasMetric(series: SprintBurndownResponse['series'], metric: SprintMetric) {

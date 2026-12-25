@@ -110,7 +110,11 @@ describe('UI theming and repository branding (DEV-218)', () => {
                         '.tasks/@branding/logo-dark.svg',
                     );
                     await expect(section.getByAltText('Logo for dark mode preview')).toBeVisible();
+                    // The live preview already shows Paper in green ink: wait for
+                    // the save itself before reading it back (DEV-1799).
+                    const saved = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/config/set');
                     await page.getByRole('button', { name: 'Save changes' }).click();
+                    expect((await saved).ok()).toBe(true);
 
                     // Everyone following the configuration gets Paper in green ink.
                     await expect
