@@ -303,6 +303,15 @@ impl TaskQueryInput {
         Ok(())
     }
 
+    /// Replace the project by its prefix; one that doesn't exist is an error.
+    /// For the CLI: over REST such a project has an empty list (DEV-1825).
+    pub fn require_project(&mut self, tasks_root: &Path) -> Result<(), String> {
+        if let Some(project) = self.project.take().filter(|project| !project.trim().is_empty()) {
+            self.project = Some(crate::utils::project::existing_project(&project, tasks_root)?);
+        }
+        Ok(())
+    }
+
     /// Validate the input. Enums, custom field names and `@me` resolve
     /// against the requested project's configuration (else `base`), so
     /// project-only values work. Explicit invalid values are errors; nothing
@@ -784,7 +793,8 @@ fn dto_matches_list_filter<T: task_query::TaskQueryView>(storage: &Storage, id: 
     if let Some(project) = filter.project.as_deref() {
         let wanted = crate::utils::project::resolve_project_input(project, &storage.root_path);
         let prefix = crate::storage::TaskId::parse(id).map(|parsed| parsed.project).unwrap_or_default();
-        if !prefix.eq_ignore_ascii_case(&wanted) {
+        // As given: a project of a nested workspace has no folder in this root.
+        if !prefix.eq_ignore_ascii_case(&wanted) && !prefix.eq_ignore_ascii_case(project.trim()) {
             return false;
         }
     }

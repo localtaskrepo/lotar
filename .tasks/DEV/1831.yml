@@ -1,0 +1,66 @@
+title: --project refuses projects lotar created itself, such as ÉTÉ or 'API v2.0', and verify calls their default invalid
+status: InProgress
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-25T16:29:06.871664+00:00
+modified: 2026-12-25T16:30:00.951307+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-1830
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa58ff035fda43a10f6b82e9c608e9b4a37340994cf2014279f65cc6456eefc46
+description: |-
+  `--project` refuses a project whose prefix or name has a letter such as `É` or a dot, though lotar created that project itself. Such a project can't be named in `lotar add`, `list`, `edit` or `status`.
+
+  **Reproduced** on `0.18.0-next.29`, scratch workspaces:
+  - In a git folder named `Été`, `lotar add t` creates `ÉTÉ-1`. Then `lotar add y --project ÉTÉ`, `lotar edit ÉTÉ-1 --title q --project ÉTÉ` and `lotar status 1 done --project ÉTÉ` fail: `Invalid project name 'ÉTÉ'. Project names can only contain letters, numbers, underscores, hyphens, and spaces`.
+  - `lotar init --project "API v2.0"` creates `AV0`. Then `lotar list --project "API v2.0"` and `lotar add y --project "API v2.0"` fail the same way.
+  - `sprint backlog`, `release backlog`, `stats tags`, `changelog`, `config set` and `config show` accept these names; so do `list project:ÉTÉ` and `LOTAR_PROJECT=ÉTÉ`.
+  - `lotar verify` in the `Été` folder fails with `blocking [config/invalid] global: default_project: Prefix contains invalid characters`, about the default that `lotar add` saved.
+
+  ## Cause
+  Two checks allow ASCII only, while `docs/help/task-model.md` (ID grammar) and `is_valid_project_prefix` (`crates/lotar-core/src/storage/safety.rs`) allow Unicode letters:
+  - `ProjectResolver::validate_project_name` in `crates/lotar-lib/src/cli/project.rs`, which runs before the existing project is looked up.
+  - `validate_prefix` in `crates/lotar-core/src/config/validation/validator.rs`.
+
+  ## Done when
+  - [ ] `--project` with the prefix or the configured `project.name` of an existing project works in `add`, `list`, `edit` and `status`, also with `É` or a dot in it. An existing project wins over any check of the name's characters.
+  - [ ] A new name in `lotar add --project` may contain Unicode letters and digits.
+  - [ ] A name no project has with `/`, `..`, `!` or a leading `@` is still refused, and nothing is created.
+  - [ ] `lotar verify` and `config validate` accept a `default.project` that `is_valid_project_prefix` accepts, and still refuse one with a space, `/` or `!`.
+  - [ ] Tests that fail before the fix cover the `Été` and `API v2.0` cases and the `verify` case.
+  - [ ] `docs/help/add.md` (Project Resolution) says which names a new project can have.
+tags:
+- cli
+- spare
+history:
+- at: 2026-12-25T16:29:09.717022+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-25T16:29:44.579135+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-25T16:29:44.728268+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-25T16:29:59.621987+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-25T16:30:00.951307+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa58ff035fda43a10f6b82e9c608e9b4a37340994cf2014279f65cc6456eefc46

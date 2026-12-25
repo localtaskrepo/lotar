@@ -11,7 +11,7 @@ use crate::services::task_list::{self, QueryFolder, TaskQueryInput};
 use crate::storage::locator::StorageLocator;
 use crate::storage::manager::Storage;
 use crate::utils::filesystem::list_visible_subdirs;
-use crate::utils::project::{find_project, resolve_project_input};
+use crate::utils::project::{find_project, project_in, resolve_project_input, unknown_project};
 use crate::workspace::{TasksDirectoryResolver, TasksDirectorySource};
 use jiff::Timestamp;
 use std::path::{Path, PathBuf};
@@ -48,7 +48,14 @@ impl AllRepos {
             warnings.push("No other repo is registered in the repos setting: listing this folder only".to_string());
         }
         let mut all = Self { names: Vec::new(), folders: Vec::new(), roots: Vec::new(), warnings };
-        for (index, project) in holders(&repos, project) {
+        let holders = holders(&repos, project);
+        if let Some(name) = project.filter(|_| holders.is_empty()) {
+            let roots: Vec<&Path> = repos.iter().flat_map(|repo| &repo.roots).map(PathBuf::as_path).collect();
+            // A repo left out may hold it.
+            let message: Vec<String> = std::iter::once(unknown_project(name, &roots)).chain(all.warnings).collect();
+            return Err(message.join("\n").into());
+        }
+        for (index, project) in holders {
             let repo = &repos[index];
             match folder_config(&repo.path, project.as_deref()) {
                 Ok(config) => {
@@ -151,7 +158,7 @@ fn registered(here: &Path) -> (Vec<RepoFolder>, Vec<String>) {
 
 /// The folders to query, by index, and `project` as each names it: those that
 /// hold a project of that prefix or name, else those with the prefix
-/// generated from it, else this folder, which has no such ticket either.
+/// generated from it. None when no folder has the project.
 fn holders(repos: &[RepoFolder], project: Option<&str>) -> Vec<(usize, Option<String>)> {
     let Some(project) = project else {
         return (0..repos.len()).map(|index| (index, None)).collect();
@@ -163,11 +170,7 @@ fn holders(repos: &[RepoFolder], project: Option<&str>) -> Vec<(usize, Option<St
     if !named.is_empty() {
         return named;
     }
-    let generated = holding(&|root| Some(resolve_project_input(project, root)).filter(|prefix| root.join(prefix).is_dir()));
-    if !generated.is_empty() {
-        return generated;
-    }
-    vec![(0, Some(resolve_project_input(project, &repos[0].path)))]
+    holding(&|root| project_in(project, root))
 }
 
 /// The configuration a folder's query resolves against: `project`'s, else the

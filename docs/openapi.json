@@ -3007,7 +3007,8 @@
             "required": false,
             "schema": {
               "type": "string"
-            }
+            },
+            "description": "The prefix or full name of a project. One that doesn't exist is a 404, unless it is the default project: that one has the inherited settings."
           }
         ],
         "responses": {
@@ -3039,6 +3040,9 @@
                 }
               }
             }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
           },
           "500": {
             "$ref": "#/components/responses/InternalError"
@@ -4066,6 +4070,9 @@
               }
             }
           },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
           "500": {
             "$ref": "#/components/responses/InternalError"
           }
@@ -4078,7 +4085,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "Inspect the project-scoped config instead of global"
+            "description": "Inspect the project-scoped config instead of global. The prefix or full name of a project. One that doesn't exist is a 404, unless it is the default project: that one has the inherited settings."
           }
         ]
       }

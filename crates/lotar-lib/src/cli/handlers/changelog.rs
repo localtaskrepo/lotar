@@ -5,7 +5,7 @@ use crate::services::task_field_diff::{FieldChange, attached_changes, field_chan
 use crate::storage::identity::aliases_match;
 use crate::storage::layout::{RelativeTask, parse_relative};
 use crate::storage::task::{Task, parse_task_yaml_tolerant};
-use crate::utils::resolve_project_input;
+use crate::utils::project::existing_project;
 use crate::workspace::TasksDirectoryResolver;
 use serde_json::Value;
 use std::collections::HashMap;
@@ -33,14 +33,8 @@ impl CommandHandler for ChangelogHandler {
         let ChangelogArgs { since, global } = args;
         renderer.log_info("BEGIN CHANGELOG");
         let outcome = (|| -> LoTaRResult<()> {
+            let named = project.filter(|_| !global).map(|name| (name, existing_project(name, &resolver.path)));
             if let Some((repo_root, tasks_rel)) = crate::utils::git::tasks_repository(&resolver.path) {
-                // Resolve project scoping
-                let project_filter: Option<String> = if global {
-                    None
-                } else {
-                    project.map(|p| resolve_project_input(p, resolver.path.as_path())).or_else(|| crate::project::default_project_scope(resolver))
-                };
-
                 // Gather changed task files. `-z`: git quotes paths with
                 // spaces or non-ASCII letters otherwise (DEV-1657).
                 // `--no-renames`: both paths of a moved file (DEV-1785).
@@ -72,7 +66,6 @@ impl CommandHandler for ChangelogHandler {
                     }
                     crate::utils::git::parse_status(&output.stdout).into_iter().map(|entry| entry.path).collect()
                 };
-                let scope = project_filter.map_or_else(|| tasks_rel.clone(), |project| tasks_rel.join(project));
                 // `.tasks/<PROJECT>/[folders/]<NUM>.yml`, every project: a
                 // moved ticket's other side may be out of scope.
                 let changed: Vec<(PathBuf, RelativeTask)> = changed_files
@@ -83,6 +76,16 @@ impl CommandHandler for ChangelogHandler {
                         Some((path, task))
                     })
                     .collect();
+
+                let project_filter = match named {
+                    // A deleted project still has its changes.
+                    Some((name, found)) => Some(found.or_else(|unknown| {
+                        changed.iter().find(|(_, task)| task.project.eq_ignore_ascii_case(name)).map(|(_, task)| task.project.clone()).ok_or(unknown)
+                    })?),
+                    None if global => None,
+                    None => crate::project::default_project_scope(resolver),
+                };
+                let scope = project_filter.map_or_else(|| tasks_rel.clone(), |project| tasks_rel.join(project));
 
                 let read_commit = |commit: &str, path: &Path| {
                     let content = crate::services::git_history::GitHistory::show_file_at(&repo_root, commit, path).ok()?;
@@ -170,6 +173,9 @@ impl CommandHandler for ChangelogHandler {
                 renderer.log_info("END CHANGELOG status=ok");
                 Ok(())
             } else {
+                if let Some((_, found)) = named {
+                    found?;
+                }
                 renderer.emit_warning("Not a git repository. No changelog.");
                 renderer.log_info("END CHANGELOG status=ok");
                 Ok(())

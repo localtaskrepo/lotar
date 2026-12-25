@@ -15,6 +15,8 @@ pub(crate) fn handle_backlog(backlog_args: &SprintBacklogArgs, tasks_root: &Path
         return Err("--limit must be greater than zero".into());
     }
 
+    let project = backlog_args.project.as_deref().map(|project| crate::utils::project::existing_project(project, tasks_root)).transpose()?;
+
     let mut context = match AssignmentContext::try_open(tasks_root)? {
         Some(context) => context,
         None => {
@@ -34,7 +36,7 @@ pub(crate) fn handle_backlog(backlog_args: &SprintBacklogArgs, tasks_root: &Path
 
     // The shared task query (DEV-236): the flags plus the search syntax.
     let mut input = crate::services::task_list::TaskQueryInput {
-        project: backlog_args.project.as_deref().map(|project| crate::utils::resolve_project_input(project, tasks_root)),
+        project,
         status: backlog_args.status.clone(),
         tags: backlog_args.tag.clone(),
         assignee: backlog_args.assignee.clone(),
@@ -43,6 +45,7 @@ pub(crate) fn handle_backlog(backlog_args: &SprintBacklogArgs, tasks_root: &Path
     input
         .add_search(&crate::utils::search_syntax::parse(&[backlog_args.query.join(" "), backlog_args.query_terms.join(" ")].join(" ")))
         .map_err(|e| e.cli_message())?;
+    input.require_project(tasks_root)?;
     let manual_order = input.sort_by.is_none();
     let base = crate::config::resolution::load_and_merge_configs(Some(tasks_root)).map_err(|e| format!("Failed to load config: {e}"))?;
     let options = sprint_assignment::SprintBacklogOptions {

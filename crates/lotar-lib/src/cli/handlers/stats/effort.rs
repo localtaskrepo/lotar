@@ -76,7 +76,7 @@ pub(crate) fn run(
     if transitions.is_none() && (since.is_some() || until.is_some()) {
         return Err("--since and --until need --transitions <STATUS>: effort is a snapshot without a date of its own".into());
     }
-    let scope_project = super::common::scope_project(global, project, resolver);
+    let scope_project = super::common::scope_project(global, project, resolver)?;
     let group_key = group_key(by, scope_project.as_deref(), resolver)?;
     let transitions = transitions.map(|raw| transition_status(raw, scope_project.as_deref(), resolver)).transpose()?;
 

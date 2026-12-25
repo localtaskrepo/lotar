@@ -72,7 +72,7 @@ When several release files share a label, naming it is an error that lists them 
 - `lotar release add <release> [<task-id>...] [--select '<query>']` — adds tickets. They keep their other releases.
 - `lotar release move <release> [<task-id>...] [--select '<query>']` — moves tickets to the release: their other releases are replaced by this one.
 - `lotar release remove <release> [<task-id>...] [--select '<query>']` — takes the release off the tickets.
-- `lotar release backlog [<query>...] [--project <prefix>] [--limit N]` — open tickets that are in no release, narrowed with the [search syntax](./list.md#filters-in-the-query).
+- `lotar release backlog [<query>...] [--project <prefix>] [--limit N]` — open tickets that are in no release, narrowed with the [search syntax](./list.md#filters-in-the-query). A `--project` that names no project is an error (exit code 1) that lists the existing ones.
 
 `--select` picks tickets with the same search syntax as `lotar list`, and the `--select-status`, `--select-tag`, `--select-priority`, `--select-type` and `--select-project` flags work as for [`lotar sprint add`](./sprints.md). Each membership change is an ordinary ticket update: it is recorded in the ticket's history and runs automation.
 

@@ -20,6 +20,20 @@ pub struct ConfigSetOutcome {
 pub struct ConfigService;
 
 impl ConfigService {
+    /// The prefix of the project whose config a REST or MCP call reads. A
+    /// name without a project is an error (DEV-1825), except the default
+    /// project's: the web UI reads its config before its first ticket.
+    pub fn read_scope(tasks_dir: &std::path::Path, project: Option<&str>) -> Result<Option<String>, String> {
+        let Some(name) = project.map(str::trim).filter(|name| !name.is_empty()) else {
+            return Ok(None);
+        };
+        crate::utils::project::existing_project(name, tasks_dir).map(Some).or_else(|unknown| {
+            let config = ConfigManager::new_manager_with_tasks_dir_readonly(tasks_dir).map_err(|e| format!("Failed to load config: {e}"))?;
+            let default_project = &config.get_resolved_config().default_project;
+            if default_project.eq_ignore_ascii_case(name) { Ok(Some(default_project.clone())) } else { Err(unknown) }
+        })
+    }
+
     pub fn show(resolver: &TasksDirectoryResolver, project_prefix: Option<&str>) -> LoTaRResult<serde_json::Value> {
         let mgr = ConfigManager::new_manager_with_tasks_dir_readonly(&resolver.path)
             .map_err(|e| LoTaRError::ValidationError(format!("Failed to load config: {}", e)))?;

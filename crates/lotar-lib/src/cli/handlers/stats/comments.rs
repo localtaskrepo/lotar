@@ -13,7 +13,7 @@ struct CommentRanking {
 
 /// Tasks in scope ranked by comment count.
 fn rank_by_comments(global: bool, project: Option<&str>, limit: usize, filter: &str, resolver: &TasksDirectoryResolver) -> LoTaRResult<CommentRanking> {
-    let scope = scope_project(global, project, resolver);
+    let scope = scope_project(global, project, resolver)?;
     let tasks = list_tasks(scope.as_deref(), resolver, filter)?;
     let rows = ranked_counts(tasks.iter().map(|(id, task)| (id.clone(), crate::types::live_comments(&task.comments).count())), limit);
     let titles = tasks.into_iter().map(|(id, task)| (id, task.title)).collect();
@@ -50,7 +50,7 @@ pub(crate) fn run_by_author(
     resolver: &TasksDirectoryResolver,
     renderer: &OutputRenderer,
 ) -> LoTaRResult<()> {
-    let scope = scope_project(global, project, resolver);
+    let scope = scope_project(global, project, resolver)?;
     let tasks = list_tasks(scope.as_deref(), resolver, filter)?;
     let mut counts: HashMap<Option<String>, usize> = HashMap::new();
     for comment in tasks.into_iter().flat_map(|(_, task)| task.comments).filter(|comment| !comment.is_deleted()) {

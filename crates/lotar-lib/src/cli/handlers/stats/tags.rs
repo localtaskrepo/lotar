@@ -12,7 +12,7 @@ pub(crate) fn run(
     resolver: &TasksDirectoryResolver,
     renderer: &OutputRenderer,
 ) -> LoTaRResult<()> {
-    let scope = scope_project(global, project, resolver);
+    let scope = scope_project(global, project, resolver)?;
     let tasks = list_tasks(scope.as_deref(), resolver, filter)?;
     let rows = ranked_counts(tally(tasks.into_iter().flat_map(|(_, task)| normalize_tags(task.tags))), limit);
     emit_items(

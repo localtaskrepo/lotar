@@ -163,7 +163,7 @@ lotar list --all-repos 'status:todo "login redirect"'
 - **A registered path without a `.tasks` folder** is read as a tasks folder itself: only the tickets in it are listed, not those of the folders next to it. A warning names it when it has no `config.yml` either.
 - **This folder** is the one you are in, or the one `--tasks-dir` names; its `repos` setting and your home config's apply.
 - **Values differ per repo:** a status, priority or type that a repo doesn't configure matches nothing there, and an exclusion such as `-status:shipped` leaves out nothing there. One that no repo configures is skipped with a warning next to a known value, and an error on its own ([Unknown values](#unknown-values)). A filter on a custom field a repo doesn't declare matches nothing there either.
-- **`--project`** (or `project:`) lists only that project's tickets, from whichever repos hold it.
+- **`--project`** (or `project:`) lists only that project's tickets, from whichever repos hold it. It is an error only when no listed repo has the project.
 - **Sorting** by `priority` or `status` follows this folder's order; values only other repos have rank after it. Sprint and release numbers belong to each repo, so `sprint:4` finds sprint 4 of every repo.
 - **Left-out repos:** a registered folder that is missing or can't be read is named in a warning on stderr, and the others are still listed. JSON has the warnings in a `warnings` list instead (empty without any). When no other repo is registered, a warning says that only this folder was listed.
 
@@ -262,6 +262,7 @@ Notes:
 | Symptom | Try this |
 | --- | --- |
 | “Task not found” or inconsistent IDs | Confirm you’re in the right workspace (`lotar status --explain` also prints context) or pass `--project`. |
+| `Project 'WBE' not found. Existing projects: …` | `--project` or `project:` names no project (exit code 1). Use a listed prefix, in any case, or the project's full name. A project without tickets is no error: it has an empty list. |
 | Filters return nothing | Drop the custom-field term to make sure the field exists; custom keys must match your config names. |
 | Sorting feels off | Ties between equal values always break by canonical ID ascending, even with `--reverse` (which flips the primary order only). Use `--sort-by field:<name>` for custom fields; tasks missing the field sort first ascending and last descending. |
 

@@ -1,17 +1,17 @@
 title: 'Most REST writes ignore a misspelled body field: scan/run with "dryrun" creates tickets instead of previewing'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-25T15:09:06.360383+00:00
-modified: 2026-12-25T15:54:27.421396+00:00
+modified: 2026-12-25T16:18:53.748226+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1823
   - DEV-1185
   - DEV-1825
+  - DEV-1523
 comments:
 - date: 2026-12-25T15:26:28.338705+00:00
   author: claude
@@ -75,9 +75,45 @@ comments:
       result: not_run
       reason: merge runs them
   job: job-20261225T152647.147Z-58
+- date: 2026-12-25T16:15:46.553959+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1824` is in `main`.
+
+    - Rebase onto `main` changed nothing (`995c75b5c387`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 1 s on `995c75b5c387`: https://github.com/localtaskrepo/lotar/actions/runs/51808827391
+    - Fast-forwarded `main` to `995c75b5c387`
+    - Amended the pending `.tasks` changes into the merged commit: `46e3b3eb5808`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 46e3b3eb5
+      what: 'DEV-1824 Most REST writes ignore a misspelled body field: scan/run with "dryrun" creates tickets instead of previewing'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51808827391'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51808827391'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51808827391'
+- date: 2026-12-25T16:17:24.350452+00:00
+  author: automation
+  text: DEV-1824 is on main (`@localtaskrepo/lotar` at `46e3b3eb5`, `step lotar` at `46e3b3eb5`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 46e3b3eb5808ab37e70d9ea398091eb57ea2a5c8
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7d1dbc67e1a85652cc418d99cf7c1eadd05c9ae906c67930a0b20a2196aa7e5a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7e75292d8894cf85d8481fcf5389f0125edf4228ebd080d46ca1c3725ab9a829
+releases:
+- 34
 description: |-
   Most REST writes ignore a misspelled or unknown body field and answer 200. For a scan that turns a preview into a real write.
 
@@ -102,7 +138,6 @@ description: |-
   - [x] `docs/openapi.json` and `docs/help/api-quick-reference.md` say it.
 tags:
 - spare
-- job-paused
 history:
 - at: 2026-12-25T15:09:08.166648+00:00
   actor: claude
@@ -179,4 +214,43 @@ history:
   - field: tags
     old: spare
     new: spare, job-paused
+- at: 2026-12-25T16:15:50.613370+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, job-paused
+    new: spare, live-pending
+- at: 2026-12-25T16:17:22.043821+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-25T16:17:25.856156+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-25T16:18:21.161306+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-25T16:18:26.244645+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-25T16:18:53.057609+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-25T16:18:53.748226+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
 fix_provider: claude

@@ -41,7 +41,7 @@ Any answer but a GET's has `rule_changes` (`[{ id, rule, field, old?, new? }]`) 
 - GET  /api/attachments/h/<32-hex-hash>/<filename>[?project=PREFIX][&download=1|true] -> file bytes looked up by content hash; cached as immutable with the hash as ETag (If-None-Match -> 304). Attachment responses send `nosniff`, SVGs are sandboxed by CSP, and HTML is served as `application/octet-stream`. `&w=<px>` returns a downscaled preview (snapped to 96/240/480/960/1600; generated on demand and kept in memory only, idle entries dropped after an hour). HEAD works like GET without the body; single `Range: bytes=` requests get 206 (video/audio streaming and seeking); non-ASCII names use RFC 5987 `filename*`
 - POST /api/tasks/references/add (GenericReferenceAddRequest) -> { data: GenericReferenceAddResponse }
 - POST /api/tasks/references/remove (GenericReferenceRemoveRequest) -> { data: GenericReferenceRemoveResponse }
-- GET  /api/config/show[?project=PREFIX] -> { data: object }
+- GET  /api/config/show[?project=PREFIX] -> { data: object }; 404 for a project that doesn't exist, unless it is the default project (inspect too)
 - POST /api/config/set ({ values, global?, project? }) -> { data: ConfigSetResponse }; `project` is the prefix or full name of an existing project (default project when omitted); 400 when it doesn't exist, nothing is created
 - POST /api/scan/run (ScanRequest) -> { data: ScanResponse }
 - POST /api/sync/pull (SyncRequest) -> { data: SyncResponse }

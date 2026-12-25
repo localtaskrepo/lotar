@@ -3,8 +3,11 @@ use super::*;
 pub(super) fn register(api_server: &mut ApiServer) {
     api_server.register_handler("GET", "/api/config/show", |req: &HttpRequest| {
         let resolver = try_response!(resolve_tasks_dir());
-        let scope = req.query.get("project").map(|s| s.as_str());
-        match ConfigService::show(&resolver, scope) {
+        let scope = match ConfigService::read_scope(&resolver.path, req.query.get("project").map(String::as_str)) {
+            Ok(scope) => scope,
+            Err(message) => return not_found(message),
+        };
+        match ConfigService::show(&resolver, scope.as_deref()) {
             Ok(val) => ok_json(200, json!({"data": val})),
             Err(e) => internal_error(e.to_string()),
         }
@@ -14,8 +17,11 @@ pub(super) fn register(api_server: &mut ApiServer) {
 
     api_server.register_handler("GET", "/api/config/inspect", |req: &HttpRequest| {
         let resolver = try_response!(resolve_tasks_dir());
-        let scope = req.query.get("project").map(|s| s.as_str());
-        match ConfigService::inspect(&resolver, scope) {
+        let scope = match ConfigService::read_scope(&resolver.path, req.query.get("project").map(String::as_str)) {
+            Ok(scope) => scope,
+            Err(message) => return not_found(message),
+        };
+        match ConfigService::inspect(&resolver, scope.as_deref()) {
             Ok(val) => ok_json(200, json!({"data": val})),
             Err(e) => internal_error(e.to_string()),
         }

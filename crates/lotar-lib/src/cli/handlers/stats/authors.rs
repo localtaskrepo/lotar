@@ -11,7 +11,7 @@ pub(crate) fn run(
 ) -> LoTaRResult<()> {
     let (since_dt, until_dt) = crate::utils::time::parse_since_until(since, until)?;
 
-    let scope_project = super::common::scope_project(global, project, resolver);
+    let scope_project = super::common::scope_project(global, project, resolver)?;
 
     let header = super::common::window_header("stats.authors", since_dt, until_dt, global, scope_project.as_deref());
     let Some(git) = super::common::git_window(resolver, renderer, header.clone())? else {

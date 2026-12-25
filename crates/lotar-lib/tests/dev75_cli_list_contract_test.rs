@@ -66,16 +66,13 @@ fn documented_custom_and_builtin_equalities_filter_exact_task_sets() {
     // Values of one field are ORed; a repeated `key=value` replaces.
     let body = list_json(&fixtures, &["component=editor,api"]);
     assert_eq!(ids(&body), vec!["LIST-1", "LIST-2", "LIST-5"]);
-    for (predicate, expected) in [
-        ("reporter=reportowner", vec!["LIST-1"]),
-        ("tag=release", vec!["LIST-1"]),
-        ("status=Done", vec![]),
-        ("priority=Low", vec![]),
-        ("type=Feature", vec![]),
-        ("project=OTHER", vec![]),
-    ] {
+    for (predicate, expected) in
+        [("reporter=reportowner", vec!["LIST-1"]), ("tag=release", vec!["LIST-1"]), ("status=Done", vec![]), ("priority=Low", vec![]), ("type=Feature", vec![])]
+    {
         assert_eq!(ids(&list_json(&fixtures, &[predicate])), expected);
     }
+    // A project that doesn't exist is an error (DEV-1825).
+    common::cargo_bin_in(&fixtures).args(["list", "project=OTHER"]).assert().failure();
 }
 
 #[test]

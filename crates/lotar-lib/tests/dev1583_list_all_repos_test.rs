@@ -173,7 +173,8 @@ fn a_repo_that_is_missing_or_broken_is_named_and_the_others_are_listed() {
     for repo in ["'gone'", "'file'", "'plain'"] {
         assert!(warnings.iter().any(|warning| warning.contains(repo)), "{repo}: {warnings:?}");
     }
-    assert_eq!(list_json(&app, &["--project", "PRV"])["total"], 0);
+    let (found_it, text) = lotar_at(&app).text(&["list", "--all-repos", "--project", "PRV"]);
+    assert!(!found_it && text.contains("Project 'PRV' not found") && !text.contains("Private"), "{text}");
     // Tickets `plain` holds itself are listed, still without its neighbor's.
     ticket(&sandbox.path().join("plain"), "PLN-1", "Own", "Todo", "Low", 4);
     assert_eq!(found(&app, &[]), ["plain/PLN-1", "web/WEB-1", "./APP-1"]);
@@ -227,7 +228,7 @@ fn a_project_is_listed_from_whichever_repos_hold_it() {
     assert_eq!(project("WEB"), ["web/WEB-1"]);
     assert_eq!(project("Web shop"), ["web/WEB-1"]);
     assert_eq!(project("APP"), ["main/APP-2", "ops/APP-1", "main/APP-1"]);
-    assert!(project("NONE").is_empty());
+    assert!(!lotar_at(&app).output_of(&["list", "--all-repos", "--project", "NONE"]).status.success());
     assert_eq!(found(&app, &["project:ops"]), ["ops/OPS-1"]);
 }
 

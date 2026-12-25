@@ -13,7 +13,7 @@ pub(crate) fn run(
 ) -> LoTaRResult<()> {
     let (since_dt, until_dt) = crate::utils::time::parse_since_until(since, until)?;
 
-    let scope_project = super::common::scope_project(global, project, resolver);
+    let scope_project = super::common::scope_project(global, project, resolver)?;
 
     let mut header = super::common::window_header("stats.activity", since_dt, until_dt, global, scope_project.as_deref());
     header.insert("group_by".into(), serde_json::json!(group_by));

@@ -12,7 +12,7 @@ pub(crate) fn run_keys(
     resolver: &TasksDirectoryResolver,
     renderer: &OutputRenderer,
 ) -> LoTaRResult<()> {
-    let scope = scope_project(global, project, resolver);
+    let scope = scope_project(global, project, resolver)?;
     let tasks = list_tasks(scope.as_deref(), resolver, filter)?;
     let counts = tally(tasks.into_iter().flat_map(|(_, task)| task.custom_fields.into_keys()));
     let rows = ranked_counts(counts, limit);
@@ -36,7 +36,7 @@ pub(crate) fn run_field(
     resolver: &TasksDirectoryResolver,
     renderer: &OutputRenderer,
 ) -> LoTaRResult<()> {
-    let scope = scope_project(global, project, resolver);
+    let scope = scope_project(global, project, resolver)?;
     let tasks = list_tasks(scope.as_deref(), resolver, filter)?;
     // A list value counts once for each item (DEV-391).
     let counts = tally(tasks.iter().filter_map(|(_, task)| task.custom_fields.get(name)).flat_map(crate::types::custom_value_items));

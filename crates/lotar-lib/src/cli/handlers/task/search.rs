@@ -10,6 +10,7 @@ use crate::errors::LoTaRResult;
 use crate::services::task_list::{FieldSum, QueryFolder, TaskQueryInput, sum_field};
 use crate::storage::DeletionFilter;
 use crate::storage::layout::ArchiveFilter;
+use crate::utils::project::existing_project;
 use crate::utils::text_search::{SearchQuery, Searchable};
 use crate::workspace::{TasksDirectoryResolver, TasksDirectorySource};
 use jiff::Timestamp;
@@ -28,9 +29,10 @@ impl CommandHandler for SearchHandler {
             return Self::list_all_repos(args, project, resolver, renderer);
         }
         let ctx = TaskCommandContext::for_reading(resolver, project, None)?;
-        let project_prefix = project.map(|p| ctx.project_prefix_for(Some(p)));
+        let project_prefix = project.map(|name| existing_project(name, &resolver.path)).transpose()?;
         Self::settle_q_arguments(&mut args, || scope_configs(project_prefix.as_deref(), resolver))?;
         let mut input = Self::query_input(&args, project_prefix)?;
+        input.require_project(&resolver.path)?;
         Self::sort_by_flag(&args, &mut input, &[&ctx.config])?;
         let folder = QueryFolder { root: resolver.path.clone(), config: ctx.config.clone(), project: input.project.clone() };
         let skipped = input.skip_unknown_values(&[folder]);

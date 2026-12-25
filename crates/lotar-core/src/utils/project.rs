@@ -245,6 +245,29 @@ pub fn resolve_project_input(input: &str, tasks_dir: &std::path::Path) -> String
     }
 }
 
+/// [`resolve_project_input`] for a command that only reads: the project `input` names, here or in a workspace
+/// nested next to this one, whose tickets listings hold too. A name without a project is an error (DEV-1825).
+pub fn existing_project(input: &str, tasks_dir: &std::path::Path) -> Result<String, String> {
+    let nested = crate::storage::locator::StorageLocator::candidate_task_roots(tasks_dir);
+    let roots: Vec<&std::path::Path> = std::iter::once(tasks_dir).chain(nested.iter().map(std::path::PathBuf::as_path)).collect();
+    let input = input.trim();
+    roots.iter().find_map(|root| project_in(input, root)).ok_or_else(|| unknown_project(input, &roots))
+}
+
+/// The existing project folder [`resolve_project_input`] gives for `input`.
+pub fn project_in(input: &str, tasks_dir: &std::path::Path) -> Option<String> {
+    Some(resolve_project_input(input, tasks_dir)).filter(|prefix| project_folders(tasks_dir).contains(prefix))
+}
+
+/// The error for a name that none of the projects in `roots` has.
+pub fn unknown_project(input: &str, roots: &[&std::path::Path]) -> String {
+    let projects: std::collections::BTreeSet<String> = roots.iter().flat_map(|root| crate::config::persistence::existing_projects(root)).collect();
+    if projects.is_empty() {
+        return format!("Project '{input}' not found. There are no projects yet.");
+    }
+    format!("Project '{input}' not found. Existing projects: {}.", projects.into_iter().collect::<Vec<_>>().join(", "))
+}
+
 fn configured_name(tasks_dir: &std::path::Path, folder: &str) -> Option<String> {
     crate::utils::config::read_project_name_from_config(&crate::utils::paths::project_config_path(tasks_dir, folder))
 }

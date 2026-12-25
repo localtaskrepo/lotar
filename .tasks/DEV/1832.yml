@@ -1,0 +1,58 @@
+title: 'The first lotar add fails in a folder named my.x, ''a b'' or c++: the generated prefix is invalid'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-25T16:29:08.879266+00:00
+modified: 2026-12-25T16:29:48.788267+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-1830
+description: |-
+  The first `lotar add` in a new repository fails when the prefix made from the folder name contains a space, a dot or another sign. The user typed no project, and the message doesn't say what to do.
+
+  **Reproduced** on `0.18.0-next.29`, each in an empty git folder with `lotar add t`:
+
+  | Folder | Generated prefix | Result |
+  | --- | --- | --- |
+  | `my.x` | `MY.X` | `Invalid project prefix 'MY.X'` |
+  | `a b` | `A B` | same |
+  | `c++` | `C++` | same |
+  | `foo!bar` | `FOO!` | same |
+  | `My & Co` | `M&C` | same |
+
+  - `lotar add x --project "My X"` and `lotar init --project "A C"` fail the same way, though the CLI's own message says names may contain spaces. The longer `Web App` works (`WA`).
+  - The failed `add` leaves a new `.tasks/config.yml` behind (checked in `my.x`).
+
+  ## Cause
+  `generate_project_prefix` in `crates/lotar-core/src/utils/project.rs` returns names of up to 4 bytes unchanged and never drops characters that `is_valid_project_prefix` (`crates/lotar-core/src/storage/safety.rs`) refuses.
+
+  ## Done when
+  - [ ] For every name with at least one letter or digit, the generated prefix passes `is_valid_project_prefix`. A name without any gives the fallback `PROJ`.
+  - [ ] Characters a prefix can't have, spaces and dots included, separate words, also in names of 4 characters or fewer: `my.x` gives `MX`, `a b` gives `AB`, `c++` gives `C`, `My & Co` gives `MC`.
+  - [ ] Names that give a valid prefix today keep it: `test`, `a-b` (`A-B`), `a_b` (`A_B`), `Web App` (`WA`), `Q 1 Plan` (`Q1P`), `Été` (`ÉTÉ`).
+  - [ ] `lotar add t` works in each folder of the table. `lotar add --project "My X"` and `lotar init --project "A C"` create a project that keeps the full name as `project.name`.
+  - [ ] Two names that now give the same prefix stay two projects: `add` takes the next free prefix, as `docs/help/config.md` (Automatic Prefix Generation) says.
+  - [ ] Tests that fail before the fix cover the table; `docs/help/config.md` states the rule.
+tags:
+- cli
+- spare
+history:
+- at: 2026-12-25T16:29:11.884786+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-25T16:29:46.360720+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-25T16:29:48.788267+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

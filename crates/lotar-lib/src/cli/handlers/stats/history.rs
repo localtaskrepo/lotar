@@ -16,7 +16,7 @@ pub(crate) fn run_changed(
     let (since_dt, until_dt) = crate::utils::time::parse_since_until(since, until)?;
 
     // Determine scope (project or global)
-    let scope_project = super::common::scope_project(global, project, resolver);
+    let scope_project = super::common::scope_project(global, project, resolver)?;
 
     let header = super::common::window_header("stats.changed", since_dt, until_dt, global, scope_project.as_deref());
     let Some(git) = super::common::git_window(resolver, renderer, header.clone())? else {
@@ -69,7 +69,7 @@ pub(crate) fn run_churn(
 ) -> LoTaRResult<()> {
     let (since_dt, until_dt) = crate::utils::time::parse_since_until(since, until)?;
 
-    let mut scope_project = super::common::scope_project(global, project, resolver);
+    let mut scope_project = super::common::scope_project(global, project, resolver)?;
 
     let mut header = super::common::window_header("stats.churn", since_dt, until_dt, global, scope_project.as_deref());
     let Some(git) = super::common::git_window(resolver, renderer, header.clone())? else {

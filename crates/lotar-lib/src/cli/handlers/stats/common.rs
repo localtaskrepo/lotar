@@ -15,15 +15,19 @@ use crate::output::{OutputFormat, OutputRenderer};
 use crate::storage::locator::StorageLocator;
 use crate::storage::manager::Storage;
 use crate::utils::filesystem::list_visible_subdirs;
+use crate::utils::project::existing_project;
 use crate::workspace::TasksDirectoryResolver;
 
 /// Project a stats query covers: `None` (every project) with `--global`,
-/// otherwise the explicit project or the workspace's default scope.
-pub(crate) fn scope_project(global: bool, project: Option<&str>, resolver: &TasksDirectoryResolver) -> Option<String> {
+/// otherwise the explicit project, which must exist, or the workspace's default scope.
+pub(crate) fn scope_project(global: bool, project: Option<&str>, resolver: &TasksDirectoryResolver) -> LoTaRResult<Option<String>> {
     if global {
-        return None;
+        return Ok(None);
     }
-    project.map(|p| crate::utils::resolve_project_input(p, resolver.path.as_path())).or_else(|| crate::project::default_project_scope(resolver))
+    match project {
+        Some(name) => Ok(Some(existing_project(name, &resolver.path)?)),
+        None => Ok(crate::project::default_project_scope(resolver)),
+    }
 }
 
 /// The configurations of the projects a stats query covers. With `--global`
@@ -45,6 +49,10 @@ pub(crate) fn list_tasks(scope_project: Option<&str>, resolver: &TasksDirectoryR
     let base = crate::config::resolution::load_and_merge_configs(Some(resolver.path.as_path())).map_err(|e| format!("Failed to load config: {e}"))?;
     let mut input = crate::services::task_list::TaskQueryInput { project: scope_project.map(str::to_string), ..Default::default() };
     input.add_search(&crate::utils::search_syntax::parse(filter)).map_err(|e| e.cli_message())?;
+    // `project:` in the filter; the scope may be a default project that doesn't exist yet.
+    if input.project.as_deref() != scope_project {
+        input.require_project(&resolver.path)?;
+    }
     let query = input.resolve(&base, resolver.path.as_path()).map_err(|e| e.cli_message())?;
     let storage = Storage::open_read_only(&resolver.path);
     Ok(crate::services::task_list::run(&storage, &query, Timestamp::now()))

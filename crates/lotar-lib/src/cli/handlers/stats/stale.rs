@@ -13,7 +13,7 @@ pub(crate) fn run(
     resolver: &crate::workspace::TasksDirectoryResolver,
     renderer: &crate::output::OutputRenderer,
 ) -> LoTaRResult<()> {
-    let scope_project = super::common::scope_project(global, project, resolver);
+    let scope_project = super::common::scope_project(global, project, resolver)?;
     let mut header = super::common::header("stats.stale", global, scope_project.as_deref());
     header.insert("threshold".into(), serde_json::json!(threshold));
 

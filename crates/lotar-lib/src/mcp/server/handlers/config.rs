@@ -8,8 +8,11 @@ pub(crate) fn handle_config_show(req: JsonRpcRequest) -> JsonRpcResponse {
     let global = req.params.get("global").and_then(|v| v.as_bool()).unwrap_or(false);
     let project = req.params.get("project").and_then(|v| v.as_str());
     let resolver = try_rpc!(resolve_tasks_dir(&req.id));
-    let scope = if global { None } else { project };
-    match ConfigService::show(&resolver, scope) {
+    let scope = match ConfigService::read_scope(&resolver.path, project.filter(|_| !global)) {
+        Ok(scope) => scope,
+        Err(message) => return err(req.id, -32001, "Config error", Some(json!({"message": message}))),
+    };
+    match ConfigService::show(&resolver, scope.as_deref()) {
         Ok(val) => text_result(req.id, &val),
         Err(e) => err(req.id, -32001, "Config error", Some(json!({"message": e.to_string()}))),
     }

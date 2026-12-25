@@ -18,6 +18,7 @@ impl ConfigHandler {
         full: bool,
     ) -> LoTaRResult<()> {
         let effective_read_root = resolver.path.clone();
+        let project = project.map(|name| crate::utils::project::existing_project(&name, &effective_read_root)).transpose()?;
 
         let config_manager = ConfigManager::new_manager_with_tasks_dir_readonly(&effective_read_root).map_err(|e| format!("Failed to load config: {}", e))?;
 
@@ -44,17 +45,16 @@ impl ConfigHandler {
         {
             renderer.emit_info(format!("Instance config: {} (below this folder's config.yml)", crate::utils::paths::global_config_path(root).display()));
         }
-        if explain && !matches!(renderer.format, crate::output::OutputFormat::Json) {
-            let prefix = project.as_deref().map(|name| crate::utils::project::resolve_project_input(name, resolver.path.as_path()));
-            if let Ok(Some(note)) = crate::services::automation_service::AutomationService::shared_rules_note(&effective_read_root, prefix.as_deref()) {
-                renderer.emit_info(note);
-            }
+        if explain
+            && !matches!(renderer.format, crate::output::OutputFormat::Json)
+            && let Ok(Some(note)) = crate::services::automation_service::AutomationService::shared_rules_note(&effective_read_root, project.as_deref())
+        {
+            renderer.emit_info(note);
         }
         let instance_cfg = crate::config::instance::layer_config(&effective_read_root).and_then(Result::ok);
         let home_lowest = crate::config::instance::home_lowest(&effective_read_root);
 
-        if let Some(project_name) = project {
-            let project_prefix = crate::utils::project::resolve_project_input(&project_name, resolver.path.as_path());
+        if let Some(project_prefix) = project {
             let resolved_project = config_manager.get_project_config(&project_prefix).map_err(|e| format!("Failed to load project config: {}", e))?;
 
             let project_cfg_raw = crate::config::persistence::load_project_config_from_dir(&project_prefix, &effective_read_root).ok();

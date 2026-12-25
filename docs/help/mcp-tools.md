@@ -261,7 +261,7 @@ or journal data. Unavailable locks and pending recovery are reported explicitly.
 ## Config Tools
 
 ### `config_show`
-- **Params:** `global` (bool) and optional `project` scope.
+- **Params:** `global` (bool) and optional `project` scope: the prefix or the full name. An unknown project is an error that lists the existing ones; the default project may not exist yet.
 - **Response:** Pretty-printed YAML-equivalent JSON representing the resolved config at the requested scope.
 
 ### `config_set`

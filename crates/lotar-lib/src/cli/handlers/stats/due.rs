@@ -12,7 +12,7 @@ pub(crate) fn run(
     resolver: &crate::workspace::TasksDirectoryResolver,
     renderer: &crate::output::OutputRenderer,
 ) -> LoTaRResult<()> {
-    let scope_project = super::common::scope_project(global, project, resolver);
+    let scope_project = super::common::scope_project(global, project, resolver)?;
     let tasks = super::common::list_tasks(scope_project.as_deref(), resolver, filter)?;
 
     // The shared due buckets (DEV-238), the same as `due:<bucket>` in

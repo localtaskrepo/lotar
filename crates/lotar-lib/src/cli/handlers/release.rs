@@ -14,6 +14,7 @@ use crate::output::{OutputFormat, OutputRenderer};
 use crate::services::release_service::{ReleaseAssignmentAction, ReleasePatch, ReleaseRecord, ReleaseService};
 use crate::storage::manager::Storage;
 use crate::storage::release::Release;
+use crate::utils::project::existing_project;
 use crate::workspace::{TasksDirectoryResolver, TasksDirectorySource};
 
 pub struct ReleaseHandler;
@@ -228,10 +229,11 @@ fn backlog(args: &ReleaseBacklogArgs, root: &Path, renderer: &OutputRenderer) ->
     }
     let storage = Storage { root_path: root.to_path_buf() };
     let mut input = crate::services::task_list::TaskQueryInput {
-        project: args.project.as_deref().map(|project| crate::utils::resolve_project_input(project, root)),
+        project: args.project.as_deref().map(|project| existing_project(project, root)).transpose()?,
         ..Default::default()
     };
     input.add_search(&crate::utils::search_syntax::parse(&[args.query.join(" "), args.query_terms.join(" ")].join(" "))).map_err(|e| e.cli_message())?;
+    input.require_project(root)?;
     let config = crate::config::resolution::load_and_merge_configs(Some(root)).map_err(|e| format!("Failed to load config: {e}"))?;
     let tasks = ReleaseService::backlog(&storage, input, &config).map_err(|e| e.cli_message())?;
     let total = tasks.len();
