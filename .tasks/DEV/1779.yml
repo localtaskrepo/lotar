@@ -4,13 +4,14 @@ priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-25T00:40:13.416700+00:00
-modified: 2026-12-25T01:38:40.144445+00:00
+modified: 2026-12-25T15:43:50.957744+00:00
 effort: 3.65pt
 relationships:
   related:
   - standards:STD-1385
   - DEV-1480
   - DEV-1523
+  - DEV-1826
 comments:
 - date: 2026-12-25T00:58:44.827177+00:00
   author: claude
@@ -209,4 +210,9 @@ history:
   - field: tags
     old: live-closing
     new: ''
+- at: 2026-12-25T15:43:50.957744+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1826"]}'
 fix_provider: claude

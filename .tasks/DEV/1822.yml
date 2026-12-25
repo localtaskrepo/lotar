@@ -1,0 +1,94 @@
+title: 'Spare pass (2026-12-25T07, round 3): lotar improvements from agent friction'
+status: Done
+priority: Low
+type: Chore
+reporter: claude
+created: 2026-12-25T15:00:16.225596+00:00
+modified: 2026-12-25T15:09:41.166923+00:00
+effort: 1.72pt
+relationships:
+  related:
+  - DEV-1708
+  - DEV-1723
+  - DEV-1777
+  - DEV-1813
+comments:
+- date: 2026-12-25T15:09:28.508017+00:00
+  author: claude
+  text: |-
+    No lotar problem left to file; one fault in the standards live check is filed there. No code changed.
+
+    - **[STD-1415](https://standards.pyxzl.net/task/STD-1415)** (Medium): the live check can restart a merge that is only queued. A starting job hides one held in lotar's memory. It is a standards ticket, not DEV, because the fault is in `scripts/repos.ts`.
+    - **Evidence:** on 2026-12-24, 5 of the 6 merges it restarted as "no lotar job" were queued. I reproduced the fault with made-up data; that it caused those five is not proven.
+    - **Earlier rounds:** this answers for merges what DEV-1777 and DEV-1813 left open: those jobs were queued, not lost. The review restarts of HARN-239 and CUR-136 stay unexplained.
+    - **lotar command errors:** I scanned 1,668 Claude session files from the last 36 hours, lotar's own sessions left out. The most frequent ones (`--brief` with `--last`, `--last` on several tickets, `--comment 1-9`) are fixed: DEV-1708 and DEV-1723. All three work in the installed `0.18.0-next.28`.
+    - **Rest:** one to three sessions each, such as `-recent:0d` or a status the project doesn't have. I didn't look further into these.
+    - **Not covered:** Antigravity sessions and outside sources; session files over 15 MB; `communication.md` only in part.
+
+    Filed: STD-1415
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/scorecard.ts
+      result: passed
+    - command: npm run lint, tests, smoke
+      result: not_run
+      reason: no code changed
+    next: None here; STD-1415 is a normal ticket in standards
+  job: job-20261225T150017.401Z-3
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A84928a9e13e9f85b1d095df3b3e31828a1d41e9ee3616d4c25092f29e09a632f
+description: |-
+  Spare-work pass (lotar-friction) for `~/Development/@localtaskrepo/lotar` (STD-1255).
+
+  - Read `~/Development/standards/docs/evidence/session-corrections.md`, `~/Development/standards/docs/evidence/communication.md` and `node ~/Development/standards/scripts/scorecard.ts`.
+  - Find recurring agent friction that lotar can fix at the source and file up to 3 normal DEV tickets (unassigned Todo, clear `## Done when`, no `spare` or `urgent` tag).
+  - Do not change code, deploy, publish or send external messages in this pass.
+  - Skip anything already covered by an open ticket.
+  - End your closing comment with `Filed: <ID>, <ID>` (or `Filed: none`), then close this ticket with `lotar status <ID> Done` and `lotar assignee <ID> --clear`.
+tags:
+- spare-pass
+- spare
+custom_fields:
+  finding: spare-pass:2026-12-25T07:lotar-friction:@localtaskrepo_lotar:3
+history:
+- at: 2026-12-25T15:00:16.981082+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare-pass
+    new: spare-pass, spare
+- at: 2026-12-25T15:00:17.074080+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.72pt
+- at: 2026-12-25T15:00:17.135201+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-25T15:02:45.856571+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-25T15:03:00.457256+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A84928a9e13e9f85b1d095df3b3e31828a1d41e9ee3616d4c25092f29e09a632f
+- at: 2026-12-25T15:09:29.249065+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1708","DEV-1723","DEV-1777","DEV-1813"]}'
+- at: 2026-12-25T15:09:41.166923+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

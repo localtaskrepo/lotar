@@ -22,7 +22,7 @@ pub use scan::*;
 pub use sprint::*;
 pub use sync::*;
 pub use task::*;
-pub use task_body::{TASK_CREATE_KEYS, TASK_UPDATE_KEYS};
+pub use task_body::{TASK_CREATE_KEYS, TASK_UPDATE_KEYS, reject_unknown_keys};
 
 /// Configuration endpoints serialize this shared resolved contract, including
 /// project-only `review_reviewers` (empty for global resolution).

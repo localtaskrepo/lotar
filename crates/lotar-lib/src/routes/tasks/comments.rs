@@ -8,10 +8,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
     api_server.register_handler("POST", "/api/tasks/comment", |req: &HttpRequest| {
         let resolver = try_response!(resolve_tasks_dir());
         let mut storage = crate::storage::manager::Storage::new(&resolver.path);
-        let body: serde_json::Value = match parse_body_or_empty(req) {
-            Ok(body) => body,
-            Err(response) => return response,
-        };
+        let body = try_response!(parse_object(req, &["id", "text", "question", "answer", "review", "report"]));
         let id = match body.get("id").and_then(|v| v.as_str()) {
             Some(s) if !s.is_empty() => s.to_string(),
             _ => return bad_request("Missing id".into()),
@@ -42,10 +39,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
     api_server.register_handler("POST", "/api/tasks/comment/update", |req: &HttpRequest| {
         let resolver = try_response!(resolve_tasks_dir());
         let mut storage = crate::storage::manager::Storage::new(&resolver.path);
-        let body: serde_json::Value = match parse_body_or_empty(req) {
-            Ok(body) => body,
-            Err(response) => return response,
-        };
+        let body = try_response!(parse_object(req, &["id", "index", "text"]));
         let id = match body.get("id").and_then(|v| v.as_str()) {
             Some(s) if !s.is_empty() => s.to_string(),
             _ => return bad_request("Missing id".into()),
@@ -83,10 +77,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
         api_server.register_handler("POST", path, move |req: &HttpRequest| {
             let resolver = try_response!(resolve_tasks_dir());
             let mut storage = crate::storage::manager::Storage::new(&resolver.path);
-            let body: serde_json::Value = match parse_body_or_empty(req) {
-                Ok(body) => body,
-                Err(response) => return response,
-            };
+            let body = try_response!(parse_object(req, &["id", "index"]));
             let id = match body.get("id").and_then(|v| v.as_str()) {
                 Some(s) if !s.is_empty() => s.to_string(),
                 _ => return bad_request("Missing id".into()),

@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use crate::config::types::SyncRemoteConfig;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct SyncRequest {
     pub remote: String,
     #[serde(skip_serializing_if = "Option::is_none", default)]
@@ -24,6 +25,7 @@ pub struct SyncRequest {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct SyncValidateRequest {
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub remote: Option<String>,

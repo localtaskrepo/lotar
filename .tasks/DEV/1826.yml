@@ -1,0 +1,98 @@
+title: 'Spare pass (2026-12-25T07, round 4): lotar improvements from agent friction'
+status: Done
+priority: Low
+type: Chore
+reporter: claude
+created: 2026-12-25T15:31:51.093322+00:00
+modified: 2026-12-25T15:44:22.519359+00:00
+effort: 1.72pt
+relationships:
+  related:
+  - DEV-1627
+  - DEV-1708
+  - DEV-1718
+  - DEV-1723
+  - DEV-1757
+  - DEV-1779
+comments:
+- date: 2026-12-25T15:43:50.029323+00:00
+  author: claude
+  text: |-
+    No new lotar ticket: the friction that repeats across sessions is already fixed or has a ticket. Nothing to commit, as this pass changes no code.
+
+    - **Command errors:** I scanned 2,558 Claude session files from the last 48 hours. The top errors outside lotar's own sessions were `show --brief --last`, `--last` on several tickets, and `--comment` past the last one. DEV-1708 and DEV-1723 cover them.
+    - **Help pages:** `lotar add -h` was opened in 199 sessions, `comment -h` in 176, `task edit -h` in 138. The first two are watched by DEV-1757 (due 2027-01-04). The `task edit` page is already short (35 lines), and the job prompt now names its common options (DEV-1718).
+    - **Reading ticket files directly:** often to see status and assignee. The likely replacements are Done: DEV-1779 prints what the rules changed, DEV-1627 lists several IDs at once.
+    - **Merges:** at least 36 stopped on a rebase conflict in 14 hours, over many files. I found no single cause that lotar could fix.
+
+    **Seen, not filed (one real use in 48 hours):** `!` does not exclude in `lotar list`. `tag:!spare` and `assignee:!mallox` answer "No tasks found" without a hint, and `status:!Done` is refused without naming `-status:Done`, which works. Worth a ticket if it comes up again.
+
+    **Not covered:** Antigravity sessions and outside sources; `communication.md` only in part. My scan found no lotar calls in Codex sessions of those 48 hours.
+
+    Filed: none
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/scorecard.ts
+      result: passed
+    - command: npm run lint, tests, smoke
+      result: not_run
+      reason: no code changed
+    next: None
+  job: job-20261225T153155.597Z-72
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad17a6a5fbb790eafca0f5c58a49bffa51fb4bbd19c6640833458ba651d82605c
+description: |-
+  Spare-work pass (lotar-friction) for `~/Development/@localtaskrepo/lotar` (STD-1255).
+
+  - Read `~/Development/standards/docs/evidence/session-corrections.md`, `~/Development/standards/docs/evidence/communication.md` and `node ~/Development/standards/scripts/scorecard.ts`.
+  - Find recurring agent friction that lotar can fix at the source and file up to 3 normal DEV tickets (unassigned Todo, clear `## Done when`, no `spare` or `urgent` tag).
+  - Do not change code, deploy, publish or send external messages in this pass.
+  - Skip anything already covered by an open ticket.
+  - End your closing comment with `Filed: <ID>, <ID>` (or `Filed: none`), then close this ticket with `lotar status <ID> Done` and `lotar assignee <ID> --clear`.
+tags:
+- spare-pass
+- spare
+custom_fields:
+  finding: spare-pass:2026-12-25T07:lotar-friction:@localtaskrepo_lotar:4
+history:
+- at: 2026-12-25T15:31:54.801575+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare-pass
+    new: spare-pass, spare
+- at: 2026-12-25T15:31:54.982300+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.72pt
+- at: 2026-12-25T15:31:55.148913+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-25T15:41:24.076191+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-25T15:41:30.658181+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad17a6a5fbb790eafca0f5c58a49bffa51fb4bbd19c6640833458ba651d82605c
+- at: 2026-12-25T15:43:50.958063+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1627","DEV-1708","DEV-1718","DEV-1723","DEV-1757","DEV-1779"]}'
+- at: 2026-12-25T15:44:22.519359+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

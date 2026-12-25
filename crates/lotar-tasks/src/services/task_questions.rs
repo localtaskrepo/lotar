@@ -22,6 +22,7 @@ pub const OPTION_SET_FIELDS: &[&str] = &["status", "assignee", "reporter", "prio
 
 /// An answer as a caller gives it: `to` defaults to the last open question.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct AnswerInput {
     #[serde(default)]
     pub to: Option<String>,

@@ -3,7 +3,7 @@
   "info": {
     "title": "LoTaR API",
     "version": "1.0.0",
-    "description": "REST API for LoTaR task management. JSON responses of 1 KB or more are gzip-compressed when the request's Accept-Encoding allows gzip (DEV-692). Includes task CRUD, projects, config, and realtime events via SSE. Archived tasks (DEV-4) are read-only: any request that would change one is refused with 400 unless it passes the query parameter force_archived=true. Task/sprint domain failures use the existing error envelope: invalid input/identity/safety refusals return 400 INVALID_ARGUMENT, missing resources return 404 NOT_FOUND, and I/O/serialization/index failures return 500 INTERNAL. A request may name its author in the X-Lotar-Actor header: the CLI and MCP server send it when they write through a running instance (DEV-1030), and the change's comment author and history actor are that name instead of the server's own identity. A command an agent job runs also sends X-Lotar-Agent-Job-Id, X-Lotar-Ticket-Id and X-Lotar-Automation-Event (its LOTAR_AGENT_JOB_ID, LOTAR_TICKET_ID and LOTAR_AUTOMATION_EVENT), so the change counts as that job's, as it would in the command itself."
+    "description": "REST API for LoTaR task management. A body field a write does not know returns 400 INVALID_ARGUMENT naming it and changes nothing, on every POST route except some of those for agents and automation (DEV-1824). JSON responses of 1 KB or more are gzip-compressed when the request's Accept-Encoding allows gzip (DEV-692). Includes task CRUD, projects, config, and realtime events via SSE. Archived tasks (DEV-4) are read-only: any request that would change one is refused with 400 unless it passes the query parameter force_archived=true. Task/sprint domain failures use the existing error envelope: invalid input/identity/safety refusals return 400 INVALID_ARGUMENT, missing resources return 404 NOT_FOUND, and I/O/serialization/index failures return 500 INTERNAL. A request may name its author in the X-Lotar-Actor header: the CLI and MCP server send it when they write through a running instance (DEV-1030), and the change's comment author and history actor are that name instead of the server's own identity. A command an agent job runs also sends X-Lotar-Agent-Job-Id, X-Lotar-Ticket-Id and X-Lotar-Automation-Event (its LOTAR_AGENT_JOB_ID, LOTAR_TICKET_ID and LOTAR_AUTOMATION_EVENT), so the change counts as that job's, as it would in the command itself."
   },
   "servers": [
     {
@@ -5447,6 +5447,7 @@
     "/api/tasks/comment/update": {
       "post": {
         "summary": "Edit an existing comment",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TaskCommentUpdateRequest" } } } },
         "responses": {
           "200": {
             "description": "OK"
@@ -5484,6 +5485,7 @@
     "/api/tasks/comment/delete": {
       "post": {
         "summary": "Delete a comment (soft, DEV-809): body { id, index } (0-based, counting deleted comments). The comment stays in the file with deleted_at and a history entry; views leave it out and a deleted question is withdrawn. Deleting a deleted comment changes nothing.",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TaskCommentIndexRequest" } } } },
         "responses": {
           "200": {
             "description": "OK"
@@ -5521,6 +5523,7 @@
     "/api/tasks/comment/restore": {
       "post": {
         "summary": "Restore a deleted comment (DEV-809): body { id, index }, with a history entry. Restoring one that is not deleted changes nothing.",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TaskCommentIndexRequest" } } } },
         "responses": {
           "200": {
             "description": "OK"
@@ -6368,6 +6371,7 @@
       },
       "TaskSetStatusRequest": {
         "type": "object",
+        "additionalProperties": false,
         "properties": {
           "id": {
             "type": "string"
@@ -6383,6 +6387,7 @@
       },
       "TaskDeleteRequest": {
         "type": "object",
+        "additionalProperties": false,
         "properties": {
           "id": {
             "type": "string"
@@ -6399,6 +6404,7 @@
       },
       "TaskMoveRequest": {
         "type": "object",
+        "additionalProperties": false,
         "properties": {
           "id": { "type": "string" },
           "project": { "type": "string", "description": "Target project prefix" },
@@ -6440,6 +6446,7 @@
       },
       "TaskRestoreRequest": {
         "type": "object",
+        "additionalProperties": false,
         "properties": {
           "id": { "type": "string" }
         },
@@ -6460,6 +6467,7 @@
       },
       "LinkReferenceAddRequest": {
         "type": "object",
+        "additionalProperties": false,
         "properties": {
           "id": {
             "type": "string"
@@ -6491,6 +6499,7 @@
       },
       "LinkReferenceRemoveRequest": {
         "type": "object",
+        "additionalProperties": false,
         "properties": {
           "id": {
             "type": "string"
@@ -6522,6 +6531,7 @@
       },
       "CodeReferenceAddRequest": {
         "type": "object",
+        "additionalProperties": false,
         "properties": {
           "id": {
             "type": "string"
@@ -6553,6 +6563,7 @@
       },
       "CodeReferenceRemoveRequest": {
         "type": "object",
+        "additionalProperties": false,
         "properties": {
           "id": {
             "type": "string"
@@ -6584,6 +6595,7 @@
       },
       "FileReferenceAddRequest": {
         "type": "object",
+        "additionalProperties": false,
         "properties": {
           "id": {
             "type": "string"
@@ -6615,6 +6627,7 @@
       },
       "FileReferenceRemoveRequest": {
         "type": "object",
+        "additionalProperties": false,
         "properties": {
           "id": {
             "type": "string"
@@ -6645,6 +6658,7 @@
       },
       "GenericReferenceAddRequest": {
         "type": "object",
+        "additionalProperties": false,
         "properties": {
           "id": {
             "type": "string"
@@ -6684,6 +6698,7 @@
       },
       "GenericReferenceRemoveRequest": {
         "type": "object",
+        "additionalProperties": false,
         "properties": {
           "id": {
             "type": "string"
@@ -6723,6 +6738,7 @@
       },
       "AttachmentUploadRequest": {
         "type": "object",
+        "additionalProperties": false,
         "properties": {
           "id": {
             "type": "string",
@@ -6777,6 +6793,7 @@
       },
       "AttachmentReorderRequest": {
         "type": "object",
+        "additionalProperties": false,
         "properties": {
           "id": {
             "type": "string"
@@ -6793,6 +6810,7 @@
       },
       "FileResolveRequest": {
         "type": "object",
+        "additionalProperties": false,
         "properties": {
           "base": {
             "type": "string",
@@ -6860,6 +6878,7 @@
       },
       "AttachmentInfoRequest": {
         "type": "object",
+        "additionalProperties": false,
         "properties": {
           "project": {
             "type": "string",
@@ -6983,6 +7002,7 @@
       },
       "BrandingUploadRequest": {
         "type": "object",
+        "additionalProperties": false,
         "properties": {
           "image": {
             "type": "string",
@@ -7027,6 +7047,7 @@
       },
       "AttachmentRemoveRequest": {
         "type": "object",
+        "additionalProperties": false,
         "properties": {
           "id": {
             "type": "string",
@@ -7165,6 +7186,7 @@
       },
       "RelationshipMutationRequest": {
         "type": "object",
+        "additionalProperties": false,
         "properties": {
           "source": { "type": "string" }, "target": { "type": "string" },
           "kind": { "$ref": "#/components/schemas/RelationshipField" },
@@ -7184,12 +7206,14 @@
       },
       "RelationshipAddRequest": {
         "type": "object",
+        "additionalProperties": false,
         "properties": {
           "source": { "type": "string" },
           "links": {
             "type": "array", "minItems": 1,
             "items": {
               "type": "object",
+              "additionalProperties": false,
               "properties": { "kind": { "$ref": "#/components/schemas/RelationshipField" }, "target": { "type": "string", "description": "A task ID, or repo:ID for a task in another repo" } },
               "required": ["kind", "target"]
             }
@@ -7219,6 +7243,7 @@
       },
       "RelationshipRepairRequest": {
         "type": "object",
+        "additionalProperties": false,
         "properties": {
           "project": { "type": ["string", "null"] }, "apply": { "type": "boolean", "default": false },
           "issue_ids": { "type": "array", "items": { "type": "string" }, "default": [], "description": "Exact diagnostic IDs to preview/apply. Omitted or empty preserves batch-all-safe combined normalization and also compacts legacy relationship history on writable active tasks in scope, which can add tasks without diagnostics to changed_tasks. Unknown, stale, unsafe or out-of-project-scope IDs fail closed. Revision binds project, sorted unique selected IDs and full inventory bytes. Selected responses contain only selected diagnostics before/after; changed_tasks contains only necessary assertion changes. Alias-only repair substitutes the selected raw spelling without deduplicating; duplicate-only repair keeps the first stored spelling without canonicalizing; missing-mirror-only repair adds only that counterpart without normalizing existing entries. Multiple selected actions are deterministic regardless of ID order; selected aliases are substituted before selected deduplication. Unselected diagnostic types are not opportunistically repaired, and history is not compacted." },
@@ -7492,8 +7517,28 @@
           "rule_changes": { "$ref": "#/components/schemas/RuleChanges" }
         }
       },
+      "TaskCommentUpdateRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string" },
+          "index": { "type": "integer", "minimum": 0, "description": "The comment's position, starting at 0 and counting deleted comments." },
+          "text": { "type": "string" }
+        },
+        "required": ["id", "index", "text"]
+      },
+      "TaskCommentIndexRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string" },
+          "index": { "type": "integer", "minimum": 0, "description": "The comment's position, starting at 0 and counting deleted comments." }
+        },
+        "required": ["id", "index"]
+      },
       "TaskCommentRequest": {
         "type": "object",
+        "additionalProperties": false,
         "properties": {
           "id": {
             "type": "string"
@@ -7514,6 +7559,7 @@
           },
           "answer": {
             "type": "object",
+            "additionalProperties": false,
             "properties": {
               "to": {
                 "type": "string",
@@ -7727,6 +7773,7 @@
       },
       "ConfigSetRequest": {
         "type": "object",
+        "additionalProperties": false,
         "properties": {
           "values": {
             "type": "object",
@@ -7790,6 +7837,7 @@
       },
       "SprintAssignmentRequest": {
         "type": "object",
+        "additionalProperties": false,
         "properties": {
           "sprint": {
             "$ref": "#/components/schemas/SprintSelector"
@@ -8498,6 +8546,7 @@
       },
       "SprintCreateRequest": {
         "type": "object",
+        "additionalProperties": false,
         "properties": {
           "label": {
             "type": [
@@ -8601,6 +8650,7 @@
       },
       "SprintDeleteRequest": {
         "type": "object",
+        "additionalProperties": false,
         "properties": {
           "sprint": {
             "type": "integer",
@@ -8753,6 +8803,7 @@
       },
       "SprintUpdateRequest": {
         "type": "object",
+        "additionalProperties": false,
         "properties": {
           "sprint": {
             "type": "integer",
@@ -9706,6 +9757,7 @@
       },
       "ProjectCreateRequest": {
         "type": "object",
+        "additionalProperties": false,
         "properties": {
           "name": {
             "type": "string"
@@ -9870,6 +9922,7 @@
       },
       "SyncRequest": {
         "type": "object",
+        "additionalProperties": false,
         "properties": {
           "remote": {
             "type": "string"
@@ -9902,6 +9955,7 @@
       },
       "SyncValidateRequest": {
         "type": "object",
+        "additionalProperties": false,
         "properties": {
           "remote": {
             "type": ["string", "null"]
@@ -9963,6 +10017,7 @@
       },
       "ScanTarget": {
         "type": "object",
+        "additionalProperties": false,
         "properties": {
           "file": {
             "type": "string"
@@ -9979,6 +10034,7 @@
       },
       "ScanRequest": {
         "type": "object",
+        "additionalProperties": false,
         "properties": {
           "paths": {
             "type": "array",

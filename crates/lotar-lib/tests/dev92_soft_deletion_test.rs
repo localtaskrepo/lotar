@@ -382,7 +382,7 @@ fn sprint_analytics_exclude_deleted_but_integrity_scans_include_them() {
     let keep = rest_create(&api, "TP", "active member");
     let drop = rest_create(&api, "TP", "deleted member");
 
-    let resp = api.handle_request(&mk_req("POST", "/api/sprints/create", &[], json!({"name": "Dev92 sprint"})));
+    let resp = api.handle_request(&mk_req("POST", "/api/sprints/create", &[], json!({"label": "Dev92 sprint"})));
     assert_eq!(resp.status, 200);
     let sprint_id = body_of(&resp)["data"]["sprint"]["id"].as_u64().unwrap() as u32;
 

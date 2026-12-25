@@ -1,0 +1,109 @@
+title: MCP project_stats answers 0 open, 0 done for a project that doesn't exist; REST answers 404
+status: Blocked
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix-retry'
+created: 2026-12-25T15:45:18.187834+00:00
+modified: 2026-12-25T16:05:58.114886+00:00
+effort: 2.28pt
+relationships:
+  depends_on:
+  - DEV-1825
+  related:
+  - DEV-1827
+  - DEV-1825
+comments:
+- date: 2026-12-25T15:54:35.654825+00:00
+  author: automation
+  text: The fix agent's job job-20261225T155138.461Z-127 failed (lotar agent logs job-20261225T155138.461Z-127); @fix-retry retries it on branch .
+- date: 2026-12-25T16:05:51.807029+00:00
+  author: claude
+  text: |-
+    **Waits for DEV-1825's merge; no code changed yet.**
+
+    - The ticket builds on DEV-1825's lookup and message. That commit (`83d7044a0`) passed review but isn't on `main`; the ticket is in Merging with tag `job-paused`.
+    - Plan once it lands: in `handle_project_stats`, a blank `name` returns `-32602`; otherwise `existing_project` (`crates/lotar-core/src/utils/project.rs`) finds the project, and its message (`Project 'NOPE' not found. Existing projects: ...`) becomes the MCP error.
+    - To check then: MCP `config_show` puts that message in the error's `data.message`, under the title `Config error`.
+    - REST `/api/projects/stats` is the only other production caller of `ProjectService::stats` in this repo and already answers 404: no change there.
+    - Then a test that fails first (unknown and blank name; also `abc`, `Alpha` and a project without tickets) and the `project_stats` entry in `docs/help/mcp-tools.md`.
+  job: job-20261225T155432.328Z-1
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3e7043fc9c202d0cc4df81f3276a20dad4191011225ba6f59c4cac66717b8fcd
+description: |-
+  The MCP tool `project_stats` accepts any name and reports an empty project, so an agent with a mistyped name concludes there is no work.
+
+  **Reproduced** on `0.18.0-next.28`, scratch workspace with project ABC (name Alpha, 4 open tickets):
+  - MCP `project_stats {"name":"NOPE"}` returns `open_count: 0, done_count: 0`, no error. `{"name":""}` does the same.
+  - REST `/api/projects/stats?project=NOPE` returns 404 `Project 'NOPE' not found`.
+  - `relationship_graph` and `relationship_check` with project NOPE already return an error.
+
+  **Where:** `handle_project_stats` in `crates/lotar-lib/src/mcp/server/handlers/projects.rs` calls `ProjectService::stats` without looking the project up. DEV-1825 fixes the same mistake in the CLI read commands and in MCP `config_show`, but its branch doesn't touch this tool. Build on it once it is merged and reuse its lookup and message.
+
+  **Leave alone:** MCP `task_list`, `sprint_backlog` and `release_backlog` also return empty lists for an unknown project. DEV-1825 keeps the matching REST lists that way on purpose.
+
+  ## Done when
+  - [ ] `project_stats` with an unknown name returns an MCP error that names the value and lists the existing projects, in DEV-1825's wording.
+  - [ ] An empty or blank name returns an invalid-params error.
+  - [ ] A prefix in any case (`abc`), the configured name (`Alpha`) and an existing project without tickets answer as before.
+  - [ ] A test that fails before the fix covers the unknown and the empty name.
+  - [ ] `docs/help/mcp-tools.md` (`project_stats`) says it.
+tags:
+- spare
+- fix-retried
+- waits
+history:
+- at: 2026-12-25T15:45:32.525642+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-25T15:51:00.783733+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-25T15:51:15.226326+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-25T15:54:30.514479+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@fix-retry'
+  - field: tags
+    old: spare
+    new: spare, fix-retried
+- at: 2026-12-25T16:05:30.962722+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-25T16:05:33.938353+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3e7043fc9c202d0cc4df81f3276a20dad4191011225ba6f59c4cac66717b8fcd
+- at: 2026-12-25T16:05:51.280087+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1825"]}'
+- at: 2026-12-25T16:05:51.665451+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare, fix-retried
+    new: spare, fix-retried, waits
+- at: 2026-12-25T16:05:58.114886+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+fix_provider: claude

@@ -327,6 +327,7 @@ pub struct TaskUpdate {
 /// number there; its old ID keeps working through a redirect. Values that the
 /// target project does not allow fall back to its defaults unless set here.
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
 pub struct TaskMoveRequest {
     /// The task to move (an old ID of an already moved task works too).
     pub id: String,
@@ -615,6 +616,7 @@ fn status_key(value: &str) -> String {
 /// keeps the task file, ID, sprints, and content. Hard deletion physically
 /// removes the task file while preserving attachment blobs.
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
 pub struct TaskDeleteRequest {
     pub id: String,
     #[serde(default)]

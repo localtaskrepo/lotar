@@ -1,0 +1,205 @@
+title: A mistyped --project on lotar list, stats, config show or changelog answers 'nothing found' instead of naming the mistake
+status: Merging
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-25T15:09:07.703402+00:00
+modified: 2026-12-25T16:05:51.279814+00:00
+effort: 2.28pt
+relationships:
+  blocks:
+  - DEV-1829
+  related:
+  - DEV-1823
+  - DEV-1694
+  - DEV-1049
+  - DEV-1695
+  - DEV-1824
+  - DEV-1583
+  - DEV-1829
+comments:
+- date: 2026-12-25T15:33:31.002189+00:00
+  author: claude
+  text: |-
+    **A mistyped project is now an error that names it and lists the real ones.**
+
+    `Project 'WBE' not found. Existing projects: API, WEB.` (exit 1, also as JSON)
+
+    - **CLI:** `list`, `config show`, all `stats` that take a project scope, `changelog`, `sprint backlog`, `release backlog`; `--project` and `project:` alike. If both are given, both must exist and `project:` still wins.
+    - **REST and MCP:** `config/show` and `config/inspect` answer 404, `config_show` an error. A full name now gets that project's own settings; before, only the inherited ones.
+    - **`--all-repos`:** fails only when no repo holds the project. The error also names repos that couldn't be read, as one of them may hold it.
+
+    Choices I made:
+    - REST and MCP still answer for a **default project** that has no folder yet: the web UI's new-ticket form and sync read its config first.
+    - `changelog` still shows a **deleted** project whose files are in the diff.
+    - Projects of a workspace nested next to this one count as existing. `list --project` now also finds those with a prefix longer than 4 letters.
+
+    Unchanged: `stats status <ID>`, and `stats activity` still refuses a missing default project.
+
+    Two older tests (DEV-1583, DEV-75) expected an empty list for an unknown project; they now expect the error. Help pages and openapi are updated.
+
+    Overlap: none, main has no new commits. I told DEV-1824's session about the change to `routes/config.rs` and `openapi.json`.
+  report:
+    commits:
+    - hash: 83d7044a0c524934eb9db4cfc48fbd5d9d0c9427
+      what: unknown project is an error for read commands, config REST and MCP
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest dev1825 (8 of 9 failed before the fix)
+      result: passed
+    - command: cargo nextest, 1474 related tests by name
+      result: passed
+    - command: cargo nextest, 877 tests in other files that use --project or config show
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full npm test and npm run smoke
+      result: not_run
+      reason: left to the merge
+    next: merge
+  job: job-20261225T150953.331Z-24
+- date: 2026-12-25T15:47:25.607922+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Reviewed commit `83d7044a0` (`main..HEAD`, 37 files) against DEV-1825's "Done when", related tickets (`DEV-1694`, `DEV-1695`, `DEV-1583`, `DEV-1824`), and recent commits on `main`.
+    - Verified `existing_project`, `project_in`, and `unknown_project` in `crates/lotar-core/src/utils/project.rs` preserve prefix/case/full-name/unnamed-project resolution and DEV-1694's non-collision rule while rejecting unknown projects with exit 1 (text and JSON) across `list`, `config show`, all project-scoped `stats` subcommands, `changelog`, `sprint backlog`, and `release backlog`.
+    - Verified `ConfigService::read_scope` in `crates/lotar-lib/src/services/config_service.rs`, `routes/config.rs`, and `mcp/server/handlers/config.rs` return 404 / MCP error for unknown projects while keeping the unset default project working and resolving full names to their own project settings; REST task/sprint/release/hub list routes remain unchanged.
+    - Verified `AllRepos::open` in `crates/lotar-lib/src/cli/handlers/task/all_repos.rs` fails only when no registered repo holds the project and includes unread-repo warnings.
+    - Verified `crates/lotar-lib/tests/dev1825_unknown_project_read_test.rs`, updated `dev1583` and `dev75` tests, help docs, and `docs/openapi.json` match the contract.
+    - Reran `npm run lint`, 47 targeted Rust nextest tests (`dev1825`, `dev1583`, `dev75`, `dev1694`, `dev1695`, `dev1575`), and `npm run test:changed` (1 UI unit spec, 13 smoke specs / 41 tests): all passed. No files modified; no follow-up tickets filed.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev --workspace --all-features (47 tests across dev1825, dev1583, dev75, dev1694, dev1695, dev1575)
+      result: passed
+    - command: npm run test:changed (1 UI unit + 13 smoke specs / 41 tests)
+      result: passed
+    - command: full npm test and npm run smoke
+      result: not_run
+      reason: left to merge
+    next: merge
+  job: job-20261225T153355.106Z-86
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aabfe5e65a6d7f55c0026121030d6d9dc0ce50ca607d8ac5466bfdd87ad9ba7f6
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A84f224d8dc35bcae1937f290c87a7381cfd8736bf937a78f244cfd498524501d
+description: |-
+  A mistyped `--project` on a read command answers "nothing found" with exit 0, so a typo looks like an empty project.
+
+  **Reproduced** on `0.18.0-next.28`, scratch workspace with project WEB:
+  - `lotar list --project WBE` and `lotar list project:WBE`: `No tasks found matching the search criteria.`
+  - `lotar config show --project WBE` prints `Project configuration (WBE)` with inherited settings. REST `/api/config/show?project=WBE` and MCP `config_show` answer the same way.
+  - `lotar stats distribution --field status --project WBE`, `stats due`, `stats age`, `stats churn`, `changelog`, `sprint backlog` and `release backlog` report nothing, exit 0. `release backlog` says `Every open ticket is in a release.`
+
+  `config set --project WBE` (DEV-1049, DEV-1695), `config validate --project WBE`, `/api/projects/stats` and `/api/activity/feed` already refuse it. An unknown status in `lotar list` is an error too.
+
+  **Where:** these callers use `resolve_project_input` (`crates/lotar-core/src/utils/project.rs`), which returns a prefix for a new project when none matches. `find_project` in the same file returns `None`, but doesn't cover an unnamed project found by its generated prefix.
+
+  **Watch out:** commands that create a project from a new name (`lotar add`, `scan`, `sync pull`) keep doing so. `list --project AUTHOR` next to AUTH must not show AUTH's tickets (DEV-1694). `LOTAR_PROJECT` and `default.project` may name a project that doesn't exist yet. REST `/api/tasks/list` and the sprint, release and hub routes return empty lists on purpose for a project no folder holds (`dev1575_hub_records_test.rs`): leave them.
+
+  ## Done when
+  - [ ] With an explicit `--project` (or `project:`) that names no project, the read commands listed above fail with exit 1, name the value and list the existing projects; `--format json` gives the same as a JSON error.
+  - [ ] `/api/config/show?project=WBE` and `/api/config/inspect?project=WBE` return 404, MCP `config_show` returns an error.
+  - [ ] Prefixes in any case, configured names and full names of unnamed projects work as before; an existing project without tickets still answers "no tasks", exit 0.
+  - [ ] `lotar list --all-repos --project X` fails only when no registered repo holds X.
+  - [ ] Without `--project`, a workspace with no project yet behaves as before.
+  - [ ] A test that fails before the fix covers the CLI commands, REST and MCP; `docs/help/list.md` and `docs/help/config.md` say it.
+tags:
+- spare
+- job-paused
+history:
+- at: 2026-12-25T15:09:08.511451+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1049","DEV-1695"]}'
+- at: 2026-12-25T15:09:09.671464+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-25T15:09:53.013939+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-25T15:09:53.141059+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-25T15:13:04.905184+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-25T15:13:10.496466+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aabfe5e65a6d7f55c0026121030d6d9dc0ce50ca607d8ac5466bfdd87ad9ba7f6
+- at: 2026-12-25T15:26:30.519040+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1824"]}'
+- at: 2026-12-25T15:33:31.768159+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1583"]}'
+- at: 2026-12-25T15:33:52.834155+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-25T15:43:33.692518+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A84f224d8dc35bcae1937f290c87a7381cfd8736bf937a78f244cfd498524501d
+- at: 2026-12-25T15:45:21.238254+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1829"]}'
+- at: 2026-12-25T15:47:35.371242+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-25T15:48:30.470675+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+- at: 2026-12-25T15:54:27.312591+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, job-paused
+- at: 2026-12-25T16:05:51.279814+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1829"]}'
+fix_provider: claude

@@ -267,6 +267,7 @@ pub(crate) fn handle_sprint_update(req: JsonRpcRequest) -> JsonRpcResponse {
 
     let mut params = req.params.clone();
     if let Value::Object(ref mut obj) = params {
+        obj.remove("sprint_id");
         obj.insert("sprint".to_string(), Value::from(sprint_id));
     }
     let body: SprintUpdateRequest = match serde_json::from_value(params) {

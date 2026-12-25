@@ -203,7 +203,7 @@ fn validate_arguments(spec: &ToolSpec, arguments: &Value) -> Result<(), Vec<Stri
 ///
 /// Returns the response plus the structured domain error when one was
 /// converted (used by the `tools/call` wrapper).
-pub(crate) fn invoke_tool(spec: &ToolSpec, id: Option<Value>, arguments: Value) -> (JsonRpcResponse, Option<DomainError>) {
+pub(crate) fn invoke_tool(spec: &ToolSpec, id: Option<Value>, mut arguments: Value) -> (JsonRpcResponse, Option<DomainError>) {
     if !arguments.is_object() {
         return (invalid_params(id, spec.name, &["arguments must be an object".to_string()]), None);
     }
@@ -212,7 +212,9 @@ pub(crate) fn invoke_tool(spec: &ToolSpec, id: Option<Value>, arguments: Value) 
     }
 
     // Archived tasks are read-only unless the call is forced (DEV-4).
-    let _archived_writes = crate::storage::operations::allow_archived_writes(arguments.get("force_archived").and_then(Value::as_bool).unwrap_or(false));
+    // Taken out here: the request types the handlers read don't know it.
+    let force_archived = arguments.as_object_mut().and_then(|arguments| arguments.remove("force_archived"));
+    let _archived_writes = crate::storage::operations::allow_archived_writes(force_archived.and_then(|force| force.as_bool()).unwrap_or(false));
     let request = JsonRpcRequest { jsonrpc: "2.0".into(), id, method: spec.method.into(), params: arguments };
     let mut response = (spec.handler)(request);
 

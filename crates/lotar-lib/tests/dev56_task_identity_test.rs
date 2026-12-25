@@ -213,7 +213,7 @@ fn hyphenated_prefix_reference_and_sprint_boundaries() {
     assert_eq!(resp.status, 200, "attachment remove: {}", resp.body.len());
 
     // Sprint create + assign the hyphenated task.
-    let resp = api.handle_request(&mk_req("POST", "/api/sprints/create", &[], json!({"name": "Ops sprint"})));
+    let resp = api.handle_request(&mk_req("POST", "/api/sprints/create", &[], json!({"label": "Ops sprint"})));
     assert_eq!(resp.status, 200, "create sprint: {}", resp.body.len());
     let resp = api.handle_request(&mk_req("POST", "/api/sprints/add", &[], json!({"sprint": 1, "tasks": [id, id2], "allow_closed": true})));
     assert_eq!(resp.status, 200, "sprint assign hyphenated ids: {}", String::from_utf8_lossy(&resp.body));
@@ -441,7 +441,7 @@ fn padded_alias_sprint_membership_is_canonical_across_reload() {
     let fx = isolated_workspace();
     let api = server();
     rest_create(&api, "TP", "Padded member");
-    let resp = api.handle_request(&mk_req("POST", "/api/sprints/create", &[], json!({"name": "Canonical sprint"})));
+    let resp = api.handle_request(&mk_req("POST", "/api/sprints/create", &[], json!({"label": "Canonical sprint"})));
     assert_eq!(resp.status, 200, "{}", String::from_utf8_lossy(&resp.body));
 
     // Legacy sprint file carrying a PADDED membership spelling.

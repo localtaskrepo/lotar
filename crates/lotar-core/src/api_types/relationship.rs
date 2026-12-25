@@ -206,6 +206,7 @@ pub struct CrossRepoTaskDTO {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct RelationshipMutationRequest {
     pub source: String,
     pub target: String,
@@ -224,12 +225,14 @@ pub struct RelationshipMutationResponse {
 
 /// Several links of one task, added all or none (DEV-1597).
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct RelationshipAddRequest {
     pub source: String,
     pub links: Vec<RelationshipLink>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct RelationshipLink {
     pub kind: RelationshipField,
     pub target: String,
@@ -254,6 +257,7 @@ pub struct RelationshipLinkResult {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
 pub struct RelationshipRepairRequest {
     pub project: Option<String>,
     #[serde(default)]

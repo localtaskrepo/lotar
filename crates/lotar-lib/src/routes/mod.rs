@@ -155,6 +155,14 @@ pub(super) fn parse_body_or_empty<T: serde::de::DeserializeOwned>(req: &HttpRequ
     parse_body(req)
 }
 
+/// The JSON object of a request read key by key, or the 400 response to
+/// return, also when it names a field outside `known`. An empty body is `{}`.
+pub(super) fn parse_object(req: &HttpRequest, known: &[&str]) -> Result<serde_json::Value, HttpResponse> {
+    let body = parse_body_or_empty(req)?;
+    crate::api_types::reject_unknown_keys(&body, known, &[]).map_err(bad_request)?;
+    Ok(body)
+}
+
 /// Response for a configuration or automation write: broadcasts
 /// `config_updated` only for genuine writes (DEV-102; no-ops keep the stored
 /// bytes) and reports the validation outcome.

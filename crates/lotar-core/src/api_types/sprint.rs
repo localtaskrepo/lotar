@@ -19,6 +19,7 @@ impl SprintSelector {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
 pub struct SprintAssignmentRequest {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sprint: Option<SprintSelector>,
@@ -37,6 +38,7 @@ pub struct SprintAssignmentRequest {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
 pub struct SprintCreateRequest {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
@@ -71,6 +73,7 @@ pub struct SprintCreateResponse {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct SprintUpdateRequest {
     pub sprint: u32,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -130,6 +133,7 @@ pub struct SprintAssignmentResponse {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
 pub struct SprintDeleteRequest {
     pub sprint: u32,
     #[serde(default)]

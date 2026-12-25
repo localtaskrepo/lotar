@@ -126,7 +126,8 @@ impl TaskUpdate {
     }
 }
 
-fn reject_unknown_keys(body: &Value, known: &[&str], extra: &[&str]) -> Result<(), String> {
+/// Refuse a body that is no object or names a field outside `known` and `extra`.
+pub fn reject_unknown_keys(body: &Value, known: &[&str], extra: &[&str]) -> Result<(), String> {
     let Some(map) = body.as_object() else {
         return Err("Expected a JSON object".to_string());
     };

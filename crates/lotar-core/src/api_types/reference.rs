@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use super::TaskDTO;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct AttachmentUploadRequest {
     pub id: String,
     pub filename: String,
@@ -27,6 +28,7 @@ pub struct AttachmentUploadResponse {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct AttachmentReorderRequest {
     pub id: String,
     /// The task's attachments (stored names) in their new order. Must list
@@ -35,6 +37,7 @@ pub struct AttachmentReorderRequest {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct AttachmentInfoRequest {
     #[serde(default)]
     pub project: Option<String>,
@@ -58,6 +61,7 @@ pub struct AttachmentInfoResponse {
 
 /// File names found in ticket text, to look up in the repository (DEV-549).
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct FileResolveRequest {
     /// Directory of the repository file the references appear in, for
     /// relative links inside repository markdown.
@@ -83,6 +87,7 @@ pub struct FileResolveResponse {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct AttachmentRemoveRequest {
     pub id: String,
     pub stored_path: String,
@@ -96,6 +101,7 @@ pub struct AttachmentRemoveResponse {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct LinkReferenceAddRequest {
     pub id: String,
     pub url: String,
@@ -108,6 +114,7 @@ pub struct LinkReferenceAddResponse {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct LinkReferenceRemoveRequest {
     pub id: String,
     pub url: String,
@@ -120,6 +127,7 @@ pub struct LinkReferenceRemoveResponse {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct CodeReferenceAddRequest {
     pub id: String,
     pub code: String,
@@ -132,6 +140,7 @@ pub struct CodeReferenceAddResponse {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct CodeReferenceRemoveRequest {
     pub id: String,
     pub code: String,
@@ -144,6 +153,7 @@ pub struct CodeReferenceRemoveResponse {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct FileReferenceAddRequest {
     pub id: String,
     /// Repository-relative file path (never a managed attachments-store
@@ -158,6 +168,7 @@ pub struct FileReferenceAddResponse {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct FileReferenceRemoveRequest {
     pub id: String,
     pub path: String,
@@ -170,6 +181,7 @@ pub struct FileReferenceRemoveResponse {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct GenericReferenceAddRequest {
     pub id: String,
     pub kind: String,
@@ -183,6 +195,7 @@ pub struct GenericReferenceAddResponse {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct GenericReferenceRemoveRequest {
     pub id: String,
     pub kind: String,

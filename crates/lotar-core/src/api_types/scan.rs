@@ -3,12 +3,14 @@
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ScanTarget {
     pub file: String,
     pub line: usize,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
 pub struct ScanRequest {
     #[serde(skip_serializing_if = "Vec::is_empty", default)]
     pub paths: Vec<String>,

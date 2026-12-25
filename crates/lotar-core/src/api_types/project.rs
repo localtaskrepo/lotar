@@ -61,6 +61,7 @@ pub struct BrandingUploadResponse {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct BrandingUploadRequest {
     /// `logo`, `logo-dark` or `icon`.
     pub image: String,
@@ -104,6 +105,7 @@ pub struct TaskValuesDTO {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ProjectCreateRequest {
     /// Required: empty only so the route can answer "Project name is required".
     #[serde(default)]

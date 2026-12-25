@@ -4,6 +4,7 @@ priority: Low
 type: Chore
 reporter: claude
 created: 2026-12-24T18:00:15.937061+00:00
+modified: 2026-12-25T15:43:50.957647+00:00
 due_date: 2027-01-04
 relationships:
   depends_on:
@@ -11,6 +12,7 @@ relationships:
   - DEV-1523
   related:
   - DEV-1730
+  - DEV-1826
 description: |-
   DEV-1750 made `lotar <command> -h` a short option list, put it at the top of `--help`, and added a `lotar add` line to the job prompt. This checks whether agents now look less and get their answer in one call.
 
@@ -23,3 +25,9 @@ description: |-
   - [ ] The result is commented here. If the counts did not drop and the output is still cut, a follow-up ticket names what agents searched for.
 tags:
 - waits
+history:
+- at: 2026-12-25T15:43:50.957647+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1826"]}'

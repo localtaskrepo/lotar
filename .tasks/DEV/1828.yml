@@ -1,0 +1,124 @@
+title: lotar scan makes tickets from ordinary comments such as '// Feature flags are read once' and writes IDs into them
+status: Reviewing
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@review'
+created: 2026-12-25T15:45:01.527068+00:00
+modified: 2026-12-25T16:04:11.192869+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-1827
+  - DEV-261
+comments:
+- date: 2026-12-25T16:03:46.444439+00:00
+  author: antigravity
+  text: |-
+    Fixed `lotar scan` signal-word matching, title separator stripping, and docs on `agent/DEV-1828` (`d1315cc2c`).
+
+    - Unified discovery and editing on `Scanner::match_signal_in_body` in `crates/lotar-core/src/scanner.rs` (wired `with_issue_type_words` through `crates/lotar-core/src/utils/scan.rs`, `crates/lotar-lib/src/services/scan_service.rs`, `crates/lotar-lib/src/cli/handlers/scan_handler.rs`, and `crates/lotar-lib/src/services/verify_service.rs`).
+    - Issue-type words (including `BUG`) now match only when followed by `:`, `(`, `[`, a space-preceded dash, or in ALL CAPS; no signal word matches before `-` or `!(` (`Bug-free`, `TODO-list`, `todo!()`); `NOTE` stays `:`/`(`; `TODO`/`FIXME`/`HACK` and non-issue custom signal words work in any case without punctuation.
+    - Stripped leading title separators (`-`, `--`, `—`, `,`, `!:`, `?:`, and after `TODO(bob)`) in `Scanner::strip_title_separator` while preserving inner dashes (`TODO: colon - inner`), and verified the signal word before stripping inline attributes in `suggest_source_insertion`.
+    - Added unit tests in `crates/lotar-core/src/scanner.rs` (same comment list for discovery and editing) and CLI/REST/`--reanchor` integration tests in `crates/lotar-lib/tests/dev1828_scan_signal_rules_test.rs`.
+    - Updated `docs/help/scan.md`, `docs/help/config.md`, `docs/help/config-reference.md`, and `docs/help/environment.md`.
+    - Overlap with `main`: none (`git log HEAD..main` empty; `git merge-tree --write-tree main HEAD` clean).
+  report:
+    commits:
+    - hash: d1315cc2c
+      what: Unify scan signal-word matching, strip leading title separators, and update help docs
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev1828_scan_signal_rules_test::/) | test(/^scanner_features_test::/) | test(/^scanner_integration_test::/) | test(/^scan_bidir_references_test::/) | test(/^dev1628_scan_failed_line_test::/) | test(/^dev285_scan_rename_test::/) | test(/^utils_scan_test::/) | test(/^mentions_toggle_and_reanchor_test::/) | test(/^dev138_verify_test::/) | test(/scanner::tests::/) | test(/scan_service::/) | test(/scan_handler::/)'
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    next: Review commit d1315cc2c on agent/DEV-1828 and merge once approved.
+  job: job-20261225T154819.501Z-114
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A558f934153c42306dbf40499b1137c3b6c4909291e74fcf78f67616621e5c477
+description: |-
+  `lotar scan` treats any comment that starts with an issue type word (Feature, Bug, Chore, Epic) as a TODO, also in a normal sentence. It creates a ticket and writes the ID into the source file. `scan.enable_ticket_words` is on by default, so a first scan of a normal repo does this.
+
+  **Reproduced** on `0.18.0-next.28` in a scratch project:
+
+  | Comment | After `lotar scan` | Ticket title |
+  | --- | --- | --- |
+  | `// Feature flags are read once at startup.` | `// Feature (XXX-1) flags are read once at startup.` | `flags are read once at startup.` |
+  | `// Bug-free by design.` | `// Bug (XXX-5)-free by design.` | `-free by design.` |
+  | `// TODO-list widget renders here.` | `// TODO (XXX-6)-list widget renders here.` | `-list widget renders here.` |
+  | `// todo!() panics here` | `// todo (XXX-17)!() panics here` | `!() panics here` |
+  | `// TODO - dash` | `// TODO (XXX-8) - dash` | `- dash` |
+  | `// TODO, comma` | `// TODO (XXX-11), comma` | `, comma` |
+  | `// TODO(bob) - named dash` | `// TODO (XXX-13)(bob) - named dash` | `- named dash` |
+
+  On lotar's own source, `lotar scan --dry-run crates view/api view/pages view/composables view/components` finds 12 comments: 7 are such sentences (for example `/// Bug-like task types` in `crates/lotar-lib/src/services/insights.rs`), 5 are `Note:` remarks. None is a real TODO.
+
+  **Where:** `process_comment_line` in `crates/lotar-core/src/scanner.rs`. NOTE already needs a colon or a parenthesis there (DEV-285); the other words don't. `matched_source_comment_range` in the same file has its own check of the first word, without the NOTE rule: use one check for finding and editing (DEV-261 was a mismatch between the two).
+
+  **Proposed rule** (from the agent that found this, not an owner decision):
+  - Issue type words, BUG included, count when followed by `:`, `(`, `[` or a dash with a space before it. Without one of these they count only in capitals (`// BUG crashes on empty input`).
+  - TODO, FIXME, HACK and words from `scan.signal_words` that are no issue type keep working without punctuation, in any case (`// todo fix this`).
+  - No word counts when `-` or `!(` follows it directly (`Bug-free`, `TODO-list`, `todo!()`).
+  - NOTE stays as it is.
+
+  ## Done when
+  - [x] The first four comments in the table are no findings: no ticket, source unchanged, in `lotar scan`, `--dry-run`, and `POST /api/scan/run` (the Scan page uses it).
+  - [x] `Feature: x`, `Bug (ABC-1): x`, `Bug [priority=high] x`, `Bug - x`, `BUG x`, `TODO x`, `todo x`, `FIXME x`, `HACK x` and a custom signal word without a colon are still findings.
+  - [x] Titles don't start with the separator: `TODO - dash`, `TODO -- dash`, `TODO — dash`, `TODO, dash`, `TODO!: dash`, `TODO?: dash` and `TODO(bob) - dash` all give the title `dash`. A dash inside the text stays (`TODO: colon - inner`).
+  - [x] A comment that already carries a known ticket ID keeps its code reference, also when it is no finding any more (with `scan.enable_mentions` on), and `--reanchor` doesn't remove it.
+  - [x] A test that fails before the fix covers finding and editing with the same list of comments.
+  - [x] `docs/help/scan.md` (Signal words) and the `scan.enable_ticket_words` lines in `docs/help/config.md`, `docs/help/config-reference.md` and `docs/help/environment.md` state the rule.
+
+  Note on the numbers above: the dry run on lotar's source says `Found 15 TODO comment(s)` and lists the 12 it would turn into tickets.
+tags:
+- spare
+history:
+- at: 2026-12-25T15:45:21.647657+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-25T15:45:36.241032+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -0 lines
+- at: 2026-12-25T15:48:04.743389+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-25T15:48:10.835176+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-25T15:50:18.942499+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-25T15:51:36.307995+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A558f934153c42306dbf40499b1137c3b6c4909291e74fcf78f67616621e5c477
+- at: 2026-12-25T16:03:46.252765+00:00
+  actor: antigravity
+  changes:
+  - field: description
+    new: +6 -6 lines
+- at: 2026-12-25T16:04:11.192869+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: antigravity

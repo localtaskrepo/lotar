@@ -23,10 +23,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
 
     api_server.register_handler("POST", "/api/config/set", |req: &HttpRequest| {
         let resolver = try_response!(resolve_tasks_dir());
-        let body: serde_json::Value = match parse_body_or_empty(req) {
-            Ok(body) => body,
-            Err(response) => return response,
-        };
+        let body = try_response!(parse_object(req, &["values", "global", "project"]));
         let values = body.get("values").and_then(|v| v.as_object()).cloned().unwrap_or_default();
         let mut map = std::collections::BTreeMap::new();
         for (k, v) in values.iter() {
