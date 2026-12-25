@@ -116,7 +116,7 @@ fn question_from_args(options: &[String], sets: &[String], recommended: Option<S
             "type" => set.task_type = Some(value),
             "due_date" | "due" => set.due_date = Some(value),
             "effort" => set.effort = Some(value),
-            "tags" | "tag" => set.tags = Some(value.split(',').map(str::trim).filter(|tag| !tag.is_empty()).map(str::to_string).collect()),
+            "tags" | "tag" => set.tags = Some(crate::utils::tags::split_tag_list(&value).map(str::to_string).collect()),
             other => return Err(format!("--set '{raw}': an option cannot set '{other}' (fields: {})", OPTION_SET_FIELDS.join(", ")).into()),
         }
     }

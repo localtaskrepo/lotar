@@ -3,9 +3,9 @@ status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-shots'
 created: 2026-12-24T17:57:41.469563+00:00
-modified: 2026-12-25T03:29:18.526291+00:00
+modified: 2026-12-25T04:02:12.182882+00:00
 effort: 2.30pt
 relationships:
   depends_on:
@@ -72,21 +72,53 @@ comments:
     - **Read:** the ticket, DEV-1744, the fix comment, the diff `main...HEAD` and main's DEV-1613 versions of the files. The diff by itself looked sound: the fit loop re-measures on resize and on new reasons, and the unit and smoke tests cover 8 and 20 reasons.
     - **Not run:** `worktree.ts create`, lint, the unit and smoke tests, the app and my own screenshots. The code can't merge, so checks on it would say nothing about what lands. I didn't open the fix agent's screenshots either: they show the old layout.
   job: job-20261225T012403.678Z-57
+- date: 2026-12-25T04:01:42.242179+00:00
+  author: claude
+  text: |-
+    Fixed the review's findings: the branch is rebased onto main, whose new layout already shows every count. What's left is a smoke check and a help sentence.
+
+    - **Conflicts:** rebased onto `d71cb61d1`; `df8ae5679` is now `c9a1fcdd8`. The fit loop, `+N` and their unit test are gone; `AgentQueueState.vue` is the same as on main.
+    - **Bug on main:** no longer there. At 390 px with 8 and 20 reasons, the opened line wraps and shows every count. The header shows three reasons with counts, then `5 more` or `17 more`.
+    - **Smoke check:** `shows why work waits` in `smoke/tests/ui.agent-jobs.smoke.spec.ts` now checks both cases, in the line and the header. With CSS added by hand that clips the text, the check reported the cut-off counts.
+    - **Help:** `docs/help/agent.md` says the header has counts and how many more reasons there are, and that the line wraps on a narrow screen.
+    - **Not changed:** a count can wrap to the start of the next line, away from its reason (visible at 1440 px). It is still readable.
+
+    Screenshots of the current page with 20 reasons. They replace the 12 of the old layout; there is no before set because this branch no longer changes the page.
+    - 390: [light](attachment:agents-waits-new-light-390.984f60bb768edcdfb580a6c799ae5091.png), [dark](attachment:agents-waits-new-dark-390.21e49a2b0ad5a71d5b27f1c6ec463354.png)
+    - 1440: [light](attachment:agents-waits-new-light-1440.055184ec0cc46865e62d282a8385f2f6.png), [dark](attachment:agents-waits-new-dark-1440.a133d227b8a2d75ada32ca7a916aba99.png)
+    - 1920: [light](attachment:agents-waits-new-light-1920.8c434cd9a96f7d2e33fe83c21e309f4d.png), [dark](attachment:agents-waits-new-dark-1920.eefaed1d058efbd34774defc2aafb2fc.png)
+  report:
+    commits:
+    - hash: c9a1fcdd8
+      what: smoke check that no wait count is cut off on a phone, and the help sentence
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: its parts run separately
+    - command: npm run test:changed
+      result: passed
+      reason: ui.agent-jobs smoke spec, 23 tests
+    - command: vitest AgentQueueState + markdownFileReferences
+      result: passed
+      reason: 17 tests
+    - command: nextest, six specs that read docs/help
+      result: passed
+      reason: 35 tests
+    - command: full Rust, UI and smoke suites
+      result: not_run
+      reason: the merge runs them
+    next: Review c9a1fcdd8
+  job: job-20261225T035307.586Z-64
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A28783104493ce26dd8f90c6a86d3ccafc770467f67ec2e65bf450aebfbaab26b
-- attachment: agents-after-dark-1440.7d91ad99e3b0dee7c4f273276a50aeba.png
-- attachment: agents-after-dark-1920.9b001955c593b46180204ca8b14d1372.png
-- attachment: agents-after-dark-390.388ae5bac1eb7352a46abcc1f05f6654.png
-- attachment: agents-after-light-1440.0dc1c0b00a7a072e5189e70314c405a1.png
-- attachment: agents-after-light-1920.49141df8969a254ce36c1cb865cb7b2a.png
-- attachment: agents-after-light-390.2b87e59c452bd52ea30d2bd4af37de83.png
-- attachment: agents-before-dark-1440.7d91ad99e3b0dee7c4f273276a50aeba.png
-- attachment: agents-before-dark-1920.9b001955c593b46180204ca8b14d1372.png
-- attachment: agents-before-dark-390.b3f93e11ac55041cd8c8e29af8639eb0.png
-- attachment: agents-before-light-1440.0dc1c0b00a7a072e5189e70314c405a1.png
-- attachment: agents-before-light-1920.49141df8969a254ce36c1cb865cb7b2a.png
-- attachment: agents-before-light-390.450affa36e6c50f50bd0ab1d48814cfd.png
+- attachment: agents-waits-new-dark-1440.a133d227b8a2d75ada32ca7a916aba99.png
+- attachment: agents-waits-new-dark-1920.eefaed1d058efbd34774defc2aafb2fc.png
+- attachment: agents-waits-new-dark-390.21e49a2b0ad5a71d5b27f1c6ec463354.png
+- attachment: agents-waits-new-light-1440.055184ec0cc46865e62d282a8385f2f6.png
+- attachment: agents-waits-new-light-1920.8c434cd9a96f7d2e33fe83c21e309f4d.png
+- attachment: agents-waits-new-light-390.984f60bb768edcdfb580a6c799ae5091.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2b6a1ae1738ba1660b3a0ff48269bc5a6834193e206e9e6dc166f752a24af4fb
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A28dbafc741b31de264ac61b2fadbae795fb90e625021c4661a2c877871155150
 description: 'Found: reviewing DEV-1744. Its phone CSS in view/features/agents/AgentQueueState.vue (narrower gap, label min-width 1em) fits seven reasons at 390 px; the fix comment says eight or more can still cut off the last count, against the line''s rule that counts never shorten. Eight is reachable: each distinct waits_for text is its own reason next to the memory, disk, load, provider, pause, load-paused and check-lock holds. Check: smoke/tests/ui.agent-jobs.smoke.spec.ts ''shows why work waits'' with eight reasons at 390 px, queueLineFit counts true. Done when: every count shows at 390 px whatever the number of reasons (for example by folding the rest into a +N count), with a smoke assertion.'
 tags:
 - ui
@@ -183,4 +215,114 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1786"]}'
+- at: 2026-12-25T03:53:14.569648+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-25T03:53:15.873414+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A28dbafc741b31de264ac61b2fadbae795fb90e625021c4661a2c877871155150
+- at: 2026-12-25T04:01:26.744930+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-waits-new-light-1920.8c434cd9a96f7d2e33fe83c21e309f4d.png
+- at: 2026-12-25T04:01:26.819913+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:agents-after-light-1920.49141df8969a254ce36c1cb865cb7b2a.png
+- at: 2026-12-25T04:01:26.948141+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-waits-new-light-1440.055184ec0cc46865e62d282a8385f2f6.png
+- at: 2026-12-25T04:01:27.011297+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:agents-after-light-1440.0dc1c0b00a7a072e5189e70314c405a1.png
+- at: 2026-12-25T04:01:27.150116+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-waits-new-light-390.984f60bb768edcdfb580a6c799ae5091.png
+- at: 2026-12-25T04:01:27.216112+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:agents-after-light-390.2b87e59c452bd52ea30d2bd4af37de83.png
+- at: 2026-12-25T04:01:27.348714+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-waits-new-dark-1920.eefaed1d058efbd34774defc2aafb2fc.png
+- at: 2026-12-25T04:01:27.410719+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:agents-after-dark-1920.9b001955c593b46180204ca8b14d1372.png
+- at: 2026-12-25T04:01:27.548495+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-waits-new-dark-1440.a133d227b8a2d75ada32ca7a916aba99.png
+- at: 2026-12-25T04:01:27.611261+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:agents-after-dark-1440.7d91ad99e3b0dee7c4f273276a50aeba.png
+- at: 2026-12-25T04:01:27.739585+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-waits-new-dark-390.21e49a2b0ad5a71d5b27f1c6ec463354.png
+- at: 2026-12-25T04:01:27.815109+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:agents-after-dark-390.388ae5bac1eb7352a46abcc1f05f6654.png
+- at: 2026-12-25T04:01:27.930469+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:agents-before-dark-1440.7d91ad99e3b0dee7c4f273276a50aeba.png
+- at: 2026-12-25T04:01:28.039478+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:agents-before-dark-1920.9b001955c593b46180204ca8b14d1372.png
+- at: 2026-12-25T04:01:28.146944+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:agents-before-dark-390.b3f93e11ac55041cd8c8e29af8639eb0.png
+- at: 2026-12-25T04:01:28.250504+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:agents-before-light-1440.0dc1c0b00a7a072e5189e70314c405a1.png
+- at: 2026-12-25T04:01:28.355477+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:agents-before-light-1920.49141df8969a254ce36c1cb865cb7b2a.png
+- at: 2026-12-25T04:01:28.463276+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:agents-before-light-390.450affa36e6c50f50bd0ab1d48814cfd.png
+- at: 2026-12-25T04:02:12.182882+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
 fix_provider: claude

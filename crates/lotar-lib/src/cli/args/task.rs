@@ -186,7 +186,7 @@ pub struct AddArgs {
     #[arg(long, short = 'D', alias = "desc", allow_hyphen_values = true)]
     pub description: Option<String>,
 
-    /// Tags (can be used multiple times)
+    /// Tags (repeatable or comma-separated)
     #[arg(long = "tag", short = 'i')]
     #[serde(default)]
     pub tags: Vec<String>,
@@ -785,7 +785,7 @@ pub struct TaskAddArgs {
     #[arg(long, short = 'D', alias = "desc", allow_hyphen_values = true)]
     pub description: Option<String>,
 
-    /// Tags (can be used multiple times)
+    /// Tags (repeatable or comma-separated)
     #[arg(long = "tag", short = 'i')]
     #[serde(default)]
     pub tags: Vec<String>,
@@ -929,12 +929,12 @@ pub struct TaskEditArgs {
     #[serde(default)]
     pub uncheck: Vec<String>,
 
-    /// Add tags (can be used multiple times)
+    /// Add tags (repeatable or comma-separated)
     #[arg(long = "tag", short = 'i')]
     #[serde(default, alias = "tags")]
     pub tags: Vec<String>,
 
-    /// Remove a tag (can be used multiple times)
+    /// Remove tags (repeatable or comma-separated); a tag saved with its comma goes first
     #[arg(long = "untag", value_name = "TAG")]
     #[serde(default)]
     pub untag: Vec<String>,

@@ -1,15 +1,75 @@
 title: lotar add --tag ui,api saves one tag named 'ui,api' instead of two tags
-status: Todo
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-25T03:05:39.823014+00:00
-modified: 2026-12-25T03:07:01.111437+00:00
+modified: 2026-12-25T04:01:50.149714+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1787
+  - DEV-1788
+  - DEV-1791
+  - DEV-1685
+  - DEV-1759
+comments:
+- date: 2026-12-25T03:56:56.573410+00:00
+  author: claude
+  text: |-
+    `--tag ui,api` now saves `ui` and `api`, on `lotar add`, `lotar task add` and `lotar edit`.
+
+    - **Checked one by one**: `--tag ui,nope` fails with `Tag 'nope' is not allowed` and saves nothing.
+    - **`--untag a,b`** removes a tag saved as `a,b` if the ticket has one, else `a` and `b`. `--tag a,b --untag a,b` turns an old joined tag into the two.
+    - **My choice**: a value with no tag in it, such as `--tag ","`, is refused, as `--tag ""` already was.
+    - **Unchanged, now tested**: REST and MCP arrays, `default.tags` and `lotar list --tag a,b` still treat `a,b` as one tag.
+    - **Tests**: `dev1790_comma_tags_test.rs`; four of its six tests failed before the fix, the other two guard what stays the same.
+    - Option help, `docs/help/add.md` and `docs/help/task.md` describe comma lists.
+    - No overlap with `main` or the running threads (DEV-1788, DEV-1791); no script found in the other repos passes a tag with a comma.
+  report:
+    commits:
+    - hash: d8a295fca
+      what: --tag and --untag read comma lists
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: 'cargo nextest run (302 tests: tags, edit, scan, help, questions, search)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: review
+  job: job-20261225T030701.650Z-27
+- date: 2026-12-25T04:01:17.126088+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read `d8a295fca` (the only commit on `main..HEAD`), the ticket, and the last commits on `main` to the touched files (DEV-1759 `normalize_tags`, DEV-1685 question tags). Nothing on `main` since conflicts with this change.
+    - **Done when, all met**: `validate_tag_list` in `crates/lotar-lib/src/cli/validation.rs` checks each tag of a list on its own. It is used for `add`/`task add` in `handlers/mod.rs` and for `edit` in `handlers/task/edit.rs`. `--untag` removes a tag saved with its comma before it removes the parts. `default.tags`, REST, MCP and `list --tag` are unchanged, and tests cover them.
+    - `lotar scan` builds `AddArgs` with tags it has already split, so splitting again changes nothing. The question `--set` now uses the shared `split_tag_list` and behaves as before.
+    - Refusing `--tag ","` matches the existing refusal of `--tag ""`. That is a small call within scope, not an owner decision.
+    - Help text, `docs/help/add.md` and `docs/help/task.md` agree with the code. No stray files; the worktree is clean after the checks.
+    - Reran the new tests plus the other tag tests: 56 passed. `npm run lint` passed. `worktree.ts create` ran fine.
+    - No minor findings, so no tickets filed.
+  report:
+    checks:
+    - command: cargo nextest run -E 'test(/^dev1790_comma_tags_test::/) | test(/tags/) | test(/cli_arg_deser/)'
+      result: passed
+      reason: 56 tests
+    - command: npm run lint
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+  job: job-20261225T035729.674Z-1
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2f55d3894f01cfb4d8e6defdb6e7e0cc8d90caeeae37dca78190d88ebc2a5386
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac67e92eef7f5b0ee57c81154e76e7366ce47285016d3dcb342d848c869c89b2c
 description: |-
   `--tag` on `add` and `edit` keeps a comma list as one tag, without a warning. `lotar list --status todo,done`, `list tag:a,b`, a question option's `--set "<key>:tags=a,b"` and `[tags=a,b]` in `lotar scan` all read commas as separators. Found in spare pass DEV-1787 with `lotar` 0.18.0-next.18.
 
@@ -28,12 +88,12 @@ description: |-
 
   ## Done when
 
-  - [ ] `lotar add`, `lotar task add` and `lotar edit --tag a,b` save the tags `a` and `b`, the same as `--tag a --tag b`: spaces around a comma are trimmed, empty parts and repeats are dropped.
-  - [ ] Each part is checked against `issue.tags` on its own; the error names the part that isn't allowed, and nothing is saved.
-  - [ ] `--untag a,b` first removes a tag saved as `a,b`, so old ones can be cleaned up; without one it removes `a` and `b`.
-  - [ ] Tag arrays in REST and MCP stay as sent.
-  - [ ] `lotar list --tag a,b` still finds what it finds today.
-  - [ ] Failing test first; the option help and `docs/help/add.md` and `docs/help/task.md` mention comma lists.
+  - [x] `lotar add`, `lotar task add` and `lotar edit --tag a,b` save the tags `a` and `b`, the same as `--tag a --tag b`: spaces around a comma are trimmed, empty parts and repeats are dropped.
+  - [x] Each part is checked against `issue.tags` on its own; the error names the part that isn't allowed, and nothing is saved.
+  - [x] `--untag a,b` first removes a tag saved as `a,b`, so old ones can be cleaned up; without one it removes `a` and `b`.
+  - [x] Tag arrays in REST and MCP stay as sent.
+  - [x] `lotar list --tag a,b` still finds what it finds today.
+  - [x] Failing test first; the option help and `docs/help/add.md` and `docs/help/task.md` mention comma lists.
 tags:
 - spare
 history:
@@ -53,3 +113,62 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-25T03:50:45.106242+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-25T03:50:48.206776+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2f55d3894f01cfb4d8e6defdb6e7e0cc8d90caeeae37dca78190d88ebc2a5386
+- at: 2026-12-25T03:56:52.177638+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+- at: 2026-12-25T03:57:00.438207+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1788","DEV-1791"]}'
+- at: 2026-12-25T03:57:23.946285+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-25T03:59:53.447619+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac67e92eef7f5b0ee57c81154e76e7366ce47285016d3dcb342d848c869c89b2c
+- at: 2026-12-25T04:01:24.463729+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1685","DEV-1759"]}'
+- at: 2026-12-25T04:01:46.136210+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-25T04:01:50.149714+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude

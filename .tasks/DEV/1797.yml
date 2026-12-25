@@ -1,0 +1,119 @@
+title: 'A sprint with length 2w ends an hour off when the clocks change: 23:00 the day before in autumn'
+status: Reviewing
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@review'
+created: 2026-12-25T03:58:51.609340+00:00
+modified: 2026-12-25T04:08:28.235376+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-1788
+comments:
+- date: 2026-12-25T04:08:09.121905+00:00
+  author: claude
+  text: |-
+    A 2-week sprint now ends at the same local time of day, also when the clocks change in between.
+
+    - **Checked in Berlin time:** `starts_at: 2026-10-19`, `length: 2w` ends at `2026-11-01T23:00Z`, local midnight on 2 November (before: `22:00Z`).
+    - **Test first:** `dev1797_sprint_length_dst_test.rs` failed before the fix; it covers autumn, spring, no change, and planned and started sprints.
+    - **Also changed:** `overdue_after` had the same fault. `1d` is now a calendar day, `24h` stays 24 hours.
+    - **Hours in `length`:** still not accepted (days or weeks only), as before.
+    - **Web form:** already counted calendar days, no change.
+    - **Docs:** `docs/help/sprints.md` says how both count.
+    - **Existing test:** `sprint_close_warns_when_past_planned_end` expected 7 × 24 h, so it would have failed around a clock change; it now expects a calendar week.
+    - **Overlap:** none with main. DEV-1788 (`711d86b80`) conflicts in `crates/lotar-core/src/utils/time.rs`, the `use jiff::...` line: keep both imports. Until DEV-1788 lands, `sprint list` and `sprint calendar` still print this end in UTC (`Nov 1 23:00`).
+  report:
+    commits:
+    - hash: 95ea6b00c
+      what: days and weeks in sprint length and overdue_after count as local calendar days
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: its seven steps run separately, clippy and fmt again after the last edit
+    - command: cargo nextest run --cargo-profile dev (sprint, time, config validation tests)
+      result: passed
+      reason: 253 tests
+    - command: npm run test:changed -- --list
+      result: passed
+      reason: picks no UI or smoke spec for these files
+    - command: full Rust, UI and smoke suites
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261225T040216.985Z-5
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afcbe5136dcc24a82c393acdbad465f18b89309539d9e1992c03b8b655472bce3
+description: |-
+  A sprint's `length` is added as hours (2 weeks = 336 h), not as calendar days, so its computed end shifts when the clocks change in between. Seen while working on DEV-1788.
+
+  **Reproduce** (`TZ=Europe/Berlin`): a sprint with `starts_at: 2026-10-19` and `length: 2w`.
+
+  - `lotar sprint list` shows `Oct 19 -> Nov 1 23:00`, expected `Oct 19 -> Nov 2`.
+  - `lotar sprint calendar` shows the end `2026-11-01`, and the burndown stops a day early.
+
+  The end is computed in `derive_status` in `crates/lotar-tasks/src/services/sprint_status.rs`.
+
+  **Done when**
+
+  - [x] Days and weeks in `length` count as local calendar days; hours stay hours.
+  - [x] A failing test first, in a fixed zone, over the autumn and the spring change.
+  - [x] `docs/help/sprints.md` says how `length` counts.
+tags:
+- spare
+custom_fields:
+  finding: bug:sprint-length-dst
+history:
+- at: 2026-12-25T03:58:56.078871+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-25T04:02:11.277444+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-25T04:02:14.891538+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-25T04:03:21.083524+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-25T04:03:26.521170+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afcbe5136dcc24a82c393acdbad465f18b89309539d9e1992c03b8b655472bce3
+- at: 2026-12-25T04:08:03.462013+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T04:08:05.406316+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T04:08:07.463053+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T04:08:28.235376+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

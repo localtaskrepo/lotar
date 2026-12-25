@@ -1,0 +1,280 @@
+title: 'Sprint insights at 390 px: the burndown chart is cut off after half the sprint'
+status: Reviewing
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@review-shots'
+created: 2026-12-25T03:58:54.013751+00:00
+modified: 2026-12-25T04:12:19.779491+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-1788
+comments:
+- date: 2026-12-25T04:12:06.403832+00:00
+  author: claude
+  text: |-
+    At 390 px the burndown chart now fits the dialog, with every day and the "Ideal" legend. The Velocity tab had the same fault, so I fixed it too.
+
+    - **Cause:** both charts were drawn at a fixed 560 px, 236 px past the dialog's edge on a phone.
+    - **Fix:** 560 px is now the most they take. They shrink with the dialog, also when the window is resized while it is open. Changed: `BurndownChart.vue` and `BarChart.vue` (used only by the Velocity tab).
+    - **On a phone** the burndown labels every second day when all of them don't fit.
+    - **1440 and 1920 px:** same chart size and position as before (measured), and no difference seen in the screenshots.
+    - **Test:** `ui.sprint-analytics.smoke.spec.ts` checks both tabs at 390 and 1440 px; it fails on the old build and passes on the new one.
+    - **Overlap:** DEV-1788 (`711d86b80`, in review) also changes `BurndownChart.vue`, in other lines. It merges without conflict (`git merge-tree`); the merged result wasn't tested.
+
+    **burndown**
+
+    | | Before | After |
+    | --- | --- | --- |
+    | light 390 | ![burndown-before-light-390](attachment:burndown-before-light-390.617532680369bb94aba9b2027b59dd53.png) | ![burndown-after-light-390](attachment:burndown-after-light-390.202f5c5392e881a3ed8868b9045e109d.png) |
+    | light 1440 | ![burndown-before-light-1440](attachment:burndown-before-light-1440.3f94911075b99500f1ab31abfe7ae0e6.png) | ![burndown-after-light-1440](attachment:burndown-after-light-1440.e079d80d8be852aedc49dc20e08ae88b.png) |
+    | light 1920 | ![burndown-before-light-1920](attachment:burndown-before-light-1920.fb014128ea23732da4ca3019d5ecb150.png) | ![burndown-after-light-1920](attachment:burndown-after-light-1920.fc226d98bd32ed8189432bb915b40fbe.png) |
+    | dark 390 | ![burndown-before-dark-390](attachment:burndown-before-dark-390.e4a0a91f06f8eec7f128119d54e12fcf.png) | ![burndown-after-dark-390](attachment:burndown-after-dark-390.5c8d8768b2faf1773b699063927cdd6b.png) |
+    | dark 1440 | ![burndown-before-dark-1440](attachment:burndown-before-dark-1440.1d822beb90353842b88927f12c02ecda.png) | ![burndown-after-dark-1440](attachment:burndown-after-dark-1440.3a41f72f81e0b85fa2ba2b9cb1b2ed1d.png) |
+    | dark 1920 | ![burndown-before-dark-1920](attachment:burndown-before-dark-1920.6a33d5274ff9f4a6641bd10a86836214.png) | ![burndown-after-dark-1920](attachment:burndown-after-dark-1920.b2bf6484e24b4e033cd10df9575d5a7f.png) |
+
+    **velocity**
+
+    | | Before | After |
+    | --- | --- | --- |
+    | light 390 | ![velocity-before-light-390](attachment:velocity-before-light-390.ca34e253dff6b4f98f291ddd345d5c07.png) | ![velocity-after-light-390](attachment:velocity-after-light-390.c182b0cd8bbab556e1c84d53b03cf174.png) |
+    | light 1440 | ![velocity-before-light-1440](attachment:velocity-before-light-1440.aa6b3797a8672efeea5a76ff405d883f.png) | ![velocity-after-light-1440](attachment:velocity-after-light-1440.3be3e01313e12e3af5e2687797e38afe.png) |
+    | light 1920 | ![velocity-before-light-1920](attachment:velocity-before-light-1920.ae3d088bf5749492d4b4a13477e4fa33.png) | ![velocity-after-light-1920](attachment:velocity-after-light-1920.6d0c84bc380650bddb86292f27c3ab34.png) |
+    | dark 390 | ![velocity-before-dark-390](attachment:velocity-before-dark-390.6673bbdebd69e6bf6f1bba54310769a5.png) | ![velocity-after-dark-390](attachment:velocity-after-dark-390.9912001cea8b1b48fff6ccc9133383dd.png) |
+    | dark 1440 | ![velocity-before-dark-1440](attachment:velocity-before-dark-1440.381267d7195b93c3e37b278ccc2615ea.png) | ![velocity-after-dark-1440](attachment:velocity-after-dark-1440.76b0d5414f8874a98323747f1ddff42b.png) |
+    | dark 1920 | ![velocity-before-dark-1920](attachment:velocity-before-dark-1920.555c971149ae70784c5399628e1cba1d.png) | ![velocity-after-dark-1920](attachment:velocity-after-dark-1920.5a2db4603330edc9aa5d1d3fe140dabb.png) |
+  report:
+    commits:
+    - hash: 50c879809
+      what: burndown and velocity charts shrink with the Sprint insights dialog
+    checks:
+    - command: npm run lint (its six parts, run in parallel)
+      result: passed
+    - command: npm run test:changed (88 UI unit, 60 smoke tests)
+      result: passed
+    - command: full suites (test:agent, whole smoke)
+      result: not_run
+      reason: left to the merge
+    next: Review 50c879809, then merge
+  job: job-20261225T040239.741Z-6
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af61bc95f8f435ba4901d130d46778f6c434d6b88d0e78c81c1b967220d1200c3
+- attachment: burndown-after-dark-1440.3a41f72f81e0b85fa2ba2b9cb1b2ed1d.png
+- attachment: burndown-after-dark-1920.b2bf6484e24b4e033cd10df9575d5a7f.png
+- attachment: burndown-after-dark-390.5c8d8768b2faf1773b699063927cdd6b.png
+- attachment: burndown-after-light-1440.e079d80d8be852aedc49dc20e08ae88b.png
+- attachment: burndown-after-light-1920.fc226d98bd32ed8189432bb915b40fbe.png
+- attachment: burndown-after-light-390.202f5c5392e881a3ed8868b9045e109d.png
+- attachment: burndown-before-dark-1440.1d822beb90353842b88927f12c02ecda.png
+- attachment: burndown-before-dark-1920.6a33d5274ff9f4a6641bd10a86836214.png
+- attachment: burndown-before-dark-390.e4a0a91f06f8eec7f128119d54e12fcf.png
+- attachment: burndown-before-light-1440.3f94911075b99500f1ab31abfe7ae0e6.png
+- attachment: burndown-before-light-1920.fb014128ea23732da4ca3019d5ecb150.png
+- attachment: burndown-before-light-390.617532680369bb94aba9b2027b59dd53.png
+- attachment: velocity-after-dark-1440.76b0d5414f8874a98323747f1ddff42b.png
+- attachment: velocity-after-dark-1920.5a2db4603330edc9aa5d1d3fe140dabb.png
+- attachment: velocity-after-dark-390.9912001cea8b1b48fff6ccc9133383dd.png
+- attachment: velocity-after-light-1440.3be3e01313e12e3af5e2687797e38afe.png
+- attachment: velocity-after-light-1920.6d0c84bc380650bddb86292f27c3ab34.png
+- attachment: velocity-after-light-390.c182b0cd8bbab556e1c84d53b03cf174.png
+- attachment: velocity-before-dark-1440.381267d7195b93c3e37b278ccc2615ea.png
+- attachment: velocity-before-dark-1920.555c971149ae70784c5399628e1cba1d.png
+- attachment: velocity-before-dark-390.6673bbdebd69e6bf6f1bba54310769a5.png
+- attachment: velocity-before-light-1440.aa6b3797a8672efeea5a76ff405d883f.png
+- attachment: velocity-before-light-1920.ae3d088bf5749492d4b4a13477e4fa33.png
+- attachment: velocity-before-light-390.ca34e253dff6b4f98f291ddd345d5c07.png
+description: |-
+  On a phone the burndown chart in Sprint insights shows about half its days; the rest and the "Ideal" legend are cut off. Seen in the 390 px screenshots of DEV-1788, before and after that change.
+
+  `view/components/analytics/BurndownChart.vue` draws at a fixed 560 px width.
+
+  **Done when**
+
+  - [x] At 390 px the whole chart and its legend fit in the dialog, light and dark.
+  - [x] 1440 and 1920 px look as before (screenshots).
+
+  - [x] The Velocity tab of the same dialog had the same fault: its whole chart and legend fit at 390 px too, and look as before at 1440 and 1920 px.
+tags:
+- ui
+- spare
+custom_fields:
+  finding: ui:burndown-390
+history:
+- at: 2026-12-25T03:58:58.496428+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-25T04:02:31.976702+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-25T04:02:34.878422+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-25T04:04:40.560484+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-25T04:05:04.442822+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af61bc95f8f435ba4901d130d46778f6c434d6b88d0e78c81c1b967220d1200c3
+- at: 2026-12-25T04:11:07.264029+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:burndown-after-dark-1440.3a41f72f81e0b85fa2ba2b9cb1b2ed1d.png
+- at: 2026-12-25T04:11:07.391275+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:burndown-after-dark-1920.b2bf6484e24b4e033cd10df9575d5a7f.png
+- at: 2026-12-25T04:11:07.510194+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:burndown-after-dark-390.5c8d8768b2faf1773b699063927cdd6b.png
+- at: 2026-12-25T04:11:07.622207+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:burndown-after-light-1440.e079d80d8be852aedc49dc20e08ae88b.png
+- at: 2026-12-25T04:11:07.733636+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:burndown-after-light-1920.fc226d98bd32ed8189432bb915b40fbe.png
+- at: 2026-12-25T04:11:07.849602+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:burndown-after-light-390.202f5c5392e881a3ed8868b9045e109d.png
+- at: 2026-12-25T04:11:07.988819+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:burndown-before-dark-1440.1d822beb90353842b88927f12c02ecda.png
+- at: 2026-12-25T04:11:08.109385+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:burndown-before-dark-1920.6a33d5274ff9f4a6641bd10a86836214.png
+- at: 2026-12-25T04:11:08.222803+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:burndown-before-dark-390.e4a0a91f06f8eec7f128119d54e12fcf.png
+- at: 2026-12-25T04:11:08.333929+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:burndown-before-light-1440.3f94911075b99500f1ab31abfe7ae0e6.png
+- at: 2026-12-25T04:11:08.455063+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:burndown-before-light-1920.fb014128ea23732da4ca3019d5ecb150.png
+- at: 2026-12-25T04:11:08.585375+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:burndown-before-light-390.617532680369bb94aba9b2027b59dd53.png
+- at: 2026-12-25T04:11:08.703926+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:velocity-after-dark-1440.76b0d5414f8874a98323747f1ddff42b.png
+- at: 2026-12-25T04:11:08.831190+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:velocity-after-dark-1920.5a2db4603330edc9aa5d1d3fe140dabb.png
+- at: 2026-12-25T04:11:08.955533+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:velocity-after-dark-390.9912001cea8b1b48fff6ccc9133383dd.png
+- at: 2026-12-25T04:11:09.075690+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:velocity-after-light-1440.3be3e01313e12e3af5e2687797e38afe.png
+- at: 2026-12-25T04:11:09.189076+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:velocity-after-light-1920.6d0c84bc380650bddb86292f27c3ab34.png
+- at: 2026-12-25T04:11:09.306167+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:velocity-after-light-390.c182b0cd8bbab556e1c84d53b03cf174.png
+- at: 2026-12-25T04:11:09.429806+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:velocity-before-dark-1440.381267d7195b93c3e37b278ccc2615ea.png
+- at: 2026-12-25T04:11:09.554919+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:velocity-before-dark-1920.555c971149ae70784c5399628e1cba1d.png
+- at: 2026-12-25T04:11:09.692111+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:velocity-before-dark-390.6673bbdebd69e6bf6f1bba54310769a5.png
+- at: 2026-12-25T04:11:09.843064+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:velocity-before-light-1440.aa6b3797a8672efeea5a76ff405d883f.png
+- at: 2026-12-25T04:11:09.978024+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:velocity-before-light-1920.ae3d088bf5749492d4b4a13477e4fa33.png
+- at: 2026-12-25T04:11:10.100479+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:velocity-before-light-390.ca34e253dff6b4f98f291ddd345d5c07.png
+- at: 2026-12-25T04:11:10.271108+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -0 lines
+- at: 2026-12-25T04:12:05.494855+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T04:12:05.708621+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T04:12:05.972557+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T04:12:19.779491+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+fix_provider: claude

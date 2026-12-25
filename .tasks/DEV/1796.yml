@@ -1,0 +1,33 @@
+title: A merge.rs test helper's doc comment documents the DEV-1792 wait test instead
+status: Todo
+priority: Low
+type: Chore
+reporter: claude
+created: 2026-12-25T03:58:41.894661+00:00
+modified: 2026-12-25T03:58:55.349916+00:00
+effort: 1.73pt
+relationships:
+  depends_on:
+  - DEV-1792
+  related:
+  - DEV-1792
+description: |-
+  DEV-1792 added the unit test `a_wait_for_other_merges_ends_at_its_limit` in `crates/lotar-agent/src/services/agent_job_service/merge.rs` (around line 1952) between the doc comment of `unpushed_checkout` ("A main checkout with one commit its bare remote lacks, and `hook` as its pre-push hook.") and the function itself. That comment now documents the wrong function, and `unpushed_checkout` has none.
+
+  ## Done when
+
+  - [ ] The doc comment sits directly above `unpushed_checkout` again, and the new test sits above it or elsewhere in `mod tests`
+  - [ ] `npm run lint` passes
+tags:
+- cleanup
+history:
+- at: 2026-12-25T03:58:47.019212+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.73pt
+- at: 2026-12-25T03:58:55.349916+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1792"]}'

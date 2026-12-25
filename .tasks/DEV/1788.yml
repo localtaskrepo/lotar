@@ -1,17 +1,123 @@
 title: 'Sprint dates and stats activity days are counted in UTC: a sprint planned from 28 Dec shows 27 Dec'
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-25T03:05:37.283785+00:00
-modified: 2026-12-25T03:47:45.408175+00:00
+modified: 2026-12-25T04:15:50.066938+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1787
+  - DEV-1790
+  - DEV-1797
+  - DEV-1798
+  - DEV-1799
+  - DEV-1761
+comments:
+- date: 2026-12-25T04:00:28.351723+00:00
+  author: claude
+  text: |-
+    Sprint dates, burndown days and `stats activity` days now follow the machine's time zone. Committed as `711d86b80`, not pushed.
+
+    **What changed**
+    - `sprint list`, `sprint calendar` and the Closed column of `sprint velocity` show local days; a plan date without a time stays that date (`Dec 28 -> Jan 8`).
+    - The burndown has one point per local day, also when the clocks change. A point's `date` is now the start of that day with its offset, `2026-12-28T00:00:00+01:00`.
+    - The web chart takes its labels from that date, so the browser's zone no longer matters.
+    - `stats activity` and `/api/activity/series` group by local day and local ISO week.
+    - Help and `docs/openapi.json` say so.
+
+    **Also changes**
+    - `--since 14d` starts at local midnight instead of UTC midnight, in every command that takes it; otherwise the first day would be cut.
+    - The calendar's display text `window` in JSON and REST shows local days too. The timestamps next to it are unchanged.
+
+    **Tests**
+    - New: `crates/lotar-lib/tests/dev1788_local_days_test.rs` (Berlin, Los Angeles, plus zones that skip or repeat midnight) and `view/__tests__/BurndownChart.spec.ts`. On the old code the sprint, burndown and chart tests were seen failing; I didn't see the results of the activity tests there.
+    - `dev1720_burndown_window_test` now runs in UTC, as its sprints are in UTC.
+
+    **Overlap:** DEV-1761 on main also changes `crates/lotar-core/src/utils/time.rs`; it merges without conflict (`git merge-tree`), the merged result wasn't tested.
+
+    **Found, filed:** DEV-1797 (`length: 2w` ends an hour off across a clock change), DEV-1798 (chart cut off at 390 px, as before), DEV-1799 (Sprints page header a day early in a browser west of the server).
+
+    **Screenshots:** server in Berlin, browser in Los Angeles, sprint planned Dec 21 to 25. Before: Dec 19 to 24.
+
+    | | Before | After |
+    | --- | --- | --- |
+    | Light 1920 | ![before light 1920](attachment:burndown-before-light-1920.1a4f4e9559f8d31ae24872957bab94cd.png) | ![after light 1920](attachment:burndown-after-light-1920.510248f35aa0b5453aa57eb1fc72c63b.png) |
+    | Light 1440 | ![before light 1440](attachment:burndown-before-light-1440.385dbee367f520eb0cc2ffa72eb3c351.png) | ![after light 1440](attachment:burndown-after-light-1440.72abf53af43ade8ea3dbc72d93a75c1f.png) |
+    | Light 390 | ![before light 390](attachment:burndown-before-light-390.c713a111c015b1e302058f546b3e7b33.png) | ![after light 390](attachment:burndown-after-light-390.a2ff4b6d0bd7226fb88be433ee62fc9e.png) |
+    | Dark 1920 | ![before dark 1920](attachment:burndown-before-dark-1920.5eb819d2602b28444247fbc41b44d73d.png) | ![after dark 1920](attachment:burndown-after-dark-1920.c978a35b6cdfb091025be1e0a7e9e2fc.png) |
+    | Dark 1440 | ![before dark 1440](attachment:burndown-before-dark-1440.04613091ba03614cb01d597eea552204.png) | ![after dark 1440](attachment:burndown-after-dark-1440.0fd00a25247c55cc4095388878e1840b.png) |
+    | Dark 390 | ![before dark 390](attachment:burndown-before-dark-390.b5b71eac4bf18ba1f30c4f3761016fa8.png) | ![after dark 390](attachment:burndown-after-dark-390.b07439420bbbefceb824c81da0b97f72.png) |
+  report:
+    commits:
+    - hash: 711d86b80
+      what: sprint dates, burndown days and activity days are local
+    checks:
+    - command: 'cargo nextest run (sprint, burndown, stats, activity, time, contract, docs, since and changelog tests: 517)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites (test:agent, whole smoke)
+      result: not_run
+      reason: left to the merge
+    next: Review 711d86b80, then merge
+  job: job-20261225T030644.668Z-21
+- date: 2026-12-25T04:01:03.835005+00:00
+  author: claude
+  text: 'Closed the open point about the activity tests: with UTC grouping put back, all three fail (`2026-12-21` instead of `2026-12-20` and the reverse); on `711d86b80` they pass.'
+  job: job-20261225T030644.668Z-21
+- date: 2026-12-25T04:02:56.196146+00:00
+  author: automation
+  text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
+  job: job-20261225T040141.250Z-3
+- date: 2026-12-25T04:08:16.367281+00:00
+  author: claude
+  text: |-
+    Overlap with DEV-1797 (`95ea6b00c`, branch `agent/DEV-1797`): whichever merges second gets a small conflict.
+
+    - Where: the `use jiff::...` line in `crates/lotar-core/src/utils/time.rs`. Keep both added imports, `Span` and `ZonedDateTime`.
+    - `docs/help/sprints.md` merges cleanly.
+- date: 2026-12-25T04:12:07.343311+00:00
+  author: claude
+  text: |-
+    Overlap with DEV-1798 (`50c879809`): it also changes `BurndownChart.vue` (chart width only, not the labels).
+
+    - `git merge-tree` of both branches shows no conflict; nothing to do here.
+- date: 2026-12-25T04:15:29.384012+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    Reviewed `711d86b80` (only commit on `agent/DEV-1788`, base `e665a8295`; main has since gained DEV-1761, merges cleanly per the fix comment).
+
+    - **Done when:** every point is met in the diff: `list.rs`, `sprint_timing.rs`, `velocity.rs`, `sprint_reports.rs` (one point per local calendar day via `local_day_start`), `activity.rs` (Day and Week), `BurndownChart.vue` (labels from the date part), `docs/openapi.json`, `sprints.md`, `stats.md`, `mcp-tools.md`.
+    - **Failing first:** with the pre-fix sources of `crates/*/src` restored, all 9 tests in `dev1788_local_days_test.rs` fail (Berlin, Los Angeles, Santiago, Havana); with the fix they pass. Restored after; tree clean.
+    - **Reran:** `cargo nextest run -E 'test(/dev1788|dev1720|sprint|burndown|activity|since|utils::time/)'` 201 passed; `view/__tests__/BurndownChart.spec.ts` 4 passed; `npm run lint` passed.
+    - **In-process TZ:** jiff caches the system zone for 5 min, but nextest runs each test in its own process, so the REST tests that set `TZ` are sound.
+    - **UI:** read the fix agent's 12 screenshots. Took my own with the server in `TZ=Europe/Berlin` and the browser in Los Angeles, light/dark at 1920/1440/390: chart labels `Dec 21`–`Dec 25` match the server's days. The CLI shows `Dec 21 -> Dec 25` too.
+    - **Already filed, not blocking:** the 390 px chart cut-off (DEV-1798) and the sprint header showing `Dec 20` in a browser west of the server (DEV-1799).
+    - **Outside the ticket's list, documented:** `--since 14d` now snaps to local midnight. This is needed so local day groups aren't cut, and `stats.md` says so.
+    - No stray files, no second branch. No new findings; no tickets filed.
+  job: job-20261225T040306.660Z-8
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aca3b143949daba310d03ec4d45f7d1378b0c04b50e9f58f018e3b62163652a20
+- attachment: burndown-after-dark-1440.0fd00a25247c55cc4095388878e1840b.png
+- attachment: burndown-after-dark-1920.c978a35b6cdfb091025be1e0a7e9e2fc.png
+- attachment: burndown-after-dark-390.b07439420bbbefceb824c81da0b97f72.png
+- attachment: burndown-after-light-1440.72abf53af43ade8ea3dbc72d93a75c1f.png
+- attachment: burndown-after-light-1920.510248f35aa0b5453aa57eb1fc72c63b.png
+- attachment: burndown-after-light-390.a2ff4b6d0bd7226fb88be433ee62fc9e.png
+- attachment: burndown-before-dark-1440.04613091ba03614cb01d597eea552204.png
+- attachment: burndown-before-dark-1920.5eb819d2602b28444247fbc41b44d73d.png
+- attachment: burndown-before-dark-390.b5b71eac4bf18ba1f30c4f3761016fa8.png
+- attachment: burndown-before-light-1440.385dbee367f520eb0cc2ffa72eb3c351.png
+- attachment: burndown-before-light-1920.1a4f4e9559f8d31ae24872957bab94cd.png
+- attachment: burndown-before-light-390.c713a111c015b1e302058f546b3e7b33.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae9d4da3bc44128db2dcc039c0f82f9c5af5871e9ce6ca11e45b86f63232ec6b4
 description: |-
   A date without a time means local midnight (`docs/help/sprints.md`), but several places print or count that instant as a UTC day. East of UTC, planned sprints start and end a day early. Found in spare pass DEV-1787 with `lotar` 0.18.0-next.18; the code is the same on main.
 
@@ -44,16 +150,17 @@ description: |-
 
   ## Done when
 
-  - [ ] `sprint list`, `sprint calendar` and the Closed column of `sprint velocity` show days and times in the machine's time zone; a plan date without a time shows as that date, without a time.
-  - [ ] The burndown (CLI, REST, MCP) starts on the sprint's local start day and ends on its local end day; a ticket finished at 00:30 local time counts on that local day.
-  - [ ] The web burndown chart labels each point with the day the server counted, also in a browser in another time zone.
-  - [ ] `stats activity` and `/api/activity/series` group by local day and local ISO week.
-  - [ ] Timestamps in JSON, REST and MCP stay RFC 3339; only the burndown points' `date` may change value, and `docs/openapi.json` says what it means.
-  - [ ] A burndown across a daylight saving change has each day exactly once.
-  - [ ] Failing tests first, with a fixed time zone east and one west of UTC.
-  - [ ] `docs/help/sprints.md` and `docs/help/stats.md` say that days are local.
+  - [x] `sprint list`, `sprint calendar` and the Closed column of `sprint velocity` show days and times in the machine's time zone; a plan date without a time shows as that date, without a time.
+  - [x] The burndown (CLI, REST, MCP) starts on the sprint's local start day and ends on its local end day; a ticket finished at 00:30 local time counts on that local day.
+  - [x] The web burndown chart labels each point with the day the server counted, also in a browser in another time zone.
+  - [x] `stats activity` and `/api/activity/series` group by local day and local ISO week.
+  - [x] Timestamps in JSON, REST and MCP stay RFC 3339; only the burndown points' `date` may change value, and `docs/openapi.json` says what it means.
+  - [x] A burndown across a daylight saving change has each day exactly once.
+  - [x] Failing tests first, with a fixed time zone east and one west of UTC.
+  - [x] `docs/help/sprints.md` and `docs/help/stats.md` say that days are local.
 tags:
 - spare
+- ui
 history:
 - at: 2026-12-25T03:05:39.248958+00:00
   actor: claude
@@ -82,3 +189,138 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aca3b143949daba310d03ec4d45f7d1378b0c04b50e9f58f018e3b62163652a20
+- at: 2026-12-25T03:57:00.420176+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1790"]}'
+- at: 2026-12-25T03:58:52.452750+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1797"]}'
+- at: 2026-12-25T03:58:54.732050+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1798"]}'
+- at: 2026-12-25T03:58:59.296440+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1799"]}'
+- at: 2026-12-25T03:59:13.415486+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, ui
+- at: 2026-12-25T03:59:14.437558+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:burndown-after-dark-1440.0fd00a25247c55cc4095388878e1840b.png
+- at: 2026-12-25T03:59:14.612576+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:burndown-after-dark-1920.c978a35b6cdfb091025be1e0a7e9e2fc.png
+- at: 2026-12-25T03:59:14.989056+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:burndown-after-dark-390.b07439420bbbefceb824c81da0b97f72.png
+- at: 2026-12-25T03:59:15.189079+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:burndown-after-light-1440.72abf53af43ade8ea3dbc72d93a75c1f.png
+- at: 2026-12-25T03:59:16.166756+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:burndown-after-light-1920.510248f35aa0b5453aa57eb1fc72c63b.png
+- at: 2026-12-25T03:59:16.348214+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:burndown-after-light-390.a2ff4b6d0bd7226fb88be433ee62fc9e.png
+- at: 2026-12-25T03:59:16.507964+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:burndown-before-dark-1440.04613091ba03614cb01d597eea552204.png
+- at: 2026-12-25T03:59:16.688921+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:burndown-before-dark-1920.5eb819d2602b28444247fbc41b44d73d.png
+- at: 2026-12-25T03:59:16.858083+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:burndown-before-dark-390.b5b71eac4bf18ba1f30c4f3761016fa8.png
+- at: 2026-12-25T03:59:17.011604+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:burndown-before-light-1440.385dbee367f520eb0cc2ffa72eb3c351.png
+- at: 2026-12-25T03:59:17.187235+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:burndown-before-light-1920.1a4f4e9559f8d31ae24872957bab94cd.png
+- at: 2026-12-25T03:59:17.364296+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:burndown-before-light-390.c713a111c015b1e302058f546b3e7b33.png
+- at: 2026-12-25T04:00:26.982262+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +8 -8 lines
+- at: 2026-12-25T04:01:33.538546+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-25T04:03:03.463960+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-25T04:11:02.134370+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae9d4da3bc44128db2dcc039c0f82f9c5af5871e9ce6ca11e45b86f63232ec6b4
+- at: 2026-12-25T04:15:31.297291+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1761"]}'
+- at: 2026-12-25T04:15:46.412140+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, ui
+    new: spare, ui, review-passed
+- at: 2026-12-25T04:15:50.066938+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, ui, review-passed
+    new: spare, ui
+fix_provider: claude

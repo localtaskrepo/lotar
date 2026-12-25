@@ -1,20 +1,80 @@
 title: 'A queued merge loses its place in the check-lock line while a provider hold is set: merges wait up to 14 h'
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-25T03:06:03.331551+00:00
-modified: 2026-12-25T03:49:46.940382+00:00
+modified: 2026-12-25T04:05:48.783349+00:00
 effort: 2.28pt
 relationships:
+  blocks:
+  - DEV-1800
   related:
   - DEV-1192
   - DEV-1265
   - DEV-1280
   - DEV-1777
+  - DEV-1790
+  - DEV-1800
+  - DEV-1761
+  - DEV-1673
+  - DEV-1765
+comments:
+- date: 2026-12-25T04:00:53.678716+00:00
+  author: claude
+  text: |-
+    A queued merge that waits only for the check lock now keeps its place in line until it starts, also while a provider hold is set or a worker round is slow.
+
+    - **Fix:** a small thread in the queue worker touches the merge's file every 7 s (`check_lock/kept_place.rs`). It reads only the queue file, so the worker's full looks stay as rare as DEV-1265 and DEV-1280 made them.
+    - **When the place goes:** the file goes stale after 30 s once the merge starts, leaves the queue, is held by something else too, or its worker ends or hands over after an upgrade.
+    - **After the Mac sleeps:** a file another run removed as stale comes back in the same place.
+    - **Test:** `a_queued_merge_keeps_its_place_in_line_while_the_held_queue_is_not_looked_at` failed with the fix switched off and passes with it. It ages the file by 60 s instead of running a really slow round, and doesn't kill a worker: the thread ends with its process.
+    - **Changed test:** `a_merge_held_by_more_than_the_check_lock_keeps_no_place_in_its_line` deleted the line's folder while the place was still kept. It now deletes it after the look that gives the place up.
+    - **Not settled:** why looks came 120 s apart. The place no longer depends on them.
+    - **Follow-up:** DEV-1800, found in the code: a higher-priority merge queued later puts its folder at the end of the line again.
+    - **Overlap with `main`:** none. Only `d71cb61d1` (DEV-1761) landed since, in other files, and the merge is clean.
+    - **Repo instructions:** no correction needed.
+  report:
+    commits:
+    - hash: ef6b44642
+      what: the queue worker keeps a waiting merge's place in the check-lock line between its looks
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: its parts, run side by side; cargo machete and vulture ran before two last edits to test code and a comment
+    - command: cargo clippy -p lotar-agent --no-default-features
+      result: passed
+    - command: cargo nextest run (lotar-agent queue, job and lock tests; dev503, dev605, dev797, dev1188)
+      result: passed
+      reason: 603 tests
+    - command: npm run test:changed
+      result: passed
+      reason: 9 smoke specs, 76 tests
+    - command: npm run test:agent and full smoke
+      result: not_run
+      reason: the merge runs them
+    - command: live queue with 9 folders
+      result: not_run
+      reason: needs the installed build
+    next: Review, then merge
+  job: job-20261225T030646.533Z-23
+- date: 2026-12-25T04:05:09.586865+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `ef6b44642` (only commit on `main..HEAD`, no rework branch), the ticket, its fix comment, DEV-1192/1265/1280 behaviour, `docs/help/agent.md`, recent `main` commits to the touched files (DEV-1765, DEV-1673; nothing the fix relies on changed).
+    - **Fix holds:** `kept_place.rs` touches the folder's merge file every 7 s while `still_pending` sees the entry; every full look in `dequeue_startable` resets or drops it (`in_line` is set only when `waits_in_check_lock_line` joined). Skipped looks (`held_looks::unchanged`) keep it, so DEV-1265's saving stays. Worker end and upgrade hand-off call `let_places_go`; a dead worker takes the thread with it.
+    - **Split of `lock_waits`:** same order as `merge_waits_for_check_lock` (folder's merge job first, then the line), so behaviour is unchanged apart from recording `in_line`.
+    - **Reran:** `cargo nextest` on `agent_queue_service::`, `check_lock::`, `check_gate::` with `--features machine`: 135 passed, incl. the new test and the DEV-1265/1280 held-look tests; `cargo clippy -p lotar-agent --features machine --all-targets -D warnings`: clean; `rustfmt --check` and `prettier --check docs/help/agent.md`: clean. `worktree.ts create`: ran, nothing to install.
+    - **Not rerun:** the fails-before check (would need a code edit; the test's `touched_again` can only pass through the new thread), full suites and smoke (the merge runs them).
+    - **Follow-up:** DEV-1800 builds on `kept_place`; added `depends-on DEV-1791` to it. No new tickets.
+    - **UI:** none (no pages or styles changed).
+  job: job-20261225T040134.658Z-2
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab62eeeda499c3ed254286035922936f2f146812fd5f905021e58951547a04a8c
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aecaa9b2754eb9c08da1c9027ad274ba502ef7d72db499cfa4657144026bbfac9
 description: |-
   A queued merge loses its place in the machine's check-lock line while any provider hold is set, so runs that come later go first. Repositories whose merges need the whole lock suffer most. Found in the friction pass DEV-1777.
 
@@ -37,12 +97,12 @@ description: |-
 
   ## Done when
 
-  - [ ] A queued merge that waits only for the check lock keeps the same place in line until it starts, also while a provider hold or pause is set and when one worker pass takes longer than 30 s
-  - [ ] A run that joins the line later waits behind it, also when that run needs fewer cores
-  - [ ] When the merge starts, leaves the queue or its worker dies, its place goes within about 30 s, as today
-  - [ ] A test with a held provider and a merge waiting for the lock fails before the fix and passes after it
-  - [ ] The worker still skips looks at an unchanged held queue (the DEV-1265 and DEV-1280 tests pass)
-  - [ ] `docs/help/agent.md` agrees with the behaviour
+  - [x] A queued merge that waits only for the check lock keeps the same place in line until it starts, also while a provider hold or pause is set and when one worker pass takes longer than 30 s
+  - [x] A run that joins the line later waits behind it, also when that run needs fewer cores
+  - [x] When the merge starts, leaves the queue or its worker dies, its place goes within about 30 s, as today
+  - [x] A test with a held provider and a merge waiting for the lock fails before the fix and passes after it
+  - [x] The worker still skips looks at an unchanged held queue (the DEV-1265 and DEV-1280 tests pass)
+  - [x] `docs/help/agent.md` agrees with the behaviour
 tags:
 - agent
 - spare
@@ -74,3 +134,91 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab62eeeda499c3ed254286035922936f2f146812fd5f905021e58951547a04a8c
+- at: 2026-12-25T03:57:00.438875+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1790"]}'
+- at: 2026-12-25T04:00:11.748734+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T04:00:14.371728+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T04:00:16.639611+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T04:00:19.552128+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T04:00:21.221936+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T04:00:23.797561+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T04:00:35.167581+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1800"]}'
+- at: 2026-12-25T04:00:59.848489+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1761"]}'
+- at: 2026-12-25T04:01:25.885448+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-25T04:02:59.232581+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aecaa9b2754eb9c08da1c9027ad274ba502ef7d72db499cfa4657144026bbfac9
+- at: 2026-12-25T04:04:54.724211+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1800"]}'
+- at: 2026-12-25T04:05:16.119036+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1673","DEV-1765"]}'
+- at: 2026-12-25T04:05:41.126908+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent, spare
+    new: agent, spare, review-passed
+- at: 2026-12-25T04:05:48.783349+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: agent, spare, review-passed
+    new: agent, spare
+fix_provider: claude

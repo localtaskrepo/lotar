@@ -1,3 +1,9 @@
+/// The tags of a comma list as typed on the command line, trimmed, without
+/// empty parts.
+pub fn split_tag_list(value: &str) -> impl Iterator<Item = &str> {
+    value.split(',').map(str::trim).filter(|tag| !tag.is_empty())
+}
+
 /// Trim each tag and drop empty and repeated ones. A repeated tag keeps its
 /// first position; tags that differ only in case are different tags.
 pub fn normalize_tags(tags: impl IntoIterator<Item = String>) -> Vec<String> {

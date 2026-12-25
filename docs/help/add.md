@@ -56,7 +56,7 @@ A title that starts with a dash and contains a space is saved as given (`lotar a
 - `--effort <ESTIMATE>`, `-E <ESTIMATE>` - Effort estimate (e.g., 2d, 5h, 1w)
 
 ### Organization
-- `--tag <TAG>`, `-i <TAG>` - Tags (can be used multiple times; a repeated tag is saved once)
+- `--tag <TAG>`, `-i <TAG>` - Tags (can be used multiple times or take a comma list: `--tag ui,api` is `--tag ui --tag api`). Spaces around a comma and empty parts are dropped, and a repeated tag is saved once. A value without any tag is refused.
 - `--description <TEXT>`, `-D <TEXT>` - Detailed description. `-D -` reads it from stdin, trailing newlines trimmed, like `lotar comment -F -`: `lotar add "Title" -D - <<'EOF'`. Any other value, also one starting with `-`, is saved as given.
 
 Types and priorities are whatever your configuration defines, so there are no shortcuts such as `--bug` or `--high`: use `--type bug` or `--priority high` (matched case-insensitively against the configured values).
@@ -191,7 +191,7 @@ All task properties are validated against project configuration:
 - **Task Type**: Must be in configured `issue_types` list
 - **Priority**: Must be in configured `issue_priorities` list  
 - **Status**: Defaults to first state in `issue_states`
-- **Tags**: Validated against `tags` config
+- **Tags**: Each tag, also each one in a comma list, is validated against `tags` config; the error names the one that is not allowed and nothing is saved
 - **Custom Fields**: Validated for format and allowed values
 
 Task creation and any auto-populated project members are committed together through the coordinated task transaction. A failed task write does not leave a member/configuration update behind. `--dry-run` performs validation without writing either the task or project configuration.

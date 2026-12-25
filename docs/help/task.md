@@ -47,7 +47,7 @@ Each action below notes where it differs from the top-level shortcut; for behavi
 ### add
 
 ```bash
-lotar task add "Task title" [--type|-t] [--priority|-P] [--status] [--reporter|-R] [--assignee|-a] [--due|-d] [--effort|-E] [--description|-D] [--tag|-i ...] [--field|-F key=value ...] [--finding KEY [--bundle NAME]] [--depends-on|--blocks|--related|--fixes ID ...] [--parent|--duplicate-of ID]
+lotar task add "Task title" [--type|-t] [--priority|-P] [--status] [--reporter|-R] [--assignee|-a] [--due|-d] [--effort|-E] [--description|-D] [--tag|-i TAG[,TAG] ...] [--field|-F key=value ...] [--finding KEY [--bundle NAME]] [--depends-on|--blocks|--related|--fixes ID ...] [--parent|--duplicate-of ID]
 ```
 
 - Uses the same pipeline as `lotar add`, so status/priority/type defaults, auto-tags, branch inference, and validation all match the dedicated command.
@@ -99,12 +99,13 @@ lotar --format json show <TASK_ID>...
 ### edit
 
 ```bash
-lotar task edit [TASK_ID] [--select QUERY] [--title|-T] [--type|-t] [--priority|-P] [--reporter|-R] [--assignee|-a] [--effort|-E] [--due|-d] [--description|-D] [--append TEXT] [--check TEXT|N ...] [--uncheck TEXT|N ...] [--tag|-i ...] [--untag TAG ...] [--field|-F key=value ...] [--dry-run|-n]
+lotar task edit [TASK_ID] [--select QUERY] [--title|-T] [--type|-t] [--priority|-P] [--reporter|-R] [--assignee|-a] [--effort|-E] [--due|-d] [--description|-D] [--append TEXT] [--check TEXT|N ...] [--uncheck TEXT|N ...] [--tag|-i TAG[,TAG] ...] [--untag TAG[,TAG] ...] [--field|-F key=value ...] [--dry-run|-n]
 ```
 
 - Also available as `lotar edit <TASK_ID> …` and `lotar update <TASK_ID> …`.
 - `--select '<query>'` makes the same edit on every task the query matches, in the [search syntax of `lotar list`](list.md#filters-in-the-query), together with a named task if one is given: `lotar edit --select 'tag:web status:done' -F fixed_in=0.15.0`. Each task is checked on its own; the command reports the tasks it updated and the ones it could not, and fails when any could not be edited. A blank query is refused.
 - `--field key=value` sets one custom field and keeps the task's other fields; `--field key=` drops the field. The name can't be empty: `--field =value` is refused, and `--field =` drops a field an earlier version saved without a name.
+- `--tag` adds tags and `--untag` removes them, whatever their case; both can be given several times or take a comma list: `--tag ui,api` is `--tag ui --tag api`. A tag that isn't allowed is named and the task stays as it was. When the task holds a tag saved with its comma, such as `ui,api` from an earlier version, `--untag ui,api` removes that one and leaves `ui` and `api`; `--tag ui,api --untag ui,api` turns it into the two tags.
 - `--description -` (`-D -`) reads the new description from stdin, trailing newlines trimmed, like `lotar comment -F -`; with `--select` every matching task gets the same text. When stdin can't be read the command fails and changes nothing. `lotar task add -D -` works the same way.
 - `--append <TEXT>` adds the text to the end of the description after a blank line and leaves the rest as it is; a blank description becomes the text. `--append -` reads it from stdin as `-D -` does. Blank text is refused.
 - `--check <TEXT|N>` ticks one Markdown checkbox (`- [ ]`) of the description and `--uncheck <TEXT|N>` clears one; both can be given several times. A whole number is the box's position, counted from 1; anything else is part of the item's text as written, upper and lower case included. Boxes in code blocks don't count.

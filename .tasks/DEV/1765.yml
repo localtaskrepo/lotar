@@ -4,7 +4,7 @@ priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-24T19:08:33.159672+00:00
-modified: 2026-12-24T23:01:19.877099+00:00
+modified: 2026-12-25T04:05:16.118691+00:00
 effort: 5.20pt
 relationships:
   related:
@@ -12,6 +12,7 @@ relationships:
   - DEV-1753
   - DEV-964
   - DEV-1523
+  - DEV-1791
 comments:
 - date: 2026-12-24T21:18:39.363876+00:00
   author: claude
@@ -212,4 +213,9 @@ history:
   - field: tags
     old: health, spare, live-closing
     new: health, spare
+- at: 2026-12-25T04:05:16.118691+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1791"]}'
 fix_provider: claude

@@ -208,18 +208,29 @@ fn edit_one(
     }
 
     if !tags.is_empty() {
-        for tag in tags {
-            let tag = validator.validate_tag(tag).map_err(|e| format!("Tag validation failed: {}", e))?;
-            if !task.tags.contains(&tag) {
-                task.tags.push(tag);
+        for value in tags {
+            for tag in validator.validate_tag_list(value).map_err(|e| format!("Tag validation failed: {}", e))? {
+                if !task.tags.contains(&tag) {
+                    task.tags.push(tag);
+                }
             }
         }
         patch.tags = Some(task.tags.clone());
     }
 
-    // `--untag` removes tags (DEV-283); matching ignores case.
+    // `--untag` removes tags (DEV-283); matching ignores case. A comma list
+    // removes the tag saved as typed, `a,b`, else each of its parts (DEV-1790).
     if !untag.is_empty() {
-        task.tags.retain(|tag| !untag.iter().any(|gone| gone.trim().eq_ignore_ascii_case(tag)));
+        let mut gone: Vec<&str> = Vec::new();
+        for value in untag {
+            let whole = value.trim();
+            if task.tags.iter().any(|tag| tag.eq_ignore_ascii_case(whole)) {
+                gone.push(whole);
+            } else {
+                gone.extend(crate::utils::tags::split_tag_list(whole));
+            }
+        }
+        task.tags.retain(|tag| !gone.iter().any(|gone| gone.eq_ignore_ascii_case(tag)));
         patch.tags = Some(task.tags.clone());
     }
 

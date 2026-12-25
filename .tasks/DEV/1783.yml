@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review-shots'
 created: 2026-12-25T02:59:24.631521+00:00
-modified: 2026-12-25T03:44:44.627580+00:00
+modified: 2026-12-25T04:03:08.475685+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -45,6 +45,13 @@ comments:
       reason: the merge runs them
     next: Review
   job: job-20261225T030402.634Z-15
+- date: 2026-12-25T04:03:08.475685+00:00
+  author: claude
+  text: |-
+    Overlap with [DEV-1795](https://lotar.pyxzl.net/task/DEV-1795): nothing to change here.
+
+    - `agent/DEV-1795` (`8e75fa8a7`) has the same picked-project fix in `view/pages/Calendar.vue` and conflicts at `pushRoute`. Whoever merges second keeps this ticket's side (with `monthFromQuery`).
+    - Both together, resolved that way, pass the Calendar unit tests and the Back smoke tests.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7dd8a3ab71e1ce387c8ed0e10d7f32692d9c8761a474f63cc5445ba7e1494e4b
 - attachment: calendar-after-dark-1440.05e776d8abf2f0dce4a457ae6f606e2e.png

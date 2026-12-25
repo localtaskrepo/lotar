@@ -1,15 +1,102 @@
 title: 'With one project, Back can''t leave Boards, Sprints or Calendar: the automatic project selection adds a history entry each time'
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-25T03:43:59.475434+00:00
-modified: 2026-12-25T03:49:19.229912+00:00
+modified: 2026-12-25T04:14:31.229823+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1783
+comments:
+- date: 2026-12-25T04:03:05.891261+00:00
+  author: claude
+  text: |-
+    Back now leaves Boards, Sprints and Calendar when the workspace has one project.
+
+    - **Fix**: a project the filter bar sets by itself now goes into the current address (`router.replace`) instead of a new history entry. The rest of the address stays (`month`, open ticket, `#…`). Files: `view/composables/useFilterBuilder.ts`, `view/composables/filter-bar/useFilterPersistence.ts`, `view/components/FilterBar.vue`.
+    - **Also covered**: the project restored from your last visit counts as automatic too, also with several projects. Otherwise the second visit still trapped Back.
+    - **Picked project**: still adds one entry, and Back returns to the project before. On `/calendar` a pick was undone at once on main; fixed here with the same lines as [DEV-1783](https://lotar.pyxzl.net/task/DEV-1783).
+    - **Test**: `smoke/tests/ui.single-project-back.smoke.spec.ts`, all three pages; the one-project case failed on each page before the fix.
+    - **Overlap**: none with main. `agent/DEV-1783` (`be6c9acc4`) conflicts in `view/pages/Calendar.vue` at `pushRoute`: keep DEV-1783's side. Both together, resolved that way, pass (108 unit, 6 smoke tests).
+
+    Screenshots, one project: open the first page, then the second, press Back. Before: still on the second page. After: the first page again (Preferences for Boards, Releases for Sprints, Dependencies for Calendar).
+
+    - boards, before, light: [1920](attachment:boards-before-light-1920.b6824fe2c757945512c8d96088ba9d65.png) [1440](attachment:boards-before-light-1440.07454eaa460cbe01fa2f51b939ce8fa5.png) [390](attachment:boards-before-light-390.442fd59cac0bed4ec40d3da9779334ee.png)
+    - boards, before, dark: [1920](attachment:boards-before-dark-1920.6c7bf300a4ffc5a523482f55310deaa0.png) [1440](attachment:boards-before-dark-1440.54ff4ad8d0af50f35ab32496d044b2b7.png) [390](attachment:boards-before-dark-390.ba47800378900ae36d0d3a482337acf5.png)
+    - boards, after, light: [1920](attachment:boards-after-light-1920.dcfc0da242f6b79dc5f4f69ec840edcf.png) [1440](attachment:boards-after-light-1440.954056388692b25ddc1525e1d56fa02b.png) [390](attachment:boards-after-light-390.0f700201583f643947af0f17cef15edf.png)
+    - boards, after, dark: [1920](attachment:boards-after-dark-1920.97a6a502708590c6f75aa07d90b672da.png) [1440](attachment:boards-after-dark-1440.a994cb3bde6ee1a92b1ecd38c12eb53c.png) [390](attachment:boards-after-dark-390.8cbac4e551eac08238810bf258b5ef1f.png)
+    - sprints, before, light: [1920](attachment:sprints-before-light-1920.0592fb44d3b8b21d28b9b0104991fda3.png) [1440](attachment:sprints-before-light-1440.f9d7286e5b47f75426432db2a797009f.png) [390](attachment:sprints-before-light-390.5553ace15ee0874703efba52a7d2a83b.png)
+    - sprints, before, dark: [1920](attachment:sprints-before-dark-1920.eb60d9149aaada16333bc0254bf9b93d.png) [1440](attachment:sprints-before-dark-1440.91717ede3329864368bbbc14a728f2a4.png) [390](attachment:sprints-before-dark-390.7ed607699140bede2bce47332e1cd836.png)
+    - sprints, after, light: [1920](attachment:sprints-after-light-1920.dd857927334e3b7fc01114d16292cb03.png) [1440](attachment:sprints-after-light-1440.c875b120a96308652e6d428a146c8ac4.png) [390](attachment:sprints-after-light-390.1410635ba15d0fa70dfa9537aad8e3b8.png)
+    - sprints, after, dark: [1920](attachment:sprints-after-dark-1920.1071f77bf6cb1740c32555892ac202f2.png) [1440](attachment:sprints-after-dark-1440.581ded7a915dee4ebb596b77b042141c.png) [390](attachment:sprints-after-dark-390.b7fdba3f4d4980cb0191cd5dd416fdfa.png)
+    - calendar, before, light: [1920](attachment:calendar-before-light-1920.b0b7e27637aeb03bf9f933a5ac9d1647.png) [1440](attachment:calendar-before-light-1440.a86da4dbf61a5d883e48baf2f5336285.png) [390](attachment:calendar-before-light-390.b8aa8770bb5be2c5c8190a81113e24bb.png)
+    - calendar, before, dark: [1920](attachment:calendar-before-dark-1920.fb5c563992d2c2a9d04270df115b7e42.png) [1440](attachment:calendar-before-dark-1440.4c7e187f61678ecad6e42cdc2427bcb8.png) [390](attachment:calendar-before-dark-390.29060415c02aedf6648df7e72cd9d1f9.png)
+    - calendar, after, light: [1920](attachment:calendar-after-light-1920.1fc14fb3a11477ba11f869aec4292a3f.png) [1440](attachment:calendar-after-light-1440.9418ac2ef9de5c627526a25d82fd7d1c.png) [390](attachment:calendar-after-light-390.a30eb3e893e7c42675912bb2391627ac.png)
+    - calendar, after, dark: [1920](attachment:calendar-after-dark-1920.82b61b630a963a5d5e0e05f3a3e415a9.png) [1440](attachment:calendar-after-dark-1440.a89a211bbf052eafbb9dd68ef3ebd60e.png) [390](attachment:calendar-after-dark-390.345e6924f0488580e80f49c5b2558a80.png)
+  report:
+    commits:
+    - hash: 8e75fa8a7
+      what: automatic project selection replaces the history entry
+    checks:
+    - command: npm run lint (its parts, run separately)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 1825 UI unit tests, 28 smoke tests
+    - command: smoke specs for boards, sprints, insights, hub, panel
+      result: passed
+      reason: 69 tests
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261225T035323.096Z-67
+- date: 2026-12-25T04:14:22.268913+00:00
+  author: automation
+  text: 'Screenshot check passed: 36 shots, 3 views; the review starts (STD-1041)'
+  job: job-20261225T041416.335Z-18
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab83735d28ab4add47060583539643664893e31007bba94b30b5d61bc2f893a6a
+- attachment: boards-after-dark-1440.a994cb3bde6ee1a92b1ecd38c12eb53c.png
+- attachment: boards-after-dark-1920.97a6a502708590c6f75aa07d90b672da.png
+- attachment: boards-after-dark-390.8cbac4e551eac08238810bf258b5ef1f.png
+- attachment: boards-after-light-1440.954056388692b25ddc1525e1d56fa02b.png
+- attachment: boards-after-light-1920.dcfc0da242f6b79dc5f4f69ec840edcf.png
+- attachment: boards-after-light-390.0f700201583f643947af0f17cef15edf.png
+- attachment: boards-before-dark-1440.54ff4ad8d0af50f35ab32496d044b2b7.png
+- attachment: boards-before-dark-1920.6c7bf300a4ffc5a523482f55310deaa0.png
+- attachment: boards-before-dark-390.ba47800378900ae36d0d3a482337acf5.png
+- attachment: boards-before-light-1440.07454eaa460cbe01fa2f51b939ce8fa5.png
+- attachment: boards-before-light-1920.b6824fe2c757945512c8d96088ba9d65.png
+- attachment: boards-before-light-390.442fd59cac0bed4ec40d3da9779334ee.png
+- attachment: calendar-after-dark-1440.a89a211bbf052eafbb9dd68ef3ebd60e.png
+- attachment: calendar-after-dark-1920.82b61b630a963a5d5e0e05f3a3e415a9.png
+- attachment: calendar-after-dark-390.345e6924f0488580e80f49c5b2558a80.png
+- attachment: calendar-after-light-1440.9418ac2ef9de5c627526a25d82fd7d1c.png
+- attachment: calendar-after-light-1920.1fc14fb3a11477ba11f869aec4292a3f.png
+- attachment: calendar-after-light-390.a30eb3e893e7c42675912bb2391627ac.png
+- attachment: calendar-before-dark-1440.4c7e187f61678ecad6e42cdc2427bcb8.png
+- attachment: calendar-before-dark-1920.fb5c563992d2c2a9d04270df115b7e42.png
+- attachment: calendar-before-dark-390.29060415c02aedf6648df7e72cd9d1f9.png
+- attachment: calendar-before-light-1440.a86da4dbf61a5d883e48baf2f5336285.png
+- attachment: calendar-before-light-1920.b0b7e27637aeb03bf9f933a5ac9d1647.png
+- attachment: calendar-before-light-390.b8aa8770bb5be2c5c8190a81113e24bb.png
+- attachment: sprints-after-dark-1440.581ded7a915dee4ebb596b77b042141c.png
+- attachment: sprints-after-dark-1920.1071f77bf6cb1740c32555892ac202f2.png
+- attachment: sprints-after-dark-390.b7fdba3f4d4980cb0191cd5dd416fdfa.png
+- attachment: sprints-after-light-1440.c875b120a96308652e6d428a146c8ac4.png
+- attachment: sprints-after-light-1920.dd857927334e3b7fc01114d16292cb03.png
+- attachment: sprints-after-light-390.1410635ba15d0fa70dfa9537aad8e3b8.png
+- attachment: sprints-before-dark-1440.91717ede3329864368bbbc14a728f2a4.png
+- attachment: sprints-before-dark-1920.eb60d9149aaada16333bc0254bf9b93d.png
+- attachment: sprints-before-dark-390.7ed607699140bede2bce47332e1cd836.png
+- attachment: sprints-before-light-1440.f9d7286e5b47f75426432db2a797009f.png
+- attachment: sprints-before-light-1920.0592fb44d3b8b21d28b9b0104991fda3.png
+- attachment: sprints-before-light-390.5553ace15ee0874703efba52a7d2a83b.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aef5e60ba6c252f9f90398a6157c9ec20afa8e447a246a552b3cfacb8bb41477a
 description: |-
   With a single project, the browser's Back button can't leave Boards, Sprints or Calendar. Found in DEV-1783; it was there before that fix.
 
@@ -26,10 +113,10 @@ description: |-
 
   ## Done when
 
-  - [ ] In a workspace with one project, Back from Boards, Sprints and Calendar, opened without `project` in the address, returns to the page before.
-  - [ ] The automatic selection adds no history entry; the address still ends up with `project`.
-  - [ ] A project the user picks still adds one entry, and Back returns to the project before.
-  - [ ] Failing smoke test first, for all three pages.
+  - [x] In a workspace with one project, Back from Boards, Sprints and Calendar, opened without `project` in the address, returns to the page before.
+  - [x] The automatic selection adds no history entry; the address still ends up with `project`.
+  - [x] A project the user picks still adds one entry, and Back returns to the project before.
+  - [x] Failing smoke test first, for all three pages.
 tags:
 - ui
 - spare
@@ -50,3 +137,60 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-25T03:53:42.861911+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-25T03:53:44.320353+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab83735d28ab4add47060583539643664893e31007bba94b30b5d61bc2f893a6a
+- at: 2026-12-25T04:02:57.566098+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:boards-after-dark-1440.a994cb3bde6ee1a92b1ecd38c12eb53c.png, attachment:boards-after-dark-1920.97a6a502708590c6f75aa07d90b672da.png, attachment:boards-after-dark-390.8cbac4e551eac08238810bf258b5ef1f.png, attachment:boards-after-light-1440.954056388692b25ddc1525e1d56fa02b.png, attachment:boards-after-light-1920.dcfc0da242f6b79dc5f4f69ec840edcf.png, attachment:boards-after-light-390.0f700201583f643947af0f17cef15edf.png, attachment:boards-before-dark-1440.54ff4ad8d0af50f35ab32496d044b2b7.png, attachment:boards-before-dark-1920.6c7bf300a4ffc5a523482f55310deaa0.png, attachment:boards-before-dark-390.ba47800378900ae36d0d3a482337acf5.png, attachment:boards-before-light-1440.07454eaa460cbe01fa2f51b939ce8fa5.png, attachment:boards-before-light-1920.b6824fe2c757945512c8d96088ba9d65.png, attachment:boards-before-light-390.442fd59cac0bed4ec40d3da9779334ee.png, attachment:calendar-after-dark-1440.a89a211bbf052eafbb9dd68ef3ebd60e.png, attachment:calendar-after-dark-1920.82b61b630a963a5d5e0e05f3a3e415a9.png, attachment:calendar-after-dark-390.345e6924f0488580e80f49c5b2558a80.png, attachment:calendar-after-light-1440.9418ac2ef9de5c627526a25d82fd7d1c.png, attachment:calendar-after-light-1920.1fc14fb3a11477ba11f869aec4292a3f.png, attachment:calendar-after-light-390.a30eb3e893e7c42675912bb2391627ac.png, attachment:calendar-before-dark-1440.4c7e187f61678ecad6e42cdc2427bcb8.png, attachment:calendar-before-dark-1920.fb5c563992d2c2a9d04270df115b7e42.png, attachment:calendar-before-dark-390.29060415c02aedf6648df7e72cd9d1f9.png, attachment:calendar-before-light-1440.a86da4dbf61a5d883e48baf2f5336285.png, attachment:calendar-before-light-1920.b0b7e27637aeb03bf9f933a5ac9d1647.png, attachment:calendar-before-light-390.b8aa8770bb5be2c5c8190a81113e24bb.png, attachment:sprints-after-dark-1440.581ded7a915dee4ebb596b77b042141c.png, attachment:sprints-after-dark-1920.1071f77bf6cb1740c32555892ac202f2.png, attachment:sprints-after-dark-390.b7fdba3f4d4980cb0191cd5dd416fdfa.png, attachment:sprints-after-light-1440.c875b120a96308652e6d428a146c8ac4.png, attachment:sprints-after-light-1920.dd857927334e3b7fc01114d16292cb03.png, attachment:sprints-after-light-390.1410635ba15d0fa70dfa9537aad8e3b8.png, attachment:sprints-before-dark-1440.91717ede3329864368bbbc14a728f2a4.png, attachment:sprints-before-dark-1920.eb60d9149aaada16333bc0254bf9b93d.png, attachment:sprints-before-dark-390.7ed607699140bede2bce47332e1cd836.png, attachment:sprints-before-light-1440.f9d7286e5b47f75426432db2a797009f.png, attachment:sprints-before-light-1920.0592fb44d3b8b21d28b9b0104991fda3.png, attachment:sprints-before-light-390.5553ace15ee0874703efba52a7d2a83b.png
+- at: 2026-12-25T04:02:59.492385+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T04:03:01.119874+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T04:03:02.413653+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T04:03:04.411434+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T04:03:26.144571+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-25T04:14:23.626416+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-25T04:14:31.229823+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aef5e60ba6c252f9f90398a6157c9ec20afa8e447a246a552b3cfacb8bb41477a
+fix_provider: claude

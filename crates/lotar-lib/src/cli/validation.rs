@@ -49,6 +49,16 @@ impl<'a> CliValidator<'a> {
         crate::services::task_validation::validate_tag(tag, self.config).map_err(Into::into)
     }
 
+    /// Validate each tag of a `--tag` value, a comma list (DEV-1790). A value
+    /// without any tag is refused as an empty one is.
+    pub fn validate_tag_list(&self, value: &str) -> LoTaRResult<Vec<String>> {
+        let mut tags = crate::utils::tags::split_tag_list(value).peekable();
+        if tags.peek().is_none() {
+            return self.validate_tag("").map(|tag| vec![tag]);
+        }
+        tags.map(|tag| self.validate_tag(tag)).collect()
+    }
+
     /// Validate custom field name against project configuration
     pub fn validate_custom_field_name(&self, field_name: &str) -> LoTaRResult<String> {
         crate::services::task_validation::validate_custom_field_name(field_name, self.config).map_err(Into::into)

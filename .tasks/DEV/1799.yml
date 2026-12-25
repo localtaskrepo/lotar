@@ -1,0 +1,57 @@
+title: Sprints page shows a planned start a day early in a browser west of the server
+status: InProgress
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-25T03:58:57.778965+00:00
+modified: 2026-12-25T04:10:08.567020+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-1788
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5d9d5e81781fe319dfb062e2f599bcfbbef5a22d4aecaaaf7b6092fd21e24190
+description: |-
+  A sprint planned with dates only shows them in the browser's time zone. Seen in the screenshots of DEV-1788: server in `Europe/Berlin`, browser in `America/Los_Angeles`, sprint planned `2026-12-21` to `2026-12-25`: the Sprints page header says `Started Dec 20, 2026` and `Planned end Dec 24, 2026`, while its burndown says Dec 21 to 25.
+
+  The API sends the local midnight as a UTC timestamp, so the browser can't tell a date from a time.
+
+  **Done when**
+
+  - [ ] A sprint date given without a time shows as that date in every browser time zone.
+  - [ ] Timestamps with a time still show in the browser's zone.
+  - [ ] A failing test first, with the browser west of the server.
+tags:
+- ui
+- spare
+custom_fields:
+  finding: ui:sprint-dates-browser-zone
+history:
+- at: 2026-12-25T03:59:02.432585+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-25T04:02:51.148473+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-25T04:02:52.788097+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-25T04:10:07.065144+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-25T04:10:08.567020+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5d9d5e81781fe319dfb062e2f599bcfbbef5a22d4aecaaaf7b6092fd21e24190

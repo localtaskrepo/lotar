@@ -1,13 +1,15 @@
 title: lotar's merge starts the merge agent when main holds another ticket's commit that is still being pushed
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-25T03:06:05.224986+00:00
-modified: 2026-12-25T03:29:18.526814+00:00
+modified: 2026-12-25T03:59:14.915515+00:00
 effort: 2.28pt
 relationships:
+  blocks:
+  - DEV-1796
   related:
   - DEV-1709
   - DEV-1673
@@ -20,6 +22,9 @@ relationships:
   - DEV-1730
   - DEV-1600
   - DEV-1786
+  - DEV-1796
+  - DEV-1749
+  - DEV-1754
 comments:
 - date: 2026-12-25T03:22:53.044740+00:00
   author: claude
@@ -53,8 +58,21 @@ comments:
       reason: the merge runs the full suites
     next: Review, then merge
   job: job-20261225T030649.495Z-24
+- date: 2026-12-25T03:58:56.671048+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** the ticket and its Done when, the fix comment, diff `f028b6ff7` (`merge.rs`, `dispatch.rs`, `dev605_merge_without_agent_test.rs`, `docs/help/agent.md`, a smoke flake fix), and the last 5 main commits to `merge.rs` (DEV-1754, DEV-1749, DEV-1709). Nothing on main conflicts: `git merge-tree` is clean.
+    - **Done when:** all 7 boxes hold. The comparison now uses main's tip right before the fast-forward (`landed_on`). Commits whose subject starts with the ticket's ID count as its own. The wait only covers merge jobs in other processes that share the repo's merge slot, and is capped at 10 min. It shows in the progress and the comment. Commits nobody accounts for still hand off unpushed, as the owner's 2026-11-12 rule says.
+    - **Tests fail before the fix:** with main's `merge.rs` put back, all 4 new tests in `dev605_merge_without_agent_test` failed; with the fix they pass (`cargo nextest run --cargo-profile dev -E 'test(/dev605_merge_without_agent_test::/) | test(/a_wait_for_other_merges_ends_at_its_limit/) | test(/built_anywhere/)'`: 81 passed). I put the file back afterwards.
+    - **Lint:** `cargo clippy -p lotar-agent -p lotar --all-targets -D warnings`, `rustfmt --check` and `prettier --check` on the changed files are clean. I didn't rerun the smoke spec or `test:changed`.
+    - **Minor, filed:** [DEV-1796](https://lotar.pyxzl.net/task/DEV-1796). The new unit test was put between `unpushed_checkout`'s doc comment and that function (`merge.rs:1950`). It depends on this ticket.
+    - `node ~/Development/standards/scripts/worktree.ts create` passed.
+  job: job-20261225T035321.560Z-66
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abd13ae919fbcde055ab20116e9091897ae948a31a69d1ce2b4bbcf69b66f4a2f
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adc02e8ce884382ba27a9c4b1cd2bde8be60213f06b028a7990f662ea26ddce24
 description: |-
   lotar's merge starts a paid merge agent when `main` holds another ticket's unpushed commit, though that commit is often being pushed at that moment. The checks have passed and the work is already on the local `main`; the agent only pushes. Found in the friction pass DEV-1777.
 
@@ -158,4 +176,42 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1786"]}'
+- at: 2026-12-25T03:53:27.170044+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adc02e8ce884382ba27a9c4b1cd2bde8be60213f06b028a7990f662ea26ddce24
+- at: 2026-12-25T03:58:44.234784+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1796"]}'
+- at: 2026-12-25T03:58:55.349253+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1796"]}'
+- at: 2026-12-25T03:58:57.935770+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1749","DEV-1754"]}'
+- at: 2026-12-25T03:59:12.058396+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent, spare
+    new: agent, spare, review-passed
+- at: 2026-12-25T03:59:14.915515+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: agent, spare, review-passed
+    new: agent, spare
 fix_provider: claude

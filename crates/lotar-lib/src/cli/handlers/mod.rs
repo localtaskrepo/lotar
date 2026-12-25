@@ -233,7 +233,10 @@ impl AddHandler {
         } else {
             vec![]
         };
-        for tag in args.tags.iter().chain(base_tags.iter()) {
+        for value in &args.tags {
+            validated_tags.extend(validator.validate_tag_list(value).map_err(|e| format!("Tag validation failed for '{}': {}", value, e))?);
+        }
+        for tag in &base_tags {
             let validated_tag = validator.validate_tag(tag).map_err(|e| format!("Tag validation failed for '{}': {}", tag, e))?;
             validated_tags.push(validated_tag);
         }
