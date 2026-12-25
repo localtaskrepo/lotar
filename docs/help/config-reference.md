@@ -124,7 +124,7 @@ CLI > env > project > home > global > defaults (commands without a project skip 
   - agents.<name>.instructions: string | { file: string } — added after `agent.instructions` (or the built-in instructions) for this profile
 - scan.signal_words: string[] (default: [TODO, FIXME, HACK, BUG, NOTE])
 - scan.ticket_patterns: string[] (regex patterns to detect ticket keys)
-- scan.enable_ticket_words: boolean (built-in default: true) — issue-type words act as signal words in addition to TODO/FIXME/etc. Bare ticket keys alone never create tasks.
+- scan.enable_ticket_words: boolean (built-in default: true) — issue-type words (and `BUG`) act as signal words when followed by `:`, `(`, `[`, a space-preceded dash, or in ALL CAPS (never when followed directly by `-` or `!(`). Bare ticket keys alone never create tasks.
 - scan.enable_mentions: boolean (default: true) — when true, add code anchors under `references` for existing ticket keys found in source
 - scan.strip_attributes: boolean (default: true) — when true, remove inline [key=value] attribute blocks from source after inserting the ticket key
 - auto.identity: boolean (default true)

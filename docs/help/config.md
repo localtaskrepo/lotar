@@ -488,7 +488,7 @@ Automation (defaults inherited from global):
 - The `sprints` section merges key by key: a layer (home config, environment, `--config`) that sets one key leaves the others to the layers below.
 - `scan.signal_words` - Default scanner keywords (default: `["TODO","FIXME","HACK","BUG","NOTE"]`)
 - `scan.ticket_patterns` - Regex patterns used globally for ticket detection
-- `scan.enable_ticket_words` - Promote task type words (e.g., "Feature") to signal words (built-in default: true)
+- `scan.enable_ticket_words` - Promote task type words (e.g., `Feature`, `Bug`, `Chore`, `Epic`) to signal words when followed by `:`, `(`, `[`, a space-preceded dash, or in ALL CAPS, never when followed directly by `-` or `!(` (built-in default: true)
 - `scan.enable_mentions` - Emit references for existing ticket keys (default: true)
 - `scan.strip_attributes` - Remove inline attribute blocks after insertion (default: true)
 - Automation:

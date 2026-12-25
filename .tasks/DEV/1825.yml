@@ -1,11 +1,10 @@
 title: A mistyped --project on lotar list, stats, config show or changelog answers 'nothing found' instead of naming the mistake
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-25T15:09:07.703402+00:00
-modified: 2026-12-25T16:05:51.279814+00:00
+modified: 2026-12-25T16:37:37.725051+00:00
 effort: 2.28pt
 relationships:
   blocks:
@@ -18,6 +17,8 @@ relationships:
   - DEV-1824
   - DEV-1583
   - DEV-1829
+  - DEV-1523
+  - DEV-1831
 comments:
 - date: 2026-12-25T15:33:31.002189+00:00
   author: claude
@@ -84,9 +85,45 @@ comments:
       reason: left to merge
     next: merge
   job: job-20261225T153355.106Z-86
+- date: 2026-12-25T16:30:29.777096+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1825` is in `main`.
+
+    - Rebased `agent/DEV-1825` onto `main` (`46e3b3eb5808`): `a3315171410f`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 15 min on `a3315171410f`: https://github.com/localtaskrepo/lotar/actions/runs/51813041761
+    - Fast-forwarded `main` to `a3315171410f`
+    - Amended the pending `.tasks` changes into the merged commit: `032ad1ffb80b`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 032ad1ffb
+      what: DEV-1825 A mistyped --project on lotar list, stats, config show or changelog answers 'nothing found' instead of naming the mistake
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51813041761'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51813041761'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51813041761'
+- date: 2026-12-25T16:31:23.852843+00:00
+  author: automation
+  text: DEV-1825 is on main (`@localtaskrepo/lotar` at `032ad1ffb`, `step lotar` at `032ad1ffb`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 032ad1ffb80bc56cf032b72fe858c3cb5c459e53
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aabfe5e65a6d7f55c0026121030d6d9dc0ce50ca607d8ac5466bfdd87ad9ba7f6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A84f224d8dc35bcae1937f290c87a7381cfd8736bf937a78f244cfd498524501d
+releases:
+- 34
 description: |-
   A mistyped `--project` on a read command answers "nothing found" with exit 0, so a typo looks like an empty project.
 
@@ -110,7 +147,6 @@ description: |-
   - [ ] A test that fails before the fix covers the CLI commands, REST and MCP; `docs/help/list.md` and `docs/help/config.md` say it.
 tags:
 - spare
-- job-paused
 history:
 - at: 2026-12-25T15:09:08.511451+00:00
   actor: claude
@@ -202,4 +238,48 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1829"]}'
+- at: 2026-12-25T16:30:31.102473+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, job-paused
+    new: spare, live-pending
+- at: 2026-12-25T16:31:23.200621+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-25T16:31:24.568392+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-25T16:31:25.636501+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-25T16:31:45.724291+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-25T16:32:36.849865+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-25T16:32:37.970791+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
+- at: 2026-12-25T16:37:37.725051+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1831"]}'
 fix_provider: claude

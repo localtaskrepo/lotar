@@ -1,15 +1,48 @@
 title: 'The first lotar add fails in a folder named my.x, ''a b'' or c++: the generated prefix is invalid'
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-25T16:29:08.879266+00:00
-modified: 2026-12-25T16:29:48.788267+00:00
+modified: 2026-12-25T16:39:38.004716+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1830
+  - DEV-1831
+comments:
+- date: 2026-12-25T16:37:41.355420+00:00
+  author: claude
+  text: |-
+    The first `lotar add` now works in every folder of the table: `my.x` gives `MX`, `a b` `AB`, `c++` `C`, `foo!bar` `FB`, `My & Co` `MC`.
+
+    - **Fix:** `generate_project_prefix` in `crates/lotar-core/src/utils/project.rs` keeps today's result when it is a valid prefix. Otherwise it builds one from the name's words, split at every character that isn't a letter or digit. No letter or digit gives `PROJ`.
+    - **Kept as they are:** all names listed in the ticket, also `API v2.0` (`AV0`), `longname!x` (`LONG`) and `hello-` (`H`).
+    - **Same prefix, two projects:** `my.x`, `My X` and `M X` become `MX`, `MX2` and `MX3` with `add`, each with its full name saved.
+    - **Also changes:** `config set default.project` uses the same function, so `[x, y]` now stores `XY`, not the unusable `[Y`, and a blank value stores `PROJ`, as an empty one already did. That is the whole diff in the two `config_set_golden.json` files.
+    - **Tests:** `crates/lotar-lib/tests/dev1832_generated_prefix_test.rs`; 4 of its 5 tests failed before the fix, the fifth guards the names that keep their prefix. I also ran the built `lotar add t` in the five folders.
+    - **Not changed:** an `add` that fails for another reason can still leave a new `.tasks/config.yml`. `--project` still refuses names such as `my.x`: that check is DEV-1831.
+    - **Overlap:** none with main. DEV-1831 runs now on other files; I told its thread.
+  report:
+    commits:
+    - hash: 02d1f554d
+      what: generated prefixes are always valid, tests, docs
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run (project, prefix, config, init and golden tests, 1028)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261225T162949.095Z-52
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab76618833277e6b9d7b6067f41135d853d46429c0b64a25252a4158cc52f93c3
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad02cfb409e8b53148a7e293d9783d4a3a26139a13a181e90a8eb76c4b71d49c5
 description: |-
   The first `lotar add` in a new repository fails when the prefix made from the folder name contains a space, a dot or another sign. The user typed no project, and the message doesn't say what to do.
 
@@ -30,15 +63,16 @@ description: |-
   `generate_project_prefix` in `crates/lotar-core/src/utils/project.rs` returns names of up to 4 bytes unchanged and never drops characters that `is_valid_project_prefix` (`crates/lotar-core/src/storage/safety.rs`) refuses.
 
   ## Done when
-  - [ ] For every name with at least one letter or digit, the generated prefix passes `is_valid_project_prefix`. A name without any gives the fallback `PROJ`.
-  - [ ] Characters a prefix can't have, spaces and dots included, separate words, also in names of 4 characters or fewer: `my.x` gives `MX`, `a b` gives `AB`, `c++` gives `C`, `My & Co` gives `MC`.
-  - [ ] Names that give a valid prefix today keep it: `test`, `a-b` (`A-B`), `a_b` (`A_B`), `Web App` (`WA`), `Q 1 Plan` (`Q1P`), `Été` (`ÉTÉ`).
-  - [ ] `lotar add t` works in each folder of the table. `lotar add --project "My X"` and `lotar init --project "A C"` create a project that keeps the full name as `project.name`.
-  - [ ] Two names that now give the same prefix stay two projects: `add` takes the next free prefix, as `docs/help/config.md` (Automatic Prefix Generation) says.
-  - [ ] Tests that fail before the fix cover the table; `docs/help/config.md` states the rule.
+  - [x] For every name with at least one letter or digit, the generated prefix passes `is_valid_project_prefix`. A name without any gives the fallback `PROJ`.
+  - [x] Characters a prefix can't have, spaces and dots included, separate words, also in names of 4 characters or fewer: `my.x` gives `MX`, `a b` gives `AB`, `c++` gives `C`, `My & Co` gives `MC`.
+  - [x] Names that give a valid prefix today keep it: `test`, `a-b` (`A-B`), `a_b` (`A_B`), `Web App` (`WA`), `Q 1 Plan` (`Q1P`), `Été` (`ÉTÉ`).
+  - [x] `lotar add t` works in each folder of the table. `lotar add --project "My X"` and `lotar init --project "A C"` create a project that keeps the full name as `project.name`.
+  - [x] Two names that now give the same prefix stay two projects: `add` takes the next free prefix, as `docs/help/config.md` (Automatic Prefix Generation) says.
+  - [x] Tests that fail before the fix cover the table; `docs/help/config.md` states the rule.
 tags:
 - cli
 - spare
+- job-paused
 history:
 - at: 2026-12-25T16:29:11.884786+00:00
   actor: claude
@@ -56,3 +90,45 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-25T16:31:06.953614+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-25T16:31:08.380500+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab76618833277e6b9d7b6067f41135d853d46429c0b64a25252a4158cc52f93c3
+- at: 2026-12-25T16:37:37.725619+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1831"]}'
+- at: 2026-12-25T16:37:39.404160+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+- at: 2026-12-25T16:38:30.445022+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-25T16:39:30.835296+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad02cfb409e8b53148a7e293d9783d4a3a26139a13a181e90a8eb76c4b71d49c5
+- at: 2026-12-25T16:39:38.004716+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, job-paused
+fix_provider: claude

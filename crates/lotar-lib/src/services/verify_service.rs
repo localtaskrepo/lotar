@@ -269,8 +269,9 @@ fn scan_findings(tasks_dir: &Path, scan_root: &Path, display_root: &Path, files:
         None => crate::utils::scan::ScanConfigSnapshot::cli_fallback(),
     };
     let words = crate::utils::scan::merge_signal_words(&scan_cfg.signal_words, &scan_cfg.issue_type_words);
-    let mut scanner =
-        crate::scanner::Scanner::new(scan_root.to_path_buf()).with_ticket_detection(scan_cfg.ticket_patterns.as_deref(), scan_cfg.enable_ticket_words);
+    let mut scanner = crate::scanner::Scanner::new(scan_root.to_path_buf())
+        .with_issue_type_words(&scan_cfg.issue_type_words)
+        .with_ticket_detection(scan_cfg.ticket_patterns.as_deref(), scan_cfg.enable_ticket_words);
     if !words.is_empty() {
         scanner = scanner.with_signal_words(&words);
     }

@@ -109,7 +109,7 @@ All rows below are defined inside the same override table and map directly to th
 | --- | --- | --- | --- |
 | `scan_signal_words` | `LOTAR_SCAN_SIGNAL_WORDS` | JSON/YAML list | Additional keywords that trigger TODO/scan detection. |
 | `scan_ticket_patterns` | `LOTAR_SCAN_TICKET_PATTERNS` | JSON/YAML list | Regex patterns for ticket detection. |
-| `scan_enable_ticket_words` | `LOTAR_SCAN_ENABLE_TICKET_WORDS` | `true`/`false` | Treats your task type words (such as `Feature:` or `Bug:`) as signal words, like `TODO:`. |
+| `scan_enable_ticket_words` | `LOTAR_SCAN_ENABLE_TICKET_WORDS` | `true`/`false` | Treats task type words (and `BUG`) as signal words when followed by `:`, `(`, `[`, a space-preceded dash, or in ALL CAPS (never directly before `-` or `!(`). |
 | `scan_enable_mentions` | `LOTAR_SCAN_ENABLE_MENTIONS` | `true`/`false` | Enables mention parsing inside scanned files. |
 | `scan_strip_attributes` | `LOTAR_SCAN_STRIP_ATTRIBUTES` | `true`/`false` | Removes inline `[key=value]` blocks from the comment after LoTaR inserts the task ID. |
 

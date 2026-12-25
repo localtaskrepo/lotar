@@ -1,11 +1,11 @@
 title: MCP project_stats answers 0 open, 0 done for a project that doesn't exist; REST answers 404
-status: Blocked
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix-retry'
 created: 2026-12-25T15:45:18.187834+00:00
-modified: 2026-12-25T16:05:58.114886+00:00
+modified: 2026-12-25T16:32:12.537563+00:00
 effort: 2.28pt
 relationships:
   depends_on:
@@ -51,7 +51,6 @@ description: |-
 tags:
 - spare
 - fix-retried
-- waits
 history:
 - at: 2026-12-25T15:45:32.525642+00:00
   actor: claude
@@ -106,4 +105,13 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-25T16:32:12.537563+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: spare, fix-retried, waits
+    new: spare, fix-retried
 fix_provider: claude

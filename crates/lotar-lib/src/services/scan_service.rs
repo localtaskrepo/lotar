@@ -162,7 +162,9 @@ impl ScanService {
                 scan = scan.with_signal_words(&final_words);
             }
 
-            scan = scan.with_ticket_detection(scan_config.ticket_patterns.as_deref(), scan_config.enable_ticket_words);
+            scan = scan
+                .with_issue_type_words(&scan_config.issue_type_words)
+                .with_ticket_detection(scan_config.ticket_patterns.as_deref(), scan_config.enable_ticket_words);
             let (results, mentions) = scan.scan_with_mentions();
             all_results.extend(results);
             all_mentions.extend(mentions);
@@ -171,7 +173,8 @@ impl ScanService {
         all_results.sort_by(|a, b| a.file_path.cmp(&b.file_path).then(a.line_number.cmp(&b.line_number)));
         all_mentions.sort_by(|a, b| a.file_path.cmp(&b.file_path).then(a.line_number.cmp(&b.line_number)));
 
-        let line_scanner = configured_line_scanner(scan_config.ticket_patterns.as_deref(), scan_config.enable_ticket_words, &final_words);
+        let line_scanner =
+            configured_line_scanner(scan_config.ticket_patterns.as_deref(), scan_config.enable_ticket_words, &final_words, &scan_config.issue_type_words);
 
         let check = FindingCheck::new(&line_scanner, &resolver.path, &project_name, strip_attributes);
 

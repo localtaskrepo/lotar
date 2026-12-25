@@ -81,8 +81,15 @@ pub fn merge_signal_words(signal_words: &[String], issue_type_words: &[String]) 
 /// Build the quote-aware line scanner both surfaces use for comment ranges,
 /// key extraction, and mention analysis. Signal words are applied only when
 /// provided, matching the historical per-surface construction.
-pub fn configured_line_scanner(ticket_patterns: Option<&[String]>, enable_ticket_words: bool, signal_words: &[String]) -> crate::scanner::Scanner {
-    let mut scanner = crate::scanner::Scanner::new(std::path::PathBuf::from(".")).with_ticket_detection(ticket_patterns, enable_ticket_words);
+pub fn configured_line_scanner(
+    ticket_patterns: Option<&[String]>,
+    enable_ticket_words: bool,
+    signal_words: &[String],
+    issue_type_words: &[String],
+) -> crate::scanner::Scanner {
+    let mut scanner = crate::scanner::Scanner::new(std::path::PathBuf::from("."))
+        .with_ticket_detection(ticket_patterns, enable_ticket_words)
+        .with_issue_type_words(issue_type_words);
     if !signal_words.is_empty() {
         scanner = scanner.with_signal_words(signal_words);
     }

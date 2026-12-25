@@ -105,7 +105,14 @@ At the end `lotar scan` exits with code 1 if any line or reference update failed
 
 ## Signal words & supported files
 
-Default (case-insensitive) triggers: **TODO**, **FIXME**, **HACK**, **BUG**, **NOTE**, plus the project's issue types (Feature, Bug, Chore, Epic by default) while `scan.enable_ticket_words` is on (the default). NOTE needs a colon or a key (`NOTE: ...`, `NOTE(ABC-1): ...`), so prose such as `// Note that ...` is left alone. Shapes that match:
+Default (case-insensitive) triggers: **TODO**, **FIXME**, **HACK**, **BUG**, **NOTE**, plus the project's issue types (Feature, Bug, Chore, Epic by default) while `scan.enable_ticket_words` is on (the default).
+
+- Issue-type words (including **BUG**) match when followed by `:`, `(`, `[`, or a space-preceded dash (`Feature: x`, `Bug (ABC-1): x`, `Bug [priority=high] x`, `Bug - x`), or in ALL CAPS (`// BUG crashes on empty input`). Ordinary sentences such as `// Feature flags are read once` are left alone.
+- **TODO**, **FIXME**, **HACK**, and custom `scan.signal_words` that are not issue types match in any case with or without punctuation (`// todo fix this`).
+- **NOTE** needs a colon or a parenthesis (`NOTE: ...`, `NOTE(ABC-1): ...`), so prose such as `// Note that ...` is left alone.
+- No signal word matches when `-` or `!(` follows it directly (`Bug-free`, `TODO-list`, `todo!()`).
+
+Shapes that match:
 
 - `WORD: message`
 - `WORD (ABC-123): message` – captures an existing ID so only the anchor is updated.
@@ -132,7 +139,7 @@ Tweak the vocabulary via:
 | `LOTAR_SCAN_SIGNAL_WORDS` | Environment | Comma-separated list; overrides home, global and project config. |
 | `scan.signal_words` | Home/global/project | Extend/replace the trigger words per scope. |
 | `scan.enable_mentions` | Config | When true (default) bare IDs in comments add anchors to existing tasks without creating tasks; unknown or external IDs are skipped. |
-| `scan.enable_ticket_words` | Config | When true (default) the project's issue types (`Feature:`, `Chore:`, …) are triggers too. |
+| `scan.enable_ticket_words` | Config | When true (default) the project's issue types (and `BUG`) act as triggers when followed by `:`, `(`, `[`, a space-preceded dash, or in ALL CAPS (never before `-` or `!(`). |
 
 Example snippets:
 

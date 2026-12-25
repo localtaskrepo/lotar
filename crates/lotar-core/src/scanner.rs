@@ -260,13 +260,12 @@ pub struct Scanner {
     path: PathBuf,
     last_scan: Vec<Reference>,
     signal_regex: Regex,
-    uuid_extract_regex: Regex,
-    simple_extract_regex: Regex,
     ticket_attr_regex: Regex,                      // [ticket=KEY]
     ticket_key_regex: Regex,                       // DEMO-123 style
     include_ext: Option<Vec<String>>,              // lowercase extensions without dot
     exclude_ext: Option<Vec<String>>,              // lowercase extensions without dot
     signal_words: Vec<String>,                     // lowercase tokens like todo, fixme
+    issue_type_words: Vec<String>,                 // lowercase issue types needing punctuation or ALL CAPS
     custom_ticket_key_regexes: Option<Vec<Regex>>, // configured ticket key patterns
     enable_ticket_words: bool,                     // treat issue types (Feature, Bug, ...) as triggers
     track_mentions: bool,                          // collect bare known-ticket mentions without signal words
@@ -277,18 +276,17 @@ impl Scanner {
     pub fn new(path: PathBuf) -> Self {
         // Default signal words (case-insensitive)
         let default_words = vec!["todo".to_string(), "fixme".to_string(), "hack".to_string(), "bug".to_string(), "note".to_string()];
-        let (signal_regex, uuid_extract_regex, simple_extract_regex) = Self::build_signal_regexes(&default_words);
+        let signal_regex = Self::build_signal_regex(&default_words);
         let (ticket_attr_regex, ticket_key_regex) = Self::build_ticket_regexes();
 
         Self {
             path,
             last_scan: Vec::new(),
             signal_regex,
-            uuid_extract_regex,
-            simple_extract_regex,
             include_ext: None,
             exclude_ext: None,
             signal_words: default_words,
+            issue_type_words: Vec::new(),
             ticket_attr_regex,
             ticket_key_regex,
             custom_ticket_key_regexes: None,
@@ -298,31 +296,17 @@ impl Scanner {
         }
     }
 
-    fn build_signal_regexes(words: &[String]) -> (Regex, Regex, Regex) {
+    fn build_signal_regex(words: &[String]) -> Regex {
         // Join words as alternation, escaping handled by assuming simple alphanumerics
         let joined = words.iter().map(|w| regex::escape(w)).collect::<Vec<_>>().join("|");
         // Signal present anywhere in line (word boundary), case-insensitive
-        let signal_re = match Regex::new(&format!(r"(?i)\b(?:{})\b", joined)) {
+        match Regex::new(&format!(r"(?i)\b(?:{})\b", joined)) {
             Ok(r) => r,
             Err(_) => match Regex::new(r"(?i)\b(?:todo|fixme|hack|bug|note)\b") {
                 Ok(r) => r,
                 Err(_) => Regex::new(r"todo").expect("regex compile fallback"),
             },
-        };
-        // With id in parens: WORD (<id>): <text>
-        let uuid_re = Regex::new(&format!(r"(?i)\b(?:{})[ \t]*\(([^)]+)\)[ \t]*:?\s*(.*)", joined)).unwrap_or_else(|_| {
-            Regex::new(r"(?i)\b(?:todo|fixme|hack|bug|note)[ \t]*\(([^)]+)\)[ \t]*:?\s*(.*)")
-                .unwrap_or_else(|_| Regex::new(r"\(([^)]+)\)\s*(.*)").expect("regex compile fallback"))
-        });
-        // Simple form: WORD: <text> (or just WORD <text>)
-        let simple_re = match Regex::new(&format!(r"(?i)\b(?:{})[ \t]*:?\s*(.*)", joined)) {
-            Ok(r) => r,
-            Err(_) => match Regex::new(r"(?i)\b(?:todo|fixme|hack|bug|note)[ \t]*:?\s*(.*)") {
-                Ok(r) => r,
-                Err(_) => Regex::new(r"\s*(.*)").expect("regex compile fallback"),
-            },
-        };
-        (signal_re, uuid_re, simple_re)
+        }
     }
 }
 
@@ -354,11 +338,16 @@ impl Scanner {
     pub fn with_signal_words(mut self, words: &[String]) -> Self {
         if !words.is_empty() {
             self.signal_words = words.iter().map(|w| w.to_ascii_lowercase()).collect();
-            let (signal_regex, uuid_extract_regex, simple_extract_regex) = Self::build_signal_regexes(&self.signal_words);
-            self.signal_regex = signal_regex;
-            self.uuid_extract_regex = uuid_extract_regex;
-            self.simple_extract_regex = simple_extract_regex;
+            self.signal_regex = Self::build_signal_regex(&self.signal_words);
         }
+        self
+    }
+
+    /// Mark which signal words are issue types (e.g. `Feature`, `Bug`, `Chore`, `Epic`).
+    /// Issue-type words (and `BUG`) only trigger when followed by `:`, `(`, `[`, or a
+    /// space-preceded dash, or when written in ALL CAPS (DEV-1828).
+    pub fn with_issue_type_words(mut self, words: &[String]) -> Self {
+        self.issue_type_words = words.iter().map(|w| w.to_ascii_lowercase()).collect();
         self
     }
 
@@ -558,69 +547,104 @@ impl Scanner {
         }
     }
 
+    fn is_issue_type_word(&self, word: &str) -> bool {
+        word.eq_ignore_ascii_case("bug") || self.issue_type_words.iter().any(|w| w.eq_ignore_ascii_case(word))
+    }
+
+    /// Match a leading signal word in a comment's already-trimmed body.
+    /// Shared by discovery (`process_comment_line`) and editing
+    /// (`matched_source_comment_range`, `suggest_insertion_in_range`) so both
+    /// always agree (DEV-261, DEV-1828).
+    fn match_signal_in_body<'a>(&self, body: &'a str) -> Option<regex::Match<'a>> {
+        let matched = self.signal_regex.find(body)?;
+        if matched.start() != 0 {
+            return None;
+        }
+        let word = matched.as_str();
+        let after = &body[matched.end()..];
+        // Never match compound words or macros like `Bug-free`, `TODO-list`, `todo!()`.
+        if after.starts_with('-') || after.starts_with("!(") {
+            return None;
+        }
+        // "Note that ..." is prose; NOTE needs `NOTE:` or `NOTE(KEY)` (DEV-285).
+        if word.eq_ignore_ascii_case("note") {
+            return after.trim_start().starts_with([':', '(']).then_some(matched);
+        }
+        // Issue-type words (and BUG) need `:`, `(`, `[`, a space-preceded dash,
+        // or ALL CAPS so ordinary sentences like `// Feature flags are read once`
+        // are not treated as TODOs (DEV-1828).
+        if self.is_issue_type_word(word) {
+            let trimmed = after.trim_start();
+            let has_punct = trimmed.starts_with([':', '(', '[']);
+            let has_spaced_dash = after.starts_with(char::is_whitespace) && trimmed.starts_with(['-', '–', '—']);
+            let all_caps = word.chars().any(char::is_alphabetic) && word.chars().all(|c| !c.is_lowercase());
+            if !has_punct && !has_spaced_dash && !all_caps {
+                return None;
+            }
+        }
+        Some(matched)
+    }
+
+    fn strip_title_separator(rest: &str) -> &str {
+        let trimmed = rest.trim_start();
+        let after_sep = if let Some(s) = trimmed.strip_prefix(':') {
+            s
+        } else if let Some(s) = trimmed.strip_prefix("!:") {
+            s
+        } else if let Some(s) = trimmed.strip_prefix("?:") {
+            s
+        } else if let Some(s) = trimmed.strip_prefix(',') {
+            s
+        } else if let Some(s) = trimmed.strip_prefix('—').or_else(|| trimmed.strip_prefix('–')) {
+            s
+        } else if trimmed.starts_with('-') {
+            let after_dashes = trimmed.trim_start_matches('-');
+            if after_dashes.is_empty() || after_dashes.starts_with(char::is_whitespace) { after_dashes } else { trimmed }
+        } else {
+            trimmed
+        };
+        after_sep.trim()
+    }
+
     fn process_comment_line(&self, file_path: &Path, references: &mut Vec<Reference>, mentions: &mut Vec<Reference>, line_number_1based: usize, line: &str) {
         // Signal-word findings require a signal word. Comment lines without one can
         // still carry a bare ticket key: when mention tracking is enabled they are
         // reported separately so the scan consumer can anchor the existing task.
         let body = comment_body(line);
-        let starts_with_signal = self.signal_regex.find(body).is_some_and(|matched| {
-            matched.start() == 0
-                // "Note that ..." is prose; NOTE needs `NOTE:` or
-                // `NOTE(KEY)` to be a finding (DEV-285).
-                && (!matched.as_str().eq_ignore_ascii_case("note")
-                    || body[matched.end()..]
-                        .trim_start()
-                        .starts_with([':', '(']))
-        });
-        if !starts_with_signal {
-            if self.track_mentions {
-                let trimmed = body;
-                if let Some(uuid) = self.extract_ticket_key_from_line(trimmed) {
-                    mentions.push(Reference {
-                        file_path: file_path.to_path_buf(),
-                        line_number: line_number_1based,
-                        title: String::new(),
-                        uuid,
-                        annotation: trimmed.to_string(),
-                        code_block: String::new(),
-                        comment_block: String::new(),
-                    });
-                }
+        let Some(matched) = self.match_signal_in_body(body) else {
+            if self.track_mentions
+                && let Some(uuid) = self.extract_ticket_key_from_line(body)
+            {
+                mentions.push(Reference {
+                    file_path: file_path.to_path_buf(),
+                    line_number: line_number_1based,
+                    title: String::new(),
+                    uuid,
+                    annotation: body.to_string(),
+                    code_block: String::new(),
+                    comment_block: String::new(),
+                });
             }
             return;
-        }
+        };
 
         // Adornments (`///`, `//!`, `*`, `-`) are already stripped.
         let trimmed = body;
+        let after_word = &trimmed[matched.end()..];
 
-        // Prefer explicit UUID in parens after signal word, then [ticket=...], then generic DEMO-123 pattern
-        let (mut uuid, title) = if let Some(c) = self.uuid_extract_regex.captures(trimmed) {
-            let uuid = c.get(1).map_or(String::new(), |m| m.as_str().to_string());
-            let title = c.get(2).map_or(String::new(), |m| m.as_str().trim().to_string());
-            (uuid, title)
-        } else if let Some(c) = self.ticket_attr_regex.captures(trimmed) {
-            let uuid = c.get(1).map_or(String::new(), |m| m.as_str().to_string());
-            let title = self.simple_extract_regex.captures(trimmed).and_then(|cap| cap.get(1).map(|m| m.as_str().trim().to_string())).unwrap_or_default();
-            (uuid, title)
-        } else if let Some(c) = self.simple_extract_regex.captures(trimmed) {
-            let title = c.get(1).map_or(String::new(), |m| m.as_str().trim().to_string());
-            // Try to find a generic key within the line
-            if let Some(k) = self.ticket_key_regex.captures(trimmed) {
-                let uuid = k.get(1).map_or(String::new(), |m| m.as_str().to_string());
-                (uuid, title)
-            } else {
-                (String::new(), title)
-            }
-        } else {
-            (String::new(), String::new())
-        };
-
-        // Fallback: if uuid is still empty (e.g., bare key without signal words), try any configured ticket patterns
-        if uuid.is_empty()
-            && let Some(k) = self.extract_ticket_key_from_line(trimmed)
+        // Prefer explicit parenthesized tag after signal word (e.g. `TODO (ABC-1): x`
+        // or `TODO(bob) - dash`), then `[ticket=...]`, then generic/configured key patterns.
+        let (uuid, title) = if let Some(after_open) = after_word.trim_start_matches([' ', '\t']).strip_prefix('(')
+            && let Some((paren_content, after_close)) = after_open.split_once(')')
         {
-            uuid = k;
-        }
+            let uuid = self.extract_ticket_key_from_line(paren_content).or_else(|| self.extract_ticket_key_from_line(trimmed)).unwrap_or_default();
+            let title = Self::strip_title_separator(after_close).to_string();
+            (uuid, title)
+        } else {
+            let uuid = self.extract_ticket_key_from_line(trimmed).unwrap_or_default();
+            let title = Self::strip_title_separator(after_word).to_string();
+            (uuid, title)
+        };
 
         let reference = Reference {
             file_path: file_path.to_path_buf(),
@@ -658,7 +682,7 @@ impl Scanner {
         for (index, line) in contents.lines().enumerate() {
             let ranges = lexer.ranges(line, &extension);
             if index + 1 == line_number {
-                return ranges.into_iter().find(|range| self.signal_regex.find(comment_body(&line[range.clone()])).is_some_and(|matched| matched.start() == 0));
+                return ranges.into_iter().find(|range| self.match_signal_in_body(comment_body(&line[range.clone()])).is_some());
             }
         }
         None
@@ -667,13 +691,14 @@ impl Scanner {
     pub fn suggest_source_insertion(&self, path: &Path, contents: &str, line_number: usize, key: &str, strip: bool) -> Option<String> {
         let line = contents.lines().nth(line_number.checked_sub(1)?)?;
         let range = self.matched_source_comment_range(path, contents, line_number)?;
+        let signal_len = self.match_signal_in_body(comment_body(&line[range.clone()]))?.len();
         if strip {
             let stripped = crate::utils::scan::strip_comment_attributes(line, range.clone());
             let next_range = range.start..range.start + stripped.len();
             let line = format!("{}{}{}", &line[..range.start], stripped, &line[range.end..]);
-            self.suggest_insertion_in_range(&line, key, next_range)
+            Self::insert_key_after_signal(&line, key, next_range, signal_len)
         } else {
-            self.suggest_insertion_in_range(line, key, range)
+            Self::insert_key_after_signal(line, key, range, signal_len)
         }
     }
 
@@ -688,60 +713,55 @@ impl Scanner {
     /// Returns Some(edited_line) when an insertion is proposed, or None if not applicable
     /// (no signal word found or the key already exists on the line).
     pub fn suggest_insertion_for_line(&self, line: &str, key: &str) -> Option<String> {
-        self.suggest_insertion_in_range(line, key, self.matched_comment_range(line)?)
+        let range = self.matched_comment_range(line)?;
+        let signal_len = self.match_signal_in_body(comment_body(&line[range.clone()]))?.len();
+        Self::insert_key_after_signal(line, key, range, signal_len)
     }
 
-    fn suggest_insertion_in_range(&self, line: &str, key: &str, range: std::ops::Range<usize>) -> Option<String> {
+    fn insert_key_after_signal(line: &str, key: &str, range: std::ops::Range<usize>, signal_len: usize) -> Option<String> {
         if key.is_empty() {
             return None;
         }
         if line[range.clone()].contains(&format!("({})", key)) {
             return None; // idempotence: already present
         }
-        // Find the first signal word, but only insert if it's the first token in the comment text.
-        if let Some(m) = self.signal_regex.find_at(line, range.start) {
-            let comment = &line[range.clone()];
-            // Compute the absolute index of the first non-decorative char in the comment
-            let trimmed = comment.trim_start_matches(|c: char| c.is_whitespace() || matches!(c, '/' | '!' | '*' | '-'));
-            let offset = comment.len() - trimmed.len();
-            let first_token_abs = range.start + offset;
-            // Only insert if the match begins exactly at the first token in the comment
-            if m.start() != first_token_abs {
-                return None;
-            }
-            let end = m.end();
-            let before = &line[..end];
-            let after = &line[end..];
-
-            // Determine insertion point: before a following ':' or '-' (with optional spaces),
-            // otherwise directly after the signal word.
-            let after_trimmed = after;
-            let mut insert_at_end = true;
-            let mut split_idx = 0usize;
-            // pattern: ^\s*([:-])
-            for (i, ch) in after_trimmed.char_indices() {
-                if ch.is_whitespace() {
-                    continue;
-                }
-                if ch == ':' || ch == '-' {
-                    insert_at_end = false;
-                    split_idx = i; // insert before this punctuation
-                }
-                break;
-            }
-
-            let insertion = format!(" ({})", key);
-            let edited = if insert_at_end {
-                format!("{}{}{}", before, insertion, after)
-            } else {
-                let (left, right) = after_trimmed.split_at(split_idx);
-                format!("{}{}{}{}", before, insertion, left, right)
-            };
-
-            Some(edited)
-        } else {
-            None
+        let comment = &line[range.clone()];
+        // Compute the absolute index of the first non-decorative char in the comment
+        let trimmed = comment.trim_start_matches(|c: char| c.is_whitespace() || matches!(c, '/' | '!' | '*' | '-'));
+        let offset = comment.len() - trimmed.len();
+        if trimmed.len() < signal_len {
+            return None;
         }
+        let end = range.start + offset + signal_len;
+        let before = &line[..end];
+        let after = &line[end..];
+
+        // Determine insertion point: before a following ':' or '-' (with optional spaces),
+        // otherwise directly after the signal word.
+        let after_trimmed = after;
+        let mut insert_at_end = true;
+        let mut split_idx = 0usize;
+        // pattern: ^\s*([:-])
+        for (i, ch) in after_trimmed.char_indices() {
+            if ch.is_whitespace() {
+                continue;
+            }
+            if ch == ':' || ch == '-' {
+                insert_at_end = false;
+                split_idx = i; // insert before this punctuation
+            }
+            break;
+        }
+
+        let insertion = format!(" ({})", key);
+        let edited = if insert_at_end {
+            format!("{}{}{}", before, insertion, after)
+        } else {
+            let (left, right) = after_trimmed.split_at(split_idx);
+            format!("{}{}{}{}", before, insertion, left, right)
+        };
+
+        Some(edited)
     }
 
     /// Extract an existing ticket key from the given line, if present.
@@ -881,10 +901,8 @@ mod tests {
     #[test]
     fn signal_regexes_compile_with_unicode_features() {
         let words = vec!["todo".to_string(), "fixme".to_string()];
-        let (signal, uuid, simple) = Scanner::build_signal_regexes(&words);
+        let signal = Scanner::build_signal_regex(&words);
         assert!(signal.is_match("TODO something"));
-        assert!(uuid.is_match("TODO (ABC-123): rest"));
-        assert!(simple.is_match("TODO: rest"));
     }
 
     #[test]
@@ -906,5 +924,71 @@ mod tests {
         let edited = s.suggest_insertion_for_line(line, "DEMO-1");
         // Should not insert into 'like todo' example
         assert!(edited.is_none());
+    }
+
+    #[test]
+    fn finding_and_editing_agree_on_signal_word_rules() {
+        let cases: &[(&str, bool)] = &[
+            ("// Feature flags are read once at startup.", false),
+            ("// Bug-free by design.", false),
+            ("// TODO-list widget renders here.", false),
+            ("// todo!() panics here", false),
+            ("// Note that this is prose.", false),
+            ("// Bug happens here.", false),
+            ("// Chore list is empty.", false),
+            ("// Feature: x", true),
+            ("// Bug (ABC-1): x", true),
+            ("// Bug [priority=high] x", true),
+            ("// Bug - x", true),
+            ("// BUG x", true),
+            ("// FEATURE x", true),
+            ("// TODO x", true),
+            ("// todo x", true),
+            ("// FIXME x", true),
+            ("// HACK x", true),
+            ("// DEBT custom word without colon", true),
+            ("// debt lowercase custom word without colon", true),
+            ("// NOTE: keep this", true),
+            ("// NOTE (ABC-1): keep this", true),
+        ];
+
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("sample.rs");
+        let source = cases.iter().map(|(line, _)| *line).collect::<Vec<_>>().join("\n") + "\n";
+        std::fs::write(&file, &source).unwrap();
+
+        let signal_words: Vec<String> = ["TODO", "FIXME", "HACK", "BUG", "NOTE", "DEBT", "Feature", "Chore", "Epic"].into_iter().map(String::from).collect();
+        let issue_types: Vec<String> = ["Feature", "Bug", "Chore", "Epic"].into_iter().map(String::from).collect();
+        let mut scanner = Scanner::new(dir.path().to_path_buf()).with_signal_words(&signal_words).with_issue_type_words(&issue_types);
+        let found_lines: std::collections::HashSet<usize> = scanner.scan().into_iter().map(|r| r.line_number).collect();
+
+        for (index, (line, expected)) in cases.iter().enumerate() {
+            let line_no = index + 1;
+            assert_eq!(found_lines.contains(&line_no), *expected, "discovery mismatch for line {line_no}: {line}");
+            let edit_range = scanner.matched_source_comment_range(&file, &source, line_no);
+            assert_eq!(edit_range.is_some(), *expected, "edit range mismatch for line {line_no}: {line}");
+            let insertion = scanner.suggest_source_insertion(&file, &source, line_no, "NEW-1", false);
+            assert_eq!(insertion.is_some(), *expected, "insertion mismatch for line {line_no}: {line}");
+            let stripped_insertion = scanner.suggest_source_insertion(&file, &source, line_no, "NEW-1", true);
+            assert_eq!(stripped_insertion.is_some(), *expected, "stripped insertion mismatch for line {line_no}: {line}");
+        }
+    }
+
+    #[test]
+    fn title_strips_leading_separators_but_keeps_inner_dash() {
+        let cases = [
+            ("// TODO - dash", "dash"),
+            ("// TODO -- dash", "dash"),
+            ("// TODO — dash", "dash"),
+            ("// TODO, dash", "dash"),
+            ("// TODO!: dash", "dash"),
+            ("// TODO?: dash", "dash"),
+            ("// TODO(bob) - dash", "dash"),
+            ("// TODO: colon - inner", "colon - inner"),
+        ];
+        let source = cases.iter().map(|(line, _)| *line).collect::<Vec<_>>().join("\n") + "\n";
+        let found = scan_titles("titles.rs", &source);
+        let expected: Vec<(usize, String)> = cases.iter().enumerate().map(|(i, (_, title))| (i + 1, (*title).to_string())).collect();
+        assert_eq!(found, expected);
     }
 }

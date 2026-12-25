@@ -1,15 +1,50 @@
 title: --project refuses projects lotar created itself, such as ÉTÉ or 'API v2.0', and verify calls their default invalid
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-25T16:29:06.871664+00:00
-modified: 2026-12-25T16:30:00.951307+00:00
+modified: 2026-12-25T16:38:30.136248+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1830
+  - DEV-1825
+  - DEV-1832
+comments:
+- date: 2026-12-25T16:37:28.344394+00:00
+  author: claude
+  text: |-
+    `--project` now finds every existing project by prefix or name, also `ÉTÉ` and `API v2.0`, and `lotar verify` accepts such a default.
+
+    - **Existing project first:** `add`, `list`, `edit`, `status` and `show` look the project up before checking characters (`crates/lotar-lib/src/cli/project.rs`). `list` also finds such a name in a nested workspace and, with `--all-repos`, in another repo.
+    - **New names:** letters and digits of any script, spaces, `-`, `_`. `a/b`, `..`, `New!`, `@team` and `v2.0` are still refused and create nothing. A dot in a *new* name still needs `lotar init`; `docs/help/add.md` says so.
+    - **Upper/lower case beyond ASCII:** `--project été` means `ÉTÉ`. Without this, allowing `é` would have started a second project `ÉTÉ2`.
+    - **Default project:** `verify` and `config validate` use `is_valid_project_prefix`. Two side effects: the old 20-character limit is now that rule's 64 bytes (over 12 characters still warns), and a prefix starting with `-` or `_` is now an error.
+    - **Tests:** `crates/lotar-lib/tests/dev1831_project_name_characters_test.rs`; 5 of its 6 fail without the fix, the sixth guards the names that stay refused. The old test expecting the 20-character limit now expects the 64-byte one.
+    - **Overlap:** rebased on `a33151714` (DEV-1825); merges cleanly with `main`. DEV-1832 changes another function in the same `crates/lotar-core/src/utils/project.rs`; no conflict with its branch so far.
+    - No instruction changes needed.
+  report:
+    commits:
+    - hash: ae9ec1a61
+      what: --project finds any existing project; default.project follows the prefix grammar
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: 'cargo nextest run: new dev1831 tests and related project, prefix, config and list tests (466)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites (test:agent, smoke)
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261225T162944.974Z-51
+- date: 2026-12-25T16:37:47.821488+00:00
+  author: claude
+  text: 'Correction: DEV-1825, which this branch is based on, is `032ad1ffb` on `main` (not `a33151714`, its hash before an amend).'
+  job: job-20261225T162944.974Z-51
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa58ff035fda43a10f6b82e9c608e9b4a37340994cf2014279f65cc6456eefc46
 description: |-
@@ -27,12 +62,12 @@ description: |-
   - `validate_prefix` in `crates/lotar-core/src/config/validation/validator.rs`.
 
   ## Done when
-  - [ ] `--project` with the prefix or the configured `project.name` of an existing project works in `add`, `list`, `edit` and `status`, also with `É` or a dot in it. An existing project wins over any check of the name's characters.
-  - [ ] A new name in `lotar add --project` may contain Unicode letters and digits.
-  - [ ] A name no project has with `/`, `..`, `!` or a leading `@` is still refused, and nothing is created.
-  - [ ] `lotar verify` and `config validate` accept a `default.project` that `is_valid_project_prefix` accepts, and still refuse one with a space, `/` or `!`.
-  - [ ] Tests that fail before the fix cover the `Été` and `API v2.0` cases and the `verify` case.
-  - [ ] `docs/help/add.md` (Project Resolution) says which names a new project can have.
+  - [x] `--project` with the prefix or the configured `project.name` of an existing project works in `add`, `list`, `edit` and `status`, also with `É` or a dot in it. An existing project wins over any check of the name's characters.
+  - [x] A new name in `lotar add --project` may contain Unicode letters and digits.
+  - [x] A name no project has with `/`, `..`, `!` or a leading `@` is still refused, and nothing is created.
+  - [x] `lotar verify` and `config validate` accept a `default.project` that `is_valid_project_prefix` accepts, and still refuse one with a space, `/` or `!`.
+  - [x] Tests that fail before the fix cover the `Été` and `API v2.0` cases and the `verify` case.
+  - [x] `docs/help/add.md` (Project Resolution) says which names a new project can have.
 tags:
 - cli
 - spare
@@ -64,3 +99,23 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa58ff035fda43a10f6b82e9c608e9b4a37340994cf2014279f65cc6456eefc46
+- at: 2026-12-25T16:36:51.381240+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+- at: 2026-12-25T16:37:37.725432+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1825","DEV-1832"]}'
+- at: 2026-12-25T16:38:30.136248+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude
