@@ -581,7 +581,8 @@ pub struct AgentWorktreeConfig {
     #[serde(skip_serializing_if = "Vec::is_empty", default)]
     pub cleanup_paths: Vec<String>,
     /// A command, program first, that LoTaR runs in a ticket's worktrees
-    /// when a job ends with the ticket HelpNeeded or Blocked, or a job is
+    /// when a job ends with the ticket in one of its project's
+    /// `issue.waiting_states` or `issue.blocked_states`, or a job is
     /// held back for open prerequisites (DEV-712), such as
     /// `[cargo, clean, --workspace]`. From a repository's config it needs
     /// `lotar trust`.

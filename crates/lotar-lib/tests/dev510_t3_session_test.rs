@@ -54,7 +54,7 @@ fn harness() -> Harness {
     std::fs::write(home.join("config/agents.toml"), format!("[agents.t3]\nkind = \"t3\"\ncommand = [\"{}\"]\n", script.display())).unwrap();
     fixtures.create_config_in_dir(
         &fixtures.tasks_root,
-        "default:\n  project: TEST\nissue:\n  states: [Todo, InProgress, HelpNeeded, Done]\n  waiting_states: [HelpNeeded]\nagents:\n  fixer:\n    runner: t3\n    provider: claudeAgent\n    model: m\n  named:\n    runner: t3\n    thread_name: \"${{ticket.id}} fix: ${{ticket.title}}\"\n",
+        "default:\n  project: TEST\nissue:\n  states: [Todo, InProgress, NeedsAnswer, Done]\n  waiting_states: [NeedsAnswer]\nagents:\n  fixer:\n    runner: t3\n    provider: claudeAgent\n    model: m\n  named:\n    runner: t3\n    thread_name: \"${{ticket.id}} fix: ${{ticket.title}}\"\n",
     );
     let guards = vec![
         EnvVarGuard::set("HARNESSMUX_HOME", home.to_string_lossy().as_ref()),
@@ -192,7 +192,7 @@ fn a_thread_that_waits_for_an_answer_hands_the_ticket_back_with_its_link() {
     harness.show("running", "\"r1\"", 1, "Which one?");
     harness.command().assert().failure();
     let task = harness.task();
-    assert_eq!(task.status.as_str(), "HelpNeeded");
+    assert_eq!(task.status.as_str(), "NeedsAnswer");
     assert_eq!(task.assignee.as_deref(), Some("owner"));
     let message = format!("The t3 session waits for an answer: {LINK}");
     assert!(task.comments.iter().any(|comment| comment.text == message), "{:?}", task.comments);
@@ -212,7 +212,7 @@ fn a_waiting_thread_on_an_agent_filed_ticket_goes_to_the_person_running_lotar() 
     harness.show("running", "\"r1\"", 1, "Which one?");
     harness.command().env("LOTAR_DEFAULT_REPORTER", "person").assert().failure();
     let task = harness.task();
-    assert_eq!(task.status.as_str(), "HelpNeeded");
+    assert_eq!(task.status.as_str(), "NeedsAnswer");
     assert_eq!(task.assignee.as_deref(), Some("person"));
     let message = format!("The t3 session waits for an answer: {LINK}");
     assert!(task.comments.iter().any(|comment| comment.text == message), "{:?}", task.comments);
@@ -243,7 +243,7 @@ fn a_waiting_thread_run_by_an_agent_goes_to_the_default_assignee() {
     harness.show("running", "\"r1\"", 1, "Which one?");
     harness.command().env("LOTAR_DEFAULT_REPORTER", "claude").env("USER", "someone").assert().failure();
     let task = harness.task();
-    assert_eq!(task.status.as_str(), "HelpNeeded");
+    assert_eq!(task.status.as_str(), "NeedsAnswer");
     assert_eq!(task.assignee.as_deref(), Some("person"));
 }
 
@@ -256,7 +256,7 @@ fn a_waiting_thread_run_by_an_agent_goes_to_the_person_at_the_machine() {
     harness.show("running", "\"r1\"", 1, "Which one?");
     harness.command().env("LOTAR_DEFAULT_REPORTER", "claude").env("USER", "person").assert().failure();
     let task = harness.task();
-    assert_eq!(task.status.as_str(), "HelpNeeded");
+    assert_eq!(task.status.as_str(), "NeedsAnswer");
     assert_eq!(task.assignee.as_deref(), Some("person"));
     let last = task.comments.last().expect("a comment");
     assert!(last.text.starts_with("Its reporter claude is an agent, so the ticket comes to you"), "{}", last.text);

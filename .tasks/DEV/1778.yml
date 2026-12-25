@@ -1,16 +1,64 @@
 title: 'Standards server: the threads adopt_resumed_t3_threads and watch_queues are busy nearly all the time'
-status: Todo
+status: Blocked
 priority: Medium
 type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-25T00:30:53.774671+00:00
-modified: 2026-12-25T00:31:40.225826+00:00
+modified: 2026-12-25T01:10:29.042114+00:00
 effort: 3.77pt
 relationships:
+  depends_on:
+  - DEV-1600
   related:
   - DEV-1423
   - DEV-1600
+comments:
+- date: 2026-12-25T01:10:19.882243+00:00
+  author: claude
+  text: |-
+    **No code change so far: both threads are already under 20 %. Waiting for the release with DEV-1600 to confirm it live.**
+
+    **Live server, `0.18.0-next.16` (without DEV-1600), 17:08 PST, load about 24, 33 s sample**
+    - `adopt_resumed_t3_threads`: busy or waiting on an answer 9.5 % of the time
+    - `watch_queues`: 14.7 %, about a third of it waiting for a queue file's lock
+    - An earlier 15 s sample at load 19 showed 29 % and 17 %. The adopt thread works once every 30 s, so a 15 s sample can over- or understate it.
+    - The installed binary has no function names. I matched the threads by what they do, so the names are likely, not certain.
+
+    **Effect of DEV-1600** (temporary read-only probe on the 15 live folders, two runs per build, load 12 to 21)
+
+    | Per pass over all folders | next.16 | with DEV-1600 | share with DEV-1600 |
+    | --- | --- | --- | --- |
+    | `watch_queues`, each second | 40 ms | 15 ms | about 1.5 % |
+    | look for T3 Code threads, each 30 s | 1.5 s | 1.4 s | about 5 % |
+
+    - At load 33 to 36 with DEV-1600: 37 ms and 1.5 s, so about 4 % and 5 %.
+    - Most of the look (1.2 s) is waiting while T3 Code lists its threads, not CPU.
+    - The probe leaves out the other work in the adopt loop (orphaned jobs, queue resume, agent hosts, takeovers) and the server's own lock waits. The live share will be higher.
+    - Not measured: load 32 to 47 on the live server, where this ticket saw 100 % and 84 %.
+
+    **If it is over 20 % after the release**
+    - `observe` looks up each folder's config about 4 times per pass.
+    - The look fetches T3 Code's whole thread list once per folder, 15 times a round.
+
+    **Also seen**
+    - A third thread was busy 31 % of the same live sample. It checks disk space, deletes files and looks up config; I did not identify it. Look at it in the same sample after the release.
+    - The probe is removed and the worktree is clean. No outside sources used.
+  report:
+    checks:
+    - command: 15 s sample of the live server on a release with DEV-1600
+      result: not_run
+      reason: no next build holds ad392bc01 yet
+    - command: 33 s sample of the live server on 0.18.0-next.16, without DEV-1600
+      result: passed
+      reason: both threads under 20 %
+    - command: npm run lint, tests
+      result: not_run
+      reason: no file changed
+    next: 'Once the standards server runs a build with ad392bc01, sample it for 30 s or longer while jobs run (a look runs only every 30 s, so 15 s can mislead). Note both shares. Under 20 %: tick both boxes, set Done. Over: start with the lookups named above'
+  job: job-20261225T010226.522Z-7
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A48d026e9ee302e0f1b4c390bf657d11e19e901b8a954da05cbf922a5c31dcd64
 description: |-
   Found while profiling DEV-1600: in a 15 s `sample` of the live standards server (2026-12-24 16:02 PST, 0.18.0-next.15, load 32 to 47, about 110 queued tickets) `adopt_resumed_t3_threads` was busy in 100 % of samples (`list_threads`, harnessmux `git_common_dir`, `config_for_project`) and `watch_queues` in 84 % (`AgentQueueService::observe`, mostly `load_and_merge_configs`). They take CPU from every request.
 
@@ -25,6 +73,7 @@ description: |-
 tags:
 - health
 - spare
+- waits
 custom_fields:
   finding: cpu-sample:serve-background-threads
 history:
@@ -49,3 +98,32 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-25T01:02:46.919308+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-25T01:02:51.267206+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A48d026e9ee302e0f1b4c390bf657d11e19e901b8a954da05cbf922a5c31dcd64
+- at: 2026-12-25T01:10:08.505086+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1600"]}'
+- at: 2026-12-25T01:10:19.686941+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, waits
+- at: 2026-12-25T01:10:29.042114+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+fix_provider: claude

@@ -5,9 +5,11 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-22T23:08:41.030542+00:00
-modified: 2026-12-25T00:58:05.743177+00:00
+modified: 2026-12-25T01:10:08.495211+00:00
 effort: 2.22pt
 relationships:
+  blocks:
+  - DEV-1778
   related:
   - DEV-1386
   - DEV-1423
@@ -551,6 +553,9 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51695932832, on `97580a71144b` before a clean rebase'
+- date: 2026-12-25T01:01:28.295776+00:00
+  author: automation
+  text: Merged. Waiting for the first lotar next build that holds `ad392bc01` (`brew upgrade lotar-next`, hourly).
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A20675fd6adfff723cf008a3fd9a27f7e6bd865831b5eb60b740ab3960aa678b0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A761327f562477bd72627b3aed9935600a2fb82f7ee547e22cd046f3b917d6cdc
@@ -1009,4 +1014,9 @@ history:
   - field: tags
     old: backend, spare, continues
     new: backend, spare, continues, live-pending
+- at: 2026-12-25T01:10:08.495211+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1778"]}'
 fix_provider: claude

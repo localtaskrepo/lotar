@@ -1,18 +1,147 @@
 title: The Blocked quick filter guesses the status by name instead of reading issue.blocked_states
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-25T00:48:47.722794+00:00
-modified: 2026-12-25T00:59:27.742376+00:00
+modified: 2026-12-25T01:12:21.766372+00:00
 effort: 2.30pt
 relationships:
   related:
   - DEV-1780
   - DEV-1480
+  - DEV-1776
+comments:
+- date: 2026-12-25T01:06:10.517115+00:00
+  author: claude
+  text: |-
+    The Blocked quick pick now follows `issue.blocked_states`, not the status name.
+
+    - **Filter:** it selects every status the setting lists. With `blocked_states: [OnHold, Parked]` the filter is `status=OnHold,Parked`.
+    - **Not set:** no chip, even when a status is called `Blocked` or `Unblocked`.
+    - **Where:** all six pages with the filter panel (tasks, sprints, boards, calendar, insights, dependencies). With no project picked, the shared config's setting counts.
+    - **How:** `useConfig.ts` reads the setting, `FilterBar.vue` passes it on, `SmartListChips.vue` no longer guesses. Its unused `statuses` and `priorities` props are gone.
+    - **Tests:** `SmartListChips.spec.ts` covers other status names, no key and a null key. A new smoke test in `ui.filter-panel.smoke.spec.ts` checks the filter on the task list and the chip on all six pages.
+    - **Ticket check:** the `grep` finds nothing.
+    - **Overlap with main:** none. `211abedda` (DEV-1776) landed meanwhile and touches other files; `git merge-tree` is clean. DEV-1780's branch shares no files either.
+    - **Not run:** Lighthouse and `agent-browser snapshot`; the chip is the same named button as before.
+
+    Screenshots, filter panel open, project with `OnHold` and `Parked` as blocked statuses (before: no chip, after: Blocked):
+
+    - tasks: `tasks-after-dark-1440.0a7dddbe3f29a4f0e15ff5dce6de8888.png`, `tasks-after-dark-1920.6ae99cfbbd9fda2f6a3cc6f48530557f.png`, `tasks-after-dark-390.f85888286c5cdc28d8d350280e4835f1.png`, `tasks-after-light-1440.22a47e6a603b93fbf43d33088839c9c0.png`, `tasks-after-light-1920.70d438a1d2930027552fdb3f021cdc9c.png`, `tasks-after-light-390.f1a2bdcc63b6222d4e5ab1c3e47f70c8.png`, `tasks-before-dark-1440.655c5fae5666ccb52ece18d83adea56e.png`, `tasks-before-dark-1920.1f4ddd516c452841cfce954e24c36abb.png`, `tasks-before-dark-390.100b6f84511505301fa85f030f694f89.png`, `tasks-before-light-1440.bbf1a5be67d95a7365c6400bec7f2884.png`, `tasks-before-light-1920.c95f4d0825bfc795f6f6b2363391b28f.png`, `tasks-before-light-390.671d5216dd536e6e932fdcee3f7e1687.png`
+    - sprints: `sprints-after-dark-1440.5329861556234c41031d2e8eaa339fb9.png`, `sprints-after-dark-1920.3ce7cf64a408c83118f4634241c01655.png`, `sprints-after-dark-390.7e0699f592c70532e4e7cb5171d7828f.png`, `sprints-after-light-1440.86ca5bfad69b810db1ec2afa29a1e51f.png`, `sprints-after-light-1920.e917756c8d73ff451b6297e4405fab52.png`, `sprints-after-light-390.4f3942780b2175ba0d2b951b3c748711.png`, `sprints-before-dark-1440.390b7ff0dbaeab586e2aac32d52c842a.png`, `sprints-before-dark-1920.c09aeb20b764e5fb624d47ea7aa97aeb.png`, `sprints-before-dark-390.743aa2ba48fbaeee8c821415746cfbe7.png`, `sprints-before-light-1440.5af0b0736aa55efdff1b418bd993aae1.png`, `sprints-before-light-1920.eaedab1f6b6e20102e8602f4ae9eb18c.png`, `sprints-before-light-390.7f3a7882edf730b50c4210314cbb01f8.png`
+    - board: `board-after-dark-1440.c29426e37b44ddc1705ef0fc45d18e6e.png`, `board-after-dark-1920.b28bfd91b6f36024327feafbfaf51bf9.png`, `board-after-dark-390.ef814985623064b88c91c9a737296c69.png`, `board-after-light-1440.74a592a2d67ecd471470b55ca13ef085.png`, `board-after-light-1920.796662192f8ceb3d59c52fc1f98362eb.png`, `board-after-light-390.f718d9c5f3c023050f2f598809e2412f.png`, `board-before-dark-1440.1f0dc1f0246358bb223a663c20067bf9.png`, `board-before-dark-1920.fbddc343c6adf6c920c8c3f67e3d71de.png`, `board-before-dark-390.12990aa896465a3778007226e0df7348.png`, `board-before-light-1440.3ab37690437fb4e13918ed1aaabfaf6d.png`, `board-before-light-1920.6804cceca4a5b6e0598e1fb20452214c.png`, `board-before-light-390.986d9bdd4befe0ead1167c12587c0709.png`
+    - calendar: `calendar-after-dark-1440.3679bc22565e40d9f66f47d02826fe9c.png`, `calendar-after-dark-1920.2f94dc29b76d08b4a59938dca8aaaf89.png`, `calendar-after-dark-390.b83bcb270ab9a2912b132eb2830f0321.png`, `calendar-after-light-1440.7063174f8e88f670e0df0939d6c67775.png`, `calendar-after-light-1920.974fd6d750a36bdff0e70675a942b197.png`, `calendar-after-light-390.78556219fc78615694ea0e9b136213b5.png`, `calendar-before-dark-1440.17e06365c3e65b1a11c6a1604ef97a5a.png`, `calendar-before-dark-1920.586579e542fe2a266a904928262dbf80.png`, `calendar-before-dark-390.1606b36a69de11b05ccf60ee44ca24af.png`, `calendar-before-light-1440.66e53c649153328d9d80cdc1a6aec437.png`, `calendar-before-light-1920.7028c27e9f965e993d93f03646a12343.png`, `calendar-before-light-390.1d5e2c5646f47551cb93f5f2278dc1df.png`
+    - insights: `insights-after-dark-1440.bd69a6f1708670dbdc5588357c1df860.png`, `insights-after-dark-1920.db77756e39473b933ba1941047724367.png`, `insights-after-dark-390.997c4eb2fbae5824e8a7140f871144c1.png`, `insights-after-light-1440.b9b3403c95e6064ae5f5a7d400e21b22.png`, `insights-after-light-1920.e947ea467f040b789d6d0053a2c38464.png`, `insights-after-light-390.243729e12bfc8bc4853ac785d516d8db.png`, `insights-before-dark-1440.2f73d6ac2941cdf3ede3a681aa63e774.png`, `insights-before-dark-1920.3762fb0b2297fc75eb2731ef6a684054.png`, `insights-before-dark-390.8f1eb2f376ea4e8a695392aaaab8cd7b.png`, `insights-before-light-1440.8d2604f504258639c4540bdb29570b1e.png`, `insights-before-light-1920.d7c3d2a464d875ff932ef9e22e4322e1.png`, `insights-before-light-390.1fb1d020c930deaf9ee4aeb87fa8ca9f.png`
+    - dependencies: `dependencies-after-dark-1440.4cd5308c1211b96f45b38f70f304ff4a.png`, `dependencies-after-dark-1920.8ae2e300a975735bb41d06833150a3da.png`, `dependencies-after-dark-390.af66fc91b965b14b16800d0dbed50665.png`, `dependencies-after-light-1440.c9602e76de7750cda1080ddcbec19da2.png`, `dependencies-after-light-1920.2e1440ab22cf37eecd0bfad98808f267.png`, `dependencies-after-light-390.0ee8e7893e03e4282e85ea68331007d9.png`, `dependencies-before-dark-1440.35b3e99c007f26134b0eba4a0075caa5.png`, `dependencies-before-dark-1920.4a34b23f0f6a339800146a5d52f8afff.png`, `dependencies-before-dark-390.87f276a379e686396553a8e53c72f7d4.png`, `dependencies-before-light-1440.36a99c54287541e4b98924a451f18fdb.png`, `dependencies-before-light-1920.1bab22601b89e4690af5581931e7a220.png`, `dependencies-before-light-390.7a4287ac776557f4698d2bfc9b64b801.png`
+  report:
+    commits:
+    - hash: 70bc6cf85
+      what: Blocked quick pick reads issue.blocked_states
+    checks:
+    - command: npm run lint (its seven parts, run separately)
+      result: passed
+    - command: 'npm run test:changed (its picks run in groups: 53 unit files, 51 smoke files)'
+      result: passed
+    - command: npm run build:smoke
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261225T005801.005Z-2
+- date: 2026-12-25T01:08:40.188984+00:00
+  author: automation
+  text: 'Screenshot check passed: 72 shots, 6 views; the review starts (STD-1041)'
+  job: job-20261225T010626.769Z-6
+- date: 2026-12-25T01:12:03.272143+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `70bc6cf85` diff (11 files), the ticket, DEV-1480 rule in AGENTS.md, `useCompletionPolicy.ts`, recent main commits to the touched files: nothing the fix relies on changed.
+    - **Done when:** the chip reads `issue_blocked_states` via `useConfig.ts:150`, filters `status=<all listed>`, no chip when unset; `grep -n "includes('blocked')"` finds nothing. Only caller of `SmartListChips` is `FilterBar.vue`; all six pages pass the prop.
+    - **Test fails before fix:** with main's `SmartListChips.vue`, 2 of the new unit tests fail; with the fix all pass.
+    - **Reran:** `vitest --config view/vitest.config.ts SmartListChips + FilterBar` (83 passed), `npm run lint` (passed), `npm run build:smoke` + `ui.filter-panel.smoke.spec.ts` (3 passed). `worktree.ts create` ran fine.
+    - **UI:** read the before/after shots (tasks 1440 light, 390 dark): only change is the Blocked chip. Own run on a scratch workspace (`blocked_states: [OnHold, Parked]`, an `Unblocked` task): chip gives `status=OnHold,Parked`, 2 rows, chip active, layout fine.
+    - **Findings:** none; no tickets filed.
+  job: job-20261225T010842.392Z-7
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4a6ab87b862760f21c8da109fc40249e9cc9cde387bee9cf253a8439e869428e
+- attachment: board-after-dark-1440.c29426e37b44ddc1705ef0fc45d18e6e.png
+- attachment: board-after-dark-1920.b28bfd91b6f36024327feafbfaf51bf9.png
+- attachment: board-after-dark-390.ef814985623064b88c91c9a737296c69.png
+- attachment: board-after-light-1440.74a592a2d67ecd471470b55ca13ef085.png
+- attachment: board-after-light-1920.796662192f8ceb3d59c52fc1f98362eb.png
+- attachment: board-after-light-390.f718d9c5f3c023050f2f598809e2412f.png
+- attachment: board-before-dark-1440.1f0dc1f0246358bb223a663c20067bf9.png
+- attachment: board-before-dark-1920.fbddc343c6adf6c920c8c3f67e3d71de.png
+- attachment: board-before-dark-390.12990aa896465a3778007226e0df7348.png
+- attachment: board-before-light-1440.3ab37690437fb4e13918ed1aaabfaf6d.png
+- attachment: board-before-light-1920.6804cceca4a5b6e0598e1fb20452214c.png
+- attachment: board-before-light-390.986d9bdd4befe0ead1167c12587c0709.png
+- attachment: calendar-after-dark-1440.3679bc22565e40d9f66f47d02826fe9c.png
+- attachment: calendar-after-dark-1920.2f94dc29b76d08b4a59938dca8aaaf89.png
+- attachment: calendar-after-dark-390.b83bcb270ab9a2912b132eb2830f0321.png
+- attachment: calendar-after-light-1440.7063174f8e88f670e0df0939d6c67775.png
+- attachment: calendar-after-light-1920.974fd6d750a36bdff0e70675a942b197.png
+- attachment: calendar-after-light-390.78556219fc78615694ea0e9b136213b5.png
+- attachment: calendar-before-dark-1440.17e06365c3e65b1a11c6a1604ef97a5a.png
+- attachment: calendar-before-dark-1920.586579e542fe2a266a904928262dbf80.png
+- attachment: calendar-before-dark-390.1606b36a69de11b05ccf60ee44ca24af.png
+- attachment: calendar-before-light-1440.66e53c649153328d9d80cdc1a6aec437.png
+- attachment: calendar-before-light-1920.7028c27e9f965e993d93f03646a12343.png
+- attachment: calendar-before-light-390.1d5e2c5646f47551cb93f5f2278dc1df.png
+- attachment: dependencies-after-dark-1440.4cd5308c1211b96f45b38f70f304ff4a.png
+- attachment: dependencies-after-dark-1920.8ae2e300a975735bb41d06833150a3da.png
+- attachment: dependencies-after-dark-390.af66fc91b965b14b16800d0dbed50665.png
+- attachment: dependencies-after-light-1440.c9602e76de7750cda1080ddcbec19da2.png
+- attachment: dependencies-after-light-1920.2e1440ab22cf37eecd0bfad98808f267.png
+- attachment: dependencies-after-light-390.0ee8e7893e03e4282e85ea68331007d9.png
+- attachment: dependencies-before-dark-1440.35b3e99c007f26134b0eba4a0075caa5.png
+- attachment: dependencies-before-dark-1920.4a34b23f0f6a339800146a5d52f8afff.png
+- attachment: dependencies-before-dark-390.87f276a379e686396553a8e53c72f7d4.png
+- attachment: dependencies-before-light-1440.36a99c54287541e4b98924a451f18fdb.png
+- attachment: dependencies-before-light-1920.1bab22601b89e4690af5581931e7a220.png
+- attachment: dependencies-before-light-390.7a4287ac776557f4698d2bfc9b64b801.png
+- attachment: insights-after-dark-1440.bd69a6f1708670dbdc5588357c1df860.png
+- attachment: insights-after-dark-1920.db77756e39473b933ba1941047724367.png
+- attachment: insights-after-dark-390.997c4eb2fbae5824e8a7140f871144c1.png
+- attachment: insights-after-light-1440.b9b3403c95e6064ae5f5a7d400e21b22.png
+- attachment: insights-after-light-1920.e947ea467f040b789d6d0053a2c38464.png
+- attachment: insights-after-light-390.243729e12bfc8bc4853ac785d516d8db.png
+- attachment: insights-before-dark-1440.2f73d6ac2941cdf3ede3a681aa63e774.png
+- attachment: insights-before-dark-1920.3762fb0b2297fc75eb2731ef6a684054.png
+- attachment: insights-before-dark-390.8f1eb2f376ea4e8a695392aaaab8cd7b.png
+- attachment: insights-before-light-1440.8d2604f504258639c4540bdb29570b1e.png
+- attachment: insights-before-light-1920.d7c3d2a464d875ff932ef9e22e4322e1.png
+- attachment: insights-before-light-390.1fb1d020c930deaf9ee4aeb87fa8ca9f.png
+- attachment: sprints-after-dark-1440.5329861556234c41031d2e8eaa339fb9.png
+- attachment: sprints-after-dark-1920.3ce7cf64a408c83118f4634241c01655.png
+- attachment: sprints-after-dark-390.7e0699f592c70532e4e7cb5171d7828f.png
+- attachment: sprints-after-light-1440.86ca5bfad69b810db1ec2afa29a1e51f.png
+- attachment: sprints-after-light-1920.e917756c8d73ff451b6297e4405fab52.png
+- attachment: sprints-after-light-390.4f3942780b2175ba0d2b951b3c748711.png
+- attachment: sprints-before-dark-1440.390b7ff0dbaeab586e2aac32d52c842a.png
+- attachment: sprints-before-dark-1920.c09aeb20b764e5fb624d47ea7aa97aeb.png
+- attachment: sprints-before-dark-390.743aa2ba48fbaeee8c821415746cfbe7.png
+- attachment: sprints-before-light-1440.5af0b0736aa55efdff1b418bd993aae1.png
+- attachment: sprints-before-light-1920.eaedab1f6b6e20102e8602f4ae9eb18c.png
+- attachment: sprints-before-light-390.7f3a7882edf730b50c4210314cbb01f8.png
+- attachment: tasks-after-dark-1440.0a7dddbe3f29a4f0e15ff5dce6de8888.png
+- attachment: tasks-after-dark-1920.6ae99cfbbd9fda2f6a3cc6f48530557f.png
+- attachment: tasks-after-dark-390.f85888286c5cdc28d8d350280e4835f1.png
+- attachment: tasks-after-light-1440.22a47e6a603b93fbf43d33088839c9c0.png
+- attachment: tasks-after-light-1920.70d438a1d2930027552fdb3f021cdc9c.png
+- attachment: tasks-after-light-390.f1a2bdcc63b6222d4e5ab1c3e47f70c8.png
+- attachment: tasks-before-dark-1440.655c5fae5666ccb52ece18d83adea56e.png
+- attachment: tasks-before-dark-1920.1f4ddd516c452841cfce954e24c36abb.png
+- attachment: tasks-before-dark-390.100b6f84511505301fa85f030f694f89.png
+- attachment: tasks-before-light-1440.bbf1a5be67d95a7365c6400bec7f2884.png
+- attachment: tasks-before-light-1920.c95f4d0825bfc795f6f6b2363391b28f.png
+- attachment: tasks-before-light-390.671d5216dd536e6e932fdcee3f7e1687.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A779814f014b30725011054b3db7128e870129972f1c2e1d204e33868264379a2
 description: |-
   Found in DEV-1780. `view/components/SmartListChips.vue` `isBlockedLike` shows the "Blocked" chip for the first status whose name contains "blocked". AGENTS.md (owner 2026-12-19, DEV-1480) forbids guessing a status role from its name.
 
@@ -22,9 +151,9 @@ description: |-
   Check: `grep -n "includes('blocked')" view/components/SmartListChips.vue` finds nothing.
 
   ## Done when
-  - [ ] The chip reads `issue.blocked_states` from the project's config (as `useCompletionPolicy.ts` does); unset: no chip.
-  - [ ] It filters by all configured blocked statuses.
-  - [ ] `SmartListChips.spec.ts` covers a config with other status names and one without the key.
+  - [x] The chip reads `issue.blocked_states` from the project's config (as `useCompletionPolicy.ts` does); unset: no chip.
+  - [x] It filters by all configured blocked statuses.
+  - [x] `SmartListChips.spec.ts` covers a config with other status names and one without the key.
 tags:
 - health
 - ui
@@ -64,3 +193,57 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4a6ab87b862760f21c8da109fc40249e9cc9cde387bee9cf253a8439e869428e
+- at: 2026-12-25T01:06:09.773002+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-dark-1440.c29426e37b44ddc1705ef0fc45d18e6e.png, attachment:board-after-dark-1920.b28bfd91b6f36024327feafbfaf51bf9.png, attachment:board-after-dark-390.ef814985623064b88c91c9a737296c69.png, attachment:board-after-light-1440.74a592a2d67ecd471470b55ca13ef085.png, attachment:board-after-light-1920.796662192f8ceb3d59c52fc1f98362eb.png, attachment:board-after-light-390.f718d9c5f3c023050f2f598809e2412f.png, attachment:board-before-dark-1440.1f0dc1f0246358bb223a663c20067bf9.png, attachment:board-before-dark-1920.fbddc343c6adf6c920c8c3f67e3d71de.png, attachment:board-before-dark-390.12990aa896465a3778007226e0df7348.png, attachment:board-before-light-1440.3ab37690437fb4e13918ed1aaabfaf6d.png, attachment:board-before-light-1920.6804cceca4a5b6e0598e1fb20452214c.png, attachment:board-before-light-390.986d9bdd4befe0ead1167c12587c0709.png, attachment:calendar-after-dark-1440.3679bc22565e40d9f66f47d02826fe9c.png, attachment:calendar-after-dark-1920.2f94dc29b76d08b4a59938dca8aaaf89.png, attachment:calendar-after-dark-390.b83bcb270ab9a2912b132eb2830f0321.png, attachment:calendar-after-light-1440.7063174f8e88f670e0df0939d6c67775.png, attachment:calendar-after-light-1920.974fd6d750a36bdff0e70675a942b197.png, attachment:calendar-after-light-390.78556219fc78615694ea0e9b136213b5.png, attachment:calendar-before-dark-1440.17e06365c3e65b1a11c6a1604ef97a5a.png, attachment:calendar-before-dark-1920.586579e542fe2a266a904928262dbf80.png, attachment:calendar-before-dark-390.1606b36a69de11b05ccf60ee44ca24af.png, attachment:calendar-before-light-1440.66e53c649153328d9d80cdc1a6aec437.png, attachment:calendar-before-light-1920.7028c27e9f965e993d93f03646a12343.png, attachment:calendar-before-light-390.1d5e2c5646f47551cb93f5f2278dc1df.png, attachment:dependencies-after-dark-1440.4cd5308c1211b96f45b38f70f304ff4a.png, attachment:dependencies-after-dark-1920.8ae2e300a975735bb41d06833150a3da.png, attachment:dependencies-after-dark-390.af66fc91b965b14b16800d0dbed50665.png, attachment:dependencies-after-light-1440.c9602e76de7750cda1080ddcbec19da2.png, attachment:dependencies-after-light-1920.2e1440ab22cf37eecd0bfad98808f267.png, attachment:dependencies-after-light-390.0ee8e7893e03e4282e85ea68331007d9.png, attachment:dependencies-before-dark-1440.35b3e99c007f26134b0eba4a0075caa5.png, attachment:dependencies-before-dark-1920.4a34b23f0f6a339800146a5d52f8afff.png, attachment:dependencies-before-dark-390.87f276a379e686396553a8e53c72f7d4.png, attachment:dependencies-before-light-1440.36a99c54287541e4b98924a451f18fdb.png, attachment:dependencies-before-light-1920.1bab22601b89e4690af5581931e7a220.png, attachment:dependencies-before-light-390.7a4287ac776557f4698d2bfc9b64b801.png, attachment:insights-after-dark-1440.bd69a6f1708670dbdc5588357c1df860.png, attachment:insights-after-dark-1920.db77756e39473b933ba1941047724367.png, attachment:insights-after-dark-390.997c4eb2fbae5824e8a7140f871144c1.png, attachment:insights-after-light-1440.b9b3403c95e6064ae5f5a7d400e21b22.png, attachment:insights-after-light-1920.e947ea467f040b789d6d0053a2c38464.png, attachment:insights-after-light-390.243729e12bfc8bc4853ac785d516d8db.png, attachment:insights-before-dark-1440.2f73d6ac2941cdf3ede3a681aa63e774.png, attachment:insights-before-dark-1920.3762fb0b2297fc75eb2731ef6a684054.png, attachment:insights-before-dark-390.8f1eb2f376ea4e8a695392aaaab8cd7b.png, attachment:insights-before-light-1440.8d2604f504258639c4540bdb29570b1e.png, attachment:insights-before-light-1920.d7c3d2a464d875ff932ef9e22e4322e1.png, attachment:insights-before-light-390.1fb1d020c930deaf9ee4aeb87fa8ca9f.png, attachment:sprints-after-dark-1440.5329861556234c41031d2e8eaa339fb9.png, attachment:sprints-after-dark-1920.3ce7cf64a408c83118f4634241c01655.png, attachment:sprints-after-dark-390.7e0699f592c70532e4e7cb5171d7828f.png, attachment:sprints-after-light-1440.86ca5bfad69b810db1ec2afa29a1e51f.png, attachment:sprints-after-light-1920.e917756c8d73ff451b6297e4405fab52.png, attachment:sprints-after-light-390.4f3942780b2175ba0d2b951b3c748711.png, attachment:sprints-before-dark-1440.390b7ff0dbaeab586e2aac32d52c842a.png, attachment:sprints-before-dark-1920.c09aeb20b764e5fb624d47ea7aa97aeb.png, attachment:sprints-before-dark-390.743aa2ba48fbaeee8c821415746cfbe7.png, attachment:sprints-before-light-1440.5af0b0736aa55efdff1b418bd993aae1.png, attachment:sprints-before-light-1920.eaedab1f6b6e20102e8602f4ae9eb18c.png, attachment:sprints-before-light-390.7f3a7882edf730b50c4210314cbb01f8.png, attachment:tasks-after-dark-1440.0a7dddbe3f29a4f0e15ff5dce6de8888.png, attachment:tasks-after-dark-1920.6ae99cfbbd9fda2f6a3cc6f48530557f.png, attachment:tasks-after-dark-390.f85888286c5cdc28d8d350280e4835f1.png, attachment:tasks-after-light-1440.22a47e6a603b93fbf43d33088839c9c0.png, attachment:tasks-after-light-1920.70d438a1d2930027552fdb3f021cdc9c.png, attachment:tasks-after-light-390.f1a2bdcc63b6222d4e5ab1c3e47f70c8.png, attachment:tasks-before-dark-1440.655c5fae5666ccb52ece18d83adea56e.png, attachment:tasks-before-dark-1920.1f4ddd516c452841cfce954e24c36abb.png, attachment:tasks-before-dark-390.100b6f84511505301fa85f030f694f89.png, attachment:tasks-before-light-1440.bbf1a5be67d95a7365c6400bec7f2884.png, attachment:tasks-before-light-1920.c95f4d0825bfc795f6f6b2363391b28f.png, attachment:tasks-before-light-390.671d5216dd536e6e932fdcee3f7e1687.png
+- at: 2026-12-25T01:06:10.257845+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +3 -3 lines
+- at: 2026-12-25T01:06:11.265843+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1776"]}'
+- at: 2026-12-25T01:06:25.559176+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-25T01:08:42.058757+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-25T01:09:58.226464+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A779814f014b30725011054b3db7128e870129972f1c2e1d204e33868264379a2
+- at: 2026-12-25T01:12:19.553632+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, ui, spare
+    new: health, ui, spare, review-passed
+- at: 2026-12-25T01:12:21.766372+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, ui, spare, review-passed
+    new: health, ui, spare
+fix_provider: claude

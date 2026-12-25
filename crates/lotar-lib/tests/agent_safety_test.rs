@@ -591,7 +591,7 @@ mod git_required {
     /// DEV-653's waiting rule end to end: an `updated` rule that runs
     /// `agent worktree run` drops the build output when the agent hands the
     /// ticket back during its job (applied once the job ended) and when a
-    /// person sets the status. A rule's own HelpNeeded fires no rule, so the
+    /// person sets the status. A rule's own NeedsAnswer fires no rule, so the
     /// build output stays then. The job's log notes the rule's run (DEV-726).
     #[test]
     fn waiting_build_output_goes_on_hand_back_person_change_and_waits_lotar_sets() {
@@ -599,7 +599,7 @@ mod git_required {
         let bin = crate::common::lotar_bin();
         let (fixture, ticket) = setup(
             &format!(
-                "mkdir -p target/debug && touch target/debug/built\nif [ ! -f \"$LOTAR_TASKS_DIR/../no-hand-back\" ]; then LOTAR_IGNORE_HOME_CONFIG=1 '{}' --tasks-dir \"$LOTAR_TASKS_DIR\" status \"$LOTAR_TICKET_ID\" HelpNeeded; fi",
+                "mkdir -p target/debug && touch target/debug/built\nif [ ! -f \"$LOTAR_TASKS_DIR/../no-hand-back\" ]; then LOTAR_IGNORE_HOME_CONFIG=1 '{}' --tasks-dir \"$LOTAR_TASKS_DIR\" status \"$LOTAR_TICKET_ID\" NeedsAnswer; fi",
                 bin.display()
             ),
             true,
@@ -607,16 +607,16 @@ mod git_required {
         let root = fixture.get_temp_path();
         let path = fixture.tasks_root.join("config.yml");
         let mut config: serde_yaml_ng::Value = serde_yaml_ng::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
-        config["issue"]["states"] = serde_yaml_ng::from_str("[Todo, HelpNeeded, Blocked, Done]").unwrap();
-        config["issue"]["waiting_states"] = serde_yaml_ng::from_str("[HelpNeeded]").unwrap();
-        config["issue"]["blocked_states"] = serde_yaml_ng::from_str("[Blocked]").unwrap();
+        config["issue"]["states"] = serde_yaml_ng::from_str("[Todo, NeedsAnswer, OnHold, Done]").unwrap();
+        config["issue"]["waiting_states"] = serde_yaml_ng::from_str("[NeedsAnswer]").unwrap();
+        config["issue"]["blocked_states"] = serde_yaml_ng::from_str("[OnHold]").unwrap();
         fs::write(&path, serde_yaml_ng::to_string(&config).unwrap()).unwrap();
         fs::write(root.join(".gitignore"), "target/\n").unwrap();
         git(root, &["add", "."]);
         git(root, &["commit", "-q", "-m", "Ignore build output"]);
         let rule = |extra: &str| {
             format!(
-                "automation:\n  rules:\n{extra}    - name: Waiting\n      when:\n        any:\n          - status: HelpNeeded\n      on:\n        updated:\n          run:\n            command: '{}'\n            args: [agent, worktree, run, \"${{{{ticket.id}}}}\", --, sh, -c, 'rm -rf target/debug']\n",
+                "automation:\n  rules:\n{extra}    - name: Waiting\n      when:\n        any:\n          - status: NeedsAnswer\n      on:\n        updated:\n          run:\n            command: '{}'\n            args: [agent, worktree, run, \"${{{{ticket.id}}}}\", --, sh, -c, 'rm -rf target/debug']\n",
                 bin.display()
             )
         };
@@ -643,7 +643,7 @@ mod git_required {
         wait_idle();
         let job = AgentJobService::get_job(&job.id).unwrap();
         assert_eq!(job.status, "completed", "{:?}", job.last_message);
-        assert_eq!(TaskService::get(&fixture.create_storage(), &ticket, None).unwrap().status.as_str(), "HelpNeeded");
+        assert_eq!(TaskService::get(&fixture.create_storage(), &ticket, None).unwrap().status.as_str(), "NeedsAnswer");
         let worktree = Path::new(job.worktree_path.as_deref().unwrap()).to_path_buf();
         assert!(worktree.join("target").exists() && !worktree.join("target/debug").exists(), "the agent's hand-back drops the build output");
         // DEV-726: the rule's run leaves a line in the job's log, not only on stderr.
@@ -654,20 +654,20 @@ mod git_required {
         fs::create_dir_all(worktree.join("target/debug")).unwrap();
         status("Todo");
         assert!(worktree.join("target/debug").exists(), "a ticket that doesn't wait keeps it");
-        status("HelpNeeded");
-        assert!(!worktree.join("target/debug").exists(), "a person's HelpNeeded drops it");
+        status("NeedsAnswer");
+        assert!(!worktree.join("target/debug").exists(), "a person's NeedsAnswer drops it");
 
         status("Todo");
         fs::write(root.join("no-hand-back"), "").unwrap();
         fs::write(
             fixture.tasks_root.join("automation.yml"),
-            rule("    - name: Failed\n      on:\n        job_completed:\n          set:\n            status: HelpNeeded\n"),
+            rule("    - name: Failed\n      on:\n        job_completed:\n          set:\n            status: NeedsAnswer\n"),
         )
         .unwrap();
         AgentJobService::start_job_with_tasks_dir(request(&ticket), &fixture.tasks_root).unwrap();
         wait_idle();
-        assert_eq!(TaskService::get(&fixture.create_storage(), &ticket, None).unwrap().status.as_str(), "HelpNeeded");
-        assert!(worktree.join("target/debug/built").exists(), "a rule's own HelpNeeded fires no rule");
+        assert_eq!(TaskService::get(&fixture.create_storage(), &ticket, None).unwrap().status.as_str(), "NeedsAnswer");
+        assert!(worktree.join("target/debug/built").exists(), "a rule's own NeedsAnswer fires no rule");
 
         // DEV-712: lotar runs agent.worktree.waiting_run when a job ends with
         // the ticket waiting, also when a rule set the wait.
@@ -676,12 +676,12 @@ mod git_required {
         fs::write(&path, serde_yaml_ng::to_string(&config).unwrap()).unwrap();
         let job = AgentJobService::start_job_with_tasks_dir(request(&ticket), &fixture.tasks_root).unwrap();
         wait_idle();
-        assert_eq!(TaskService::get(&fixture.create_storage(), &ticket, None).unwrap().status.as_str(), "HelpNeeded");
-        assert!(!worktree.join("target/debug").exists(), "a rule's own HelpNeeded drops it at the job's end");
+        assert_eq!(TaskService::get(&fixture.create_storage(), &ticket, None).unwrap().status.as_str(), "NeedsAnswer");
+        assert!(!worktree.join("target/debug").exists(), "a rule's own NeedsAnswer drops it at the job's end");
         let log = AgentJobService::events_for(&job.id).into_iter().filter_map(|event| event.message).collect::<Vec<_>>().join("\n");
-        assert!(log.contains("waits (HelpNeeded): ran `sh -c rm -rf target/debug`"), "{log}");
+        assert!(log.contains("waits (NeedsAnswer): ran `sh -c rm -rf target/debug`"), "{log}");
 
-        // Blocked on open prerequisites when its job would start: no job ends.
+        // Parked (OnHold) for open prerequisites when its job would start: no job ends.
         fs::write(fixture.tasks_root.join("automation.yml"), rule("")).unwrap();
         status("Todo");
         lotar(&["assignee", &ticket, "--clear"], true);
@@ -694,7 +694,7 @@ mod git_required {
         fs::write(&task_path, serde_yaml_ng::to_string(&task).unwrap()).unwrap();
         fs::create_dir_all(worktree.join("target/debug")).unwrap();
         let untrusted = lotar(&["assignee", &ticket, "@safety"], false);
-        assert_eq!(TaskService::get(&fixture.create_storage(), &ticket, None).unwrap().status.as_str(), "Blocked");
+        assert_eq!(TaskService::get(&fixture.create_storage(), &ticket, None).unwrap().status.as_str(), "OnHold");
         assert!(worktree.join("target/debug").exists(), "an untrusted repository's command doesn't run");
         assert!(untrusted.contains("Skipped agent.worktree.waiting_run"), "{untrusted}");
         // DEV-715: the user's own command (home config, which wins over the
@@ -717,14 +717,14 @@ mod git_required {
             .output()
             .unwrap();
         assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
-        assert_eq!(TaskService::get(&fixture.create_storage(), &ticket, None).unwrap().status.as_str(), "Blocked");
+        assert_eq!(TaskService::get(&fixture.create_storage(), &ticket, None).unwrap().status.as_str(), "OnHold");
         assert!(!worktree.join("target/debug").exists() && worktree.join("target/home-ran").exists(), "{}", String::from_utf8_lossy(&output.stderr));
         fs::create_dir_all(worktree.join("target/debug")).unwrap();
         status("Todo");
         lotar(&["assignee", &ticket, "--clear"], true);
         lotar(&["assignee", &ticket, "@safety"], true);
-        assert_eq!(TaskService::get(&fixture.create_storage(), &ticket, None).unwrap().status.as_str(), "Blocked");
-        assert!(!worktree.join("target/debug").exists(), "Blocked on prerequisites drops it");
+        assert_eq!(TaskService::get(&fixture.create_storage(), &ticket, None).unwrap().status.as_str(), "OnHold");
+        assert!(!worktree.join("target/debug").exists(), "OnHold on prerequisites drops it");
     }
 
     #[test]

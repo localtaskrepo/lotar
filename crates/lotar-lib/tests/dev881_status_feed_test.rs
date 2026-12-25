@@ -24,7 +24,7 @@ fn the_status_feed_shows_running_jobs_a_held_queue_and_who_a_ticket_waits_on() {
     let queue_dir = root.join("queue");
     std::fs::write(
         fixtures.tasks_root.join("config.yml"),
-        "default:\n  project: TEST\nissue:\n  states: [Todo, InProgress, HelpNeeded, Blocked, Done]\n  waiting_states: [HelpNeeded]\n  blocked_states: [Blocked]\nui:\n  name: Scenario\nagent:\n  memory_gate:\n    enabled: true\nagents:\n  quick:\n    runner: command\n    command: 'true'\n",
+        "default:\n  project: TEST\nissue:\n  states: [Todo, InProgress, NeedsAnswer, OnHold, Done]\n  waiting_states: [NeedsAnswer]\n  blocked_states: [OnHold]\nui:\n  name: Scenario\nagent:\n  memory_gate:\n    enabled: true\nagents:\n  quick:\n    runner: command\n    command: 'true'\n",
     )
     .unwrap();
     let cmd = || {
@@ -40,7 +40,7 @@ fn the_status_feed_shows_running_jobs_a_held_queue_and_who_a_ticket_waits_on() {
         run(&["add", title]);
     }
     run(&["agent", "run", "TEST-1", "go", "--agent", "quick"]);
-    run(&["status", "TEST-2", "HelpNeeded"]);
+    run(&["status", "TEST-2", "NeedsAnswer"]);
     run(&["assignee", "TEST-2", "mallox"]);
     // Two different questions: an identical open one posts nothing (DEV-949).
     for question in ["Proceed?", "Proceed now?"] {
@@ -201,11 +201,11 @@ fn the_status_feed_shows_running_jobs_a_held_queue_and_who_a_ticket_waits_on() {
     assert_eq!(waiting.len(), 1, "{feed}");
     assert_eq!(waiting[0]["ticket_id"], "TEST-2");
     assert_eq!(waiting[0]["title"], "needs the owner");
-    assert_eq!(waiting[0]["status"], "HelpNeeded");
+    assert_eq!(waiting[0]["status"], "NeedsAnswer");
     assert_eq!(waiting[0]["assignee"], "mallox");
     assert!(waiting[0]["since"].as_str().is_some_and(|since| since.starts_with("20")), "{feed}");
     assert_eq!(waiting[0]["ticket_url"], "http://127.0.0.1:4242/task/TEST-2");
-    // DEV-1480: tickets in a configured waiting status (sample config: HelpNeeded) by assignee.
+    // DEV-1480: tickets in a configured waiting status (sample config: NeedsAnswer) by assignee.
     assert_eq!(feed["waiting_count"], json!({"mallox": 1}), "{feed}");
 
     // A new terminal status replaces a pause, and a pruned log drops out.
@@ -226,7 +226,7 @@ fn the_status_feed_shows_running_jobs_a_held_queue_and_who_a_ticket_waits_on() {
     // The file watcher announces both external ticket edits.
     run(&["comment", "TEST-3", "--delete", "1"]);
     lotar::api_events::emit(&lotar::api_events::ApiEvent { kind: "task_updated".into(), data: json!({"id": "TEST-3"}) });
-    run(&["status", "TEST-4", "Blocked"]);
+    run(&["status", "TEST-4", "OnHold"]);
     lotar::api_events::emit(&lotar::api_events::ApiEvent { kind: "task_updated".into(), data: serde_json::json!({"id": "TEST-4"}) });
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
     let feed = loop {
@@ -238,8 +238,8 @@ fn the_status_feed_shows_running_jobs_a_held_queue_and_who_a_ticket_waits_on() {
     };
     agent_active_jobs::unregister(&fixtures.tasks_root, &elsewhere.job_id);
     let tickets: Vec<_> = feed["waiting"].as_array().unwrap().iter().map(|ticket| (ticket["ticket_id"].clone(), ticket["status"].clone())).collect();
-    assert_eq!(tickets, [("TEST-2".into(), "HelpNeeded".into()), ("TEST-4".into(), "Blocked".into())], "{feed}");
-    // A Blocked ticket waits too, but only the configured waiting statuses count.
+    assert_eq!(tickets, [("TEST-2".into(), "NeedsAnswer".into()), ("TEST-4".into(), "OnHold".into())], "{feed}");
+    // An OnHold ticket waits too, but only the configured waiting statuses count.
     assert_eq!(feed["waiting_count"], json!({"mallox": 1}), "{feed}");
     assert_eq!(feed["questions_24h"], json!({"TEST-3": 1}));
     let jobs = &feed["jobs_24h"];
@@ -261,9 +261,9 @@ fn another_folders_feed_leaves_the_kept_logs_and_tickets() {
     let created = (jiff::Timestamp::now() - jiff::SignedDuration::from_mins(5)).to_string();
     // Each folder: a ticket waiting for someone, and a job log.
     let fill = |fixtures: &common::TestFixtures| {
-        let config = "default:\n  project: TEST\nissue:\n  states: [Todo, HelpNeeded, Done]\n  waiting_states: [HelpNeeded]\n";
+        let config = "default:\n  project: TEST\nissue:\n  states: [Todo, NeedsAnswer, Done]\n  waiting_states: [NeedsAnswer]\n";
         std::fs::write(fixtures.tasks_root.join("config.yml"), config).unwrap();
-        for args in [["add", "before", ""], ["status", "TEST-1", "HelpNeeded"]] {
+        for args in [["add", "before", ""], ["status", "TEST-1", "NeedsAnswer"]] {
             let args = args.iter().filter(|arg| !arg.is_empty());
             let out = common::cargo_bin_silent().current_dir(fixtures.get_temp_path()).args(args).output().unwrap();
             assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));

@@ -3,9 +3,9 @@ status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@fix'
 created: 2026-12-24T18:21:47.702433+00:00
-modified: 2026-12-24T20:18:33.747375+00:00
+modified: 2026-12-25T01:05:20.895289+00:00
 effort: 2.29pt
 relationships:
   related:
@@ -42,8 +42,22 @@ comments:
       reason: the merge runs them
     next: Review, then merge
   job: job-20261224T183109.991Z-381
+- date: 2026-12-25T01:05:05.374618+00:00
+  author: claude
+  text: |-
+    Review: blocking
+
+    The fix in `9c45bd1f6` is right, but it breaks an existing test on every Friday.
+
+    - **Finding:** `crates/lotar-lib/tests/due_date_new_formats_test.rs:68-75` (`parse_weekday_phrases`) runs `this friday` and `by fri` and asserts `parsed > time::local_today()`. On a Friday these now give today, so the test fails. The merge runs `test:agent`, so it fails on any Friday (tomorrow is one).
+    - **Seen:** `TZ=Pacific/Kiritimati cargo nextest run --cargo-profile dev -E 'test(/^due_date_new_formats_test::/)'` (it is already Friday there): `assertion failed: parsed > time::local_today()` at line 75. Without `TZ` (Thursday) all 4 pass.
+    - **Fix:** assert `>=` for `this`/`by` (or for all four phrases). The fixed-date unit test in `time.rs` already covers what each form gives on the day.
+    - **Otherwise OK:** the `parse_weekday_phrases` change and its fixed-date test in `crates/lotar-core/src/utils/time.rs` do what Done when asks. `next friday` and `fri` are unchanged, and `this week` and `next week monday` still fall through. The line in `docs/help/due-date.md:52` is accurate. `rustfmt --check` passes, and so does `cargo nextest ... -E 'test(weekday)'`.
+    - **Not run:** `npm run lint`, `npm run test:changed`. `worktree.ts create` passed.
+  job: job-20261225T010416.402Z-11
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac419e35c9e5cd578763c3e8a7c7e1b4ed7388d6d4cf4e5c4541c7939d7d4e3c1
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3dbb1978fdc7b8c83ae199cabd685018df538686fae3ecee36a95daaa10a9457
 description: |-
   On the named day itself, `this <weekday>` and `by <weekday>` give the date one week later, so a ticket due today gets a due date seven days too late.
 
@@ -61,6 +75,7 @@ description: |-
   - [ ] A test with a fixed date, not the day it runs on, covers all four forms on the named day and on another day. It fails before the fix.
 tags:
 - spare
+- review-returned
 history:
 - at: 2026-12-24T18:21:52.779248+00:00
   actor: claude
@@ -108,4 +123,24 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-25T01:04:24.174334+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3dbb1978fdc7b8c83ae199cabd685018df538686fae3ecee36a95daaa10a9457
+- at: 2026-12-25T01:05:06.065106+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-blocked
+- at: 2026-12-25T01:05:20.895289+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: spare, review-blocked
+    new: spare, review-returned
 fix_provider: claude

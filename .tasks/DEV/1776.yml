@@ -1,16 +1,17 @@
 title: lotar list refuses the whole search when one listed status is unknown, and --status takes no comma list
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-24T21:19:45.640057+00:00
-modified: 2026-12-25T00:40:39.653984+00:00
+modified: 2026-12-25T01:07:17.870387+00:00
 effort: 3.69pt
 relationships:
   related:
   - DEV-1766
   - DEV-1525
+  - DEV-1781
+  - DEV-1523
 comments:
 - date: 2026-12-24T23:17:54.338386+00:00
   author: claude
@@ -97,11 +98,58 @@ comments:
     - **Setup:** `worktree.ts create` passed. No UI changes, so no screenshots were needed.
     - No minor findings, so no tickets filed.
   job: job-20261225T003322.660Z-35
+- date: 2026-12-25T01:00:45.336589+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1776` is in `main`.
+
+    - Rebased `agent/DEV-1776` onto `main` (`f322a26b6661`): `05fdce50e80b`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 15 min on `05fdce50e80b`: https://github.com/localtaskrepo/lotar/actions/runs/51696379159
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1776` onto `main` (`ad392bc013c2`): `eca590274d22`
+    - The CI run passed on `05fdce50e80b`, and the rebase onto `main` was clean: `eca590274d22` landed without a new run
+    - Fast-forwarded `main` to `eca590274d22`
+    - Amended the pending `.tasks` changes into the merged commit: `211abeddaf28`
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/1780.yml
+    ```
+    - Pushed 3 commits to `origin/main`
+  report:
+    commits:
+    - hash: f7276cba5
+      what: DEV-1759 The same tag is saved twice on a ticket, and lotar stats tags counts that ticket twice
+    - hash: ad392bc01
+      what: DEV-1600 GET /api/status often takes 5 to 33 s on the standards server, while other requests take under 2 s
+    - hash: 211abedda
+      what: DEV-1776 lotar list refuses the whole search when one listed status is unknown, and --status takes no comma list
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51696379159, on `05fdce50e80b` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51696379159, on `05fdce50e80b` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51696379159, on `05fdce50e80b` before a clean rebase'
+- date: 2026-12-25T01:07:11.077789+00:00
+  author: automation
+  text: DEV-1776 is on main (`@localtaskrepo/lotar` at `211abedda`, `step lotar` at `211abedda`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 211abeddaf28a466d4d52ef65f6d203cb4eaa92d
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7b94ced66f515afdc29df89853e4f0948cb326848e90ac4beefd63cd4a9f9082
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac2af9da86f3be8fd5aaa86161d163a25f687d76ff79207786c1e6bc6463a3df4
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5f29b1fef54ff1cd649e167ed561882ef4bbf23ef779e36b29617542f94592a7
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8eeb635133ce6e0d4d9792dac5f9e8a84ef6add640a868bafd7cdf5cf902586d
+releases:
+- 34
 description: |-
   Agents work in several repos whose statuses differ. They list the open statuses they know, one of them doesn't exist in this project, and `lotar list` prints only an error. The call is lost and they ask again.
 
@@ -131,7 +179,6 @@ description: |-
 tags:
 - cli
 - spare
-- review-returned
 history:
 - at: 2026-12-24T21:19:58.165014+00:00
   actor: claude
@@ -237,4 +284,48 @@ history:
   - field: tags
     old: cli, spare, review-returned, review-passed
     new: cli, spare, review-returned
+- at: 2026-12-25T01:00:48.311414+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare, review-returned
+    new: cli, spare, live-pending
+- at: 2026-12-25T01:06:11.265426+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1781"]}'
+- at: 2026-12-25T01:07:10.455828+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-25T01:07:11.539982+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-25T01:07:12.374859+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-pending
+    new: cli, spare, live-closing
+- at: 2026-12-25T01:07:13.904600+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-25T01:07:17.346074+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-25T01:07:17.870387+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-closing
+    new: cli, spare
 fix_provider: claude

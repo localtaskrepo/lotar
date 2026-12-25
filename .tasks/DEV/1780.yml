@@ -1,11 +1,11 @@
 title: Remaining hardcoded HelpNeeded and Blocked spots read the configured status roles
-status: Reviewing
+status: Merging
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-25T00:40:51.050727+00:00
-modified: 2026-12-25T01:00:16.756529+00:00
+modified: 2026-12-25T01:00:29.370660+00:00
 effort: 1.77pt
 relationships:
   related:
@@ -115,4 +115,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A89e2f3640547ee0b6d38aa78d22085f048bf496090373fd2c88cf6c81074ba48
+- at: 2026-12-25T01:00:29.161454+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ''
+    new: review-passed
+- at: 2026-12-25T01:00:29.370660+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: review-passed
+    new: ''
 fix_provider: claude
