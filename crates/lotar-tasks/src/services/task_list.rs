@@ -517,7 +517,7 @@ fn skip_unknown(values: &mut Vec<String>, known: impl Fn(&str) -> bool) -> Vec<S
 }
 
 /// `values` without those that repeat an earlier one in another spelling.
-fn distinct(values: Vec<&str>) -> Vec<&str> {
+pub fn distinct(values: Vec<&str>) -> Vec<&str> {
     let mut seen = BTreeSet::new();
     values.into_iter().filter(|value| seen.insert(crate::types::canonical_key(value))).collect()
 }

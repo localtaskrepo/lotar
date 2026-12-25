@@ -316,6 +316,79 @@ mod git_required {
         }
     }
 
+    /// `stats effort --transitions <status>` over the window of the DEV-1784 tests.
+    fn effort_transitions(root: &std::path::Path, format: &str, status: &str, scope: &[&str]) -> std::process::Output {
+        crate::common::lotar_cmd()
+            .unwrap()
+            .current_dir(root)
+            .args(["--format", format, "stats", "effort", "--transitions", status])
+            .args(["--since", "2025-08-11T00:00:00Z", "--until", "2025-08-15T00:00:00Z"])
+            .args(scope)
+            .output()
+            .unwrap()
+    }
+
+    /// DEV-1784: `done` found nothing where `Done` found the ticket.
+    #[test]
+    fn stats_effort_transitions_ignores_the_spelling_of_the_status() {
+        let temp = workspace_with_one_done_in_oth();
+        for status in ["Done", "done", "DONE"] {
+            let out = effort_transitions(temp.path(), "text", status, &["--project", "OTH"]);
+            assert!(out.status.success(), "{status}: {out:?}");
+            assert!(String::from_utf8_lossy(&out.stdout).contains("5.00h  zed"), "{status}: {out:?}");
+        }
+    }
+
+    /// DEV-1784: `done` rewritten to `Done` in the window is no transition.
+    #[test]
+    fn stats_effort_transitions_skips_a_change_of_spelling() {
+        let temp = workspace_with_one_done_in_oth();
+        let task = ".tasks/DEMO/1.yml";
+        let todo = std::fs::read_to_string(temp.path().join(task)).unwrap();
+        for (status, date) in [("done", "2025-08-10T12:00:00Z"), ("Done", "2025-08-12T12:00:00Z")] {
+            write_file(temp.path(), task, &todo.replace("status: Todo", &format!("status: {status}")));
+            add_and_commit(temp.path(), task, ("Alice", "alice@example.com"), date, status);
+        }
+        let out = effort_transitions(temp.path(), "text", "Done", &["--project", "DEMO"]);
+        assert!(out.status.success(), "{out:?}");
+        assert!(String::from_utf8_lossy(&out.stdout).contains("No tasks with effort found."), "{out:?}");
+    }
+
+    /// DEV-1784: a status no covered project configures is an error, also one
+    /// that only the git history knows.
+    #[test]
+    fn stats_effort_transitions_refuses_an_unknown_status() {
+        let temp = workspace_with_one_done_in_oth();
+        write_file(temp.path(), ".tasks/DEMO/config.yml", "project_name: DEMO\nissue:\n  states: [Todo, Shipped]\n");
+        write_file(temp.path(), ".tasks/OTH/config.yml", "project_name: OTH\nissue:\n  states: [Todo, Finished]\n");
+        for (status, scope, valid) in [
+            ("Dnoe", ["--project", "DEMO"].as_slice(), "Todo, Shipped"),
+            ("Finished", &["--project", "DEMO"], "Todo, Shipped"),
+            // OTH-1 went to Done before its configuration dropped that status.
+            ("Done", &["--project", "OTH"], "Todo, Finished"),
+            ("Done", &["--global"], ""),
+            ("Dnoe", &["--global"], ""),
+        ] {
+            for format in ["text", "json"] {
+                let out = effort_transitions(temp.path(), format, status, scope);
+                assert_eq!(out.status.code(), Some(1), "{status} {scope:?}: {out:?}");
+                let shown = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+                assert!(shown.contains(&format!("Status validation failed: Status '{status}' is not enabled")), "{scope:?}: {shown}");
+                assert!(shown.contains(&format!("Valid statuses: {valid}")), "{scope:?}: {shown}");
+                if scope == ["--global"] {
+                    assert!(shown.contains("Shipped") && shown.contains("Finished"), "{shown}");
+                    assert_eq!(shown.matches("Todo").count(), 1, "{shown}");
+                }
+            }
+        }
+        // Any covered project's status is accepted; none was reached.
+        for (status, scope) in [("shipped", ["--project", "DEMO"].as_slice()), ("Shipped", &["--global"]), ("Finished", &["--global"])] {
+            let out = effort_transitions(temp.path(), "text", status, scope);
+            assert!(out.status.success(), "{status} {scope:?}: {out:?}");
+            assert!(String::from_utf8_lossy(&out.stdout).contains("No tasks with effort found."), "{status} {scope:?}: {out:?}");
+        }
+    }
+
     /// DEV-1658: without `--transitions` the window was ignored, also a
     /// value that is no date.
     #[test]

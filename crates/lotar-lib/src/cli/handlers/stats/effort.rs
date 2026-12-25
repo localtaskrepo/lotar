@@ -1,5 +1,6 @@
 use crate::cli::args::stats::StatsEffortUnit;
 use crate::errors::LoTaRResult;
+use crate::types::{TaskStatus, enum_token_eq};
 use crate::utils::time::Rfc3339;
 use std::collections::BTreeMap;
 
@@ -33,6 +34,27 @@ fn group_key(by: &str, scope_project: Option<&str>, resolver: &crate::workspace:
     crate::cli::handlers::custom_field_key("--by", by, &configs.iter().collect::<Vec<_>>())
 }
 
+/// The `--transitions` status, checked against the configurations of the
+/// covered projects; the workspace's own counts only when it has no project.
+/// One that none of them has is an error, also when the git history knows it:
+/// an empty result would look like "no work finished" (DEV-1784).
+fn transition_status(raw: &str, scope_project: Option<&str>, resolver: &crate::workspace::TasksDirectoryResolver) -> LoTaRResult<TaskStatus> {
+    let configs = super::common::scope_configs(scope_project, resolver)?;
+    let covered = if configs.len() > 1 { &configs[1..] } else { &configs[..] };
+    let mut refused = String::new();
+    for config in covered {
+        match TaskStatus::parse_with_config(raw, config) {
+            Ok(status) => return Ok(status),
+            Err(message) => refused = message,
+        }
+    }
+    if scope_project.is_none() && !raw.trim().is_empty() {
+        let valid = crate::services::task_list::distinct(covered.iter().flat_map(|config| &config.issue_states.values).map(TaskStatus::as_str).collect());
+        refused = format!("Status '{}' is not enabled for any covered project. Valid statuses: {}", raw.trim(), valid.join(", "));
+    }
+    Err(format!("Status validation failed: {refused}").into())
+}
+
 #[expect(
     clippy::too_many_arguments,
     clippy::needless_pass_by_value,
@@ -56,6 +78,7 @@ pub(crate) fn run(
     }
     let scope_project = super::common::scope_project(global, project, resolver);
     let group_key = group_key(by, scope_project.as_deref(), resolver)?;
+    let transitions = transitions.map(|raw| transition_status(raw, scope_project.as_deref(), resolver)).transpose()?;
 
     // The tasks to aggregate: the scope plus `--filter` (DEV-232/238).
     let mut tasks = super::common::list_tasks(scope_project.as_deref(), resolver, filter)?;
@@ -104,7 +127,8 @@ pub(crate) fn run(
                     renderer.log_debug(format_args!("  - commit @{} status={} (prev={:?})", c.date.to_rfc3339(), curr_status, prev_status));
                     if c.date >= since_dt && c.date <= until_dt {
                         // Detect transition into target within the window
-                        if prev_status.as_deref() != Some(curr_status.as_str()) && curr_status == trans_status {
+                        let reached = |status: &str| enum_token_eq(status, trans_status.as_str());
+                        if reached(&curr_status) && !prev_status.as_deref().is_some_and(reached) {
                             renderer.log_debug(format_args!("  -> MATCH: id={} transitioned into {}", id, curr_status));
                             return true;
                         }
