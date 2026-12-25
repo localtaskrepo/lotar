@@ -276,6 +276,9 @@ enum CiRun {
     Unavailable(String),
 }
 
+/// The fields of a `GhRun`.
+const CI_RUN_FIELDS: &str = "databaseId,url,status,conclusion,headSha,attempt";
+
 /// A workflow run, as `gh run list` and `gh run view` print it.
 #[derive(serde::Deserialize, Debug)]
 #[serde(rename_all = "camelCase")]
@@ -293,7 +296,7 @@ struct GhRun {
     attempt: u64,
 }
 
-/// A job of a run's latest attempt, as `CI_JOBS_FILTER` prints it.
+/// A job of an attempt of a run, as `CI_JOBS_FILTER` prints it.
 #[derive(serde::Deserialize, Debug)]
 #[serde(rename_all = "camelCase")]
 struct GhJob {
@@ -350,6 +353,7 @@ fn job_names(jobs: &[GhJob]) -> String {
 /// Why an attempt of a CI run failed.
 struct CiFailure {
     run: u64,
+    attempt: u64,
     /// `None` when GitHub didn't answer.
     jobs: Option<UnsuccessfulJobs>,
     /// The tail of the failed jobs' log.
@@ -374,7 +378,7 @@ impl CiFailure {
     /// The jobs and their log, for the merge comment.
     fn text(&self) -> String {
         let jobs = self.jobs.as_ref().map(UnsuccessfulJobs::text).filter(|text| !text.is_empty());
-        let command = format!("`gh run view {} --log-failed`", self.run);
+        let command = format!("`gh run view {} --log-failed --attempt {}`", self.run, self.attempt);
         let log = match (self.log.trim().is_empty(), &jobs) {
             (false, _) => format!("Its failed jobs' log ({command}):\n```\n{}\n```", self.log),
             (true, Some(_)) => format!("Its failed jobs' log ({command}) is empty"),
@@ -814,14 +818,13 @@ impl Merge<'_> {
 
     fn ci_wait(&mut self, target: &CiTarget<'_>, checks: &[&str]) -> Result<CiRun, Stop> {
         let CiTarget { gh, workflow, dir, branch, head, started, .. } = *target;
-        let fields = "databaseId,url,status,conclusion,headSha,attempt";
         // Actions starts the push's run.
         let mut last_error = String::new();
         let found = loop {
             let listed = self.gh(
                 gh,
                 dir,
-                &["run", "list", "--workflow", workflow, "--branch", branch, "--commit", head, "--event", "push", "--limit", "1", "--json", fields],
+                &["run", "list", "--workflow", workflow, "--branch", branch, "--commit", head, "--event", "push", "--limit", "1", "--json", CI_RUN_FIELDS],
                 Some(Duration::from_secs(60)),
             )?;
             match listed.map(
@@ -847,7 +850,7 @@ impl Merge<'_> {
         };
         let mut first = None;
         if matches!(done.conclusion.as_str(), "failure" | "timed_out") && done.head_sha == head {
-            let failure = self.ci_failure(gh, dir, done.database_id)?;
+            let failure = self.ci_failure(gh, dir, done)?;
             self.progress(&format!("Rerunning the failed jobs of the CI run {url} once: its first attempt failed"));
             let attempt = done.attempt.max(1);
             let id = done.database_id.to_string();
@@ -856,14 +859,25 @@ impl Merge<'_> {
                 Ok((false, output)) => Some(format!("`gh run rerun --failed` refused: {}", last_lines(&output, 3))),
                 Err(err) => Some(format!("`gh run rerun` could not run: {err}")),
             };
-            if let Some(refused) = refused {
+            // Something else, such as a workflow of the repository, may have
+            // started the rerun first: that attempt is the one rerun (DEV-1817).
+            let newer = match &refused {
+                Some(_) => self.ci_view(gh, dir, done.database_id)?.filter(|now| now.attempt > attempt),
+                None => None,
+            };
+            if let (Some(refused), Some(newer)) = (&refused, &newer) {
+                let waits = format!("waited for its attempt {}, which something else had started", newer.attempt);
+                self.progress(&format!("The CI run {url} is being rerun already: waiting for its attempt {}", newer.attempt));
+                self.done.push(format!("Didn't rerun the CI run {url}, but {waits}: {refused}"));
+            } else if let Some(refused) = refused {
                 if let Some(jobs) = failure.lacked_runners() {
                     return Ok(CiRun::Unavailable(format!("GitHub had no runner for {} in the CI run {url}, and {refused}", job_names(&jobs.no_runner))));
                 }
                 return Err(self.ci_failed(checks, &url, format!("the CI run {url} failed, and {refused}\n\n{}", failure.text())));
             }
-            if let Some(previous) = run.take() {
-                run = self.ci_until_done(target, GhRun { status: String::new(), conclusion: String::new(), ..previous }, attempt)?;
+            let rerun = newer.or_else(|| run.take().map(|previous| GhRun { status: String::new(), conclusion: String::new(), ..previous }));
+            if let Some(rerun) = rerun {
+                run = self.ci_until_done(target, rerun, attempt)?;
             }
             first = Some(failure);
         }
@@ -882,7 +896,7 @@ impl Merge<'_> {
                 Ok(CiRun::Passed { url, took: started.elapsed(), note })
             }
             "failure" | "timed_out" => {
-                let last = self.ci_failure(gh, dir, done.database_id)?;
+                let last = self.ci_failure(gh, dir, &done)?;
                 // A job that failed and then got no runner still counts as failed.
                 let unproven = first.as_ref().filter(|first| last.leaves_failure_of(first));
                 if let (Some(jobs), None) = (last.lacked_runners(), unproven) {
@@ -911,7 +925,7 @@ impl Merge<'_> {
     /// cancelled).
     fn ci_until_done(&mut self, target: &CiTarget<'_>, run: GhRun, after: u64) -> Result<Option<GhRun>, Stop> {
         let CiTarget { gh, dir, started, limit, .. } = *target;
-        let id = run.database_id.to_string();
+        let run_id = run.database_id;
         let mut current = run;
         let mut errors = 0;
         let mut wait = CI_FIRST_POLL;
@@ -920,44 +934,48 @@ impl Merge<'_> {
                 return Ok(Some(current));
             }
             if started.elapsed() >= limit {
-                let _ = self.gh(gh, dir, &["run", "cancel", &id], Some(Duration::from_secs(60)))?;
+                let _ = self.gh(gh, dir, &["run", "cancel", &run_id.to_string()], Some(Duration::from_secs(60)))?;
                 self.done.push(format!("The CI run {} didn't finish within {} min: lotar cancelled it", current.url, limit.as_secs() / 60));
                 return Ok(None);
             }
             self.pause(wait)?;
             wait = (wait * 2).min(CI_POLL);
-            let viewed =
-                self.gh(gh, dir, &["run", "view", &id, "--json", "databaseId,url,status,conclusion,headSha,attempt"], Some(Duration::from_secs(60)))?;
-            match viewed
-                .map(|(ok, output)| if ok { serde_json::from_str::<GhRun>(output.trim()).map_err(|err| err.to_string()) } else { Err(last_lines(&output, 3)) })
-            {
-                Ok(Ok(run)) => {
-                    errors = 0;
-                    current = run;
-                }
-                Ok(Err(_)) | Err(_) => {
-                    errors += 1;
-                    if errors >= CI_MAX_ERRORS {
-                        return Ok(None);
-                    }
+            if let Some(run) = self.ci_view(gh, dir, run_id)? {
+                errors = 0;
+                current = run;
+            } else {
+                errors += 1;
+                if errors >= CI_MAX_ERRORS {
+                    return Ok(None);
                 }
             }
         }
     }
 
-    /// Why the latest attempt of run `id` failed.
-    fn ci_failure(&mut self, gh: &str, dir: &Path, id: u64) -> Result<CiFailure, Stop> {
-        let log = self.ci_failed_log(gh, dir, id)?;
-        Ok(CiFailure { run: id, jobs: self.ci_unsuccessful_jobs(gh, dir, id)?, log })
+    /// The latest attempt of run `id`; `None` when GitHub doesn't answer.
+    fn ci_view(&self, gh: &str, dir: &Path, id: u64) -> Result<Option<GhRun>, Stop> {
+        let viewed = self.gh(gh, dir, &["run", "view", &id.to_string(), "--json", CI_RUN_FIELDS], Some(Duration::from_secs(60)))?;
+        Ok(match viewed {
+            Ok((true, output)) => serde_json::from_str(output.trim()).ok(),
+            Ok((false, _)) | Err(_) => None,
+        })
     }
 
-    /// The jobs of the latest attempt of run `id` that didn't pass; `None`
+    /// Why this attempt of `run` failed, also when a newer one has started
+    /// (DEV-1817).
+    fn ci_failure(&mut self, gh: &str, dir: &Path, run: &GhRun) -> Result<CiFailure, Stop> {
+        let (id, attempt) = (run.database_id, run.attempt.max(1));
+        let log = self.ci_failed_log(gh, dir, id, attempt)?;
+        Ok(CiFailure { run: id, attempt, jobs: self.ci_unsuccessful_jobs(gh, dir, id, attempt)?, log })
+    }
+
+    /// The jobs of `attempt` of run `id` that didn't pass; `None`
     /// when GitHub doesn't answer. GitHub cancels a job it finds no runner
     /// for, which then has no steps, and the run ends as `failure`
     /// (DEV-1672). A matrix's fail-fast cancels a waiting job the same way,
     /// so next to a failed job only GitHub's note tells them apart.
-    fn ci_unsuccessful_jobs(&mut self, gh: &str, dir: &Path, id: u64) -> Result<Option<UnsuccessfulJobs>, Stop> {
-        let args = ["run", "view", &id.to_string(), "--json", "jobs", "--jq", CI_JOBS_FILTER];
+    fn ci_unsuccessful_jobs(&mut self, gh: &str, dir: &Path, id: u64, attempt: u64) -> Result<Option<UnsuccessfulJobs>, Stop> {
+        let args = ["run", "view", &id.to_string(), "--json", "jobs", "--jq", CI_JOBS_FILTER, "--attempt", &attempt.to_string()];
         let Ok((true, output)) = self.gh(gh, dir, &args, Some(Duration::from_secs(60)))? else {
             return Ok(None);
         };
@@ -984,13 +1002,13 @@ impl Merge<'_> {
         Ok(matches!(notes, Ok((true, output)) if output.contains(CI_NO_RUNNER_NOTE)))
     }
 
-    /// The tail of the failed jobs' log of run `id`.
-    fn ci_failed_log(&mut self, gh: &str, dir: &Path, id: u64) -> Result<String, Stop> {
-        let id = id.to_string();
-        Ok(match self.gh(gh, dir, &["run", "view", &id, "--log-failed"], Some(Duration::from_secs(120)))? {
+    /// The tail of the failed jobs' log of `attempt` of run `id`.
+    fn ci_failed_log(&mut self, gh: &str, dir: &Path, id: u64, attempt: u64) -> Result<String, Stop> {
+        let (id, attempt) = (id.to_string(), attempt.to_string());
+        Ok(match self.gh(gh, dir, &["run", "view", &id, "--log-failed", "--attempt", &attempt], Some(Duration::from_secs(120)))? {
             Ok((true, output)) => last_lines(&output, CI_LOG_LINES),
-            Ok((false, output)) => format!("(`gh run view {id} --log-failed` failed: {})", last_lines(&output, 3)),
-            Err(err) => format!("(`gh run view {id} --log-failed` could not run: {err})"),
+            Ok((false, output)) => format!("(`gh run view {id} --log-failed --attempt {attempt}` failed: {})", last_lines(&output, 3)),
+            Err(err) => format!("(`gh run view {id} --log-failed --attempt {attempt}` could not run: {err})"),
         })
     }
 

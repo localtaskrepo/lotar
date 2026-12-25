@@ -1303,7 +1303,11 @@ fn without_a_finding_check_a_finding_ticket_lands() {
 /// `in_progress` keeps the run going. `jobs-<attempt>` holds what the jobs
 /// question prints; without it GitHub doesn't answer. `log-<attempt>`
 /// replaces the failed jobs' log, `annotations-<job id>` holds a job's
-/// annotations, and `rerun-refused` makes `gh run rerun` fail. It logs its
+/// annotations, and `rerun-refused` makes `gh run rerun` fail. With a file
+/// `rerun-elsewhere` something else starts the next attempt right after
+/// `gh run list` (DEV-1817), so `gh run rerun` is refused; the attempt is
+/// in progress for as many `gh run view` as the file says. `run-unknown`
+/// makes `gh run view` fail when asked for the run itself. It logs its
 /// arguments to `gh.log`.
 fn fake_gh(state: &Path, conclusions: &[&str]) -> PathBuf {
     fs::write(state.join("conclusions"), conclusions.join("\n") + "\n").expect("write conclusions");
@@ -1325,13 +1329,23 @@ case "$1 $2" in
   "auth status") [ -f "{dir}/signed-out" ] && {{ echo "You are not logged into any GitHub hosts" >&2; exit 1; }}; exit 0 ;;
   "run list") others=$(cat "{dir}/others" 2>/dev/null || echo 0)
     if [ "$others" -gt 0 ]; then echo $(( others - 1 )) > "{dir}/others"; git -C "$(cat "{dir}/root")" commit -q --allow-empty -m "another merge landed during CI"; fi
-    while [ $# -gt 0 ]; do [ "$1" = --commit ] && echo "$2" > "{dir}/sha"; shift; done; printf '['; run; printf ']' ;;
-  "run view") attempt=$(cat "{dir}/attempt")
+    while [ $# -gt 0 ]; do [ "$1" = --commit ] && echo "$2" > "{dir}/sha"; shift; done; printf '['; run; printf ']'
+    if [ -f "{dir}/rerun-elsewhere" ]; then echo 2 > "{dir}/attempt"; fi ;;
+  "run view") attempt=$(cat "{dir}/attempt"); what="$4 $5"
+    while [ $# -gt 0 ]; do [ "$1" = --attempt ] && attempt=$2; shift; done
+    set -- run view 7 $what
     if [ "$4" = --log-failed ]; then cat "{dir}/log-$attempt" 2>/dev/null || echo "rust_checks  Run tests  FAIL lotar::flaky_test"
     elif [ "$5" = jobs ]; then cat "{dir}/jobs-$attempt"
-    else run; fi ;;
+    elif [ -f "{dir}/run-unknown" ]; then echo "HTTP 502" >&2; exit 1
+    else
+      running=$(cat "{dir}/rerun-elsewhere" 2>/dev/null || echo 0)
+      if [ "$running" -gt 0 ]; then echo $(( running - 1 )) > "{dir}/rerun-elsewhere"; touch "{dir}/in_progress"; run; rm "{dir}/in_progress"
+      else run; fi
+    fi ;;
   "api repos/"*) id=${{2%/annotations}}; cat "{dir}/annotations-${{id##*/}}" ;;
-  "run rerun") [ -f "{dir}/rerun-refused" ] && {{ echo "run 7 cannot be rerun" >&2; exit 1; }}; echo $(( $(cat "{dir}/attempt") + 1 )) > "{dir}/attempt" ;;
+  "run rerun") [ -f "{dir}/rerun-refused" ] && {{ echo "run 7 cannot be rerun" >&2; exit 1; }}
+    [ -f "{dir}/rerun-elsewhere" ] && {{ echo "This workflow is already running" >&2; exit 1; }}
+    echo $(( $(cat "{dir}/attempt") + 1 )) > "{dir}/attempt" ;;
   *) exit 1 ;;
 esac
 "#
@@ -1578,6 +1592,86 @@ fn a_ci_job_that_gets_its_runner_on_the_rerun_lands_without_an_empty_log() {
     assert!(!merged.text.contains("```\n\n```"), "{}", merged.text);
 }
 
+/// DEV-1817: a workflow of the repository reran the failed run first.
+/// `running` is for how many polls that attempt is in progress.
+fn rerun_elsewhere(state: &Path, running: usize) {
+    fs::write(state.join("rerun-elsewhere"), running.to_string()).expect("write rerun-elsewhere");
+    fs::write(state.join("log-1"), "FAIL first_attempt\n").expect("write log");
+    fs::write(state.join("log-2"), "FAIL second_attempt\n").expect("write log");
+}
+
+#[test]
+fn a_rerun_started_elsewhere_is_waited_for_and_lands_when_it_passes() {
+    // Still in progress when lotar's own rerun is refused, then finished already.
+    for running in [2, 0] {
+        let state = tempfile::tempdir().expect("tempdir");
+        let gh = fake_gh(state.path(), &["failure", "success"]);
+        rerun_elsewhere(state.path(), running);
+        set_jobs(state.path(), 1, &[("check", "failure", 8)]);
+        set_jobs(state.path(), 2, &[("check", "", 2)]);
+        let repo = Repo::new(&ci_config(&gh, "['false']", "[]"));
+        repo.commit_fix("feature.txt", "feature\n");
+
+        let (status, prompt) = repo.merge();
+
+        assert_eq!((status.as_str(), prompt), ("completed", None), "no agent started");
+        assert!(repo.on_main("feature.txt"));
+        let log = fs::read_to_string(state.path().join("gh.log")).expect("log");
+        assert_eq!(log.matches("run rerun 7 --failed").count(), 1, "{log}");
+        let comments = repo.comments();
+        let merged = comments.iter().find(|comment| comment.text.starts_with("Merged without an agent")).expect("the outcome comment");
+        assert!(merged.text.contains("waited for its attempt 2, which something else had started"), "{}", merged.text);
+        assert!(merged.text.contains("Failed: `check`.") && merged.text.contains("FAIL first_attempt"), "the attempt that failed: {}", merged.text);
+        assert!(!merged.text.contains("second_attempt"), "{}", merged.text);
+    }
+}
+
+#[test]
+fn a_rerun_started_elsewhere_that_fails_counts_as_the_one_rerun() {
+    let (_repo, _, prompt, log) = merge_with_failed_ci("true", |state| {
+        rerun_elsewhere(state, 1);
+        set_jobs(state, 1, NO_RUNNER);
+        set_jobs(state, 2, &[("test (macos-latest)", "failure", 8)]);
+    });
+
+    let prompt = prompt.expect("the merge agent started");
+    assert_eq!(log.matches("run rerun 7 --failed").count(), 1, "{log}");
+    assert!(prompt.contains("and again when its failed jobs reran. Failed: `test (macos-latest)`."), "{prompt}");
+    assert!(prompt.contains("FAIL second_attempt"), "{prompt}");
+}
+
+#[test]
+fn a_rerun_started_elsewhere_without_a_runner_runs_the_checks_here() {
+    let (repo, status, prompt, _) = merge_with_failed_ci("test -f feature.txt", |state| {
+        rerun_elsewhere(state, 1);
+        set_jobs(state, 1, NO_RUNNER);
+        set_jobs(state, 2, NO_RUNNER);
+    });
+
+    assert_eq!((status.as_str(), prompt), ("completed", None), "no agent started");
+    let comments = repo.comments();
+    let merged = comments.iter().find(|comment| comment.text.starts_with("Merged without an agent")).expect("the outcome comment");
+    assert!(merged.text.contains("also when it reran"), "{}", merged.text);
+    assert_eq!(check_results(merged), vec![("test -f feature.txt", "passed")]);
+}
+
+/// Without a newer attempt, or an answer about one, the refusal hands off.
+#[test]
+fn a_failed_ci_run_whose_rerun_is_refused_hands_off_with_the_refusal() {
+    for unknown in [false, true] {
+        let (_repo, _, prompt, _) = merge_with_failed_ci("true", |state| {
+            set_jobs(state, 1, &[("check", "failure", 8)]);
+            fs::write(state.join("rerun-refused"), "").expect("write rerun-refused");
+            if unknown {
+                fs::write(state.join("run-unknown"), "").expect("write run-unknown");
+            }
+        });
+
+        let prompt = prompt.expect("the merge agent started");
+        assert!(prompt.contains("run 7 cannot be rerun") && prompt.contains("Failed: `check`."), "{prompt}");
+    }
+}
+
 /// Only GitHub's own note tells a job without a runner from one that
 /// fail-fast cancelled while it waited for one.
 #[test]
@@ -1641,7 +1735,7 @@ fn an_empty_failed_ci_log_is_named_with_the_failed_jobs() {
 
     let prompt = prompt.expect("the merge agent started");
     assert!(prompt.contains("Failed: `check` (timed_out)."), "{prompt}");
-    assert!(prompt.contains("log (`gh run view 7 --log-failed`) is empty"), "{prompt}");
+    assert!(prompt.contains("log (`gh run view 7 --log-failed --attempt 2`) is empty"), "{prompt}");
     assert!(!prompt.contains("```\n\n```"), "{prompt}");
 }
 
