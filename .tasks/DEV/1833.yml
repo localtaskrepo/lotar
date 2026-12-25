@@ -1,18 +1,60 @@
 title: Codex's same-day reset "try again at 5:09 PM" isn't read, so the paused job retries every hour until then
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-25T17:08:21.836433+00:00
-modified: 2026-12-25T17:31:41.358314+00:00
+modified: 2026-12-25T17:35:55.571582+00:00
 effort: 2.28pt
 relationships:
   related:
   - standards:STD-1424
   - DEV-1196
+comments:
+- date: 2026-12-25T17:34:37.782658+00:00
+  author: claude
+  text: |-
+    lotar now reads Codex's `try again at 5:09 PM`, so a paused job waits for that reset instead of retrying every hour.
+
+    - **Time:** the next 5:09 PM in the machine's zone: today, or tomorrow when past. The form with a date reads as before.
+    - **Out of range** (`13:09 PM`, `0:09 AM`, `5:75 PM`): names no reset, so the default wait applies.
+    - **Test first:** `dev1833_codex_names_a_same_day_reset_without_a_date` failed before the fix and passes now.
+    - **Code:** `usage_limit.rs`; Claude's `resets 3pm` and the new form share the same two helpers.
+    - **Docs:** `docs/help/agent.md`, Usage limits, names the form.
+    - **Overlap with main:** none in these files; a trial merge is clean.
+  report:
+    commits:
+    - hash: 7bde1df99
+      what: read Codex's same-day reset time
+    checks:
+    - command: cargo nextest run -E 'test(/usage_limit|rate_limit|pause/)'
+      result: passed
+    - command: npm run lint (its steps run one by one)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review on another model, then merge
+  job: job-20261225T172530.589Z-123
+- date: 2026-12-25T17:35:42.736374+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `7bde1df99` (only commit on `agent/DEV-1833`), the ticket's Done when, DEV-1196, and recent main commits to `usage_limit.rs` / `docs/help/agent.md` (none conflict).
+    - **Code:** new `TRY_AT_TIME` runs after the dated `TRY_AT`, so `try again at Nov 20th, 2026 7:43 PM` still wins and reads as before. `time_of_day` / `next_at` keep the `resets 3pm` behavior: the 1–12 hour check, tomorrow when the time is past, and a weekly day already past means next year.
+    - **Test:** `dev1833_codex_names_a_same_day_reset_without_a_date` covers today, tomorrow, the `12:05 AM` midnight case and out-of-range `13:09 PM`, `0:09 AM`, `5:75 PM`. I checked the expected UTC times against Berlin myself.
+    - **Docs:** `docs/help/agent.md` Usage limits names `try again at 5:09 PM`.
+    - **Reran:** `cargo nextest run -p lotar-agent -E 'test(/usage_limit|pause/)'` (42 passed), `cargo clippy -p lotar-agent --all-targets -- -D warnings` (clean), `rustfmt --check` (clean). `worktree.ts create` ran fine.
+    - **Not rerun:** the failing-before run of the test (the fix agent says it failed) and the full suites, which the merge runs.
+    - No UI change, no stray files, no minor findings filed.
+  job: job-20261225T173448.028Z-126
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aae9a27dc9f07f8477b7d06076af4fdcd397d73d0f85c3c6d852cb4464dc1414e
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5a661a4726f6ca8a2ac84adf76dbe2472621e068dfebe148b6aa837647630899
 description: |-
   Codex names a reset on the same day without a date: `try again at 5:09 PM`. lotar doesn't read it and waits its default hour. Found in STD-1424.
 
@@ -25,9 +67,9 @@ description: |-
   - The retry then runs into the same limit again, once an hour until the reset.
 
   **Done when**
-  - [ ] A failing test first in `usage_limit.rs`: `try again at 5:09 PM` is the next 5:09 PM in the machine's zone, today or, when past, tomorrow; the form with a date reads as before.
-  - [ ] An hour or minute out of range names no reset, as for `resets 13pm` (DEV-1196).
-  - [ ] `docs/help/agent.md`, Usage limits, names the form.
+  - [x] A failing test first in `usage_limit.rs`: `try again at 5:09 PM` is the next 5:09 PM in the machine's zone, today or, when past, tomorrow; the form with a date reads as before.
+  - [x] An hour or minute out of range names no reset, as for `resets 13pm` (DEV-1196).
+  - [x] `docs/help/agent.md`, Usage limits, names the form.
 tags:
 - spare
 history:
@@ -63,3 +105,41 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aae9a27dc9f07f8477b7d06076af4fdcd397d73d0f85c3c6d852cb4464dc1414e
+- at: 2026-12-25T17:34:36.997234+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +3 -3 lines
+- at: 2026-12-25T17:34:47.813718+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-25T17:34:55.801707+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5a661a4726f6ca8a2ac84adf76dbe2472621e068dfebe148b6aa837647630899
+- at: 2026-12-25T17:35:55.402265+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-25T17:35:55.571582+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude

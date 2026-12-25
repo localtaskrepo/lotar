@@ -1,11 +1,10 @@
 title: MCP project_stats answers 0 open, 0 done for a project that doesn't exist; REST answers 404
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-25T15:45:18.187834+00:00
-modified: 2026-12-25T17:31:40.975082+00:00
+modified: 2026-12-25T17:36:37.401981+00:00
 effort: 2.28pt
 relationships:
   depends_on:
@@ -13,6 +12,8 @@ relationships:
   related:
   - DEV-1827
   - DEV-1825
+  - DEV-1831
+  - DEV-1523
 comments:
 - date: 2026-12-25T15:54:35.654825+00:00
   author: automation
@@ -95,9 +96,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51820621183'
+- date: 2026-12-25T17:36:23.708510+00:00
+  author: automation
+  text: DEV-1829 is on main (`@localtaskrepo/lotar` at `88b226749`, `step lotar` at `4dd247335`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 88b226749e5743ab412b218b0ed16c64d4bcb05c
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3e7043fc9c202d0cc4df81f3276a20dad4191011225ba6f59c4cac66717b8fcd
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A767252a9e76b63aa78b61d7b1b08731107291af53f56037a354b660011fe4d86
+releases:
+- 34
 description: |-
   The MCP tool `project_stats` accepts any name and reports an empty project, so an agent with a mistyped name concludes there is no work.
 
@@ -118,7 +131,6 @@ description: |-
   - [x] `docs/help/mcp-tools.md` (`project_stats`) says it.
 tags:
 - spare
-- live-pending
 history:
 - at: 2026-12-25T15:45:32.525642+00:00
   actor: claude
@@ -225,4 +237,42 @@ history:
   - field: tags
     old: spare, fix-retried
     new: spare, live-pending
+- at: 2026-12-25T17:32:03.558376+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1831"]}'
+- at: 2026-12-25T17:36:23.120371+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-25T17:36:24.223770+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-25T17:36:25.490973+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-25T17:36:31.080046+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-25T17:36:36.959608+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-25T17:36:37.401981+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
 fix_provider: claude

@@ -9,7 +9,8 @@
 //!
 //! A job that stops on such a limit pauses until the reset instead of failing.
 //! Codex prints "You've hit your usage limit. Upgrade to Pro or try again at
-//! Nov 20th, 2026 7:43 PM."; Claude prints "Claude API rate limit reached. Try
+//! Nov 20th, 2026 7:43 PM.", or only "try again at 5:09 PM." for a reset
+//! within the day; Claude prints "Claude API rate limit reached. Try
 //! again later." or "5-hour limit reached ∙ resets 3pm (Europe/Berlin)".
 
 use std::sync::LazyLock;
@@ -139,6 +140,8 @@ static TRY_AT: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)try again at ([A-Za-z]{3})[a-z]* (\d{1,2})(?:st|nd|rd|th)?,? (\d{4}),? (\d{1,2}):(\d{2}) ?([AP]M)").expect("try-again-at pattern")
 });
 #[expect(clippy::expect_used, reason = "literal patterns, covered by the tests")]
+static TRY_AT_TIME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)try again at (\d{1,2}):(\d{2}) ?([AP]M)").expect("try-again-at-time pattern"));
+#[expect(clippy::expect_used, reason = "literal patterns, covered by the tests")]
 static RESETS: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
         r"(?i)resets (?:at )?(?:([A-Za-z]{3})[a-z]* (\d{1,2})(?:st|nd|rd|th)?,? (?:at )?)?(\d{1,2})(?::(\d{2}))? ?([ap]m)(?: \(([A-Za-z_]+/[A-Za-z_/]+)\))?",
@@ -169,36 +172,25 @@ fn reset_time(line: &str, now: Timestamp, zone: &TimeZone) -> Option<Timestamp> 
         let at = civil::DateTime::strptime("%b %d %Y %I:%M %p", &text).ok()?;
         return zone.to_timestamp(at).ok();
     }
+    if let Some(caps) = TRY_AT_TIME.captures(line) {
+        return next_at(time_of_day(&caps[1], Some(&caps[2]), &caps[3])?, now, zone);
+    }
     if let Some(caps) = RESETS.captures(line) {
         let zone = match caps.get(6) {
             Some(name) => TimeZone::get(name.as_str()).ok()?,
             None => zone.clone(),
         };
-        let hour: i8 = caps[3].parse().ok()?;
-        let minute: i8 = caps.get(4).map_or(Some(0), |m| m.as_str().parse().ok())?;
-        // The agent's own words: a time out of range ("3:75pm", "13pm")
-        // names no reset, the default wait applies (DEV-1196).
-        if !(1..=12).contains(&hour) {
-            return None;
-        }
-        let hour = match (hour % 12, caps[5].eq_ignore_ascii_case("pm")) {
-            (h, true) => h + 12,
-            (h, false) => h,
-        };
-        let time = civil::Time::new(hour, minute, 0, 0).ok()?;
-        let today = zone.to_datetime(now).date();
+        let time = time_of_day(&caps[3], caps.get(4).map(|m| m.as_str()), &caps[5])?;
         // A weekly limit names its day, "resets Dec 10, 3pm": a date
         // already past this year means next year's (DEV-1203).
         if let (Some(month), Some(day)) = (caps.get(1), caps.get(2)) {
+            let today = zone.to_datetime(now).date();
             let on = |year: i16| civil::Date::strptime("%b %d %Y", format!("{} {} {year}", month.as_str(), day.as_str())).ok();
             let at = on(today.year())?.to_datetime(time);
             let reset = zone.to_timestamp(at).ok()?;
             return if reset <= now { zone.to_timestamp(on(today.year().checked_add(1)?)?.to_datetime(time)).ok() } else { Some(reset) };
         }
-        let at = today.to_datetime(time);
-        let reset = zone.to_timestamp(at).ok()?;
-        // A time already past today means tomorrow.
-        return if reset <= now { zone.to_timestamp(at.tomorrow().ok()?).ok() } else { Some(reset) };
+        return next_at(time, now, &zone);
     }
     if let Some(caps) = TRY_IN.captures(line) {
         let mut seconds = 0_i64;
@@ -220,6 +212,22 @@ fn reset_time(line: &str, now: Timestamp, zone: &TimeZone) -> Option<Timestamp> 
         }
     }
     None
+}
+
+/// A 12-hour clock time. The text can be the agent's own words: a time out of
+/// range ("3:75pm", "13pm") names no reset, the default wait applies (DEV-1196).
+fn time_of_day(hour: &str, minute: Option<&str>, meridiem: &str) -> Option<civil::Time> {
+    let hour: i8 = hour.parse().ok().filter(|hour| (1..=12).contains(hour))?;
+    let minute: i8 = minute.map_or(Some(0), |minute| minute.parse().ok())?;
+    let afternoon = if meridiem.eq_ignore_ascii_case("pm") { 12 } else { 0 };
+    civil::Time::new(hour % 12 + afternoon, minute, 0, 0).ok()
+}
+
+/// The next `time` in `zone`: today's, or tomorrow's when that is past.
+fn next_at(time: civil::Time, now: Timestamp, zone: &TimeZone) -> Option<Timestamp> {
+    let at = zone.to_datetime(now).date().to_datetime(time);
+    let reset = zone.to_timestamp(at).ok()?;
+    if reset <= now { zone.to_timestamp(at.tomorrow().ok()?).ok() } else { Some(reset) }
 }
 
 #[cfg(test)]
@@ -249,6 +257,26 @@ mod tests {
         assert_eq!(limit.line, text);
         assert_eq!(limit.resets_at, Some("2026-11-20T18:43:00Z".parse().expect("timestamp")));
         assert_eq!(limit.resume_at(now()), "2026-11-20T18:43:00Z".parse().expect("timestamp"));
+    }
+
+    /// DEV-1833: Codex leaves the date out for a reset within the day; unread,
+    /// the job retried hourly until then.
+    #[test]
+    fn dev1833_codex_names_a_same_day_reset_without_a_date() {
+        // 11:00 AM in Berlin.
+        let at = |time: &str| {
+            let text = format!("You've hit your usage limit. Upgrade to Pro or try again at {time}.");
+            find_in([text.as_str()], now(), &berlin()).expect("limit").resets_at
+        };
+        assert_eq!(at("5:09 PM"), Some("2026-11-18T16:09:00Z".parse().expect("timestamp")));
+        assert_eq!(at("12:30 PM"), Some("2026-11-18T11:30:00Z".parse().expect("timestamp")));
+        // Already past today: tomorrow.
+        assert_eq!(at("9:05 AM"), Some("2026-11-19T08:05:00Z".parse().expect("timestamp")));
+        assert_eq!(at("12:05 AM"), Some("2026-11-18T23:05:00Z".parse().expect("timestamp")));
+        // Out of range names no reset.
+        for time in ["13:09 PM", "0:09 AM", "5:75 PM"] {
+            assert_eq!(at(time), None, "{time}");
+        }
     }
 
     #[test]

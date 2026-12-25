@@ -1,16 +1,104 @@
 title: config set default.project caps a prefix at 20 characters, but verify accepts 64
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@review'
 created: 2026-12-25T17:10:52.057904+00:00
-modified: 2026-12-25T17:11:03.357300+00:00
+modified: 2026-12-25T17:49:05.945284+00:00
 effort: 2.28pt
 relationships:
   depends_on:
   - DEV-1831
   related:
   - DEV-1831
+  - DEV-1698
+  - DEV-1832
+comments:
+- date: 2026-12-25T17:48:13.788256+00:00
+  author: claude
+  text: |-
+    The config command, the config page and `verify` now accept the same project prefixes: letters, digits, `-` and `_`, starting with a letter or digit, up to 64 bytes.
+
+    - **`config set default.project`** (CLI, REST, MCP) uses `validate_project_prefix`, as `verify` does. All refusals share one message: `Invalid project prefix '_AB': use letters, digits, '-' and '_', starting with a letter or digit, up to 64 bytes`. It also replaces the separate message for a leading `@`.
+    - **Config page:** "Default project prefix" and the "New project" dialog use the same rule, counted in bytes. The dialog used to turn `ÉTÉ-OPERATIONS-AND-PLANNING` into `T-OPERATIONS-AND-PLA`; it now keeps it, and creating that project worked in a browser.
+    - **Unchanged:** a value that names no existing project is still treated as a name and shortened when stored (`Billing` → `BILL`, DEV-1698), also a long one. An existing project's long prefix is stored as it is. An empty value is still accepted.
+    - **Tests:** `dev1834_default_project_prefix_test.rs` compares CLI, REST, MCP, `verify` and `config validate` over 15 prefixes; its CLI, REST and MCP tests failed before the fix. `projectPrefix.spec.ts` has the page's cases.
+    - **Docs:** `docs/help/config.md` and `docs/help/task-model.md` name the limit in bytes.
+    - **Overlap:** nothing newer on `main`. DEV-1832 (`02d1f554d`, not merged) changes other lines of the same two `config_set_golden.json` files; `git merge-tree` finds no conflict.
+
+    Screenshots (the "before" ones come from the installed `0.18.0-next.29`):
+    - [config-create-project-after-dark-1440](https://lotar.pyxzl.net/api/attachments/h/d6e01fd5611334c584e29e14d6f540dc/config-create-project-after-dark-1440.png?project=DEV)
+    - [config-create-project-after-dark-1920](https://lotar.pyxzl.net/api/attachments/h/fbe2341262fe38cc9309b0489759553e/config-create-project-after-dark-1920.png?project=DEV)
+    - [config-create-project-after-dark-390](https://lotar.pyxzl.net/api/attachments/h/b628d372295ca423ba26c824e5b02524/config-create-project-after-dark-390.png?project=DEV)
+    - [config-create-project-after-light-1440](https://lotar.pyxzl.net/api/attachments/h/d4213829533d1dcb8d7ce6d99db2bcb0/config-create-project-after-light-1440.png?project=DEV)
+    - [config-create-project-after-light-1920](https://lotar.pyxzl.net/api/attachments/h/232f34571eaf93fdb281d746cdcb2240/config-create-project-after-light-1920.png?project=DEV)
+    - [config-create-project-after-light-390](https://lotar.pyxzl.net/api/attachments/h/ee3b1122f435097dbf9244246025689c/config-create-project-after-light-390.png?project=DEV)
+    - [config-create-project-before-dark-1440](https://lotar.pyxzl.net/api/attachments/h/19cc972bffb87e3deeeb6d4b66931c67/config-create-project-before-dark-1440.png?project=DEV)
+    - [config-create-project-before-dark-1920](https://lotar.pyxzl.net/api/attachments/h/c518c1778c2bef6e8b34c368af784c51/config-create-project-before-dark-1920.png?project=DEV)
+    - [config-create-project-before-dark-390](https://lotar.pyxzl.net/api/attachments/h/c6f783bcc4e1229686052a9ec66ef266/config-create-project-before-dark-390.png?project=DEV)
+    - [config-create-project-before-light-1440](https://lotar.pyxzl.net/api/attachments/h/8d92f3760fb5370dd919bfc73ccfacaa/config-create-project-before-light-1440.png?project=DEV)
+    - [config-create-project-before-light-1920](https://lotar.pyxzl.net/api/attachments/h/0f79d9af28ff6742fa899b566eac78e4/config-create-project-before-light-1920.png?project=DEV)
+    - [config-create-project-before-light-390](https://lotar.pyxzl.net/api/attachments/h/cfe76184fa184ca95cb3c3067022590b/config-create-project-before-light-390.png?project=DEV)
+    - [config-defaults-after-dark-1440](https://lotar.pyxzl.net/api/attachments/h/f14f0378f183d04b16ecd95a2a9882cc/config-defaults-after-dark-1440.png?project=DEV)
+    - [config-defaults-after-dark-1920](https://lotar.pyxzl.net/api/attachments/h/b60de9392a54151968f4ddda9cc81aa0/config-defaults-after-dark-1920.png?project=DEV)
+    - [config-defaults-after-dark-390](https://lotar.pyxzl.net/api/attachments/h/1b56b60f2d72635ada95ef5c7e3e322b/config-defaults-after-dark-390.png?project=DEV)
+    - [config-defaults-after-light-1440](https://lotar.pyxzl.net/api/attachments/h/efcc2ddb76e0a81d072a519b86beb9de/config-defaults-after-light-1440.png?project=DEV)
+    - [config-defaults-after-light-1920](https://lotar.pyxzl.net/api/attachments/h/617175974d01149a8272f4cb7bf9df84/config-defaults-after-light-1920.png?project=DEV)
+    - [config-defaults-after-light-390](https://lotar.pyxzl.net/api/attachments/h/f219c063abbc903b4378f2a0802fa684/config-defaults-after-light-390.png?project=DEV)
+    - [config-defaults-before-dark-1440](https://lotar.pyxzl.net/api/attachments/h/afa3eea7ee5694c93d48d709edfb202b/config-defaults-before-dark-1440.png?project=DEV)
+    - [config-defaults-before-dark-1920](https://lotar.pyxzl.net/api/attachments/h/673f9fe3cb7ceba7e25f735f14e4dbee/config-defaults-before-dark-1920.png?project=DEV)
+    - [config-defaults-before-dark-390](https://lotar.pyxzl.net/api/attachments/h/a426fa07a8b8544d1af0c2e8964bd8cd/config-defaults-before-dark-390.png?project=DEV)
+    - [config-defaults-before-light-1440](https://lotar.pyxzl.net/api/attachments/h/f560bc60c7ef2bbadd03b6c1bb50574b/config-defaults-before-light-1440.png?project=DEV)
+    - [config-defaults-before-light-1920](https://lotar.pyxzl.net/api/attachments/h/e98caf54f25e7bfe07dacb8432795e96/config-defaults-before-light-1920.png?project=DEV)
+    - [config-defaults-before-light-390](https://lotar.pyxzl.net/api/attachments/h/865b748979430d8f66b652ebf0633a3f/config-defaults-before-light-390.png?project=DEV)
+  report:
+    commits:
+    - hash: 84f7feec2
+      what: one prefix rule for config set, the config page and verify
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: 'cargo nextest run (config, prefix, project, golden, identity: 817 tests)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261225T173639.904Z-130
+- date: 2026-12-25T17:48:50.543640+00:00
+  author: automation
+  text: 'Screenshot check passed: 24 shots, 2 views; the review starts (STD-1041)'
+  job: job-20261225T174842.722Z-135
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A503c5bf5835a3f2bcfbda1f41c48dd22ec7f63d44611fc6f4685fd55fc0aa2a3
+- attachment: config-create-project-after-dark-1440.d6e01fd5611334c584e29e14d6f540dc.png
+- attachment: config-create-project-after-dark-1920.fbe2341262fe38cc9309b0489759553e.png
+- attachment: config-create-project-after-dark-390.b628d372295ca423ba26c824e5b02524.png
+- attachment: config-create-project-after-light-1440.d4213829533d1dcb8d7ce6d99db2bcb0.png
+- attachment: config-create-project-after-light-1920.232f34571eaf93fdb281d746cdcb2240.png
+- attachment: config-create-project-after-light-390.ee3b1122f435097dbf9244246025689c.png
+- attachment: config-create-project-before-dark-1440.19cc972bffb87e3deeeb6d4b66931c67.png
+- attachment: config-create-project-before-dark-1920.c518c1778c2bef6e8b34c368af784c51.png
+- attachment: config-create-project-before-dark-390.c6f783bcc4e1229686052a9ec66ef266.png
+- attachment: config-create-project-before-light-1440.8d92f3760fb5370dd919bfc73ccfacaa.png
+- attachment: config-create-project-before-light-1920.0f79d9af28ff6742fa899b566eac78e4.png
+- attachment: config-create-project-before-light-390.cfe76184fa184ca95cb3c3067022590b.png
+- attachment: config-defaults-after-dark-1440.f14f0378f183d04b16ecd95a2a9882cc.png
+- attachment: config-defaults-after-dark-1920.b60de9392a54151968f4ddda9cc81aa0.png
+- attachment: config-defaults-after-dark-390.1b56b60f2d72635ada95ef5c7e3e322b.png
+- attachment: config-defaults-after-light-1440.efcc2ddb76e0a81d072a519b86beb9de.png
+- attachment: config-defaults-after-light-1920.617175974d01149a8272f4cb7bf9df84.png
+- attachment: config-defaults-after-light-390.f219c063abbc903b4378f2a0802fa684.png
+- attachment: config-defaults-before-dark-1440.afa3eea7ee5694c93d48d709edfb202b.png
+- attachment: config-defaults-before-dark-1920.673f9fe3cb7ceba7e25f735f14e4dbee.png
+- attachment: config-defaults-before-dark-390.a426fa07a8b8544d1af0c2e8964bd8cd.png
+- attachment: config-defaults-before-light-1440.f560bc60c7ef2bbadd03b6c1bb50574b.png
+- attachment: config-defaults-before-light-1920.e98caf54f25e7bfe07dacb8432795e96.png
+- attachment: config-defaults-before-light-390.865b748979430d8f66b652ebf0633a3f.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A67cb6f2736d70d217a45181af14e890595bf4abe1cf9311f0a8eb8c69b784b8c
 description: |-
   After DEV-1831, three checks of a project prefix disagree on its length: `lotar verify` and `config validate` accept up to 64 bytes, while `lotar config set default.project` and the config page cap it at 20.
 
@@ -20,12 +108,14 @@ description: |-
   - `view/utils/projectPrefix.ts:3` (`MAX_PREFIX_LENGTH = 20`) and `view/utils/configSections.ts:165` say "Keep prefixes under 20 characters."
 
   ## Done when
-  - [ ] `config set default.project` (CLI, REST, MCP) accepts exactly the prefixes `is_valid_project_prefix` accepts, and refuses the rest with one message.
-  - [ ] The config page's prefix check agrees with it (length counted the same way, leading `-`/`_` refused).
-  - [ ] A test covers a 21- to 64-character prefix, an accented one over 10 letters, and `_AB`, in `config set` and `verify`.
+  - [x] `config set default.project` (CLI, REST, MCP) accepts exactly the prefixes `is_valid_project_prefix` accepts, and refuses the rest with one message.
+  - [x] The config page's prefix check agrees with it (length counted the same way, leading `-`/`_` refused).
+  - [x] A test covers a 21- to 64-character prefix, an accented one over 10 letters, and `_AB`, in `config set` and `verify`.
 tags:
 - config
 - consistency
+- spare
+- ui
 history:
 - at: 2026-12-25T17:10:56.074043+00:00
   actor: claude
@@ -37,3 +127,266 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1831"]}'
+- at: 2026-12-25T17:36:39.134198+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: config, consistency
+    new: config, consistency, spare
+- at: 2026-12-25T17:36:39.463658+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-25T17:37:00.104747+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-25T17:37:02.808068+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A503c5bf5835a3f2bcfbda1f41c48dd22ec7f63d44611fc6f4685fd55fc0aa2a3
+- at: 2026-12-25T17:47:15.989632+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-create-project-after-dark-1440.d6e01fd5611334c584e29e14d6f540dc.png
+- at: 2026-12-25T17:47:16.141020+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-create-project-after-dark-1920.fbe2341262fe38cc9309b0489759553e.png
+- at: 2026-12-25T17:47:16.278675+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-create-project-after-dark-390.b628d372295ca423ba26c824e5b02524.png
+- at: 2026-12-25T17:47:16.408006+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-create-project-after-light-1440.d4213829533d1dcb8d7ce6d99db2bcb0.png
+- at: 2026-12-25T17:47:16.531566+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-create-project-after-light-1920.232f34571eaf93fdb281d746cdcb2240.png
+- at: 2026-12-25T17:47:16.658711+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-create-project-after-light-390.ee3b1122f435097dbf9244246025689c.png
+- at: 2026-12-25T17:47:16.788024+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-create-project-before-dark-1440.19cc972bffb87e3deeeb6d4b66931c67.png
+- at: 2026-12-25T17:47:16.916751+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-create-project-before-dark-1920.c518c1778c2bef6e8b34c368af784c51.png
+- at: 2026-12-25T17:47:17.038356+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-create-project-before-dark-390.c6f783bcc4e1229686052a9ec66ef266.png
+- at: 2026-12-25T17:47:17.172173+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-create-project-before-light-1440.8d92f3760fb5370dd919bfc73ccfacaa.png
+- at: 2026-12-25T17:47:17.307024+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-create-project-before-light-1920.0f79d9af28ff6742fa899b566eac78e4.png
+- at: 2026-12-25T17:47:17.442141+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-create-project-before-light-390.cfe76184fa184ca95cb3c3067022590b.png
+- at: 2026-12-25T17:47:17.580284+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-defaults-after-dark-1440.f14f0378f183d04b16ecd95a2a9882cc.png
+- at: 2026-12-25T17:47:17.716320+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-defaults-after-dark-1920.b60de9392a54151968f4ddda9cc81aa0.png
+- at: 2026-12-25T17:47:17.857456+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-defaults-after-dark-390.1b56b60f2d72635ada95ef5c7e3e322b.png
+- at: 2026-12-25T17:47:17.995940+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-defaults-after-light-1440.efcc2ddb76e0a81d072a519b86beb9de.png
+- at: 2026-12-25T17:47:18.128592+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-defaults-after-light-1920.617175974d01149a8272f4cb7bf9df84.png
+- at: 2026-12-25T17:47:18.262285+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-defaults-after-light-390.f219c063abbc903b4378f2a0802fa684.png
+- at: 2026-12-25T17:47:18.411524+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-defaults-before-dark-1440.afa3eea7ee5694c93d48d709edfb202b.png
+- at: 2026-12-25T17:47:18.552007+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-defaults-before-dark-1920.673f9fe3cb7ceba7e25f735f14e4dbee.png
+- at: 2026-12-25T17:47:18.692940+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-defaults-before-dark-390.a426fa07a8b8544d1af0c2e8964bd8cd.png
+- at: 2026-12-25T17:47:18.851214+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-defaults-before-light-1440.f560bc60c7ef2bbadd03b6c1bb50574b.png
+- at: 2026-12-25T17:47:19.026333+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-defaults-before-light-1920.e98caf54f25e7bfe07dacb8432795e96.png
+- at: 2026-12-25T17:47:19.176404+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-defaults-before-light-390.865b748979430d8f66b652ebf0633a3f.png
+- at: 2026-12-25T17:47:19.532265+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T17:47:19.945560+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T17:47:20.351528+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T17:47:20.740506+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: config, consistency, spare
+    new: config, consistency, spare, ui
+- at: 2026-12-25T17:48:16.404782+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1698","DEV-1832"]}'
+- at: 2026-12-25T17:48:28.725592+00:00
+  actor: claude
+  changes:
+  - field: comment#1
+    old: |-
+      The config command, the config page and `verify` now accept the same project prefixes: letters, digits, `-` and `_`, starting with a letter or digit, up to 64 bytes.
+
+      - **`config set default.project`** (CLI, REST, MCP) uses `validate_project_prefix`, as `verify` does. All refusals share one message: `Invalid project prefix '_AB': use letters, digits, '-' and '_', starting with a letter or digit, up to 64 bytes`. It also replaces the separate message for a leading `@`.
+      - **Config page:** "Default project prefix" and the "New project" dialog use the same rule, counted in bytes. The dialog used to turn `ÉTÉ-OPERATIONS-AND-PLANNING` into `T-OPERATIONS-AND-PLA`; it now keeps it, and creating that project worked in a browser.
+      - **Unchanged:** a value that names no existing project is still treated as a name and shortened when stored (`Billing` → `BILL`, DEV-1698), also a long one. An existing project's long prefix is stored as it is. An empty value is still accepted.
+      - **Tests:** `dev1834_default_project_prefix_test.rs` compares CLI, REST, MCP, `verify` and `config validate` over 15 prefixes; its CLI, REST and MCP tests failed before the fix. `projectPrefix.spec.ts` has the page's cases.
+      - **Docs:** `docs/help/config.md` and `docs/help/task-model.md` name the limit in bytes.
+      - **Overlap:** nothing newer on `main`. DEV-1832 (`02d1f554d`, not merged) changes other lines of the same two `config_set_golden.json` files; `git merge-tree` finds no conflict.
+
+      Screenshots (the "before" ones come from the installed `0.18.0-next.29`):
+      - [config-create-project-after-dark-1440](https://lotar.pyxzl.net/api/attachments/h/d6e01fd5611334c584e29e14d6f540dc/config-create-project-after-dark-1440.png)
+      - [config-create-project-after-dark-1920](https://lotar.pyxzl.net/api/attachments/h/fbe2341262fe38cc9309b0489759553e/config-create-project-after-dark-1920.png)
+      - [config-create-project-after-dark-390](https://lotar.pyxzl.net/api/attachments/h/b628d372295ca423ba26c824e5b02524/config-create-project-after-dark-390.png)
+      - [config-create-project-after-light-1440](https://lotar.pyxzl.net/api/attachments/h/d4213829533d1dcb8d7ce6d99db2bcb0/config-create-project-after-light-1440.png)
+      - [config-create-project-after-light-1920](https://lotar.pyxzl.net/api/attachments/h/232f34571eaf93fdb281d746cdcb2240/config-create-project-after-light-1920.png)
+      - [config-create-project-after-light-390](https://lotar.pyxzl.net/api/attachments/h/ee3b1122f435097dbf9244246025689c/config-create-project-after-light-390.png)
+      - [config-create-project-before-dark-1440](https://lotar.pyxzl.net/api/attachments/h/19cc972bffb87e3deeeb6d4b66931c67/config-create-project-before-dark-1440.png)
+      - [config-create-project-before-dark-1920](https://lotar.pyxzl.net/api/attachments/h/c518c1778c2bef6e8b34c368af784c51/config-create-project-before-dark-1920.png)
+      - [config-create-project-before-dark-390](https://lotar.pyxzl.net/api/attachments/h/c6f783bcc4e1229686052a9ec66ef266/config-create-project-before-dark-390.png)
+      - [config-create-project-before-light-1440](https://lotar.pyxzl.net/api/attachments/h/8d92f3760fb5370dd919bfc73ccfacaa/config-create-project-before-light-1440.png)
+      - [config-create-project-before-light-1920](https://lotar.pyxzl.net/api/attachments/h/0f79d9af28ff6742fa899b566eac78e4/config-create-project-before-light-1920.png)
+      - [config-create-project-before-light-390](https://lotar.pyxzl.net/api/attachments/h/cfe76184fa184ca95cb3c3067022590b/config-create-project-before-light-390.png)
+      - [config-defaults-after-dark-1440](https://lotar.pyxzl.net/api/attachments/h/f14f0378f183d04b16ecd95a2a9882cc/config-defaults-after-dark-1440.png)
+      - [config-defaults-after-dark-1920](https://lotar.pyxzl.net/api/attachments/h/b60de9392a54151968f4ddda9cc81aa0/config-defaults-after-dark-1920.png)
+      - [config-defaults-after-dark-390](https://lotar.pyxzl.net/api/attachments/h/1b56b60f2d72635ada95ef5c7e3e322b/config-defaults-after-dark-390.png)
+      - [config-defaults-after-light-1440](https://lotar.pyxzl.net/api/attachments/h/efcc2ddb76e0a81d072a519b86beb9de/config-defaults-after-light-1440.png)
+      - [config-defaults-after-light-1920](https://lotar.pyxzl.net/api/attachments/h/617175974d01149a8272f4cb7bf9df84/config-defaults-after-light-1920.png)
+      - [config-defaults-after-light-390](https://lotar.pyxzl.net/api/attachments/h/f219c063abbc903b4378f2a0802fa684/config-defaults-after-light-390.png)
+      - [config-defaults-before-dark-1440](https://lotar.pyxzl.net/api/attachments/h/afa3eea7ee5694c93d48d709edfb202b/config-defaults-before-dark-1440.png)
+      - [config-defaults-before-dark-1920](https://lotar.pyxzl.net/api/attachments/h/673f9fe3cb7ceba7e25f735f14e4dbee/config-defaults-before-dark-1920.png)
+      - [config-defaults-before-dark-390](https://lotar.pyxzl.net/api/attachments/h/a426fa07a8b8544d1af0c2e8964bd8cd/config-defaults-before-dark-390.png)
+      - [config-defaults-before-light-1440](https://lotar.pyxzl.net/api/attachments/h/f560bc60c7ef2bbadd03b6c1bb50574b/config-defaults-before-light-1440.png)
+      - [config-defaults-before-light-1920](https://lotar.pyxzl.net/api/attachments/h/e98caf54f25e7bfe07dacb8432795e96/config-defaults-before-light-1920.png)
+      - [config-defaults-before-light-390](https://lotar.pyxzl.net/api/attachments/h/865b748979430d8f66b652ebf0633a3f/config-defaults-before-light-390.png)
+    new: |-
+      The config command, the config page and `verify` now accept the same project prefixes: letters, digits, `-` and `_`, starting with a letter or digit, up to 64 bytes.
+
+      - **`config set default.project`** (CLI, REST, MCP) uses `validate_project_prefix`, as `verify` does. All refusals share one message: `Invalid project prefix '_AB': use letters, digits, '-' and '_', starting with a letter or digit, up to 64 bytes`. It also replaces the separate message for a leading `@`.
+      - **Config page:** "Default project prefix" and the "New project" dialog use the same rule, counted in bytes. The dialog used to turn `ÉTÉ-OPERATIONS-AND-PLANNING` into `T-OPERATIONS-AND-PLA`; it now keeps it, and creating that project worked in a browser.
+      - **Unchanged:** a value that names no existing project is still treated as a name and shortened when stored (`Billing` → `BILL`, DEV-1698), also a long one. An existing project's long prefix is stored as it is. An empty value is still accepted.
+      - **Tests:** `dev1834_default_project_prefix_test.rs` compares CLI, REST, MCP, `verify` and `config validate` over 15 prefixes; its CLI, REST and MCP tests failed before the fix. `projectPrefix.spec.ts` has the page's cases.
+      - **Docs:** `docs/help/config.md` and `docs/help/task-model.md` name the limit in bytes.
+      - **Overlap:** nothing newer on `main`. DEV-1832 (`02d1f554d`, not merged) changes other lines of the same two `config_set_golden.json` files; `git merge-tree` finds no conflict.
+
+      Screenshots (the "before" ones come from the installed `0.18.0-next.29`):
+      - [config-create-project-after-dark-1440](https://lotar.pyxzl.net/api/attachments/h/d6e01fd5611334c584e29e14d6f540dc/config-create-project-after-dark-1440.png?project=DEV)
+      - [config-create-project-after-dark-1920](https://lotar.pyxzl.net/api/attachments/h/fbe2341262fe38cc9309b0489759553e/config-create-project-after-dark-1920.png?project=DEV)
+      - [config-create-project-after-dark-390](https://lotar.pyxzl.net/api/attachments/h/b628d372295ca423ba26c824e5b02524/config-create-project-after-dark-390.png?project=DEV)
+      - [config-create-project-after-light-1440](https://lotar.pyxzl.net/api/attachments/h/d4213829533d1dcb8d7ce6d99db2bcb0/config-create-project-after-light-1440.png?project=DEV)
+      - [config-create-project-after-light-1920](https://lotar.pyxzl.net/api/attachments/h/232f34571eaf93fdb281d746cdcb2240/config-create-project-after-light-1920.png?project=DEV)
+      - [config-create-project-after-light-390](https://lotar.pyxzl.net/api/attachments/h/ee3b1122f435097dbf9244246025689c/config-create-project-after-light-390.png?project=DEV)
+      - [config-create-project-before-dark-1440](https://lotar.pyxzl.net/api/attachments/h/19cc972bffb87e3deeeb6d4b66931c67/config-create-project-before-dark-1440.png?project=DEV)
+      - [config-create-project-before-dark-1920](https://lotar.pyxzl.net/api/attachments/h/c518c1778c2bef6e8b34c368af784c51/config-create-project-before-dark-1920.png?project=DEV)
+      - [config-create-project-before-dark-390](https://lotar.pyxzl.net/api/attachments/h/c6f783bcc4e1229686052a9ec66ef266/config-create-project-before-dark-390.png?project=DEV)
+      - [config-create-project-before-light-1440](https://lotar.pyxzl.net/api/attachments/h/8d92f3760fb5370dd919bfc73ccfacaa/config-create-project-before-light-1440.png?project=DEV)
+      - [config-create-project-before-light-1920](https://lotar.pyxzl.net/api/attachments/h/0f79d9af28ff6742fa899b566eac78e4/config-create-project-before-light-1920.png?project=DEV)
+      - [config-create-project-before-light-390](https://lotar.pyxzl.net/api/attachments/h/cfe76184fa184ca95cb3c3067022590b/config-create-project-before-light-390.png?project=DEV)
+      - [config-defaults-after-dark-1440](https://lotar.pyxzl.net/api/attachments/h/f14f0378f183d04b16ecd95a2a9882cc/config-defaults-after-dark-1440.png?project=DEV)
+      - [config-defaults-after-dark-1920](https://lotar.pyxzl.net/api/attachments/h/b60de9392a54151968f4ddda9cc81aa0/config-defaults-after-dark-1920.png?project=DEV)
+      - [config-defaults-after-dark-390](https://lotar.pyxzl.net/api/attachments/h/1b56b60f2d72635ada95ef5c7e3e322b/config-defaults-after-dark-390.png?project=DEV)
+      - [config-defaults-after-light-1440](https://lotar.pyxzl.net/api/attachments/h/efcc2ddb76e0a81d072a519b86beb9de/config-defaults-after-light-1440.png?project=DEV)
+      - [config-defaults-after-light-1920](https://lotar.pyxzl.net/api/attachments/h/617175974d01149a8272f4cb7bf9df84/config-defaults-after-light-1920.png?project=DEV)
+      - [config-defaults-after-light-390](https://lotar.pyxzl.net/api/attachments/h/f219c063abbc903b4378f2a0802fa684/config-defaults-after-light-390.png?project=DEV)
+      - [config-defaults-before-dark-1440](https://lotar.pyxzl.net/api/attachments/h/afa3eea7ee5694c93d48d709edfb202b/config-defaults-before-dark-1440.png?project=DEV)
+      - [config-defaults-before-dark-1920](https://lotar.pyxzl.net/api/attachments/h/673f9fe3cb7ceba7e25f735f14e4dbee/config-defaults-before-dark-1920.png?project=DEV)
+      - [config-defaults-before-dark-390](https://lotar.pyxzl.net/api/attachments/h/a426fa07a8b8544d1af0c2e8964bd8cd/config-defaults-before-dark-390.png?project=DEV)
+      - [config-defaults-before-light-1440](https://lotar.pyxzl.net/api/attachments/h/f560bc60c7ef2bbadd03b6c1bb50574b/config-defaults-before-light-1440.png?project=DEV)
+      - [config-defaults-before-light-1920](https://lotar.pyxzl.net/api/attachments/h/e98caf54f25e7bfe07dacb8432795e96/config-defaults-before-light-1920.png?project=DEV)
+      - [config-defaults-before-light-390](https://lotar.pyxzl.net/api/attachments/h/865b748979430d8f66b652ebf0633a3f/config-defaults-before-light-390.png?project=DEV)
+- at: 2026-12-25T17:48:41.762029+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-25T17:48:54.369424+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-25T17:49:05.945284+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A67cb6f2736d70d217a45181af14e890595bf4abe1cf9311f0a8eb8c69b784b8c
+fix_provider: claude

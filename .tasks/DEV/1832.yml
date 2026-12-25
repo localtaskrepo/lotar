@@ -5,12 +5,13 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-25T16:29:08.879266+00:00
-modified: 2026-12-25T16:39:38.004716+00:00
+modified: 2026-12-25T17:48:16.404594+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1830
   - DEV-1831
+  - DEV-1834
 comments:
 - date: 2026-12-25T16:37:41.355420+00:00
   author: claude
@@ -131,4 +132,9 @@ history:
   - field: tags
     old: cli, spare
     new: cli, spare, job-paused
+- at: 2026-12-25T17:48:16.404594+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1834"]}'
 fix_provider: claude

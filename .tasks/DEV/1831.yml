@@ -1,11 +1,10 @@
 title: --project refuses projects lotar created itself, such as ÉTÉ or 'API v2.0', and verify calls their default invalid
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-25T16:29:06.871664+00:00
-modified: 2026-12-25T17:11:21.311127+00:00
+modified: 2026-12-25T17:36:18.610678+00:00
 effort: 2.28pt
 relationships:
   blocks:
@@ -15,6 +14,8 @@ relationships:
   - DEV-1825
   - DEV-1832
   - DEV-1834
+  - DEV-1829
+  - DEV-1523
 comments:
 - date: 2026-12-25T16:37:28.344394+00:00
   author: claude
@@ -60,9 +61,49 @@ comments:
     - Not rerun: `test:changed` (the fix agent ran it), full suites (the merge runs them). No UI changes.
     - Minor, filed: [DEV-1834](https://lotar.pyxzl.net/task/DEV-1834). `config set default.project` and the config page still cap a prefix at 20, while `verify` now allows 64 bytes. DEV-1834 depends on DEV-1831.
   job: job-20261225T163832.472Z-69
+- date: 2026-12-25T17:32:03.086456+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1831` is in `main`.
+
+    - Rebased `agent/DEV-1831` onto `main` (`5fa3b42af3fa`): `e82174e9458e`
+    - Waited 32 s after CI for the merge of DEV-1829 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 16 min on `e82174e9458e`: https://github.com/localtaskrepo/lotar/actions/runs/51820461102
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1831` onto `main` (`88b226749e57`): `082b62c6b083`
+    - The CI run passed on `e82174e9458e`, and the rebase onto `main` was clean: `082b62c6b083` landed without a new run
+    - Fast-forwarded `main` to `082b62c6b083`
+    - Amended the pending `.tasks` changes into the merged commit: `4dd247335e83`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 4dd247335
+      what: DEV-1831 --project refuses projects lotar created itself, such as ÉTÉ or 'API v2.0', and verify calls their default invalid
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51820461102, on `e82174e9458e` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51820461102, on `e82174e9458e` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51820461102, on `e82174e9458e` before a clean rebase'
+- date: 2026-12-25T17:36:11.695381+00:00
+  author: automation
+  text: DEV-1831 is on main (`@localtaskrepo/lotar` at `4dd247335`, `step lotar` at `4dd247335`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 4dd247335e838fd6ca1b147a7686eeed1f641692
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa58ff035fda43a10f6b82e9c608e9b4a37340994cf2014279f65cc6456eefc46
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1321c10b8c8e859c18ab51f8457e36a35dbfdb5773baeac4b9682fc5468d3cae
+releases:
+- 34
 description: |-
   `--project` refuses a project whose prefix or name has a letter such as `É` or a dot, though lotar created that project itself. Such a project can't be named in `lotar add`, `list`, `edit` or `status`.
 
@@ -166,5 +207,49 @@ history:
     new: '@merge'
   - field: tags
     old: cli, spare, review-passed
+    new: cli, spare
+- at: 2026-12-25T17:32:03.558953+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1829"]}'
+- at: 2026-12-25T17:32:06.178318+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, live-pending
+- at: 2026-12-25T17:36:11.167158+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-25T17:36:12.155481+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-25T17:36:13.398799+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-pending
+    new: cli, spare, live-closing
+- at: 2026-12-25T17:36:14.653937+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-25T17:36:18.093994+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-25T17:36:18.610678+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-closing
     new: cli, spare
 fix_provider: claude
