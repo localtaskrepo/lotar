@@ -123,6 +123,11 @@ impl SortOrder {
     pub fn is_desc(self) -> bool {
         matches!(self, SortOrder::Desc)
     }
+
+    /// Turn an ascending comparison into this order.
+    fn direct(self, ascending: Ordering) -> Ordering {
+        if self.is_desc() { ascending.reverse() } else { ascending }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -759,29 +764,28 @@ fn task_matches_effort<T: TaskQueryView>(task: &T, options: &TaskQueryOptions) -
     options.effort_min.as_ref().is_none_or(|min| effort.total_cmp_ge(min)) && options.effort_max.as_ref().is_none_or(|max| effort.total_cmp_le(max))
 }
 
-fn compare_effort(a: Option<&str>, b: Option<&str>) -> Ordering {
-    let parse = |raw: Option<&str>| raw.and_then(|s| crate::utils::effort::parse_effort(s).ok());
-    match (parse(a), parse(b)) {
-        (Some(x), Some(y)) => match (&x.kind, &y.kind) {
-            (crate::utils::effort::EffortKind::TimeHours(av), crate::utils::effort::EffortKind::TimeHours(bv)) => av.partial_cmp(bv).unwrap_or(Ordering::Equal),
-            (crate::utils::effort::EffortKind::Points(av), crate::utils::effort::EffortKind::Points(bv)) => av.partial_cmp(bv).unwrap_or(Ordering::Equal),
-            _ => x.canonical.cmp(&y.canonical),
-        },
-        // Missing/unparseable effort sorts after present values (CLI parity).
-        (Some(_), None) => Ordering::Less,
-        (None, Some(_)) => Ordering::Greater,
-        (None, None) => Ordering::Equal,
+/// Compare in the requested order, with missing values last in both (DEV-1814).
+fn compare_missing_last<V>(a: Option<V>, b: Option<V>, order: SortOrder, compare: impl Fn(&V, &V) -> Ordering) -> Ordering {
+    match (a, b) {
+        (Some(x), Some(y)) => order.direct(compare(&x, &y)),
+        (a, b) => a.is_none().cmp(&b.is_none()),
     }
 }
 
-fn compare_optional_due(a: Option<&str>, b: Option<&str>) -> Ordering {
+/// An unparseable effort counts as missing.
+fn compare_effort(a: Option<&str>, b: Option<&str>, order: SortOrder) -> Ordering {
+    let parse = |raw: Option<&str>| raw.and_then(|s| crate::utils::effort::parse_effort(s).ok());
+    compare_missing_last(parse(a), parse(b), order, |x, y| match (&x.kind, &y.kind) {
+        (crate::utils::effort::EffortKind::TimeHours(av), crate::utils::effort::EffortKind::TimeHours(bv)) => av.partial_cmp(bv).unwrap_or(Ordering::Equal),
+        (crate::utils::effort::EffortKind::Points(av), crate::utils::effort::EffortKind::Points(bv)) => av.partial_cmp(bv).unwrap_or(Ordering::Equal),
+        _ => x.canonical.cmp(&y.canonical),
+    })
+}
+
+/// An unparseable due date counts as missing.
+fn compare_optional_due(a: Option<&str>, b: Option<&str>, order: SortOrder) -> Ordering {
     let parse = |raw: Option<&str>| raw.and_then(parse_stored_datetime_to_utc);
-    match (parse(a), parse(b)) {
-        (Some(x), Some(y)) => x.cmp(&y),
-        (Some(_), None) => Ordering::Less,
-        (None, Some(_)) => Ordering::Greater,
-        (None, None) => Ordering::Equal,
-    }
+    compare_missing_last(parse(a), parse(b), order, Ord::cmp)
 }
 
 fn compare_parsed_instant(a: &str, b: &str) -> Ordering {
@@ -805,14 +809,14 @@ fn project_prefix_of(id: &str) -> String {
     crate::storage::TaskId::parse(id).map(|parsed| parsed.project).unwrap_or_default()
 }
 
-/// Compare two tasks by the resolved sort spec (ascending semantics).
-fn compare_by_spec<T: TaskSortFields + ?Sized>(id_a: &str, a: &T, id_b: &str, b: &T, spec: &SortSpec, ranks: &SortRanks) -> Ordering {
-    match spec {
+/// Compare two tasks by the resolved sort spec, in the requested order.
+fn compare_by_spec<T: TaskSortFields + ?Sized>(id_a: &str, a: &T, id_b: &str, b: &T, spec: &SortSpec, order: SortOrder, ranks: &SortRanks) -> Ordering {
+    let ascending = match spec {
         SortSpec::Builtin(key) => match key {
             SortKey::Priority => compare_ranked(&ranks.priority, &a.priority_str(), &b.priority_str()),
             SortKey::Status => compare_ranked(&ranks.status, &a.status_str(), &b.status_str()),
-            SortKey::Effort => compare_effort(a.effort(), b.effort()),
-            SortKey::DueDate => compare_optional_due(a.due_date(), b.due_date()),
+            SortKey::Effort => return compare_effort(a.effort(), b.effort(), order),
+            SortKey::DueDate => return compare_optional_due(a.due_date(), b.due_date(), order),
             SortKey::Created => compare_parsed_instant(a.created(), b.created()),
             SortKey::Modified => compare_parsed_instant(a.modified(), b.modified()),
             SortKey::Assignee => a.assignee().cmp(&b.assignee()),
@@ -832,7 +836,8 @@ fn compare_by_spec<T: TaskSortFields + ?Sized>(id_a: &str, a: &T, id_b: &str, b:
             (Some(va), Some(vb)) => va.sort_cmp(&vb),
             (a, b) => a.is_some().cmp(&b.is_some()),
         },
-    }
+    };
+    order.direct(ascending)
 }
 
 /// Sort tasks by the spec and order with the canonical-ID ascending
@@ -856,8 +861,7 @@ fn pair<T>(row: &(String, T)) -> (&str, &T) {
 fn sort_rows_ranked<R, T: TaskSortFields>(rows: &mut [R], task: RowTask<R, T>, spec: &SortSpec, order: SortOrder, ranks: &SortRanks) {
     rows.sort_by(|a, b| {
         let ((id_a, a), (id_b, b)) = (task(a), task(b));
-        let primary = compare_by_spec(id_a, a, id_b, b, spec, ranks);
-        let primary = if order.is_desc() { primary.reverse() } else { primary };
+        let primary = compare_by_spec(id_a, a, id_b, b, spec, order, ranks);
         if primary == Ordering::Equal { crate::storage::compare_task_ids(id_a, id_b) } else { primary }
     });
 }

@@ -1,16 +1,17 @@
 title: lotar list --sort-by effort and --sort-by due list tickets without an effort or due date first
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-25T11:22:55.402955+00:00
-modified: 2026-12-25T11:48:27.918735+00:00
+modified: 2026-12-25T12:17:30.862492+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-1812
   - DEV-1820
+  - DEV-1819
 comments:
 - date: 2026-12-25T11:40:37.488367+00:00
   author: claude
@@ -49,6 +50,103 @@ comments:
   author: automation
   text: 'Screenshot check passed: 48 shots, 4 views; the review starts (STD-1041)'
   job: job-20261225T114117.700Z-139
+- date: 2026-12-25T11:48:40.604350+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read: `6008c9dee` (only commit on `main..HEAD`), the ticket, DEV-1812, AGENTS.md, recent `main` commits to the touched files (none change what the fix relies on).
+    - Backend: `compare_missing_last` in `crates/lotar-tasks/src/services/task_query.rs` applies the order only between two present values; missing and unreadable values go last; ties still go by ID. Other keys keep `order.direct(...)`, so custom fields are unchanged. CLI, REST and MCP all go through `sort_rows_ranked`.
+    - Web UI: `view/utils/taskSort.ts` and `DependencyGraph.vue` match the backend. The only `compareTasks` callers are updated for the new `order` argument.
+    - The new test expects missing values last when descending, which the old code got wrong, so it fails before the fix.
+    - Reran: `cargo nextest run -E 'test(/^dev57_task_query_test::/)'` (15 passed), the vitest specs `taskSort.spec.ts` and `SprintsList.backlogPagination.spec.ts` (75 passed), `npm run lint` and `npm run test:changed` all passed. `worktree.ts create` ran fine.
+    - Own run of this branch (scratch workspace): `lotar list --sort-by effort`, `--sort-by due --reverse` and REST `sort_by=due&order=asc` / `sort_by=effort` put the two tickets without values last.
+    - Screenshots: read the fix agent's tasks, board, sprints and dependencies shots. Took my own of the Tasks page sorted by due (both directions, light and dark, 1920/1440/390 px) and of the board sorted by effort. Order is right and nothing looks broken.
+    - Minor, filed: DEV-1820. On a 390 px screen the Sort by select is blank when the sort column is hidden. This is also on `main`, so it has no depends-on.
+  job: job-20261225T114126.428Z-140
+- date: 2026-12-25T12:09:00.696260+00:00
+  author: automation
+  text: "lotar's merge needs the merge agent: the CI run https://github.com/localtaskrepo/lotar/actions/runs/51780366125 failed on `371afa5e299b`, and again when its failed jobs reran. Failed: `Smoke Tests`. Its failed jobs' log (`gh run view 51780366125 --log-failed`):\n```\nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:28.4369291Z   {\nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:28.4369459Z     \"page\": \"insights\",\nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:28.4369658Z     \"requests\": 2,\nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:28.4369838Z     \"urls\": [\nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:28.4370117Z       \"/api/insights?project=LSUL&order=desc&period=30d&tz=UTC\",\nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:28.4370473Z       \"/api/insights?project=LSUL&order=desc&period=30d&tz=UTC\"\nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:28.4370963Z     ]\nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:28.4371126Z   }\nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:28.4371282Z ]\nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:28.4371372Z \nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:28.5163605Z  ^[[32m✓^[[39m ^[[30m^[[42m wall-clock ^[[49m^[[39m tests/ui.live-update-requests.smoke.spec.ts ^[[2m(^[[22m^[[2m1 test^[[22m^[[2m)^[[22m^[[33m 8876^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:28.5164603Z    ^[[32m✓^[[39m live task updates on open pages (DEV-1365) ^[[2m(1)^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:28.5165202Z      ^[[33m^[[2m✓^[[22m^[[39m costs each open page at most one small request per task update^[[33m 8875^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:30.0790517Z  ^[[32m✓^[[39m ^[[30m^[[42m wall-clock ^[[49m^[[39m tests/ui.waiting-for-you.smoke.spec.ts ^[[2m(^[[22m^[[2m2 tests^[[22m^[[2m)^[[22m^[[33m 1203^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:30.0791571Z    ^[[32m✓^[[39m UI waiting for you (DEV-1480) ^[[2m(2)^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:30.0792631Z      ^[[33m^[[2m✓^[[22m^[[39m counts my waiting tickets in every project, opens their board and follows changes^[[33m 1007^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:30.0793802Z      ^[[33m^[[2m✓^[[22m^[[39m marks a status blocked only where its project waits in it^[[33m 1201^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:30.0858058Z \nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:30.0858919Z ^[[31m⎯⎯⎯⎯⎯⎯⎯^[[39m^[[1m^[[41m Failed Tests 1 ^[[49m^[[22m^[[31m⎯⎯⎯⎯⎯⎯⎯^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:30.0859308Z \nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:30.0863036Z ^[[41m^[[1m FAIL ^[[22m^[[49m ^[[30m^[[46m parallel ^[[49m^[[39m tests/ui.sprints-sort.smoke.spec.ts^[[2m > ^[[22mUI sprint and backlog tables (DEV-114, DEV-115)^[[2m > ^[[22morders backlog and sprint rows by the shared due-date contract in both directions\nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:30.0869276Z ^[[31m^[[1mAssertionError^[[22m: expected [ 'SORT-2', 'SORT-3', 'SORT-4', …(1) ] to deeply equal [ 'SORT-1', 'SORT-2', 'SORT-3', …(1) ]^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:30.0869899Z \nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:30.0870116Z ^[[32m- Expected^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:30.0870476Z ^[[31m+ Received^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:30.0870964Z \nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:30.0871114Z ^[[2m  [^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:30.0871429Z ^[[32m-   \"SORT-1\",^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:30.0871780Z ^[[2m    \"SORT-2\",^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:30.0872104Z ^[[2m    \"SORT-3\",^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:30.0872475Z ^[[2m    \"SORT-4\",^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:30.0872813Z ^[[31m+   \"SORT-1\",^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:30.0873127Z ^[[2m  ]^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:30.0873283Z \nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:30.0873820Z ^[[36m ^[[2m❯^[[22m tests/ui.sprints-sort.smoke.spec.ts:^[[2m81:59^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:30.0901075Z     ^[[90m 79|^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:30.0901758Z     ^[[90m 80|^[[39m                     await backlog.locator('th[data-column=\"due_date\"] …\nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:30.0902533Z     ^[[90m 81|^[[39m                     await expect.poll(() => ids(backlog)).toEqual(['SO…\nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:30.0903255Z     ^[[90m   |^[[39m                                                           ^[[31m^^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:30.0904208Z     ^[[90m 82|^[[39m                     await expect.poll(() => ids(sprint)).toEqual(['SOR…\nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:30.0904857Z     ^[[90m 83|^[[39m                 })^[[33m;^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:30.0905426Z ^[[90m ^[[2m❯^[[22m helpers/ui.ts:^[[2m112:20^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:30.0906064Z ^[[90m ^[[2m❯^[[22m withBrowser helpers/ui.ts:^[[2m92:20^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:30.0906854Z ^[[90m ^[[2m❯^[[22m tests/ui.sprints-sort.smoke.spec.ts:^[[2m54:17^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:30.0907238Z \nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:30.0910417Z ^[[31m^[[1mCaused by: Error^[[22m: Matcher did not succeed in time.^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:30.0911398Z ^[[36m ^[[2m❯^[[22m tests/ui.sprints-sort.smoke.spec.ts:^[[2m81:21^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:30.0912108Z ^[[90m ^[[2m❯^[[22m helpers/ui.ts:^[[2m112:20^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:30.0912753Z ^[[90m ^[[2m❯^[[22m withBrowser helpers/ui.ts:^[[2m92:20^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:30.0913461Z ^[[90m ^[[2m❯^[[22m tests/ui.sprints-sort.smoke.spec.ts:^[[2m54:17^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:30.0913840Z \nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:30.0915359Z ^[[31m^[[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:30.0915669Z \nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:30.0918227Z \nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:30.0924780Z ^[[2m Test Files ^[[22m ^[[1m^[[31m1 failed^[[39m^[[22m^[[2m | ^[[22m^[[1m^[[32m142 passed^[[39m^[[22m^[[90m (143)^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:30.0927844Z ^[[2m      Tests ^[[22m ^[[1m^[[31m1 failed^[[39m^[[22m^[[2m | ^[[22m^[[1m^[[32m472 passed^[[39m^[[22m^[[90m (473)^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:30.0928874Z ^[[2m   Start at ^[[22m 12:04:06\nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:30.0933005Z ^[[2m   Duration ^[[22m 263.27s^[[2m (tests 87%, import 11%, setup 1%, transform 1%)^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:30.0944462Z \nSmoke Tests\tRun smoke suite\t2026-12-25T12:08:30.1520392Z ##[error]Process completed with exit code 1.\n```.\n\n- Rebase onto `main` changed nothing (`371afa5e299b`)"
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51780366125'
+    - command: npm run -s test:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51780366125'
+    - command: npm run -s smoke
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51780366125'
+    next: The merge agent takes over in a new session
+- date: 2026-12-25T12:09:26.164040+00:00
+  author: claude
+  text: |-
+    Merge stopped: the smoke suite fails because of this branch; back to the fix agent.
+
+    - CI run https://github.com/localtaskrepo/lotar/actions/runs/51780366125 on `371afa5e2` (rerun failed the same way): only `smoke/tests/ui.sprints-sort.smoke.spec.ts` fails, 472 other smoke tests pass.
+    - Cause: the spec still pins the old contract (its header says "missing due dates … first when descending"). After the click to descending at line 80, it expects `SORT-1` (no due date) first; the branch now puts it last: got `SORT-2, SORT-3, SORT-4, SORT-1`.
+    - The sprint table at line 82 expects `SORT-5` (no due date) first too, so it will need the same change.
+    - Fix: update the expectations at lines 81–82 and the header comment to "missing due dates last in both directions". Nothing in the app needs changing.
+    - Not run: lint and `test:agent` (CI stopped at smoke). Nothing merged or pushed.
+  job: job-20261225T115325.228Z-2
+- date: 2026-12-25T12:09:35.766705+00:00
+  author: claude
+  text: |-
+    Correction to my last comment: lint and the unit tests did run and pass.
+
+    - In run https://github.com/localtaskrepo/lotar/actions/runs/51780366125, every job passed except `Smoke Tests`: `Rust Quality Checks`, `UI Unit Tests`, `Build Frontend & Release Binary`, `Windows Binary Sanity and Portable Smoke`.
+  job: job-20261225T115325.228Z-2
+- date: 2026-12-25T12:14:56.987755+00:00
+  author: claude
+  text: |-
+    The smoke test that stopped the merge now expects tickets without a due date last, and passes.
+
+    - Changed since the last review: only `smoke/tests/ui.sprints-sort.smoke.spec.ts` (two expected orders and the header comment). The app code is the same.
+    - Descending order is now `SORT-2, SORT-3, SORT-4, SORT-1` in the backlog and `SORT-6, SORT-7, SORT-5` in the sprint.
+    - Also passed: the board sort, board state, sort/export and relationships smoke specs.
+    - Why it wasn't caught earlier: `npm run test:changed` doesn't pick page specs for code shared by many pages, such as `view/utils/taskSort.ts`. That is a deliberate limit in `scripts/changed-tests.mjs` (`MAX_ROUTES`), so I left it.
+    - In `test:changed`, the dependencies page took 3.6 s to first data against a 2 s limit. The run marked it `UNTIMED` and didn't fail on it; I didn't look into the cause.
+    - Screenshots from the earlier fix comment still apply.
+    - No overlap with `main`; it merges cleanly.
+  report:
+    commits:
+    - hash: 9c94aeae0
+      what: the earlier fix plus the corrected smoke spec, amended into one commit (was 371afa5e2)
+    checks:
+    - command: npm run build:smoke
+      result: passed
+    - command: npm run test:smoke:quick -- smoke/tests/ui.sprints-sort.smoke.spec.ts
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest run
+      result: not_run
+      reason: no Rust change since the review passed it
+    - command: full smoke suite
+      result: not_run
+      reason: the merge runs it
+    next: Review the spec change, then merge
+  job: job-20261225T120950.094Z-4
+- date: 2026-12-25T12:15:33.075183+00:00
+  author: automation
+  text: 'Screenshot check passed: 48 shots, 4 views; the review starts (STD-1041)'
+  job: job-20261225T121524.972Z-5
+- date: 2026-12-25T12:17:10.916582+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read: `9c94aeae0` (only commit on `main..HEAD`; the ticket branch has nothing HEAD lacks), the ticket, merge comments #4–#5, the earlier review #3, recent `main` commits to the touched files (none change what the fix relies on).
+    - Since review #3 only `smoke/tests/ui.sprints-sort.smoke.spec.ts` changed. Its new expectations match the seed data: backlog descending `SORT-2` (03-01), `SORT-3`/`SORT-4` (02-01, tie by ID), then `SORT-1` without a date; sprint `SORT-6, SORT-7, SORT-5`. The header comment now states the new contract.
+    - App code (`task_query.rs`, `view/utils/taskSort.ts`, `DependencyGraph.vue`) and docs are unchanged since review #3; I read them again and agree with it.
+    - Reran after `node ~/Development/standards/scripts/worktree.ts create` (ran fine) and `npm run build:smoke`: smoke `ui.sprints-sort` and `ui.sort-export` (7 passed), `cargo nextest run -E 'test(/^dev57_task_query_test::/)'` (15 passed), `test:ui:agent` on `taskSort.spec.ts` and `SprintsList.backlogPagination.spec.ts` (75 passed), prettier check on the spec. Worktree left clean.
+    - Screenshots: no page changed since review #3, which read the fix agent's shots and took its own; I did not take new ones.
+    - Not run: full lint and smoke suites (the merge runs them).
+    - No new findings.
+  job: job-20261225T121557.994Z-6
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad93e249f88249bbb7147e9432ce36848bb48a50db2a8bdaea824b7734018ada1
 - attachment: board-after-dark-1440.6c21437aa80729d4bdd7f467fe516855.webp
@@ -100,6 +198,9 @@ references:
 - attachment: tasks-before-light-1920.c54cf09ea5ebe2212d6241b7bc354cfd.webp
 - attachment: tasks-before-light-390.0698ca9d47274c0ae2380e996f470d8c.webp
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afcef88b0f2b0f3627eaf875242b0541ffdf3256f966023d18bc1236a1e290a09
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae430c0bee6107989ad80596ce133f02bdaf98702659591ad55c3a08d9ce99c4b
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6c9d580312f453a326cf4525697025b152c294d693d5fb2f089006742307ebb2
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0271c2d49ce247d90f5706ecee4d80f2c06aa5fb16cb4e0f7b268386bc560f8e
 description: |-
   `lotar list --sort-by effort` starts with the tickets that have no effort, though `docs/help/list.md` says a sort key lists "highest, latest or best first". `--sort-by due` does the same with tickets that have no due date. On this backlog (2026-12-25), `lotar list -status:Done,WontDo --sort-by effort --limit 6` shows six tickets without an effort.
 
@@ -120,6 +221,7 @@ description: |-
 tags:
 - spare
 - ui
+- live-pending
 history:
 - at: 2026-12-25T11:22:57.948732+00:00
   actor: claude
@@ -449,4 +551,96 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1820"]}'
+- at: 2026-12-25T11:48:53.484729+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, ui
+    new: spare, ui, review-passed
+- at: 2026-12-25T11:48:53.671719+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, ui, review-passed
+    new: spare, ui
+- at: 2026-12-25T11:53:14.899173+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, ui
+    new: spare, ui, job-paused
+- at: 2026-12-25T12:09:01.744068+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae430c0bee6107989ad80596ce133f02bdaf98702659591ad55c3a08d9ce99c4b
+- at: 2026-12-25T12:09:48.850072+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, ui, job-paused
+    new: spare, ui, live-pending
+- at: 2026-12-25T12:09:49.031579+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+- at: 2026-12-25T12:09:58.289314+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6c9d580312f453a326cf4525697025b152c294d693d5fb2f089006742307ebb2
+- at: 2026-12-25T12:15:20.979543+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-25T12:15:35.210105+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-25T12:16:13.340974+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0271c2d49ce247d90f5706ecee4d80f2c06aa5fb16cb4e0f7b268386bc560f8e
+- at: 2026-12-25T12:17:25.257242+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, ui, live-pending
+    new: spare, ui, live-pending, review-passed
+- at: 2026-12-25T12:17:26.108083+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, ui, live-pending, review-passed
+    new: spare, ui, live-pending
+- at: 2026-12-25T12:17:30.862492+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1819"]}'
 fix_provider: claude

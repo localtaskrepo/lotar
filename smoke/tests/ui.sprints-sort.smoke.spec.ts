@@ -6,8 +6,8 @@ import { withPage } from '../helpers/ui.js';
 import { SmokeWorkspace } from '../helpers/workspace.js';
 
 // DEV-114: sprint and backlog tables order rows with the shared task sort
-// contract (missing due dates last when ascending, first when descending,
-// canonical ID ascending for ties in both directions).
+// contract (missing due dates last and canonical ID ascending for ties, in both
+// directions).
 function seedFiles(): Record<string, string> {
     const files: Record<string, string> = {
         '.tasks/config.yml': 'default.project: SORT\ndefault.reporter: Fixture\nauto.set_reporter: false\n',
@@ -78,8 +78,8 @@ describe.concurrent('UI sprint and backlog tables (DEV-114, DEV-115)', () => {
                     }
 
                     await backlog.locator('th[data-column="due_date"] button').click();
-                    await expect.poll(() => ids(backlog)).toEqual(['SORT-1', 'SORT-2', 'SORT-3', 'SORT-4']);
-                    await expect.poll(() => ids(sprint)).toEqual(['SORT-5', 'SORT-6', 'SORT-7']);
+                    await expect.poll(() => ids(backlog)).toEqual(['SORT-2', 'SORT-3', 'SORT-4', 'SORT-1']);
+                    await expect.poll(() => ids(sprint)).toEqual(['SORT-6', 'SORT-7', 'SORT-5']);
                 });
             } finally {
                 await server.stop();

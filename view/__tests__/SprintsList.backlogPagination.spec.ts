@@ -1285,7 +1285,7 @@ describe('SprintsList automatic sorting', () => {
     const backlogIds = (wrapper: ReturnType<typeof mount>) =>
         wrapper.findAll('#backlog tbody tr.task-row').map((row) => row.attributes('data-task-id'))
 
-    it('orders effort by parsed duration with missing values last in ascending order', async () => {
+    it('orders effort by parsed duration with missing values last in both orders', async () => {
         const tasks = [
             { ...makeTask(1), effort: '1d' },
             { ...makeTask(2), effort: null },
@@ -1296,10 +1296,10 @@ describe('SprintsList automatic sorting', () => {
         expect(backlogIds(wrapper)).toEqual(['PRJ-003', 'PRJ-004', 'PRJ-001', 'PRJ-002'])
         wrapper.unmount()
         wrapper = await mountWith({ key: 'effort', dir: 'desc' }, tasks)
-        expect(backlogIds(wrapper)).toEqual(['PRJ-002', 'PRJ-001', 'PRJ-004', 'PRJ-003'])
+        expect(backlogIds(wrapper)).toEqual(['PRJ-001', 'PRJ-004', 'PRJ-003', 'PRJ-002'])
     })
 
-    it('places missing due dates last when ascending and first when descending', async () => {
+    it('places missing due dates last in both orders', async () => {
         const tasks = [
             { ...makeTask(1), due_date: null },
             { ...makeTask(2), due_date: '2026-03-01' },
@@ -1309,7 +1309,7 @@ describe('SprintsList automatic sorting', () => {
         expect(backlogIds(wrapper)).toEqual(['PRJ-003', 'PRJ-002', 'PRJ-001'])
         wrapper.unmount()
         wrapper = await mountWith({ key: 'due_date', dir: 'desc' }, tasks)
-        expect(backlogIds(wrapper)).toEqual(['PRJ-001', 'PRJ-002', 'PRJ-003'])
+        expect(backlogIds(wrapper)).toEqual(['PRJ-002', 'PRJ-003', 'PRJ-001'])
     })
 
     it('compares sprint memberships numerically', async () => {

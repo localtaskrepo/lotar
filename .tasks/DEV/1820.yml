@@ -1,14 +1,89 @@
 title: 'Narrow Tasks page: the Sort by select is blank when the list is sorted by a hidden column such as Effort'
-status: Todo
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@merge'
 created: 2026-12-25T11:48:27.649597+00:00
-modified: 2026-12-25T11:48:28.582563+00:00
+modified: 2026-12-25T12:25:31.817614+00:00
 effort: 2.30pt
 relationships:
   related:
   - DEV-1814
+comments:
+- date: 2026-12-25T12:08:35.451817+00:00
+  author: claude
+  text: |-
+    On a narrow screen, "Sort by" now names the sort column even when that column is hidden, such as Effort.
+
+    - Fix: `view/components/TaskTable.vue` adds the current sort column to the end of the list when it is hidden. It goes away again once you sort by a visible column.
+    - Also fixed by this: the direction button next to it did nothing for a hidden column. It now flips the order.
+    - Test: a new case in `view/__tests__/TaskTable.spec.ts` covers a hidden built-in column, a hidden custom field, the direction button and no duplicate names. It failed before the fix.
+    - Browser, 390 px, light and dark: before, the select was blank and the button left the order as it was; after, it shows "Effort" and the order flips. No sideways scrolling.
+    - Wide layouts look the same as before; the sort bar only shows on narrow screens.
+    - No overlap with `main`; it merges cleanly. No other running thread works on these files.
+    - Shots use example data, sorted by effort, descending.
+
+    tasks: [after-dark-1440](attachment:tasks-after-dark-1440.fe28141ecd26c85f275ff81c1d321c26.png), [after-dark-1920](attachment:tasks-after-dark-1920.b5a868fefb4745e5afbcc9aa1e6de81a.png), [after-dark-390](attachment:tasks-after-dark-390.93c985b362b9114c19eb925388bc88bf.png), [after-light-1440](attachment:tasks-after-light-1440.6e99438a4ebf0972a4be4d6de111976d.png), [after-light-1920](attachment:tasks-after-light-1920.547bd5dc7a9422bd069c7876f8f908f3.png), [after-light-390](attachment:tasks-after-light-390.f04b15b5a7ea5fe5c7eb9f31a0728ad0.png), [before-dark-1440](attachment:tasks-before-dark-1440.49239abbb03b3d4644fe0ef8c61e9942.png), [before-dark-1920](attachment:tasks-before-dark-1920.05cda23a2be81217030b2d91352aa2ef.png), [before-dark-390](attachment:tasks-before-dark-390.cd6c97e8f36e4091f1823e7863abf5be.png), [before-light-1440](attachment:tasks-before-light-1440.508df1c99b97e8561c58c8971022a0e9.png), [before-light-1920](attachment:tasks-before-light-1920.c3072a7a699b0808385b8e2c8dc54e02.png), [before-light-390](attachment:tasks-before-light-390.f2c72f47fbb90e5f2561a0c259b14f00.png)
+  report:
+    commits:
+    - hash: 7c49cd2d196cb14ba65d2ca5c13dcc777228f869
+      what: name a hidden sort column in the compact Sort by select
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: vitest TaskTable.spec.ts
+      result: passed
+    - command: npm test and npm run smoke (full suites)
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261225T120030.667Z-17
+- date: 2026-12-25T12:17:01.810094+00:00
+  author: automation
+  text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
+  job: job-20261225T120849.219Z-23
+- date: 2026-12-25T12:25:07.075689+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read: `7c49cd2d1` (only `view/components/TaskTable.vue`, `view/__tests__/TaskTable.spec.ts`), the ticket, DEV-1814, and the last 5 commits to both files on `main`. No `.tasks` or stray files.
+    - Done when 1: `sortOptions` (`TaskTable.vue:456`) adds the sort key only when it is sortable (`isSortableCol`) and not already shown. The name comes from `headerLabel`, so custom fields work too. In controlled sort, keys the server can't sort by stay out.
+    - Done when 2: I put main's `TaskTable.vue` back for one run: the new case failed (`expected undefined to be 'Effort'`). With the fix, all 6 pass.
+    - Direction button: `onCompactSort` now finds a hidden key, so the button flips the order. Checked in the browser: `order=desc` changed to `asc` and the select still reads "Effort".
+    - Reran `npm run lint`, `npm run test:changed`: both passed. `worktree.ts create` ran fine.
+    - UI: read the fix agent's 12 shots, before and after. Took my own after shots from a build of this branch (seeded DEMO, `sort_by=effort`) at 390, 1440 and 1920 px, light and dark. At 390 the select reads "Effort" and there is no sideways scrolling (`scrollWidth` 390). Wide layouts are unchanged.
+    - No findings, no tickets filed.
+  report:
+    checks:
+    - command: npx vitest run --config view/vitest.config.ts __tests__/TaskTable.spec.ts
+      result: passed
+      reason: 6/6; new case fails on main's TaskTable.vue
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: browser 390/1440/1920 light+dark
+      result: passed
+  job: job-20261225T121705.788Z-36
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9423c777e386bc7dbdbbf4a47a50bfc7220932e86f68b8dca937304a9dfbe0fa
+- attachment: tasks-after-dark-1440.fe28141ecd26c85f275ff81c1d321c26.png
+- attachment: tasks-after-dark-1920.b5a868fefb4745e5afbcc9aa1e6de81a.png
+- attachment: tasks-after-dark-390.93c985b362b9114c19eb925388bc88bf.png
+- attachment: tasks-after-light-1440.6e99438a4ebf0972a4be4d6de111976d.png
+- attachment: tasks-after-light-1920.547bd5dc7a9422bd069c7876f8f908f3.png
+- attachment: tasks-after-light-390.f04b15b5a7ea5fe5c7eb9f31a0728ad0.png
+- attachment: tasks-before-dark-1440.49239abbb03b3d4644fe0ef8c61e9942.png
+- attachment: tasks-before-dark-1920.05cda23a2be81217030b2d91352aa2ef.png
+- attachment: tasks-before-dark-390.cd6c97e8f36e4091f1823e7863abf5be.png
+- attachment: tasks-before-light-1440.508df1c99b97e8561c58c8971022a0e9.png
+- attachment: tasks-before-light-1920.c3072a7a699b0808385b8e2c8dc54e02.png
+- attachment: tasks-before-light-390.f2c72f47fbb90e5f2561a0c259b14f00.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A66cb08a6ab1f477cc7c2eb64b8c4a819190e7b12c75f51a3cab1f261379d4546
 description: |-
   On a narrow screen (390 px), the Tasks page's "Sort by" select is blank when the list is sorted by a column that is hidden, such as Effort (the default column set has no Effort column).
 
@@ -18,13 +93,140 @@ description: |-
 
   ## Done when
 
-  - [ ] Sorted by a hidden column, the compact "Sort by" select shows that column's name
-  - [ ] A UI unit test covers it and failed before the fix
+  - [x] Sorted by a hidden column, the compact "Sort by" select shows that column's name
+  - [x] A UI unit test covers it and failed before the fix
 tags:
 - ui
+- spare
 history:
 - at: 2026-12-25T11:48:28.582563+00:00
   actor: claude
   changes:
   - field: effort
     new: 2.30pt
+- at: 2026-12-25T12:00:30.365983+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-25T12:00:30.490574+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-25T12:04:19.248360+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-25T12:04:20.557500+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9423c777e386bc7dbdbbf4a47a50bfc7220932e86f68b8dca937304a9dfbe0fa
+- at: 2026-12-25T12:08:32.204585+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-dark-1440.fe28141ecd26c85f275ff81c1d321c26.png
+- at: 2026-12-25T12:08:32.383308+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-dark-1920.b5a868fefb4745e5afbcc9aa1e6de81a.png
+- at: 2026-12-25T12:08:32.556171+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-dark-390.93c985b362b9114c19eb925388bc88bf.png
+- at: 2026-12-25T12:08:32.718810+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-light-1440.6e99438a4ebf0972a4be4d6de111976d.png
+- at: 2026-12-25T12:08:32.875064+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-light-1920.547bd5dc7a9422bd069c7876f8f908f3.png
+- at: 2026-12-25T12:08:33.035469+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-light-390.f04b15b5a7ea5fe5c7eb9f31a0728ad0.png
+- at: 2026-12-25T12:08:33.192363+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-dark-1440.49239abbb03b3d4644fe0ef8c61e9942.png
+- at: 2026-12-25T12:08:33.356453+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-dark-1920.05cda23a2be81217030b2d91352aa2ef.png
+- at: 2026-12-25T12:08:33.532747+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-dark-390.cd6c97e8f36e4091f1823e7863abf5be.png
+- at: 2026-12-25T12:08:33.714906+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-light-1440.508df1c99b97e8561c58c8971022a0e9.png
+- at: 2026-12-25T12:08:33.910610+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-light-1920.c3072a7a699b0808385b8e2c8dc54e02.png
+- at: 2026-12-25T12:08:34.108471+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-light-390.f2c72f47fbb90e5f2561a0c259b14f00.png
+- at: 2026-12-25T12:08:34.633503+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+- at: 2026-12-25T12:08:48.262421+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-25T12:17:04.859311+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-25T12:20:10.147927+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A66cb08a6ab1f477cc7c2eb64b8c4a819190e7b12c75f51a3cab1f261379d4546
+- at: 2026-12-25T12:25:29.316198+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, review-passed
+- at: 2026-12-25T12:25:31.817614+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, spare, review-passed
+    new: ui, spare
+fix_provider: claude

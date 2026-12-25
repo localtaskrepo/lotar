@@ -1,0 +1,39 @@
+title: 'Four more REST endpoints ignore a wrong limit: references/files, sync/reports/list, sprints/backlog, sprints/velocity'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-25T12:17:15.643473+00:00
+modified: 2026-12-25T12:17:20.356052+00:00
+effort: 2.29pt
+relationships:
+  related:
+  - DEV-1819
+description: |-
+  Four REST endpoints take a `limit` they can't use for their default, without a word. DEV-1819 fixed the same for task history and suggestions.
+
+  **Seen** (DEV-1819's build, scratch workspace):
+
+  ```text
+  GET /api/sync/reports/list?limit=0       200, limit 1
+  GET /api/sync/reports/list?limit=abc     200, limit 20
+  GET /api/references/files?q=x&limit=0    200 (read as 1), abc is read as 20
+  GET /api/sprints/backlog?limit=abc       200, the default 20
+  GET /api/sprints/velocity?limit=abc      200, the default window
+  GET /api/sprints/backlog?limit=0         400 "--limit must be greater than zero": names a CLI option
+  ```
+
+  **Where**: `crates/lotar-lib/src/routes/references.rs`, `sync.rs` and `sprints.rs`. DEV-1819 added `query_limit` in `routes/mod.rs`; use it.
+
+  ## Done when
+  - [ ] Failing tests come first.
+  - [ ] `limit=0`, `-1` and `abc` answer 400 `INVALID_ARGUMENT` on all four endpoints, with a message that names `limit`, the value and the allowed numbers.
+  - [ ] A limit above the current maximum (200 for `references/files` and `sync/reports/list`) does what it does now, and `docs/openapi.json` says what that is.
+  - [ ] Without `limit`, and with a valid one, all answer as now. The callers in `view/` send only valid limits.
+  - [ ] `docs/openapi.json` lists the 400 answer for each.
+history:
+- at: 2026-12-25T12:17:20.356052+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt

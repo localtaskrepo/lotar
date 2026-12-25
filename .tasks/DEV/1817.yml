@@ -1,15 +1,67 @@
 title: lotar's merge starts the merge agent when a workflow has already rerun the failed CI run, instead of waiting for that rerun
-status: Todo
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
+assignee: '@merge'
 created: 2026-12-25T11:26:58.253716+00:00
-modified: 2026-12-25T11:27:00.994090+00:00
+modified: 2026-12-25T12:19:23.755830+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-1813
   - DEV-1672
+comments:
+- date: 2026-12-25T12:06:44.621134+00:00
+  author: claude
+  text: |-
+    lotar's merge now waits for a CI rerun that a workflow started first, instead of starting the merge agent.
+
+    - **Refused rerun:** lotar asks GitHub for the run's attempt number. Newer than the failed one: it waits for that attempt as its one rerun, within the same `timeout_minutes`. No newer one, or no answer: as before. The error's wording plays no part.
+    - **Right attempt:** the failed jobs and log are read with `gh run view --attempt <N>`, so no more `Failed: test ()`. The quoted command names the attempt too.
+    - **Comment line:** `waited for its attempt 2, which something else had started`, with GitHub's refusal.
+    - **Tests first:** the new ones failed with the ticket's exact symptoms before the fix. They cover the newer attempt in progress, already finished, passing, failing and without a runner, and a refusal without a newer attempt or an answer.
+    - **Real data:** `gh run view 51683485734 --attempt 1` (HARN-227) shows the `macos-latest` job cancelled with 0 steps, which lotar reads as no runner. A live merge with a rerun by a workflow was not run.
+    - **Files:** `crates/lotar-agent/src/services/agent_job_service/merge.rs`, `crates/lotar-lib/tests/dev605_merge_without_agent_test.rs`, `docs/help/agent.md`
+    - **Overlap with main:** none. No guidance correction needed.
+  report:
+    commits:
+    - hash: 256edaf4a
+      what: wait for a CI rerun something else started; read failures per attempt
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: its seven parts, run side by side
+    - command: npm run test:changed
+      result: passed
+      reason: 9 smoke files (76 tests), docLinks
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev605_merge_without_agent_test::/)'
+      result: passed
+      reason: 84 tests
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent -E 'test(/agent_job_service::/)'
+      result: passed
+      reason: 302 tests
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261225T120014.850Z-2
+- date: 2026-12-25T12:19:01.759765+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `256edaf4a` (only commit on `agent/DEV-1817`, no rework branch), its diff, the ticket, DEV-1813/DEV-1672 context, recent main commits to the 3 touched files (no overlap).
+    - **Done when:** all 7 met. `ci_wait` asks `gh run view` for the attempt only after a refusal and waits for it with `ci_until_done(..., attempt)` under the same `started`/`limit`; no newer attempt or no answer keeps the old no-runner/hand-off paths. `ci_failure` now takes the failed `GhRun` and passes `--attempt` to the jobs and log queries. The decision is `now.attempt > attempt`, not the error text.
+    - **Tests:** the new tests cover in-progress and finished newer attempts, passing, failing, no runner, and a refusal with no newer attempt or no answer. On main the pass case would hand off, so it fails before the fix (checked by reading the code; I didn't run it on main).
+    - **Reran:** `cargo nextest run --cargo-profile dev -E 'test(/^dev605_merge_without_agent_test::/)'` passed (84/84). `cargo clippy -p lotar-agent --all-targets -D warnings`, `rustfmt --check` and `prettier --check docs/help/agent.md` are clean.
+    - **Real gh:** `gh run view 51683485734 --attempt 1 --json jobs` (HARN-227) returns `test (macos-latest)` cancelled with 0 steps, so the per-attempt flag works with `--json jobs`.
+    - **Docs:** step 3 of `agent.merge.ci` in `docs/help/agent.md` describes the wait and the `--attempt` commands.
+    - No stray files, no UI change, no findings to file.
+  job: job-20261225T120657.917Z-20
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A78050c17bc658dae04a77e9557b0efada9cb85a6fb5d2ff4120ef322d983aa27
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abf7cc13fab70aceed3dc59fbb9955b0959e248cabf6e89b5a617f84f479bd712
 description: |-
   When a merge's CI run fails, lotar reruns its failed jobs with `gh run rerun --failed`. If something else has already started that rerun, GitHub answers `This workflow is already running`. lotar then hands off to the merge agent, although the run it needs is in progress. It should wait for that attempt instead.
 
@@ -34,18 +86,79 @@ description: |-
 
   ## Done when
 
-  - [ ] `gh run rerun` is refused and the run has a newer attempt than the failed one (in progress or finished): lotar waits for that attempt as if it had started it. It counts as the one rerun, within the same `timeout_minutes`.
-  - [ ] That attempt passes: the merge lands without an agent. It fails: the rules for a failed rerun apply unchanged (no runner: the checks run here; a real failure: hand-off).
-  - [ ] `gh run rerun` is refused and there is no newer attempt, or GitHub doesn't answer about it: as today (no runner: the checks run here; otherwise hand-off with the refusal).
-  - [ ] The failed jobs and their log are read from the attempt that failed, also when a newer one has started.
-  - [ ] The decision uses the run's attempt number, not the wording of GitHub's error.
-  - [ ] A failing test comes first for the refused rerun with a newer attempt. Tests also cover: the newer attempt passes, fails, and the refusal without a newer attempt.
-  - [ ] `docs/help/agent.md` says that a rerun started by something else is waited for.
+  - [x] `gh run rerun` is refused and the run has a newer attempt than the failed one (in progress or finished): lotar waits for that attempt as if it had started it. It counts as the one rerun, within the same `timeout_minutes`.
+  - [x] That attempt passes: the merge lands without an agent. It fails: the rules for a failed rerun apply unchanged (no runner: the checks run here; a real failure: hand-off).
+  - [x] `gh run rerun` is refused and there is no newer attempt, or GitHub doesn't answer about it: as today (no runner: the checks run here; otherwise hand-off with the refusal).
+  - [x] The failed jobs and their log are read from the attempt that failed, also when a newer one has started.
+  - [x] The decision uses the run's attempt number, not the wording of GitHub's error.
+  - [x] A failing test comes first for the refused rerun with a newer attempt. Tests also cover: the newer attempt passes, fails, and the refusal without a newer attempt.
+  - [x] `docs/help/agent.md` says that a rerun started by something else is waited for.
 tags:
 - agent
+- spare
 history:
 - at: 2026-12-25T11:27:00.994090+00:00
   actor: claude
   changes:
   - field: effort
     new: 2.29pt
+- at: 2026-12-25T12:00:14.557082+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent
+    new: agent, spare
+- at: 2026-12-25T12:00:14.678408+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-25T12:01:12.411072+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-25T12:01:13.980958+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A78050c17bc658dae04a77e9557b0efada9cb85a6fb5d2ff4120ef322d983aa27
+- at: 2026-12-25T12:06:44.365889+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -7 lines
+- at: 2026-12-25T12:06:57.651074+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-25T12:16:35.179303+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abf7cc13fab70aceed3dc59fbb9955b0959e248cabf6e89b5a617f84f479bd712
+- at: 2026-12-25T12:19:22.026231+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent, spare
+    new: agent, spare, review-passed
+- at: 2026-12-25T12:19:23.755830+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: agent, spare, review-passed
+    new: agent, spare
+fix_provider: claude

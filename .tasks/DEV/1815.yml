@@ -1,15 +1,15 @@
 title: Help link to agent.md#queue-stall leads nowhere, and no test checks links between the docs
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-25T11:22:57.177963+00:00
-modified: 2026-12-25T11:34:27.815814+00:00
+modified: 2026-12-25T11:51:00.374662+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-1812
+  - DEV-1523
 comments:
 - date: 2026-12-25T11:28:43.632651+00:00
   author: claude
@@ -55,9 +55,45 @@ comments:
     - **Note:** the fix comment has no Predicts / Must not change / Check on lines for the CI change (STD-390). Nothing in the diff drops an existing check.
     - **Minor findings:** none filed.
   job: job-20261225T112855.899Z-131
+- date: 2026-12-25T11:48:57.702996+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1815` is in `main`.
+
+    - Rebase onto `main` changed nothing (`6deb5cba3bc5`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `6deb5cba3bc5`: https://github.com/localtaskrepo/lotar/actions/runs/51778710953
+    - Fast-forwarded `main` to `6deb5cba3bc5`
+    - Amended the pending `.tasks` changes into the merged commit: `eb3d3bd80054`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: eb3d3bd80
+      what: DEV-1815 Help link to agent.md#queue-stall leads nowhere, and no test checks links between the docs
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51778710953'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51778710953'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51778710953'
+- date: 2026-12-25T11:50:56.693132+00:00
+  author: automation
+  text: DEV-1815 is on main (`@localtaskrepo/lotar` at `eb3d3bd80`, `step lotar` at `eb3d3bd80`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: eb3d3bd8005402b3014792c67eb92d131fb4613a
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0e346e1c8f007246b123b88bf6ee98048cab45d8870baeaa22d2f6bf8cdeb67e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4007ef85726bbae4a71280237f4d393c41fd3e0b238ab0f48140b2cb599bf0c0
+releases:
+- 34
 description: |-
   In `docs/help/agent.md`, the **Issues** bullet links `[queue stall](#queue-stall)`, but the heading is `### Queue stalls`, so its anchor is `#queue-stalls`. The other help pages link to `agent.md#queue-stalls`.
 
@@ -137,5 +173,44 @@ history:
     new: '@merge'
   - field: tags
     old: spare, review-passed
+    new: spare
+- at: 2026-12-25T11:48:58.635816+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2026-12-25T11:50:56.419625+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-25T11:50:56.894929+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-25T11:50:57.321684+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-25T11:50:58.386999+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-25T11:51:00.071477+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-25T11:51:00.374662+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
     new: spare
 fix_provider: claude

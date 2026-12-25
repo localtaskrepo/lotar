@@ -668,8 +668,9 @@ const liveLayout = computed(() =>
       const sortBy = normalizeSortBy(scope.value.filters?.sort_by) || 'id'
       if (sortBy !== 'id' && !!a.task !== !!b.task) return a.task ? -1 : 1
       // compareTasks reads only fields carried by the compact graph task summary.
-      const primary = a.task && b.task ? compareTasks(a.task as TaskDTO, b.task as TaskDTO, sortBy) : 0
-      return primary * (scope.value.filters?.order === 'desc' ? -1 : 1) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+      const order = scope.value.filters?.order === 'desc' ? 'desc' : 'asc'
+      const primary = a.task && b.task ? compareTasks(a.task as TaskDTO, b.task as TaskDTO, sortBy, order) : 0
+      return primary || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
     },
     estimatedHeight,
   ),

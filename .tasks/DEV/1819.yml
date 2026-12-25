@@ -1,15 +1,67 @@
 title: REST /api/tasks/history and /api/tasks/suggest ignore a wrong limit or answer 'nothing found' to 0
-status: Todo
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@merge'
 created: 2026-12-25T11:32:31.829789+00:00
-modified: 2026-12-25T11:32:39.142679+00:00
+modified: 2026-12-25T12:22:52.039652+00:00
 effort: 2.30pt
 relationships:
   related:
   - DEV-1816
   - DEV-1809
+  - DEV-1821
+  - DEV-1814
+  - DEV-1818
+comments:
+- date: 2026-12-25T12:17:29.560238+00:00
+  author: claude
+  text: |-
+    Task history and suggestions now answer 400 to a `limit` of `0`, `-1` or `abc`, instead of ignoring it or finding nothing.
+
+    - Message: `Invalid limit '0': use a number of 1 or more`. Checked on a running server for both endpoints.
+    - **Suggest above 50**: there never was a maximum; `limit=55` returns 55. `docs/openapi.json` claimed 50, so I corrected the docs and kept the behaviour.
+    - An empty `limit=` still counts as no limit. A number too big for the server (20 digits) is now a 400 too; it was ignored before.
+    - The check is shared: `query_limit` in `crates/lotar-lib/src/routes/mod.rs` replaces the activity feed's own; the feed's messages are unchanged.
+    - Callers in `view/` send 8, 12 or 20: all valid. No other repo here calls these endpoints.
+    - **Tests**: the new refusal test failed before the fix, at its first case (history, `limit=0`). An old line in `task_suggestion_ranking_test.rs` expected an empty list for `limit=0`; removed.
+    - No overlap with `main`, DEV-1814 or DEV-1818; merges clean.
+    - Found on the way: four more endpoints do the same, filed as [DEV-1821](https://lotar.pyxzl.net/task/DEV-1821).
+  report:
+    commits:
+    - hash: 13ef4fdd6
+      what: task history and suggest refuse a wrong limit with 400
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run, 80 tests of the touched routes, OpenAPI conformance and activity
+      result: passed
+    - command: npm run test:changed picks (docLinks, perf.budgets, ui.done-states, ui.relationships)
+      result: passed
+      reason: same specs and build, started directly so the docs spec ran beside the smoke build
+    - command: npm test and npm run smoke in full
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261225T120026.005Z-13
+- date: 2026-12-25T12:22:28.594534+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `13ef4fdd6` (only commit in `main..HEAD`; no newer ticket branch). Diff matches every "Done when" box.
+    - `query_limit` in `crates/lotar-lib/src/routes/mod.rs` replaces the feed's own check; feed messages unchanged (`from 1 to 1000`), history and suggest say `of 1 or more`.
+    - Suggest never had a max of 50: the docs fix (`docs/openapi.json`, `docs/help/api-quick-reference.md`) keeps behaviour, as the ticket allows. `openapi.json` now lists 400 for suggest; history already had it.
+    - Callers in `view/` send 8, 10/8 (history), 12, 20: all valid.
+    - Failing test first: with main's `history.rs`/`crud.rs` restored, `history_and_suggest_refuse_a_wrong_limit` fails at history `limit=0`; restored afterwards, tree clean.
+    - Reran: `cargo nextest run` on `dev276_rest_contract_test`, `task_history_git_test`, `task_suggestion_ranking_test`, activity tests: 24 passed. `npm run lint`: passed.
+    - `worktree.ts create`: ran, nothing to install.
+    - Same bug on four more endpoints already filed as DEV-1821. No new findings, no tickets filed.
+  job: job-20261225T121752.626Z-38
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A61a24dffbee83f4505c0d54131818055307250572f586bdb9c96e80590ad8753
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aae177b4393e909adfb14adfba017d13d0fb2740d4c77d2c7ea1574974e1d6771
 description: |-
   Two REST endpoints ignore a `limit` they can't use, though `docs/openapi.json` gives it a minimum of 1 (and a maximum of 50 for suggest). DEV-1809 fixed the same for the CLI.
 
@@ -28,14 +80,86 @@ description: |-
   **Where**: `crates/lotar-lib/src/routes/tasks/history.rs` and the suggest handler in `crates/lotar-lib/src/routes/tasks/crud.rs`. `crates/lotar-lib/src/routes/activity.rs` has the check and message for the feed; share it instead of writing a third one.
 
   ## Done when
-  - [ ] Failing tests come first.
-  - [ ] `limit=0`, `-1` and `abc` answer 400 `INVALID_ARGUMENT` with a message that names `limit`, the value and the allowed numbers, on both endpoints.
-  - [ ] `/api/tasks/suggest` with a limit above 50 does what it does now; `docs/openapi.json` and `docs/help/api-quick-reference.md` say what that is.
-  - [ ] Without `limit`, and with a valid one, both answer as now. The callers in `view/` send only valid limits.
-  - [ ] `docs/openapi.json` lists the 400 answer for `/api/tasks/suggest`.
+  - [x] Failing tests come first.
+  - [x] `limit=0`, `-1` and `abc` answer 400 `INVALID_ARGUMENT` with a message that names `limit`, the value and the allowed numbers, on both endpoints.
+  - [x] `/api/tasks/suggest` with a limit above 50 does what it does now; `docs/openapi.json` and `docs/help/api-quick-reference.md` say what that is.
+  - [x] Without `limit`, and with a valid one, both answer as now. The callers in `view/` send only valid limits.
+  - [x] `docs/openapi.json` lists the 400 answer for `/api/tasks/suggest`.
+tags:
+- spare
 history:
 - at: 2026-12-25T11:32:39.142679+00:00
   actor: claude
   changes:
   - field: effort
     new: 2.30pt
+- at: 2026-12-25T12:00:25.709792+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-25T12:00:25.835291+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-25T12:09:35.057568+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-25T12:09:36.908138+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A61a24dffbee83f4505c0d54131818055307250572f586bdb9c96e80590ad8753
+- at: 2026-12-25T12:17:17.001721+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1821"]}'
+- at: 2026-12-25T12:17:20.234820+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -5 lines
+- at: 2026-12-25T12:17:30.863793+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1814","DEV-1818"]}'
+- at: 2026-12-25T12:17:44.987413+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-25T12:20:37.186620+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aae177b4393e909adfb14adfba017d13d0fb2740d4c77d2c7ea1574974e1d6771
+- at: 2026-12-25T12:22:47.397695+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-25T12:22:52.039652+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude

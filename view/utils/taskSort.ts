@@ -14,7 +14,7 @@ import { compareVersions, lowestVersion } from './versions'
  * always break by natural task ID ASC (A-2 before A-10), independent of `order`.
  *
  * The comparator mirrors the backend field-by-field, including where missing
- * values land (effort and due dates sort after present values in `asc`;
+ * values land (missing effort and due dates sort last in both orders;
  * missing assignees and reporters sort first; missing tags/sprints compare
  * as empty vectors, which sort first in `asc`). Version custom fields
  * (DEV-373) sort by their lowest version, like the backend; the comparator
@@ -407,14 +407,17 @@ function cmpOptionalStr(a: string | null | undefined, b: string | null | undefin
     return cmpStr(a, b)
 }
 
-/** Explicit missing-last ordering used for due dates, as in the backend sort. */
-function cmpOptionalStrMissingLast(a: string | null | undefined, b: string | null | undefined): number {
+/** Compare in the requested order, with missing values last in both, as in the backend sort. */
+function cmpMissingLast<V>(
+    a: V | null | undefined,
+    b: V | null | undefined,
+    order: TaskSortOrder,
+    compare: (x: V, y: V) => number,
+): number {
     const aMissing = a === null || a === undefined
     const bMissing = b === null || b === undefined
-    if (aMissing && bMissing) return 0
-    if (aMissing) return 1
-    if (bMissing) return -1
-    return cmpDueValues(a, b)
+    if (aMissing || bMissing) return Number(aMissing) - Number(bMissing)
+    return order === 'asc' ? compare(a, b) : compare(b, a)
 }
 
 /**
@@ -441,19 +444,8 @@ function cmpDueValues(a: string, b: string): number {
     return cmpStr(a, b)
 }
 
-/** Missing effort values sort after present ones (asc), as in the backend. */
-function cmpEffort(a: string | null | undefined, b: string | null | undefined): number {
-    const pa = a === null || a === undefined ? null : parseEffort(a)
-    const pb = b === null || b === undefined ? null : parseEffort(b)
-    if (pa && pb) {
-        if (pa.kind === pb.kind) {
-            return pa.value < pb.value ? -1 : pa.value > pb.value ? 1 : 0
-        }
-        return cmpStr(pa.canonical, pb.canonical)
-    }
-    if (pa) return -1
-    if (pb) return 1
-    return 0
+function cmpEffort(a: EffortParsed, b: EffortParsed): number {
+    return a.kind === b.kind ? a.value - b.value : cmpStr(a.canonical, b.canonical)
 }
 
 /** Mirrors `types::custom_value_to_string` for comparable display strings. */
@@ -518,17 +510,30 @@ function cmpVec<T>(a: readonly T[], b: readonly T[], cmp: (x: T, y: T) => number
     return a.length - b.length
 }
 
-/** Primary-key comparison for a sort_by; ties are handled by {@link sortTasks}. */
-export function compareTasks(a: TaskDTO, b: TaskDTO, sortBy: TaskSortBy, options: TaskSortOptions = {}): number {
+/** Primary-key comparison for a sort_by in `order`; ties are handled by {@link sortTasks}. */
+export function compareTasks(
+    a: TaskDTO,
+    b: TaskDTO,
+    sortBy: TaskSortBy,
+    order: TaskSortOrder = 'asc',
+    options: TaskSortOptions = {},
+): number {
+    if (sortBy === 'effort') return cmpMissingLast(parseEffort(a.effort), parseEffort(b.effort), order, cmpEffort)
+    if (sortBy === 'due') return cmpMissingLast(a.due_date, b.due_date, order, cmpDueValues)
+    return compareAscending(a, b, sortBy, options) * (order === 'asc' ? 1 : -1)
+}
+
+function compareAscending(
+    a: TaskDTO,
+    b: TaskDTO,
+    sortBy: Exclude<TaskSortBy, 'effort' | 'due'>,
+    options: TaskSortOptions,
+): number {
     switch (sortBy) {
         case 'priority':
             return cmpStr(a.priority, b.priority)
         case 'status':
             return cmpStr(a.status, b.status)
-        case 'effort':
-            return cmpEffort(a.effort, b.effort)
-        case 'due':
-            return cmpOptionalStrMissingLast(a.due_date, b.due_date)
         case 'created':
             return cmpParsedInstant(a.created, b.created)
         case 'modified':
@@ -578,10 +583,9 @@ export function sortTasks<T extends TaskDTO>(
 ): T[] {
     // Relevance is scored by the server; the input already has that order.
     if (sortBy === 'relevance') return [...tasks]
-    const dir = order === 'asc' ? 1 : -1
     const arr = [...tasks]
     arr.sort((a, b) => {
-        const primary = compareTasks(a, b, sortBy, options) * dir
+        const primary = compareTasks(a, b, sortBy, order, options)
         if (primary !== 0) return primary
         return compareTaskIds(a.id, b.id)
     })

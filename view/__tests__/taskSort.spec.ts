@@ -233,7 +233,7 @@ describe('sortTasks', () => {
         expect(sortTasks(tasks, 'custom:Risk', 'desc').map((t) => t.id)).toEqual(['A-1', 'A-3', 'A-2'])
     })
 
-    it('sorts effort numerically within a kind and places missing values last in asc', () => {
+    it('sorts effort numerically within a kind and places missing values last in both orders', () => {
         const tasks = [
             task({ id: 'A-1', effort: '2h' }),
             task({ id: 'A-2', effort: '1d' }),
@@ -241,7 +241,7 @@ describe('sortTasks', () => {
             task({ id: 'A-4', effort: '30m' }),
         ]
         expect(sortTasks(tasks, 'effort', 'asc').map((t) => t.id)).toEqual(['A-4', 'A-1', 'A-2', 'A-3'])
-        expect(sortTasks(tasks, 'effort', 'desc').map((t) => t.id)).toEqual(['A-3', 'A-2', 'A-1', 'A-4'])
+        expect(sortTasks(tasks, 'effort', 'desc').map((t) => t.id)).toEqual(['A-2', 'A-1', 'A-4', 'A-3'])
     })
 
     it('compares cross-kind efforts by canonical string', () => {
@@ -256,16 +256,17 @@ describe('sortTasks', () => {
         const a = task({ id: 'A-1', effort: 'banana' })
         const b = task({ id: 'A-2', effort: '1h' })
         expect(sortTasks([a, b], 'effort', 'asc').map((t) => t.id)).toEqual(['A-2', 'A-1'])
+        expect(sortTasks([a, b], 'effort', 'desc').map((t) => t.id)).toEqual(['A-2', 'A-1'])
     })
 
-    it('sorts due dates lexically with missing last in asc', () => {
+    it('sorts due dates lexically with missing last in both orders', () => {
         const tasks = [
             task({ id: 'A-1', due_date: '2026-03-01' }),
             task({ id: 'A-2', due_date: null }),
             task({ id: 'A-3', due_date: '2026-02-01' }),
         ]
         expect(sortTasks(tasks, 'due', 'asc').map((t) => t.id)).toEqual(['A-3', 'A-1', 'A-2'])
-        expect(sortTasks(tasks, 'due', 'desc').map((t) => t.id)).toEqual(['A-2', 'A-1', 'A-3'])
+        expect(sortTasks(tasks, 'due', 'desc').map((t) => t.id)).toEqual(['A-1', 'A-3', 'A-2'])
     })
 
     it('sorts missing assignees first in asc (Option ordering)', () => {

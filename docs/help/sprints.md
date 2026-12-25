@@ -140,7 +140,7 @@ backlog and sprint tables. Drags work right away, even while the page refreshes 
 exits that table's manual mode without discarding its saved order. Automatic
 column sorting uses the same rules as the Tasks page and `lotar list --sort-by`:
 effort compares parsed durations or points, missing due dates and efforts sort
-last when ascending, sprint memberships compare numerically, and ties fall back
+last in both directions, sprint memberships compare numerically, and ties fall back
 to the task ID.
 
 While automatic field sorting is active, attempts to reorder within the table

@@ -480,6 +480,40 @@ fn quote(value: &str) -> String {
     format!("{value:?}")
 }
 
+/// DEV-1814: tasks without a readable effort or due date come last in both directions.
+#[test]
+fn missing_effort_and_due_sort_last_in_both_orders_across_transports() {
+    let fx = Fixture::new("QK");
+    let _guard = EnvVarGuard::set("LOTAR_TASKS_DIR", fx.tasks_dir.to_string_lossy().as_ref());
+
+    let modified = "2026-01-01T00:00:00Z";
+    fx.write(1, &fx.task_yaml(1, "none", modified, &[]));
+    fx.write(2, &fx.task_yaml(2, "low", modified, &[("effort", quote("2h")), ("due_date", quote("2026-03-01"))]));
+    fx.write(3, &fx.task_yaml(3, "unreadable", modified, &[("effort", quote("banana")), ("due_date", quote("someday"))]));
+    fx.write(4, &fx.task_yaml(4, "high", modified, &[("effort", quote("1d")), ("due_date", quote("2026-04-01"))]));
+    fx.write(5, &fx.task_yaml(5, "high tie", modified, &[("effort", quote("8h")), ("due_date", quote("2026-04-01"))]));
+    fx.write(10, &fx.task_yaml(10, "none", modified, &[]));
+
+    let api = api();
+    for key in ["effort", "due"] {
+        for (order, expected) in [("desc", [4, 5, 2, 1, 3, 10]), ("asc", [2, 4, 5, 1, 3, 10])] {
+            let expected = ids_prefixed("QK", &expected);
+            let query = [("project", "QK"), ("sort_by", key), ("order", order)];
+            assert_ids(&rest_list_all(&api, &query, 4).1, &expected);
+            assert_ids(&rest_export(&api, &query).1, &expected);
+            assert_ids(&mcp_list_all(json!({"project": "QK", "sort_by": key, "order": order}), 4), &expected);
+            let mut args = vec!["--sort-by", key];
+            if order == "asc" {
+                args.push("--reverse");
+            }
+            assert_ids(&cli_ids(&cli_list_json(&fx.tasks_dir, &args).unwrap()), &expected);
+        }
+        // Descending is the default.
+        let (_, ids) = rest_list_all(&api, &[("project", "QK"), ("sort_by", key)], 50);
+        assert_ids(&ids, &ids_prefixed("QK", &[4, 5, 2, 1, 3, 10]));
+    }
+}
+
 #[test]
 fn project_sort_uses_id_prefixes() {
     let fx = Fixture::new("QJ");

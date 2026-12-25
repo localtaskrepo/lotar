@@ -1,14 +1,70 @@
 title: 'Refused relationship links don''t say why: ''Scalar relationship replacement requires expected_current'', and cycles name the tickets backwards'
-status: Todo
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@merge'
 created: 2026-12-25T11:32:25.054433+00:00
-modified: 2026-12-25T11:32:34.292923+00:00
+modified: 2026-12-25T12:24:22.583356+00:00
 effort: 2.30pt
 relationships:
   related:
   - DEV-1816
+  - DEV-1819
+  - DEV-1255
+comments:
+- date: 2026-12-25T12:15:44.992510+00:00
+  author: claude
+  text: |-
+    A refused link now says why and what to do; what is refused is unchanged and nothing is written.
+
+    - **Second parent or duplicate:** `RL-1 already has parent RL-6; to replace it, set this link in a call of its own with --expected-current RL-6 (REST and MCP: expected_current)`. The same text for `--parent`, `--kind parent`, `children`, `duplicate-of`, `move`, a parent in another repo, and in the list for several links.
+    - **Cycle, link to itself:** `RL-2 depends-on RL-1 creates a cycle`, `RL-1 parent RL-1 links the task to itself`. REST and MCP get the same text, so there the kind reads `depends-on`, not `depends_on`.
+    - **Also fixed, same file:** a wrong `--expected-current` names the right one (was "stale or conflicting"); two parents in one call no longer get a hint to replace one that was never stored; a local parent over one in another repo says to remove that first, since `--expected-current` is refused there.
+    - **Tests:** 10 failed before the fix, new ones in `crates/lotar-lib/tests/dev1818_refused_link_reasons_test.rs`; REST tests check status 400 and `INVALID_ARGUMENT`. MCP has no test of its own: it calls the same function.
+    - **Code:** `crates/lotar-tasks/src/services/relationships/mutate.rs`; help in `docs/help/task.md`.
+    - No overlap with `main`; no other running thread works on these files.
+  report:
+    commits:
+    - hash: 8615d2e8e
+      what: clear reasons for refused relationship links
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(/relationship|^dev(1818|1597|1543|1063|15_|386|494|1405|16_)/)'
+      result: passed
+    - command: npm run lint (its parts, run side by side)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261225T120024.871Z-12
+- date: 2026-12-25T12:23:43.144717+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `8615d2e8e` (diff against `main` at `eb3d3bd80`, no newer ticket-branch commit), the ticket and its Done when, DEV-1816 and DEV-1819, AGENTS.md, and the last 5 `main` commits to `mutate.rs`, `mentions.rs` and `docs/help/task.md`. Nothing there conflicts with the fix.
+    - **Done when:** every box holds.
+      - A replacement names the task, its current link and `--expected-current <ID>` plus `expected_current` for `--parent`, `--kind parent`, `children`, `duplicate-of` and `move`.
+      - In `mutate_cross_repo`, a parent in another repo gets the same text.
+      - Cycles and links to itself are named in the order of the call.
+      - Refusals still go through `invalid()`, so the exit code and `INVALID_ARGUMENT` stay the same. The REST tests check this.
+    - **Tried by hand:** a scratch workspace with the branch build.
+      - `add RL-3 RL-1 --kind children` is refused with `RL-1 already has parent RL-6; … --expected-current RL-6`, exit 1.
+      - The hinted call with `--expected-current RL-6` then succeeds.
+    - **Failed before the fix:** I swapped `main`'s `mutate.rs` and `mentions.rs` back in, and `dev1818_refused_link_reasons_test` failed. I then put the branch files back, and the worktree is clean.
+    - **Reran:**
+      - `cargo nextest run --cargo-profile dev -E 'test(/^(dev1818…|dev1063…|dev1543…|dev1597…|dev15_relationship_transport_test|.*relationship.*)::/)'`: 149 passed.
+      - `npm run lint`: passed.
+      - `node ~/Development/standards/scripts/worktree.ts create`: ran without errors.
+    - **Note:** after a `cargo build -p lotar` the tests fail with a stale binary from `common/mod.rs`. That is a known guard (DEV-1255), not this change; a workspace `cargo build` fixed it.
+    - No UI change, no stray files. Nothing filed.
+  job: job-20261225T121604.238Z-32
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad635b7180e4edf7df8e5d528c40737c84ce4bc4e633e05db0bb1a777ec3356d3
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab16df65a033b21c72f25f1fd1e78dde3fc4f141d980cd1d3c30c2b7c02548744
 description: |-
   Adding one link that is refused gives an error that doesn't say what to do. The same refusal in a call with several links is clear.
 
@@ -30,14 +86,86 @@ description: |-
   **Where**: `crates/lotar-tasks/src/services/relationships/mutate.rs`: `Scalar relationship replacement requires expected_current` (twice: local and cross-repo parent) and `validate_additions`. The clear wording for several links is in the same file ("already has"); reuse it.
 
   ## Done when
-  - [ ] Failing tests come first.
-  - [ ] A refused replacement of a parent or `duplicate-of` names the ticket, its current value and how to replace it: `--expected-current <ID>` on the CLI, `expected_current` over REST and MCP. This covers `--kind parent`, `--parent`, `--kind children`, `--kind duplicate-of` and a parent in another repo.
-  - [ ] A refused cycle names the tickets and kind as the caller wrote them (`AUTH-2 depends-on AUTH-1`) and says it is a cycle; a link to itself says that.
-  - [ ] What is refused doesn't change, nothing is written on a refusal, and exit codes and REST error codes stay the same.
-  - [ ] The call with several links still names every refused link; its hint for a replacement also names the option.
+  - [x] Failing tests come first.
+  - [x] A refused replacement of a parent or `duplicate-of` names the ticket, its current value and how to replace it: `--expected-current <ID>` on the CLI, `expected_current` over REST and MCP. This covers `--kind parent`, `--parent`, `--kind children`, `--kind duplicate-of` and a parent in another repo.
+  - [x] A refused cycle names the tickets and kind as the caller wrote them (`AUTH-2 depends-on AUTH-1`) and says it is a cycle; a link to itself says that.
+  - [x] What is refused doesn't change, nothing is written on a refusal, and exit codes and REST error codes stay the same.
+  - [x] The call with several links still names every refused link; its hint for a replacement also names the option.
+tags:
+- spare
 history:
 - at: 2026-12-25T11:32:34.292923+00:00
   actor: claude
   changes:
   - field: effort
     new: 2.30pt
+- at: 2026-12-25T12:00:24.552064+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-25T12:00:24.682481+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-25T12:09:16.347259+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-25T12:09:17.768798+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad635b7180e4edf7df8e5d528c40737c84ce4bc4e633e05db0bb1a777ec3356d3
+- at: 2026-12-25T12:15:44.674102+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -5 lines
+- at: 2026-12-25T12:16:02.946868+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-25T12:17:30.863597+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1819"]}'
+- at: 2026-12-25T12:19:28.074382+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab16df65a033b21c72f25f1fd1e78dde3fc4f141d980cd1d3c30c2b7c02548744
+- at: 2026-12-25T12:23:51.514914+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1255"]}'
+- at: 2026-12-25T12:24:14.396882+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-25T12:24:22.583356+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude
