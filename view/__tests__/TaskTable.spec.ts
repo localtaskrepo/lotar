@@ -1,7 +1,11 @@
 import { mount } from '@vue/test-utils'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ref } from 'vue'
 import type { TaskDTO } from '../api/types'
 import TaskTable from '../components/TaskTable.vue'
+
+const compactLayout = ref(false)
+vi.mock('../composables/useCompactLayout', () => ({ useCompactLayout: () => compactLayout }))
 
 const tasks = [
     {
@@ -45,6 +49,7 @@ const tasks = [
 describe('TaskTable', () => {
     beforeEach(() => {
         localStorage.clear()
+        compactLayout.value = false
     })
 
     function makeDataTransfer() {
@@ -156,5 +161,26 @@ describe('TaskTable', () => {
         const input = wrapper.find('[data-testid="question-other-input"]')
         expect(input.exists()).toBe(true)
         expect((input.element as HTMLInputElement).value).toBe('half-written reply')
+    })
+
+    it('names a hidden sort column in the compact sort bar and flips its direction', async () => {
+        compactLayout.value = true
+        const wrapper = mount(TaskTable, { props: { tasks, sort: { key: 'effort', dir: 'desc' } } })
+        const select = wrapper.get<HTMLSelectElement>('[data-testid="task-table-sort"]')
+        const labels = () => select.findAll('option').map((option) => option.text())
+        const shown = () => select.element.selectedOptions[0]?.text
+
+        expect(shown()).toBe('Effort')
+        await wrapper.get('[data-testid="task-table-sortdir"]').trigger('click')
+        expect(wrapper.emitted('update:sort')).toEqual([[{ key: 'effort', dir: 'asc' }]])
+
+        await wrapper.setProps({ sort: { key: 'custom:risk_level', dir: 'asc' } })
+        expect(shown()).toBe('Risk level')
+
+        // A visible column is listed once, and the hidden one is gone again.
+        await wrapper.setProps({ sort: { key: 'title', dir: 'asc' } })
+        expect(shown()).toBe('Title')
+        expect(labels().filter((label) => label === 'Title')).toHaveLength(1)
+        expect(labels()).not.toContain('Effort')
     })
 })

@@ -452,7 +452,12 @@ const { projectName } = useProjectNames()
 
 // -- Compact phone rows (DEV-419) -------------------------------------------
 const compactLayout = useCompactLayout()
-const sortOptions = computed(() => visibleColumns.value.filter((col) => isSortableCol(col)))
+/** The visible sortable columns, plus the current sort column when it is hidden, so the select can name it. */
+const sortOptions = computed(() => {
+  const current = sort.value.key as ColKey | null
+  const cols = visibleColumns.value.filter((col) => isSortableCol(col))
+  return current && isSortableCol(current) && !cols.includes(current) ? [...cols, current] : cols
+})
 
 /** A new field sorts ascending; the current one flips direction (the same rule as a header click). */
 function onCompactSort(value: string) {

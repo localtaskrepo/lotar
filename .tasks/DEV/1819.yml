@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-25T11:32:31.829789+00:00
-modified: 2026-12-25T12:22:52.039652+00:00
+modified: 2026-12-25T12:39:23.821057+00:00
 effort: 2.30pt
 relationships:
   related:
@@ -14,6 +14,7 @@ relationships:
   - DEV-1821
   - DEV-1814
   - DEV-1818
+  - DEV-1817
 comments:
 - date: 2026-12-25T12:17:29.560238+00:00
   author: claude
@@ -59,6 +60,34 @@ comments:
     - `worktree.ts create`: ran, nothing to install.
     - Same bug on four more endpoints already filed as DEV-1821. No new findings, no tickets filed.
   job: job-20261225T121752.626Z-38
+- date: 2026-12-25T12:39:22.649310+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1819` is in `main`.
+
+    - Rebase onto `main` changed nothing (`13ef4fdd60ce`)
+    - Waited 2 min after CI for the merge of DEV-1817 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `13ef4fdd60ce`: https://github.com/localtaskrepo/lotar/actions/runs/51784664140
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1819` onto `main` (`f6ddec481d91`): `ec9321cdd276`
+    - The CI run passed on `13ef4fdd60ce`, and the rebase onto `main` was clean: `ec9321cdd276` landed without a new run
+    - Fast-forwarded `main` to `ec9321cdd276`
+    - Amended the pending `.tasks` changes into the merged commit: `a944c4d82078`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: a944c4d82
+      what: DEV-1819 REST /api/tasks/history and /api/tasks/suggest ignore a wrong limit or answer 'nothing found' to 0
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51784664140, on `13ef4fdd60ce` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51784664140, on `13ef4fdd60ce` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51784664140, on `13ef4fdd60ce` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A61a24dffbee83f4505c0d54131818055307250572f586bdb9c96e80590ad8753
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aae177b4393e909adfb14adfba017d13d0fb2740d4c77d2c7ea1574974e1d6771
@@ -87,6 +116,7 @@ description: |-
   - [x] `docs/openapi.json` lists the 400 answer for `/api/tasks/suggest`.
 tags:
 - spare
+- live-pending
 history:
 - at: 2026-12-25T11:32:39.142679+00:00
   actor: claude
@@ -162,4 +192,15 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-25T12:39:22.867502+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1817"]}'
+- at: 2026-12-25T12:39:23.821057+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
 fix_provider: claude
