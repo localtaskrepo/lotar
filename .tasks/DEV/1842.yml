@@ -1,0 +1,51 @@
+title: Sprint tables cut labels, goals and titles that fit when they contain umlauts or other non-English letters
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-25T18:38:05.042472+00:00
+modified: 2026-12-25T18:39:34.954152+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-1836
+description: |-
+  `lotar sprint list` cuts a label that fits its column when the text has letters such as `ü` or `ö`. The width is measured in bytes, where `ü` counts as two, but the text is cut and padded in characters. Found in spare pass DEV-1836.
+
+  ## Seen
+
+  `lotar 0.18.0-next.30`: a sprint labelled `Überprüfung der Größenänderung für Köln` (39 characters, the column holds 40) prints as `Überprüfung der Größenänderung für Kö...`. A label of 39 plain letters prints in full.
+
+  ## Cause
+
+  - `truncate` in `crates/lotar-lib/src/cli/handlers/sprint/shared.rs` compares `value.len()` (bytes) with the width. `sprint list`, `sprint calendar`, `sprint velocity` and `sprint backlog` use it.
+  - `compute_column_widths` in `.../sprint/reporting/list.rs` also uses `len()`, so columns come out wider than their text.
+
+  ## Done when
+
+  - [ ] The label above prints in full in `sprint list`; text is cut only when it has more characters than the column.
+  - [ ] Column widths in `sprint list` follow the number of characters, not bytes.
+  - [ ] `sprint calendar`, `sprint velocity` and `sprint backlog` cut by the same rule.
+  - [ ] Output for plain English text doesn't change.
+  - [ ] Tests that fail before the fix cover `truncate` and the `sprint list` table; a test covers the table with `COLUMNS` narrower and wider than its default width, which no test reaches today.
+  - [ ] Double-width characters (Chinese, Japanese, emoji) are out of scope, unless a width helper is already in the repository.
+tags:
+- spare
+history:
+- at: 2026-12-25T18:38:11.736618+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-25T18:39:34.648452+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-25T18:39:34.954152+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

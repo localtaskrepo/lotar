@@ -293,3 +293,7 @@ history:
   changes:
   - field: releases
     new: '#12'
+- at: 2026-12-25T18:19:34.369575+00:00
+  actor: claude
+  changes:
+  - field: archived

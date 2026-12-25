@@ -443,13 +443,16 @@ fn with_worktrees(harness: &Harness) {
     }
 }
 
-/// DEV-598: lotar killed while it sets up the job's worktree (before the job log and `agent_job_started`) leaves
-/// the job's record, so the next worker or server fails the job with a reason that names the setup and runs its
-/// `job_failed` rules once; `agent status` and `list-jobs` show it failed. A `git` on PATH holds the setup.
+/// DEV-598, DEV-1835: lotar killed while it sets up the job's worktree (before the job log and `agent_job_started`)
+/// leaves the job's record, so the next worker or server queues the job again first, without its `job_failed` rules.
+/// Cut off there a second time, the job fails with a reason that names the setup and runs its `job_failed` rules once;
+/// `agent status` and `list-jobs` show both. A `git` on PATH holds the setup.
 #[test]
-fn a_t3_job_killed_during_its_worktree_setup_fails_once_taken_over() {
+fn a_t3_job_killed_during_its_worktree_setup_starts_again_once() {
     let harness = harness();
     with_worktrees(&harness);
+    // The queued rerun stays in the queue: the test starts it.
+    let _no_worker = EnvVarGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
     let _trust = EnvVarGuard::set("LOTAR_TRUST_ALL", "1");
     let (setup, failed) = (harness.dir.join("setup"), harness.dir.join("rule-failed"));
     std::fs::write(
@@ -471,41 +474,59 @@ fn a_t3_job_killed_during_its_worktree_setup_fails_once_taken_over() {
     .unwrap();
     std::fs::set_permissions(bin.join("git"), std::fs::Permissions::from_mode(0o755)).unwrap();
     let path = format!("{}:{}", bin.display(), std::env::var("PATH").unwrap_or_default());
-    let mut lotar = std::process::Command::new(crate::common::lotar_bin());
-    lotar
-        .env_remove("RUST_TEST_THREADS")
-        .env("LOTAR_IGNORE_HOME_CONFIG", "1")
-        .env("PATH", path)
-        .current_dir(harness.fixtures.get_temp_path())
-        .args(["agent", "run", "TEST-1", "Fix it", "--agent", "fixer", "--wait"])
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null());
-    let mut lotar = lotar.spawn().unwrap();
-    wait_for("the worktree setup", || setup.exists());
-    lotar.kill().unwrap();
-    lotar.wait().unwrap();
-
     let tasks_dir = harness.fixtures.tasks_root.clone();
-    let orphans = lotar::services::agent_active_jobs::orphaned(&tasks_dir);
-    assert_eq!(orphans.len(), 1, "the killed job leaves its record");
-    assert!(orphans[0].in_setup && orphans[0].session_id.is_none(), "{:?}", orphans[0]);
-    let job_id = orphans[0].job_id.clone();
-    AgentJobService::recover_orphaned_jobs(&tasks_dir);
-    wait_for("the job to end", || AgentJobService::job_settled(&job_id) && AgentJobService::get_job(&job_id).is_some_and(|job| job.status != "running"));
-    let job = AgentJobService::get_job(&job_id).unwrap();
-    assert_eq!(job.status, "failed", "{job:?}");
-    let reason = job.summary.or(job.last_message).unwrap_or_default();
-    assert!(reason.contains("exited while it set up the job's worktree"), "{reason}");
-    wait_for("the job_failed rule", || failed.exists());
-    AgentJobService::recover_orphaned_jobs(&tasks_dir);
-    assert_eq!(std::fs::read_to_string(&failed).unwrap_or_default(), "x\n", "the job_failed rule ran once");
-    assert!(!harness.calls().contains("thread"), "no session was started or resumed: {}", harness.calls());
-
+    let cut_off = || {
+        let _ = std::fs::remove_file(&setup);
+        let mut lotar = std::process::Command::new(crate::common::lotar_bin())
+            .env_remove("RUST_TEST_THREADS")
+            .env("LOTAR_IGNORE_HOME_CONFIG", "1")
+            .env("PATH", &path)
+            .current_dir(harness.fixtures.get_temp_path())
+            .args(["agent", "run", "TEST-1", "Fix it", "--agent", "fixer", "--wait"])
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        wait_for("the worktree setup", || setup.exists());
+        lotar.kill().unwrap();
+        lotar.wait().unwrap();
+        let orphans = lotar::services::agent_active_jobs::orphaned(&tasks_dir);
+        assert_eq!(orphans.len(), 1, "the killed job leaves its record");
+        assert!(orphans[0].in_setup && orphans[0].session_id.is_none(), "{:?}", orphans[0]);
+        assert_eq!(orphans[0].assignee_at_start.as_deref(), Some(""), "it knows whose the ticket was");
+        let job_id = orphans[0].job_id.clone();
+        AgentJobService::recover_orphaned_jobs(&tasks_dir);
+        wait_for("the job to end", || AgentJobService::job_settled(&job_id) && AgentJobService::get_job(&job_id).is_some_and(|job| job.status != "running"));
+        let job = AgentJobService::get_job(&job_id).unwrap();
+        let reason = job.summary.or(job.last_message).unwrap_or_default();
+        assert!(reason.contains("exited while it set up the job's worktree, before the job started."), "{reason}");
+        (job_id, job.status, reason)
+    };
     let cli = |args: &[&str]| {
         let output = crate::common::lotar_cmd().unwrap().current_dir(harness.fixtures.get_temp_path()).args(args).output().unwrap();
         String::from_utf8_lossy(&output.stdout).to_string()
     };
-    let status = cli(&["--format", "json", "agent", "status", &job_id]);
+    let pending = || lotar::services::agent_queue_service::AgentQueueService::list_pending(&tasks_dir).unwrap();
+
+    let (first, status, reason) = cut_off();
+    assert_eq!(status, "paused", "{reason}");
+    assert!(reason.contains("starts again once, first in the queue"), "{reason}");
+    let queued = pending();
+    assert_eq!(queued.len(), 1, "{queued:?}");
+    assert_eq!((queued[0].ticket_id.as_str(), queued[0].agent.as_str(), queued[0].prompt.as_str()), ("TEST-1", "fixer", "Fix it"));
+    assert!(!failed.exists(), "no job_failed rule ran");
+    let status = cli(&["--format", "json", "agent", "status", &first]);
+    assert!(status.contains("\"status\":\"paused\"") && status.contains("starts again once"), "{status}");
+
+    lotar::services::agent_queue_service::AgentQueueService::remove(&tasks_dir, "TEST-1").unwrap();
+    let (second, status, reason) = cut_off();
+    assert_eq!(status, "failed", "{reason}");
+    assert!(pending().is_empty(), "not queued again");
+    wait_for("the job_failed rule", || failed.exists());
+    AgentJobService::recover_orphaned_jobs(&tasks_dir);
+    assert_eq!(std::fs::read_to_string(&failed).unwrap_or_default(), "x\n", "the job_failed rule ran once");
+    assert!(!harness.calls().contains("thread"), "no session was started or resumed: {}", harness.calls());
+    let status = cli(&["--format", "json", "agent", "status", &second]);
     assert!(status.contains("\"status\":\"failed\"") && status.contains("set up the job's worktree"), "{status}");
     let jobs = cli(&["--format", "json", "agent", "list-jobs"]);
     assert!(jobs.contains("\"status\":\"failed\"") && jobs.contains("set up the job's worktree"), "{jobs}");

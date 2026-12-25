@@ -1,0 +1,123 @@
+title: A review paused by a usage limit after its verdict comment loses the verdict when lotar takes its thread over
+status: Reviewing
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@review'
+created: 2026-12-25T18:27:11.284254+00:00
+modified: 2026-12-25T18:50:19.506993+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - standards:STD-1078
+  - DEV-1356
+  - DEV-1552
+  - DEV-1837
+comments:
+- date: 2026-12-25T18:39:34.807344+00:00
+  author: claude
+  text: |-
+    A review that continues a paused review now gets the verdict that review commented, so the work isn't reviewed twice.
+
+    - **Ordinary restart:** it had the same gap. The retry after a usage limit is a new job too; the same fix covers it.
+    - **When it counts:** the jobs ran right after each other, in the same session, on the same profile and runner, and the ticket's status hasn't changed since the comment. A rework in between ends the round, so an older verdict never counts.
+    - **Own comment first:** the continuing job's own verdict wins over the paused one's. A failed job still gets only `review-blocked`.
+    - **Limit:** this is read from the job logs. With job logs turned off, only the job's own comments count, as before.
+    - **Code:** `round_verdict` and `continued_jobs` in `crates/lotar-agent/src/services/agent_job_service/verdict.rs`
+    - **Tests:** three in `dev503_harness_jobs_test.rs` (takeover, retry, rework in between) and a unit test in `verdict.rs`. Takeover and retry failed before the fix.
+    - **Docs:** `docs/help/agent.md`, `automation.md`, `comment.md`
+    - **Overlap:** none, `main` has no newer change to these files. No new wall-clock test, no guidance correction.
+  report:
+    commits:
+    - hash: 5e13dc156dadd8cf05cdeb85304ddd9d2a3c6da8
+      what: verdict from the paused job counts, tests, docs
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev503_harness_jobs_test::|^dev1356_|^dev626_|agent_job_service::verdict::/)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test and full smoke
+      result: not_run
+      reason: the merge runs them
+    next: review
+  job: job-20261225T182952.629Z-30
+- date: 2026-12-25T18:50:19.506993+00:00
+  author: claude
+  text: |-
+    Overlap with DEV-1837 (`51fbb01e6`): both change line 647 of `docs/help/agent.md`.
+
+    - Whichever lands second rebases and keeps both sentences; `verdict.rs` merges cleanly.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae264b2d7f33c16360c466e02e52e377ed804fb02709c8f8754441239ea911de3
+description: |-
+  A review that a usage limit pauses after it posted its verdict loses that verdict when lotar takes its T3 Code thread over as a new job. The work is then reviewed again. Found by the check STD-1078 (standards), 2026-12-25.
+
+  ## Evidence (FND-151, foundera, 2026-12-22 UTC)
+
+  - 03:48:39 `job-20261222T034249.830Z-93` posted `Review: passed` and set `review-passed`. At 03:48:43 the job was paused: Antigravity's quota ran out before its turn ended.
+  - 05:07:59 T3 Code resumed the thread; lotar took it over as `job-20261222T050759.336Z-183`. The `job_started` rule removed `review-passed`, since a pass counts only from the job that runs.
+  - 05:08:10 the resumed turn only submitted its output ("Review comment and status tag already applied") and ended. The comment carries the old job's id, so `own_verdict` ignored it, and the ticket got `review-no-verdict`.
+  - The second turn failed on the session owner (DEV-1552, fixed since), and the ticket went through HelpNeeded, triage, fix and a full new review.
+
+  ## Cause
+
+  `own_verdict` in `crates/lotar-agent/src/services/agent_job_service/verdict.rs` counts only comments whose `job` is the ending job. `crates/lotar-agent-t3/src/resumed.rs` starts the takeover under a new job id.
+
+  ## Done when
+
+  - [x] A job that continues a paused review's same turn or thread also counts the verdict comment of the job it continues, when that comment is from the same review round. Check also whether the ordinary restart after a pause has the same gap.
+  - [x] A verdict from an earlier review round (before a rework) still never counts.
+  - [x] A test covers the takeover: verdict comment, pause, takeover, end; the ticket is tagged and no second review starts.
+  - [x] `docs/help/agent.md` says which comments count after a takeover.
+tags:
+- spare
+history:
+- at: 2026-12-25T18:27:34.969317+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-25T18:29:51.650122+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-25T18:29:52.089397+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-25T18:32:33.227695+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-25T18:32:41.319043+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae264b2d7f33c16360c466e02e52e377ed804fb02709c8f8754441239ea911de3
+- at: 2026-12-25T18:39:34.512760+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +4 -4 lines
+- at: 2026-12-25T18:39:45.352538+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-25T18:49:20.327038+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1837"]}'
+fix_provider: claude

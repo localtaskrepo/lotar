@@ -120,8 +120,11 @@ pub(super) fn run_job(
     }
     // A process killed during the worktree setup leaves this record, so the
     // next worker or server ends the job (DEV-598).
-    let setup = JOB_REGISTRY.lock().ok().and_then(|registry| setup_record(&registry, &job_id, &ticket_id));
-    if let Some(record) = setup.as_ref() {
+    let mut setup = JOB_REGISTRY.lock().ok().and_then(|registry| setup_record(&registry, &job_id, &ticket_id));
+    if let Some(record) = setup.as_mut() {
+        // A takeover starts the job again only while the ticket is still its
+        // assignee's (DEV-1835).
+        record.assignee_at_start = recorded_assignee(ticket_state(&tasks_dir, &ticket_id).map(|(_, assignee)| assignee));
         crate::services::agent_active_jobs::register(&tasks_dir, record);
     }
     // A paused job's retry that makes only its commit, in the worktree that
@@ -597,6 +600,7 @@ pub fn start_job(
     if cancelled {
         return false;
     }
+    crate::services::agent_active_jobs::clear_setup_rerun(tasks_dir, ticket_id);
 
     // Like the end rules (DEV-726), each `run` leaves a note in the job's
     // log: the rule, its exit and how long it took (DEV-744).
@@ -759,7 +763,6 @@ pub(super) fn lotar_merge_checks_here(merge: Option<&crate::config::types::Agent
     merge.is_some_and(|merge| merge.ci.is_none() && merge.checks.iter().any(|check| !check.trim().is_empty()))
 }
 
-#[cfg(feature = "machine")]
 /// Whether a job that waits before its agent starts is to stop: cancelled
 /// in this process, or by `lotar agent cancel` from another, which leaves a
 /// cancel request (DEV-797).

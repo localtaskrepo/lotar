@@ -4,7 +4,7 @@ priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-12T19:12:35.306924+00:00
-modified: 2026-12-15T19:41:28.418096+00:00
+modified: 2026-12-25T18:27:14.275262+00:00
 relationships:
   depends_on:
   - DEV-1392
@@ -23,6 +23,8 @@ relationships:
   - DEV-1391
   - DEV-1393
   - DEV-1360
+  - DEV-1837
+  - DEV-1838
 comments:
 - date: 2026-12-12T19:23:09.540162+00:00
   author: claude
@@ -1077,4 +1079,14 @@ history:
   - field: tags
     old: live-confirmed, live-closing
     new: ''
+- at: 2026-12-25T18:27:06.699180+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1837"]}'
+- at: 2026-12-25T18:27:14.275262+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1838"]}'
 fix_provider: claude

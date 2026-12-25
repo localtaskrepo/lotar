@@ -1,0 +1,113 @@
+title: A busy storage lock at a review job's end drops the verdict of its comment, and a second review starts
+status: Reviewing
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@review'
+created: 2026-12-25T18:27:04.037101+00:00
+modified: 2026-12-25T18:50:54.533610+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - standards:STD-1078
+  - DEV-1356
+  - DEV-1614
+  - DEV-1838
+comments:
+- date: 2026-12-25T18:48:10.590345+00:00
+  author: claude
+  text: |-
+    **A busy storage lock at a review's end no longer drops its verdict, so no second review starts.**
+
+    - `tag_verdict` (`verdict.rs`) now writes through the existing `retry_while_busy`, which the end rules already use: up to ten more tries, about 25 s in all. Other errors still end it at once; a ticket changed meanwhile is read again.
+    - New test: a queue worker (lock wait set to 500 ms) meets a sprints lock held for 3 s at the review's end. The ticket gets `review-passed` and goes to Done with one review. Without the fix it got `review-no-verdict`.
+    - New unit test: a lock that never frees ends with today's log line, and the ticket stays unchanged.
+    - The worker test joined the serial `wall-clock` group in `.config/nextest.toml`; `docs/help/agent.md` describes the retry.
+    - Overlap: none with `main`. DEV-1838 (`5e13dc156`, in review) changes the same line of `docs/help/agent.md`, so the second to land has a text conflict there; `verdict.rs` merges cleanly.
+  report:
+    commits:
+    - hash: 51fbb01e6
+      what: the verdict's tag write is retried while a storage lock is busy
+    checks:
+    - command: npm run lint (its seven parts, run in parallel)
+      result: passed
+    - command: 'cargo nextest: dev1356, dev1614, verdict and retry_while_busy tests (16)'
+      result: passed
+    - command: npm run test:changed (76)
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge; if DEV-1838 lands first, rebase and keep both changes in docs/help/agent.md line 647
+  job: job-20261225T182945.672Z-29
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0766658535510cc9b13b8cd20ff8808915e623433d0adf7ade4c31d832a0ac90
+description: |-
+  When a storage lock is busy at a review job's end, lotar drops the verdict from the review's own comment after one 2 s wait. The ticket then has no verdict tag, so the rules start a second review turn. Found by the check STD-1078 (standards), 2026-12-25.
+
+  ## Evidence
+
+  - STD-1231, job `job-20261221T212206.434Z-194`: the reviewer posted `Review: passed` at 21:24:06Z. Its log at 21:24:26Z: `The review's own comment gives its verdict, but tagging STD-1231 review-passed failed: IO error: Storage lock .../.tasks/@sprints/.sprints.lock is still busy after 2 seconds; ... mutation was not run`.
+  - 14 s later the rule "Review without a verdict: review once more" tagged `review-no-verdict`, and `job-20261221T212718.573Z-13` ran only to set the tag.
+  - 1 of 1,266 comment verdicts from 2026-12-18 to 12-25 failed this way.
+
+  ## Cause
+
+  - `tag_verdict` in `crates/lotar-agent/src/services/agent_job_service/verdict.rs` tries again only on `LoTaRError::Conflict`; any other error ends the loop.
+  - DEV-1614 gave commands a 30 s wait; the queue worker kept 2 s on purpose.
+
+  ## Done when
+
+  - [x] A write refused by a busy lock ("mutation was not run") is tried again for a bounded time before the end rules run; other errors still end it.
+  - [x] A test holds the sprints lock for longer than one wait at a review job's end: the ticket gets `review-passed` and no second review starts.
+  - [x] A lock that never frees still ends with today's log line.
+tags:
+- spare
+history:
+- at: 2026-12-25T18:27:14.486251+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-25T18:29:43.877648+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-25T18:29:44.422537+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-25T18:42:42.800727+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-25T18:42:49.969728+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0766658535510cc9b13b8cd20ff8808915e623433d0adf7ade4c31d832a0ac90
+- at: 2026-12-25T18:48:07.220370+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +3 -3 lines
+- at: 2026-12-25T18:49:20.326844+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1838"]}'
+- at: 2026-12-25T18:50:54.533610+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

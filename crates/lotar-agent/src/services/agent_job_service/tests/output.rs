@@ -279,6 +279,105 @@ fn a_job_taken_over_before_its_session_runs_again_first_in_the_queue() {
     assert!(AgentQueueService::list_pending(&tasks_dir).expect("queue").is_empty());
 }
 
+/// DEV-1835: a job cut off in its worktree setup starts again as it was asked for, unless its ticket was closed,
+/// deleted, unassigned or given to someone else meanwhile, or the job was cancelled.
+#[test]
+fn a_job_cut_off_in_its_setup_starts_again_only_while_its_ticket_wants_it() {
+    use crate::services::agent_active_jobs;
+    let queue = tempdir().expect("queue dir");
+    // SAFETY: test-local overrides of the queue directory and its worker.
+    unsafe {
+        std::env::set_var("LOTAR_AGENT_QUEUE_DIR", queue.path());
+        std::env::set_var("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+    }
+    let workspace = tempdir().expect("temp dir");
+    let tasks_dir = workspace.path().join(".tasks");
+    fs::create_dir_all(tasks_dir.join("TEST")).expect("tasks dir");
+    fs::write(
+        tasks_dir.join("config.yml"),
+        "default:\n  project: TEST\nissue:\n  states: [Todo, Shipped]\n  done_states: [Shipped]\nagents:\n  fix:\n    runner: codex\n",
+    )
+    .expect("config");
+    let create = |assignee: &str| {
+        let task =
+            crate::api_types::TaskCreate { title: "Cut off".into(), project: Some("TEST".into()), assignee: Some(assignee.into()), ..Default::default() };
+        let id = TaskService::create(&mut Storage::new(&tasks_dir), task).expect("ticket").id;
+        // The assignment's own job.
+        let _ = AgentQueueService::remove(&tasks_dir, &id);
+        id
+    };
+    let update = |id: &str, patch: crate::api_types::TaskUpdate| {
+        TaskService::update(&mut Storage::new(&tasks_dir), id, patch).expect("update");
+    };
+    // Its status, its reason and the entries it left in the queue.
+    let cut_off = |job_id: &str, ticket: &str, at_start: &str, meanwhile: &dyn Fn()| {
+        let request = AgentJobCreateRequest {
+            ticket_id: ticket.into(),
+            prompt: "go".into(),
+            agent: Some("fix".into()),
+            session: Some(crate::config::types::AgentSession::Continue),
+            ..Default::default()
+        };
+        let record = agent_active_jobs::ActiveJob {
+            ticket_id: ticket.into(),
+            runner: "codex".into(),
+            session_id: None,
+            in_setup: true,
+            assignee_at_start: Some(at_start.into()),
+            request: Some(request),
+            ..orphan_record(job_id, Some("fix"), false)
+        };
+        agent_active_jobs::register(&tasks_dir, &record);
+        meanwhile();
+        AgentJobService::recover_orphaned_jobs(&tasks_dir);
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+        while !AgentJobService::job_settled(job_id) || AgentJobService::get_job(job_id).is_none_or(|job| job.status == "running") {
+            assert!(std::time::Instant::now() < deadline, "the taken-over job ends");
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        let job = AgentJobService::get_job(job_id).expect("job");
+        let pending = AgentQueueService::list_pending(&tasks_dir).expect("queue");
+        let _ = AgentQueueService::remove(&tasks_dir, ticket);
+        (job.status, job.summary.or(job.last_message).unwrap_or_default(), pending)
+    };
+
+    let ticket = create("@fix");
+    let (status, reason, pending) = cut_off("job-dev1835-first", &ticket, "@fix", &|| {});
+    assert_eq!(status, "paused", "{reason}");
+    assert_eq!(pending.len(), 1, "{pending:?}");
+    assert_eq!((pending[0].agent.as_str(), pending[0].prompt.as_str()), ("fix", "go"));
+    assert_eq!(pending[0].session, Some(crate::config::types::AgentSession::Continue), "no session was reached, so it still continues");
+    assert!(pending[0].for_assignee, "it leaves the queue when the ticket goes to someone else while it waits");
+    let (status, reason, pending) = cut_off("job-dev1835-second", &ticket, "@fix", &|| {});
+    assert_eq!((status.as_str(), pending.len()), ("failed", 0), "{reason}");
+    assert!(reason.contains("doesn't start again by itself"), "{reason}");
+
+    let assign = |to: &str| crate::api_types::TaskUpdate { assignee: Some(to.into()), ..Default::default() };
+    let shipped = || crate::api_types::TaskUpdate { status: Some("Shipped".into()), ..Default::default() };
+    let ticket = create("@fix");
+    let (status, reason, pending) = cut_off("job-dev1835-given", &ticket, "@fix", &|| update(&ticket, assign("someone")));
+    assert_eq!((status.as_str(), pending.len()), ("failed", 0), "{reason}");
+    assert!(reason.contains(&format!("{ticket} was assigned to someone meanwhile")), "{reason}");
+
+    let ticket = create("@fix");
+    let (status, reason, pending) = cut_off("job-dev1835-closed", &ticket, "@fix", &|| update(&ticket, shipped()));
+    assert_eq!((status.as_str(), pending.len()), ("failed", 0), "{reason}");
+    assert!(reason.contains(&format!("{ticket} went Shipped meanwhile")), "{reason}");
+
+    let ticket = create("@fix");
+    let (status, reason, pending) = cut_off("job-dev1835-cancelled", &ticket, "@fix", &|| {
+        fs::write(agent_active_jobs::dir(&tasks_dir).join("job-dev1835-cancelled.cancel"), "").expect("cancel request");
+    });
+    assert_eq!((status.as_str(), pending.len()), ("cancelled", 0), "{reason}");
+
+    // Started on purpose for a ticket someone else has, or one already done.
+    let ticket = create("someone");
+    update(&ticket, shipped());
+    let (status, reason, pending) = cut_off("job-dev1835-on-purpose", &ticket, "someone", &|| {});
+    assert_eq!((status.as_str(), pending.len()), ("paused", 1), "{reason}");
+    assert!(pending[0].queued_on_done.is_some() && !pending[0].for_assignee, "{pending:?}");
+}
+
 /// The exited process held the turns it reported; the continuation's counts alone get no list price (DEV-1006).
 #[test]
 fn a_taken_over_job_saves_no_list_price() {

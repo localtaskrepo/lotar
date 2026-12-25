@@ -1,11 +1,10 @@
 title: config set default.project caps a prefix at 20 characters, but verify accepts 64
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-25T17:10:52.057904+00:00
-modified: 2026-12-25T17:59:14.133165+00:00
+modified: 2026-12-25T18:38:27.713688+00:00
 effort: 2.28pt
 relationships:
   depends_on:
@@ -16,6 +15,9 @@ relationships:
   - DEV-1832
   - DEV-1835
   - DEV-1833
+  - DEV-1523
+  - DEV-1840
+  - DEV-1836
 comments:
 - date: 2026-12-25T17:48:13.788256+00:00
   author: claude
@@ -136,6 +138,42 @@ comments:
     - **UI:** I read the fix agent's before/after shots. I also ran the branch's build myself (dark, 1440 and 390 px): `_AB` and 33 `É` show the new message, and a 33-character ASCII prefix is accepted. Nothing looks wrong.
     - **Findings:** none. No tickets filed.
   job: job-20261225T175512.526Z-6
+- date: 2026-12-25T18:15:50.139844+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1834` is in `main`.
+
+    - Rebased `agent/DEV-1834` onto `main` (`3b0acd512660`): `cc5044a36e91`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 15 min on `cc5044a36e91`: https://github.com/localtaskrepo/lotar/actions/runs/51825690533
+    - Fast-forwarded `main` to `cc5044a36e91`
+    - Amended the pending `.tasks` changes into the merged commit: `1f8f537d57a3`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 1f8f537d5
+      what: DEV-1834 config set default.project caps a prefix at 20 characters, but verify accepts 64
+    - hash: f98794821
+      what: Copy configs/lotar/automation.yml from standards (repo health)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51825690533'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51825690533'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51825690533'
+- date: 2026-12-25T18:18:11.741904+00:00
+  author: automation
+  text: DEV-1834 is on main (`@localtaskrepo/lotar` at `1f8f537d5`, `step lotar` at `1f8f537d5`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 1f8f537d57a3a16fe8f707fc0a550c0d00e13be8
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A503c5bf5835a3f2bcfbda1f41c48dd22ec7f63d44611fc6f4685fd55fc0aa2a3
 - attachment: config-create-project-after-dark-1440.d6e01fd5611334c584e29e14d6f540dc.png
@@ -165,6 +203,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A67cb6f2736d70d217a45181af14e890595bf4abe1cf9311f0a8eb8c69b784b8c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A812c963f9008efcf9956f2bf0a24ca3b4bc85ed8397c16b5b68461000a7fd97c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A01a06b3ed9fe07bba419d770f42a1b19ebb98f9f58e5f5f820537734117886c2
+releases:
+- 34
 description: |-
   After DEV-1831, three checks of a project prefix disagree on its length: `lotar verify` and `config validate` accept up to 64 bytes, while `lotar config set default.project` and the config page cap it at 20.
 
@@ -182,7 +222,6 @@ tags:
 - consistency
 - spare
 - ui
-- merge-retried
 history:
 - at: 2026-12-25T17:10:56.074043+00:00
   actor: claude
@@ -542,4 +581,53 @@ history:
   - field: tags
     old: config, consistency, spare, ui, merge-retried, review-passed
     new: config, consistency, spare, ui, merge-retried
+- at: 2026-12-25T18:15:52.321819+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: config, consistency, spare, ui, merge-retried
+    new: config, consistency, spare, ui, live-pending
+- at: 2026-12-25T18:18:10.634437+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-25T18:18:13.534065+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-25T18:18:15.879999+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: config, consistency, spare, ui, live-pending
+    new: config, consistency, spare, ui, live-closing
+- at: 2026-12-25T18:18:37.276339+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-25T18:18:50.163812+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-25T18:18:55.199168+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: config, consistency, spare, ui, live-closing
+    new: config, consistency, spare, ui
+- at: 2026-12-25T18:37:57.280150+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1840"]}'
+- at: 2026-12-25T18:38:27.713688+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1836"]}'
 fix_provider: claude

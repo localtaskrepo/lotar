@@ -507,7 +507,8 @@ pub struct AgentQueueEntry {
     /// Queued for the ticket's assignee, with no other job at work on it: the
     /// entry leaves the queue once the ticket is unassigned or someone
     /// else's (DEV-1648). Not set for a job someone started for another
-    /// profile, a follow-up to a running job, or a paused job's retry.
+    /// profile, a follow-up to a running job, or a paused job's retry, except
+    /// of one cut off in its worktree setup (DEV-1835).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub for_assignee: bool,
 }
@@ -1431,6 +1432,47 @@ impl AgentQueueService {
             state.pending.insert(0, AgentQueueEntry { pinned: true, priority: priority.clone(), ..retry.clone() });
         })?;
         Self::ensure_worker(tasks_dir)
+    }
+
+    /// The entry that starts a job for `req` again, cut off in the setup it
+    /// began at `started_at` (DEV-1835). `Err` says why its ticket doesn't want
+    /// it any more: it is gone, went to a done status or to someone else since.
+    pub(crate) fn setup_retry(
+        tasks_dir: &Path,
+        req: &AgentJobCreateRequest,
+        started_at: &str,
+        assignee_at_start: Option<Option<&str>>,
+    ) -> Result<AgentQueueEntry, String> {
+        let mut retry = AgentQueueEntry::retry_of(req, None, None);
+        let id = &req.ticket_id;
+        let storage = crate::storage::manager::Storage::new(tasks_dir);
+        let task = crate::services::task_service::TaskService::get(&storage, id, None).map_err(|_| format!("{id} is gone"))?;
+        if let Some(done) = ticket_done(tasks_dir, id) {
+            // A job started on a ticket already done, such as a merge, still runs.
+            let before = time::parse_rfc3339(&done.since).ok().zip(time::parse_rfc3339(started_at).ok()).is_some_and(|(done, start)| done <= start);
+            if !before {
+                return Err(format!("{id} went {} meanwhile", done.status));
+            }
+            retry.queued_on_done = Some(done.since);
+        }
+        let assignee = task.assignee.as_deref().map(str::trim).filter(|assignee| !assignee.is_empty());
+        retry.for_assignee = !retry.agent.is_empty() && assignee.is_some_and(|assignee| is_agents(assignee, &retry.agent));
+        if !retry.for_assignee && assignee_at_start.is_some_and(|at_start| at_start != assignee) {
+            return Err(assignee.map_or_else(|| format!("{id} was unassigned meanwhile"), |assignee| format!("{id} was assigned to {assignee} meanwhile")));
+        }
+        Ok(retry)
+    }
+
+    /// Drop the entry a gone worker took for `agent`'s job on the ticket: the
+    /// job's takeover decides whether it starts again (DEV-1835).
+    pub(crate) fn drop_stranded(tasks_dir: &Path, ticket_id: &str, agent: &str) -> LoTaRResult<()> {
+        let of_job = |entry: &AgentQueueEntry| {
+            entry.agent.eq_ignore_ascii_case(agent) && crate::storage::identity::aliases_match(&entry.ticket_id, ticket_id) && stranded(entry)
+        };
+        if read_state(tasks_dir).is_some_and(|state| state.taken.iter().any(of_job)) {
+            with_locked_queue(tasks_dir, |state| state.taken.retain(|entry| !of_job(entry)))?;
+        }
+        Ok(())
     }
 
     /// Put an entry the worker took back in its place, as it was: its job
@@ -5075,6 +5117,36 @@ mod tests {
         assert!(taken().is_empty());
         assert_eq!(order(&tasks_dir), ["fix TKB-2"], "a gone worker's entry is queued again; one its job's takeover runs is not");
         assert!(AgentQueueService::list_pending(&tasks_dir).unwrap().iter().all(|entry| entry.taken_by.is_none()));
+    }
+
+    /// DEV-1835: the takeover of a job cut off in its setup drops the entry
+    /// its gone worker took, so it can't start the job beside the takeover's.
+    #[cfg(unix)]
+    #[test]
+    fn only_a_gone_workers_entry_is_dropped_as_stranded() {
+        let dir = tempdir().unwrap();
+        let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let tasks_dir = dir.path().join(".tasks");
+        std::fs::create_dir_all(&tasks_dir).unwrap();
+        queue(&tasks_dir, "STR-1", "fix");
+        assert_eq!(dequeue_startable(&tasks_dir, &[]).unwrap().len(), 1);
+        let mut gone = std::process::Command::new("true").spawn().unwrap();
+        gone.wait().unwrap();
+        let left_after = |owner: u32, agent: &str| {
+            with_locked_queue(&tasks_dir, |state| {
+                state.taken.iter_mut().for_each(|entry| {
+                    entry.taken_by = Some(owner);
+                    entry.taken_started = crate::services::agent_active_jobs::process_started(owner);
+                })
+            })
+            .unwrap();
+            AgentQueueService::drop_stranded(&tasks_dir, "STR-1", agent).unwrap();
+            read_state(&tasks_dir).unwrap().taken.len()
+        };
+        assert_eq!(left_after(std::os::unix::process::parent_id(), "fix"), 1, "a live worker's entry stays");
+        assert_eq!(left_after(gone.id(), "review"), 1, "another agent's entry stays");
+        assert_eq!(left_after(gone.id(), "fix"), 0);
     }
 
     /// DEV-1052: after a crash or reboot another process can hold the pid of

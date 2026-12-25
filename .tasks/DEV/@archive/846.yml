@@ -145,3 +145,7 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4018faefee7a99929dcfbaf7040a25615227d45b6ee8fedcdd78eda29b8ed4b4
+- at: 2026-12-25T18:19:34.918839+00:00
+  actor: claude
+  changes:
+  - field: archived

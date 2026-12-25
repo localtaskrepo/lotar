@@ -1,18 +1,107 @@
 title: A job cut off in its worktree setup by a lotar restart fails and costs a fix job and a second review, instead of starting again
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-25T17:54:02.904749+00:00
-modified: 2026-12-25T18:06:15.047277+00:00
+modified: 2026-12-25T18:53:26.231644+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1834
   - DEV-598
+  - DEV-1600
+  - DEV-1178
+comments:
+- date: 2026-12-25T18:17:21.636539+00:00
+  author: claude
+  text: |-
+    A job cut off in its worktree setup by a lotar restart now starts again once, first in the queue, instead of failing.
+
+    - **First cut-off:** the job ends paused, with the same agent, prompt and session setting queued. Its log says why. `job_paused` rules run, not `job_failed`.
+    - **Second cut-off within a day:** it fails with today's reason, and its `job_failed` rules run once.
+    - **Not started again:** the ticket was deleted, closed, unassigned or given to someone else meanwhile; the log names which. This also fails the job, as today. If the ticket leaves the job's agent while the retry waits, the queue drops the retry. A cancel request ends the job cancelled.
+    - **Also fixed:** the dead worker's leftover queue entry is dropped at takeover, so it can't start the job a second time.
+    - **Limit:** a commit-only retry that is cut off in setup runs the agent again in its worktree, as the job's record doesn't hold that marker.
+    - **Files:** `orphans.rs`, `run.rs`, `agent_active_jobs.rs`, `agent_queue_service.rs`, `docs/help/agent.md`.
+    - **Overlap:** `agent/DEV-1600` also changes `agent_active_jobs.rs`; a trial merge has no conflict. None with main.
+    - Guidance: no durable finding.
+  report:
+    commits:
+    - hash: de29e4f46
+      what: start a job cut off in its worktree setup again once
+    checks:
+    - command: npm run lint (its parts, clippy all-features)
+      result: passed
+    - command: cargo nextest run -E dev510_t3_session_test + lotar-agent job, record and queue tests
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run test:agent, full smoke
+      result: not_run
+      reason: the merge runs them
+    next: Review commit de29e4f46
+  job: job-20261225T180526.831Z-9
+- date: 2026-12-25T18:23:58.855246+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `de29e4f46` against the ticket's Done when, DEV-598, DEV-1178's takeover rerun path and `docs/help/agent.md`.
+    - **Restart:** `orphans.rs` `start_again` queues the same request first and ends the job paused through `end_unfinished_job`, so `job_paused` rules run, not `job_failed`.
+    - **Second cut-off:** `note_setup_rerun` in `agent_active_jobs.rs` notes per ticket and agent, expires after a day, and is cleared in `start_job` once setup is through.
+    - **Changed ticket:** `setup_retry` refuses a ticket that's gone, went done after the start, or is unassigned or someone else's. A ticket done before the start (a merge) still runs. A cancel request ends the job cancelled.
+    - **Tests:** they fail on main, where the job always failed. The dev510 e2e test kills lotar twice in setup and checks paused, then failed, with the rule run once.
+    - The cfg removed from `wait_cancelled` in `run.rs` is right: `orphans.rs` now calls it on every build. A clippy run without default features is clean.
+    - `git merge-tree` with main: no conflict. Main's only newer commit on these paths is `1f8f537d5` (DEV-1834), which doesn't touch this logic.
+    - `worktree.ts create` ran fine. No stray files. No tickets filed.
+  report:
+    checks:
+    - command: 'cargo nextest (63 targeted: new DEV-1835 tests, orphan/takeover tests, dev510 t3 setup test)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: cargo clippy -p lotar-agent --no-default-features --all-targets
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Merge agent/DEV-1835
+  job: job-20261225T181753.738Z-14
+- date: 2026-12-25T18:53:24.660768+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: `main` holds unpushed commits that aren't this merge's, so lotar didn't push:
+    ```
+    f98794821 Copy configs/lotar/automation.yml from standards (repo health)
+    ```.
+
+    - Rebased `agent/DEV-1835` onto `main` (`f9879482126d`): `3131375544d6`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `3131375544d6`: https://github.com/localtaskrepo/lotar/actions/runs/51830610071
+    - Fast-forwarded `main` to `3131375544d6`
+    - Amended the pending `.tasks` changes into the merged commit: `1bfdd10e8f73`
+  report:
+    commits:
+    - hash: '313137554'
+      what: DEV-1835 A job cut off in its worktree setup by a lotar restart fails and costs a fix job and a second review, instead of starting again
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51830610071'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51830610071'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51830610071'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A659970fef33d31d43e1714616a7955cfa2cf1da77171b50ca4b69a6dbd25fc0d
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaf32d2873688b2292adf2e0df03d71b1b58a8b47b59bf970b1198b74eaf7bb34
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A87d4bd5f3360f05428548ac03ab98a887b8998f524584f5162cd10af05ad02a1
 description: |-
   When lotar restarts (here a prerelease update) while a job is still setting up its worktree, the next lotar process marks the job failed. No agent had started, so nothing was lost, but the `job_failed` rules treat it as a failed attempt.
 
@@ -24,11 +113,11 @@ description: |-
   **Proposal:** start such a job again once, with the same agent, prompt and ticket; fail it only when the second setup is cut off too.
 
   ## Done when
-  - [ ] A job whose lotar process exits during worktree setup, before any session started, is started again once by the process that takes it over, and its `job_failed` rules don't run.
-  - [ ] A second cut-off in setup fails the job with today's reason, and its `job_failed` rules run once.
-  - [ ] A job whose ticket was closed, cancelled or given to someone else meanwhile isn't started again.
-  - [ ] The job log says that the job was started again and why; `docs/help/agent.md` describes it.
-  - [ ] Tests cover the restart, the second cut-off and the changed ticket.
+  - [x] A job whose lotar process exits during worktree setup, before any session started, is started again once by the process that takes it over, and its `job_failed` rules don't run.
+  - [x] A second cut-off in setup fails the job with today's reason, and its `job_failed` rules run once.
+  - [x] A job whose ticket was closed, cancelled or given to someone else meanwhile isn't started again.
+  - [x] The job log says that the job was started again and why; `docs/help/agent.md` describes it.
+  - [x] Tests cover the restart, the second cut-off and the changed ticket.
 tags:
 - agent
 - spare
@@ -60,3 +149,76 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A659970fef33d31d43e1714616a7955cfa2cf1da77171b50ca4b69a6dbd25fc0d
+- at: 2026-12-25T18:17:15.313741+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T18:17:16.650643+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T18:17:18.736288+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T18:17:19.962195+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T18:17:21.021129+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T18:17:33.846921+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1600"]}'
+- at: 2026-12-25T18:17:52.065466+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-25T18:19:59.259169+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaf32d2873688b2292adf2e0df03d71b1b58a8b47b59bf970b1198b74eaf7bb34
+- at: 2026-12-25T18:24:00.762349+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1178"]}'
+- at: 2026-12-25T18:24:14.256442+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent, spare
+    new: agent, spare, review-passed
+- at: 2026-12-25T18:24:20.572729+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: agent, spare, review-passed
+    new: agent, spare
+- at: 2026-12-25T18:53:26.231644+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A87d4bd5f3360f05428548ac03ab98a887b8998f524584f5162cd10af05ad02a1
+fix_provider: claude

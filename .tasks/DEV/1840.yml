@@ -1,0 +1,60 @@
+title: Activity feed files a change to ABC-1 under a commit that names ABC-12, with that commit's date and author
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-25T18:37:53.386800+00:00
+modified: 2026-12-25T18:38:27.999652+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-1836
+  - DEV-1834
+description: |-
+  In a repository whose `.tasks` folder isn't tracked by git, the activity feed (`GET /api/activity/feed`, shown on the Insights page and in the activity drawer) looks for a commit that names the ticket. It searches for the ID as plain text, so `ABC-1` is also found in `ABC-12`. The change then appears with the other ticket's commit message, author and date. Found in spare pass DEV-1836.
+
+  ## Seen
+
+  `lotar 0.18.0-next.30`, scratch repository with `.tasks/` in `.gitignore` and tickets `ABC-1` to `ABC-12`:
+
+  1. Commit `ABC-12 Fix the twelfth thing`, author date 2026-12-20.
+  2. `lotar status ABC-1 InProgress` on 2026-12-25.
+  3. The feed answers `ABC-1 | Ann 2026-12-20T10:00:00Z | ABC-12 Fix the twelfth thing`: wrong commit, and five days too early.
+
+  ## Cause
+
+  `match_commit_for_entry` in `crates/lotar-lib/src/services/git_history/activity.rs` tests `message.contains(id)`. The coverage run on main (DEV-1834) shows no test reaching its body.
+
+  ## Done when
+
+  - [ ] A commit counts for a ticket only when its message holds the whole ID: `ABC-1` is not found in `ABC-12`, `ABC-1` is not found in `XABC-1`. Upper and lower case still don't matter.
+  - [ ] `ABC-1: fix`, `(ABC-1)`, `ABC-1.` and an ID at the start or end of the message still count.
+  - [ ] An old ID from `moved_from` follows the same rule.
+  - [ ] The closest commit in time still wins when several name the ticket, and the fallbacks (same author within 10 minutes, any commit within 5 minutes) stay as they are.
+  - [ ] A test that fails before the fix covers the case under "Seen" through the feed; further tests cover the two fallbacks.
+  - [ ] An existing whole-ID matcher is reused if one fits.
+tags:
+- spare
+history:
+- at: 2026-12-25T18:37:57.281355+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1834"]}'
+- at: 2026-12-25T18:38:01.048362+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-25T18:38:25.242266+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-25T18:38:27.999652+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

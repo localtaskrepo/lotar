@@ -1,0 +1,58 @@
+title: whoami is blank, and @me clears the assignee, when Cargo.toml's first author is only '<mail@example.com>'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-25T18:37:59.498685+00:00
+modified: 2026-12-25T18:39:30.987529+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-1836
+description: |-
+  Without a configured reporter, a git user in the repository's config and `$USER`/`$USERNAME` (a bare container, some CI), lotar takes the current user from the project manifest. For a `Cargo.toml` author without a name it takes an empty text and treats it as a person. Rare, but it saves wrong data without a word. Found in spare pass DEV-1836.
+
+  ## Seen
+
+  `lotar 0.18.0-next.30`, `Cargo.toml` with `authors = ["<only@example.com>"]`, commands run with `env -u USER -u USERNAME`:
+
+  - `lotar whoami --explain` prints an empty name with source "project manifest author".
+  - `lotar add "Blank reporter"` saves `reporter: ""`.
+  - `lotar assignee 1 @me` answers `assignee changed: - -> -`. `docs/help/identity.md` says an unresolved `@me` is refused and nothing is saved.
+
+  Two smaller faults in the same place:
+
+  - `package.json` with `"author": "Jane Doe <jane@example.com> (https://x.y)"` gives that whole text as the user; `Cargo.toml` gives only the name.
+  - `whoami --explain` prints the resolution order without the manifest step, also when the manifest was the source.
+
+  ## Cause
+
+  `crates/lotar-core/src/utils/identity_detectors.rs`: `extract_name_or_email` returns the text before `<` even when it is empty, and `parse_package_json` doesn't call it.
+
+  ## Done when
+
+  - [ ] An author `<only@example.com>` gives `only@example.com`; `Jane <jane@example.com>` still gives `Jane`.
+  - [ ] An empty author (`""`, `"<>"`, only spaces) counts as none: the next author in the list or the next source is used. Without any, `whoami`, `@me` and the reporter behave as when no identity is found.
+  - [ ] String authors and contributors in `package.json` follow the same rule, so the example above gives `Jane Doe`. An object with `name` or `email` works as before.
+  - [ ] The resolution order in `whoami --explain` names the manifest as its last step.
+  - [ ] Tests that fail before the fix cover these cases for `Cargo.toml` and `package.json`; a test covers `<Authors>` in a `.csproj`. `docs/help/identity.md` says what is taken from an author.
+tags:
+- spare
+history:
+- at: 2026-12-25T18:38:06.724062+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-25T18:39:30.662544+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-25T18:39:30.987529+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

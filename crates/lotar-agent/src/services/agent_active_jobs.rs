@@ -122,7 +122,7 @@ impl OwnedProcess {
 /// (DEV-320). An empty assignee clears it.
 pub type JobOutcome = crate::api_types::JobOutcome;
 
-fn dir(tasks_dir: &Path) -> PathBuf {
+pub(super) fn dir(tasks_dir: &Path) -> PathBuf {
     let canonical = crate::services::agent_queue_service::canonical_tasks_dir(tasks_dir);
     crate::services::agent_queue_service::queue_dir().join(format!("active-{}", crate::services::agent_queue_service::queue_hash(&canonical)))
 }
@@ -376,6 +376,32 @@ pub fn clear_takeover_reruns(tasks_dir: &Path, ticket_id: &str) {
     if let Some(name) = safe_name(ticket_id) {
         let _ = std::fs::remove_file(dir(tasks_dir).join(format!("{name}.takeovers")));
     }
+    clear_setup_rerun(tasks_dir, ticket_id);
+}
+
+/// Note that `ticket_id`'s job for `agent` (a profile or runner), cut off in
+/// its worktree setup, starts again (DEV-1835): `false` when that rerun was
+/// cut off too, within [`TAKEOVER_WINDOW`], so the job doesn't loop. The
+/// note goes then, and the ticket's next job counts anew.
+pub fn note_setup_rerun(tasks_dir: &Path, ticket_id: &str, agent: &str) -> bool {
+    let Some(name) = safe_name(ticket_id) else {
+        return false;
+    };
+    let dir = dir(tasks_dir);
+    let path = dir.join(format!("{name}.setups"));
+    let recent = std::fs::metadata(&path).and_then(|meta| meta.modified()).is_ok_and(|at| at.elapsed().unwrap_or_default() < TAKEOVER_WINDOW);
+    if recent && std::fs::read_to_string(&path).is_ok_and(|noted| noted == agent) {
+        let _ = std::fs::remove_file(&path);
+        return false;
+    }
+    std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(&path, agent)).is_ok()
+}
+
+/// `ticket_id`'s job got through its worktree setup, or ended there by itself.
+pub fn clear_setup_rerun(tasks_dir: &Path, ticket_id: &str) {
+    if let Some(name) = safe_name(ticket_id) {
+        let _ = std::fs::remove_file(dir(tasks_dir).join(format!("{name}.setups")));
+    }
 }
 
 fn lock_outcome(dir: &Path, name: &str) -> std::io::Result<crate::storage::safety::StorageLock> {
@@ -622,7 +648,7 @@ fn read_records(paths: &[PathBuf]) -> Vec<Stamped> {
     for path in paths {
         let ttl = match path.extension().and_then(|ext| ext.to_str()) {
             Some("ended") => Some(ENDED_MARKER_TTL),
-            Some("takeovers") => Some(TAKEOVER_WINDOW),
+            Some("takeovers" | "setups") => Some(TAKEOVER_WINDOW),
             _ => None,
         };
         if let Some(ttl) = ttl {
@@ -1359,6 +1385,28 @@ mod tests {
         records(tasks.path());
         assert!(!counter.exists(), "an expired counter is removed like an end marker");
         assert!(fresh.exists(), "a recent one stays");
+    }
+
+    /// DEV-1835: a second cut-off in the setup of the same agent's job isn't rerun; the next job counts anew.
+    #[test]
+    fn a_setup_rerun_is_noted_once_per_agent_until_the_setup_is_through() {
+        let _queue = tempfile::tempdir().unwrap();
+        // SAFETY: test-local override of the queue directory.
+        unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", _queue.path()) };
+        let tasks = tempfile::tempdir().unwrap();
+        let note = |agent: &str| note_setup_rerun(tasks.path(), "T-1", agent);
+        assert!(note("fix"));
+        assert!(!note("fix"), "cut off again");
+        assert!(note("fix"), "the failed job took its note with it");
+        assert!(note("review"), "another agent's job starts again itself");
+        clear_setup_rerun(tasks.path(), "T-1");
+        assert!(note("review"), "its setup was through");
+
+        let path = dir(tasks.path()).join("T-1.setups");
+        let day_old = std::time::SystemTime::now() - TAKEOVER_WINDOW - std::time::Duration::from_secs(60);
+        std::fs::File::options().write(true).open(&path).unwrap().set_modified(day_old).unwrap();
+        records(tasks.path());
+        assert!(!path.exists(), "an expired note is removed");
     }
 
     #[cfg(unix)]

@@ -1,0 +1,48 @@
+title: 'A job on its avoid_author fallback records the fallback''s usage limit under the author''s provider: Codex''s limit holds Gemini'
+status: Todo
+priority: High
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-25T18:37:27.102695+00:00
+modified: 2026-12-25T18:37:30.829471+00:00
+effort: 2.28pt
+description: |-
+  A review that ran on its Codex usage fallback hit Codex's limit, and lotar recorded the limit under `antigravity`, with Codex's reset time. The usage readings then say Gemini is rejected for a day longer than it is.
+
+  Found 2026-12-25 while reading the agy release notes (standards STD-1430).
+
+  ## Found
+  - `job-20261225T163813.802Z-68` (standards, STD-1423, `@review`), from `lotar agent logs`: "Runs on @review's usage fallback, codex with gpt-6.3-astra, not on antigravity: the ticket's last fix ran on antigravity, which @review doesn't review (avoid_author)."
+  - It ended with Codex's text ("visit https://chatgpt.com/settings/usage ... try again at Dec 26th, 2026 2:34 PM"), but the pause note says "antigravity hit its usage limit".
+  - `lotar usage --format json` has `antigravity`, window null, `rejected`, `resets_at` 2026-12-26T22:34:00Z, from that job. `agy usage --json` at the same time: five-hour limit back at 2026-12-25T20:14:00Z, weekly 75% left.
+  - The note took the "not rerouted" wording and the retry waits for 2026-12-26T22:34Z in the same T3 thread, instead of the fallback path (fresh thread, usual route).
+
+  ## Where to look (not proven)
+  `usage_limit_pause` in `crates/lotar-agent/src/services/agent_job_service/pause.rs` takes the provider from `resolve_profile(config, &request)` and "on its fallback" from `unrouted_request`. For a fallback chosen by `avoid_author`, neither seems to name the provider the job ran on.
+
+  ## Check
+  A test: a job routed to a fallback by `avoid_author` whose runner reports a usage limit.
+
+  ## Done when
+  - [ ] The reading, the pause note and the hold name the provider the job ran on, also for a fallback chosen by `avoid_author`; the author's provider gets no reading.
+  - [ ] The retry keeps off that provider only, and does not go to the author's provider either.
+  - [ ] A failing test first, then the fix.
+
+  ## Until fixed
+  `scripts/credit.ts` in standards reads this reading as a hold, so Gemini jobs likely wait until 2026-12-26T22:34Z although its five-hour limit is back at 2026-12-25T20:14Z. `node ~/Development/standards/scripts/credit.ts --reset antigravity` after that time should clear it (not run).
+tags:
+- health
+custom_fields:
+  finding: usage-limit:wrong-provider
+history:
+- at: 2026-12-25T18:37:29.913479+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-25T18:37:30.829471+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt

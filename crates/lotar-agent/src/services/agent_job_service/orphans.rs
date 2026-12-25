@@ -539,6 +539,7 @@ fn end_orphaned_processes(job: &crate::services::agent_active_jobs::ActiveJob) -
 /// process and asks the agent to go on, as its turn ended with the process
 /// that owned it, and runs again when that session can't be resumed
 /// (DEV-734); a `command` job fails, as its result went with its process.
+/// A job cut off in its worktree setup starts again once (DEV-1835).
 /// A job that hadn't begun its session, such as a merge waiting for the
 /// check lock or its CI run, runs again first in the queue (DEV-1178).
 /// `last_step` is the job's last logged step.
@@ -555,8 +556,16 @@ pub(super) fn finish_orphaned_job(
     let _slot = RunningJobSlot { job_id, ticket_id, tasks_dir, started: jiff::Timestamp::now() };
     // Its process exited during the worktree setup, before any runner (DEV-598).
     if job.in_setup {
-        let message = "The lotar process running the job exited while it set up the job's worktree, before the job started.".to_string();
-        update_job_failure(job_id, ticket_id, message, tasks_dir);
+        // Its queue entry of the exited worker would start it once more.
+        let _ = AgentQueueService::drop_stranded(tasks_dir, ticket_id, job.agent.as_deref().unwrap_or_default());
+        if wait_cancelled(job_id, tasks_dir) {
+            return;
+        }
+        let message = "The lotar process running the job exited while it set up the job's worktree, before the job started.";
+        match start_again(job, tasks_dir, ticket_id) {
+            Ok(note) => end_unfinished_job(job_id, ticket_id, &format!("{message} {note}"), true, None, tasks_dir),
+            Err(why) => update_job_failure(job_id, ticket_id, format!("{message}{why}"), tasks_dir),
+        }
         return;
     }
     let Some(agent) = harness_agent(runner_kind) else {
@@ -592,6 +601,34 @@ pub(super) fn finish_orphaned_job(
     };
     let why = "The lotar process running the job exited before its turn ended";
     resume_session_to_end(job_id, runner_kind, agent, name, profile, tasks_dir, ticket_id, config, why, job.host.as_deref());
+}
+
+/// Queue a job cut off in its worktree setup to start again first, as it was
+/// asked for: it reached no session, so a `continue` still continues (DEV-1835).
+/// The job's note, or why it doesn't start again: its ticket changed
+/// meanwhile, or this was its second cut-off.
+fn start_again(job: &crate::services::agent_active_jobs::ActiveJob, tasks_dir: &std::path::Path, ticket_id: &str) -> Result<String, String> {
+    // A record of an older build has no request to run again. A job on its
+    // usage fallback goes back to the profile's usual route (DEV-963).
+    let Some(request) = job.unrouted_request.as_ref().or(job.request.as_ref()) else {
+        return Err(String::new());
+    };
+    let request = AgentJobCreateRequest { ticket_id: ticket_id.to_string(), ..request.clone() };
+    let assignee = restored_assignee(job.assignee_at_start.clone());
+    let mut retry = AgentQueueService::setup_retry(tasks_dir, &request, &job.started_at, assignee.as_ref().map(Option::as_deref))
+        .map_err(|why| format!(" It doesn't start again: {why}."))?;
+    let agent = job.agent.as_deref().unwrap_or(&job.runner);
+    if !crate::services::agent_active_jobs::note_setup_rerun(tasks_dir, ticket_id, agent) {
+        return Err(" It started again after such a cut-off already, so it doesn't start again by itself.".to_string());
+    }
+    retry.fallback_not_before.clone_from(&job.fallback_not_before);
+    retry.fallback_limited.clone_from(&job.fallback_limited);
+    save_retry(tasks_dir, &job.job_id, ticket_id, |carried| {
+        retry.carried_outcome = carried;
+        AgentQueueService::requeue_first(tasks_dir, &retry)
+    })
+    .ok_or_else(|| " It couldn't be queued to start again.".to_string())?;
+    Ok("Paused, not failed: the job starts again once, first in the queue.".to_string())
 }
 
 /// Resume the session `name` in this process and end the job with its turn:
