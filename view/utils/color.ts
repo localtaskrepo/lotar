@@ -59,9 +59,16 @@ export function relativeLuminance(hex: string): number {
     return 0.2126 * r + 0.7152 * g + 0.0722 * b
 }
 
+/** WCAG contrast ratio of two colours, from 1 (equal) to 21 (black on white). */
+export function contrastRatio(a: string, b: string): number {
+    const la = relativeLuminance(a)
+    const lb = relativeLuminance(b)
+    return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05)
+}
+
+/** Black or white, whichever has the higher contrast with `hex` (always at least 4.5:1). */
 export function getContrastingColor(hex: string): '#000000' | '#ffffff' {
-    const luminance = relativeLuminance(hex)
-    return luminance > 0.55 ? '#000000' : '#ffffff'
+    return contrastRatio(hex, '#000000') > contrastRatio(hex, '#ffffff') ? '#000000' : '#ffffff'
 }
 
 export function withAlpha(hex: string, alpha: number): string {

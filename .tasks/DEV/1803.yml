@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-25T06:29:16.530968+00:00
-modified: 2026-12-25T10:00:31.125969+00:00
+modified: 2026-12-25T10:24:45.773391+00:00
 effort: 2.29pt
 relationships:
   related:
@@ -64,6 +64,30 @@ comments:
     - **Not rerun:** `npm run test:changed` (fix agent ran it; the merge runs the full suites).
     - **Findings:** none.
   job: job-20261225T095717.319Z-95
+- date: 2026-12-25T10:24:44.596484+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1803` is in `main`.
+
+    - Rebased `agent/DEV-1803` onto `main` (`bef38caf6219`): `9a3e2666f5e3`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 16 min on `9a3e2666f5e3`: https://github.com/localtaskrepo/lotar/actions/runs/51767898878
+    - Fast-forwarded `main` to `9a3e2666f5e3`
+    - Amended the pending `.tasks` changes into the merged commit: `ec8d0e75eac3`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: ec8d0e75e
+      what: 'DEV-1803 Sprint insights: the velocity chart stacks completed on committed, so 1 of 6 done is drawn as 7'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51767898878'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51767898878'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51767898878'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A19b5d58477d0df0bf8871d48d125b5df3bed81f2f41e3fd8e736f210b2d7d8bd
 - attachment: velocity-after-dark-1440.4ad373a8307ff8a17fb4c1d62f77d2e8.png
@@ -97,6 +121,7 @@ description: |-
 tags:
 - ui
 - spare
+- live-pending
 history:
 - at: 2026-12-25T06:30:00.693470+00:00
   actor: claude
@@ -193,4 +218,10 @@ history:
   - field: tags
     old: ui, spare, review-passed
     new: ui, spare
+- at: 2026-12-25T10:24:45.773391+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, live-pending
 fix_provider: claude

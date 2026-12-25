@@ -19,7 +19,7 @@ Open the Preferences view from the main navigation (top-right menu). All setting
 
 1. Enable **Use custom accent color** to replace the theme's accent colour (in every theme).
 2. Pick a color with the visual picker or type a hex value (normalized automatically).
-3. Preview chip shows foreground contrast, and focus rings/buttons update immediately.
+3. The preview chip shows the text colour used on the accent: black or white, whichever has the higher contrast. Focus rings and buttons update immediately.
 4. Use **Reset** to return to the default accent and disable the override.
 
 Accent choices are stored in `localStorage` (`lotar.accent`). Disable the toggle to fall back to the theme defaults at any time.

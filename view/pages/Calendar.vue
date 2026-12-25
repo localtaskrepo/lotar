@@ -1322,8 +1322,8 @@ watch(showSprints, (enabled, previous) => {
   border-color: color-mix(in oklab, var(--fg) 25%, transparent);
 }
 .month-picker__month.active {
-  background: var(--accent, color-mix(in oklab, var(--fg) 18%, transparent));
-  color: var(--accent-contrast, inherit);
+  background: var(--color-accent);
+  color: var(--color-accent-contrast);
   border-color: transparent;
 }
 

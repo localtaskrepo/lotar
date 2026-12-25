@@ -1,6 +1,6 @@
 import { ref } from 'vue'
 import { storageGet, storageRemove, storageSet } from './storage'
-import { darken, getContrastingColor, normalizeHex, withAlpha } from './color'
+import { contrastRatio, darken, getContrastingColor, normalizeHex, withAlpha } from './color'
 import { DEFAULT_THEME, effectivePalette, formatThemeValue, parseThemeValue } from './themes'
 
 /** Light/dark mode choice (kept under its historic name and storage key). */
@@ -128,6 +128,18 @@ export function readAccentPreference(): string | null {
     return normalizeHex(stored ?? undefined)
 }
 
+/**
+ * The accent darkened by up to 20%, for hovered buttons and accent-coloured
+ * text: less when button text in `contrast` would drop below WCAG's 4.5:1.
+ */
+function strongAccent(accent: string, contrast: string): string {
+    for (let percent = 20; percent > 0; percent -= 1) {
+        const strong = darken(accent, percent / 100)
+        if (contrastRatio(strong, contrast) >= 4.5) return strong
+    }
+    return accent
+}
+
 export function applyAccentPreference(accent: string | null) {
     if (typeof document === 'undefined') return
     const root = document.documentElement
@@ -140,8 +152,8 @@ export function applyAccentPreference(accent: string | null) {
     }
     const normalized = normalizeHex(accent)
     if (!normalized) return
-    const strong = darken(normalized, 0.2)
     const contrast = getContrastingColor(normalized)
+    const strong = strongAccent(normalized, contrast)
     root.style.setProperty('--color-accent', normalized)
     root.style.setProperty('--color-accent-strong', strong)
     root.style.setProperty('--color-accent-contrast', contrast)
