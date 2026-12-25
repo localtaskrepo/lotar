@@ -2,7 +2,7 @@ use crate::config::manager::ConfigManager;
 use crate::config::types::ResolvedConfig;
 use crate::errors::LoTaRResult;
 use crate::storage::identity::{NumberScope, is_bare_number};
-use crate::utils::project::resolve_project_input;
+use crate::utils::project::{find_project, resolve_project_input};
 use crate::workspace::TasksDirectoryResolver;
 
 /// Project detection and resolution logic
@@ -26,8 +26,7 @@ impl ProjectResolver {
         match (explicit_project, id_project) {
             // Both explicit project and task ID prefix provided
             (Some(explicit), Some(ref id_prefix)) => {
-                // Validate the explicit project name format
-                self.validate_project_name(explicit)?;
+                self.check_project_name(explicit)?;
 
                 // Check if explicit project matches the task ID prefix
                 // The explicit project could be either the prefix itself or the full project name
@@ -48,8 +47,7 @@ impl ProjectResolver {
             }
             // Only explicit project provided
             (Some(explicit), None) => {
-                // Validate the explicit project name
-                self.validate_project_name(explicit)?;
+                self.check_project_name(explicit)?;
                 // Resolve project name to its prefix
                 let resolved_prefix = self.resolve_project_name_to_prefix(explicit);
                 Ok(resolved_prefix)
@@ -80,15 +78,20 @@ impl ProjectResolver {
         resolve_project_input(project_name, self.tasks_dir.as_path())
     }
 
-    /// Validate project name format
-    fn validate_project_name(&self, project_name: &str) -> LoTaRResult<()> {
+    /// An existing project is named by its prefix or configured name, whatever
+    /// characters that has; only a new name is checked (DEV-1831).
+    fn check_project_name(&self, project_name: &str) -> LoTaRResult<()> {
         if project_name.is_empty() {
             return Err("Project name cannot be empty".into());
         }
 
-        // Project names should be alphanumeric (allowing underscores, hyphens, and spaces)
-        // but not special characters like ! ? @ etc.
-        if !project_name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-' || c == ' ') {
+        if find_project(project_name, &self.tasks_dir).is_some() {
+            return Ok(());
+        }
+
+        // Letters and digits of any script, as in a prefix, plus underscores,
+        // hyphens, and spaces, but not special characters like ! ? @ etc.
+        if !project_name.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '-' || c == ' ') {
             return Err(
                 format!("Invalid project name '{}'. Project names can only contain letters, numbers, underscores, hyphens, and spaces", project_name).into()
             );

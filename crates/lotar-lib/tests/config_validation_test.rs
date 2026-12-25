@@ -766,9 +766,14 @@ fn test_prefix_format_validation() {
     let result = validator.validate_prefix_format("ABC@123");
     assert!(result.has_errors());
 
-    // Test prefix exceeding max length (should error)
-    let result = validator.validate_prefix_format("THIS_PREFIX_IS_MUCH_TOO_LONG");
-    assert!(result.has_errors());
+    // The same grammar as the project folders (DEV-1831)
+    for prefix in ["ÉTÉ", "dev-ops", "THIS_PREFIX_IS_LONG_BUT_VALID"] {
+        assert!(!validator.validate_prefix_format(prefix).has_errors(), "{prefix}");
+    }
+    let too_long = "A".repeat(65);
+    for prefix in ["A B", "A/B", "AB!", "_AB", too_long.as_str()] {
+        assert!(validator.validate_prefix_format(prefix).has_errors(), "{prefix}");
+    }
 }
 
 #[test]

@@ -8,7 +8,6 @@ pub struct ConfigValidator {
     tasks_dir: std::path::PathBuf,
 }
 
-const MAX_PREFIX_LENGTH: usize = 20;
 const LONG_PREFIX_WARNING_THRESHOLD: usize = 12;
 
 /// The status role lists of a global, project or resolved config, with their
@@ -436,28 +435,18 @@ impl ConfigValidator {
             return;
         }
 
-        if prefix.len() > MAX_PREFIX_LENGTH {
+        if let Err(message) = crate::storage::safety::validate_project_prefix(prefix) {
             result.add_error(
-                ValidationError::error(
-                    Some("default_project".to_string()),
-                    format!("Prefix is too long ({} characters); maximum supported length is {}", prefix.len(), MAX_PREFIX_LENGTH),
-                )
-                .with_fix(format!("Use a shorter prefix of at most {} characters", MAX_PREFIX_LENGTH)),
+                ValidationError::error(Some("default_project".to_string()), message)
+                    .with_fix("Use only letters, numbers, underscores, and hyphens, starting with a letter or number".to_string()),
             );
             return;
         }
 
-        if prefix.len() > LONG_PREFIX_WARNING_THRESHOLD {
+        if prefix.chars().count() > LONG_PREFIX_WARNING_THRESHOLD {
             result.add_error(
                 ValidationError::warning(Some("default_project".to_string()), "Prefix is quite long, shorter prefixes are more practical".to_string())
                     .with_fix("Consider using a 2-4 character prefix".to_string()),
-            );
-        }
-
-        if !prefix.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') {
-            result.add_error(
-                ValidationError::error(Some("default_project".to_string()), "Prefix contains invalid characters".to_string())
-                    .with_fix("Use only letters, numbers, underscores, and hyphens".to_string()),
             );
         }
     }

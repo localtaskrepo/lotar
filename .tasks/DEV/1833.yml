@@ -1,16 +1,18 @@
 title: Codex's same-day reset "try again at 5:09 PM" isn't read, so the paused job retries every hour until then
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-25T17:08:21.836433+00:00
-modified: 2026-12-25T17:25:30.318742+00:00
+modified: 2026-12-25T17:31:41.358314+00:00
 effort: 2.28pt
 relationships:
   related:
   - standards:STD-1424
   - DEV-1196
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aae9a27dc9f07f8477b7d06076af4fdcd397d73d0f85c3c6d852cb4464dc1414e
 description: |-
   Codex names a reset on the same day without a date: `try again at 5:09 PM`. lotar doesn't read it and waits its default hour. Found in STD-1424.
 
@@ -50,3 +52,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-25T17:31:35.275339+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-25T17:31:41.358314+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aae9a27dc9f07f8477b7d06076af4fdcd397d73d0f85c3c6d852cb4464dc1414e

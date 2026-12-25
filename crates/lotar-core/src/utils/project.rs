@@ -201,7 +201,11 @@ fn project_folders(tasks_dir: &std::path::Path) -> Vec<String> {
 /// gave one task two IDs (DEV-269). A name that differs only in case
 /// resolves to the existing folder's spelling on every platform.
 fn existing_folder(folders: &[String], candidate: &str) -> Option<String> {
-    folders.iter().find(|name| name.as_str() == candidate).or_else(|| folders.iter().find(|name| name.eq_ignore_ascii_case(candidate))).cloned()
+    folders.iter().find(|name| name.as_str() == candidate).or_else(|| folders.iter().find(|name| same_ignoring_case(name, candidate))).cloned()
+}
+
+fn same_ignoring_case(a: &str, b: &str) -> bool {
+    a.to_lowercase() == b.to_lowercase()
 }
 
 fn find_project_in(input: &str, tasks_dir: &std::path::Path, folders: &[String]) -> Option<String> {
@@ -237,7 +241,7 @@ pub fn resolve_project_input(input: &str, tasks_dir: &std::path::Path) -> String
         let Some(folder) = existing_folder(&folders, &candidate) else {
             return candidate;
         };
-        if configured_name(tasks_dir, &folder).is_none_or(|name| name.eq_ignore_ascii_case(input)) {
+        if configured_name(tasks_dir, &folder).is_none_or(|name| same_ignoring_case(&name, input)) {
             return folder;
         }
         candidate = format!("{generated_prefix}{suffix}");
@@ -252,6 +256,12 @@ pub fn existing_project(input: &str, tasks_dir: &std::path::Path) -> Result<Stri
     let roots: Vec<&std::path::Path> = std::iter::once(tasks_dir).chain(nested.iter().map(std::path::PathBuf::as_path)).collect();
     let input = input.trim();
     roots.iter().find_map(|root| project_in(input, root)).ok_or_else(|| unknown_project(input, &roots))
+}
+
+/// The project that has `input` as its prefix or configured name, here or in a workspace nested next to this one.
+pub fn find_project_here_or_nested(input: &str, tasks_dir: &std::path::Path) -> Option<String> {
+    find_project(input, tasks_dir)
+        .or_else(|| crate::storage::locator::StorageLocator::candidate_task_roots(tasks_dir).iter().find_map(|root| find_project(input, root)))
 }
 
 /// The existing project folder [`resolve_project_input`] gives for `input`.

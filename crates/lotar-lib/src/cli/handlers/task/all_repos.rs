@@ -77,6 +77,11 @@ impl AllRepos {
         Ok(all)
     }
 
+    /// Whether a listed folder has a project with `name` as its prefix or configured name.
+    pub(super) fn names_project(here: &TasksDirectoryResolver, name: &str) -> bool {
+        registered(&here.path).0.iter().flat_map(|repo| &repo.roots).any(|root| find_project(name, root).is_some())
+    }
+
     pub(super) fn configs(&self) -> Vec<&ResolvedConfig> {
         self.folders.iter().map(|folder| &folder.config).collect()
     }

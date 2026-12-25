@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-25T15:45:18.187834+00:00
-modified: 2026-12-25T17:14:09.184778+00:00
+modified: 2026-12-25T17:31:40.975082+00:00
 effort: 2.28pt
 relationships:
   depends_on:
@@ -71,6 +71,30 @@ comments:
     - Reran: `node ~/Development/standards/scripts/worktree.ts create` (ok); `cargo nextest run --cargo-profile dev --workspace -E 'test(/dev1825_unknown_project_read_test::/) | test(/mcp_server_tests::/)'`: 44 passed; `cargo clippy --all-targets --all-features -- -D warnings`: clean; `rustfmt --check` and `prettier --check` on the changed files: clean.
     - No minor findings filed.
   job: job-20261225T165220.966Z-86
+- date: 2026-12-25T17:31:37.918313+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1829` is in `main`.
+
+    - Rebase onto `main` changed nothing (`96772648cd62`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `96772648cd62`: https://github.com/localtaskrepo/lotar/actions/runs/51820621183
+    - Fast-forwarded `main` to `96772648cd62`
+    - Amended the pending `.tasks` changes into the merged commit: `88b226749e57`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 88b226749
+      what: DEV-1829 MCP project_stats answers 0 open, 0 done for a project that doesn't exist; REST answers 404
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51820621183'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51820621183'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51820621183'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3e7043fc9c202d0cc4df81f3276a20dad4191011225ba6f59c4cac66717b8fcd
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A767252a9e76b63aa78b61d7b1b08731107291af53f56037a354b660011fe4d86
@@ -94,7 +118,7 @@ description: |-
   - [x] `docs/help/mcp-tools.md` (`project_stats`) says it.
 tags:
 - spare
-- fix-retried
+- live-pending
 history:
 - at: 2026-12-25T15:45:32.525642+00:00
   actor: claude
@@ -195,4 +219,10 @@ history:
   - field: tags
     old: spare, fix-retried, review-passed
     new: spare, fix-retried
+- at: 2026-12-25T17:31:40.975082+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, fix-retried
+    new: spare, live-pending
 fix_provider: claude

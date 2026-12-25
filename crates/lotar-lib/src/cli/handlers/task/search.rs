@@ -10,7 +10,7 @@ use crate::errors::LoTaRResult;
 use crate::services::task_list::{FieldSum, QueryFolder, TaskQueryInput, sum_field};
 use crate::storage::DeletionFilter;
 use crate::storage::layout::ArchiveFilter;
-use crate::utils::project::existing_project;
+use crate::utils::project::{existing_project, find_project_here_or_nested};
 use crate::utils::text_search::{SearchQuery, Searchable};
 use crate::workspace::{TasksDirectoryResolver, TasksDirectorySource};
 use jiff::Timestamp;
@@ -28,7 +28,9 @@ impl CommandHandler for SearchHandler {
         if args.all_repos {
             return Self::list_all_repos(args, project, resolver, renderer);
         }
-        let ctx = TaskCommandContext::for_reading(resolver, project, None)?;
+        // By its prefix: a name such as `API v2.0` is only known in the workspace that holds the project.
+        let named = project.and_then(|name| find_project_here_or_nested(name, &resolver.path));
+        let ctx = TaskCommandContext::for_reading(resolver, named.as_deref().or(project), None)?;
         let project_prefix = project.map(|name| existing_project(name, &resolver.path)).transpose()?;
         Self::settle_q_arguments(&mut args, || scope_configs(project_prefix.as_deref(), resolver))?;
         let mut input = Self::query_input(&args, project_prefix)?;
@@ -80,7 +82,7 @@ impl SearchHandler {
         resolver: &TasksDirectoryResolver,
         renderer: &crate::output::OutputRenderer,
     ) -> LoTaRResult<()> {
-        if project.is_some() {
+        if project.is_some_and(|name| !AllRepos::names_project(resolver, name)) {
             // Refuses a malformed name, as without the flag.
             ProjectResolver::new(resolver)?.resolve_project("", project)?;
         }
