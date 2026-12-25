@@ -241,6 +241,8 @@ fn relationship_rest_rejects_invalid_queries_and_cycles_without_changes() {
         }),
     );
     assert_eq!(status, 400, "{response}");
+    assert_eq!(response["error"]["code"], "INVALID_ARGUMENT", "{response}");
+    assert!(response.to_string().contains("TEST-2 depends-on TEST-1 creates a cycle"), "{response}");
     assert_eq!(fixture.bytes(), before_cycle);
 }
 
@@ -268,6 +270,8 @@ fn relationship_singleton_replacement_is_guarded_and_updates_old_parent() {
                 }),
             );
             assert_eq!(status, 400, "{kind}: {response}");
+            assert_eq!(response["error"]["code"], "INVALID_ARGUMENT", "{response}");
+            assert!(response.to_string().contains("with --expected-current TEST-2 (REST and MCP: expected_current)"), "{response}");
             assert_eq!(fixture.bytes(), before);
         }
         let (status, response) = fixture.request(

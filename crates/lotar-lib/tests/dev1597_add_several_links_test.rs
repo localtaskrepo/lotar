@@ -99,7 +99,7 @@ fn one_refused_link_stores_none_and_every_refused_one_is_named() {
         "- related RL-99: Relationship task 'RL-99' is missing",
         "- related not an id: Invalid relationship task 'not an id'",
         "- related none:RL-1: cross-repo task is unresolved",
-        "- depends_on RL-2: creates a self-link or cycle",
+        "- depends_on RL-2: creates a cycle",
         "- parent RL-5: RL-1 already has parent RL-6",
     ] {
         assert!(out.contains(line), "{line}: {out}");
@@ -109,7 +109,7 @@ fn one_refused_link_stores_none_and_every_refused_one_is_named() {
 
     // Links that only conflict with each other.
     let (ok, out) = add(dir, &["RL-3", "--depends-on", "RL-4", "--blocks", "RL-4"]);
-    assert!(!ok && out.contains("- depends_on RL-4: creates") && out.contains("- blocks RL-4: creates"), "{out}");
+    assert!(!ok && out.contains("- depends_on RL-4: creates a cycle") && out.contains("- blocks RL-4: creates a cycle"), "{out}");
     let (ok, out) = add(dir, &["RL-5", "RL-1", "RL-3", "--kind", "children"]);
     assert!(!ok && out.contains("- children RL-1: RL-1 already has parent RL-6"), "{out}");
     assert_eq!(files(dir), before);

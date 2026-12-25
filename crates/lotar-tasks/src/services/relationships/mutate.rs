@@ -122,13 +122,15 @@ pub(super) fn apply_edge(inventory: &Inventory, root: &Path, tasks: &mut BTreeMa
     Ok(())
 }
 
-pub(super) fn validate_additions(inventory: &Inventory, root: &Path, before: &BTreeSet<Edge>, after: &BTreeSet<Edge>) -> LoTaRResult<()> {
+/// Refuse links that can't be added. `focus` is the task being edited: the
+/// error names a link as that task lists it.
+pub(super) fn validate_additions(inventory: &Inventory, root: &Path, before: &BTreeSet<Edge>, after: &BTreeSet<Edge>, focus: &str) -> LoTaRResult<()> {
     let conflicting = conflicting_edges(after);
     for e in after.difference(before) {
         inventory.active_local(root, &e.0)?;
         inventory.active_local(root, &e.1)?;
         if conflicting.contains(e) {
-            return Err(invalid(format!("Relationship {:?} {} -> {} creates a self-link, cycle, or parent conflict", e.2, e.0, e.1)));
+            return Err(invalid(conflict(e, after, focus)));
         }
     }
     // Unknown local tasks could conceal a cycle or a second parent. Removal
@@ -137,6 +139,41 @@ pub(super) fn validate_additions(inventory: &Inventory, root: &Path, before: &BT
         return Err(invalid("Relationship additions require a complete, unambiguous task inventory"));
     }
     Ok(())
+}
+
+const SELF_LINK: &str = "links the task to itself";
+const CYCLE: &str = "creates a cycle";
+
+/// Why the conflicting link `e` is refused, seen from the task `focus`.
+fn conflict(e: &Edge, edges: &BTreeSet<Edge>, focus: &str) -> String {
+    let (id, _) = holder(e);
+    if e.0 != e.1
+        && let Some(other) = edges.iter().find(|other| *other != e && same_slot(other, e))
+    {
+        return has_already(id, e.2, holder(other).1);
+    }
+    let (kind, target) = match e.2 {
+        RelationshipKind::Dependency if e.1 == focus => ("depends-on", &e.0),
+        RelationshipKind::Dependency => ("blocks", &e.1),
+        RelationshipKind::Hierarchy if e.1 == focus => ("parent", &e.0),
+        RelationshipKind::Hierarchy => ("children", &e.1),
+        RelationshipKind::Related => ("related", &e.1),
+        RelationshipKind::Fixes => ("fixes", &e.1),
+        RelationshipKind::Duplicate => ("duplicate-of", &e.1),
+    };
+    let source = if target == &e.0 { &e.1 } else { &e.0 };
+    format!("{source} {kind} {target} {}", if e.0 == e.1 { SELF_LINK } else { CYCLE })
+}
+
+/// For a parent or duplicate link, the task that can have only one of them
+/// and the one it has.
+fn holder(e: &Edge) -> (&str, &str) {
+    if e.2 == RelationshipKind::Hierarchy { (&e.1, &e.0) } else { (&e.0, &e.1) }
+}
+
+/// Whether both links are the one parent, or the one duplicate, of a task.
+fn same_slot(a: &Edge, b: &Edge) -> bool {
+    a.2 == b.2 && matches!(a.2, RelationshipKind::Hierarchy | RelationshipKind::Duplicate) && holder(a).0 == holder(b).0
 }
 
 /// Stage reciprocal differences in an existing task transaction. The primary
@@ -206,7 +243,7 @@ fn plan_task_change(
         after.remove(e);
     }
     after.extend(new.iter().cloned());
-    validate_additions(&inventory, &storage.root_path, &before, &after)?;
+    validate_additions(&inventory, &storage.root_path, &before, &after, id)?;
     Ok((inventory, old, new))
 }
 
@@ -282,8 +319,10 @@ fn mutate_cross_repo(storage: &Storage, request: &RelationshipMutationRequest, r
                 let expected =
                     request.expected_current.as_deref().map(|raw| crate::services::external_tasks::canonical(raw).unwrap_or_else(|| inventory.key(raw)));
                 match expected {
-                    None => return Err(invalid("Scalar relationship replacement requires expected_current")),
-                    Some(expected) if expected != current_key => return Err(invalid("Expected current relationship is stale or conflicting")),
+                    None => return Err(invalid(has_already(&source, RelationshipKind::Hierarchy, &current_key))),
+                    Some(expected) if expected != current_key => {
+                        return Err(invalid(not_current(&source, RelationshipKind::Hierarchy, &expected, Some(&current_key))));
+                    }
                     Some(_) => {}
                 }
                 // A parent in this repo also loses the child from its
@@ -453,31 +492,37 @@ pub fn mutate(storage: &Storage, request: &RelationshipMutationRequest) -> LoTaR
             after.remove(&e);
             removals.push(e.clone());
         } else {
+            // Before the hint to replace a parent, which would not help here.
+            if e.0 == e.1 && !before.contains(&e) {
+                return Err(invalid(format!("{request_source} {} {request_source} {SELF_LINK}", request.kind.name().replace('_', "-"))));
+            }
             // The graph leaves out a parent in another repo (DEV-1063), so
             // it would be overwritten unseen: it is removed first instead.
             if e.2 == RelationshipKind::Hierarchy
-                && let Some(external) = inventory
-                    .unique(&e.1)
-                    .and_then(|record| record.task.as_ref())
-                    .and_then(|task| task.relationships.parent.as_deref())
-                    .and_then(crate::services::external_tasks::canonical)
+                && let Some(external) = external_parent(&inventory, &e.1)
             {
-                return Err(invalid(format!("{} has the parent {external} in another repo; remove it first", e.1)));
+                return Err(invalid(external_first(&e.1, &external)));
             }
             if matches!(e.2, RelationshipKind::Hierarchy | RelationshipKind::Duplicate) {
-                let current: Vec<_> = after
-                    .iter()
-                    .filter(|other| other.2 == e.2 && if e.2 == RelationshipKind::Hierarchy { other.1 == e.1 } else { other.0 == e.0 })
-                    .cloned()
-                    .collect();
-                let expected = request.expected_current.as_deref().map(|p| inventory.key(p));
-                let current_target = current.first().map(|old| if e.2 == RelationshipKind::Hierarchy { old.0.clone() } else { old.1.clone() });
-                if current.len() > 1 || (expected.is_some() && expected != current_target) {
-                    return Err(invalid("Expected current relationship is stale or conflicting"));
+                let current: Vec<_> = after.iter().filter(|other| same_slot(other, &e)).cloned().collect();
+                let id = holder(&e).0;
+                if current.len() > 1 {
+                    let several = if e.2 == RelationshipKind::Hierarchy { "has several parents" } else { "is a duplicate of several tasks" };
+                    let others = current.iter().map(|old| holder(old).1).collect::<Vec<_>>().join(", ");
+                    return Err(invalid(format!("{id} {several} ({others}); remove the wrong ones first")));
                 }
-                if current.first().is_some_and(|old| *old != e) {
+                let expected = request.expected_current.as_deref().map(|p| inventory.key(p));
+                let current_target = current.first().map(|old| holder(old).1);
+                if let Some(expected) = &expected
+                    && Some(expected.as_str()) != current_target
+                {
+                    return Err(invalid(not_current(id, e.2, expected, current_target)));
+                }
+                if let Some(old) = current.first()
+                    && *old != e
+                {
                     if expected.is_none() {
-                        return Err(invalid("Scalar relationship replacement requires expected_current"));
+                        return Err(invalid(has_already(id, e.2, holder(old).1)));
                     }
                     for old in current {
                         after.remove(&old);
@@ -489,7 +534,7 @@ pub fn mutate(storage: &Storage, request: &RelationshipMutationRequest) -> LoTaR
             }
             after.insert(e.clone());
         }
-        validate_additions(&inventory, &storage.root_path, &before, &after)?;
+        validate_additions(&inventory, &storage.root_path, &before, &after, &request_source)?;
         let mut tasks = BTreeMap::new();
         for old in removals {
             apply_edge(&inventory, &storage.root_path, &mut tasks, &old, None)?;
@@ -545,7 +590,7 @@ pub fn add_links(storage: &Storage, request: &RelationshipAddRequest) -> LoTaRRe
                 Some(Err(reason)) => Err(reason.clone()),
                 Some(Ok(())) => {
                     let task = edited_task(&mut tasks, &inventory, &source)?;
-                    add_cross_repo(task, &source, link, &after).map(|added| (link.target.clone(), added))
+                    add_cross_repo(task, &source, link, &after, &before, &inventory).map(|added| (link.target.clone(), added))
                 }
                 None => match inventory.active_local(&storage.root_path, &link.target) {
                     Err(LoTaRError::ValidationError(reason)) => Err(reason),
@@ -557,7 +602,9 @@ pub fn add_links(storage: &Storage, request: &RelationshipAddRequest) -> LoTaRRe
                         } else if after.contains(&e) {
                             // An old and a new ID of one moved task.
                             continue;
-                        } else if let Some(reason) = occupied(&e, &after, &inventory, &tasks) {
+                        } else if e.0 == e.1 {
+                            Err(SELF_LINK.into())
+                        } else if let Some(reason) = occupied(&e, &after, &before, &inventory, &tasks) {
                             Err(reason)
                         } else {
                             after.insert(e.clone());
@@ -573,12 +620,12 @@ pub fn add_links(storage: &Storage, request: &RelationshipAddRequest) -> LoTaRRe
             }
         }
         let conflicting = conflicting_edges(&after);
-        refused.extend(added.iter().filter(|(e, _)| conflicting.contains(e)).map(|(_, link)| (link.clone(), "creates a self-link or cycle".to_string())));
+        refused.extend(added.iter().filter(|(e, _)| conflicting.contains(e)).map(|(_, link)| (link.clone(), CYCLE.to_string())));
         if !refused.is_empty() {
             let lines: String = refused.iter().map(|(link, reason)| format!("\n- {} {}: {reason}", link.kind.name(), link.target)).collect();
             return Err(invalid(format!("No link was added to {source}; refused {} of {}:{lines}", refused.len(), wanted.len())));
         }
-        validate_additions(&inventory, &storage.root_path, &before, &after)?;
+        validate_additions(&inventory, &storage.root_path, &before, &after, &source)?;
         for (e, _) in &added {
             apply_edge(&inventory, &storage.root_path, &mut tasks, e, Some(&source))?;
         }
@@ -589,15 +636,27 @@ pub fn add_links(storage: &Storage, request: &RelationshipAddRequest) -> LoTaRRe
 
 /// Add a link to a task in another repo to `task`, the edited `source`:
 /// whether it is new, or why it is refused.
-fn add_cross_repo(task: &mut Task, source: &str, link: &RelationshipLink, edges: &BTreeSet<Edge>) -> Result<bool, String> {
+fn add_cross_repo(
+    task: &mut Task,
+    source: &str,
+    link: &RelationshipLink,
+    edges: &BTreeSet<Edge>,
+    before: &BTreeSet<Edge>,
+    inventory: &Inventory,
+) -> Result<bool, String> {
     let same = |raw: &String| crate::services::external_tasks::canonical(raw).as_ref() == Some(&link.target);
     if link.kind == RelationshipField::Parent {
         if task.relationships.parent.as_ref().is_some_and(same) {
             return Ok(false);
         }
-        let local = edges.iter().find(|e| e.2 == RelationshipKind::Hierarchy && e.1 == source).map(|e| &e.0);
-        if let Some(current) = local.or(task.relationships.parent.as_ref()) {
-            return Err(has_already(source, "parent", current));
+        if let Some(local) = edges.iter().find(|e| e.2 == RelationshipKind::Hierarchy && e.1 == source) {
+            let reason = if before.contains(local) { has_already } else { taken_in_call };
+            return Err(reason(source, local.2, &local.0));
+        }
+        if let Some(current) = task.relationships.parent.as_deref().and_then(crate::services::external_tasks::canonical) {
+            let stored = external_parent(inventory, source).is_some();
+            let reason = if stored { has_already } else { taken_in_call };
+            return Err(reason(source, RelationshipKind::Hierarchy, &current));
         }
         task.relationships.parent = Some(link.target.clone());
         return Ok(true);
@@ -613,19 +672,57 @@ fn add_cross_repo(task: &mut Task, source: &str, link: &RelationshipLink, edges:
 /// Why the new parent or duplicate link `e` is refused: its task has
 /// another one, stored or added before it in the same request (`tasks`
 /// holds a new parent in another repo).
-fn occupied(e: &Edge, edges: &BTreeSet<Edge>, inventory: &Inventory, tasks: &BTreeMap<String, Task>) -> Option<String> {
-    match e.2 {
-        RelationshipKind::Hierarchy => {
-            let local = edges.iter().find(|other| other.2 == e.2 && other.1 == e.1).map(|other| other.0.clone());
-            let task = tasks.get(&e.1).or_else(|| inventory.unique(&e.1).and_then(|record| record.task.as_deref()));
-            let current = local.or_else(|| task?.relationships.parent.as_deref().and_then(crate::services::external_tasks::canonical))?;
-            Some(has_already(&e.1, "parent", &current))
-        }
-        RelationshipKind::Duplicate => edges.iter().find(|other| other.2 == e.2 && other.0 == e.0).map(|other| has_already(&e.0, "duplicate_of", &other.1)),
-        _ => None,
+fn occupied(e: &Edge, edges: &BTreeSet<Edge>, before: &BTreeSet<Edge>, inventory: &Inventory, tasks: &BTreeMap<String, Task>) -> Option<String> {
+    let id = holder(e).0;
+    if let Some(other) = edges.iter().find(|other| same_slot(other, e)) {
+        let reason = if before.contains(other) { has_already } else { taken_in_call };
+        return Some(reason(id, e.2, holder(other).1));
     }
+    if e.2 != RelationshipKind::Hierarchy {
+        return None;
+    }
+    if let Some(external) = external_parent(inventory, id) {
+        return Some(external_first(id, &external));
+    }
+    let added = tasks.get(id)?.relationships.parent.as_deref().and_then(crate::services::external_tasks::canonical)?;
+    Some(taken_in_call(id, e.2, &added))
 }
 
-fn has_already(id: &str, field: &str, current: &str) -> String {
-    format!("{id} already has {field} {current}; replace it in a call of its own that names the expected current one")
+/// The stored parent of `id` when it is in another repo.
+fn external_parent(inventory: &Inventory, id: &str) -> Option<String> {
+    inventory.unique(id)?.task.as_ref()?.relationships.parent.as_deref().and_then(crate::services::external_tasks::canonical)
+}
+
+/// `id` has another parent, or is a duplicate of another task: which, and
+/// how to replace it.
+fn has_already(id: &str, kind: RelationshipKind, current: &str) -> String {
+    let has = if kind == RelationshipKind::Hierarchy { "has parent" } else { "is a duplicate of" };
+    format!(
+        "{id} already {has} {current}; to replace it, set this link in a call of its own with --expected-current {current} (REST and MCP: expected_current)"
+    )
+}
+
+/// The expected current parent or duplicate of `id` is not the stored one.
+fn not_current(id: &str, kind: RelationshipKind, expected: &str, current: Option<&str>) -> String {
+    let reason = match current {
+        Some(current) => has_already(id, kind, current),
+        None if kind == RelationshipKind::Hierarchy => format!("{id} has no parent"),
+        None => format!("{id} is not a duplicate of any task"),
+    };
+    format!("{expected} is not the current one: {reason}")
+}
+
+/// A local parent never replaces one in another repo, also not when it is
+/// named as the expected one.
+fn external_first(id: &str, external: &str) -> String {
+    format!("{id} already has parent {external} in another repo; remove it first")
+}
+
+/// An earlier link of the same call takes the one place.
+fn taken_in_call(id: &str, kind: RelationshipKind, other: &str) -> String {
+    if kind == RelationshipKind::Hierarchy {
+        format!("this call already gives {id} the parent {other}")
+    } else {
+        format!("this call already makes {id} a duplicate of {other}")
+    }
 }

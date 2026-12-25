@@ -130,7 +130,7 @@ pub(crate) fn link_mentions(storage: &Storage, id: &str, text: &str, previous: &
         }
         let mut after = before.clone();
         after.extend(additions.iter().cloned());
-        validate_additions(&inventory, &storage.root_path, &before, &after)?;
+        validate_additions(&inventory, &storage.root_path, &before, &after, &source)?;
         let mut tasks = BTreeMap::new();
         for e in &additions {
             apply_edge(&inventory, &storage.root_path, &mut tasks, e, Some(source.as_str()))?;

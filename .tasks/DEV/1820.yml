@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-25T11:48:27.649597+00:00
-modified: 2026-12-25T12:25:31.817614+00:00
+modified: 2026-12-25T12:41:16.625363+00:00
 effort: 2.30pt
 relationships:
   related:
@@ -69,6 +69,33 @@ comments:
     - command: browser 390/1440/1920 light+dark
       result: passed
   job: job-20261225T121705.788Z-36
+- date: 2026-12-25T12:41:13.491513+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1820` is in `main`.
+
+    - Rebase onto `main` changed nothing (`7c49cd2d196c`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `7c49cd2d196c`: https://github.com/localtaskrepo/lotar/actions/runs/51784787331
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1820` onto `main` (`a944c4d82078`): `c2894600af40`
+    - The CI run passed on `7c49cd2d196c`, and the rebase onto `main` was clean: `c2894600af40` landed without a new run
+    - Fast-forwarded `main` to `c2894600af40`
+    - Amended the pending `.tasks` changes into the merged commit: `0ccbb4d56ec1`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 0ccbb4d56
+      what: 'DEV-1820 Narrow Tasks page: the Sort by select is blank when the list is sorted by a hidden column such as Effort'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51784787331, on `7c49cd2d196c` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51784787331, on `7c49cd2d196c` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51784787331, on `7c49cd2d196c` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9423c777e386bc7dbdbbf4a47a50bfc7220932e86f68b8dca937304a9dfbe0fa
 - attachment: tasks-after-dark-1440.fe28141ecd26c85f275ff81c1d321c26.png
@@ -98,6 +125,7 @@ description: |-
 tags:
 - ui
 - spare
+- live-pending
 history:
 - at: 2026-12-25T11:48:28.582563+00:00
   actor: claude
@@ -229,4 +257,10 @@ history:
   - field: tags
     old: ui, spare, review-passed
     new: ui, spare
+- at: 2026-12-25T12:41:16.625363+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, live-pending
 fix_provider: claude

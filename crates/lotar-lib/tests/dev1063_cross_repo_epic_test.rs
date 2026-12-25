@@ -121,7 +121,10 @@ fn a_parent_in_another_repo_shows_its_status_and_is_replaced_only_on_purpose() {
     let (_lotar, standards) = repos(sandbox.path());
 
     // Replacing the local parent STD-1 needs it named, and STD-1 loses the child.
-    assert!(failure(cli(&standards).output_of(&["task", "relationships", "add", "STD-2", "lotar:DEV-1", "--kind", "parent"])).contains("expected_current"));
+    assert!(
+        failure(cli(&standards).output_of(&["task", "relationships", "add", "STD-2", "lotar:DEV-1", "--kind", "parent"]))
+            .contains("STD-2 already has parent STD-1; to replace it, set this link in a call of its own with --expected-current STD-1")
+    );
     ok(cli(&standards).output_of(&["task", "relationships", "add", "STD-2", "lotar:DEV-1", "--kind", "parent", "--expected-current", "STD-1"]));
     assert_eq!(show(&standards, "STD-2")["relationships"]["parent"], "lotar:DEV-1");
     assert!(show(&standards, "STD-1").get("child_progress").is_none());

@@ -246,7 +246,10 @@ names every refused link and why. A link that exists already is reported and
 doesn't stop the others. The output has one line per link; `--format json` lists
 them in `links` (`kind`, `target`, `added`) next to `changed`, `changed_tasks`
 and `revision`, the fields a call with a single link answers. `--expected-current`
-works with a single link only. REST: `POST /api/relationships/add`.
+works with a single link only: a task that has a parent, or is a duplicate,
+gets another one only when the option names the current one, which the error of
+a refused call shows. A parent in another repo is replaced by one here only
+after you remove it. REST: `POST /api/relationships/add`.
 
 Kinds are relative to the first, focused task. Adding Depends on maintains the
 target's Blocks assertion; changing Depends on to Blocks reverses dependency

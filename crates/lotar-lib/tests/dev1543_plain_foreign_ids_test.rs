@@ -144,9 +144,9 @@ fn several_links(hub: bool) {
     // A parent in another repo counts as one, also for the new child's side.
     let before = tickets(&repos);
     let (ok, text) = link(&["--parent", "OPS-1", "--related", "OPS-1"]);
-    assert!(!ok && text.contains("- parent OPS-1: APP-1 already has parent lib:LIB-1"), "{text}");
+    assert!(!ok && text.contains("- parent OPS-1: APP-1 already has parent lib:LIB-1 in another repo; remove it first"), "{text}");
     let (ok, text) = run(&repos, &repos.app, hub, &["task", "relationships", "add", "OPS-1", "APP-1", "LIB-1", "--kind", "children"]);
-    assert!(!ok && text.contains("- children APP-1: APP-1 already has parent lib:LIB-1"), "{text}");
+    assert!(!ok && text.contains("- children APP-1: APP-1 already has parent lib:LIB-1 in another repo; remove it first"), "{text}");
     assert_eq!(tickets(&repos), before);
 }
 
