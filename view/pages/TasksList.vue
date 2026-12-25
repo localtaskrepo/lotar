@@ -45,6 +45,7 @@
       <FilterBar
         ref="filterBarRef"
         :statuses="statuses"
+        :blocked-statuses="blockedStatuses"
         :priorities="priorities"
         :types="types"
         :sprint-options="sprintFilterOptions"
@@ -319,6 +320,7 @@ const { add: addActivity, markTaskTouch, removeTaskTouch, touches: activityTouch
 const route = useRoute()
 const {
   statuses,
+  blockedStatuses,
   priorities,
   types,
   refresh: refreshConfig,

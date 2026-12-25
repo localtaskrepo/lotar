@@ -55,6 +55,7 @@
       <FilterBar
         ref="filterBarRef"
         :statuses="statuses"
+        :blocked-statuses="blockedStatuses"
         :priorities="priorities"
         :types="types"
         :sprint-options="sprintFilterOptions"
@@ -241,6 +242,7 @@ useListKeyNavigation('[data-board-card]')
 const { projects, refresh: refreshProjects, loading: loadingProjects } = useProjects()
 const {
   statuses,
+  blockedStatuses,
   priorities,
   types,
   offeredCustomFields: availableCustomFields,

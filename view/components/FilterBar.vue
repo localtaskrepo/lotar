@@ -145,8 +145,7 @@
           <section class="filter-bar__section" :aria-labelledby="controlId('quick-picks-title')">
             <h4 :id="controlId('quick-picks-title')" class="filter-bar__section-title">Quick picks</h4>
             <SmartListChips
-              :statuses="statuses"
-              :priorities="priorities"
+              :blocked-statuses="blockedStatuses"
               :value="smartChipsValue"
               :enable-due-soon="enableDueSoon"
               :enable-recent="enableRecent"
@@ -299,6 +298,8 @@ import UiSelect from './UiSelect.vue'
 const props = withDefaults(
   defineProps<{
     statuses?: string[]
+    /** The project's `issue.blocked_states`, behind the Blocked quick pick. */
+    blockedStatuses?: string[]
     priorities?: string[]
     types?: string[]
     sprintOptions?: Array<{ id: number; label: string }>

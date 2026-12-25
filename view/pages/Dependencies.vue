@@ -45,6 +45,7 @@
       <FilterBar
         ref="filterBarRef"
         :statuses="statuses"
+        :blocked-statuses="blockedStatuses"
         :priorities="priorities"
         :types="types"
         :sprint-options="sprintOptions"
@@ -367,6 +368,7 @@ const graphFilters = computed<Record<string, string>>((previous) => {
 const filterBarRef = ref<{ clear?: () => void } | null>(null)
 const {
   statuses,
+  blockedStatuses,
   priorities,
   types,
   offeredCustomFields: customFields,

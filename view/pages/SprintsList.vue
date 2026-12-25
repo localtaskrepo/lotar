@@ -76,6 +76,7 @@
       <FilterBar
         ref="filterBarRef"
         :statuses="statuses"
+        :blocked-statuses="blockedStatuses"
         :priorities="priorities"
         :types="types"
         :sprint-options="sprintFilterOptions"
@@ -234,6 +235,7 @@ const releaseFilterOptions = useReleaseFilterOptions(releaseList)
 const {
   sprintDefaults,
   statuses,
+  blockedStatuses,
   priorities,
   types,
   offeredCustomFields: availableCustomFields,

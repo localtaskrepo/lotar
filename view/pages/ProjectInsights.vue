@@ -24,6 +24,7 @@
       <FilterBar
         ref="filterBarRef"
         :statuses="statuses"
+        :blocked-statuses="blockedStatuses"
         :priorities="priorities"
         :types="types"
         :sprint-options="sprintFilterOptions"
@@ -217,6 +218,7 @@ const route = useRoute()
 const router = useRouter()
 const {
   statuses,
+  blockedStatuses,
   priorities,
   types,
   offeredCustomFields: availableCustomFields,

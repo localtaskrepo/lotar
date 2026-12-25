@@ -2,7 +2,7 @@
   <div class="row" style="gap: 8px; flex-wrap: wrap; align-items: center">
     <UiButton :variant="isMine ? 'primary' : ''" type="button" @click="toggleMine">Mine</UiButton>
     <UiButton :variant="isUnassigned ? 'primary' : ''" type="button" @click="toggleUnassigned">No assignee</UiButton>
-    <UiButton v-if="blocked" :variant="isBlocked ? 'primary' : ''" type="button" @click="toggleBlocked"
+    <UiButton v-if="blocked" :variant="isActive(blocked) ? 'primary' : ''" type="button" @click="toggle(blocked)"
       >Blocked</UiButton
     >
     <UiButton v-if="showDueSoonChip" :variant="isDueSoon ? 'primary' : ''" type="button" @click="toggleDueSoon"
@@ -32,26 +32,22 @@ import { featureQuickFilters, type FeatureQuickFilter } from '../features/regist
 import UiButton from './UiButton.vue'
 
 const props = defineProps<{
-  statuses?: string[]
-  priorities?: string[]
+  /** The project's `issue.blocked_states`; none: no Blocked chip. */
+  blockedStatuses?: string[]
   value?: Record<string, string>
   enableDueSoon?: boolean
   enableRecent?: boolean
 }>()
 const emit = defineEmits<{ (e: 'update:value', v: Record<string, string>): void }>()
 
-function normalize(s: string) {
-  return (s || '').toLowerCase().replace(/\s|[_-]/g, '')
-}
-function isBlockedLike(s: string) {
-  return normalize(s).includes('blocked')
-}
+type QuickFilter = Pick<FeatureQuickFilter, 'filters'>
 
-const blocked = computed(() => (props.statuses || []).find(isBlockedLike) || '')
+const blocked = computed<QuickFilter | null>(() =>
+  props.blockedStatuses?.length ? { filters: { status: props.blockedStatuses.join(',') } } : null,
+)
 
 const isMine = computed(() => (props.value?.assignee || '') === '@me')
 const isUnassigned = computed(() => (props.value?.assignee || '') === '__none__')
-const isBlocked = computed(() => !!blocked.value && (props.value?.status || '') === blocked.value)
 const showDueSoonChip = computed(() => props.enableDueSoon !== false)
 const showRecentChip = computed(() => props.enableRecent !== false)
 
@@ -65,7 +61,7 @@ function getNeeds(): string[] {
 const isNoEstimate = computed(() => getNeeds().includes('effort'))
 const valueSet = (csv: string | undefined) => new Set(listFromCsv(String(csv || '')).map((item) => item.toLowerCase()))
 // Active only for exactly the filter's values, in any order: another value of its keys switches to it on click.
-function isActive({ filters }: FeatureQuickFilter) {
+function isActive({ filters }: QuickFilter) {
   return Object.entries(filters).every(([key, wanted]) => {
     const values = valueSet(props.value?.[key])
     const expected = valueSet(wanted)
@@ -86,10 +82,6 @@ function toggleMine() {
 function toggleUnassigned() {
   patch({ assignee: isUnassigned.value ? '' : '__none__' })
 }
-function toggleBlocked() {
-  if (!blocked.value) return
-  patch({ status: isBlocked.value ? '' : blocked.value })
-}
 
 function toggleDueSoon() {
   patch({ due: isDueSoon.value ? '' : 'soon' /* ensure only one of due filters active */ })
@@ -100,7 +92,7 @@ function toggleOverdue() {
 function toggleRecent() {
   patch({ recent: isRecent.value ? '' : '7d' })
 }
-function toggle(filter: FeatureQuickFilter) {
+function toggle(filter: QuickFilter) {
   const on = isActive(filter)
   patch(on ? Object.fromEntries(Object.keys(filter.filters).map((key) => [key, ''])) : filter.filters)
 }

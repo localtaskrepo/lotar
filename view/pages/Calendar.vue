@@ -53,6 +53,7 @@
       <FilterBar
         ref="filterBarRef"
         :statuses="statuses"
+        :blocked-statuses="blockedStatuses"
         :priorities="priorities"
         :types="types"
         :sprint-options="sprintFilterOptions"
@@ -350,6 +351,7 @@ const releaseFilterOptions = useReleaseFilterOptions(releaseList)
 const { openTaskPanel } = useTaskPanelController()
 const {
   statuses,
+  blockedStatuses,
   priorities,
   types,
   offeredCustomFields: availableCustomFields,

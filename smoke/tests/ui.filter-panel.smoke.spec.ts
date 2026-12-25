@@ -286,3 +286,67 @@ describe.concurrent('Unified filter search and panel (DEV-98)', () => {
         });
     }
 });
+
+// DEV-1781: the chip follows issue.blocked_states, never a status name.
+describe.concurrent('Blocked quick pick (DEV-1781)', () => {
+    it('filters by every configured blocked status on each page, and is absent without the setting', async ({
+        expect,
+    }) => {
+        const task = (title: string, status: string) =>
+            stringify({ title, status, priority: 'High', type: 'Feature', reporter: 'Fixture' });
+        const workspace = await SmokeWorkspace.create({
+            seedFiles: {
+                '.tasks/config.yml': stringify({
+                    issue: { states: ['Todo', 'Blocked', 'Unblocked', 'OnHold', 'Parked', 'Done'] },
+                    auto: { set_reporter: false },
+                }),
+                '.tasks/HLD/config.yml': stringify({ issue: { blocked_states: ['OnHold', 'Parked'] } }),
+                '.tasks/HLD/1.yml': task('Held task', 'OnHold'),
+                '.tasks/HLD/2.yml': task('Parked task', 'Parked'),
+                '.tasks/HLD/3.yml': task('Unblocked task', 'Unblocked'),
+                '.tasks/PLN/config.yml': 'project.name: Plain fixture\n',
+                '.tasks/PLN/1.yml': task('Plain task', 'Blocked'),
+            },
+        });
+        try {
+            const server = await startLotarServer(workspace);
+            try {
+                await withPage(`${server.url}/?project=HLD`, async (page) => {
+                    const panel = page.getByRole('region', { name: 'Filters', exact: true });
+                    const chip = panel.getByRole('button', { name: 'Blocked', exact: true });
+                    const titles = page.locator('table tbody tr[data-task-row]');
+                    await page.getByTestId('filter-toggle').click();
+                    await expect.poll(() => titles.count()).toBe(3);
+                    await chip.click();
+                    await expect.poll(() => new URL(page.url()).searchParams.get('status')).toBe('OnHold,Parked');
+                    await expect.poll(() => titles.count()).toBe(2);
+                    expect(await titles.filter({ hasText: 'Unblocked task' }).count()).toBe(0);
+                    await chip.click();
+                    await expect.poll(() => titles.count()).toBe(3);
+
+                    for (const route of ['/', '/sprints', '/boards', '/calendar', '/insights', '/dependencies']) {
+                        for (const [project, count] of [
+                            ['HLD', 1],
+                            ['PLN', 0],
+                        ] as const) {
+                            const config = page.waitForResponse(
+                                (response) =>
+                                    response.url().includes('/api/config/show') &&
+                                    response.url().includes(`project=${project}`),
+                            );
+                            await page.goto(`${server.url}${route}?project=${project}`);
+                            await config;
+                            await page.getByTestId('filter-toggle').click();
+                            await panel.getByRole('button', { name: 'Overdue', exact: true }).waitFor();
+                            await expect.poll(() => chip.count(), { message: `${route} ${project}` }).toBe(count);
+                        }
+                    }
+                });
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
+});

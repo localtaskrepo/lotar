@@ -69,6 +69,8 @@ export function useConfig(options: { throwOnError?: boolean } = {}) {
     })
 
     const statuses = ref<string[]>([])
+    /** The statuses `issue.blocked_states` lists; empty when unset. */
+    const blockedStatuses = ref<string[]>([])
     const priorities = ref<string[]>([])
     const types = ref<string[]>([])
     const customFieldKeys = ref<string[]>([])
@@ -108,6 +110,7 @@ export function useConfig(options: { throwOnError?: boolean } = {}) {
 
     function resetState() {
         statuses.value = []
+        blockedStatuses.value = []
         priorities.value = []
         types.value = []
         customFieldKeys.value = []
@@ -144,6 +147,7 @@ export function useConfig(options: { throwOnError?: boolean } = {}) {
 
         const base = extractLists(config)
         statuses.value = base.statuses
+        blockedStatuses.value = sanitizeStringList(pickArray(config, ['issue_blocked_states']))
         priorities.value = base.priorities
         types.value = base.types
         tags.value = base.tags
@@ -211,6 +215,7 @@ export function useConfig(options: { throwOnError?: boolean } = {}) {
         loading,
         error,
         statuses,
+        blockedStatuses,
         priorities,
         types,
         customFields: customFieldKeys,
