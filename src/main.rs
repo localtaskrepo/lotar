@@ -573,7 +573,7 @@ fn main() {
                                 renderer.emit_info("Git identity auto-detection disabled");
                             } else {
                                 renderer.emit_info(
-                                    "Resolution order: default_reporter (CLI → LOTAR_DEFAULT_REPORTER → config) → git user.name/email → system USER/USERNAME",
+                                    "Resolution order: default_reporter (CLI → LOTAR_DEFAULT_REPORTER → config) → git user.name/email → system USER/USERNAME → project manifest author",
                                 );
                             }
                         }

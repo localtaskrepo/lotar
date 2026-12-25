@@ -355,80 +355,31 @@ impl ProjectManifestDetector {
     fn parse_package_json(path: &Path) -> Option<String> {
         let contents = std::fs::read_to_string(path).ok()?;
         let json: serde_json::Value = serde_json::from_str(&contents).ok()?;
-        // author can be string or object
-        if let Some(author) = json.get("author") {
-            if author.is_string() {
-                let s = author.as_str()?.trim();
-                if !s.is_empty() {
-                    return Some(s.to_string());
-                }
-            } else if let Some(name) = author.get("name").and_then(|v| v.as_str()) {
-                let s = name.trim();
-                if !s.is_empty() {
-                    return Some(s.to_string());
-                }
-            } else if let Some(email) = author.get("email").and_then(|v| v.as_str()) {
-                let s = email.trim();
-                if !s.is_empty() {
-                    return Some(s.to_string());
-                }
-            }
+        json.get("author").into_iter().chain(json.get("contributors").and_then(|v| v.as_array()).into_iter().flatten()).find_map(Self::package_json_person)
+    }
+
+    /// A person in package.json: "Name <email> (url)" or an object with name or email.
+    fn package_json_person(person: &serde_json::Value) -> Option<String> {
+        if let Some(text) = person.as_str() {
+            return Self::name_or_email(text.split('(').next()?);
         }
-        // contributors array fallback
-        if let Some(contribs) = json.get("contributors").and_then(|v| v.as_array())
-            && let Some(first) = contribs.first()
-        {
-            if first.is_string() {
-                let s = first.as_str()?.trim();
-                if !s.is_empty() {
-                    return Some(s.to_string());
-                }
-            } else if let Some(name) = first.get("name").and_then(|v| v.as_str()) {
-                let s = name.trim();
-                if !s.is_empty() {
-                    return Some(s.to_string());
-                }
-            } else if let Some(email) = first.get("email").and_then(|v| v.as_str()) {
-                let s = email.trim();
-                if !s.is_empty() {
-                    return Some(s.to_string());
-                }
-            }
-        }
-        None
+        ["name", "email"].iter().find_map(|key| {
+            let value = person.get(key)?.as_str()?.trim();
+            (!value.is_empty()).then(|| value.to_string())
+        })
     }
 
     fn parse_cargo_toml(path: &Path) -> Option<String> {
         let contents = std::fs::read_to_string(path).ok()?;
-        // naive match authors = ["Name <email>", ...]
-        // Try find the first quoted string inside authors array
-        let mut in_authors = false;
-        for line in contents.lines() {
-            let l = line.trim();
-            if l.starts_with("authors") && l.contains('[') {
-                in_authors = true;
-                // try inline array
-                if let Some(start) = l.find('[')
-                    && let Some(end) = l[start + 1..].find(']')
-                {
-                    let inner = &l[start + 1..start + 1 + end];
-                    if let Some(val) = Self::first_quoted(inner) {
-                        return Some(Self::extract_name_or_email(&val));
-                    }
-                    in_authors = false;
-                }
-                continue;
+        // naive match for a line that starts authors = ["Name <email>", ...]
+        contents.match_indices("authors").find_map(|(at, key)| {
+            let indent = contents[..at].rsplit('\n').next()?;
+            if !indent.trim().is_empty() {
+                return None;
             }
-            if in_authors {
-                if l.contains(']') {
-                    in_authors = false;
-                }
-                if let Some(val) = Self::first_quoted(l) {
-                    return Some(Self::extract_name_or_email(&val));
-                }
-            }
-        }
-        None
+            let array = contents[at + key.len()..].trim_start().strip_prefix('=')?.trim_start().strip_prefix('[')?;
+            Self::quoted_strings(array).into_iter().find_map(Self::name_or_email)
+        })
     }
 
     fn parse_csproj(path: &Path) -> Option<String> {
@@ -446,27 +397,31 @@ impl ProjectManifestDetector {
         None
     }
 
-    fn first_quoted(s: &str) -> Option<String> {
-        let mut start = None;
-        for (i, ch) in s.char_indices() {
-            if ch == '"' {
-                if start.is_none() {
-                    start = Some(i + 1);
-                } else {
-                    let Some(st) = start else { break };
-                    return Some(s[st..i].to_string());
-                }
+    /// The strings of a TOML array, given the text after its `[`.
+    fn quoted_strings(array: &str) -> Vec<&str> {
+        let mut found = Vec::new();
+        let mut rest = array;
+        while let Some(at) = rest.find(['"', '\'', '#', ']']) {
+            let (mark, after) = rest[at..].split_at(1);
+            let end = match mark {
+                "]" => break,
+                "#" => "\n",
+                quote => quote,
+            };
+            let Some((text, next)) = after.split_once(end) else { break };
+            if mark != "#" {
+                found.push(text);
             }
+            rest = next;
         }
-        None
+        found
     }
 
-    fn extract_name_or_email(s: &str) -> String {
-        // If string like "Name <email>", return Name; else entire string
-        if let Some(idx) = s.find('<') {
-            return s[..idx].trim().to_string();
-        }
-        s.trim().to_string()
+    /// The name in "Name <email>", else the email; none when both are empty.
+    fn name_or_email(author: &str) -> Option<String> {
+        let (name, email) = author.split_once('<').unwrap_or((author, ""));
+        let email = email.split('>').next().unwrap_or_default();
+        [name.trim(), email.trim()].into_iter().find(|text| !text.is_empty()).map(str::to_string)
     }
 }
 

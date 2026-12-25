@@ -22,8 +22,8 @@ even when it differs from the configured default.
 
 The special value `@me` resolves to the current user via the order above across CLI, REST, and MCP.
 Notes:
-- Project manifest detection is best-effort and reads only local files in your repo root (no external tools). For package.json it supports both string and object forms of `author`, and falls back to the first `contributors` entry.
-- For Cargo.toml we parse the first `authors` entry. For .csproj we read the `<Authors>` element.
+- Project manifest detection is best-effort and reads only local files in your repo root (no external tools). For package.json it supports both string and object forms of `author`, and falls back to `contributors`. For Cargo.toml it reads the `authors` array, for .csproj the whole text of the `<Authors>` element.
+- From an author written as text (`Jane Doe <jane@example.com>`, in package.json also with a `(url)` after it) the name is taken, or the email when there is no name: `<only@example.com>` gives `only@example.com`. An object in package.json gives its `name`, else its `email`. An author with neither (`""`, `"<>"`, only spaces) counts as none: the next author in the list is used, then the next manifest. Without any, no identity is found.
 - Identity is cached per tasks directory and effective project. Cache keys include workspace/project/home configuration contents and active environment/CLI override layers. The next lookup after a completed configuration edit refreshes identity, explain details, and cached unresolved results without restarting the process or waiting for a watcher. Content fingerprints also detect equal-length edits with preserved timestamps; unchanged configuration reuses the resolved-YAML cache.
 
 ## Inspecting the resolved identity

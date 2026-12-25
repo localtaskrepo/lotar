@@ -5,11 +5,12 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-25T18:38:05.042472+00:00
-modified: 2026-12-25T19:37:25.024612+00:00
+modified: 2026-12-25T20:01:28.519485+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1836
+  - DEV-1838
 comments:
 - date: 2026-12-25T19:35:24.984797+00:00
   author: claude
@@ -53,6 +54,34 @@ comments:
     - **Setup:** `worktree.ts create` ran.
     - **Findings:** none, no tickets filed.
   job: job-20261225T193535.071Z-49
+- date: 2026-12-25T20:01:26.399718+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1842` is in `main`.
+
+    - Rebase onto `main` changed nothing (`66d901f81cc6`)
+    - Waited 10 min after CI for the merge of DEV-1838 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `66d901f81cc6`: https://github.com/localtaskrepo/lotar/actions/runs/51837609141
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1842` onto `main` (`ff168e4bb1e0`): `2af49b582cc5`
+    - The CI run passed on `66d901f81cc6`, and the rebase onto `main` was clean: `2af49b582cc5` landed without a new run
+    - Fast-forwarded `main` to `2af49b582cc5`
+    - Amended the pending `.tasks` changes into the merged commit: `346554fc4e9d`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 346554fc4
+      what: DEV-1842 Sprint tables cut labels, goals and titles that fit when they contain umlauts or other non-English letters
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51837609141, on `66d901f81cc6` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51837609141, on `66d901f81cc6` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51837609141, on `66d901f81cc6` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac47af874de0d94857cf3d57f87f881084d6470e5d23c35537ef9a5264ea732a1
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abd439962121964aaf2e8745267c733167683cb7a62720e6320cb59c8ddc578e4
@@ -78,6 +107,7 @@ description: |-
   - [x] Double-width characters (Chinese, Japanese, emoji) are out of scope, unless a width helper is already in the repository.
 tags:
 - spare
+- live-pending
 history:
 - at: 2026-12-25T18:38:11.736618+00:00
   actor: claude
@@ -143,4 +173,15 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-25T20:01:26.814240+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1838"]}'
+- at: 2026-12-25T20:01:28.519485+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
 fix_provider: claude
