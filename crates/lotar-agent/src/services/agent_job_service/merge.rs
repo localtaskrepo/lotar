@@ -1947,8 +1947,6 @@ mod tests {
         assert_eq!(why, "it was ended after 1 s: it ran past LOTAR_CHECK_LOCK_MAX (1 s)");
     }
 
-    /// A main checkout with one commit its bare remote lacks, and `hook` as
-    /// its pre-push hook.
     #[test]
     fn a_wait_for_other_merges_ends_at_its_limit() {
         let said = std::cell::RefCell::new(Vec::new());
@@ -1959,6 +1957,8 @@ mod tests {
         assert_eq!(*said.borrow(), vec!["Waiting up to 200 ms for the merge of DEV-1, DEV-2 to push"]);
     }
 
+    /// A main checkout with one commit its bare remote lacks, and `hook` as
+    /// its pre-push hook.
     #[cfg(unix)]
     fn unpushed_checkout(hook: &str) -> tempfile::TempDir {
         use std::os::unix::fs::PermissionsExt;

@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-25T02:59:24.639557+00:00
-modified: 2026-12-25T05:01:42.758798+00:00
+modified: 2026-12-25T06:16:46.006004+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -54,6 +54,37 @@ comments:
     - `npm run lint` passed. `node ~/Development/standards/scripts/worktree.ts create` ran fine. No UI change, so no screenshots needed.
     - No findings, no tickets filed. Recent `main` commits to `task_list.rs` (DEV-1776) don't conflict with the change.
   job: job-20261225T044857.115Z-58
+- date: 2026-12-25T06:16:43.886581+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1784` is in `main`.
+
+    - Rebased `agent/DEV-1784` onto `main` (`0993f98f441d`): `b930274cddd7`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 15 min on `b930274cddd7`: https://github.com/localtaskrepo/lotar/actions/runs/51736036619
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1784` onto `main` (`70aa0fb09a67`): `58f50740e0fd`
+    - The CI run passed on `b930274cddd7`, and the rebase onto `main` was clean: `58f50740e0fd` landed without a new run
+    - Fast-forwarded `main` to `58f50740e0fd`
+    - Amended the pending `.tasks` changes into the merged commit: `0c45d86d5653`
+    - Pushed 3 commits to `origin/main`
+  report:
+    commits:
+    - hash: cd3c0dba1
+      what: DEV-1799 Sprints page shows a planned start a day early in a browser west of the server
+    - hash: 70aa0fb09
+      what: DEV-1800 A higher-priority merge that is queued later puts its folder at the end of the check-lock line
+    - hash: 0c45d86d5
+      what: DEV-1784 stats effort --transitions finds nothing for 'done' or a misspelled status, without an error
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51736036619, on `b930274cddd7` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51736036619, on `b930274cddd7` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51736036619, on `b930274cddd7` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A44d402c5eabc52ca19e3d120408f6a68533b2954e721e2ae7fc189d0f9391bc2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3083a24b4db5bd73373c7f6f75d79a56176dc7d8188dba26c9795c3b7957a3f8
@@ -79,6 +110,7 @@ description: |-
 tags:
 - cli
 - spare
+- live-pending
 history:
 - at: 2026-12-25T02:59:30.280854+00:00
   actor: claude
@@ -169,4 +201,10 @@ history:
   - field: tags
     old: cli, spare, review-passed
     new: cli, spare
+- at: 2026-12-25T06:16:46.006004+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, live-pending
 fix_provider: claude
