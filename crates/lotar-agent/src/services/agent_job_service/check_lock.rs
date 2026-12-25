@@ -40,6 +40,8 @@
 //! round (DEV-1161) and a run of `scripts/check-lock.mjs`, which reads the
 //! same settings.
 
+mod kept_place;
+
 use super::check_watch::{Limits, catch_signals, process_tree_pids, run_in, signalled};
 use crate::errors::AgentResult;
 use crate::services::check_gate::{CheckGate, CheckHold, ForJob, HolderLine};
@@ -75,6 +77,14 @@ impl CheckGate for MachineLock {
     fn waits(&self, ticket_id: &str, cores: Option<usize>, named: bool, join: bool) -> Option<String> {
         let own = queued_merge(ticket_id, join);
         taken_by(cores, named, own.as_deref()).map(|taken| format!("waiting for the machine's check lock, {taken}"))
+    }
+
+    fn keep_place(&self, tasks_dir: &Path, ticket_id: Option<&str>, still_queued: fn(&Path, &str) -> bool) {
+        let place = ticket_id.and_then(|ticket| {
+            let queue = crate::services::state_dir::check_lock_line(port());
+            Some(kept_place::Place { path: queue.join(merge_line(&queue, ticket)?), ticket_id: ticket.to_string(), line: merge_holder(ticket) })
+        });
+        kept_place::keep(tasks_dir, place, still_queued);
     }
 
     fn waits_below(&self, pid: u32) -> bool {
@@ -389,10 +399,11 @@ pub(super) fn waits_below(queue: &Path, root: u32) -> bool {
 }
 
 /// The place in line a queued merge of `ticket_id` keeps for its job
-/// (DEV-1192): `join` (the queue worker, each round the merge waits for the
-/// lock) makes its file or touches it, so runs that start waiting later
-/// wait behind it; else only a fresh one is read. `None` under a lock held
-/// above, or where the queue can't be written.
+/// (DEV-1192): `join` (the queue worker, each time it looks at the merge
+/// and only the lock holds it) makes its file or touches it, so runs that
+/// start waiting later wait behind it; between the looks [`kept_place`]
+/// touches it (DEV-1791). Else only a fresh one is read. `None` under a
+/// lock held above, or where the queue can't be written.
 fn queued_merge(ticket_id: &str, join: bool) -> Option<String> {
     if crate::services::agent_env::is_one(HELD_ENV) {
         return None;
@@ -420,17 +431,28 @@ fn merge_line(queue: &Path, ticket_id: &str) -> Option<String> {
         .min()
 }
 
+/// What a queued merge's file says.
+fn merge_holder(ticket_id: &str) -> String {
+    format!("lotar's queued merge of {ticket_id} (it waits in the agent queue)")
+}
+
+/// Mark the file at `path` in the line as in use now. Another run may have
+/// removed it as stale (the machine slept): `line` goes back in the same place.
+fn touch(path: &Path, line: &str) -> bool {
+    std::fs::File::options().write(true).open(path).and_then(|file| file.set_modified(SystemTime::now())).is_ok()
+        || path.parent().is_some_and(|queue| std::fs::create_dir_all(queue).and_then(|()| std::fs::write(path, line)).is_ok())
+}
+
 /// Touch the queued merge's file in `queue`, or make it, named by now.
 fn join_merge_line(queue: &Path, ticket_id: &str) -> Option<String> {
-    if let Some(name) = merge_line(queue, ticket_id)
-        && std::fs::File::options().write(true).open(queue.join(&name)).and_then(|file| file.set_modified(SystemTime::now())).is_ok()
-    {
+    let line = merge_holder(ticket_id);
+    let name = merge_line(queue, ticket_id).or_else(|| kept_place::of(queue, ticket_id)?.file_name()?.to_str().map(str::to_string));
+    if let Some(name) = name.filter(|name| touch(&queue.join(name), &line)) {
         return Some(name);
     }
     let millis = SystemTime::now().duration_since(UNIX_EPOCH).ok()?.as_millis();
     // Pid 0: a run that starts waiting in the same millisecond goes after it.
     let name = format!("{millis:015}-0000000000{}", merge_suffix(ticket_id));
-    let line = format!("lotar's queued merge of {ticket_id} (it waits in the agent queue)");
     std::fs::create_dir_all(queue).and_then(|()| std::fs::write(queue.join(&name), line)).ok()?;
     Some(name)
 }
@@ -663,10 +685,8 @@ impl Entry {
     /// This run's place in line, `1` when no live run waits before it;
     /// `None` when the queue can't be read.
     fn place(&self) -> Option<usize> {
-        let touched = std::fs::File::options().write(true).open(&self.path).and_then(|file| file.set_modified(SystemTime::now()));
-        if touched.is_err() {
-            // Another run took it for stale (the machine slept): back in the same place.
-            std::fs::create_dir_all(self.path.parent()?).and_then(|()| std::fs::write(&self.path, &self.line)).ok()?;
+        if !touch(&self.path, &self.line) {
+            return None;
         }
         let now = SystemTime::now();
         let mut ahead = 0;

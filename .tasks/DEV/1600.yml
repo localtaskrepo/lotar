@@ -1,11 +1,11 @@
 title: GET /api/status often takes 5 to 33 s on the standards server, while other requests take under 2 s
-status: InProgress
+status: HelpNeeded
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@triage'
 created: 2026-12-22T23:08:41.030542+00:00
-modified: 2026-12-25T03:59:44.456388+00:00
+modified: 2026-12-25T04:33:06.484855+00:00
 effort: 2.22pt
 relationships:
   blocks:
@@ -566,6 +566,52 @@ comments:
     checks:
     - command: live:lotar
       result: passed
+- date: 2026-12-25T04:32:41.518333+00:00
+  author: claude
+  text: |-
+    **`/api/status` is no longer slower than other requests, but the 1 s goal is still missed: 36 of 50 requests (72 %), not 95 %.**
+
+    - **Ran** (2026-12-24 20:21 to 20:32 PST): 50 times `curl http://10.0.0.10:19305/api/status`, 12 s apart or right after a slower round, each followed by `/api/tasks/list?limit=1`. Server pid 12598, `0.18.0-next.19`, which holds all three fixes (`ad392bc01`). 10 to 15 jobs running.
+
+    | Request | Median | Within 1 s | Over 5 s | Slowest |
+    | --- | --- | --- | --- | --- |
+    | `/api/status` | 0.46 s | 36 of 50 | 1 | 8.2 s |
+    | `/api/tasks/list?limit=1` | 0.43 s | 40 of 50 | 1 | 17.2 s |
+
+    - **The feed takes as long as the list now**: the median ratio is 1.0. In the check on `next.14` its median was nearly 5 times the list's.
+    - **What is left follows the load of the Mac**: with a 1-minute load under 25, 32 of 38 were within 1 s; at 25 to 58, 4 of 12. In 10 of the 14 slow rounds the list took over 1 s too.
+    - **Limits**: one 10-minute run; the load peaked at 58, against 144 in the `next.14` run, so the two don't compare directly. What slows the whole server at high load was not profiled here.
+    - **Still open elsewhere**: DEV-1778 covers two busy background threads of this server. It waits for this ticket.
+    - No files changed, no commit.
+  report:
+    checks:
+    - command: 'live: 50 requests to /api/status on 0.18.0-next.19'
+      result: failed
+      reason: 36 of 50 within 1 s, the goal is 95 %; 1 over 5 s
+    - command: npm run lint, tests
+      result: not_run
+      reason: no code changed in this job
+    next: Owner decides whether the 1 s goal still stands under heavy load (question below)
+  job: job-20261225T042053.941Z-25
+- date: 2026-12-25T04:32:45.302472+00:00
+  author: claude
+  text: |-
+    /api/status now takes as long as other requests (median 0.46 s), but 36 of 50 were within 1 s, not 95 %. The rest is mostly when the Mac is under heavy load and all requests slow down. Is that good enough?
+
+    Options:
+    - accept: Yes, drop the 95 % within 1 s goal and close the ticket (recommended)
+    - background: No, answer at once with the last built feed, which can be seconds to a minute old
+    - profile: No, first profile what slows the whole server at high load
+  question:
+    options:
+    - key: accept
+      label: Yes, drop the 95 % within 1 s goal and close the ticket
+    - key: background
+      label: No, answer at once with the last built feed, which can be seconds to a minute old
+    - key: profile
+      label: No, first profile what slows the whole server at high load
+    recommended: accept
+  job: job-20261225T042053.941Z-25
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A20675fd6adfff723cf008a3fd9a27f7e6bd865831b5eb60b740ab3960aa678b0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A761327f562477bd72627b3aed9935600a2fb82f7ee547e22cd046f3b917d6cdc
@@ -581,6 +627,7 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A44ead00a6f5d5c4208869a01f33b75ea06fa7aa9deb0e0b313ac4e797cac3691
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A94f3ce7a45385b3019b4d149975301d929f0971926a924b456a2ad7a0b9c0739
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adecb44a52530bff0e4de322a9509d1415e2a0d32e1b41558e95a00a5860067c4
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4e296cff2ba9ce61a2ff6c23026ab7405a6c7f3240dbc8d1c067cca54cca905c
 description: |-
   `GET /api/status` on the standards server often takes 5 to 33 s while other requests to the same process answer in under 2 s. staff's stall alarm (STAF-191) gave a feed 5 s and so missed 52 looks at the queues; it now waits 45 s, but the status page still gives up after 5 s and shows no feed.
 
@@ -1055,5 +1102,34 @@ history:
     new: '@fix'
   - field: tags
     old: backend, spare, continues
+    new: backend, spare
+- at: 2026-12-25T04:21:19.171782+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4e296cff2ba9ce61a2ff6c23026ab7405a6c7f3240dbc8d1c067cca54cca905c
+- at: 2026-12-25T04:33:01.574922+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-25T04:33:04.853082+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, spare
+    new: backend, spare, triage-start
+- at: 2026-12-25T04:33:06.484855+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: backend, spare, triage-start
     new: backend, spare
 fix_provider: claude

@@ -1,11 +1,10 @@
 title: lotar's merge starts the merge agent when main holds another ticket's commit that is still being pushed
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-25T03:06:05.224986+00:00
-modified: 2026-12-25T04:20:52.911489+00:00
+modified: 2026-12-25T04:21:50.454311+00:00
 effort: 2.28pt
 relationships:
   blocks:
@@ -25,6 +24,8 @@ relationships:
   - DEV-1796
   - DEV-1749
   - DEV-1754
+  - DEV-1785
+  - DEV-1523
 comments:
 - date: 2026-12-25T03:22:53.044740+00:00
   author: claude
@@ -108,9 +109,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51721307849, on `764d2df9fa4b` before a clean rebase'
+- date: 2026-12-25T04:21:43.542933+00:00
+  author: automation
+  text: DEV-1792 is on main (`@localtaskrepo/lotar` at `baf86bcde`, `step lotar` at `4d6efc464`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: baf86bcdeaf4eb62418fe201196cb5c661d6bcab
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abd13ae919fbcde055ab20116e9091897ae948a31a69d1ce2b4bbcf69b66f4a2f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adc02e8ce884382ba27a9c4b1cd2bde8be60213f06b028a7990f662ea26ddce24
+releases:
+- 34
 description: |-
   lotar's merge starts a paid merge agent when `main` holds another ticket's unpushed commit, though that commit is often being pushed at that moment. The checks have passed and the work is already on the local `main`; the agent only pushes. Found in the friction pass DEV-1777.
 
@@ -152,7 +165,6 @@ description: |-
 tags:
 - agent
 - spare
-- live-pending
 history:
 - at: 2026-12-25T03:06:06.561819+00:00
   actor: claude
@@ -259,4 +271,42 @@ history:
   - field: tags
     old: agent, spare
     new: agent, spare, live-pending
+- at: 2026-12-25T04:21:12.026722+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1785"]}'
+- at: 2026-12-25T04:21:43.128682+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-25T04:21:44.082779+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-25T04:21:44.825333+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, spare, live-pending
+    new: agent, spare, live-closing
+- at: 2026-12-25T04:21:46.231592+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-25T04:21:50.029030+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-25T04:21:50.454311+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, spare, live-closing
+    new: agent, spare
 fix_provider: claude

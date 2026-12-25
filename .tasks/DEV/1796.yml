@@ -3,8 +3,9 @@ status: Todo
 priority: Low
 type: Chore
 reporter: claude
+assignee: '@fix'
 created: 2026-12-25T03:58:41.894661+00:00
-modified: 2026-12-25T03:58:55.349916+00:00
+modified: 2026-12-25T04:22:00.851835+00:00
 effort: 1.73pt
 relationships:
   depends_on:
@@ -20,6 +21,7 @@ description: |-
   - [ ] `npm run lint` passes
 tags:
 - cleanup
+- spare
 history:
 - at: 2026-12-25T03:58:47.019212+00:00
   actor: claude
@@ -31,3 +33,14 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1792"]}'
+- at: 2026-12-25T04:22:00.712322+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cleanup
+    new: cleanup, spare
+- at: 2026-12-25T04:22:00.851835+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

@@ -1,16 +1,17 @@
 title: lotar changelog shows an archived ticket as deleted and created, and a moved one with its fields emptied
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-25T02:59:24.639324+00:00
-modified: 2026-12-25T03:59:26.624222+00:00
+modified: 2026-12-25T04:28:46.785066+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1775
   - DEV-1666
+  - DEV-1792
+  - DEV-1523
 comments:
 - date: 2026-12-25T03:13:06.809296+00:00
   author: claude
@@ -60,9 +61,53 @@ comments:
     - Not asked by the ticket, but it follows from the fix and is documented: a file only put in another folder of its project is now left out. Before, it showed as `created`, the same misreport.
     - No findings, no tickets filed.
   job: job-20261225T035320.337Z-65
+- date: 2026-12-25T04:21:11.613841+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1785` is in `main`.
+
+    - Rebased `agent/DEV-1785` onto `main` (`d71cb61d1442`): `9c843f44b0f5`
+    - Waited 4 min after CI for the merge of DEV-1792 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `9c843f44b0f5`: https://github.com/localtaskrepo/lotar/actions/runs/51721480853
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1785` onto `main` (`baf86bcdeaf4`): `a008bf18e6de`
+    - The CI run passed on `9c843f44b0f5`, and the rebase onto `main` was clean: `a008bf18e6de` landed without a new run
+    - Fast-forwarded `main` to `a008bf18e6de`
+    - Amended the pending `.tasks` changes into the merged commit: `4d6efc464805`
+    - Pushed 3 commits to `origin/main`
+  report:
+    commits:
+    - hash: 59dae319f
+      what: DEV-1790 lotar add --tag ui,api saves one tag named 'ui,api' instead of two tags
+    - hash: baf86bcde
+      what: DEV-1792 lotar's merge starts the merge agent when main holds another ticket's commit that is still being pushed
+    - hash: 4d6efc464
+      what: DEV-1785 lotar changelog shows an archived ticket as deleted and created, and a moved one with its fields emptied
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51721480853, on `9c843f44b0f5` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51721480853, on `9c843f44b0f5` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51721480853, on `9c843f44b0f5` before a clean rebase'
+- date: 2026-12-25T04:28:10.880654+00:00
+  author: automation
+  text: DEV-1785 is on main (`@localtaskrepo/lotar` at `4d6efc464`, `step lotar` at `4d6efc464`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 4d6efc464805620c23071780ad0cf708d0982e4a
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa29220e1ca9f792563c028695e9b743200426c88c51a78fbe5406b1d816bfb21
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abd4b38eb166479d8d300bc5646d3ea64d44adadd9b0625a2a0be55ad011aac8a
+releases:
+- 34
 description: |-
   `lotar changelog` misreports tickets that were only archived, unarchived or moved to another project. Someone reading it thinks a ticket was deleted or is new. Found in spare pass DEV-1775 with `lotar` 0.18.0-next.18 in a scratch project.
 
@@ -188,5 +233,49 @@ history:
     new: '@merge'
   - field: tags
     old: cli, spare, review-passed
+    new: cli, spare
+- at: 2026-12-25T04:21:12.026146+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1792"]}'
+- at: 2026-12-25T04:21:13.476189+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, live-pending
+- at: 2026-12-25T04:28:08.799806+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-25T04:28:15.616778+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-25T04:28:21.399164+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-pending
+    new: cli, spare, live-closing
+- at: 2026-12-25T04:28:25.930697+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-25T04:28:45.831251+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-25T04:28:46.785066+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-closing
     new: cli, spare
 fix_provider: claude

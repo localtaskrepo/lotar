@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-25T03:43:59.475434+00:00
-modified: 2026-12-25T04:20:29.693117+00:00
+modified: 2026-12-25T04:27:57.271892+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -13,6 +13,7 @@ relationships:
   - DEV-1217
   - DEV-1572
   - DEV-1781
+  - DEV-1799
 comments:
 - date: 2026-12-25T04:03:05.891261+00:00
   author: claude
@@ -232,4 +233,9 @@ history:
   - field: tags
     old: ui, spare, review-passed
     new: ui, spare
+- at: 2026-12-25T04:27:57.271892+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1799"]}'
 fix_provider: claude

@@ -5,11 +5,12 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-25T03:58:51.609340+00:00
-modified: 2026-12-25T04:08:28.235376+00:00
+modified: 2026-12-25T04:31:21.938740+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1788
+  - DEV-1799
 comments:
 - date: 2026-12-25T04:08:09.121905+00:00
   author: claude
@@ -45,6 +46,7 @@ comments:
   job: job-20261225T040216.985Z-5
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afcbe5136dcc24a82c393acdbad465f18b89309539d9e1992c03b8b655472bce3
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A606a1a313d4dfdc21a15b6fc78c211259e944684d221f3d5d51e38c96a3ce210
 description: |-
   A sprint's `length` is added as hours (2 weeks = 336 h), not as calendar days, so its computed end shifts when the clocks change in between. Seen while working on DEV-1788.
 
@@ -116,4 +118,14 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-25T04:27:57.272977+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1799"]}'
+- at: 2026-12-25T04:31:21.938740+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A606a1a313d4dfdc21a15b6fc78c211259e944684d221f3d5d51e38c96a3ce210
 fix_provider: claude

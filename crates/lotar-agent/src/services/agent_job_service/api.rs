@@ -1302,7 +1302,7 @@ impl AgentJobService {
     /// holder and the runs ahead of it in its line (DEV-1053). `named` asks
     /// the holder its name. `join`: once only the lock holds it, the queue
     /// worker keeps the merge's place in that line, made the first time and
-    /// touched each round, so runs that start waiting later go after it;
+    /// touched while it waits, so runs that start waiting later go after it;
     /// its job takes it over (DEV-1192). A merge whose checks run on GitHub Actions doesn't ask:
     /// see [`Self::merge_takes_check_lock`].
     pub fn merge_waits_for_check_lock(tasks_dir: &std::path::Path, ticket_id: &str, named: bool, join: bool) -> Option<String> {
@@ -1314,7 +1314,7 @@ impl AgentJobService {
 
     /// [`Self::merge_waits_for_check_lock`]'s wait for a merge job of the
     /// tasks folder that runs on this machine.
-    pub(super) fn waits_for_folders_merge(tasks_dir: &std::path::Path) -> Option<String> {
+    pub(crate) fn waits_for_folders_merge(tasks_dir: &std::path::Path) -> Option<String> {
         if !crate::services::check_gate::gate().gates_merges() {
             return None;
         }
@@ -1324,7 +1324,7 @@ impl AgentJobService {
 
     /// [`Self::merge_waits_for_check_lock`]'s wait for the lock's holder and
     /// the runs ahead in its line, whatever their repository.
-    pub(super) fn waits_in_check_lock_line(tasks_dir: &std::path::Path, ticket_id: &str, named: bool, join: bool) -> Option<String> {
+    pub(crate) fn waits_in_check_lock_line(tasks_dir: &std::path::Path, ticket_id: &str, named: bool, join: bool) -> Option<String> {
         if !crate::services::check_gate::gate().gates_merges() {
             return None;
         }

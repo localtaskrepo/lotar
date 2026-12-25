@@ -72,6 +72,12 @@ pub trait CheckGate: Sync {
     /// in line. `None` when it would take it at once.
     fn waits(&self, ticket_id: &str, cores: Option<usize>, named: bool, join: bool) -> Option<String>;
 
+    /// Keep the place in line of the merge of `ticket_id` that the last look
+    /// at the queue of `tasks_dir` found waiting only for the gate, until
+    /// the next call or `still_queued` says it left the queue; `None` keeps
+    /// none (DEV-1791).
+    fn keep_place(&self, tasks_dir: &Path, ticket_id: Option<&str>, still_queued: fn(&Path, &str) -> bool);
+
     /// Whether the process `pid`, or one below it, waits in line for the
     /// gate: a push's time limit stands still meanwhile (DEV-1673).
     fn waits_below(&self, pid: u32) -> bool;
@@ -125,6 +131,8 @@ impl CheckGate for Open {
     fn waits(&self, _ticket_id: &str, _cores: Option<usize>, _named: bool, _join: bool) -> Option<String> {
         None
     }
+
+    fn keep_place(&self, _tasks_dir: &Path, _ticket_id: Option<&str>, _still_queued: fn(&Path, &str) -> bool) {}
 
     fn waits_below(&self, _pid: u32) -> bool {
         false

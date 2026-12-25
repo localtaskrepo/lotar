@@ -1,17 +1,123 @@
 title: Sprints page shows a planned start a day early in a browser west of the server
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-shots'
 created: 2026-12-25T03:58:57.778965+00:00
-modified: 2026-12-25T04:10:08.567020+00:00
+modified: 2026-12-25T04:28:25.011970+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1788
+  - DEV-1783
+  - DEV-1795
+  - DEV-1797
+  - DEV-1798
+comments:
+- date: 2026-12-25T04:27:53.610886+00:00
+  author: claude
+  text: |-
+    Sprint dates given without a time now show as that date in every browser time zone.
+
+    - **Cause:** the API sent such a date as the server's midnight, so a browser further west showed the evening before.
+    - **API:** the sprint list and the sprint summary have a new optional object `dates`, naming only the times given without a time (`YYYY-MM-DD`). All existing timestamps are unchanged.
+    - **Now right:** the Sprints page header, insights Health and History (no made-up 3:00 PM any more), the calendar's sprint schedule and the edit form.
+    - **Edit form:** a changed date at 00:00 is saved as a date, not as this browser's midnight.
+    - **Timestamps with a time** still show in the browser's zone (tested).
+    - **Failing tests first:** UI, REST/CLI and smoke (server Berlin, browser Los Angeles) all failed on the old code.
+
+    **Overlap:** no conflict with main, DEV-1788, DEV-1783, DEV-1795 or DEV-1798. DEV-1797 conflicts in `sprint_status.rs` and `docs/help/sprints.md`: whichever lands second has to rebase.
+
+    **Seen, not changed:** in the screenshot runs `/calendar?sprints=1` nearly always lost the sprint schedule on load, in the old build too. By its diff DEV-1795 (merging) keeps the address's other settings, which should fix it; I didn't test that. I switched the schedule on with its button for the shots.
+
+    **Screenshots** (server Berlin, browser Los Angeles, sprint planned 21 to 28 Dec; no sideways scroll at 390 px, no byte-identical pairs):
+
+    - Sprints page: light 1920 [before](attachment:sprints-before-light-1920.b999e7349fde93d23d994e277e2cfee0.png) / [after](attachment:sprints-after-light-1920.c7ab36a57ae7a4cf1ddc348787092ab7.png); light 1440 [before](attachment:sprints-before-light-1440.1e9a9b64f2a2e56336bb3ed362a0859a.png) / [after](attachment:sprints-after-light-1440.61c0437e5159e872b632d160d678c59d.png); light 390 [before](attachment:sprints-before-light-390.d7ed7b24a3b607a47009d2c968641718.png) / [after](attachment:sprints-after-light-390.38c9c144244458e4de3c89a587f40496.png); dark 1920 [before](attachment:sprints-before-dark-1920.0fc3eca6e51e483c7486a9907b9e0f5e.png) / [after](attachment:sprints-after-dark-1920.1f0be64f5fe37d46754363cf8f48fc59.png); dark 1440 [before](attachment:sprints-before-dark-1440.9a4241cf86a66a778b67c84872e7db87.png) / [after](attachment:sprints-after-dark-1440.dca43c8156b56488063215501eb4415a.png); dark 390 [before](attachment:sprints-before-dark-390.d0408f812b8514b87e7f307925f67e02.png) / [after](attachment:sprints-after-dark-390.90e29c2462e864cffdd95caf595999e8.png)
+    - Insights, Health: light 1920 [before](attachment:insights-health-before-light-1920.cfe80ce4cdf4d40c0cf4c376965e4a39.png) / [after](attachment:insights-health-after-light-1920.8577c27cf59783dd69981ff6aed9f37c.png); light 1440 [before](attachment:insights-health-before-light-1440.63590c73829586f1ec39d2e8ecde2b58.png) / [after](attachment:insights-health-after-light-1440.4bf3d411af98d6ab11f9e83613d2e327.png); light 390 [before](attachment:insights-health-before-light-390.f55f405da66f6dc8edb209bb9294e8bf.png) / [after](attachment:insights-health-after-light-390.be9dd4aeea48661ec34e75bbd2e8d0f2.png); dark 1920 [before](attachment:insights-health-before-dark-1920.e678f15b924670fe59b498bfe2911891.png) / [after](attachment:insights-health-after-dark-1920.4403caa25a3146aa82a6f959fcc243d0.png); dark 1440 [before](attachment:insights-health-before-dark-1440.eb6bf471936f04f2e9f5e9cbacdaf5af.png) / [after](attachment:insights-health-after-dark-1440.8b981290cfdceff04ff4fd226b71f083.png); dark 390 [before](attachment:insights-health-before-dark-390.4d8b6c0e8ed2ec496cbcdb33d6d07bc0.png) / [after](attachment:insights-health-after-dark-390.e046b4aa9b1ed50a2a5d7d2ef71d9474.png)
+    - Insights, History: light 1920 [before](attachment:insights-history-before-light-1920.5d15c4a05b3d224a1458644c4f2b9549.png) / [after](attachment:insights-history-after-light-1920.74522c761929178ff8f32607cb2dca50.png); light 1440 [before](attachment:insights-history-before-light-1440.6fd2e0ac92529dc5d653e7810ef4ab7e.png) / [after](attachment:insights-history-after-light-1440.d19dccb106fc293a58f90147c5eb7912.png); light 390 [before](attachment:insights-history-before-light-390.fd1630cb087482103ce304868c4ca86c.png) / [after](attachment:insights-history-after-light-390.b8e2ec52d8e3613e6ed0b2b3a27bef02.png); dark 1920 [before](attachment:insights-history-before-dark-1920.50395a440d16abf4fa4d2cfaf3b7c1bd.png) / [after](attachment:insights-history-after-dark-1920.bde436087cd4c56d2919c5292a9c5666.png); dark 1440 [before](attachment:insights-history-before-dark-1440.49c23a52339d1922fc95e2b078e24dec.png) / [after](attachment:insights-history-after-dark-1440.a9af324883fe2f039d506937b408518d.png); dark 390 [before](attachment:insights-history-before-dark-390.c60c98d277178400d1c24c6df42e4ad1.png) / [after](attachment:insights-history-after-dark-390.34deae52b063079c1a3c3dcf03362e7f.png)
+    - Edit sprint: light 1920 [before](attachment:edit-sprint-before-light-1920.87d9d43fe7895d07d4f17c372febfd44.png) / [after](attachment:edit-sprint-after-light-1920.b4129a3196fc8ae3e69f47f737e69c1a.png); light 1440 [before](attachment:edit-sprint-before-light-1440.f05a31cab280fb6d0f784c9126cb6d13.png) / [after](attachment:edit-sprint-after-light-1440.b7a884397fe0236b532600a97c9cb799.png); light 390 [before](attachment:edit-sprint-before-light-390.1afe348c24b4961a54317983f4d51611.png) / [after](attachment:edit-sprint-after-light-390.988ef91ddd6d869a4d62781d2d3e1582.png); dark 1920 [before](attachment:edit-sprint-before-dark-1920.d3241ee3eb1794723094580c06ffe6c7.png) / [after](attachment:edit-sprint-after-dark-1920.0c923b1ef11a0220738e4fe78d91cbe4.png); dark 1440 [before](attachment:edit-sprint-before-dark-1440.56b659476ba690514370893b058c8813.png) / [after](attachment:edit-sprint-after-dark-1440.b24d282b24af2e12e1733057726c0d89.png); dark 390 [before](attachment:edit-sprint-before-dark-390.20cc23aefd14b699347e81b9b2ad96f5.png) / [after](attachment:edit-sprint-after-dark-390.48e47bfa7d6fef379f4b5c03b08660e7.png)
+    - Calendar: light 1920 [before](attachment:calendar-before-light-1920.8bf01b1ca37d3a987f233e57cf5ea274.png) / [after](attachment:calendar-after-light-1920.cc96f1069ef0bd8eb1bb7911b7502670.png); light 1440 [before](attachment:calendar-before-light-1440.a22472da664446758cee2518e5c08bf0.png) / [after](attachment:calendar-after-light-1440.b9113e3fe65e2314d92e7bb186bda8a0.png); light 390 [before](attachment:calendar-before-light-390.c721646352cc64ecb81bfb2322d9d32f.png) / [after](attachment:calendar-after-light-390.642619fccefda9a897ccd1bf59229d7b.png); dark 1920 [before](attachment:calendar-before-dark-1920.36267ed808889f05f469a3ec9ad89f4b.png) / [after](attachment:calendar-after-dark-1920.00759ce1b2912de5a642c964150a1caf.png); dark 1440 [before](attachment:calendar-before-dark-1440.69bb1b41e1165b5778dd0d374c58f7a7.png) / [after](attachment:calendar-after-dark-1440.d4a391c416687f4162307dbdbcd6f036.png); dark 390 [before](attachment:calendar-before-dark-390.a39440fc792022fb8ff81c7f41058ee8.png) / [after](attachment:calendar-after-dark-390.e808fae998abda5d9b10831fab723a83.png)
+  report:
+    commits:
+    - hash: cff61c968
+      what: the fix, tests and docs
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev1799|sprint|openapi|^dev1590|^dev1720/)'
+      result: passed
+    - command: npm run test:smoke:quick:agent -- smoke/tests/ui.sprint-dates.smoke.spec.ts
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: review
+  job: job-20261225T040255.296Z-7
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5d9d5e81781fe319dfb062e2f599bcfbbef5a22d4aecaaaf7b6092fd21e24190
+- attachment: calendar-after-dark-1440.d4a391c416687f4162307dbdbcd6f036.png
+- attachment: calendar-after-dark-1920.00759ce1b2912de5a642c964150a1caf.png
+- attachment: calendar-after-dark-390.e808fae998abda5d9b10831fab723a83.png
+- attachment: calendar-after-light-1440.b9113e3fe65e2314d92e7bb186bda8a0.png
+- attachment: calendar-after-light-1920.cc96f1069ef0bd8eb1bb7911b7502670.png
+- attachment: calendar-after-light-390.642619fccefda9a897ccd1bf59229d7b.png
+- attachment: calendar-before-dark-1440.69bb1b41e1165b5778dd0d374c58f7a7.png
+- attachment: calendar-before-dark-1920.36267ed808889f05f469a3ec9ad89f4b.png
+- attachment: calendar-before-dark-390.a39440fc792022fb8ff81c7f41058ee8.png
+- attachment: calendar-before-light-1440.a22472da664446758cee2518e5c08bf0.png
+- attachment: calendar-before-light-1920.8bf01b1ca37d3a987f233e57cf5ea274.png
+- attachment: calendar-before-light-390.c721646352cc64ecb81bfb2322d9d32f.png
+- attachment: edit-sprint-after-dark-1440.b24d282b24af2e12e1733057726c0d89.png
+- attachment: edit-sprint-after-dark-1920.0c923b1ef11a0220738e4fe78d91cbe4.png
+- attachment: edit-sprint-after-dark-390.48e47bfa7d6fef379f4b5c03b08660e7.png
+- attachment: edit-sprint-after-light-1440.b7a884397fe0236b532600a97c9cb799.png
+- attachment: edit-sprint-after-light-1920.b4129a3196fc8ae3e69f47f737e69c1a.png
+- attachment: edit-sprint-after-light-390.988ef91ddd6d869a4d62781d2d3e1582.png
+- attachment: edit-sprint-before-dark-1440.56b659476ba690514370893b058c8813.png
+- attachment: edit-sprint-before-dark-1920.d3241ee3eb1794723094580c06ffe6c7.png
+- attachment: edit-sprint-before-dark-390.20cc23aefd14b699347e81b9b2ad96f5.png
+- attachment: edit-sprint-before-light-1440.f05a31cab280fb6d0f784c9126cb6d13.png
+- attachment: edit-sprint-before-light-1920.87d9d43fe7895d07d4f17c372febfd44.png
+- attachment: edit-sprint-before-light-390.1afe348c24b4961a54317983f4d51611.png
+- attachment: insights-health-after-dark-1440.8b981290cfdceff04ff4fd226b71f083.png
+- attachment: insights-health-after-dark-1920.4403caa25a3146aa82a6f959fcc243d0.png
+- attachment: insights-health-after-dark-390.e046b4aa9b1ed50a2a5d7d2ef71d9474.png
+- attachment: insights-health-after-light-1440.4bf3d411af98d6ab11f9e83613d2e327.png
+- attachment: insights-health-after-light-1920.8577c27cf59783dd69981ff6aed9f37c.png
+- attachment: insights-health-after-light-390.be9dd4aeea48661ec34e75bbd2e8d0f2.png
+- attachment: insights-health-before-dark-1440.eb6bf471936f04f2e9f5e9cbacdaf5af.png
+- attachment: insights-health-before-dark-1920.e678f15b924670fe59b498bfe2911891.png
+- attachment: insights-health-before-dark-390.4d8b6c0e8ed2ec496cbcdb33d6d07bc0.png
+- attachment: insights-health-before-light-1440.63590c73829586f1ec39d2e8ecde2b58.png
+- attachment: insights-health-before-light-1920.cfe80ce4cdf4d40c0cf4c376965e4a39.png
+- attachment: insights-health-before-light-390.f55f405da66f6dc8edb209bb9294e8bf.png
+- attachment: insights-history-after-dark-1440.a9af324883fe2f039d506937b408518d.png
+- attachment: insights-history-after-dark-1920.bde436087cd4c56d2919c5292a9c5666.png
+- attachment: insights-history-after-dark-390.34deae52b063079c1a3c3dcf03362e7f.png
+- attachment: insights-history-after-light-1440.d19dccb106fc293a58f90147c5eb7912.png
+- attachment: insights-history-after-light-1920.74522c761929178ff8f32607cb2dca50.png
+- attachment: insights-history-after-light-390.b8e2ec52d8e3613e6ed0b2b3a27bef02.png
+- attachment: insights-history-before-dark-1440.49c23a52339d1922fc95e2b078e24dec.png
+- attachment: insights-history-before-dark-1920.50395a440d16abf4fa4d2cfaf3b7c1bd.png
+- attachment: insights-history-before-dark-390.c60c98d277178400d1c24c6df42e4ad1.png
+- attachment: insights-history-before-light-1440.6fd2e0ac92529dc5d653e7810ef4ab7e.png
+- attachment: insights-history-before-light-1920.5d15c4a05b3d224a1458644c4f2b9549.png
+- attachment: insights-history-before-light-390.fd1630cb087482103ce304868c4ca86c.png
+- attachment: sprints-after-dark-1440.dca43c8156b56488063215501eb4415a.png
+- attachment: sprints-after-dark-1920.1f0be64f5fe37d46754363cf8f48fc59.png
+- attachment: sprints-after-dark-390.90e29c2462e864cffdd95caf595999e8.png
+- attachment: sprints-after-light-1440.61c0437e5159e872b632d160d678c59d.png
+- attachment: sprints-after-light-1920.c7ab36a57ae7a4cf1ddc348787092ab7.png
+- attachment: sprints-after-light-390.38c9c144244458e4de3c89a587f40496.png
+- attachment: sprints-before-dark-1440.9a4241cf86a66a778b67c84872e7db87.png
+- attachment: sprints-before-dark-1920.0fc3eca6e51e483c7486a9907b9e0f5e.png
+- attachment: sprints-before-dark-390.d0408f812b8514b87e7f307925f67e02.png
+- attachment: sprints-before-light-1440.1e9a9b64f2a2e56336bb3ed362a0859a.png
+- attachment: sprints-before-light-1920.b999e7349fde93d23d994e277e2cfee0.png
+- attachment: sprints-before-light-390.d7ed7b24a3b607a47009d2c968641718.png
 description: |-
   A sprint planned with dates only shows them in the browser's time zone. Seen in the screenshots of DEV-1788: server in `Europe/Berlin`, browser in `America/Los_Angeles`, sprint planned `2026-12-21` to `2026-12-25`: the Sprints page header says `Started Dec 20, 2026` and `Planned end Dec 24, 2026`, while its burndown says Dec 21 to 25.
 
@@ -19,9 +125,9 @@ description: |-
 
   **Done when**
 
-  - [ ] A sprint date given without a time shows as that date in every browser time zone.
-  - [ ] Timestamps with a time still show in the browser's zone.
-  - [ ] A failing test first, with the browser west of the server.
+  - [x] A sprint date given without a time shows as that date in every browser time zone.
+  - [x] Timestamps with a time still show in the browser's zone.
+  - [x] A failing test first, with the browser west of the server.
 tags:
 - ui
 - spare
@@ -55,3 +161,323 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5d9d5e81781fe319dfb062e2f599bcfbbef5a22d4aecaaaf7b6092fd21e24190
+- at: 2026-12-25T04:27:28.763614+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-after-dark-1440.d4a391c416687f4162307dbdbcd6f036.png
+- at: 2026-12-25T04:27:28.985205+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-after-dark-1920.00759ce1b2912de5a642c964150a1caf.png
+- at: 2026-12-25T04:27:29.158568+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-after-dark-390.e808fae998abda5d9b10831fab723a83.png
+- at: 2026-12-25T04:27:29.302588+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-after-light-1440.b9113e3fe65e2314d92e7bb186bda8a0.png
+- at: 2026-12-25T04:27:29.429751+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-after-light-1920.cc96f1069ef0bd8eb1bb7911b7502670.png
+- at: 2026-12-25T04:27:29.550732+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-after-light-390.642619fccefda9a897ccd1bf59229d7b.png
+- at: 2026-12-25T04:27:29.684154+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-before-dark-1440.69bb1b41e1165b5778dd0d374c58f7a7.png
+- at: 2026-12-25T04:27:29.816654+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-before-dark-1920.36267ed808889f05f469a3ec9ad89f4b.png
+- at: 2026-12-25T04:27:29.943372+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-before-dark-390.a39440fc792022fb8ff81c7f41058ee8.png
+- at: 2026-12-25T04:27:30.079113+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-before-light-1440.a22472da664446758cee2518e5c08bf0.png
+- at: 2026-12-25T04:27:30.204212+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-before-light-1920.8bf01b1ca37d3a987f233e57cf5ea274.png
+- at: 2026-12-25T04:27:30.338357+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-before-light-390.c721646352cc64ecb81bfb2322d9d32f.png
+- at: 2026-12-25T04:27:30.460732+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:edit-sprint-after-dark-1440.b24d282b24af2e12e1733057726c0d89.png
+- at: 2026-12-25T04:27:30.580979+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:edit-sprint-after-dark-1920.0c923b1ef11a0220738e4fe78d91cbe4.png
+- at: 2026-12-25T04:27:30.711329+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:edit-sprint-after-dark-390.48e47bfa7d6fef379f4b5c03b08660e7.png
+- at: 2026-12-25T04:27:30.830929+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:edit-sprint-after-light-1440.b7a884397fe0236b532600a97c9cb799.png
+- at: 2026-12-25T04:27:30.956301+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:edit-sprint-after-light-1920.b4129a3196fc8ae3e69f47f737e69c1a.png
+- at: 2026-12-25T04:27:31.080097+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:edit-sprint-after-light-390.988ef91ddd6d869a4d62781d2d3e1582.png
+- at: 2026-12-25T04:27:31.202635+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:edit-sprint-before-dark-1440.56b659476ba690514370893b058c8813.png
+- at: 2026-12-25T04:27:31.333362+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:edit-sprint-before-dark-1920.d3241ee3eb1794723094580c06ffe6c7.png
+- at: 2026-12-25T04:27:31.449882+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:edit-sprint-before-dark-390.20cc23aefd14b699347e81b9b2ad96f5.png
+- at: 2026-12-25T04:27:31.660329+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:edit-sprint-before-light-1440.f05a31cab280fb6d0f784c9126cb6d13.png
+- at: 2026-12-25T04:27:31.789848+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:edit-sprint-before-light-1920.87d9d43fe7895d07d4f17c372febfd44.png
+- at: 2026-12-25T04:27:31.922527+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:edit-sprint-before-light-390.1afe348c24b4961a54317983f4d51611.png
+- at: 2026-12-25T04:27:32.061122+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-health-after-dark-1440.8b981290cfdceff04ff4fd226b71f083.png
+- at: 2026-12-25T04:27:32.180685+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-health-after-dark-1920.4403caa25a3146aa82a6f959fcc243d0.png
+- at: 2026-12-25T04:27:32.309216+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-health-after-dark-390.e046b4aa9b1ed50a2a5d7d2ef71d9474.png
+- at: 2026-12-25T04:27:32.440283+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-health-after-light-1440.4bf3d411af98d6ab11f9e83613d2e327.png
+- at: 2026-12-25T04:27:32.561127+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-health-after-light-1920.8577c27cf59783dd69981ff6aed9f37c.png
+- at: 2026-12-25T04:27:32.685349+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-health-after-light-390.be9dd4aeea48661ec34e75bbd2e8d0f2.png
+- at: 2026-12-25T04:27:32.821247+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-health-before-dark-1440.eb6bf471936f04f2e9f5e9cbacdaf5af.png
+- at: 2026-12-25T04:27:32.948025+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-health-before-dark-1920.e678f15b924670fe59b498bfe2911891.png
+- at: 2026-12-25T04:27:33.069962+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-health-before-dark-390.4d8b6c0e8ed2ec496cbcdb33d6d07bc0.png
+- at: 2026-12-25T04:27:33.199432+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-health-before-light-1440.63590c73829586f1ec39d2e8ecde2b58.png
+- at: 2026-12-25T04:27:33.321929+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-health-before-light-1920.cfe80ce4cdf4d40c0cf4c376965e4a39.png
+- at: 2026-12-25T04:27:33.443329+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-health-before-light-390.f55f405da66f6dc8edb209bb9294e8bf.png
+- at: 2026-12-25T04:27:33.572759+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-history-after-dark-1440.a9af324883fe2f039d506937b408518d.png
+- at: 2026-12-25T04:27:33.699978+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-history-after-dark-1920.bde436087cd4c56d2919c5292a9c5666.png
+- at: 2026-12-25T04:27:33.816803+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-history-after-dark-390.34deae52b063079c1a3c3dcf03362e7f.png
+- at: 2026-12-25T04:27:33.941073+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-history-after-light-1440.d19dccb106fc293a58f90147c5eb7912.png
+- at: 2026-12-25T04:27:34.066809+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-history-after-light-1920.74522c761929178ff8f32607cb2dca50.png
+- at: 2026-12-25T04:27:34.184584+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-history-after-light-390.b8e2ec52d8e3613e6ed0b2b3a27bef02.png
+- at: 2026-12-25T04:27:34.326249+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-history-before-dark-1440.49c23a52339d1922fc95e2b078e24dec.png
+- at: 2026-12-25T04:27:34.455569+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-history-before-dark-1920.50395a440d16abf4fa4d2cfaf3b7c1bd.png
+- at: 2026-12-25T04:27:34.593086+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-history-before-dark-390.c60c98d277178400d1c24c6df42e4ad1.png
+- at: 2026-12-25T04:27:34.722495+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-history-before-light-1440.6fd2e0ac92529dc5d653e7810ef4ab7e.png
+- at: 2026-12-25T04:27:34.855125+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-history-before-light-1920.5d15c4a05b3d224a1458644c4f2b9549.png
+- at: 2026-12-25T04:27:34.975238+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-history-before-light-390.fd1630cb087482103ce304868c4ca86c.png
+- at: 2026-12-25T04:27:35.100066+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-dark-1440.dca43c8156b56488063215501eb4415a.png
+- at: 2026-12-25T04:27:35.230021+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-dark-1920.1f0be64f5fe37d46754363cf8f48fc59.png
+- at: 2026-12-25T04:27:35.363590+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-dark-390.90e29c2462e864cffdd95caf595999e8.png
+- at: 2026-12-25T04:27:35.488209+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-light-1440.61c0437e5159e872b632d160d678c59d.png
+- at: 2026-12-25T04:27:35.607353+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-light-1920.c7ab36a57ae7a4cf1ddc348787092ab7.png
+- at: 2026-12-25T04:27:35.738469+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-light-390.38c9c144244458e4de3c89a587f40496.png
+- at: 2026-12-25T04:27:35.866573+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-dark-1440.9a4241cf86a66a778b67c84872e7db87.png
+- at: 2026-12-25T04:27:35.995535+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-dark-1920.0fc3eca6e51e483c7486a9907b9e0f5e.png
+- at: 2026-12-25T04:27:36.123780+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-dark-390.d0408f812b8514b87e7f307925f67e02.png
+- at: 2026-12-25T04:27:36.243457+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-light-1440.1e9a9b64f2a2e56336bb3ed362a0859a.png
+- at: 2026-12-25T04:27:36.369494+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-light-1920.b999e7349fde93d23d994e277e2cfee0.png
+- at: 2026-12-25T04:27:36.498293+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-light-390.d7ed7b24a3b607a47009d2c968641718.png
+- at: 2026-12-25T04:27:41.391227+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +3 -3 lines
+- at: 2026-12-25T04:27:57.274107+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1783","DEV-1795","DEV-1797","DEV-1798"]}'
+- at: 2026-12-25T04:28:25.011970+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+fix_provider: claude

@@ -1670,6 +1670,8 @@ impl AgentQueueService {
                 let upgraded = upgraded.load(Ordering::SeqCst);
                 if upgraded && !handed_off {
                     handed_off = true;
+                    // The next worker keeps the merges' places in line from here.
+                    let_places_go(&held);
                     hand_off_queue(&own, std::mem::take(&mut held));
                 }
                 if !upgraded {
@@ -1712,6 +1714,8 @@ impl AgentQueueService {
 
             Ok(exhausted_error)
         })();
+        // It starts no more entries: their places in line are the next worker's.
+        let_places_go(&held);
         // Its stderr goes nowhere: the queue shows why it stopped (DEV-1074).
         if let Err(err) = &result {
             held.iter().for_each(|(folder, _)| record_worker_error(folder, &err.to_string()));
@@ -2113,6 +2117,18 @@ fn entries_waits(
             (waits_for, held_until)
         })
         .collect()
+}
+
+/// Stop keeping the places in the check lock's line for the folders' merges (DEV-1791).
+fn let_places_go(held: &[(PathBuf, std::fs::File)]) {
+    for (folder, _) in held {
+        crate::services::check_gate::gate().keep_place(folder, None, still_pending);
+    }
+}
+
+/// Whether an entry of the ticket waits in the folder's queue, not taken by a worker.
+fn still_pending(tasks_dir: &Path, ticket_id: &str) -> bool {
+    read_queue_unlocked(tasks_dir).ok().flatten().is_some_and(|state| state.pending.iter().any(|entry| entry.ticket_id == ticket_id))
 }
 
 /// Give up the worker locks after an upgrade and, with entries queued, start
@@ -2941,6 +2957,7 @@ fn dequeue_startable(tasks_dir: &Path, holds: &[Hold]) -> LoTaRResult<Vec<AgentQ
     // This folder's `queue: first` claims are made again below by the
     // entries that still wait for their provider's slot (DEV-1243).
     provider_slots.drop_claims(tasks_dir);
+    let mut in_line = None;
     with_locked_queue(tasks_dir, |state| {
         let slots = match job_slots(tasks_dir, &state.pending, &own_jobs) {
             Ok(slots) => slots,
@@ -2963,6 +2980,7 @@ fn dequeue_startable(tasks_dir: &Path, holds: &[Hold]) -> LoTaRResult<Vec<AgentQ
             slots,
             provider_slots: &mut provider_slots,
             merge_waits: None,
+            in_line: None,
             keys: pending.iter().map(entry_key).collect(),
         };
         let mut take = Vec::new();
@@ -2973,11 +2991,15 @@ fn dequeue_startable(tasks_dir: &Path, holds: &[Hold]) -> LoTaRResult<Vec<AgentQ
                 Decision::Take(entry) => take.push(entry),
             }
         }
+        in_line = round.in_line;
         state.pending = keep;
         state.taken.extend(take.iter().cloned());
         entries = Ok(take);
     })?;
     drop(provider_slots);
+    // Until the next look, which an unchanged held queue gets only every
+    // 30 s, or later when a pass is slow (DEV-1791).
+    crate::services::check_gate::gate().keep_place(tasks_dir, in_line.as_deref(), still_pending);
     entries
 }
 
@@ -3011,6 +3033,8 @@ struct Round<'a> {
     /// Whether a merge job that started now would wait for the machine's
     /// check lock, read once a merge entry is first in line to start.
     merge_waits: Option<bool>,
+    /// The ticket whose merge waits only for the check lock, in its line.
+    in_line: Option<String>,
     /// The queue's entries, in order.
     keys: Vec<EntryKey>,
 }
@@ -3158,7 +3182,14 @@ impl Round<'_> {
     /// once nothing else holds the entry, as the first merge asked keeps its
     /// place in the lock's line (DEV-1192).
     fn lock_waits(&mut self, ticket_id: &str) -> bool {
-        *self.merge_waits.get_or_insert_with(|| AgentJobService::merge_waits_for_check_lock(self.tasks_dir, ticket_id, false, true).is_some())
+        *self.merge_waits.get_or_insert_with(|| {
+            if AgentJobService::waits_for_folders_merge(self.tasks_dir).is_some() {
+                return true;
+            }
+            let waits = AgentJobService::waits_in_check_lock_line(self.tasks_dir, ticket_id, false, true).is_some();
+            self.in_line = waits.then(|| ticket_id.to_string());
+            waits
+        })
     }
 }
 
@@ -4388,13 +4419,90 @@ mod tests {
         let joined = merge_files();
         assert!(joined.len() == 1 && joined[0].ends_with("-merge-TEST-1"), "only the lock holds it: it joins: {joined:?}");
         drop(holder);
-        std::fs::remove_dir_all(&line).unwrap();
 
         // The lock is free, so a merge nothing else held would join and start.
         AgentQueueService::pause(&tasks_dir, PauseReason::Disk, None, "No space left on device", "job-1", &AgentQueueEntry::retry_of(&merge, None, None))
             .unwrap();
         assert!(dequeue_startable(&tasks_dir, &[]).unwrap().is_empty(), "the pause holds it until its next try");
+        // That look gave up the place it had (DEV-1791); the next one takes none.
+        std::fs::remove_dir_all(&line).unwrap();
+        assert!(dequeue_startable(&tasks_dir, &[]).unwrap().is_empty(), "the pause still holds it");
         assert_eq!(merge_files(), Vec::<String>::new(), "held by a pause: no place in line");
+    }
+
+    /// DEV-1791: while a hold on another provider keeps the worker from
+    /// looking at the unchanged queue, or a pass is slow, the merge that waits
+    /// for the check lock keeps its place in line; once it leaves the queue
+    /// or something else holds it too, its file goes stale.
+    #[test]
+    #[cfg(feature = "machine")]
+    fn a_queued_merge_keeps_its_place_in_line_while_the_held_queue_is_not_looked_at() {
+        use std::time::SystemTime;
+        let dir = tempdir().unwrap();
+        let _guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker_guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let (port, _lock) = own_check_lock();
+        let line = std::path::PathBuf::from(format!("/tmp/lotar-check-lock-{port}"));
+        let tasks_dir = dir.path().join("tasks");
+        std::fs::create_dir_all(&tasks_dir).unwrap();
+        let merge = AgentJobCreateRequest { ticket_id: "TEST-1".into(), prompt: "p".into(), agent: Some("merge".into()), ..Default::default() };
+        assert!(AgentQueueService::enqueue(&tasks_dir, merge.clone()).unwrap());
+        AgentQueueService::hold_provider(&tasks_dir, "codex", "2099-01-01T00:00:00Z").unwrap();
+        let holder = std::net::TcpListener::bind(("127.0.0.1", port)).unwrap();
+        let looks = || held_looks::LOOKS.with(std::cell::Cell::get);
+        let file = || std::fs::read_dir(&line).unwrap().flatten().next().unwrap().path();
+        // As a minute without a look leaves the file; whether it is fresh again soon.
+        let old = || SystemTime::now() - std::time::Duration::from_secs(60);
+        let touched_again = |file: &Path, wait: std::time::Duration| {
+            File::options().write(true).open(file).unwrap().set_modified(old()).unwrap();
+            let end = std::time::Instant::now() + wait;
+            loop {
+                let fresh = std::fs::metadata(file).unwrap().modified().unwrap() > old() + std::time::Duration::from_secs(30);
+                if fresh || std::time::Instant::now() >= end {
+                    return fresh;
+                }
+                thread::sleep(Duration::from_millis(20));
+            }
+        };
+        let (soon, never) = (std::time::Duration::from_secs(10), std::time::Duration::from_millis(500));
+
+        AgentQueueService::worker_pass(&tasks_dir, false).unwrap();
+        let place = file();
+        let before = looks();
+        AgentQueueService::worker_pass(&tasks_dir, false).unwrap();
+        assert_eq!(looks(), before, "the unchanged held queue is not looked at again");
+        assert!(touched_again(&place, soon), "the merge's file stays fresh without a look");
+        std::fs::remove_file(&place).unwrap();
+        assert!(dequeue_startable(&tasks_dir, &[]).unwrap().is_empty());
+        assert_eq!(file(), place, "a file another run removed as stale comes back in the same place");
+        drop(holder);
+        assert_eq!(
+            crate::services::check_gate::gate().waits("OTHER-1", Some(1), false, true).as_deref(),
+            Some("waiting for the machine's check lock, lotar's queued merge of TEST-1 (it waits in the agent queue) waits for it first"),
+            "a run that joins later waits behind it"
+        );
+
+        // It leaves the queue: no look needed.
+        with_locked_queue(&tasks_dir, |state| state.pending.clear()).unwrap();
+        // A touch already under way may still land once.
+        assert!((0..5).any(|_| !touched_again(&place, never)), "a merge that left the queue gives its place up");
+
+        // Another hold keeps it too: the next look gives the place up.
+        let holder = std::net::TcpListener::bind(("127.0.0.1", port)).unwrap();
+        std::fs::remove_dir_all(&line).unwrap();
+        assert!(AgentQueueService::enqueue(&tasks_dir, merge).unwrap());
+        assert!(dequeue_startable(&tasks_dir, &[]).unwrap().is_empty());
+        let place = file();
+        assert!(touched_again(&place, soon), "it waits for the lock again");
+        assert!(dequeue_startable(&tasks_dir, &[memory_hold().launch_hold()]).unwrap().is_empty());
+        assert!(!touched_again(&place, never), "held by memory too: no place in line");
+
+        // It starts: its job has the place, the queue keeps none.
+        assert!(dequeue_startable(&tasks_dir, &[]).unwrap().is_empty());
+        let place = file();
+        drop(holder);
+        assert_eq!(dequeue_startable(&tasks_dir, &[]).unwrap().len(), 1, "the lock is free");
+        assert!(!touched_again(&place, never), "a merge that started is not kept in line by the queue");
     }
 
     /// DEV-1137: a merge the agent host takes runs its checks under the

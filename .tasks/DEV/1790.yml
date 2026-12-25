@@ -1,11 +1,10 @@
 title: lotar add --tag ui,api saves one tag named 'ui,api' instead of two tags
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-25T03:05:39.823014+00:00
-modified: 2026-12-25T04:19:09.464641+00:00
+modified: 2026-12-25T04:21:56.111352+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -14,6 +13,7 @@ relationships:
   - DEV-1791
   - DEV-1685
   - DEV-1759
+  - DEV-1523
 comments:
 - date: 2026-12-25T03:56:56.573410+00:00
   author: claude
@@ -93,9 +93,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51721334494'
+- date: 2026-12-25T04:21:52.131951+00:00
+  author: automation
+  text: DEV-1790 is on main (`@localtaskrepo/lotar` at `59dae319f`, `step lotar` at `4d6efc464`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 59dae319f1a6caf3a54956c7eeb47e110ce1279a
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2f55d3894f01cfb4d8e6defdb6e7e0cc8d90caeeae37dca78190d88ebc2a5386
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac67e92eef7f5b0ee57c81154e76e7366ce47285016d3dcb342d848c869c89b2c
+releases:
+- 34
 description: |-
   `--tag` on `add` and `edit` keeps a comma list as one tag, without a warning. `lotar list --status todo,done`, `list tag:a,b`, a question option's `--set "<key>:tags=a,b"` and `[tags=a,b]` in `lotar scan` all read commas as separators. Found in spare pass DEV-1787 with `lotar` 0.18.0-next.18.
 
@@ -122,7 +134,6 @@ description: |-
   - [x] Failing test first; the option help and `docs/help/add.md` and `docs/help/task.md` mention comma lists.
 tags:
 - spare
-- live-pending
 history:
 - at: 2026-12-25T03:05:41.692581+00:00
   actor: claude
@@ -204,4 +215,37 @@ history:
   - field: tags
     old: spare
     new: spare, live-pending
+- at: 2026-12-25T04:21:51.868643+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-25T04:21:52.424319+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-25T04:21:52.972601+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-25T04:21:54.184232+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-25T04:21:55.854200+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-25T04:21:56.111352+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
 fix_provider: claude

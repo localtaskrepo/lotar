@@ -5,13 +5,14 @@ type: Bug
 reporter: claude
 assignee: '@review-shots'
 created: 2026-12-25T02:59:24.631521+00:00
-modified: 2026-12-25T04:03:08.475685+00:00
+modified: 2026-12-25T04:27:57.271531+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1775
   - DEV-1468
   - DEV-1795
+  - DEV-1799
 comments:
 - date: 2026-12-25T03:44:26.596523+00:00
   author: claude
@@ -223,4 +224,9 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-shots'
+- at: 2026-12-25T04:27:57.271531+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1799"]}'
 fix_provider: claude
