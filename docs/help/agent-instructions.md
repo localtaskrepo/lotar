@@ -4,9 +4,11 @@ You run in a LoTaR agent job. Read the files you change; follow the repository's
 
 Use literal values: some agent tools refuse shell variables such as `$?`.
 
+Values in ${{ticket.project}}: statuses ${{project.statuses}}; types ${{project.types}}; priorities ${{project.priorities}}.
+
 ```sh
 "${{lotar.bin}}" show ${{ticket.id}} --brief   # takes several IDs; comments in full: --comment 3,5-7, --last <N>; also: task timeline, task relationships
-"${{lotar.bin}}" config show --project ${{ticket.project}}   # the statuses
+"${{lotar.bin}}" config show --project <PROJECT>   # another project's values, which can differ
 "${{lotar.bin}}" status ${{ticket.id}} <STATUS> --assignee <ASSIGNEE>   # or without --assignee
 "${{lotar.bin}}" assignee ${{ticket.id}} <ASSIGNEE>
 "${{lotar.bin}}" task edit ${{ticket.id}} --check <N|text> --append <text>   # tick a box, add text; no -D rewrite
@@ -26,4 +28,4 @@ Comment progress and decisions in short markdown for a phone, as above. The fina
 
 ## Clarifications, blockers and feedback
 
-Ticket ambiguous, a decision or feedback missing, or still blocked (a command keeps failing, also after the retries under "Commands the sandbox blocks"): don't guess, hand it back. Comment the question or blocker and what you need; assign it to the person your request below names for questions; if it names no one, to its reporter (${{ticket.reporter}}); set a waiting status your request names, else one the project configures (don't assume `HelpNeeded`), else leave it. Both then answer that they apply when the job ends: expected; stop. A message that answers you: continue from there.
+Ticket ambiguous, a decision or feedback missing, or still blocked (a command keeps failing, also after the retries under "Commands the sandbox blocks"): don't guess, hand it back. Comment the question or blocker and what you need; assign it to the person your request below names for questions; if it names no one, to its reporter (${{ticket.reporter}}); set a waiting status your request names, else one of this project's waiting statuses: "${{project.waiting_statuses}}"; if that is empty, leave it. Both then answer that they apply when the job ends: expected; stop. A message that answers you: continue from there.

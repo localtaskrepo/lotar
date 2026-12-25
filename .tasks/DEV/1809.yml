@@ -3,8 +3,9 @@ status: Todo
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-25T10:00:22.860876+00:00
-modified: 2026-12-25T10:00:24.848529+00:00
+modified: 2026-12-25T10:01:07.329858+00:00
 effort: 2.30pt
 relationships:
   related:
@@ -34,9 +35,22 @@ description: |-
   - [ ] `--limit 0` is refused with a message that names `--limit` and exit code 1, in text and JSON, on every `lotar stats` command that has `--limit`, on `lotar task history` and on `lotar task history-by-field` (alias `history-field`).
   - [ ] `--limit 1` and higher, and the default of 20, work as now.
   - [ ] A command that really has no data still says so with exit code 0.
+tags:
+- spare
 history:
 - at: 2026-12-25T10:00:24.848529+00:00
   actor: claude
   changes:
   - field: effort
     new: 2.30pt
+- at: 2026-12-25T10:01:06.902109+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-25T10:01:07.329858+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

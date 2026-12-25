@@ -779,12 +779,60 @@ fn instructions_expand_to_literal_ticket_values() {
     for option in ["--type <TYPE>", "--priority <PRIORITY>", "--tag <TAG>", "--related <ID>", "-D -", "--format json"] {
         assert!(add.contains(option), "{option}: {add}");
     }
-    assert!(builtin.contains("--project TPL"), "{builtin}");
+    assert!(builtin.contains("config show --project <PROJECT>   # another project's values, which can differ"), "{builtin}");
     assert!(builtin.contains("to its reporter (Sam Example)"), "{builtin}");
 
     let merge = template.expand("git -C \"${{workspace.root}}\" merge --ff-only ${{agent.worktree_branch}} (${{agent.profile}})");
     assert!(merge.ends_with("merge --ff-only agent/TPL-1 (merge)"), "{merge}");
     assert!(!merge.contains("\"\""), "workspace root is filled in: {merge}");
+}
+
+/// DEV-1802: agents looked the project's statuses, types and priorities up or guessed them wrong.
+#[test]
+fn instructions_name_the_values_of_the_tickets_project() {
+    let dir = tempdir().unwrap();
+    let tasks_dir = dir.path().join(".tasks");
+    fs::create_dir_all(tasks_dir.join("OWN")).unwrap();
+    fs::write(
+        tasks_dir.join("config.yml"),
+        "default:\n  project: INH\nissue:\n  states: [Open, On Hold, Closed]\n  waiting_states: [On Hold]\n  types: [Story, Defect]\n  priorities: [Minor, Major]\n",
+    )
+    .unwrap();
+    fs::write(tasks_dir.join("OWN").join("config.yml"), "issue:\n  types: [Decision, Errand]\n  waiting_states: []\n").unwrap();
+    let prompt = |project: &str, instructions: Option<&str>| {
+        let task = crate::services::task_service::TaskService::create(
+            &mut Storage::new(&tasks_dir),
+            crate::api_types::TaskCreate { title: "Values".to_string(), project: Some(project.to_string()), ..Default::default() },
+        )
+        .unwrap();
+        let mut config = crate::config::resolution::config_for_project(&tasks_dir, Some(project)).unwrap();
+        config.agent_mut().agent_instructions = instructions.map(|text| AgentInstructionsConfig::Inline(text.to_string()));
+        let profile = AgentProfileConfig::Runner("claude".to_string()).to_detail();
+        let inputs = PromptInputs {
+            tasks_dir: &tasks_dir,
+            config: &config,
+            profile: &profile,
+            runner_kind: AgentRunnerKind::Claude,
+            agent: None,
+            job_id: "job-1",
+            is_merge_job: false,
+        };
+        inputs.build(&task, "Go").unwrap().0.text
+    };
+
+    let own = prompt("OWN", None);
+    assert!(own.contains("Values in OWN: statuses Open, On Hold, Closed; types Decision, Errand; priorities Minor, Major."), "{own}");
+    let inherited = prompt("INH", None);
+    assert!(inherited.contains("Values in INH: statuses Open, On Hold, Closed; types Story, Defect; priorities Minor, Major."), "{inherited}");
+    let waiting = "else one of this project's waiting statuses";
+    assert!(inherited.contains(&format!("{waiting}: \"On Hold\"; if that is empty, leave it.")), "{inherited}");
+    assert!(own.contains(&format!("{waiting}: \"\"; if that is empty, leave it.")), "none configured, none guessed: {own}");
+
+    let custom = prompt("OWN", Some("Types: ${{project.types}}. Statuses: ${{project.statuses}}. Priorities: ${{project.priorities}}."));
+    assert!(custom.starts_with("Agent instructions:\nTypes: Decision, Errand. Statuses: Open, On Hold, Closed. Priorities: Minor, Major.\n\n"), "{custom}");
+    let without = prompt("OWN", Some("Follow AGENTS.md."));
+    assert!(without.starts_with("Agent instructions:\nFollow AGENTS.md.\n\nThis job:\n"), "{without}");
+    assert!(!without.contains("Errand"), "nothing added to a text without the variables: {without}");
 }
 
 #[test]

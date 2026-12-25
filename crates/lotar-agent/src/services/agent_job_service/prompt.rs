@@ -81,9 +81,12 @@ pub(super) fn read_instructions(tasks_dir: &std::path::Path, configured: &AgentI
 }
 
 /// Variables for `${{...}}` templates in agent instructions: the automation
-/// ones (`ticket.*`, `agent.*`) plus `ticket.project`, `lotar.bin` (the CLI
-/// to call) and `workspace.root` (the main checkout). Instructions carry
+/// ones (`ticket.*`, `agent.*`) plus `ticket.project`, the values that project
+/// allows (`project.statuses`, `project.types`, `project.priorities`),
+/// its `issue.waiting_states` (`project.waiting_statuses`), `lotar.bin` (the
+/// CLI to call) and `workspace.root` (the main checkout). Instructions carry
 /// literal values because some agent CLIs refuse commands with `$VARIABLES`.
+/// `config` is the ticket's project's resolved config.
 pub(super) fn instruction_template(
     tasks_dir: &std::path::Path,
     config: &ResolvedConfig,
@@ -114,8 +117,16 @@ pub(super) fn instruction_template(
     crate::automation::template::TemplateContext::from_task(task)
         .with_job(Some(&job))
         .with_var("ticket.project", project)
+        .with_var("project.statuses", &comma_separated(&config.issue_states.values))
+        .with_var("project.types", &comma_separated(&config.issue_types.values))
+        .with_var("project.priorities", &comma_separated(&config.issue_priorities.values))
+        .with_var("project.waiting_statuses", &comma_separated(config.waiting_states()))
         .with_var("lotar.bin", &lotar_bin)
         .with_var("workspace.root", &workspace_root.to_string_lossy())
+}
+
+fn comma_separated(values: &[impl ToString]) -> String {
+    values.iter().map(ToString::to_string).collect::<Vec<_>>().join(", ")
 }
 
 /// What LoTaR knows about how this job runs and ends, so the agent neither

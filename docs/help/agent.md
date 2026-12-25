@@ -678,7 +678,7 @@ Every job prompt starts with instructions, then a "This job" section, then the t
 
 The instructions are the base text followed by the profile's own `instructions`:
 
-- The base text is `agent.instructions` when set, otherwise the built-in text in [agent-instructions.md](agent-instructions.md). It covers the `lotar` commands for reading and updating the ticket and filing a new one, retrying a command the sandbox blocks (with the harness's approval, then the repository's documented fallback) before giving up, and how to hand the ticket back when the agent needs a decision or stays blocked. A check that fails on the work still stops a merge. Set `agent.instructions: ""` to leave it out.
+- The base text is `agent.instructions` when set, otherwise the built-in text in [agent-instructions.md](agent-instructions.md). It covers the `lotar` commands for reading and updating the ticket and filing a new one, the statuses, types and priorities of the ticket's project, retrying a command the sandbox blocks (with the harness's approval, then the repository's documented fallback) before giving up, and how to hand the ticket back when the agent needs a decision or stays blocked. A check that fails on the work still stops a merge. Set `agent.instructions: ""` to leave it out.
 - `agents.<name>.instructions` is added after it, so a phase agent keeps the base text.
 
 ```yaml
@@ -700,6 +700,8 @@ Instructions (inline, from a file, built-in or per profile) can use `${{...}}` t
 | --- | --- |
 | `ticket.id`, `ticket.title`, `ticket.status`, `ticket.priority`, `ticket.type`, `ticket.assignee`, `ticket.reporter`, `ticket.description`, `ticket.due_date`, `ticket.effort`, `ticket.tags`, `ticket.field:<name>` | the ticket's fields, as in automation templates |
 | `ticket.project` | the ticket's project prefix |
+| `project.statuses`, `project.types`, `project.priorities` | the values a ticket in that project can have, comma-separated: the project's own, else the global ones |
+| `project.waiting_statuses` | the statuses in that project's [`issue.waiting_states`](config.md#waiting-states), comma-separated; empty when it has none |
 | `agent.job_id`, `agent.runner`, `agent.profile` | the job |
 | `agent.worktree_branch`, `agent.worktree_path` | the ticket's branch and worktree, when worktrees are on |
 | `lotar.bin` | absolute path of the `lotar` that started the job |

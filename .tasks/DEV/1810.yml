@@ -4,7 +4,7 @@ priority: Low
 type: Bug
 reporter: claude
 created: 2026-12-25T10:00:29.413729+00:00
-modified: 2026-12-25T10:00:34.886355+00:00
+modified: 2026-12-25T10:01:33.229786+00:00
 effort: 2.30pt
 relationships:
   related:
@@ -33,9 +33,17 @@ description: |-
   - [ ] `lotar serve -p <PORT>` is still the port.
   - [ ] A test goes through all commands and fails when one has a `--project` without `-p` (except `serve`).
   - [ ] The help output of the six commands shows `-p`.
+tags:
+- spare
 history:
 - at: 2026-12-25T10:00:34.886355+00:00
   actor: claude
   changes:
   - field: effort
     new: 2.30pt
+- at: 2026-12-25T10:01:33.229786+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
