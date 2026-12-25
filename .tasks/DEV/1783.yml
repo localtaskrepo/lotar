@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-25T02:59:24.631521+00:00
-modified: 2026-12-25T06:18:24.408844+00:00
+modified: 2026-12-25T06:34:20.310749+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -76,6 +76,30 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1783` onto `main` conflicts in `view/pages/Calendar.vue`; lotar aborted the rebase, `agent/DEV-1783` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-25T06:34:06.548281+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `588841e1b` is on `main` and `origin/main`.
+
+    - **Conflict**: `view/pages/Calendar.vue` at `pushRoute`. Main (DEV-1795 `48ddc1890`) already had `pushRoute(nextProject)`; this branch added `monthFromQuery` above it. Kept both, as the review said.
+    - **Checks**: GitHub Actions run on `ce28290fb` passed, all jobs (lint, Rust, UI unit, smoke): https://github.com/localtaskrepo/lotar/actions/runs/51738424595. `view/__tests__/Calendar.spec.ts` 21/21 locally after the rebase.
+    - **Lotar files**: pending `.tasks` changes amended into the merge commit; no rules or config changed, so no `lotar trust` was needed.
+    - **Follow-ups**: none open; DEV-1795 is already merged.
+  report:
+    commits:
+    - hash: 588841e1b
+      what: Calendar takes month and sprint schedule from every Back/Forward address
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/51738424595
+    - command: npm run -s test:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/51738424595
+    - command: npm run -s smoke
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/51738424595
+  job: job-20261225T061728.933Z-28
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7dd8a3ab71e1ce387c8ed0e10d7f32692d9c8761a474f63cc5445ba7e1494e4b
 - attachment: calendar-after-dark-1440.05e776d8abf2f0dce4a457ae6f606e2e.png
@@ -117,6 +141,7 @@ description: |-
 tags:
 - ui
 - spare
+- live-pending
 history:
 - at: 2026-12-25T02:59:26.846418+00:00
   actor: claude
@@ -288,4 +313,10 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1df5d5fb92eb37015cf04be76dd5eda1fcc9a09b4a3b75887c87365210073799
+- at: 2026-12-25T06:34:20.310749+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, live-pending
 fix_provider: claude

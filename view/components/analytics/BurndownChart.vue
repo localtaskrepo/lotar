@@ -1,6 +1,6 @@
 <template>
   <div class="burndown-chart" :style="{ width: width + 'px', height: height + 'px' }">
-    <canvas ref="canvasEl" :width="width" :height="height"></canvas>
+    <canvas ref="canvasEl"></canvas>
   </div>
 </template>
 
@@ -98,7 +98,7 @@ function upsertChart() {
         datasets,
       },
       options: {
-        responsive: false,
+        responsive: true,
         maintainAspectRatio: false,
         animation: false,
         scales: {
@@ -151,6 +151,8 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .burndown-chart {
+  /* `width` is the most it takes: the chart follows this box, which shrinks with the dialog. */
   position: relative;
+  max-width: 100%;
 }
 </style>

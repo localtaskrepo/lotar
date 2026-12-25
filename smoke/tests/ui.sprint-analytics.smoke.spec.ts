@@ -199,4 +199,65 @@ describe.concurrent('UI sprint analytics smoke scenarios', () => {
             await workspace.dispose();
         }
     });
+
+    it.for([
+        { tab: 'Burndown', canvas: '.burndown-chart canvas', height: 240 },
+        { tab: 'Velocity', canvas: '.velocity-trend canvas', height: 220 },
+    ])(
+        'fits the $tab chart into the dialog on a phone and keeps its size on a desktop (DEV-1798)',
+        async ({ tab, canvas, height }, { expect }) => {
+            const workspace = await SmokeWorkspace.create();
+
+            try {
+                await createSequentialSprints(workspace, 1);
+                const task = await workspace.addTask('Chart width task', { args: ['--project', 'WEB'] });
+                await workspace.runLotar(['sprint', 'add', task.id, '--sprint', '1']);
+
+                const server = await startLotarServer(workspace);
+
+                try {
+                    await withPage('about:blank', async (page) => {
+                        // The chart's width, and how far it reaches past the dialog's visible content.
+                        const measure = () =>
+                            page.evaluate((selector) => {
+                                const chart = document.querySelector(selector)!.getBoundingClientRect();
+                                const area = document
+                                    .querySelector('.sprint-analytics__panel')!
+                                    .getBoundingClientRect();
+                                return {
+                                    width: Math.round(chart.width),
+                                    height: Math.round(chart.height),
+                                    cutOff: Math.max(
+                                        0,
+                                        Math.round(area.left - chart.left),
+                                        Math.round(chart.right - area.right),
+                                    ),
+                                };
+                            }, canvas);
+
+                        await page.setViewportSize({ width: 390, height: 844 });
+                        await page.goto(`${server.url}/sprints`);
+                        await openSprintInsights(page, 1);
+                        await page.click(`.sprint-analytics__tabs button:has-text("${tab}")`);
+                        await page.waitForSelector(canvas, { timeout: 15_000 });
+                        await expect.poll(async () => (await measure()).cutOff).toBe(0);
+                        const phone = await measure();
+                        expect(phone.width).toBeGreaterThan(250);
+                        expect(phone.height).toBe(height);
+
+                        // The open chart follows the window, both ways.
+                        await page.setViewportSize({ width: 1440, height: 900 });
+                        await expect.poll(async () => (await measure()).width).toBeGreaterThan(550);
+                        expect((await measure()).cutOff).toBe(0);
+                        await page.setViewportSize({ width: 390, height: 844 });
+                        await expect.poll(measure).toEqual(phone);
+                    });
+                } finally {
+                    await server.stop();
+                }
+            } finally {
+                await workspace.dispose();
+            }
+        },
+    );
 });

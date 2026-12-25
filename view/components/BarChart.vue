@@ -1,6 +1,6 @@
 <template>
   <div class="bar-chart" :style="{ width: width + 'px', height: height + 'px' }">
-    <canvas ref="canvasEl" :width="width" :height="height"></canvas>
+    <canvas ref="canvasEl"></canvas>
   </div>
 </template>
 
@@ -149,7 +149,7 @@ function upsertChart(resize = false) {
         datasets: config.datasets,
       },
       options: {
-        responsive: false,
+        responsive: true,
         maintainAspectRatio: false,
         animation: false,
         scales: {
@@ -244,6 +244,9 @@ const height = computed(() => props.height)
 
 <style scoped>
 .bar-chart {
+  /* `width` is the most it takes: the chart follows this box, which shrinks with the dialog. */
   display: inline-block;
+  position: relative;
+  max-width: 100%;
 }
 </style>
