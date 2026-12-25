@@ -269,40 +269,41 @@ pub(super) fn thread_since(tasks_dir: &Path, runner: &str, session: Option<&str>
     super::runner_backend_named(runner).thread_since(tasks_dir, session)
 }
 
-/// Continue the stopped processes of a job whose lotar process died
-/// (DEV-1249): only that process continues what the load supervisor paused,
-/// so a takeover sends SIGCONT to `roots` and the job's processes working
-/// in `worktree`, each with every process below it, before it ends the job's
-/// processes. A stopped process would hold a SIGTERM pending, and one that
-/// left the runner's tree would stay stopped for good. How many it
-/// continued; none without a process list.
+/// Continue the processes of a job whose lotar process died (DEV-1249): only
+/// that process continues what the load supervisor paused, so a takeover
+/// sends SIGCONT to `roots` and the job's processes working in `worktree`,
+/// each with every process below it, before it ends the job's processes. A
+/// stopped process would hold a SIGTERM pending, and one that left the
+/// runner's tree would stay stopped for good. All of them get it, not only
+/// those listed as stopped: on Linux a shell stopped while it starts a
+/// process waits for that one in state `D`, its own SIGSTOP pending, and
+/// would stop once that one runs on (DEV-1782). How many were listed as
+/// stopped; none without a process list.
 pub(super) fn continue_stopped(roots: Vec<u32>, worktree: Option<JobWorktree<'_>>) -> usize {
     if cfg!(not(unix)) {
         return 0;
     }
     let Some((system, pids)) = processes_of(roots, worktree) else { return 0 };
-    let stopped: Vec<u32> = pids
-        .into_iter()
-        .filter(|pid| system.process(sysinfo::Pid::from_u32(*pid)).is_some_and(|process| process.status() == sysinfo::ProcessStatus::Stop))
-        .collect();
-    for pid in &stopped {
-        signal(*pid, false);
+    let stopped =
+        pids.iter().filter(|pid| system.process(sysinfo::Pid::from_u32(**pid)).is_some_and(|process| process.status() == sysinfo::ProcessStatus::Stop)).count();
+    for pid in pids {
+        signal(pid, false);
     }
-    stopped.len()
+    stopped
 }
 
 /// `roots` and the job's processes working in `worktree`, each with every
 /// process below it; never this process nor its parents, nor a process that
 /// started in the worktree before the job, nor any below one. With the
-/// process list read for them (working directory and command line), `None`
-/// when it can't be read.
+/// process list read for them (working directory and command line; no
+/// threads, which Linux would list as processes), `None` when it can't be read.
 fn processes_of(mut roots: Vec<u32>, worktree: Option<JobWorktree<'_>>) -> Option<(sysinfo::System, HashSet<u32>)> {
     let worktree = worktree.map(|worktree| (worktree.dir.canonicalize().unwrap_or_else(|_| worktree.dir.to_path_buf()), worktree.since));
     let mut system = sysinfo::System::new().ok()?;
     system.refresh_processes_specifics(
         sysinfo::ProcessesToUpdate::All,
         true,
-        sysinfo::ProcessRefreshKind::nothing().with_cwd(sysinfo::UpdateKind::Always).with_cmd(sysinfo::UpdateKind::Always),
+        sysinfo::ProcessRefreshKind::nothing().with_cwd(sysinfo::UpdateKind::Always).with_cmd(sysinfo::UpdateKind::Always).without_tasks(),
     );
     let parent_of = |pid: u32| system.process(sysinfo::Pid::from_u32(pid)).and_then(|process| process.parent()).map(|parent| parent.as_u32());
     // Never stopped, nor what runs below them: this process and its parents,
@@ -623,6 +624,44 @@ mod tests {
         assert!(agent_state.starts_with('T'), "the thread's agent stops: {agent_state}");
         assert!(build_state.starts_with('T'), "what the agent started stops: {build_state}");
         assert!(!owner_state.starts_with('T'), "the owner's shell runs on: {owner_state}");
+    }
+
+    /// DEV-1782: a takeover continues every process of the job, counts those
+    /// that were stopped, and leaves the owner's from before the job alone:
+    /// a stopped one stays stopped.
+    #[test]
+    #[cfg(feature = "machine")]
+    fn a_takeover_counts_the_stopped_processes_and_spares_the_owners() {
+        let dir = tempfile::tempdir().unwrap();
+        let sleep = || std::process::Command::new("sleep").arg("60").current_dir(dir.path()).spawn().unwrap();
+        let mut owner = sleep();
+        // Older than the job by more than its start tolerance, in whole seconds.
+        std::thread::sleep(Duration::from_millis(3500));
+        let started_at = crate::utils::time::now_rfc3339();
+        let (mut stopped, mut running) = (sleep(), sleep());
+        for pid in [owner.id(), stopped.id()] {
+            signal(pid, true);
+            let deadline = Instant::now() + Duration::from_secs(10);
+            while !state(pid).starts_with('T') {
+                assert!(Instant::now() < deadline, "{pid} stops: {}", state(pid));
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        }
+        let takeover = || continue_stopped(Vec::new(), JobWorktree::new(dir.path(), Some(&started_at), None));
+        let first = takeover();
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while state(stopped.id()).starts_with('T') && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let second = takeover();
+        let states = [&owner, &stopped, &running].map(|child| state(child.id()));
+        for child in [&mut owner, &mut stopped, &mut running] {
+            child.kill().unwrap();
+            child.wait().unwrap();
+        }
+        assert_eq!((first, second), (1, 0), "only stopped processes count");
+        assert!(states[0].starts_with('T'), "the owner's process gets no signal: {}", states[0]);
+        assert!(!states[1].starts_with('T') && !states[2].starts_with('T'), "the job's processes run: {states:?}");
     }
 
     /// DEV-1241 review: a job paused until its end keeps its paused time

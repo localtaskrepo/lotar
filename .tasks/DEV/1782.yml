@@ -1,11 +1,11 @@
 title: A takeover leaves a paused shell stopped for good on Linux when it was stopped while starting a process
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-25T01:44:16.808452+00:00
-modified: 2026-12-25T06:32:48.140533+00:00
+modified: 2026-12-25T06:40:05.350123+00:00
 effort: 2.29pt
 relationships:
   related:
@@ -46,6 +46,19 @@ comments:
       reason: the merge runs them
     next: Review, then merge
   job: job-20261225T062248.499Z-32
+- date: 2026-12-25T06:39:51.529834+00:00
+  author: claude
+  text: |-
+    Review: passed. `d98f36d39` meets every "Done when" item; the Linux test fails without the fix and passes with it.
+
+    - **Fix**: `continue_stopped` (`load_pause.rs`) now sends SIGCONT to every pid `processes_of` returns, so who is spared (lotar, its parents, the owner's earlier processes) is unchanged. The note still counts only `Stop` processes, so nothing stopped means no note (`continue_orphaned_processes` in `orphans.rs`).
+    - **`without_tasks()`**: `pause` uses it too. That is harmless: `kill()` to a thread id reaches the whole process anyway, and child processes name the process as parent, not the thread.
+    - This changes DEV-1249's agent-written "only stopped processes get SIGCONT". SIGCONT to a running process does nothing, so no owner decision is touched. `docs/help/agent.md` describes it.
+    - **Reran on macOS**: `worktree.ts create` OK; `cargo nextest run --all-features -E 'test(/dev1188_orphaned_processes_test::/) | test(/load_pause::/)'` 11 of 11 passed; `npm run lint` passed; `npm run test:changed` 76 of 76 passed.
+    - **Reran on Linux** (`rust:latest` container): `a_takeover_continues_a_shell_stopped_while_it_starts_a_process` passed 15 of 15 with the fix and failed 6 of 6 with the old rule put back (`not left in state T`). The `load_pause` unit tests, including `a_takeover_counts_the_stopped_processes_and_spares_the_owners`, passed 7 of 7.
+    - Building with only `-p lotar-lib --test integration` doesn't compile, because `test-support` items are missing. That is how the command is invoked, not this change; `--workspace` builds.
+    - No stray files, one commit, nothing touched on main since. No minor findings filed.
+  job: job-20261225T063245.554Z-44
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aae28e26fc2326931cb1c96c247e5b8eb9c12032e08f8e3d7da7a965937f49fcf
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5e78502c68f78544b2f35a18f96b3a3a13d55603d6713ea2012c7be90b6d3f8f
@@ -128,4 +141,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5e78502c68f78544b2f35a18f96b3a3a13d55603d6713ea2012c7be90b6d3f8f
+- at: 2026-12-25T06:40:05.129479+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent, spare
+    new: agent, spare, review-passed
+- at: 2026-12-25T06:40:05.350123+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: agent, spare, review-passed
+    new: agent, spare
 fix_provider: claude

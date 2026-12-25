@@ -153,6 +153,32 @@ fn a_takeover_ends_the_runner_the_dead_process_left_and_not_a_reused_pid() {
     wait_until_settled(&["job-left", "job-reused", "job-check"]);
 }
 
+/// A job in `worktree`, with its log, whose lotar process died.
+fn leave_job(fixture: &TestFixtures, ticket: &str, job_id: &str, worktree: &Path) {
+    let tasks_dir = &fixture.tasks_root;
+    let mut dead = Command::new("true").spawn().unwrap();
+    dead.wait().unwrap();
+    lotar::services::agent_log_service::AgentLogService::init_log(
+        fixture.get_temp_path(),
+        lotar::services::agent_log_service::effective_logs_dir(tasks_dir, None).as_deref(),
+        lotar::services::agent_log_service::JobLogHeader {
+            job_id: job_id.to_string(),
+            ticket_id: ticket.to_string(),
+            runner: "command".to_string(),
+            created_at: "2026-12-08T10:00:00Z".to_string(),
+            queued_at: None,
+            worktree_path: Some(worktree.to_string_lossy().into_owned()),
+            worktree_branch: None,
+            model: None,
+            effort: None,
+            agent_profile: Some("safety".to_string()),
+            host: None,
+        },
+    )
+    .unwrap();
+    agent_active_jobs::register(tasks_dir, &record(job_id, ticket, dead.id(), 0, None));
+}
+
 /// DEV-1249: a takeover continues what the load supervisor stopped
 /// (SIGSTOP) for a job whose lotar process died, before it ends the job: a
 /// process in the job's worktree outside the runner's tree runs on.
@@ -178,28 +204,8 @@ fn a_takeover_continues_the_stopped_processes_of_the_jobs_worktree() {
     wait_until("the build to stop", || state(build.id()).starts_with('T'));
     // What it waits for is there: only its stop keeps it from its end.
     build.stdin.take().unwrap().write_all(b"done\n").unwrap();
-    let mut dead = Command::new("true").spawn().unwrap();
-    dead.wait().unwrap();
     let job_id = "job-paused";
-    lotar::services::agent_log_service::AgentLogService::init_log(
-        fixture.get_temp_path(),
-        lotar::services::agent_log_service::effective_logs_dir(&tasks_dir, None).as_deref(),
-        lotar::services::agent_log_service::JobLogHeader {
-            job_id: job_id.to_string(),
-            ticket_id: ticket.clone(),
-            runner: "command".to_string(),
-            created_at: "2026-12-08T10:00:00Z".to_string(),
-            queued_at: None,
-            worktree_path: Some(worktree.to_string_lossy().into_owned()),
-            worktree_branch: None,
-            model: None,
-            effort: None,
-            agent_profile: Some("safety".to_string()),
-            host: None,
-        },
-    )
-    .unwrap();
-    agent_active_jobs::register(&tasks_dir, &record(job_id, &ticket, dead.id(), 0, None));
+    leave_job(&fixture, &ticket, job_id, &worktree);
     assert!(!worktree.join("built").exists(), "the build is stopped until the takeover");
 
     AgentJobService::recover_orphaned_jobs(&tasks_dir);
@@ -207,6 +213,79 @@ fn a_takeover_continues_the_stopped_processes_of_the_jobs_worktree() {
     wait_until("the build to run to its end", || build.try_wait().unwrap().is_some());
     assert_eq!(std::fs::read_to_string(worktree.join("built")).unwrap().trim(), "done");
     wait_until_settled(&[job_id]);
+}
+
+/// DEV-1782: on Linux a shell stopped while it starts a process waits for
+/// that one in state `D` with its own SIGSTOP pending; only the process it
+/// starts is listed as stopped. A takeover continues the shell too, and its
+/// note counts the one that was stopped.
+#[test]
+#[cfg(target_os = "linux")]
+fn a_takeover_continues_a_shell_stopped_while_it_starts_a_process() {
+    let (fixture, ticket) = setup("exit 0");
+    let tasks_dir: PathBuf = fixture.tasks_root.clone();
+    let worktree = fixture.get_temp_path().join("job-worktree");
+    std::fs::create_dir_all(&worktree).unwrap();
+    // Long arguments make each start take longer, so a stop often lands in one.
+    let mut build = Command::new("sh")
+        .args([
+            "-c",
+            "until [ -e finish ]; do /bin/true \"$0\" \"$0\" \"$0\" \"$0\" \"$0\" \"$0\" \"$0\" \"$0\"; done; echo done > built",
+            &"x".repeat(100_000),
+        ])
+        .current_dir(&worktree)
+        .process_group(0)
+        .spawn()
+        .unwrap();
+    let pid = build.id();
+    // SAFETY: signals only the process group this test started.
+    let signal = |signal: i32| unsafe { libc::kill(-(pid as i32), signal) };
+    let mut tries = 0;
+    wait_until("a stop while the shell starts a process", || {
+        tries += 1;
+        signal(libc::SIGSTOP);
+        // The shell settles in `T`, or in `D` over a child in `T`.
+        let settled = Instant::now() + Duration::from_secs(1);
+        while Instant::now() < settled {
+            let shell = state(pid);
+            if shell.starts_with('T') {
+                break;
+            }
+            // Still in `D` once its child is stopped: it was not just about to stop itself.
+            if shell.starts_with('D') && child_states(pid).starts_with('T') && state(pid).starts_with('D') {
+                return true;
+            }
+        }
+        signal(libc::SIGCONT);
+        false
+    });
+    eprintln!("the shell stopped while starting a process after {tries} tries");
+    std::fs::write(worktree.join("finish"), "").unwrap();
+    let job_id = "job-paused-starting";
+    leave_job(&fixture, &ticket, job_id, &worktree);
+
+    AgentJobService::recover_orphaned_jobs(&tasks_dir);
+
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while build.try_wait().unwrap().is_none() && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let left = state(pid);
+    signal(libc::SIGKILL);
+    build.wait().unwrap();
+    assert!(worktree.join("built").exists(), "the build runs to its end, not left in state {left}");
+    wait_until_settled(&[job_id]);
+    let logs_dir = lotar::services::agent_log_service::effective_logs_dir(&tasks_dir, None).unwrap();
+    let events = lotar::services::agent_log_service::AgentLogService::load_events(fixture.get_temp_path(), &logs_dir, job_id).unwrap();
+    let notes: Vec<String> = events.into_iter().filter_map(|event| event.message).filter(|message| message.starts_with("Continued ")).collect();
+    assert!(matches!(&notes[..], [note] if note.starts_with("Continued 1 of ")), "{notes:?}");
+}
+
+/// The `ps` states of the processes below `pid`.
+#[cfg(target_os = "linux")]
+fn child_states(pid: u32) -> String {
+    let out = Command::new("ps").args(["-o", "stat=", "--ppid", &pid.to_string()]).output().unwrap();
+    String::from_utf8_lossy(&out.stdout).trim().to_string()
 }
 
 /// The `ps` state of `pid` (`T`: stopped).

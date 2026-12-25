@@ -500,7 +500,7 @@ pub(super) fn adopt_orphaned_job(tasks_dir: &std::path::Path, orphan: &crate::se
 }
 
 /// Continue what the load supervisor paused for an orphaned job (DEV-1249):
-/// the stopped processes below the runner and merge step it recorded and the
+/// the processes below the runner and merge step it recorded and the
 /// job's working in its worktree (DEV-1250), so a SIGTERM reaches them and none stays stopped
 /// for good. The note for the job log, none when nothing was stopped.
 fn continue_orphaned_processes(job: &crate::services::agent_active_jobs::ActiveJob, tasks_dir: &std::path::Path, worktree: Option<&str>) -> Vec<String> {

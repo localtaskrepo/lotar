@@ -1,11 +1,10 @@
 title: Agents page Waits line on a phone cuts off counts with eight or more reasons
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-24T17:57:41.469563+00:00
-modified: 2026-12-25T06:24:28.902268+00:00
+modified: 2026-12-25T06:42:59.403729+00:00
 effort: 2.30pt
 relationships:
   depends_on:
@@ -125,6 +124,43 @@ comments:
     - **UI:** I read the fix agent's 390 and 1440 px shots, then took my own of the served app with 8 and 20 reasons, in light and dark, at 390, 1440 and 1920 px. Every count shows, and nothing scrolls sideways.
     - **Minor, filed:** [DEV-1801](https://lotar.pyxzl.net/task/DEV-1801). A count can wrap to the start of the next line, away from its reason. This comes from main's code, not this branch.
   job: job-20261225T062055.016Z-30
+- date: 2026-12-25T06:41:24.996402+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1756` is in `main`.
+
+    - Rebased `agent/DEV-1756` onto `main` (`f5dee286264c`): `44023d03ad0e`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `44023d03ad0e`: https://github.com/localtaskrepo/lotar/actions/runs/51739220093
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1756` onto `main` (`5c7401db8e27`): `56d872d67fd6`
+    - The CI run passed on `44023d03ad0e`, and the rebase onto `main` was clean: `56d872d67fd6` landed without a new run
+    - Fast-forwarded `main` to `56d872d67fd6`
+    - Amended the pending `.tasks` changes into the merged commit: `aaa4037e0909`
+    - Pushed 3 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[review:agents-waits-line-eight-reasons]`
+  report:
+    commits:
+    - hash: 588841e1b
+      what: 'DEV-1783 Calendar: Back to /calendar keeps showing the later month until the page reloads'
+    - hash: 5c7401db8
+      what: 'DEV-1798 Sprint insights at 390 px: the burndown chart is cut off after half the sprint'
+    - hash: aaa4037e0
+      what: DEV-1756 Agents page Waits line on a phone cuts off counts with eight or more reasons
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51739220093, on `44023d03ad0e` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51739220093, on `44023d03ad0e` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51739220093, on `44023d03ad0e` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-25T06:42:06.272297+00:00
+  author: automation
+  text: DEV-1756 is on main (`@localtaskrepo/lotar` at `aaa4037e0`) and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A28783104493ce26dd8f90c6a86d3ccafc770467f67ec2e65bf450aebfbaab26b
 - attachment: agents-waits-new-dark-1440.a133d227b8a2d75ada32ca7a916aba99.png
@@ -141,7 +177,6 @@ tags:
 - ui
 - health
 - spare
-- review-returned
 custom_fields:
   finding: review:agents-waits-line-eight-reasons
 history:
@@ -376,4 +411,33 @@ history:
   - field: tags
     old: ui, health, spare, review-returned, review-passed
     new: ui, health, spare, review-returned
+- at: 2026-12-25T06:41:26.992461+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, health, spare, review-returned
+    new: ui, health, spare, live-pending
+- at: 2026-12-25T06:42:07.051771+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, health, spare, live-pending
+    new: ui, health, spare, live-closing
+- at: 2026-12-25T06:42:08.936491+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-25T06:42:58.743213+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-25T06:42:59.403729+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, health, spare, live-closing
+    new: ui, health, spare
 fix_provider: claude
