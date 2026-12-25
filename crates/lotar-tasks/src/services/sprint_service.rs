@@ -71,7 +71,7 @@ fn check_date(field: &str, value: &mut Option<String>) -> LoTaRResult<()> {
 
 /// Check a length or grace period about to be saved, by the rules of the
 /// configured defaults (DEV-111).
-fn check_duration(field: &str, value: Option<&str>, parse: fn(&str) -> Result<jiff::SignedDuration, String>) -> LoTaRResult<()> {
+fn check_duration(field: &str, value: Option<&str>, parse: fn(&str) -> Result<jiff::Span, String>) -> LoTaRResult<()> {
     match value.map(str::trim).filter(|text| !text.is_empty()) {
         Some(text) => parse(text).map(|_| ()).map_err(|err| LoTaRError::ValidationError(format!("{field}: {err}"))),
         None => Ok(()),

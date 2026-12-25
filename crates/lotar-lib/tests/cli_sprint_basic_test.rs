@@ -521,7 +521,7 @@ fn sprint_close_warns_when_past_planned_end() {
 
     let planned_start = Timestamp::now() - time::days(14);
     let planned_start_str = planned_start.to_rfc3339();
-    let computed_end = (planned_start + time::days(7)).to_rfc3339();
+    let computed_end = time::add_local_span(planned_start, jiff::Span::new().weeks(1)).unwrap().to_rfc3339();
 
     let sprint = Sprint {
         plan: Some(SprintPlan {

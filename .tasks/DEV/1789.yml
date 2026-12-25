@@ -1,11 +1,10 @@
 title: 'lotar effort saves another value than typed: +1h sets 1h instead of adding, 1 2 becomes 3pt, 0.004h becomes 0'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-25T03:05:38.615123+00:00
-modified: 2026-12-25T05:03:16.193652+00:00
+modified: 2026-12-25T05:04:14.797836+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -119,7 +118,6 @@ description: |-
   - [x] Failing test first; `docs/help/effort.md` lists the refused forms and minutes (`90m`).
 tags:
 - spare
-- live-pending
 history:
 - at: 2026-12-25T03:05:40.570918+00:00
   actor: claude
@@ -206,4 +204,27 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-25T05:03:54.640290+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-25T05:04:00.838465+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-25T05:04:09.408093+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-25T05:04:14.797836+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
 fix_provider: claude

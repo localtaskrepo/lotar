@@ -1,7 +1,6 @@
 use crate::storage::sprint::Sprint;
 use crate::utils::time;
-use jiff::SignedDuration;
-use jiff::Timestamp;
+use jiff::{Span, Timestamp};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SprintLifecycleState {
@@ -101,20 +100,18 @@ pub fn derive_status(sprint: &Sprint, now: Timestamp) -> SprintLifecycleStatus {
                 }
             }
         })
-        .unwrap_or(SignedDuration::ZERO);
+        .unwrap_or_default();
 
     let computed_end = if let Some(end) = planned_end {
         Some(end)
-    } else if let (Some(actual_start), Some(length)) = (actual_start.as_ref(), length.as_ref()) {
+    } else if let (Some(start), Some(length)) = (actual_start.or(planned_start), length) {
         // Checked: a legacy out-of-range length must not panic status reads.
-        actual_start.checked_add(*length).ok()
-    } else if let (Some(planned_start), Some(length)) = (planned_start.as_ref(), length.as_ref()) {
-        planned_start.checked_add(*length).ok()
+        time::add_local_span(start, length)
     } else {
         None
     };
 
-    let overdue_at = computed_end.map(|end| end.checked_add(grace).ok().unwrap_or(end));
+    let overdue_at = computed_end.map(|end| time::add_local_span(end, grace).unwrap_or(end));
 
     let state = if actual_end.is_some() {
         SprintLifecycleState::Complete
@@ -151,14 +148,15 @@ fn parse_timestamp(field: &'static str, value: Option<&String>, warnings: &mut V
     })
 }
 
-fn parse_length(field: &'static str, value: Option<&String>, warnings: &mut Vec<SprintStatusWarning>) -> Option<SignedDuration> {
+fn parse_length(field: &'static str, value: Option<&String>, warnings: &mut Vec<SprintStatusWarning>) -> Option<Span> {
     value.and_then(|raw| {
         let trimmed = raw.trim();
         if trimmed.is_empty() {
             return None;
         }
         match time::parse_duration_like(trimmed) {
-            Some(duration) => Some(duration),
+            // Whole days: the lenient grammar has no hours.
+            Some(duration) => Span::new().try_days(time::whole_days(duration)).ok(),
             None => {
                 warnings.push(SprintStatusWarning::UnparseableLength { field, value: raw.clone() });
                 None

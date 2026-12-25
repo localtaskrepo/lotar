@@ -1,6 +1,6 @@
 use jiff::civil::{Date, Weekday};
 use jiff::tz::{Offset, TimeZone};
-use jiff::{SignedDuration as Duration, Timestamp, ZonedDateTime};
+use jiff::{SignedDuration as Duration, Span, Timestamp, ZonedDateTime};
 
 /// RFC 3339 text for a [`Timestamp`] in the shapes chrono wrote, so stored
 /// and printed timestamps keep their exact bytes.
@@ -114,6 +114,13 @@ pub fn utc(date: Date, hour: i8, minute: i8, second: i8) -> Timestamp {
 /// repeated by a DST change.
 pub fn local_midnight(date: Date) -> Option<Timestamp> {
     local_tz().to_ambiguous_timestamp(date.to_datetime(jiff::civil::Time::midnight())).unambiguous().ok()
+}
+
+/// `start` plus `span`: days and weeks are calendar days in the system time
+/// zone, so a DST change in between keeps the time of day; hours are elapsed
+/// time. `None` when the result is out of range.
+pub fn add_local_span(start: Timestamp, span: Span) -> Option<Timestamp> {
+    start.to_zoned_datetime(local_tz()).checked_add(span).ok().map(|end| end.timestamp())
 }
 
 /// Parse a human-friendly date/time expression into a UTC instant.
@@ -301,7 +308,8 @@ enum SprintDurationUnit {
 
 /// Strict `<count><unit>` / `<count> <unit>` grammar shared by sprint
 /// durations. Units: h/hour(s) (only when `allow_hours`), d/day(s), w/week(s).
-fn parse_sprint_duration(input: &str, allow_hours: bool, allow_zero: bool) -> Result<Duration, String> {
+/// The span keeps its unit, for [`add_local_span`].
+fn parse_sprint_duration(input: &str, allow_hours: bool, allow_zero: bool) -> Result<Span, String> {
     let raw = input.trim().to_lowercase();
     let units = if allow_hours { "h (hours), d (days) or w (weeks), e.g. 12h, 3d or 2w" } else { "d (days) or w (weeks), e.g. 14d or 2w" };
     let invalid = || format!("'{}' is not a duration; use a whole number with {}", input.trim(), units);
@@ -325,20 +333,24 @@ fn parse_sprint_duration(input: &str, allow_hours: bool, allow_zero: bool) -> Re
     };
     match hours {
         Some(0) if !allow_zero => Err(format!("'{}' must be longer than zero", input.trim())),
-        Some(hours) if hours <= max_hours => Ok(Duration::from_hours(hours)),
+        Some(hours) if hours <= max_hours => Ok(match unit {
+            SprintDurationUnit::Hours => Span::new().hours(count),
+            SprintDurationUnit::Days => Span::new().days(count),
+            SprintDurationUnit::Weeks => Span::new().weeks(count),
+        }),
         _ => Err(format!("'{}' is longer than the {} day maximum", input.trim(), MAX_SPRINT_DURATION_DAYS)),
     }
 }
 
 /// Validate a sprint plan length (`sprints.defaults.length`, `--length`):
 /// a positive number of days or weeks, at most ten years.
-pub fn parse_sprint_length(input: &str) -> Result<Duration, String> {
+pub fn parse_sprint_length(input: &str) -> Result<Span, String> {
     parse_sprint_duration(input, false, false)
 }
 
 /// Validate a sprint overdue grace period (`sprints.defaults.overdue_after`,
 /// `--overdue-after`): zero or more hours, days or weeks, at most ten years.
-pub fn parse_sprint_overdue_after(input: &str) -> Result<Duration, String> {
+pub fn parse_sprint_overdue_after(input: &str) -> Result<Span, String> {
     parse_sprint_duration(input, true, true)
 }
 
@@ -618,11 +630,11 @@ mod sprint_duration_tests {
 
     #[test]
     fn sprint_length_accepts_days_and_weeks_only() {
-        assert_eq!(parse_sprint_length("2w"), Ok(weeks(2)));
-        assert_eq!(parse_sprint_length(" 14D "), Ok(days(14)));
-        assert_eq!(parse_sprint_length("3 weeks"), Ok(weeks(3)));
-        assert_eq!(parse_sprint_length("1 day"), Ok(days(1)));
-        assert_eq!(parse_sprint_length("520w"), Ok(weeks(520)));
+        assert_eq!(parse_sprint_length("2w").map(Span::fieldwise), Ok(Span::new().weeks(2).fieldwise()));
+        assert_eq!(parse_sprint_length(" 14D ").map(Span::fieldwise), Ok(Span::new().days(14).fieldwise()));
+        assert_eq!(parse_sprint_length("3 weeks").map(Span::fieldwise), Ok(Span::new().weeks(3).fieldwise()));
+        assert_eq!(parse_sprint_length("1 day").map(Span::fieldwise), Ok(Span::new().days(1).fieldwise()));
+        assert_eq!(parse_sprint_length("520w").map(Span::fieldwise), Ok(Span::new().weeks(520).fieldwise()));
         for invalid in ["", "12h", "0d", "-2w", "+2w", "2", "w", "2 dogs", "2.5w", "1y", "3651d"] {
             assert!(parse_sprint_length(invalid).is_err(), "{invalid:?} should be rejected");
         }
@@ -630,10 +642,10 @@ mod sprint_duration_tests {
 
     #[test]
     fn sprint_overdue_after_accepts_hours_and_zero() {
-        assert_eq!(parse_sprint_overdue_after("12h"), Ok(Duration::from_hours(12)));
-        assert_eq!(parse_sprint_overdue_after("0d"), Ok(Duration::ZERO));
-        assert_eq!(parse_sprint_overdue_after("2 hours"), Ok(Duration::from_hours(2)));
-        assert_eq!(parse_sprint_overdue_after("87600h"), Ok(days(3650)));
+        assert_eq!(parse_sprint_overdue_after("12h").map(Span::fieldwise), Ok(Span::new().hours(12).fieldwise()));
+        assert_eq!(parse_sprint_overdue_after("0d").map(Span::fieldwise), Ok(Span::new().fieldwise()));
+        assert_eq!(parse_sprint_overdue_after("2 hours").map(Span::fieldwise), Ok(Span::new().hours(2).fieldwise()));
+        assert_eq!(parse_sprint_overdue_after("87600h").map(Span::fieldwise), Ok(Span::new().hours(87600).fieldwise()));
         for invalid in ["87601h", "soon", "-1d", "99999999999999999999h"] {
             assert!(parse_sprint_overdue_after(invalid).is_err(), "{invalid:?} should be rejected");
         }

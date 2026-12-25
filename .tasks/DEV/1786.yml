@@ -1,17 +1,18 @@
 title: lotar's tests leave harnessmux sockets in /tmp/harnessmux-<hash> for good (about 19,000 on this Mac)
-status: Merging
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
+assignee: '@fix'
 created: 2026-12-25T02:59:48.506843+00:00
-modified: 2026-12-25T04:47:36.366641+00:00
+modified: 2026-12-25T05:11:03.291236+00:00
 effort: 2.28pt
 relationships:
   related:
   - harnessmux:HARN-239
   - DEV-1756
   - DEV-1792
+  - DEV-1523
 comments:
 - date: 2026-12-25T03:29:18.206813+00:00
   author: claude
@@ -58,9 +59,57 @@ comments:
     - **Continues:** tag `continues` is set. Deleting the about 22,000 old directories waits for the owner's OK after the merge, as Done when asks.
     - **Findings:** none, no tickets filed. No guidance correction.
   job: job-20261225T044319.690Z-47
+- date: 2026-12-25T05:09:17.576860+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1786` is in `main`.
+
+    - Rebased `agent/DEV-1786` onto `main` (`48ddc1890184`): `56175fcc3d2a`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 15 min on `56175fcc3d2a`: https://github.com/localtaskrepo/lotar/actions/runs/51727080208
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1786` onto `main` (`5f24b7cbfce8`): `db1a7eb511b5`
+    - The CI run passed on `56175fcc3d2a`, and the rebase onto `main` was clean: `db1a7eb511b5` landed without a new run
+    - Fast-forwarded `main` to `db1a7eb511b5`
+    - Amended the pending `.tasks` changes into the merged commit: `9a3dd5a78df6`
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/1789.yml
+    ```
+    - Pushed 2 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[tests:harnessmux-socket-leftovers]`
+  report:
+    commits:
+    - hash: 5f24b7cbf
+      what: 'DEV-1789 lotar effort saves another value than typed: +1h sets 1h instead of adding, 1 2 becomes 3pt, 0.004h becomes 0'
+    - hash: 9a3dd5a78
+      what: DEV-1786 lotar's tests leave harnessmux sockets in /tmp/harnessmux-<hash> for good (about 19,000 on this Mac)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51727080208, on `56175fcc3d2a` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51727080208, on `56175fcc3d2a` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51727080208, on `56175fcc3d2a` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-25T05:11:01.485042+00:00
+  author: automation
+  text: 'DEV-1786 is on main (`@localtaskrepo/lotar` at `9a3dd5a78`, `step lotar` at `9a3dd5a78`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check. Not Done: tag continues says its Done when is still open, so @fix continues it.'
+  report:
+    commits:
+    - hash: 9a3dd5a78df67748011c36a8298ce83196d43965
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1e359fe9c9c98eb70eb9f6bf0a1f37760918c6484bcf910e09fcab3f90fbe238
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0e231c2e32793de752017a76b5ed03965f0998021232789a13148f4890877584
+releases:
+- 34
 description: |-
   Each run of the tests that start a harnessmux session leaves `/tmp/harnessmux-<hash>/<session>.sock` behind. Found in HARN-239.
 
@@ -83,7 +132,6 @@ description: |-
 tags:
 - health
 - spare
-- continues
 custom_fields:
   finding: tests:harnessmux-socket-leftovers
 history:
@@ -157,4 +205,44 @@ history:
   - field: tags
     old: health, spare, continues, review-passed
     new: health, spare, continues
+- at: 2026-12-25T05:09:18.795446+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare, continues
+    new: health, spare, continues, live-pending
+- at: 2026-12-25T05:11:01.197902+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-25T05:11:01.786715+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-25T05:11:02.425050+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, continues, live-pending
+    new: health, spare, continues, live-closing
+- at: 2026-12-25T05:11:02.740397+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, continues, live-closing
+    new: health, spare, continues
+- at: 2026-12-25T05:11:03.291236+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+  - field: tags
+    old: health, spare, continues
+    new: health, spare
 fix_provider: claude

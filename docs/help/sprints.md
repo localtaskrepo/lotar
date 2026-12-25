@@ -55,7 +55,7 @@ Dates (`--starts-at`, `--ends-at`, `--actual-started-at`, `--actual-closed-at` a
 
 `create` and `update` save a date or timestamp as given. A keyword or an offset is saved as the timestamp it means at that moment, so the sprint stays where you put it.
 
-`--length` takes days or weeks (`10d`, `2w`), longer than zero; `--overdue-after` takes hours, days or weeks (`12h`, `1d`), zero included. Both go up to ten years.
+`--length` takes days or weeks (`10d`, `2w`), longer than zero; `--overdue-after` takes hours, days or weeks (`12h`, `1d`), zero included. Both go up to ten years. Days and weeks are calendar days in the machine's time zone, hours are elapsed time: `2w` from 2026-10-19 ends on 2026-11-02 at the same time of day, also when the clocks change in between.
 
 Sprint commands show and count days in the time zone of the machine they run on (`TZ` when set); MCP and the web burndown chart use the server's. `sprint list` leaves the time out at local midnight, so a sprint planned from `2026-12-28` shows `Dec 28` everywhere. Timestamps in JSON keep their UTC offset.
 
