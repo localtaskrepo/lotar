@@ -1,11 +1,10 @@
 title: A review paused by a usage limit after its verdict comment loses the verdict when lotar takes its thread over
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-25T18:27:11.284254+00:00
-modified: 2026-12-25T20:01:26.812671+00:00
+modified: 2026-12-25T20:03:48.820590+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -14,6 +13,8 @@ relationships:
   - DEV-1552
   - DEV-1837
   - DEV-1842
+  - DEV-1523
+  - DEV-1841
 comments:
 - date: 2026-12-25T18:39:34.807344+00:00
   author: claude
@@ -110,10 +111,22 @@ comments:
       reason: https://github.com/localtaskrepo/lotar/actions/runs/51838490475
     next: 'None: delivery runs from repos.json'
   job: job-20261225T190323.366Z-15
+- date: 2026-12-25T20:03:38.642664+00:00
+  author: automation
+  text: DEV-1838 is on main (`@localtaskrepo/lotar` at `ff168e4bb`, `step lotar` at `1344abf48`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: ff168e4bb1e0161cf8a52953a5360ed8930c09c3
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae264b2d7f33c16360c466e02e52e377ed804fb02709c8f8754441239ea911de3
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A43c27e17fafae3e369ec83c76858e9a22b9bcace1faa4131aa7b9ae10c397164
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7194d0917f3cf82456df606dfd9b1670c792634b79521a47c80fd23f25aaf50e
+releases:
+- 34
 description: |-
   A review that a usage limit pauses after it posted its verdict loses that verdict when lotar takes its T3 Code thread over as a new job. The work is then reviewed again. Found by the check STD-1078 (standards), 2026-12-25.
 
@@ -136,7 +149,6 @@ description: |-
   - [x] `docs/help/agent.md` says which comments count after a takeover.
 tags:
 - spare
-- live-pending
 history:
 - at: 2026-12-25T18:27:34.969317+00:00
   actor: claude
@@ -223,4 +235,42 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1842"]}'
+- at: 2026-12-25T20:03:37.627321+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-25T20:03:40.107683+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-25T20:03:41.886863+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-25T20:03:43.966244+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-25T20:03:47.787503+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-25T20:03:48.255165+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
+- at: 2026-12-25T20:03:48.820590+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1841"]}'
 fix_provider: claude

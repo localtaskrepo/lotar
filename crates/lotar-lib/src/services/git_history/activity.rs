@@ -143,6 +143,14 @@ fn to_feed_history_entry(entry: TaskChangeLogEntry) -> ActivityFeedHistoryEntry 
     }
 }
 
+/// Whether `text` holds `id` as a whole word: `ABC-1` is not in `ABC-12`,
+/// `XABC-1` or `X-ABC-1`, but is in `ABC-1-fix`. The rule of
+/// [`GitHistory::list_commits_mentioning`], for messages already read.
+fn names_whole_id(text: &str, id: &str) -> bool {
+    let in_word = |c: char| c.is_alphanumeric() || c == '_';
+    text.match_indices(id).any(|(start, found)| !text[..start].ends_with(|c: char| in_word(c) || c == '-') && !text[start + found.len()..].starts_with(in_word))
+}
+
 impl GitHistory {
     pub fn list_activity_feed(
         repo_root: &Path,
@@ -498,7 +506,7 @@ impl GitHistory {
         let mut best: Option<(&ParsedCommit, i64)> = None;
         for commit in commits {
             let message = commit.message.to_uppercase();
-            if ids_upper.iter().any(|id| message.contains(id)) {
+            if ids_upper.iter().any(|id| names_whole_id(&message, id)) {
                 let diff = (commit.date - entry_time).as_secs().abs();
                 if best.is_none_or(|(_, best_diff)| diff < best_diff) {
                     best = Some((commit, diff));

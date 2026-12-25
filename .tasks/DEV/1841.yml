@@ -5,12 +5,14 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-25T18:37:59.498685+00:00
-modified: 2026-12-25T19:21:59.553418+00:00
+modified: 2026-12-25T20:03:51.342146+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1836
   - DEV-1840
+  - DEV-1838
+  - DEV-1842
 comments:
 - date: 2026-12-25T19:13:41.495951+00:00
   author: claude
@@ -52,6 +54,34 @@ comments:
     - No stray files, nothing owner-only decided, no UI changes. `worktree.ts create` ran without errors.
     - Findings: none. Filed: none.
   job: job-20261225T191827.410Z-40
+- date: 2026-12-25T20:03:48.305983+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1841` is in `main`.
+
+    - Rebased `agent/DEV-1841` onto `main` (`b801c8a9ff78`): `97f3b54e6dfc`
+    - Waited 17 min after CI for the merge of DEV-1838, then DEV-1842 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `97f3b54e6dfc`: https://github.com/localtaskrepo/lotar/actions/runs/51836846659
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1841` onto `main` (`346554fc4e9d`): `3528de6e8223`
+    - The CI run passed on `97f3b54e6dfc`, and the rebase onto `main` was clean: `3528de6e8223` landed without a new run
+    - Fast-forwarded `main` to `3528de6e8223`
+    - Amended the pending `.tasks` changes into the merged commit: `1344abf48804`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 1344abf48
+      what: DEV-1841 whoami is blank, and @me clears the assignee, when Cargo.toml's first author is only '<mail@example.com>'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51836846659, on `97f3b54e6dfc` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51836846659, on `97f3b54e6dfc` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51836846659, on `97f3b54e6dfc` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad7b4d03dc1693e44e2efe3ced9ce8423cb3da843ffe5d9a94b4446c0a79dfe03
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad0d0987a96f908737cfa3dd0ad900788998f429f0acc87474b91ad57f788d267
@@ -84,6 +114,7 @@ description: |-
   - [x] Tests that fail before the fix cover these cases for `Cargo.toml` and `package.json`; a test covers `<Authors>` in a `.csproj`. `docs/help/identity.md` says what is taken from an author.
 tags:
 - spare
+- live-pending
 history:
 - at: 2026-12-25T18:38:06.724062+00:00
   actor: claude
@@ -154,4 +185,15 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-25T20:03:48.825695+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1838","DEV-1842"]}'
+- at: 2026-12-25T20:03:51.342146+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
 fix_provider: claude
