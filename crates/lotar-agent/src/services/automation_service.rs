@@ -161,7 +161,7 @@ fn is_busy(err: &LoTaRError) -> bool {
 /// agent's recorded outcome were lost (DEV-467). A busy lock means the write
 /// was not run; the action re-reads the ticket, so a rerun is safe. A
 /// command's write waited long enough by itself (DEV-1614).
-fn retry_while_busy<T>(mut write: impl FnMut() -> LoTaRResult<T>) -> LoTaRResult<T> {
+pub(crate) fn retry_while_busy<T>(mut write: impl FnMut() -> LoTaRResult<T>) -> LoTaRResult<T> {
     let mut retries = 0;
     loop {
         match write() {

@@ -8,6 +8,7 @@
 
 use crate::common;
 use common::TestFixtures;
+use common::cli::Run;
 
 #[test]
 fn a_review_jobs_own_verdict_comment_counts_as_its_tag() {
@@ -206,4 +207,83 @@ fn review_profile_gets_its_verdict_on_a_custom_stage(profile: &str) {
     let task = &json["tasks"][0];
     assert_eq!(task["status"], "Done", "{task}");
     assert_eq!(task["tags"], serde_json::json!(["review-passed"]), "{task}");
+}
+
+/// DEV-1837: the queue worker waits only briefly for a busy storage lock. One
+/// held past that wait at the review's end delays the verdict's tag; it
+/// doesn't drop it, which would start a second review.
+#[test]
+fn a_busy_sprints_lock_at_the_reviews_end_keeps_its_verdict() {
+    use fs2::FileExt;
+    use std::time::{Duration, Instant};
+
+    struct Worker(std::process::Child);
+    impl Drop for Worker {
+        fn drop(&mut self) {
+            let _ = self.0.kill();
+            let _ = self.0.wait();
+        }
+    }
+    let wait_for = |what: &str, done: &dyn Fn() -> bool| {
+        let deadline = Instant::now() + Duration::from_secs(60);
+        while !done() {
+            assert!(Instant::now() < deadline, "{what}");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    };
+
+    let fixtures = TestFixtures::new();
+    let root = fixtures.get_temp_path().to_path_buf();
+    let lotar = common::lotar_bin();
+    // The reviewer comments, then ends once the test holds the lock.
+    std::fs::write(
+        fixtures.tasks_root.join("config.yml"),
+        format!(
+            "default:\n  project: REV\nissue:\n  states: [Reviewing, Done]\nagents:\n  review:\n    runner: command\n    command: sh\n    args: ['-c', '\"{}\" comment \"$LOTAR_TICKET_ID\" \"Review: passed\"; touch \"{root}/commented\"; while [ ! -e \"{root}/locked\" ]; do sleep 0.05; done']\n",
+            lotar.display(),
+            root = root.display()
+        ),
+    )
+    .unwrap();
+    std::fs::write(
+        fixtures.tasks_root.join("automation.yml"),
+        "automation:\n  rules:\n\
+         \x20   - name: Passed\n      when:\n        tags: { any: [review-passed] }\n      on:\n        job_completed:\n          set:\n            status: Done\n\
+         \x20   - name: No verdict, review once more\n      when:\n        not: { tags: { any: [review-passed, review-no-verdict] } }\n      on:\n        job_completed:\n          add:\n            tags: [review-no-verdict]\n",
+    )
+    .unwrap();
+    let cmd = || {
+        let mut cmd = common::cli::queue_lotar(&root, root.join("queue"));
+        for name in ["LOTAR_TASKS_DIR", "LOTAR_WORKSPACE_ROOT", "LOTAR_AGENT_JOB_ID", "LOTAR_TICKET_ID", "LOTAR_AUTOMATION_EVENT"] {
+            cmd.env_remove(name);
+        }
+        cmd.env("LOTAR_TRUST_ALL", "1");
+        cmd
+    };
+    cmd().stdout_ok(&["add", "busy lock", "--status", "Reviewing"]);
+    cmd().stdout_ok(&["assignee", "REV-1", "@review"]);
+    let sprints = fixtures.tasks_root.join("@sprints");
+    std::fs::create_dir_all(&sprints).unwrap();
+    let lock = std::fs::File::options().write(true).create(true).truncate(false).open(sprints.join(".sprints.lock")).unwrap();
+    let worker = cmd()
+        .env_remove("LOTAR_AGENT_QUEUE_DISABLE_WORKER")
+        .env("LOTAR_STORAGE_LOCK_WAIT_MS", "500")
+        .args(["agent", "worker"])
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    let _worker = Worker(worker);
+    wait_for("the reviewer comments", &|| root.join("commented").exists());
+    lock.lock_exclusive().unwrap();
+    std::fs::write(root.join("locked"), "").unwrap();
+    std::thread::sleep(Duration::from_secs(3));
+    FileExt::unlock(&lock).unwrap();
+
+    let ticket = || std::fs::read_to_string(fixtures.tasks_root.join("REV/1.yml")).unwrap();
+    wait_for("the end rules run", &|| ticket().contains("status: Done") || ticket().contains("review-no-verdict"));
+    let task = ticket();
+    assert!(task.contains("status: Done") && task.contains("- review-passed"), "{task}");
+    assert!(!task.contains("review-no-verdict"), "{task}");
+    assert_eq!(task.matches("Review: passed").count(), 1, "one review: {task}");
 }

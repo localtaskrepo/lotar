@@ -97,7 +97,8 @@ pub(super) fn tags_with_verdict(tags: &[String], verdict: Verdict) -> Option<Vec
 /// review, [`is_review_job`]), the verdict its own comment states becomes its
 /// tag, before the end rules read the tags. The tag goes on the ticket as it
 /// is then: a write that finds the ticket changed since it was read reads it
-/// again. A ticket reassigned while the job ran is in its next stage, whose
+/// again, and one a busy storage lock refuses runs again for a bounded time
+/// (DEV-1837). A ticket reassigned while the job ran is in its next stage, whose
 /// end rules skip it too (DEV-566): it gets no tag. A job that failed
 /// (`completed` false) gets only a blocking verdict, so its `job_failed`
 /// rules can send the work back; its pass never queues a merge.
@@ -162,7 +163,8 @@ fn tag_verdict(
             expected_modified: Some(task.modified.clone()),
             ..crate::services::task_service::TaskUpdateContext::automation_disabled()
         };
-        match TaskService::update_with_context(&mut storage, ticket_id, patch, context) {
+        let write = || TaskService::update_with_context(&mut storage, ticket_id, patch.clone(), context.clone());
+        match crate::services::automation_service::retry_while_busy(write) {
             Ok(_) => {
                 note = Some(format!("The review's own comment gives its verdict: {ticket_id} tagged {tag}"));
                 break;
@@ -323,5 +325,36 @@ mod tests {
         let jobs: Vec<Option<&str>> = task.comments.iter().map(|comment| comment.job.as_deref()).collect();
         assert_eq!(jobs, vec![None, None, Some(job)]);
         assert_eq!(own_verdict(&task.comments, job), Some(Verdict::Passed));
+    }
+
+    /// DEV-1837: a lock that never frees ends the tries with the log line that
+    /// names the refusal, and the ticket stays as it was.
+    #[test]
+    fn a_lock_that_stays_busy_ends_with_the_refusal() {
+        crate::task_hooks::install_hooks();
+        let dir = tempfile::tempdir().unwrap();
+        let tasks_dir = dir.path().join(".tasks");
+        std::fs::create_dir_all(&tasks_dir).unwrap();
+        std::fs::write(tasks_dir.join("config.yml"), "default:\n  project: BSY\n").unwrap();
+        let mut storage = Storage::new(&tasks_dir);
+        let create = crate::api_types::TaskCreate { title: "Busy".into(), project: Some("BSY".into()), ..Default::default() };
+        let id = TaskService::create(&mut storage, create).unwrap().id;
+        let job = "dev1837-review";
+        {
+            let vars = [("LOTAR_AGENT_JOB_ID", job), ("LOTAR_TICKET_ID", id.as_str())];
+            let _caller = crate::job_env::act_in_caller_job(vars.map(|(name, value)| (name.to_string(), value.to_string())).into());
+            TaskService::add_comment(&mut storage, &id, "Review: passed").unwrap();
+        }
+
+        let sprints = crate::storage::sprint::Sprint::dir(&tasks_dir);
+        std::fs::create_dir_all(&sprints).unwrap();
+        // Not acquire_storage_lock: another process holds this one.
+        let lock = std::fs::File::options().write(true).create(true).truncate(false).open(sprints.join(".sprints.lock")).unwrap();
+        fs2::FileExt::lock_exclusive(&lock).unwrap();
+        let note = tag_verdict(job, &id, &tasks_dir, Some("review"), None, true).unwrap();
+        drop(lock);
+        assert!(note.starts_with(&format!("The review's own comment gives its verdict, but tagging {id} review-passed failed: ")), "{note}");
+        assert!(note.contains(".sprints.lock is still busy after") && note.ends_with("mutation was not run"), "{note}");
+        assert!(TaskService::get(&storage, &id, None).unwrap().tags.is_empty());
     }
 }

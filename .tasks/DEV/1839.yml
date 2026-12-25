@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-25T18:37:27.102695+00:00
-modified: 2026-12-25T19:08:47.987198+00:00
+modified: 2026-12-25T19:27:53.484032+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -53,6 +53,33 @@ comments:
     - **Noted, not filed:** `api.rs` forces `session: continue` for a waiting retry even if `avoid_author` would route it elsewhere at retry time; only reachable when `fix_provider` changes during the pause.
     - **Already filed:** DEV-1843 (queue shows the author's provider).
   job: job-20261225T190552.486Z-22
+- date: 2026-12-25T19:27:51.755288+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1839` is in `main`.
+
+    - Rebase onto `main` changed nothing (`4c154e78babf`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 15 min on `4c154e78babf`: https://github.com/localtaskrepo/lotar/actions/runs/51834592801
+    - Fast-forwarded `main` to `4c154e78babf`
+    - Amended the pending `.tasks` changes into the merged commit: `22bdce0a64da`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[usage-limit:wrong-provider]`
+  report:
+    commits:
+    - hash: 22bdce0a6
+      what: 'DEV-1839 A job on its avoid_author fallback records the fallback''s usage limit under the author''s provider: Codex''s limit holds Gemini'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51834592801'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51834592801'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51834592801'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0194aae0047ceacf9865f795f4db7cd253de401d6cc92b188982ff77655b98c3
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aed3d42174da50ffd36661cb59a18a8392c8a2e22b997cdb112a003ae29003850
@@ -82,6 +109,7 @@ description: |-
   `scripts/credit.ts` in standards reads this reading as a hold, so Gemini jobs likely wait until 2026-12-26T22:34Z although its five-hour limit is back at 2026-12-25T20:14Z. `node ~/Development/standards/scripts/credit.ts --reset antigravity` after that time should clear it (not run).
 tags:
 - health
+- live-pending
 custom_fields:
   finding: usage-limit:wrong-provider
 history:
@@ -148,4 +176,10 @@ history:
   - field: tags
     old: health, review-passed
     new: health
+- at: 2026-12-25T19:27:53.484032+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending
 fix_provider: claude
