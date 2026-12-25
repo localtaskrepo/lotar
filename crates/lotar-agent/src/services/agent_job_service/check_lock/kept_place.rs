@@ -3,7 +3,7 @@
 //! every 5 to 30 s only, and one pass over many folders can take longer, so
 //! a thread of its own touches the files between the looks.
 
-use super::{STALE, touch};
+use super::{STALE, merge_holder, merge_line, merge_suffix, touch};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, Once, PoisonError};
@@ -62,6 +62,45 @@ fn touch_kept() {
         if kept.get(&tasks_dir).is_some_and(|(now, _)| *now == place) {
             touch(&place.path, &place.line);
         }
+    }
+}
+
+/// Give the merge of `ticket_id` the earliest place in `queue` that it or
+/// another merge in `queued` has, and remove their other files, so a tasks
+/// folder that waited keeps its place whichever of its merges goes first
+/// (DEV-1800). A merge that left the queue passes nothing on: its file goes,
+/// unless it is in `started`, whose jobs take their places over.
+pub(super) fn pass(queue: &Path, tasks_dir: &Path, ticket_id: &str, queued: &[&str], started: &[String]) {
+    // Held until the files are renamed, so no touch brings an old one back.
+    let mut kept = kept();
+    let mut files: Vec<PathBuf> = queued
+        .iter()
+        .copied()
+        .filter(|queued| *queued != ticket_id)
+        .chain([ticket_id])
+        .filter_map(|ticket| Some(queue.join(merge_line(queue, ticket)?)))
+        .collect();
+    if let Some((place, _)) = kept.remove(tasks_dir).filter(|(place, _)| place.path.parent() == Some(queue)) {
+        if place.ticket_id == ticket_id || queued.contains(&place.ticket_id.as_str()) {
+            // Also one that went stale while the machine slept.
+            files.push(place.path);
+        } else if !started.contains(&place.ticket_id) {
+            let _ = std::fs::remove_file(place.path);
+        }
+    }
+    files.sort();
+    files.dedup();
+    let mut files = files.into_iter();
+    let Some(first) = files.next() else { return };
+    let Some(since) = first.file_name().and_then(|name| name.to_str()?.split('-').next()) else { return };
+    let own = queue.join(format!("{since}-0000000000{}", merge_suffix(ticket_id)));
+    if own != first {
+        let _ = std::fs::rename(&first, &own);
+        let _ = std::fs::write(&own, merge_holder(ticket_id));
+    }
+    touch(&own, &merge_holder(ticket_id));
+    for other in files.filter(|other| *other != own) {
+        let _ = std::fs::remove_file(other);
     }
 }
 

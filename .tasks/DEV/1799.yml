@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-25T03:58:57.778965+00:00
-modified: 2026-12-25T05:36:22.139738+00:00
+modified: 2026-12-25T06:12:41.527871+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -78,6 +78,36 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1799` onto `main` conflicts in `crates/lotar-tasks/src/services/sprint_status.rs`, `docs/help/sprints.md`; lotar aborted the rebase, `agent/DEV-1799` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-25T06:12:26.369308+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `cd3c0dba1` on `main`.
+
+    - **Rebase conflicts resolved** with DEV-1797:
+      - `sprint_status.rs`: main now keeps the length as a whole-day `Span`. `plain_dates` takes that `Span` (`Date::checked_add` takes it), and the imports are combined.
+      - `docs/help/sprints.md`: kept both paragraphs, main's length/time zone text and this branch's web UI paragraph.
+    - **Local check:** `cargo nextest … 'test(/dev1799|dev1797|sprint_status|dev1590/)'` passed 17.
+    - **First CI run failed** in `ui.theming.smoke.spec.ts`, which this branch doesn't touch. It passed alone. Cause: a race in the test. The live preview already shows `paper:green`, so the poll after Save passed before the save landed, and `/preferences` read the old config. The test now waits for the `/api/config/set` response. I fixed the cause instead of moving the spec to `wall-clock`.
+    - **Second CI run passed** on `efe844199`, all jobs. The `merge/DEV-1799` branch is deleted.
+    - **Not needed:** `lotar trust` (no rule or config files merged).
+    - `.tasks` changes were amended into the merge commit.
+    - **Follow-up:** none filed. The fix comment's note about `/calendar?sprints=1` points to DEV-1795, which is now merged.
+  report:
+    commits:
+    - hash: cd3c0dba1
+      what: sprint dates without a time show as that date in every browser time zone; theming smoke waits for its save
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/51735436347 on efe844199 (same tree as cd3c0dba1 minus .tasks)
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/51735436347
+    - command: npm run -s smoke
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/51735436347; first run https://github.com/localtaskrepo/lotar/actions/runs/51733346435 failed in ui.theming
+    next: 'none: delivery runs from the completion rule'
+  job: job-20261225T053612.931Z-31
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5d9d5e81781fe319dfb062e2f599bcfbbef5a22d4aecaaaf7b6092fd21e24190
 - attachment: calendar-after-dark-1440.d4a391c416687f4162307dbdbcd6f036.png
@@ -155,6 +185,7 @@ description: |-
 tags:
 - ui
 - spare
+- live-pending
 custom_fields:
   finding: ui:sprint-dates-browser-zone
 history:
@@ -538,4 +569,10 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa749540c7d483224346284b73f07f4b9b7b1fa9f2bc0509c512374e36edaeddb
+- at: 2026-12-25T06:12:41.527871+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, live-pending
 fix_provider: claude

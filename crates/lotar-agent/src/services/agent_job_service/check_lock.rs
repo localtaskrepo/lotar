@@ -87,6 +87,12 @@ impl CheckGate for MachineLock {
         kept_place::keep(tasks_dir, place, still_queued);
     }
 
+    fn pass_place(&self, tasks_dir: &Path, ticket_id: &str, queued: &[&str], started: &[String]) {
+        if !crate::services::agent_env::is_one(HELD_ENV) {
+            kept_place::pass(&crate::services::state_dir::check_lock_line(port()), tasks_dir, ticket_id, queued, started);
+        }
+    }
+
     fn waits_below(&self, pid: u32) -> bool {
         waits_below(&crate::services::state_dir::check_lock_line(port()), pid)
     }
