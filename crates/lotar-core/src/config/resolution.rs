@@ -81,6 +81,11 @@ fn once<K: Clone>(key: &K, held: impl Fn(&Reads, &K) -> Option<String>, keep: im
 #[cfg(any(test, feature = "test-support"))]
 pub static FINGERPRINT_READS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
+/// How often a merged configuration was validated, for tests of what makes
+/// it again (DEV-1600).
+#[cfg(any(test, feature = "test-support"))]
+pub static VALIDATIONS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
 /// Fingerprint of every file the resolution chain reads.
 fn config_fingerprint(tasks_dir: Option<&Path>, project: Option<&str>) -> String {
     let Some(dir) = tasks_dir else {
@@ -461,21 +466,22 @@ pub fn validate_effective_done_policy(config: &ResolvedConfig) -> Result<(), Con
 /// A registered section's values that can't work (DEV-901, DEV-1369) fail
 /// the config load.
 pub fn validate_resolved_section(config: &ResolvedConfig) -> Result<(), ConfigError> {
+    #[cfg(any(test, feature = "test-support"))]
+    VALIDATIONS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     crate::config::section::validate_load(&config.agent_section).map_err(ConfigError::PolicyError)
 }
 
 pub fn load_and_merge_configs(tasks_dir: Option<&Path>) -> Result<ResolvedConfig, ConfigError> {
-    // Fast path: return from cache if the config files are unchanged
+    // Fast path: return from cache if the config files are unchanged. Entries
+    // were validated when inserted, and the key names the environment and
+    // `--config` layers: validating each hit again took most of a long
+    // queue's overview (DEV-1600).
     let key = cache_key_for(tasks_dir);
     let fingerprint = config_fingerprint(tasks_dir, None);
     if let Ok(guard) = config_cache().read()
         && let Some(cached) = guard.get(&key)
         && cached.fingerprint == fingerprint
     {
-        // Cached entries were validated when inserted; re-validate anyway
-        // because the environment layer is not part of the file fingerprint.
-        validate_effective_done_policy(&cached.resolved)?;
-        validate_resolved_section(&cached.resolved)?;
         return Ok(cached.resolved.clone());
     }
 
@@ -930,10 +936,6 @@ pub fn get_project_config(_resolved_config: &ResolvedConfig, project_name: &str,
         && let Some(cached) = guard.get(&cache_key)
         && cached.fingerprint == fingerprint
     {
-        // Cached entries were validated when inserted; re-validate anyway
-        // because the environment layer is not part of the file fingerprint.
-        validate_effective_done_policy(&cached.resolved)?;
-        validate_resolved_section(&cached.resolved)?;
         return Ok(cached.resolved.clone());
     }
 

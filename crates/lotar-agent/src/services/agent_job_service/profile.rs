@@ -11,10 +11,11 @@ pub(super) fn ensure_profile_trusted(tasks_dir: &std::path::Path, req: &AgentJob
     let Some(name) = req.agent.as_deref() else {
         return Ok(());
     };
-    if TrustService::profile_from_repository(tasks_dir, name) && !TrustService::allows_commands(tasks_dir) {
-        return Err(LoTaRError::ValidationError(TrustService::untrusted_message(tasks_dir, &format!("agent profile '{name}'"))));
-    }
-    Ok(())
+    let untrusted = crate::services::agent_active_jobs::untrusted_once(tasks_dir, name, || {
+        (!TrustService::allows_commands(tasks_dir) && TrustService::profile_from_repository(tasks_dir, name))
+            .then(|| TrustService::untrusted_message(tasks_dir, &format!("agent profile '{name}'")))
+    });
+    untrusted.map_or(Ok(()), |message| Err(LoTaRError::ValidationError(message)))
 }
 
 pub(super) fn resolve_profile(config: &ResolvedConfig, req: &AgentJobCreateRequest) -> LoTaRResult<AgentProfileDetail> {

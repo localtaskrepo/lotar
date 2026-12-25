@@ -10,6 +10,7 @@
 //! worker or server [`claim`]s the job and finishes it (DEV-378).
 
 use crate::api_types::JobOutcomeField;
+use crate::trust::CommandSource;
 use serde::{Deserialize, Serialize};
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
@@ -653,6 +654,9 @@ struct Reads {
     folders: std::collections::HashMap<PathBuf, Rc<Folder>>,
     #[cfg(feature = "machine")]
     light: std::collections::HashMap<String, bool>,
+    sources: std::collections::HashMap<PathBuf, Rc<Vec<CommandSource>>>,
+    /// By tasks folder and agent profile.
+    untrusted: std::collections::HashMap<(PathBuf, String), Option<String>>,
 }
 
 thread_local! {
@@ -664,7 +668,8 @@ thread_local! {
 /// all folders for each waiting folder (DEV-1611). For showing the queue
 /// only; what starts or ends jobs reads the directories as they are.
 /// Scopes nest: the outermost one ends the reading. The config files are
-/// checked for a change once in it too (DEV-1600).
+/// checked for a change once in it too, and so is what `lotar trust` covers
+/// (DEV-1600).
 #[must_use]
 pub struct ReadOnce {
     _config: lotar_core::config::resolution::ReadOnce,
@@ -700,6 +705,38 @@ pub(super) fn light_once(job: &ActiveJob, resolve: impl FnOnce() -> bool) -> boo
         }
     });
     light
+}
+
+/// The folder's command sources, read once in a [`ReadOnce`] scope: a queue
+/// overview asks for each queued entry whether its profile is trusted, and
+/// each answer parsed every config file of the folder (DEV-1600).
+pub(crate) fn sources_once(tasks_dir: &Path, read: impl FnOnce() -> Vec<CommandSource>) -> Rc<Vec<CommandSource>> {
+    if let Some(sources) = READS.with_borrow(|reads| reads.sources.get(tasks_dir).cloned()) {
+        return sources;
+    }
+    let sources = Rc::new(read());
+    READS.with_borrow_mut(|reads| {
+        if reads.scopes > 0 {
+            reads.sources.insert(tasks_dir.to_path_buf(), sources.clone());
+        }
+    });
+    sources
+}
+
+/// Why the folder's agent profile may not run, if so, resolved once in a
+/// [`ReadOnce`] scope (DEV-1600).
+pub(super) fn untrusted_once(tasks_dir: &Path, profile: &str, resolve: impl FnOnce() -> Option<String>) -> Option<String> {
+    let key = (tasks_dir.to_path_buf(), profile.to_string());
+    if let Some(untrusted) = READS.with_borrow(|reads| reads.untrusted.get(&key).cloned()) {
+        return untrusted;
+    }
+    let untrusted = resolve();
+    READS.with_borrow_mut(|reads| {
+        if reads.scopes > 0 {
+            reads.untrusted.insert(key, untrusted.clone());
+        }
+    });
+    untrusted
 }
 
 /// How often a record directory was listed, for tests of what reads them (DEV-1611).

@@ -149,11 +149,18 @@ impl TrustState {
     }
 }
 
+/// How often a folder's sources were read, for tests of what reads them
+/// (DEV-1600).
+#[cfg(any(test, feature = "test-support"))]
+pub static SOURCE_READS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
 pub struct TrustService;
 
 impl TrustService {
     /// Repository files that can run commands, in a stable order.
     pub fn sources(tasks_dir: &Path) -> Vec<CommandSource> {
+        #[cfg(any(test, feature = "test-support"))]
+        SOURCE_READS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let mut out = Vec::new();
         let mut push_dir = |dir: &Path, rel_prefix: &str| {
             let automation = dir.join("automation.yml");
@@ -191,8 +198,13 @@ impl TrustService {
         Some(hasher.finalize().to_hex().to_string())
     }
 
+    /// [`Self::sources`], read once while a queue overview is made.
+    fn sources_shown(tasks_dir: &Path) -> std::rc::Rc<Vec<CommandSource>> {
+        crate::services::agent_active_jobs::sources_once(tasks_dir, || Self::sources(tasks_dir))
+    }
+
     pub fn state(tasks_dir: &Path) -> TrustState {
-        let sources = Self::sources(tasks_dir);
+        let sources = Self::sources_shown(tasks_dir);
         if sources.is_empty() {
             return TrustState::NothingToTrust;
         }
@@ -270,8 +282,8 @@ impl TrustService {
 
     /// Whether an agent profile name is defined by a repository config file.
     pub fn profile_from_repository(tasks_dir: &Path, profile: &str) -> bool {
-        let instance = crate::config::instance::layer_root(tasks_dir).map(|root| Self::sources(&root)).unwrap_or_default();
-        Self::sources(tasks_dir).iter().chain(&instance).filter(|source| source.kind == "agents").any(|source| {
+        let instance = crate::config::instance::layer_root(tasks_dir).map(|root| Self::sources_shown(&root)).unwrap_or_default();
+        Self::sources_shown(tasks_dir).iter().chain(instance.iter()).filter(|source| source.kind == "agents").any(|source| {
             serde_yaml_ng::from_str::<serde_yaml_ng::Value>(&source.content)
                 .ok()
                 .and_then(|value| value.as_mapping().cloned())

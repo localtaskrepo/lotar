@@ -339,6 +339,51 @@ fn a_longer_queue_reads_the_config_files_no_more_often() {
     assert_eq!(of_many, of_few, "each queued ticket had the config files read again");
 }
 
+/// DEV-1600: for each queued ticket the summary validated the merged configuration again on every lookup and read the
+/// folder's and its instance's command sources to see whether they are trusted: most of a slow feed's time.
+#[test]
+fn a_longer_queue_validates_the_config_and_reads_the_trust_sources_no_more_often() {
+    use lotar::config::resolution::VALIDATIONS;
+    use lotar::services::agent_queue_service::AgentQueueService;
+    use lotar::services::status_feed;
+    use lotar::trust::SOURCE_READS;
+    use std::sync::atomic::Ordering::Relaxed;
+    let fixtures = common::TestFixtures::new();
+    let root = fixtures.get_temp_path().canonicalize().unwrap();
+    let _queue = EnvVarGuard::set("LOTAR_AGENT_QUEUE_DIR", &root.join("queue").to_string_lossy());
+    let _worker = EnvVarGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+    let _trust = EnvVarGuard::set("LOTAR_TRUST_FILE", &root.join("trust.yml").to_string_lossy());
+    let dir = root.join(".tasks");
+    std::fs::create_dir_all(dir.join("TEST")).unwrap();
+    // A provider limit makes the summary work out each entry's route.
+    std::fs::write(
+        dir.join("config.yml"),
+        "default:\n  project: TEST\nagent:\n  provider_gate:\n    max_parallel_jobs: 1\nagents:\n  fix:\n    runner: command\n    command: 'true'\n",
+    )
+    .unwrap();
+    let enqueue = |numbers: std::ops::Range<u32>| {
+        for number in numbers {
+            let request = serde_json::from_value(json!({"ticket_id": format!("TEST-{number}"), "prompt": "Go", "agent": "fix"})).unwrap();
+            AgentQueueService::enqueue(&dir, request).unwrap();
+        }
+    };
+    let work = || {
+        let before = (VALIDATIONS.load(Relaxed), SOURCE_READS.load(Relaxed));
+        let queued = status_feed::build(&dir, "http://127.0.0.1").queue.count;
+        (queued, VALIDATIONS.load(Relaxed) - before.0, SOURCE_READS.load(Relaxed) - before.1)
+    };
+    enqueue(1..3);
+    let (few, few_validations, few_reads) = work();
+    enqueue(3..23);
+    let (many, many_validations, many_reads) = work();
+    assert_eq!((few, many), (2, 22));
+    assert!(few_reads > 0, "the summary asked for no profile's trust");
+    assert!(
+        many_validations <= few_validations && many_reads <= few_reads,
+        "each queued ticket cost more: {few_validations} to {many_validations} validations, {few_reads} to {many_reads} readings of the trust sources"
+    );
+}
+
 /// DEV-1600: a worker's start pass holds a folder's queue lock for seconds. The feed waited for each folder's in turn,
 /// and listed every folder's job records again for each folder with waiting jobs.
 #[test]

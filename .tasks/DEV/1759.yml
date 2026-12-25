@@ -1,11 +1,10 @@
 title: The same tag is saved twice on a ticket, and lotar stats tags counts that ticket twice
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-24T18:21:46.378090+00:00
-modified: 2026-12-24T21:44:00.055285+00:00
+modified: 2026-12-25T00:56:18.622553+00:00
 effort: 2.29pt
 relationships:
   related:
@@ -13,6 +12,7 @@ relationships:
   - DEV-1613
   - DEV-1758
   - DEV-1713
+  - DEV-1523
 comments:
 - date: 2026-12-24T20:17:43.962335+00:00
   author: claude
@@ -58,9 +58,45 @@ comments:
     - **UI:** no pages, components or styles changed, so no ui-review was needed.
     - **Findings:** none. No tickets filed.
   job: job-20261224T201804.174Z-512
+- date: 2026-12-25T00:53:50.037005+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1759` is in `main`.
+
+    - Rebased `agent/DEV-1759` onto `main` (`f322a26b6661`): `fab405f8b19b`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 15 min on `fab405f8b19b`: https://github.com/localtaskrepo/lotar/actions/runs/51695291567
+    - Fast-forwarded `main` to `fab405f8b19b`
+    - Amended the pending `.tasks` changes into the merged commit: `f7276cba5fbf`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: f7276cba5
+      what: DEV-1759 The same tag is saved twice on a ticket, and lotar stats tags counts that ticket twice
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51695291567'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51695291567'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51695291567'
+- date: 2026-12-25T00:56:07.371835+00:00
+  author: automation
+  text: DEV-1759 is on main (`@localtaskrepo/lotar` at `f7276cba5`, `step lotar` at `f7276cba5`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: f7276cba5fbfd14dd7ec4ea104649eaaa1f3149e
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A23815d5e21890b0dca8fc17d67ce5cd20ece7cd66c078e9b69d3153c09279cf9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0770b5f7f4783260c344c1e4fa7f4398fb6f5a9d1803fef5ef5bb79b052e64e4
+releases:
+- 34
 description: |-
   A ticket keeps a tag it is given more than once. `lotar stats tags` and `lotar stats distribution --field tag` then count the ticket once per copy.
 
@@ -157,5 +193,44 @@ history:
     new: '@merge'
   - field: tags
     old: spare, review-passed
+    new: spare
+- at: 2026-12-25T00:53:52.444898+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2026-12-25T00:56:07.113702+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-25T00:56:07.595040+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-25T00:56:08.065392+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-25T00:56:09.383765+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-25T00:56:18.276630+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-25T00:56:18.622553+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
     new: spare
 fix_provider: claude
