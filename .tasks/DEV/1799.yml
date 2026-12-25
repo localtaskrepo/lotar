@@ -3,9 +3,9 @@ status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review-shots'
+assignee: '@review'
 created: 2026-12-25T03:58:57.778965+00:00
-modified: 2026-12-25T04:28:25.011970+00:00
+modified: 2026-12-25T04:43:39.690684+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -56,6 +56,10 @@ comments:
       reason: the merge runs them
     next: review
   job: job-20261225T040255.296Z-7
+- date: 2026-12-25T04:43:14.290747+00:00
+  author: automation
+  text: 'Screenshot check passed: 60 shots, 5 views; the review starts (STD-1041)'
+  job: job-20261225T042826.798Z-25
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5d9d5e81781fe319dfb062e2f599bcfbbef5a22d4aecaaaf7b6092fd21e24190
 - attachment: calendar-after-dark-1440.d4a391c416687f4162307dbdbcd6f036.png
@@ -118,6 +122,7 @@ references:
 - attachment: sprints-before-light-1440.1e9a9b64f2a2e56336bb3ed362a0859a.png
 - attachment: sprints-before-light-1920.b999e7349fde93d23d994e277e2cfee0.png
 - attachment: sprints-before-light-390.d7ed7b24a3b607a47009d2c968641718.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9ccac51f1a0eb182272c843d1324ffbdaf9659f245cd5055376269c86879e720
 description: |-
   A sprint planned with dates only shows them in the browser's time zone. Seen in the screenshots of DEV-1788: server in `Europe/Berlin`, browser in `America/Los_Angeles`, sprint planned `2026-12-21` to `2026-12-25`: the Sprints page header says `Started Dec 20, 2026` and `Planned end Dec 24, 2026`, while its burndown says Dec 21 to 25.
 
@@ -480,4 +485,15 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-shots'
+- at: 2026-12-25T04:43:16.372251+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-25T04:43:39.690684+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9ccac51f1a0eb182272c843d1324ffbdaf9659f245cd5055376269c86879e720
 fix_provider: claude

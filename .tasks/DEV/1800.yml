@@ -1,11 +1,11 @@
 title: A higher-priority merge that is queued later puts its folder at the end of the check-lock line
-status: Blocked
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-25T04:00:25.727073+00:00
-modified: 2026-12-25T04:14:14.825422+00:00
+modified: 2026-12-25T04:39:18.432613+00:00
 effort: 2.25pt
 relationships:
   depends_on:
@@ -51,7 +51,6 @@ description: |-
 tags:
 - agent
 - spare
-- waits
 history:
 - at: 2026-12-25T04:00:53.522924+00:00
   actor: claude
@@ -97,4 +96,13 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-25T04:39:18.432613+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: agent, spare, waits
+    new: agent, spare
 fix_provider: claude

@@ -105,7 +105,7 @@ const openTaskPanelMock = vi.fn()
 vi.mock('vue-router', () => ({
     onBeforeRouteLeave: vi.fn(),
     useRoute: () => routeState,
-    useRouter: () => ({ push: routerPushMock }),
+    useRouter: () => ({ push: routerPushMock, replace: vi.fn() }),
 }))
 
 vi.mock('../components/TaskHoverCard.vue', () => ({

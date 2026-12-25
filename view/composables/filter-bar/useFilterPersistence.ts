@@ -47,7 +47,7 @@ function isKnownProject(list: Array<{ prefix?: string; name?: string }>, value: 
  */
 export function useFilterPersistence(options: {
     props: { value?: Record<string, string>; storageKey?: string; emitProjectKey?: boolean }
-    emit: { (e: 'update:value', v: Record<string, string>): void; (e: 'ready'): void }
+    emit: { (e: 'update:value', v: Record<string, string>, automatic: boolean): void; (e: 'ready'): void }
     fields: FilterFields
 }) {
     const { props, emit, fields } = options
@@ -137,11 +137,8 @@ export function useFilterPersistence(options: {
         }
         // Publish changes queued during initialization only after the full restore.
         // This also covers a lone project selected before the field watcher existed.
-        if (
-            pendingHydrationEmit ||
-            (project.value && project.value !== (props.value?.project || '') && hasSingleProject.value)
-        )
-            emitFilter(true)
+        if (pendingHydrationEmit || (project.value && project.value !== (props.value?.project || '')))
+            emitFilter(true, true)
         void emitReadyOnce()
     })
 
@@ -217,7 +214,8 @@ export function useFilterPersistence(options: {
         { immediate: true, deep: true },
     )
 
-    function emitFilter(synchronousTask = false) {
+    /** `restoring`: the saved filters went into the fields, not a choice the user makes now. */
+    function emitFilter(synchronousTask = false, restoring = false) {
         const v: Record<string, string> = { ...customFilters.value }
         if (query.value) v.q = query.value
         const shouldEmitProject = props.emitProjectKey || !!project.value
@@ -246,7 +244,7 @@ export function useFilterPersistence(options: {
         // the live emit carries them for the current page, the snapshot must not.
         const { sort_by: _snapshotSortBy, order: _snapshotOrder, ...snapshot } = v
         storageSetJson(filterKey(), snapshot)
-        emit('update:value', v)
+        emit('update:value', v, restoring || hasSingleProject.value)
     }
 
     /** The fields changed: emit, or wait for the restore. */
@@ -285,7 +283,7 @@ export function useFilterPersistence(options: {
         empty.order = order.value
         if (keepScope && (props.emitProjectKey || project.value)) empty.project = project.value
         if (keepScope && sortBy.value) empty.sort_by = sortBy.value
-        emit('update:value', empty)
+        emit('update:value', empty, hasSingleProject.value)
     }
 
     return { projects, singleProject, hasSingleProject, projectsLoaded, emitFilter, onFieldsChanged, onClear }

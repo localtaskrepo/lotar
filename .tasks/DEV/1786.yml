@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-25T02:59:48.506843+00:00
-modified: 2026-12-25T03:29:31.446307+00:00
+modified: 2026-12-25T04:43:23.042515+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -46,6 +46,7 @@ comments:
   job: job-20261225T030417.987Z-17
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1e359fe9c9c98eb70eb9f6bf0a1f37760918c6484bcf910e09fcab3f90fbe238
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0e231c2e32793de752017a76b5ed03965f0998021232789a13148f4890877584
 description: |-
   Each run of the tests that start a harnessmux session leaves `/tmp/harnessmux-<hash>/<session>.sock` behind. Found in HARN-239.
 
@@ -119,4 +120,9 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-25T04:43:23.042515+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0e231c2e32793de752017a76b5ed03965f0998021232789a13148f4890877584
 fix_provider: claude

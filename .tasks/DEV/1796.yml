@@ -1,17 +1,19 @@
 title: A merge.rs test helper's doc comment documents the DEV-1792 wait test instead
-status: Todo
+status: InProgress
 priority: Low
 type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-25T03:58:41.894661+00:00
-modified: 2026-12-25T04:22:00.851835+00:00
+modified: 2026-12-25T04:42:48.165111+00:00
 effort: 1.73pt
 relationships:
   depends_on:
   - DEV-1792
   related:
   - DEV-1792
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6938d61bb4b130da44b34d415f9c08dd5ffafd96c128637ffdea463f7ad9015a
 description: |-
   DEV-1792 added the unit test `a_wait_for_other_merges_ends_at_its_limit` in `crates/lotar-agent/src/services/agent_job_service/merge.rs` (around line 1952) between the doc comment of `unpushed_checkout` ("A main checkout with one commit its bare remote lacks, and `hook` as its pre-push hook.") and the function itself. That comment now documents the wrong function, and `unpushed_checkout` has none.
 
@@ -44,3 +46,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-25T04:42:46.811684+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-25T04:42:48.165111+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6938d61bb4b130da44b34d415f9c08dd5ffafd96c128637ffdea463f7ad9015a

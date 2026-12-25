@@ -323,7 +323,8 @@ const props = withDefaults(
   },
 )
 const emit = defineEmits<{
-  (e: 'update:value', v: Record<string, string>): void
+  /** `automatic`: the bar set the project itself (the only one there is, or the saved one), not the user. */
+  (e: 'update:value', v: Record<string, string>, automatic: boolean): void
   (e: 'task-selected', id: string): void
   /** Once: saved filters are restored and the project list has settled the project (a lone one, an unknown one). */
   (e: 'ready'): void

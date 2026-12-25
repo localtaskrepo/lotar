@@ -165,6 +165,18 @@ export function useProjectFilterSync(
         void router.push({ path: options?.routePath ?? route.path, query })
     }
 
+    /**
+     * A project the filter bar set by itself goes into the address in place. A history entry of its own would trap
+     * Back: it returns to the address without the project, where the bar sets it again (DEV-1795).
+     */
+    function replaceProjectInRoute(nextProject: string) {
+        if (leaving) return
+        const { project: current, ...query } = route.query
+        if ((current || '') === nextProject) return
+        if (nextProject) query.project = nextProject
+        void router.replace({ path: route.path, query, hash: route.hash })
+    }
+
     function resolveProjectSelection(requested: string | undefined) {
         return (requested || '').trim()
     }
@@ -193,11 +205,13 @@ export function useProjectFilterSync(
         return next
     }
 
-    function onFilterUpdate(v: Record<string, string>) {
+    function onFilterUpdate(v: Record<string, string>, automatic = false) {
         const hasProjectKey = Object.prototype.hasOwnProperty.call(v, 'project')
         if (hasProjectKey) {
             const nextProject = (v.project || '').trim()
-            if (options?.onProjectChange) {
+            if (automatic && (options?.onProjectChange || options?.routePath)) {
+                replaceProjectInRoute(nextProject)
+            } else if (options?.onProjectChange) {
                 options.onProjectChange(nextProject)
             } else if (options?.routePath) {
                 syncProjectRoute(nextProject)

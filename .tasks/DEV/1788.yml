@@ -1,11 +1,10 @@
 title: 'Sprint dates and stats activity days are counted in UTC: a sprint planned from 28 Dec shows 27 Dec'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-25T03:05:37.283785+00:00
-modified: 2026-12-25T04:15:50.066938+00:00
+modified: 2026-12-25T04:41:14.827325+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -15,6 +14,7 @@ relationships:
   - DEV-1798
   - DEV-1799
   - DEV-1761
+  - DEV-1523
 comments:
 - date: 2026-12-25T04:00:28.351723+00:00
   author: claude
@@ -103,6 +103,47 @@ comments:
     - **Outside the ticket's list, documented:** `--since 14d` now snaps to local midnight. This is needed so local day groups aren't cut, and `stats.md` says so.
     - No stray files, no second branch. No new findings; no tickets filed.
   job: job-20261225T040306.660Z-8
+- date: 2026-12-25T04:39:19.239876+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1788` is in `main`.
+
+    - Rebased `agent/DEV-1788` onto `main` (`baf86bcdeaf4`): `ec8fb5143275`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 17 min on `ec8fb5143275`: https://github.com/localtaskrepo/lotar/actions/runs/51723577429
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1788` onto `main` (`3764931f5fb4`): `c06d83b3479a`
+    - The CI run passed on `ec8fb5143275`, and the rebase onto `main` was clean: `c06d83b3479a` landed without a new run
+    - Fast-forwarded `main` to `c06d83b3479a`
+    - Amended the pending `.tasks` changes into the merged commit: `967298577f1a`
+    - Pushed 3 commits to `origin/main`
+  report:
+    commits:
+    - hash: 4d6efc464
+      what: DEV-1785 lotar changelog shows an archived ticket as deleted and created, and a moved one with its fields emptied
+    - hash: 3764931f5
+      what: 'DEV-1791 A queued merge loses its place in the check-lock line while a provider hold is set: merges wait up to 14 h'
+    - hash: '967298577'
+      what: 'DEV-1788 Sprint dates and stats activity days are counted in UTC: a sprint planned from 28 Dec shows 27 Dec'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51723577429, on `ec8fb5143275` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51723577429, on `ec8fb5143275` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51723577429, on `ec8fb5143275` before a clean rebase'
+- date: 2026-12-25T04:41:08.149417+00:00
+  author: automation
+  text: DEV-1788 is on main (`@localtaskrepo/lotar` at `967298577`, `step lotar` at `967298577`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 967298577f1a474cacfd215c4341a399a861da6c
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aca3b143949daba310d03ec4d45f7d1378b0c04b50e9f58f018e3b62163652a20
 - attachment: burndown-after-dark-1440.0fd00a25247c55cc4095388878e1840b.png
@@ -118,6 +159,8 @@ references:
 - attachment: burndown-before-light-1920.1a4f4e9559f8d31ae24872957bab94cd.png
 - attachment: burndown-before-light-390.c713a111c015b1e302058f546b3e7b33.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae9d4da3bc44128db2dcc039c0f82f9c5af5871e9ce6ca11e45b86f63232ec6b4
+releases:
+- 34
 description: |-
   A date without a time means local midnight (`docs/help/sprints.md`), but several places print or count that instant as a UTC day. East of UTC, planned sprints start and end a day early. Found in spare pass DEV-1787 with `lotar` 0.18.0-next.18; the code is the same on main.
 
@@ -322,5 +365,44 @@ history:
     new: '@merge'
   - field: tags
     old: spare, ui, review-passed
+    new: spare, ui
+- at: 2026-12-25T04:39:21.057348+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, ui
+    new: spare, ui, live-pending
+- at: 2026-12-25T04:41:07.791533+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-25T04:41:08.531009+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-25T04:41:09.168032+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, ui, live-pending
+    new: spare, ui, live-closing
+- at: 2026-12-25T04:41:10.493534+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-25T04:41:14.419839+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-25T04:41:14.827325+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, ui, live-closing
     new: spare, ui
 fix_provider: claude

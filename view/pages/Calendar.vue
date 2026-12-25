@@ -543,7 +543,8 @@ function syncProjectRoute(nextProject: string) {
   const desired = nextProject || ''
   const current = typeof route.query.project === 'string' ? route.query.project : ''
   if (current === desired) return
-  pushRoute()
+  // `project` still holds the previous one here: the filter bar's change reaches it after this call.
+  pushRoute(desired)
 }
 
 function clearFilters() {
@@ -719,11 +720,11 @@ function isTodayCell(d: Date) {
   return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate()
 }
 
-function pushRoute() {
+function pushRoute(nextProject = project.value) {
   const y = cursor.value.getFullYear()
   const m = String(cursor.value.getMonth() + 1).padStart(2, '0')
   const q: Record<string, string> = { month: `${y}-${m}` }
-  if (project.value) q.project = project.value
+  if (nextProject) q.project = nextProject
   if (showSprints.value) q.sprints = '1'
   router.push({ path: '/calendar', query: q })
 }
