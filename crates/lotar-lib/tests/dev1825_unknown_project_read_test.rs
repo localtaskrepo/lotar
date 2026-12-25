@@ -221,3 +221,29 @@ fn rest_and_mcp_refuse_the_config_of_an_unknown_project() {
     assert!(mcp("WBE").contains(MESSAGE), "{}", mcp("WBE"));
     assert!(mcp("FRONTEND").contains("only-here"));
 }
+
+/// DEV-1829: the counts of a mistyped name read as a project without work.
+#[test]
+fn mcp_project_stats_refuses_a_name_without_a_project() {
+    let ws = Workspace::new();
+    let _env = EnvVarGuard::set("LOTAR_TASKS_DIR", ws.tasks().to_str().unwrap());
+    let call = |name: &str| -> Value {
+        let request = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "project_stats", "arguments": {"name": name}}});
+        serde_json::from_str(&lotar::mcp::server::handle_json_line(&request.to_string())).unwrap()
+    };
+
+    let unknown = call("WBE");
+    assert_eq!(unknown["result"]["isError"], json!(true), "{unknown}");
+    assert!(unknown.to_string().contains(MESSAGE), "{unknown}");
+    for blank in ["", "  "] {
+        let response = call(blank);
+        assert_eq!(response["error"]["code"], json!(-32602), "{blank:?}: {response}");
+    }
+
+    for (name, open) in [("WEB", 1), ("web", 1), ("FRON", 1), ("FRONTEND", 1), ("Alphabet", 1), ("EMPT", 0)] {
+        let response = call(name);
+        let stats: Value =
+            serde_json::from_str(response["result"]["content"][0]["text"].as_str().unwrap()).unwrap_or_else(|err| panic!("{name}: {err}: {response}"));
+        assert_eq!((&stats["name"], &stats["open_count"]), (&json!(name), &json!(open)), "{name}: {stats}");
+    }
+}

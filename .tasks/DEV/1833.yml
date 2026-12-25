@@ -1,0 +1,52 @@
+title: Codex's same-day reset "try again at 5:09 PM" isn't read, so the paused job retries every hour until then
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-25T17:08:21.836433+00:00
+modified: 2026-12-25T17:25:30.318742+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - standards:STD-1424
+  - DEV-1196
+description: |-
+  Codex names a reset on the same day without a date: `try again at 5:09 PM`. lotar doesn't read it and waits its default hour. Found in STD-1424.
+
+  **Cause**
+  - `TRY_AT` in `crates/lotar-agent/src/services/usage_limit.rs` needs a date (`try again at Nov 20th, 2026 7:43 PM`), and no other pattern matches.
+
+  **Evidence**
+  - LOCA-1343, `job-20261222T163641.731Z-424`: the provider said `try again at 11:24 AM`; lotar kept off Codex until `2026-12-22T17:41:15Z` (9:41 AM here), `after the default wait (the provider named no reset time)`.
+  - LOCA-1354, `job-20261222T205226.153Z-695`: the provider said `5:09 PM`, lotar took 2:39 PM.
+  - The retry then runs into the same limit again, once an hour until the reset.
+
+  **Done when**
+  - [ ] A failing test first in `usage_limit.rs`: `try again at 5:09 PM` is the next 5:09 PM in the machine's zone, today or, when past, tomorrow; the form with a date reads as before.
+  - [ ] An hour or minute out of range names no reset, as for `resets 13pm` (DEV-1196).
+  - [ ] `docs/help/agent.md`, Usage limits, names the form.
+tags:
+- spare
+history:
+- at: 2026-12-25T17:08:26.342924+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1196"]}'
+- at: 2026-12-25T17:08:39.323364+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-25T17:25:30.149204+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-25T17:25:30.318742+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

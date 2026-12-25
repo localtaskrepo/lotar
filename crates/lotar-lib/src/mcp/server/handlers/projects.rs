@@ -1,4 +1,4 @@
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use super::super::{
     JsonRpcRequest, JsonRpcResponse, MCP_DEFAULT_PROJECT_LIST_LIMIT, MCP_MAX_CURSOR, MCP_MAX_PROJECT_LIST_LIMIT, err, parse_cursor_value, parse_limit_value,
@@ -52,7 +52,14 @@ pub(crate) fn handle_project_stats(req: JsonRpcRequest) -> JsonRpcResponse {
     let Some(name) = req.params.get("name").and_then(|v| v.as_str()) else {
         return err(req.id, -32602, "Missing name", None);
     };
+    let name = name.trim();
+    if name.is_empty() {
+        return err(req.id, -32602, "name must not be empty", None);
+    }
     let resolver = try_rpc!(resolve_tasks_dir(&req.id));
+    if let Err(message) = crate::utils::project::existing_project(name, &resolver.path) {
+        return err(req.id, -32000, "Project stats failed", Some(json!({"message": message})));
+    }
     let storage = crate::storage::manager::Storage::new(&resolver.path);
     let stats = ProjectService::stats(&storage, name);
     text_result(req.id, &stats)

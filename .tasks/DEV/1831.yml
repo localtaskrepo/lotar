@@ -1,17 +1,20 @@
 title: --project refuses projects lotar created itself, such as ÉTÉ or 'API v2.0', and verify calls their default invalid
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-25T16:29:06.871664+00:00
-modified: 2026-12-25T16:38:30.136248+00:00
+modified: 2026-12-25T17:11:21.311127+00:00
 effort: 2.28pt
 relationships:
+  blocks:
+  - DEV-1834
   related:
   - DEV-1830
   - DEV-1825
   - DEV-1832
+  - DEV-1834
 comments:
 - date: 2026-12-25T16:37:28.344394+00:00
   author: claude
@@ -45,8 +48,21 @@ comments:
   author: claude
   text: 'Correction: DEV-1825, which this branch is based on, is `032ad1ffb` on `main` (not `a33151714`, its hash before an amend).'
   job: job-20261225T162944.974Z-51
+- date: 2026-12-25T17:11:03.894359+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read: `ae9ec1a61` (the only commit, base `032ad1ffb`), the ticket, its comments, DEV-1825/1830/1832, recent `main` commits to the touched files; `git merge-tree` with `main` (`5fa3b42af`) is clean.
+    - Each "Done when" item holds: `check_project_name` looks up the existing project before checking characters (`crates/lotar-lib/src/cli/project.rs:83`); new names allow Unicode letters and digits; `/`, `..`, `!`, `@`, `.` and a leading `-` are refused and nothing is created; `validate_prefix` uses `validate_project_prefix`; `docs/help/add.md` lists the allowed names.
+    - Reran: `cargo nextest` dev1831 + `config_validation_test` + `project` tests (341 passed). With `main`'s `src`, 5 of the 6 new tests fail. `npm run lint`: exit 0.
+    - Manual run, fresh debug build, `Été` folder: `add --project ÉTÉ`, `status 1 done --project été` and `verify` pass; `init --project "API v2.0"`, then `list --project "API v2.0"` works; `a/b` and `-x` are refused.
+    - Not rerun: `test:changed` (the fix agent ran it), full suites (the merge runs them). No UI changes.
+    - Minor, filed: [DEV-1834](https://lotar.pyxzl.net/task/DEV-1834). `config set default.project` and the config page still cap a prefix at 20, while `verify` now allows 64 bytes. DEV-1834 depends on DEV-1831.
+  job: job-20261225T163832.472Z-69
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa58ff035fda43a10f6b82e9c608e9b4a37340994cf2014279f65cc6456eefc46
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1321c10b8c8e859c18ab51f8457e36a35dbfdb5773baeac4b9682fc5468d3cae
 description: |-
   `--project` refuses a project whose prefix or name has a letter such as `É` or a dot, though lotar created that project itself. Such a project can't be named in `lotar add`, `list`, `edit` or `status`.
 
@@ -118,4 +134,37 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-25T17:07:33.339242+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1321c10b8c8e859c18ab51f8457e36a35dbfdb5773baeac4b9682fc5468d3cae
+- at: 2026-12-25T17:10:53.374761+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1834"]}'
+- at: 2026-12-25T17:11:03.357010+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1834"]}'
+- at: 2026-12-25T17:11:20.648061+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, review-passed
+- at: 2026-12-25T17:11:21.311127+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, spare, review-passed
+    new: cli, spare
 fix_provider: claude

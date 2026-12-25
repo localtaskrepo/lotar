@@ -1,0 +1,39 @@
+title: config set default.project caps a prefix at 20 characters, but verify accepts 64
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-25T17:10:52.057904+00:00
+modified: 2026-12-25T17:11:03.357300+00:00
+effort: 2.28pt
+relationships:
+  depends_on:
+  - DEV-1831
+  related:
+  - DEV-1831
+description: |-
+  After DEV-1831, three checks of a project prefix disagree on its length: `lotar verify` and `config validate` accept up to 64 bytes, while `lotar config set default.project` and the config page cap it at 20.
+
+  **Found** in the DEV-1831 review:
+  - `crates/lotar-core/src/config/validation/validator.rs` `validate_prefix` now uses `is_valid_project_prefix` (64 bytes, `crates/lotar-core/src/storage/safety.rs`).
+  - `crates/lotar-core/src/config/field_kinds.rs:516` `check_project_prefix` still refuses over 20 bytes (`value.len()`, so 11 accented letters are already too long), and allows a leading `-` or `_`, which `is_valid_project_prefix` refuses.
+  - `view/utils/projectPrefix.ts:3` (`MAX_PREFIX_LENGTH = 20`) and `view/utils/configSections.ts:165` say "Keep prefixes under 20 characters."
+
+  ## Done when
+  - [ ] `config set default.project` (CLI, REST, MCP) accepts exactly the prefixes `is_valid_project_prefix` accepts, and refuses the rest with one message.
+  - [ ] The config page's prefix check agrees with it (length counted the same way, leading `-`/`_` refused).
+  - [ ] A test covers a 21- to 64-character prefix, an accented one over 10 letters, and `_AB`, in `config set` and `verify`.
+tags:
+- config
+- consistency
+history:
+- at: 2026-12-25T17:10:56.074043+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-25T17:11:03.357300+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1831"]}'

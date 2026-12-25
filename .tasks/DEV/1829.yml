@@ -1,11 +1,11 @@
 title: MCP project_stats answers 0 open, 0 done for a project that doesn't exist; REST answers 404
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix-retry'
+assignee: '@merge'
 created: 2026-12-25T15:45:18.187834+00:00
-modified: 2026-12-25T16:32:12.537563+00:00
+modified: 2026-12-25T17:14:09.184778+00:00
 effort: 2.28pt
 relationships:
   depends_on:
@@ -28,8 +28,52 @@ comments:
     - REST `/api/projects/stats` is the only other production caller of `ProjectService::stats` in this repo and already answers 404: no change there.
     - Then a test that fails first (unknown and blank name; also `abc`, `Alpha` and a project without tickets) and the `project_stats` entry in `docs/help/mcp-tools.md`.
   job: job-20261225T155432.328Z-1
+- date: 2026-12-25T16:52:02.644319+00:00
+  author: claude
+  text: |-
+    **MCP `project_stats` now refuses a mistyped project and lists the real ones.**
+
+    - Unknown name: an MCP error with DEV-1825's message, `Project 'WBE' not found. Existing projects: ALPH, EMPT, FRON, WEB.` It uses the same lookup, `existing_project`.
+    - Empty or blank name: invalid params, `-32602`, `name must not be empty`.
+    - As before: a prefix in any case, the configured name, the full name of an unnamed project, and a project without tickets (0 open).
+    - Spaces around a name are now ignored, as in the CLI.
+    - A `default.project` that doesn't exist yet is an error here, unlike in `config_show`: this ticket makes no exception for it.
+    - The new test in `dev1825_unknown_project_read_test.rs` failed before the fix. `docs/help/mcp-tools.md` describes the errors.
+    - Rebased onto `main` (`5fa3b42af`); no overlap or conflict.
+  report:
+    commits:
+    - hash: 96772648c
+      what: project_stats refuses unknown and blank names
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: its seven parts, run separately
+    - command: 'cargo nextest run --cargo-profile dev (217 tests: dev1825, dev1336, dev1759, mcp)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 1 UI unit spec, no smoke spec reaches the change
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261225T163215.594Z-59
+- date: 2026-12-25T17:13:53.645773+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `96772648c` (only commit on `main..HEAD`; the ticket branch has nothing newer).
+    - Done when holds: `handle_project_stats` in `crates/lotar-lib/src/mcp/server/handlers/projects.rs:55-62` trims the name, gives `-32602` for an empty or blank one, then calls DEV-1825's `existing_project`, so an unknown name gets the same "not found. Existing projects: …" message as an `isError` result.
+    - Valid names work as before: stats still receives the name as given, and the test covers a prefix, lowercase, the full name, the configured name and an empty project.
+    - Test `mcp_project_stats_refuses_a_name_without_a_project` in `dev1825_unknown_project_read_test.rs` checks the unknown name and both blank names. Before the fix, those calls returned stats, so the test would fail there.
+    - `docs/help/mcp-tools.md:258` describes both errors. No stray files, nothing out of scope; `task_list`/backlogs left alone as asked.
+    - Reran: `node ~/Development/standards/scripts/worktree.ts create` (ok); `cargo nextest run --cargo-profile dev --workspace -E 'test(/dev1825_unknown_project_read_test::/) | test(/mcp_server_tests::/)'`: 44 passed; `cargo clippy --all-targets --all-features -- -D warnings`: clean; `rustfmt --check` and `prettier --check` on the changed files: clean.
+    - No minor findings filed.
+  job: job-20261225T165220.966Z-86
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3e7043fc9c202d0cc4df81f3276a20dad4191011225ba6f59c4cac66717b8fcd
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A767252a9e76b63aa78b61d7b1b08731107291af53f56037a354b660011fe4d86
 description: |-
   The MCP tool `project_stats` accepts any name and reports an empty project, so an agent with a mistyped name concludes there is no work.
 
@@ -43,11 +87,11 @@ description: |-
   **Leave alone:** MCP `task_list`, `sprint_backlog` and `release_backlog` also return empty lists for an unknown project. DEV-1825 keeps the matching REST lists that way on purpose.
 
   ## Done when
-  - [ ] `project_stats` with an unknown name returns an MCP error that names the value and lists the existing projects, in DEV-1825's wording.
-  - [ ] An empty or blank name returns an invalid-params error.
-  - [ ] A prefix in any case (`abc`), the configured name (`Alpha`) and an existing project without tickets answer as before.
-  - [ ] A test that fails before the fix covers the unknown and the empty name.
-  - [ ] `docs/help/mcp-tools.md` (`project_stats`) says it.
+  - [x] `project_stats` with an unknown name returns an MCP error that names the value and lists the existing projects, in DEV-1825's wording.
+  - [x] An empty or blank name returns an invalid-params error.
+  - [x] A prefix in any case (`abc`), the configured name (`Alpha`) and an existing project without tickets answer as before.
+  - [x] A test that fails before the fix covers the unknown and the empty name.
+  - [x] `docs/help/mcp-tools.md` (`project_stats`) says it.
 tags:
 - spare
 - fix-retried
@@ -113,5 +157,42 @@ history:
     new: InProgress
   - field: tags
     old: spare, fix-retried, waits
+    new: spare, fix-retried
+- at: 2026-12-25T16:52:02.164749+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -5 lines
+- at: 2026-12-25T16:52:20.439684+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix-retry'
+    new: '@review-retry'
+- at: 2026-12-25T17:11:56.214105+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A767252a9e76b63aa78b61d7b1b08731107291af53f56037a354b660011fe4d86
+- at: 2026-12-25T17:14:08.366229+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, fix-retried
+    new: spare, fix-retried, review-passed
+- at: 2026-12-25T17:14:09.184778+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-retry'
+    new: '@merge'
+  - field: tags
+    old: spare, fix-retried, review-passed
     new: spare, fix-retried
 fix_provider: claude

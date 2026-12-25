@@ -255,7 +255,7 @@ or journal data. Unavailable locks and pending recovery are reported explicitly.
 - **Response:** Paginated project metadata in `projects[]`, with `count`, `total`, `cursor`, `limit`, `hasMore`, and `nextCursor` (string or null). Projects are ordered by prefix.
 
 ### `project_stats`
-- **Params:** `name` (project key).
+- **Params:** `name`: the project's prefix or full name. An unknown project is an error that lists the existing ones; an empty or blank name returns `-32602`.
 - **Response:** Aggregated stats (open counts, priorities, etc.) for the requested project.
 
 ## Config Tools
