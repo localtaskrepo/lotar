@@ -215,10 +215,11 @@ LoTaR accepts shipped flat fields (such as `default_project`, `default_assignee`
 
 ### Automatic Prefix Generation
 Projects automatically get prefixes generated from their names:
-- Short names (≤4 chars): Use as-is (`test` → `TEST`)
-- Hyphenated names: First letters (`my-awesome-project` → `MAP`)
-- Underscored names: First letters (`my_cool_app` → `MCA`)
-- Long names: First 4 characters (`longprojectname` → `LONG`)
+- Short names (≤4 bytes, so 4 plain letters): Use as-is (`test` → `TEST`, `a-b` → `A-B`)
+- Longer names of several words, separated by hyphens, underscores, spaces or dots: First letters of up to 4 words (`my-awesome-project` → `MAP`, `my_cool_app` → `MCA`, `Web App` → `WA`)
+- Other long names: First 4 characters (`longprojectname` → `LONG`)
+
+A prefix holds only letters, digits, `-` and `_`, and starts with a letter or digit. When the rules above give anything else, every other character than a letter or digit separates words: several words give their first letters (`my.x` → `MX`, `a b` → `AB`, `My & Co` → `MC`), one word its first 4 characters (`c++` → `C`). A name without a letter or digit gives `PROJ`. Leading `.` and `@` are dropped first (`.tmp` → `TMP`).
 
 `--project` finds an existing project by its prefix, in any case, or by its configured `project.name`. A name that matches neither never selects a project with another name, also when both give the same prefix: with a project `AUTH` named `AUTH`, `--project=AUTHOR` means the next free prefix, `AUTH2`, and [`lotar add`](./add.md#project-resolution) starts that project. The commands that only read (`list`, `config show`, `stats`, `changelog`, `sprint backlog`, `release backlog`) fail instead and list the existing projects: `Project 'AUTHOR' not found. Existing projects: AUTH.` Only a name you give is checked: a default project may not exist yet. Only a project without a `project.name` answers to every name that gives its prefix.
 

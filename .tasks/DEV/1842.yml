@@ -1,17 +1,17 @@
 title: Sprint tables cut labels, goals and titles that fit when they contain umlauts or other non-English letters
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-25T18:38:05.042472+00:00
-modified: 2026-12-25T20:03:48.828137+00:00
+modified: 2026-12-25T20:07:11.031500+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1836
   - DEV-1838
   - DEV-1841
+  - DEV-1523
 comments:
 - date: 2026-12-25T19:35:24.984797+00:00
   author: claude
@@ -83,9 +83,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51837609141, on `66d901f81cc6` before a clean rebase'
+- date: 2026-12-25T20:07:06.518051+00:00
+  author: automation
+  text: DEV-1842 is on main (`@localtaskrepo/lotar` at `346554fc4`, `step lotar` at `b408627f5`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 346554fc4e9d20c34fb23d723bf87c70a033916d
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac47af874de0d94857cf3d57f87f881084d6470e5d23c35537ef9a5264ea732a1
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abd439962121964aaf2e8745267c733167683cb7a62720e6320cb59c8ddc578e4
+releases:
+- 34
 description: |-
   `lotar sprint list` cuts a label that fits its column when the text has letters such as `ü` or `ö`. The width is measured in bytes, where `ü` counts as two, but the text is cut and padded in characters. Found in spare pass DEV-1836.
 
@@ -108,7 +120,6 @@ description: |-
   - [x] Double-width characters (Chinese, Japanese, emoji) are out of scope, unless a width helper is already in the repository.
 tags:
 - spare
-- live-pending
 history:
 - at: 2026-12-25T18:38:11.736618+00:00
   actor: claude
@@ -190,4 +201,37 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1841"]}'
+- at: 2026-12-25T20:07:06.122387+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-25T20:07:06.986048+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-25T20:07:07.516310+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-25T20:07:08.851581+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-25T20:07:10.688164+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-25T20:07:11.031500+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
 fix_provider: claude

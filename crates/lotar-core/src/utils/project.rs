@@ -9,38 +9,40 @@ pub fn is_reserved_project_prefix(candidate: &str) -> bool {
     candidate.trim_start().starts_with('@')
 }
 
-// Generate a project prefix from a project name with conflict detection
-//
-// This is the smart algorithm that:
-// - For names <= 4 chars: use the name as-is (uppercase)
-// - For hyphenated/underscored names: take first letter of each word
-// - For single words: take first 4 characters
-// - Ensures no conflicts with existing projects
-// - Strips leading '.' and '@' markers so user-visible prefixes never start with '@'
-//
-// Examples:
-// - "test" -> "TEST"
-// - "my_cool_project" -> "MCP"
-// - "super-awesome-tool" -> "SAT"
-// - "longprojectname" -> "LONG"
-// - "@sprints" -> "SPRI"
+/// The prefix for a project name, always one a project can have
+/// ([`is_valid_project_prefix`](crate::storage::safety::is_valid_project_prefix)):
+/// - up to 4 bytes: the name itself (`test` -> `TEST`, `a-b` -> `A-B`)
+/// - several words, separated by `-`, `_`, space or dot: their first letters (`my_cool_project` -> `MCP`)
+/// - one word: its first 4 characters (`longprojectname` -> `LONG`)
+/// - when that has a sign no prefix can have, every sign separates words (`my.x` -> `MX`, `c++` -> `C`, DEV-1832)
+/// - no letter or digit at all: `PROJ`
+///
+/// Leading `.` and `@` markers are dropped (`@sprints` -> `SPRI`). Says
+/// nothing about other projects with the same prefix.
 pub fn generate_project_prefix(project_name: &str) -> String {
-    // Strip leading dots (hidden dirs) and '@' (reserved namespaces).
-    let trimmed = project_name.trim_start_matches(&['.', '@'][..]);
-    let source = if trimmed.is_empty() { FALLBACK_PREFIX } else { trimmed };
-
-    if source.len() <= 4 {
-        source.to_uppercase()
+    let source = project_name.trim_start_matches(['.', '@']);
+    let name = source.to_uppercase();
+    let separators = ['-', '_', ' ', '.'];
+    let usual = if source.len() <= 4 {
+        name.clone()
+    } else if name.contains(separators) {
+        first_letters(name.split(separators))
     } else {
-        let normalized = source.to_uppercase();
-        if normalized.contains('-') || normalized.contains('_') || normalized.contains(' ') || normalized.contains('.') {
-            // For hyphenated/underscored/spaced names, take first letters of each word
-            normalized.split(&['-', '_', ' ', '.'][..]).filter_map(|word| word.chars().next()).take(4).collect::<String>()
-        } else {
-            // For single words, take first 4 characters
-            normalized.chars().take(4).collect::<String>()
-        }
+        name.chars().take(4).collect()
+    };
+    if crate::storage::safety::is_valid_project_prefix(&usual) {
+        return usual;
     }
+    let words: Vec<&str> = name.split(|c: char| !c.is_alphanumeric()).filter(|word| !word.is_empty()).collect();
+    match words.as_slice() {
+        [] => FALLBACK_PREFIX.to_string(),
+        [word] => word.chars().take(4).collect(),
+        words => first_letters(words.iter().copied()),
+    }
+}
+
+fn first_letters<'a>(words: impl Iterator<Item = &'a str>) -> String {
+    words.filter_map(|word| word.chars().next()).take(4).collect()
 }
 
 /// Generate a unique project prefix from a project name, ensuring no conflicts

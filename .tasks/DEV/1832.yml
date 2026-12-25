@@ -1,11 +1,11 @@
 title: 'The first lotar add fails in a folder named my.x, ''a b'' or c++: the generated prefix is invalid'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-25T16:29:08.879266+00:00
-modified: 2026-12-25T17:48:16.404594+00:00
+modified: 2026-12-25T20:17:38.411073+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -41,6 +41,35 @@ comments:
       reason: the merge runs them
     next: Review
   job: job-20261225T162949.095Z-52
+- date: 2026-12-25T20:14:08.175032+00:00
+  author: automation
+  text: 'The queued @review job waits: T3 Code still runs the thread https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad02cfb409e8b53148a7e293d9783d4a3a26139a13a181e90a8eb76c4b71d49c5 of the job job-20261225T163832.671Z-70. The job starts once the thread ends.'
+- date: 2026-12-25T20:14:14.470656+00:00
+  author: automation
+  text: 'T3 Code runs the thread https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad02cfb409e8b53148a7e293d9783d4a3a26139a13a181e90a8eb76c4b71d49c5 of the job job-20261225T163832.671Z-70 again, with no lotar job (it resumed a turn a restart or a usage limit cut off, or someone wrote in the thread). lotar takes it over as the job job-20261225T201414.435Z-12: DEV-1832 goes back to @review, and the job''s end rules run when the thread''s run ends.'
+- date: 2026-12-25T20:17:08.102822+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `02d1f554d` on `agent/DEV-1832` (`crates/lotar-core/src/utils/project.rs`, `crates/lotar-lib/tests/dev1832_generated_prefix_test.rs`, `docs/help/config.md`, both `config_set_golden.json` fixtures), DEV-1832 and related tickets DEV-1830, DEV-1831, DEV-1834.
+    - **Correctness:** `generate_project_prefix` keeps the previous result whenever `is_valid_project_prefix` accepts it and otherwise splits on `!c.is_alphanumeric()` (or returns `PROJ`), guaranteeing a valid prefix for every input. All six "Done when" items are covered by code, tests and `docs/help/config.md`.
+    - **Overlap with main:** `git merge-tree --write-tree main HEAD` is clean against `main` (including DEV-1831 and DEV-1834, which touched the `validate` block of `config_set_golden.json` while this commit touches `global`).
+    - **Checks rerun:** `node ~/Development/standards/scripts/worktree.ts create`, `npm run lint`, targeted `cargo nextest run` (5 `dev1832_generated_prefix_test` + 17 golden & `cli_project_resolver_unit_test` tests, plus broader project/prefix/init filter), and `npm run test:changed` (`docLinks.spec.ts`, 4 tests) all passed; worktree is clean.
+    - **Findings:** none.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run (dev1832, golden, project resolver)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: merge runs them
+    next: Merge
+  job: job-20261225T201414.435Z-12
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab76618833277e6b9d7b6067f41135d853d46429c0b64a25252a4158cc52f93c3
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad02cfb409e8b53148a7e293d9783d4a3a26139a13a181e90a8eb76c4b71d49c5
@@ -137,4 +166,22 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1834"]}'
+- at: 2026-12-25T20:17:17.011810+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: cli, spare, job-paused
+    new: cli, spare, job-paused, review-passed
+- at: 2026-12-25T20:17:38.411073+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, spare, job-paused, review-passed
+    new: cli, spare, job-paused
 fix_provider: claude
