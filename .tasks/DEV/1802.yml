@@ -1,0 +1,42 @@
+title: Job prompt doesn't name the project's types, priorities and statuses, so agents look them up or guess wrong
+status: Todo
+priority: Medium
+type: Feature
+reporter: claude
+created: 2026-12-25T06:25:55.531892+00:00
+modified: 2026-12-25T06:25:58.309896+00:00
+effort: 3.77pt
+relationships:
+  related:
+  - DEV-1793
+description: |-
+  Job agents are told to run `lotar add ... --type <TYPE> --priority <PRIORITY>` and `lotar status <STATUS>`, but not which values their project has. They look them up with `lotar config show`, or guess and get refused. lotar knows the values when it builds the prompt, so it can write them in.
+
+  ## Evidence
+
+  Claude transcripts, 2026-12-18 to 2026-12-25, found in spare pass DEV-1793; Codex sessions not counted.
+
+  - 121 sessions outside this repo ran `lotar config show`, 205 calls. At least 39 of them filtered the output for types, priorities, statuses or tags; the others may have wanted other settings.
+  - 12 sessions outside this repo had a `--type` refused. Mostly `Bug` in QIS (QIS-477, QIS-508, QIS-548, QIS-604, QIS-620), whose types are Task, Research, Decision, Chore, Epic, and `Task` in projects that have Feature and Bug instead. Some of these added a ticket to another repo's project, which this change only helps with its pointer to `config show`.
+
+  ## Where
+
+  - `docs/help/agent-instructions.md`: the built-in text. Its line for `config show` says only "the statuses".
+  - `instruction_template` in `crates/lotar-agent/src/services/agent_job_service/prompt.rs`: sets `ticket.project` and `lotar.bin`.
+  - `docs/help/agent.md`: the table of template variables.
+
+  ## Done when
+
+  - [ ] The built-in instructions list the valid statuses, types and priorities of the ticket's project, taken from its resolved config: a project's own values win over the global ones.
+  - [ ] They say that a ticket in another project may need other values, and show `config show --project <PROJECT>` for that.
+  - [ ] The three lists are template variables, so a custom `agent.instructions` file can use them; `docs/help/agent.md` documents them. A custom file that doesn't use them gives the same prompt as before.
+  - [ ] No status, type or priority name is written into code or the built-in text.
+  - [ ] Tests cover a project with its own types, one that inherits the global values, and a custom instructions file with and without the new variables.
+tags:
+- agent
+history:
+- at: 2026-12-25T06:25:58.309896+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.77pt

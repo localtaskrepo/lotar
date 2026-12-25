@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-25T02:59:24.631521+00:00
-modified: 2026-12-25T06:08:59.805852+00:00
+modified: 2026-12-25T06:18:24.408844+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -70,6 +70,12 @@ comments:
     - **Merge note**: main now has `48ddc1890` (DEV-1795) with the same `pushRoute(desired)` change; the rebase conflicts in `Calendar.vue` at `pushRoute`. Keep this branch's side (adds `monthFromQuery`), as comment #2 says.
     - No minor findings filed.
   job: job-20261225T060317.445Z-21
+- date: 2026-12-25T06:18:20.654645+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1783` onto `main` conflicts in `view/pages/Calendar.vue`; lotar aborted the rebase, `agent/DEV-1783` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7dd8a3ab71e1ce387c8ed0e10d7f32692d9c8761a474f63cc5445ba7e1494e4b
 - attachment: calendar-after-dark-1440.05e776d8abf2f0dce4a457ae6f606e2e.png
@@ -85,6 +91,7 @@ references:
 - attachment: calendar-before-light-1920.96240116d7bb5cf87e02907830c2f256.png
 - attachment: calendar-before-light-390.46bbe39284c03a4697c30a83a2c61623.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af5dc91dafba8d54b23b2299f23481b081098b899cfbd6a96f17961ce0ea7ac4d
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1df5d5fb92eb37015cf04be76dd5eda1fcc9a09b4a3b75887c87365210073799
 description: |-
   After paging forward in the calendar, the browser's Back button returns to the first address but not to the first month. Found in spare pass DEV-1775 with `lotar` 0.18.0-next.18 in Chromium, 1440 px wide.
 
@@ -276,4 +283,9 @@ history:
   - field: tags
     old: ui, spare, review-passed
     new: ui, spare
+- at: 2026-12-25T06:18:24.408844+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1df5d5fb92eb37015cf04be76dd5eda1fcc9a09b4a3b75887c87365210073799
 fix_provider: claude

@@ -1,11 +1,10 @@
 title: Sprints page shows a planned start a day early in a browser west of the server
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-25T03:58:57.778965+00:00
-modified: 2026-12-25T06:12:57.798352+00:00
+modified: 2026-12-25T06:19:11.391675+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -15,6 +14,7 @@ relationships:
   - DEV-1797
   - DEV-1798
   - DEV-1800
+  - DEV-1523
 comments:
 - date: 2026-12-25T04:27:53.610886+00:00
   author: claude
@@ -109,6 +109,16 @@ comments:
       reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/51735436347; first run https://github.com/localtaskrepo/lotar/actions/runs/51733346435 failed in ui.theming
     next: 'none: delivery runs from the completion rule'
   job: job-20261225T053612.931Z-31
+- date: 2026-12-25T06:19:06.823696+00:00
+  author: automation
+  text: DEV-1799 is on main (`@localtaskrepo/lotar` at `cd3c0dba1`, `step lotar` at `f5dee2862`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: cd3c0dba1388bad5a38b2fa21eabd9ffd28b10b8
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5d9d5e81781fe319dfb062e2f599bcfbbef5a22d4aecaaaf7b6092fd21e24190
 - attachment: calendar-after-dark-1440.d4a391c416687f4162307dbdbcd6f036.png
@@ -173,6 +183,8 @@ references:
 - attachment: sprints-before-light-390.d7ed7b24a3b607a47009d2c968641718.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9ccac51f1a0eb182272c843d1324ffbdaf9659f245cd5055376269c86879e720
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa749540c7d483224346284b73f07f4b9b7b1fa9f2bc0509c512374e36edaeddb
+releases:
+- 34
 description: |-
   A sprint planned with dates only shows them in the browser's time zone. Seen in the screenshots of DEV-1788: server in `Europe/Berlin`, browser in `America/Los_Angeles`, sprint planned `2026-12-21` to `2026-12-25`: the Sprints page header says `Started Dec 20, 2026` and `Planned end Dec 24, 2026`, while its burndown says Dec 21 to 25.
 
@@ -186,7 +198,6 @@ description: |-
 tags:
 - ui
 - spare
-- live-pending
 custom_fields:
   finding: ui:sprint-dates-browser-zone
 history:
@@ -581,4 +592,37 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1800"]}'
+- at: 2026-12-25T06:19:06.478774+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-25T06:19:07.181894+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-25T06:19:07.745304+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-pending
+    new: ui, spare, live-closing
+- at: 2026-12-25T06:19:08.980186+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-25T06:19:11.104587+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-25T06:19:11.391675+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-closing
+    new: ui, spare
 fix_provider: claude

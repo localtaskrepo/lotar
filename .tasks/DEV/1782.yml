@@ -1,16 +1,54 @@
 title: A takeover leaves a paused shell stopped for good on Linux when it was stopped while starting a process
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-25T01:44:16.808452+00:00
-modified: 2026-12-25T01:46:35.135579+00:00
+modified: 2026-12-25T06:32:48.140533+00:00
 effort: 2.29pt
 relationships:
   related:
   - DEV-1769
   - DEV-1249
+comments:
+- date: 2026-12-25T06:31:04.058873+00:00
+  author: claude
+  text: |-
+    A takeover on Linux no longer leaves a shell stopped when the pause hit it while it was starting a process.
+
+    - **Fix**: `continue_stopped` in `load_pause.rs` sends SIGCONT to every process of the job, as `LoadPause::resume` does. Which processes belong to the job is decided as before: lotar itself, its parents and the owner's earlier processes get no signal.
+    - **Note in the job log**: it still counts only stopped processes, and there is none when nothing was stopped.
+    - **Also fixed**: on Linux the process list held each thread as a process, so a stopped program with several threads would have counted several times. `processes_of` now leaves threads out.
+    - **Linux test**: `a_takeover_continues_a_shell_stopped_while_it_starts_a_process` stops a shell until it hits the state, then takes the job over. With the old rule it failed 6 of 6 runs (`left in state T`); with the fix it passed 100 of 100.
+    - A first version of that test failed 1 of 40 runs because it could mistake a shell about to stop for the state. It now checks the shell twice; the 100 runs are with that version.
+    - **Second test** (macOS and Linux): `a_takeover_counts_the_stopped_processes_and_spares_the_owners` checks the count, and that a stopped process of the owner stays stopped.
+    - `docs/help/agent.md` says the same. No overlap with `main` or a running thread.
+  report:
+    commits:
+    - hash: d98f36d39
+      what: a takeover continues every process of the job, not only those listed as stopped
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest run (dev1188_orphaned_processes_test, load_pause, orphan; macOS)
+      result: passed
+      reason: 15 tests; the Linux-only test was tightened afterwards, macOS code unchanged
+    - command: cargo test dev1188_orphaned and load_pause (Linux container rust:latest)
+      result: passed
+      reason: 7 and 7 tests
+    - command: cargo clippy -p lotar-agent -p lotar-lib --all-targets --all-features (Linux container)
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261225T062248.499Z-32
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aae28e26fc2326931cb1c96c247e5b8eb9c12032e08f8e3d7da7a965937f49fcf
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5e78502c68f78544b2f35a18f96b3a3a13d55603d6713ea2012c7be90b6d3f8f
 description: |-
   Found while working on DEV-1769.
 
@@ -21,10 +59,10 @@ description: |-
 
   ## Done when
 
-  - [ ] After a takeover on Linux no process of the job stays stopped, also when the pause hit a shell that was starting a process.
-  - [ ] Processes the takeover must not touch (itself, its parents, the owner's processes from before the job) still get no signal.
-  - [ ] The note in the job log still counts only processes that were stopped; with nothing stopped there is no note.
-  - [ ] A test that runs on Linux brings a shell into that state, fails before the fix and passes after it.
+  - [x] After a takeover on Linux no process of the job stays stopped, also when the pause hit a shell that was starting a process.
+  - [x] Processes the takeover must not touch (itself, its parents, the owner's processes from before the job) still get no signal.
+  - [x] The note in the job log still counts only processes that were stopped; with nothing stopped there is no note.
+  - [x] A test that runs on Linux brings a shell into that state, fails before the fix and passes after it.
 tags:
 - agent
 - spare
@@ -45,3 +83,49 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-25T06:23:11.215521+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-25T06:23:13.016272+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aae28e26fc2326931cb1c96c247e5b8eb9c12032e08f8e3d7da7a965937f49fcf
+- at: 2026-12-25T06:31:02.001109+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T06:31:02.546996+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T06:31:03.186751+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T06:31:03.721980+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-25T06:31:13.524177+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-25T06:32:48.140533+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5e78502c68f78544b2f35a18f96b3a3a13d55603d6713ea2012c7be90b6d3f8f
+fix_provider: claude

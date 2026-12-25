@@ -1,0 +1,39 @@
+title: 'Custom accent colour: button text is white where black is far easier to read (2.8:1 with the default #0ea5e9)'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-25T06:29:59.127515+00:00
+modified: 2026-12-25T06:30:04.868320+00:00
+effort: 2.29pt
+relationships:
+  related:
+  - DEV-1794
+description: |-
+  With a custom accent colour (Preferences), the text on accent buttons is white for most mid-tone colours, where black is far easier to read.
+
+  `getContrastingColor` in `view/utils/color.ts` picks black only above a luminance of 0.55. Black already has the higher contrast from about 0.18. Computed with the repo's own function (WCAG asks for 4.5:1 for normal text):
+
+  - `#0ea5e9` (the default in the picker): white 2.8:1, black 7.6:1
+  - `#22c55e`: white 2.3:1, black 9.2:1
+  - `#f59e0b`: white 2.2:1, black 9.8:1
+  - `#ec4899`: white 3.5:1, black 6.0:1
+
+  `applyAccentPreference` in `view/utils/theme.ts` stores the result as `--color-accent-contrast`; the preview in `view/pages/Preferences.vue` uses the same function. `npm run check:themes` checks theme files, not custom accents.
+
+  Without a custom accent nothing changes: the themes set their own colours.
+
+  ## Done when
+
+  - [ ] `getContrastingColor` returns whichever of black and white has the higher WCAG contrast with the given colour.
+  - [ ] A unit test covers the four colours above plus a dark and a light one, and fails before the change. `view/utils/color.ts` has 5% unit coverage now.
+  - [ ] Text on accent buttons that darken on hover (`--color-accent-strong`) is still readable with these colours: checked, and fixed if not.
+  - [ ] Before/after screenshots of Preferences and one page with an accent button, with a custom accent, light and dark.
+tags:
+- ui
+history:
+- at: 2026-12-25T06:30:04.868320+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt

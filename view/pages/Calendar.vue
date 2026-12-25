@@ -720,6 +720,12 @@ function isTodayCell(d: Date) {
   return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate()
 }
 
+/** The month an address asks for (`YYYY-MM`); without a valid one, the current month. */
+function monthFromQuery(value: unknown): Date {
+  const match = /^(\d{4})-(\d{2})$/.exec(String(value ?? ''))
+  return match ? new Date(Number(match[1]), Number(match[2]) - 1, 1) : new Date()
+}
+
 function pushRoute(nextProject = project.value) {
   const y = cursor.value.getFullYear()
   const m = String(cursor.value.getMonth() + 1).padStart(2, '0')
@@ -837,13 +843,7 @@ onMounted(async () => {
   }
   await Promise.all([refreshProjects(), refreshSprints('recent')])
   const q = route.query
-  // Parse month from query (YYYY-MM)
-  if (q.month && /^\d{4}-\d{2}$/.test(String(q.month))) {
-    const [y, m] = String(q.month)
-      .split('-')
-      .map((s: string) => parseInt(s, 10))
-    cursor.value = new Date(y ?? 2026, (m ?? 1) - 1, 1)
-  }
+  cursor.value = monthFromQuery(q.month)
   showSprints.value = q.sprints === '1'
   await refreshConfig(project.value)
   await refreshCalendarTasks()
@@ -853,23 +853,17 @@ onMounted(async () => {
 watch(
   () => JSON.stringify(filtersFromQuery(route.query)),
   async () => {
+    // On the way to another page its query arrives here before this page unmounts.
+    if (route.path !== '/calendar') return
     const r = route.query
+    // Before the refreshes below: a push meanwhile writes the month and sprints shown into the address.
+    cursor.value = monthFromQuery(r.month)
+    showSprints.value = r.sprints === '1'
     const nextProject = r.project ? String(r.project) : ''
     if (nextProject !== project.value) {
       project.value = nextProject
       await refreshConfig(project.value)
       await refreshCalendarTasks()
-    }
-    if (r.month && /^\d{4}-\d{2}$/.test(String(r.month))) {
-      const [y, m] = String(r.month)
-        .split('-')
-        .map((s: string) => parseInt(s, 10))
-      const next = new Date(y ?? 2026, (m ?? 1) - 1, 1)
-      if (next.getTime() !== cursor.value.getTime()) cursor.value = next
-    }
-    const show = r.sprints === '1'
-    if (show !== showSprints.value) {
-      showSprints.value = show
     }
   },
 )

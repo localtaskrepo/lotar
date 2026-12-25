@@ -1,12 +1,58 @@
 title: 'Spare pass (2026-12-22, round 24): repo health and quality for @localtaskrepo/lotar'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-25T03:07:22.010175+00:00
-modified: 2026-12-25T03:07:25.057423+00:00
+modified: 2026-12-25T06:30:26.878487+00:00
 effort: 1.72pt
+relationships:
+  related:
+  - DEV-1803
+  - DEV-1804
+  - DEV-123
+comments:
+- date: 2026-12-25T06:30:09.596936+00:00
+  author: claude
+  text: |-
+    Repo health is good; two small UI bugs found and filed. No code changed.
+
+    - **DEV-1803:** the velocity chart in Sprint insights stacks completed on committed, so a sprint with 1 of 6 tickets done is drawn as 7.
+    - **DEV-1804:** with a custom accent colour, button text is white where black is far easier to read (2.8:1 against 7.6:1 with the default `#0ea5e9`).
+    - **How found:** both sit in UI files with almost no unit tests. Unit coverage from CI for `0993f98f4`: Rust 92.3% of lines, UI 84.5%.
+    - **Security:** no open Dependabot or code scanning alerts; `npm audit` and `cargo deny` are clean.
+    - **Dependencies:** 10 small npm updates and `mermaid` 13 wait for the monthly pass; TypeScript 7 for DEV-123.
+    - **Docs:** the help pages for templates, releases, comments and assignees matched what I read of the code; release, relationship and comment commands behaved as documented in a scratch project.
+    - **CI on `main`:** CodeQL passed for `f5dee2862`; Quality Assurance and Coverage were still running when I looked.
+    - **Left alone:** branches `agent/DEV-1423`, `agent/DEV-1579` and `agent/DEV-1665` are merged and can be deleted; `.tasks/DEV/automation.yml` is 2 commits behind the standards copy.
+
+    Filed: DEV-1803, DEV-1804
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: npm run lint:gates:js
+      result: passed
+    - command: Secret scanning alerts
+      result: not_run
+      reason: only Dependabot and code scanning alerts were looked up
+    - command: scripts/scorecard.ts
+      result: not_run
+      reason: it measures agent work, not the repo
+    - command: cargo outdated
+      result: not_run
+      reason: updates wait for the monthly pass
+    - command: Lint, tests and smoke
+      result: not_run
+      reason: no code changed
+    next: Nothing here; the two filed tickets are ready to pick up, DEV-1803 after DEV-1798 is merged
+  job: job-20261225T062502.785Z-37
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3c065580e3a7010df66877a81dcc08d81277f11e329c930d243ac095a1ab5af2
 description: |-
   Spare-work pass (repo) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -38,3 +84,38 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-25T06:25:17.284605+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-25T06:25:18.711221+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3c065580e3a7010df66877a81dcc08d81277f11e329c930d243ac095a1ab5af2
+- at: 2026-12-25T06:29:56.496938+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1803"]}'
+- at: 2026-12-25T06:30:00.471513+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1804"]}'
+- at: 2026-12-25T06:30:10.869432+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123"]}'
+- at: 2026-12-25T06:30:26.878487+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

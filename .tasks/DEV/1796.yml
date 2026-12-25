@@ -1,17 +1,18 @@
 title: A merge.rs test helper's doc comment documents the DEV-1792 wait test instead
-status: Merging
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-25T03:58:41.894661+00:00
-modified: 2026-12-25T06:02:23.865936+00:00
+modified: 2026-12-25T06:23:07.571057+00:00
 effort: 1.73pt
 relationships:
   depends_on:
   - DEV-1792
   related:
   - DEV-1792
+  - DEV-1784
+  - DEV-1523
 comments:
 - date: 2026-12-25T04:46:28.260414+00:00
   author: claude
@@ -46,9 +47,55 @@ comments:
     - Reran `rustfmt --check` on the file and the `a_wait_for_other_merges_ends_at_its_limit` test: both pass
     - No code change, no stray files; the merge runs the full lint
   job: job-20261225T060206.842Z-17
+- date: 2026-12-25T06:17:25.110473+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1796` is in `main`.
+
+    - Rebased `agent/DEV-1796` onto `main` (`0993f98f441d`): `fde226d5bc26`
+    - Waited 55 s after CI for the merge of DEV-1784 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `fde226d5bc26`: https://github.com/localtaskrepo/lotar/actions/runs/51736318958
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1796` onto `main` (`0c45d86d5653`): `519e21925b63`
+    - The CI run passed on `fde226d5bc26`, and the rebase onto `main` was clean: `519e21925b63` landed without a new run
+    - Fast-forwarded `main` to `519e21925b63`
+    - Amended the pending `.tasks` changes into the merged commit: `f5dee286264c`
+    - Pushed 4 commits to `origin/main`
+  report:
+    commits:
+    - hash: cd3c0dba1
+      what: DEV-1799 Sprints page shows a planned start a day early in a browser west of the server
+    - hash: 70aa0fb09
+      what: DEV-1800 A higher-priority merge that is queued later puts its folder at the end of the check-lock line
+    - hash: 0c45d86d5
+      what: DEV-1784 stats effort --transitions finds nothing for 'done' or a misspelled status, without an error
+    - hash: f5dee2862
+      what: DEV-1796 A merge.rs test helper's doc comment documents the DEV-1792 wait test instead
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51736318958, on `fde226d5bc26` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51736318958, on `fde226d5bc26` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51736318958, on `fde226d5bc26` before a clean rebase'
+- date: 2026-12-25T06:22:45.967706+00:00
+  author: automation
+  text: DEV-1796 is on main (`@localtaskrepo/lotar` at `f5dee2862`, `step lotar` at `f5dee2862`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: f5dee286264c4138e7fc71909c4581df167217b4
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6938d61bb4b130da44b34d415f9c08dd5ffafd96c128637ffdea463f7ad9015a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afadde88fe4f45e9b40b6e5ce72e65b0ce7f53fc366456f201be2c76d5dd1da0d
+releases:
+- 34
 description: |-
   DEV-1792 added the unit test `a_wait_for_other_merges_ends_at_its_limit` in `crates/lotar-agent/src/services/agent_job_service/merge.rs` (around line 1952) between the doc comment of `unpushed_checkout` ("A main checkout with one commit its bare remote lacks, and `hook` as its pre-push hook.") and the function itself. That comment now documents the wrong function, and `unpushed_checkout` has none.
 
@@ -132,5 +179,49 @@ history:
     new: '@merge'
   - field: tags
     old: cleanup, spare, small-diff, review-passed
+    new: cleanup, spare, small-diff
+- at: 2026-12-25T06:17:25.562573+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1784"]}'
+- at: 2026-12-25T06:17:26.932285+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cleanup, spare, small-diff
+    new: cleanup, spare, small-diff, live-pending
+- at: 2026-12-25T06:22:44.814246+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-25T06:22:47.455352+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-25T06:22:49.321048+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cleanup, spare, small-diff, live-pending
+    new: cleanup, spare, small-diff, live-closing
+- at: 2026-12-25T06:22:51.596541+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-25T06:23:07.237512+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-25T06:23:07.571057+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cleanup, spare, small-diff, live-closing
     new: cleanup, spare, small-diff
 fix_provider: claude

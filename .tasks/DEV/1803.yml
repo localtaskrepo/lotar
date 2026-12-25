@@ -1,0 +1,35 @@
+title: 'Sprint insights: the velocity chart stacks completed on committed, so 1 of 6 done is drawn as 7'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-25T06:29:16.530968+00:00
+modified: 2026-12-25T06:30:00.693470+00:00
+effort: 2.29pt
+relationships:
+  related:
+  - DEV-1794
+  - DEV-1798
+description: |-
+  In Sprint insights, the Velocity tab draws committed and completed on top of each other, so each bar is as high as their sum. Completed work is already part of committed work.
+
+  Seen in `velocity-after-light-1440` on DEV-1798: "Example sprint" has 6 tickets, 1 of them done, and its bar reaches 7. `lotar sprint velocity` has the numbers right (committed 6, completed 1).
+
+  **Cause:** `view/components/analytics/VelocityTrend.vue` passes both values as a `breakdown`, and `view/components/BarChart.vue` always stacks a breakdown.
+
+  DEV-1798 changes the width of the same chart: start after it is merged.
+
+  ## Done when
+
+  - [ ] Committed and completed of a sprint are drawn so that each reads from zero on the axis (for example side by side): committed 6 and completed 1 show as 6 and 1, never 7.
+  - [ ] A unit test on the chart data fails before the change and passes after it. `VelocityTrend.vue` and `BarChart.vue` have almost no unit coverage now (10% and 0%).
+  - [ ] What nothing uses in `BarChart.vue` is removed: the `color` and `hoverColor` props and the `select` event, and stacking if no longer needed.
+  - [ ] Before/after screenshots at 390 and 1440 px, light and dark: bars, labels and legend are readable and fit in the dialog.
+tags:
+- ui
+history:
+- at: 2026-12-25T06:30:00.693470+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt

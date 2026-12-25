@@ -1,11 +1,11 @@
 title: lotar's tests leave harnessmux sockets in /tmp/harnessmux-<hash> for good (about 19,000 on this Mac)
-status: InProgress
+status: HelpNeeded
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: mallox
 created: 2026-12-25T02:59:48.506843+00:00
-modified: 2026-12-25T05:24:11.845800+00:00
+modified: 2026-12-25T06:30:55.559612+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -106,9 +106,51 @@ comments:
     - command: live:lotar
       result: not_run
       reason: ships in v0.18.0 (DEV-1523)
+- date: 2026-12-25T06:28:51.009436+00:00
+  author: claude
+  text: |-
+    The fix is on `main`; only the old directories in `/tmp` are left, and they need your OK.
+
+    - **No new ones:** I ran the smoke test `ui.agent-jobs` again on the merged code: 23 passed, 0 new `/tmp/harnessmux-*` directories.
+    - **What is there:** 22,357 directories, 2,449 of them empty. The others hold 24,663 socket files and nothing else: no logs, no data.
+    - **Not in use:** I tried to connect to every socket and all refused, so no session is behind them. Your real sessions have theirs in `~/.local/state/harnessmux/sockets`, which stays untouched.
+    - **Names:** nearly all are from tests (`tmp…-TEST-…`, `lotar-dev…`, `lotar-smoke-ui…`). About 30 have other names (`copilot-…`, `atlas-…`, `amp-…`, `demo-…`); they are just as dead.
+    - **If you say yes:** each directory is checked again right before, and deleted only if it holds nothing but sockets that refuse a connection. It can't be undone, but there is nothing in them to lose.
+    - **A few may still appear:** worktrees started before the fix keep leaving some until they have it, and so can a test that is killed. The newest is from 20:46 today, before the merge, probably from such a worktree.
+    - **Changed in this job:** no files, no commit.
+  report:
+    checks:
+    - command: smoke ui.agent-jobs (23 tests), /tmp/harnessmux-* compared before and after
+      result: passed
+    - command: Rust session tests
+      result: not_run
+      reason: unchanged since the review and CI runs
+    next: Owner decides whether the old directories in /tmp are deleted
+  job: job-20261225T062618.426Z-38
+- date: 2026-12-25T06:28:51.628754+00:00
+  author: claude
+  text: |-
+    May I delete the 22,357 old /tmp/harnessmux-* directories? They hold only dead test sockets; each is checked again right before.
+
+    Options:
+    - delete: Delete all that are dead (recommended)
+    - tests: Delete only those with test names or empty
+    - keep: Leave them, close the ticket
+  question:
+    options:
+    - key: delete
+      label: Delete all that are dead
+    - key: tests
+      label: Delete only those with test names or empty
+    - key: keep
+      label: Leave them, close the ticket
+    recommended: delete
+  job: job-20261225T062618.426Z-38
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1e359fe9c9c98eb70eb9f6bf0a1f37760918c6484bcf910e09fcab3f90fbe238
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0e231c2e32793de752017a76b5ed03965f0998021232789a13148f4890877584
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af6e75f9b75e1767c731276afa8ffa0f7bc4b6e4e7a789f5335cb121b1957d725
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae4178fd57d494a10d3f8ad1a345366c0ae421e3146f63d798d59997bff0f704e
 releases:
 - 34
 description: |-
@@ -133,6 +175,7 @@ description: |-
 tags:
 - health
 - spare
+- triaged
 custom_fields:
   finding: tests:harnessmux-socket-leftovers
 history:
@@ -251,4 +294,50 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1797"]}'
+- at: 2026-12-25T06:26:30.139556+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af6e75f9b75e1767c731276afa8ffa0f7bc4b6e4e7a789f5335cb121b1957d725
+- at: 2026-12-25T06:29:59.016764+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-25T06:30:01.187436+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, triage-start
+- at: 2026-12-25T06:30:03.428991+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: health, spare, triage-start
+    new: health, spare
+- at: 2026-12-25T06:30:43.854594+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, triaged
+- at: 2026-12-25T06:30:47.025776+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae4178fd57d494a10d3f8ad1a345366c0ae421e3146f63d798d59997bff0f704e
+- at: 2026-12-25T06:30:55.559612+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@triage'
+    new: mallox
 fix_provider: claude

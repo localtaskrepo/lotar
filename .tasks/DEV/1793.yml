@@ -1,12 +1,44 @@
 title: 'Spare pass (2026-12-22, round 20): lotar improvements from agent friction'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-25T03:07:09.198830+00:00
-modified: 2026-12-25T03:07:12.634968+00:00
+modified: 2026-12-25T06:26:18.410555+00:00
 effort: 1.72pt
+relationships:
+  related:
+  - DEV-1802
+  - DEV-1626
+  - DEV-1659
+  - DEV-1661
+comments:
+- date: 2026-12-25T06:26:05.865483+00:00
+  author: claude
+  text: |-
+    **One ticket filed from the friction pass; nothing to commit, as this pass changes no code.**
+
+    - **DEV-1802** (Feature, Medium): job prompts don't say which types, priorities and statuses the project has. In a week, 121 agent sessions outside this repo ran `lotar config show` (at least 39 of them for such values), and 12 had a wrong `--type` refused, mostly `Bug` in QIS.
+
+    **Seen, not filed**
+    - About 195 merges since 2026-12-22 went to the merge agent because of a rebase conflict. The two biggest causes have fixes already: `CHANGELOG.md` in harnessmux (49, HARN-227) and `tests/integration.rs` here (20, DEV-1661). The rest is spread over many files; the few I read were real overlaps.
+    - Repeated `--next` refused a hand-off comment in 26 sessions in a week. Fixed by DEV-1626; the installed `0.18.0-next.21` accepts it.
+    - Merges that didn't push because of uncommitted files (25): the last was on 2026-12-24 at 06:32Z; DEV-1659 covers the ticket-file case.
+    - `lotar list` with `related:` or `created:`, which are no filters: under 5 sessions each, and lotar already prints a hint.
+
+    **Read:** the two standards evidence docs, the scorecard, Claude transcripts of 7 days (for selected errors), automation comments in all repos since 2026-12-22.
+    **Not read:** Codex and Antigravity sessions, outside sources.
+
+    Filed: DEV-1802
+  report:
+    checks:
+    - command: npm run lint and tests
+      result: not_run
+      reason: no code changed
+    next: the planner picks up DEV-1802
+  job: job-20261225T062255.914Z-33
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A46612b12736c6ec8bcc9cf1dec0f0a7d07804900ed6da01c7204afc6e5e98762
 description: |-
   Spare-work pass (lotar-friction) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -37,3 +69,33 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-25T06:23:14.388656+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-25T06:23:15.726146+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A46612b12736c6ec8bcc9cf1dec0f0a7d07804900ed6da01c7204afc6e5e98762
+- at: 2026-12-25T06:25:56.467576+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1802"]}'
+- at: 2026-12-25T06:26:06.531674+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1626","DEV-1659","DEV-1661"]}'
+- at: 2026-12-25T06:26:18.410555+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

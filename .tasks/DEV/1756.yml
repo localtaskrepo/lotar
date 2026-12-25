@@ -1,11 +1,11 @@
 title: Agents page Waits line on a phone cuts off counts with eight or more reasons
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-24T17:57:41.469563+00:00
-modified: 2026-12-25T06:01:41.274214+00:00
+modified: 2026-12-25T06:24:28.902268+00:00
 effort: 2.30pt
 relationships:
   depends_on:
@@ -14,6 +14,7 @@ relationships:
   - DEV-1744
   - DEV-1613
   - DEV-1786
+  - DEV-1801
 comments:
 - date: 2026-12-24T21:42:18.913748+00:00
   author: claude
@@ -113,6 +114,17 @@ comments:
   author: automation
   text: 'Screenshot check passed: 6 shots, 1 views; the review starts (STD-1041)'
   job: job-20261225T060132.345Z-14
+- date: 2026-12-25T06:24:15.230690+00:00
+  author: claude
+  text: |-
+    Review: passed. On main every count shows at 390 px with 8 and 20 reasons. The branch adds the smoke check for that, and a help sentence.
+
+    - **Read:** the ticket, all its comments, DEV-1744, the diff `main...c9a1fcdd8` (`smoke/tests/ui.agent-jobs.smoke.spec.ts`, `docs/help/agent.md`), and `waitNote` in `view/features/agents/queueState.ts:291`. `git merge-tree` with today's main (`70aa0fb09`) merges cleanly.
+    - **Done when:** met. The opened line wraps and shows all 8 or 20 counts. The header shows three counts, then `5 more` or `17 more`. The smoke check covers both cases, plus the page width. The bug no longer happens on main, so there was no failing test to write first. The fix agent made the check fail once by clipping the text on purpose.
+    - **Reran:** `worktree.ts create` (ok); prettier, `tsc` for smoke and oxlint on the changed files (passed); `build:web` and `cargo build --bins`; the `shows why work waits` smoke test (passed).
+    - **UI:** I read the fix agent's 390 and 1440 px shots, then took my own of the served app with 8 and 20 reasons, in light and dark, at 390, 1440 and 1920 px. Every count shows, and nothing scrolls sideways.
+    - **Minor, filed:** [DEV-1801](https://lotar.pyxzl.net/task/DEV-1801). A count can wrap to the start of the next line, away from its reason. This comes from main's code, not this branch.
+  job: job-20261225T062055.016Z-30
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A28783104493ce26dd8f90c6a86d3ccafc770467f67ec2e65bf450aebfbaab26b
 - attachment: agents-waits-new-dark-1440.a133d227b8a2d75ada32ca7a916aba99.png
@@ -123,6 +135,7 @@ references:
 - attachment: agents-waits-new-light-390.984f60bb768edcdfb580a6c799ae5091.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2b6a1ae1738ba1660b3a0ff48269bc5a6834193e206e9e6dc166f752a24af4fb
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A28dbafc741b31de264ac61b2fadbae795fb90e625021c4661a2c877871155150
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ace0afd4e6338b8fdeaf6d56c0bfb1bf7bdb4a755cf38f0140d5681831bab9667
 description: 'Found: reviewing DEV-1744. Its phone CSS in view/features/agents/AgentQueueState.vue (narrower gap, label min-width 1em) fits seven reasons at 390 px; the fix comment says eight or more can still cut off the last count, against the line''s rule that counts never shorten. Eight is reachable: each distinct waits_for text is its own reason next to the memory, disk, load, provider, pause, load-paused and check-lock holds. Check: smoke/tests/ui.agent-jobs.smoke.spec.ts ''shows why work waits'' with eight reasons at 390 px, queueLineFit counts true. Done when: every count shows at 390 px whatever the number of reasons (for example by folding the rest into a +N count), with a smoke assertion.'
 tags:
 - ui
@@ -335,4 +348,32 @@ history:
   - field: assignee
     old: '@review-shots'
     new: '@review'
+- at: 2026-12-25T06:21:00.626677+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ace0afd4e6338b8fdeaf6d56c0bfb1bf7bdb4a755cf38f0140d5681831bab9667
+- at: 2026-12-25T06:24:06.361690+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1801"]}'
+- at: 2026-12-25T06:24:28.341450+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, health, spare, review-returned
+    new: ui, health, spare, review-returned, review-passed
+- at: 2026-12-25T06:24:28.902268+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, health, spare, review-returned, review-passed
+    new: ui, health, spare, review-returned
 fix_provider: claude

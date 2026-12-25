@@ -1,9 +1,12 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed, h, ref, type Slots } from 'vue'
+import { computed, h, reactive, ref, type Slots } from 'vue'
 import type { SprintListItem } from '../api/types'
 
-const routeState: { query: Record<string, any> } = { query: { month: '2024-02', sprints: '1' } }
+const routeState = reactive<{ path: string; query: Record<string, any> }>({
+    path: '/calendar',
+    query: { month: '2024-02', sprints: '1' },
+})
 const routerPushMock = vi.fn()
 
 const projectsStore = {
@@ -579,5 +582,99 @@ describe('Calendar task hover cards', () => {
         expect(wrapper2.find('.loader').exists()).toBe(false)
         expect(wrapper2.find('.grid.body').exists()).toBe(true)
         wrapper2.unmount()
+    })
+})
+
+describe('Calendar month and browser history (DEV-1783)', () => {
+    const now = new Date()
+    const monthLabel = (date: Date) => date.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
+    const currentMonth = monthLabel(now)
+
+    beforeEach(() => {
+        localStorage.clear()
+        calendarHandles.clear()
+        routerPushMock.mockClear()
+        _calendarItems.value = []
+        sprintsStore.sprints.value = []
+        // Two projects: the FilterBar selects a lone one by itself.
+        projectsStore.projects.value = [
+            { prefix: 'ACME', name: 'Acme Co' },
+            { prefix: 'BETA', name: 'Beta Co' },
+        ]
+        routeState.path = '/calendar'
+    })
+
+    async function openCalendar(query: Record<string, string>) {
+        routeState.query = query
+        const wrapper = mount(Calendar)
+        await flushPromises()
+        return {
+            wrapper,
+            shown: () => wrapper.get('.month-picker__trigger').text(),
+            sprintsOn: () => wrapper.get('button.toggle-sprints').attributes('aria-pressed'),
+            async go(next: Record<string, string>, path = '/calendar') {
+                Object.assign(routeState, { path, query: next })
+                await flushPromises()
+            },
+        }
+    }
+
+    it('shows the current month again on Back to an address without month', async () => {
+        const { wrapper, shown, go } = await openCalendar({})
+        expect(shown()).toBe(currentMonth)
+        await go({ month: '2031-01' })
+        await go({ month: '2031-02' })
+        expect(shown()).toBe(monthLabel(new Date(2031, 1, 1)))
+        await go({ month: '2031-01' })
+        expect(shown()).toBe(monthLabel(new Date(2031, 0, 1)))
+        await go({})
+        expect(shown()).toBe(currentMonth)
+        await go({ month: '2031-01' })
+        expect(shown()).toBe(monthLabel(new Date(2031, 0, 1)))
+        await go({ month: 'soon' })
+        expect(shown()).toBe(currentMonth)
+        wrapper.unmount()
+    })
+
+    it('takes the sprint schedule from the address along with the month', async () => {
+        const { wrapper, shown, sprintsOn, go } = await openCalendar({})
+        await go({ month: '2031-01', sprints: '1' })
+        expect(sprintsOn()).toBe('true')
+        await go({})
+        expect(sprintsOn()).toBe('false')
+        expect(shown()).toBe(currentMonth)
+        wrapper.unmount()
+    })
+
+    it('keeps the month when a ticket opens or closes and when a filter changes', async () => {
+        const { wrapper, shown, go } = await openCalendar({ month: '2031-01' })
+        const january = monthLabel(new Date(2031, 0, 1))
+        await go({ month: '2031-01', taskPanel: 'ACME-1' })
+        expect(shown()).toBe(january)
+        await go({ month: '2031-01' })
+        expect(shown()).toBe(january)
+        await wrapper.get('[data-testid="filter-search"]').setValue('needle')
+        await flushPromises()
+        expect(shown()).toBe(january)
+        wrapper.unmount()
+    })
+
+    it('puts a picked project into the address with the month shown', async () => {
+        const { wrapper, shown } = await openCalendar({ month: '2031-01' })
+        wrapper.getComponent({ name: 'FilterBar' }).vm.$emit('update:value', { project: 'BETA' })
+        await flushPromises()
+        expect(routerPushMock).toHaveBeenNthCalledWith(1, {
+            path: '/calendar',
+            query: { month: '2031-01', project: 'BETA' },
+        })
+        expect(shown()).toBe(monthLabel(new Date(2031, 0, 1)))
+        wrapper.unmount()
+    })
+
+    it('keeps the month on the way to another page', async () => {
+        const { wrapper, shown, go } = await openCalendar({ month: '2031-01' })
+        await go({}, '/boards')
+        expect(shown()).toBe(monthLabel(new Date(2031, 0, 1)))
+        wrapper.unmount()
     })
 })

@@ -1,17 +1,18 @@
 title: stats effort --transitions finds nothing for 'done' or a misspelled status, without an error
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-25T02:59:24.639557+00:00
-modified: 2026-12-25T06:16:46.006004+00:00
+modified: 2026-12-25T06:18:59.549948+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1775
   - DEV-1604
   - DEV-1776
+  - DEV-1796
+  - DEV-1523
 comments:
 - date: 2026-12-25T03:43:39.791380+00:00
   author: claude
@@ -85,9 +86,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51736036619, on `b930274cddd7` before a clean rebase'
+- date: 2026-12-25T06:18:53.159889+00:00
+  author: automation
+  text: DEV-1784 is on main (`@localtaskrepo/lotar` at `0c45d86d5`, `step lotar` at `f5dee2862`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 0c45d86d5653a9d5c5581343752d30e6724361db
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A44d402c5eabc52ca19e3d120408f6a68533b2954e721e2ae7fc189d0f9391bc2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3083a24b4db5bd73373c7f6f75d79a56176dc7d8188dba26c9795c3b7957a3f8
+releases:
+- 34
 description: |-
   `lotar stats effort --transitions <STATUS>` compares the status letter by letter and never checks that it exists. A wrong result looks like "no work finished". Found in spare pass DEV-1775 with `lotar` 0.18.0-next.18 in a scratch project.
 
@@ -110,7 +123,6 @@ description: |-
 tags:
 - cli
 - spare
-- live-pending
 history:
 - at: 2026-12-25T02:59:30.280854+00:00
   actor: claude
@@ -207,4 +219,42 @@ history:
   - field: tags
     old: cli, spare
     new: cli, spare, live-pending
+- at: 2026-12-25T06:17:25.561863+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1796"]}'
+- at: 2026-12-25T06:18:52.300427+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-25T06:18:53.916177+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-25T06:18:54.964256+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-pending
+    new: cli, spare, live-closing
+- at: 2026-12-25T06:18:57.086782+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-25T06:18:59.233547+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-25T06:18:59.549948+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-closing
+    new: cli, spare
 fix_provider: claude

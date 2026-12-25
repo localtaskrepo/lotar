@@ -1,0 +1,26 @@
+title: 'Agents page Why work waits line: a count wraps to the next line, away from its reason'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-25T06:24:05.151054+00:00
+modified: 2026-12-25T06:24:08.005423+00:00
+effort: 2.29pt
+relationships:
+  related:
+  - DEV-1756
+description: |-
+  Found: reviewing DEV-1756. In the opened "Why work waits" line (`view/features/agents/AgentQueueState.vue`, `flex-wrap: wrap`), a reason's count can wrap to the start of the next line, away from its label: at 390 px with 8 reasons it reads "Waiting for example 1 / 1 · Waiting for the claude usage hold…", as if the 1 belonged to the next reason. This shows at 390, 1440 and 1920 px.
+
+  Check: the `shows why work waits` smoke test in `smoke/tests/ui.agent-jobs.smoke.spec.ts`, with 8 and 20 reasons at 390 and 1440 px. Each count's box sits on the same line as the end of its label.
+
+  Done when: a count never starts a line by itself. For example, keep the label's last word and its count together (`white-space: nowrap` on that pair), with a smoke assertion and before/after screenshots.
+tags:
+- ui
+- health
+history:
+- at: 2026-12-25T06:24:08.005423+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.29pt
