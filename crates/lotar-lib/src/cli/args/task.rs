@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 
 use super::common::parse_key_value;
 
-fn parse_positive_usize(s: &str) -> Result<usize, String> {
+pub(super) fn parse_positive_usize(s: &str) -> Result<usize, String> {
     let parsed: usize = s.parse().map_err(|_| format!("Invalid number: '{}'", s))?;
     if parsed == 0 {
         return Err("Value must be >= 1".to_string());
@@ -349,7 +349,7 @@ pub enum TaskAction {
         /// Task ID (with or without project prefix)
         id: String,
         /// Limit number of commits
-        #[arg(long, short = 'L', default_value = "20")]
+        #[arg(long, short = 'L', default_value = "20", value_parser = parse_positive_usize)]
         limit: usize,
     },
 
@@ -371,7 +371,7 @@ pub enum TaskAction {
         /// Task ID (with or without project prefix)
         id: String,
         /// Limit number of changes (default 20)
-        #[arg(long, short = 'L', default_value = "20")]
+        #[arg(long, short = 'L', default_value = "20", value_parser = parse_positive_usize)]
         limit: usize,
     },
 

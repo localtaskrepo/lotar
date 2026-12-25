@@ -19,6 +19,7 @@ Global flags available on all subcommands:
 - Unless otherwise noted, `--global` is the stats-scoped flag that spans every project under `.tasks`. Without it the project named at the top of this page scopes the query.
 - `--filter '<query>'` (every command that counts or lists tasks: changed, churn, stale, tags, distribution, due, time-in-status, age, effort, comments, custom fields) keeps only tasks matching a query in the [web search syntax](./list.md#filters-in-the-query), e.g. `lotar stats tags --filter 'status:todo prio:high'`. It runs the same query as `lotar list`, so a stat and a list with the same filter always describe the same tasks. `authors` and `activity` count commits rather than tasks and take no filter.
 - Time windows (`--since`, `--until`, `--threshold`, etc.) accept RFC3339 timestamps (`2025-08-01T10:00Z`), ISO dates, or relative tokens like `14d`, `yesterday`, and weekday names. When both flags are omitted the commands default to `since = now - 30d` and `until = now`.
+- `--limit N` (every command that has it) takes 1 or more; `--limit 0` is an error with exit code 1.
 
 ## Subcommands
 

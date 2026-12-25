@@ -1,3 +1,4 @@
+use super::task::parse_positive_usize;
 use clap::{Args, Subcommand};
 
 #[derive(Args, Debug)]
@@ -20,7 +21,7 @@ pub enum StatsAction {
         #[arg(long)]
         author: Option<String>,
         /// Limit number of tickets in output (default 20)
-        #[arg(long, default_value = "20")]
+        #[arg(long, default_value = "20", value_parser = parse_positive_usize)]
         limit: usize,
         /// Span all projects (default: current project only)
         #[arg(long)]
@@ -42,7 +43,7 @@ pub enum StatsAction {
         #[arg(long)]
         author: Option<String>,
         /// Limit number of tickets in output (default 20)
-        #[arg(long, default_value = "20")]
+        #[arg(long, default_value = "20", value_parser = parse_positive_usize)]
         limit: usize,
         /// Span all projects (default: current project only)
         #[arg(long)]
@@ -61,7 +62,7 @@ pub enum StatsAction {
         #[arg(long)]
         until: Option<String>,
         /// Limit number of authors in output (default 20)
-        #[arg(long, default_value = "20")]
+        #[arg(long, default_value = "20", value_parser = parse_positive_usize)]
         limit: usize,
         /// Span all projects (default: current project only)
         #[arg(long)]
@@ -80,7 +81,7 @@ pub enum StatsAction {
         #[arg(long, value_parser = ["author", "day", "week", "project"], default_value = "day")]
         group_by: String,
         /// Limit number of groups (default 20)
-        #[arg(long, default_value = "20")]
+        #[arg(long, default_value = "20", value_parser = parse_positive_usize)]
         limit: usize,
         /// Span all projects (default: current project only)
         #[arg(long)]
@@ -93,7 +94,7 @@ pub enum StatsAction {
         #[arg(long, default_value = "21d")]
         threshold: String,
         /// Limit number of tickets (default 20)
-        #[arg(long, default_value = "20")]
+        #[arg(long, default_value = "20", value_parser = parse_positive_usize)]
         limit: usize,
         /// Span all projects (default: current project only)
         #[arg(long)]
@@ -106,7 +107,7 @@ pub enum StatsAction {
     /// Top tags across tasks (current state snapshot)
     Tags {
         /// Limit number of tags (default 20)
-        #[arg(long, default_value = "20", alias = "top")]
+        #[arg(long, default_value = "20", value_parser = parse_positive_usize, alias = "top")]
         limit: usize,
         /// Span all projects (default: current project only)
         #[arg(long)]
@@ -122,7 +123,7 @@ pub enum StatsAction {
         #[arg(long, value_enum)]
         field: StatsDistributionField,
         /// Limit number of groups (default 20)
-        #[arg(long, default_value = "20")]
+        #[arg(long, default_value = "20", value_parser = parse_positive_usize)]
         limit: usize,
         /// Span all projects (default: current project only)
         #[arg(long)]
@@ -157,7 +158,7 @@ pub enum StatsAction {
         #[arg(long, value_enum, default_value_t = StatsAgeDistribution::Day)]
         distribution: StatsAgeDistribution,
         /// Limit number of buckets (default 20)
-        #[arg(long, default_value = "20")]
+        #[arg(long, default_value = "20", value_parser = parse_positive_usize)]
         limit: usize,
         /// Span all projects (default: current project only)
         #[arg(long)]
@@ -179,7 +180,7 @@ pub enum StatsAction {
         #[arg(long = "unit", value_enum, default_value_t = StatsEffortUnit::Hours)]
         unit: StatsEffortUnit,
         /// Limit number of groups (default 20)
-        #[arg(long, default_value = "20")]
+        #[arg(long, default_value = "20", value_parser = parse_positive_usize)]
         limit: usize,
         /// Span all projects (default: current project only)
         #[arg(long)]
@@ -198,7 +199,7 @@ pub enum StatsAction {
     /// Comments statistics (snapshot)
     CommentsTop {
         /// Limit number of tasks (default 20)
-        #[arg(long, default_value = "20")]
+        #[arg(long, default_value = "20", value_parser = parse_positive_usize)]
         limit: usize,
         /// Span all projects (default: current project only)
         #[arg(long)]
@@ -211,7 +212,7 @@ pub enum StatsAction {
     /// Comments grouped by author (snapshot)
     CommentsByAuthor {
         /// Limit number of authors (default 20)
-        #[arg(long, default_value = "20")]
+        #[arg(long, default_value = "20", value_parser = parse_positive_usize)]
         limit: usize,
         /// Span all projects (default: current project only)
         #[arg(long)]
@@ -224,7 +225,7 @@ pub enum StatsAction {
     /// Custom fields: list top keys present across tasks (snapshot)
     CustomKeys {
         /// Limit number of keys (default 20)
-        #[arg(long, default_value = "20")]
+        #[arg(long, default_value = "20", value_parser = parse_positive_usize)]
         limit: usize,
         /// Span all projects (default: current project only)
         #[arg(long)]
@@ -240,7 +241,7 @@ pub enum StatsAction {
         #[arg(long = "field")]
         name: String,
         /// Limit number of values (default 20)
-        #[arg(long, default_value = "20")]
+        #[arg(long, default_value = "20", value_parser = parse_positive_usize)]
         limit: usize,
         /// Span all projects (default: current project only)
         #[arg(long)]
@@ -259,7 +260,7 @@ pub enum StatsAction {
         #[arg(long)]
         until: Option<String>,
         /// Limit number of tasks in output (default 20)
-        #[arg(long, default_value = "20")]
+        #[arg(long, default_value = "20", value_parser = parse_positive_usize)]
         limit: usize,
         /// Span all projects (default: current project only)
         #[arg(long)]

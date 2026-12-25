@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-25T10:00:29.413729+00:00
-modified: 2026-12-25T10:37:20.335031+00:00
+modified: 2026-12-25T10:50:46.466754+00:00
 effort: 2.30pt
 relationships:
   related:
@@ -52,6 +52,30 @@ comments:
     - `worktree.ts create` printed nothing and didn't fail.
     - No minor findings, so no tickets filed.
   job: job-20261225T101639.044Z-77
+- date: 2026-12-25T10:50:45.572169+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1810` is in `main`.
+
+    - Rebased `agent/DEV-1810` onto `main` (`5c2afe2076c9`): `5545ca14e35e`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `5545ca14e35e`: https://github.com/localtaskrepo/lotar/actions/runs/51771702020
+    - Fast-forwarded `main` to `5545ca14e35e`
+    - Amended the pending `.tasks` changes into the merged commit: `4cb2292acd2d`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 4cb2292ac
+      what: DEV-1810 Short option -p is refused after config show, sprint backlog and four more commands, where --project works
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51771702020'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51771702020'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51771702020'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad9398824d2de4b9ecc21d301820809ccf9ba4dd4ea0028f1a02261aaae3d58a8
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6ef30cd790198626743720c56625a3e4e6c6612b3d87c53df7fea7b1efcf14b4
@@ -81,6 +105,7 @@ description: |-
   - [x] The help output of the six commands shows `-p`.
 tags:
 - spare
+- live-pending
 history:
 - at: 2026-12-25T10:00:34.886355+00:00
   actor: claude
@@ -151,4 +176,10 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-25T10:50:46.466754+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
 fix_provider: claude

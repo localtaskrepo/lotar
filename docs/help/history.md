@@ -28,7 +28,7 @@ lotar --format json task history 12 -L 50
 ```
 
 Options/behavior:
-- `-L/--limit` (default `20`) caps the number of commits scanned.
+- `-L/--limit` (default `20`) caps the number of commits scanned. It takes 1 or more; `0` is an error.
 - Text output prints each commit on its own line; JSON output emits `{status, action, id, project, count, items[]}`.
 - When no commits exist for the file you will see `No history for this task.`
 
@@ -55,7 +55,7 @@ lotar task history-field tags 12
 
 Details:
 - `history-by-field` also responds to the alias `history-field`.
-- `-L/--limit` (default `20`) caps the number of detected changes after diffing adjacent snapshots.
+- `-L/--limit` (default `20`) caps the number of detected changes after diffing adjacent snapshots. It takes 1 or more; `0` is an error.
 - Supported fields: `status`, `priority`, `assignee`, `tags` (matches the `HistoryField` enum in the CLI).
 - Text output prints each change as JSON on its own line; JSON mode returns `{status, action:"task.history_field", field, count, items[]}`.
 
