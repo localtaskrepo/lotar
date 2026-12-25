@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-25T18:27:11.284254+00:00
-modified: 2026-12-25T19:44:51.873329+00:00
+modified: 2026-12-25T20:00:56.043138+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -82,6 +82,33 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51833516544'
     next: The merge agent takes over in a new session
+- date: 2026-12-25T20:00:41.403198+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `ff168e4bb` is on `main` and `origin/main`.
+
+    - **Conflict:** `docs/help/agent.md` line 647 — DEV-1837 (busy-lock retry, last clause) and DEV-1838 (takeover sentences, middle) changed separate parts of the same line. Kept both, as the review expected.
+    - **Rebased** onto `b801c8a9f` (DEV-1837): `5e76569cf`; `verdict.rs` and the tests merged without conflict.
+    - **Checks:** lint, test:agent and smoke all passed on GitHub Actions on `5e76569cf`: https://github.com/localtaskrepo/lotar/actions/runs/51838490475. `merge/DEV-1838` deleted.
+    - **Main checkout:** fast-forwarded; other tickets' `.tasks` changes amended into the commit (`ff168e4bb`).
+    - **Trust:** not needed, no rule or config files changed.
+    - No follow-up work left, no ticket filed.
+  report:
+    commits:
+    - hash: ff168e4bb
+      what: DEV-1838 verdict of a paused review counts for the job that continues it
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/51838490475
+    - command: npm run -s test:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/51838490475
+    - command: npm run -s smoke
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/51838490475
+    next: 'None: delivery runs from repos.json'
+  job: job-20261225T190323.366Z-15
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae264b2d7f33c16360c466e02e52e377ed804fb02709c8f8754441239ea911de3
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A43c27e17fafae3e369ec83c76858e9a22b9bcace1faa4131aa7b9ae10c397164
@@ -108,6 +135,7 @@ description: |-
   - [x] `docs/help/agent.md` says which comments count after a takeover.
 tags:
 - spare
+- live-pending
 history:
 - at: 2026-12-25T18:27:34.969317+00:00
   actor: claude
@@ -183,4 +211,10 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7194d0917f3cf82456df606dfd9b1670c792634b79521a47c80fd23f25aaf50e
+- at: 2026-12-25T20:00:56.043138+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
 fix_provider: claude

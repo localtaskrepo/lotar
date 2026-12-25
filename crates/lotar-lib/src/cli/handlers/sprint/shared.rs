@@ -122,8 +122,9 @@ pub(crate) fn format_missing_ids(ids: &[u32]) -> String {
     ids.iter().map(|id| format!("#{}", id)).collect::<Vec<_>>().join(", ")
 }
 
+/// `value` cut to `max` characters, as the padding of `format!` counts them.
 pub(crate) fn truncate(value: &str, max: usize) -> String {
-    if value.len() <= max {
+    if value.chars().count() <= max {
         return value.to_string();
     }
 
@@ -138,4 +139,22 @@ pub(crate) fn truncate(value: &str, max: usize) -> String {
     let mut truncated = value.chars().take(max.saturating_sub(3)).collect::<String>();
     truncated.push_str("...");
     truncated
+}
+
+#[cfg(test)]
+mod tests {
+    use super::truncate;
+
+    #[test]
+    fn truncate_counts_characters_not_bytes() {
+        let label = "Überprüfung der Größenänderung für Köln";
+        assert_eq!(truncate(label, 40), label);
+        assert_eq!(truncate(label, 39), label);
+        assert_eq!(truncate(label, 38), "Überprüfung der Größenänderung für ...");
+        assert_eq!(truncate("üüü", 3), "üüü");
+        assert_eq!(truncate("üüüü", 3), "...");
+        assert_eq!(truncate("ü", 0), "");
+        assert_eq!(truncate("plain text", 10), "plain text");
+        assert_eq!(truncate("plain text", 9), "plain ...");
+    }
 }

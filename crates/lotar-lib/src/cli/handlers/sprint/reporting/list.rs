@@ -174,21 +174,26 @@ impl PreparedSummaryRow {
     }
 }
 
+/// The widest value of a column, in characters: what `truncate` and the padding count.
+fn widest(rows: &[PreparedSummaryRow], column: fn(&PreparedSummaryRow) -> &str) -> usize {
+    rows.iter().map(|row| column(row).chars().count()).max().unwrap_or(0)
+}
+
 fn compute_column_widths(rows: &[PreparedSummaryRow]) -> ColumnWidths {
     let mut widths = ColumnWidths::default();
 
-    widths.id = widths.id.max("ID".len()).max(rows.iter().map(|row| row.id.len()).max().unwrap_or(0));
+    widths.id = widths.id.max("ID".len()).max(widest(rows, |row| &row.id));
 
-    let status_target = rows.iter().map(|row| row.status.len()).max().unwrap_or(0);
+    let status_target = widest(rows, |row| &row.status);
     widths.status = widths.status.max("Status".len()).max(status_target).max(max_possible_status_display_width());
 
-    let label_target = rows.iter().map(|row| row.label.len()).max().unwrap_or(0);
+    let label_target = widest(rows, |row| &row.label);
     widths.label = widths.label.max("Label".len()).max(label_target).min(MAX_LABEL_COL_WIDTH);
 
-    let window_target = rows.iter().map(|row| row.window.len()).max().unwrap_or(0);
+    let window_target = widest(rows, |row| &row.window);
     widths.window = widths.window.max("Window".len()).max(window_target).min(MAX_WINDOW_COL_WIDTH);
 
-    let goal_target = rows.iter().map(|row| row.goal.len()).max().unwrap_or(0);
+    let goal_target = widest(rows, |row| &row.goal);
     widths.goal = widths.goal.max("Goal".len()).max(goal_target).min(MAX_GOAL_COL_WIDTH);
 
     adjust_column_widths_for_terminal(widths)
