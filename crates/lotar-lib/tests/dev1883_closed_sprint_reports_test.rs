@@ -3,7 +3,6 @@
 
 use crate::common::cli::{Run, silent_in};
 use jiff::Timestamp;
-use lotar::config::types::{GlobalConfig, ResolvedConfig};
 use lotar::services::sprint_metrics::SprintBurndownMetric;
 use lotar::services::sprint_reports::{SprintTaskMetrics, compute_sprint_burndown, compute_sprint_review, compute_sprint_stats, compute_sprint_summary};
 use lotar::services::sprint_service::{SprintRecord, SprintService};
@@ -67,7 +66,6 @@ struct Reports {
     _tmp: TempDir,
     _tz: crate::common::env_mutex::EnvVarGuard,
     storage: Storage,
-    config: ResolvedConfig,
     now: Timestamp,
 }
 
@@ -75,7 +73,7 @@ impl Reports {
     fn new(tmp: TempDir) -> Self {
         let storage = Storage::new(&tmp.path().join(".tasks"));
         let tz = crate::common::env_mutex::EnvVarGuard::set("TZ", "UTC");
-        Self { _tmp: tmp, _tz: tz, storage, config: ResolvedConfig::from_global(GlobalConfig::default()), now: NOW.parse().unwrap() }
+        Self { _tmp: tmp, _tz: tz, storage, now: NOW.parse().unwrap() }
     }
 
     fn record(&self, id: u32) -> SprintRecord {
@@ -84,13 +82,13 @@ impl Reports {
 
     fn velocity(&self, id: u32, metric: SprintBurndownMetric) -> VelocityEntry {
         let options = VelocityOptions { limit: 10, include_active: true, metric };
-        let computed = compute_velocity(&self.storage, &[self.record(id)], &self.config, &options, self.now);
+        let computed = compute_velocity(&self.storage, &[self.record(id)], &options, self.now);
         computed.entries.into_iter().next().unwrap()
     }
 
     /// Remaining tasks, points and hours on the burndown's last day.
     fn burndown_end(&self, id: u32) -> (usize, f64, f64) {
-        let context = compute_sprint_burndown(&self.storage, &self.record(id), &self.config, self.now).unwrap();
+        let context = compute_sprint_burndown(&self.storage, &self.record(id), self.now).unwrap();
         let last = context.computation.series.last().unwrap();
         (last.remaining_tasks, last.remaining_points.unwrap_or(0.0), last.remaining_hours.unwrap_or(0.0))
     }
@@ -116,7 +114,7 @@ const TODAY: [f64; 6] = [3.0, 5.0, 8.0, 16.0, 2.0, 6.0];
 #[test]
 fn closed_sprint_review_shows_the_tickets_at_the_close() {
     let reports = Reports::new(workspace(CLOSED, &tickets()));
-    let metrics = compute_sprint_review(&reports.storage, &reports.record(1), &reports.config, reports.now).metrics;
+    let metrics = compute_sprint_review(&reports.storage, &reports.record(1), reports.now).metrics;
     assert_eq!(counts(&metrics), AT_CLOSE);
     assert_eq!(statuses(&metrics), [("Done", 3, true), ("Stuck", 1, false), ("Todo", 1, false)]);
     let remaining: Vec<_> = metrics.remaining_tasks.iter().map(|task| (task.id.as_str(), task.status.as_str(), task.assignee.as_deref())).collect();
@@ -127,7 +125,7 @@ fn closed_sprint_review_shows_the_tickets_at_the_close() {
 #[test]
 fn closed_sprint_stats_count_the_tickets_at_the_close() {
     let reports = Reports::new(workspace(CLOSED, &tickets()));
-    let metrics = compute_sprint_stats(&reports.storage, &reports.record(1), &reports.config, reports.now).metrics;
+    let metrics = compute_sprint_stats(&reports.storage, &reports.record(1), reports.now).metrics;
     assert_eq!(counts(&metrics), AT_CLOSE);
     assert_matches_burndown(&reports, &metrics);
 }
@@ -135,7 +133,7 @@ fn closed_sprint_stats_count_the_tickets_at_the_close() {
 #[test]
 fn closed_sprint_summary_counts_the_tickets_at_the_close() {
     let reports = Reports::new(workspace(CLOSED, &tickets()));
-    let metrics = compute_sprint_summary(&reports.storage, &reports.record(1), &reports.config, reports.now).metrics;
+    let metrics = compute_sprint_summary(&reports.storage, &reports.record(1), reports.now).metrics;
     assert_eq!(counts(&metrics), AT_CLOSE);
     let blocked: Vec<_> = metrics.blocked_tasks.iter().map(|task| task.id.as_str()).collect();
     assert_eq!(blocked, ["DEMO-2"]);
@@ -158,7 +156,7 @@ fn closed_sprint_velocity_counts_the_tickets_at_the_close() {
 #[test]
 fn sprint_without_a_close_counts_the_tickets_as_they_are_now() {
     let reports = Reports::new(workspace("", &tickets()));
-    let metrics = compute_sprint_stats(&reports.storage, &reports.record(1), &reports.config, reports.now).metrics;
+    let metrics = compute_sprint_stats(&reports.storage, &reports.record(1), reports.now).metrics;
     assert_eq!(counts(&metrics), TODAY);
     assert_eq!(statuses(&metrics), [("Done", 3, true), ("Todo", 2, false)]);
     let entry = reports.velocity(1, SprintBurndownMetric::Points);
@@ -181,7 +179,7 @@ fn ticket_finished_in_a_later_sprint_counts_as_completed_only_there() {
 fn ticket_without_history_keeps_the_burndown_estimate() {
     let created_later = ticket("Done", "3pt", LATER, &[]).replace("created: 2026-06-01T00:00:00Z", &format!("created: {LATER}"));
     let reports = Reports::new(workspace(CLOSED, &[ticket("Done", "2pt", LATER, &[]), created_later]));
-    let metrics = compute_sprint_review(&reports.storage, &reports.record(1), &reports.config, reports.now).metrics;
+    let metrics = compute_sprint_review(&reports.storage, &reports.record(1), reports.now).metrics;
     assert_eq!(counts(&metrics), [1.0, 2.0, 2.0, 5.0, 0.0, 0.0]);
     assert_matches_burndown(&reports, &metrics);
 }

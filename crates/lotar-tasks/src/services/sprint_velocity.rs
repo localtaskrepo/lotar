@@ -3,7 +3,6 @@ use jiff::SignedDuration;
 use jiff::Timestamp;
 use serde::Serialize;
 
-use crate::config::types::ResolvedConfig;
 use crate::services::sprint_analytics::{SprintReviewLifecyclePayload, SprintStatusWarningPayload, SprintSummary, to_status_warning_payloads};
 use crate::services::sprint_metrics::{SprintBurndownMetric, compute_velocity_totals, metric_label, ratio};
 use crate::services::sprint_service::{SprintRecord, SprintService};
@@ -140,13 +139,7 @@ impl VelocityComputation {
     }
 }
 
-pub fn compute_velocity(
-    storage: &Storage,
-    records: &[SprintRecord],
-    _config: &ResolvedConfig,
-    options: &VelocityOptions,
-    now: Timestamp,
-) -> VelocityComputation {
+pub fn compute_velocity(storage: &Storage, records: &[SprintRecord], options: &VelocityOptions, now: Timestamp) -> VelocityComputation {
     if records.is_empty() {
         return VelocityComputation {
             metric: options.metric,

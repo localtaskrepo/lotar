@@ -13,10 +13,10 @@ use crate::storage::manager::Storage;
 use super::helpers::{format_float, select_sprint_id_for_review};
 
 pub(crate) fn handle_burndown(burndown_args: &SprintBurndownArgs, tasks_root: &Path, renderer: &OutputRenderer) -> LoTaRResult<()> {
-    let config_root = tasks_root;
     let storage = Storage::try_open(tasks_root).ok_or_else(|| "No sprints found. Create one before running burndown.".to_string())?;
 
-    let resolved_config = load_and_merge_configs(Some(config_root))?;
+    // The done lookup skips a config it cannot read, so report that here.
+    load_and_merge_configs(Some(tasks_root))?;
 
     let records = SprintService::list(&storage)?;
     if records.is_empty() {
@@ -33,7 +33,7 @@ pub(crate) fn handle_burndown(burndown_args: &SprintBurndownArgs, tasks_root: &P
     }
 
     let record = SprintService::get(&storage, target_id)?;
-    let context = compute_sprint_burndown(&storage, &record, &resolved_config, Timestamp::now())?;
+    let context = compute_sprint_burndown(&storage, &record, Timestamp::now())?;
 
     match renderer.format {
         OutputFormat::Json => {

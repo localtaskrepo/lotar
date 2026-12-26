@@ -295,28 +295,24 @@ pub(crate) fn handle_sprint_update(req: JsonRpcRequest) -> JsonRpcResponse {
 pub(crate) fn handle_sprint_summary(req: JsonRpcRequest) -> JsonRpcResponse {
     let (resolver, storage, record) = try_rpc!(requested_sprint(&req));
 
-    let resolved_config = match resolution::load_and_merge_configs(Some(resolver.path.as_path())) {
-        Ok(cfg) => cfg,
-        Err(error) => {
-            return internal_error(req.id, format!("Failed to load config: {}", error));
-        }
-    };
+    // The done lookup skips a config it cannot read, so report that here.
+    if let Err(error) = resolution::load_and_merge_configs(Some(resolver.path.as_path())) {
+        return internal_error(req.id, format!("Failed to load config: {}", error));
+    }
 
-    let summary = compute_sprint_summary(&storage, &record, &resolved_config, Timestamp::now());
+    let summary = compute_sprint_summary(&storage, &record, Timestamp::now());
     text_result(req.id, &summary.payload)
 }
 
 pub(crate) fn handle_sprint_burndown(req: JsonRpcRequest) -> JsonRpcResponse {
     let (resolver, storage, record) = try_rpc!(requested_sprint(&req));
 
-    let resolved_config = match resolution::load_and_merge_configs(Some(resolver.path.as_path())) {
-        Ok(cfg) => cfg,
-        Err(error) => {
-            return internal_error(req.id, format!("Failed to load config: {}", error));
-        }
-    };
+    // The done lookup skips a config it cannot read, so report that here.
+    if let Err(error) = resolution::load_and_merge_configs(Some(resolver.path.as_path())) {
+        return internal_error(req.id, format!("Failed to load config: {}", error));
+    }
 
-    let ctx = match compute_sprint_burndown(&storage, &record, &resolved_config, Timestamp::now()) {
+    let ctx = match compute_sprint_burndown(&storage, &record, Timestamp::now()) {
         Ok(ctx) => ctx,
         Err(error) => return err(req.id, -32602, &error.to_string(), None),
     };
@@ -373,15 +369,13 @@ pub(crate) fn handle_sprint_velocity(req: JsonRpcRequest) -> JsonRpcResponse {
         }
     };
 
-    let resolved_config = match resolution::load_and_merge_configs(Some(resolver.path.as_path())) {
-        Ok(cfg) => cfg,
-        Err(error) => {
-            return internal_error(req.id, format!("Failed to load config: {}", error));
-        }
-    };
+    // The done lookup skips a config it cannot read, so report that here.
+    if let Err(error) = resolution::load_and_merge_configs(Some(resolver.path.as_path())) {
+        return internal_error(req.id, format!("Failed to load config: {}", error));
+    }
 
     let options = VelocityOptions { limit, include_active, metric };
-    let computed = compute_velocity(&storage, &records, &resolved_config, &options, Timestamp::now());
+    let computed = compute_velocity(&storage, &records, &options, Timestamp::now());
     let payload = computed.to_payload(include_active);
 
     text_result(req.id, &payload)

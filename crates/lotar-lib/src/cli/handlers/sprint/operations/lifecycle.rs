@@ -110,7 +110,7 @@ pub(crate) fn handle_close(close_args: &SprintCloseArgs, tasks_root: &Path, rend
     );
 
     if let Some(record) = review_record.as_ref() {
-        super::super::reporting::render_sprint_review(&context.storage, record, &context.resolved_config, renderer);
+        super::super::reporting::render_sprint_review(&context.storage, record, renderer);
     }
 
     Ok(())

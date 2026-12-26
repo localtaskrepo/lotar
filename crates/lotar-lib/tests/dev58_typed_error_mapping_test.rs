@@ -217,6 +217,31 @@ fn unreadable_sprint_file_is_internal() {
     assert_error(&resp, 500, "INTERNAL", "IO error");
 }
 
+/// The done lookup skips a config it cannot read, so the sprint reports check
+/// it themselves: an error in REST, MCP and the CLI, not a report with 0 done
+/// (DEV-1869).
+#[test]
+fn broken_config_fails_the_sprint_reports() {
+    let fixture = populated_workspace();
+    std::fs::write(fixture.tasks_dir.join("config.yml"), "issue:\n  states: [Todo, Done]\n  done_states: [Missing]\n").unwrap();
+
+    let api = server();
+    for report in ["summary", "burndown", "velocity"] {
+        let resp = api.handle_request(&req_query("GET", &format!("/api/sprints/{report}"), &[("sprint", "1")], json!({})));
+        assert_error(&resp, 500, "INTERNAL", "Failed to load config");
+
+        let arguments = if report == "velocity" { json!({}) } else { json!({"sprint": 1}) };
+        let call = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": format!("sprint_{report}"), "arguments": arguments}});
+        let answer = lotar::mcp::server::handle_json_line(&call.to_string());
+        assert!(answer.contains("Failed to load config"), "MCP {report}: {answer}");
+    }
+    for report in ["summary", "review", "stats", "burndown", "velocity"] {
+        let output = common::cli::silent_in(fixture.tasks_dir.parent().unwrap()).args(["sprint", report]).output().unwrap();
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(!output.status.success() && stderr.contains("Missing"), "CLI {report}: {stderr}");
+    }
+}
+
 /// Lock contention on the task store stays a client-side 400 with the
 /// production "still busy" diagnostics preserved (io WouldBlock, typed —
 /// never matched on message text by the route). The comment pipeline is a

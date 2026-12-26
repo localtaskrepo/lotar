@@ -310,9 +310,10 @@ pub(super) fn register(api_server: &mut ApiServer) {
             Err(err) => return map_lotar_error(err),
         };
 
-        let resolved_config = try_response!(load_merged_config(&resolver));
+        // The done lookup skips a config it cannot read, so report that here.
+        try_response!(load_merged_config(&resolver));
 
-        let summary = compute_sprint_summary(&storage, &record, &resolved_config, Timestamp::now());
+        let summary = compute_sprint_summary(&storage, &record, Timestamp::now());
         ok_json(200, json!({"data": summary.payload}))
     });
 
@@ -338,9 +339,10 @@ pub(super) fn register(api_server: &mut ApiServer) {
             Err(err) => return map_lotar_error(err),
         };
 
-        let resolved_config = try_response!(load_merged_config(&resolver));
+        // The done lookup skips a config it cannot read, so report that here.
+        try_response!(load_merged_config(&resolver));
 
-        let context = match compute_sprint_burndown(&storage, &record, &resolved_config, Timestamp::now()) {
+        let context = match compute_sprint_burndown(&storage, &record, Timestamp::now()) {
             Ok(ctx) => ctx,
             Err(msg) => return bad_request(msg),
         };
@@ -447,11 +449,12 @@ pub(super) fn register(api_server: &mut ApiServer) {
             return ok_json(200, json!({"data": payload}));
         }
 
-        let resolved_config = try_response!(load_merged_config(&resolver));
+        // The done lookup skips a config it cannot read, so report that here.
+        try_response!(load_merged_config(&resolver));
 
         let options = VelocityOptions { limit, include_active, metric };
 
-        let computation = compute_velocity(&storage, &records, &resolved_config, &options, Timestamp::now());
+        let computation = compute_velocity(&storage, &records, &options, Timestamp::now());
         let payload = computation.to_payload(include_active);
 
         ok_json(200, json!({"data": payload}))

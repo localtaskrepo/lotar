@@ -170,10 +170,9 @@ fn f1_sprint_metrics_classify_cross_root_tasks_per_policy() {
     };
     let created = SprintService::create(&mut storage, sprint, None).unwrap();
     let record = SprintService::list(&storage).unwrap().into_iter().find(|r| r.id == created.record.id).unwrap();
-    let config = lotar::config::resolution::load_and_merge_configs(Some(&fx.root_a)).unwrap();
     let now = time::utc(jiff::civil::date(2026, 5, 20), 12, 0, 0);
 
-    let review = compute_sprint_review(&storage, &record, &config, now);
+    let review = compute_sprint_review(&storage, &record, now);
     assert_eq!(review.payload.metrics.total_tasks, 2);
     // PX-2 (terminal in B) done; PX-1 (Done, non-terminal in A) remaining.
     assert_eq!(review.payload.metrics.done_tasks, 1);
@@ -235,8 +234,7 @@ fn f2_same_status_string_terminal_in_one_project_only() {
     let now = time::utc(jiff::civil::date(2026, 5, 20), 12, 0, 0);
     for order in [["ALPHA-1", "BETA-1"], ["BETA-1", "ALPHA-1"]] {
         let (_fx, storage, record) = mixed_both_done_fixture(&order);
-        let config = lotar::config::resolution::load_and_merge_configs(Some(&storage.root_path)).unwrap();
-        let review = compute_sprint_review(&storage, &record, &config, now);
+        let review = compute_sprint_review(&storage, &record, now);
 
         // Both tasks carry status Done, but only BETA's Done is terminal.
         assert_eq!(review.payload.metrics.total_tasks, 2);
@@ -280,9 +278,8 @@ fn f2_unanimous_status_rows_stay_done() {
     };
     let created = SprintService::create(&mut storage, sprint, None).unwrap();
     let record = SprintService::list(&storage).unwrap().into_iter().find(|r| r.id == created.record.id).unwrap();
-    let config = lotar::config::resolution::load_and_merge_configs(Some(&tasks_dir)).unwrap();
     let now = time::utc(jiff::civil::date(2026, 5, 20), 12, 0, 0);
-    let review = compute_sprint_review(&storage, &record, &config, now);
+    let review = compute_sprint_review(&storage, &record, now);
     assert_eq!(review.payload.metrics.done_tasks, 2);
     let done_row = review.payload.metrics.status_breakdown.iter().find(|row| row.status.eq_ignore_ascii_case("done")).unwrap();
     assert_eq!(done_row.count, 2);
@@ -383,14 +380,13 @@ fn f3_burndown_utc_grid_uniform_across_23_25h_local_days() {
         (tmp, storage, record)
     };
 
-    let config = lotar::config::types::ResolvedConfig::from_global(lotar::config::types::GlobalConfig::default());
     let now = time::utc(jiff::civil::date(2026, 12, 1), 12, 0, 0);
 
     // Spring-forward week (local day 2026-03-08 is 23h): the UTC grid still
     // flips at UTC midnights — done at 06:30Z on 03-08 counts from the
     // 03-09 cut (day whose day_end is 03-09T00:00Z).
     let (_keep, storage, record) = build("2026-03-06", "2026-03-10", &["2026-03-08T06:30:00Z"]);
-    let burndown = lotar::services::sprint_reports::compute_sprint_burndown(&storage, &record, &config, now).unwrap();
+    let burndown = lotar::services::sprint_reports::compute_sprint_burndown(&storage, &record, now).unwrap();
     let remaining: Vec<usize> = burndown.computation.series.iter().map(|p| p.remaining_tasks).collect();
     assert_eq!(remaining, vec![1, 1, 0, 0, 0], "spring-forward grid");
 
@@ -398,7 +394,7 @@ fn f3_burndown_utc_grid_uniform_across_23_25h_local_days() {
     // repeated local hour (05:30Z and 06:30Z) flip at the same UTC cut —
     // the 25h local day never splits a UTC grid cell.
     let (_keep, storage, record) = build("2026-10-30", "2026-11-03", &["2026-11-01T05:30:00Z"]);
-    let burndown = lotar::services::sprint_reports::compute_sprint_burndown(&storage, &record, &config, now).unwrap();
+    let burndown = lotar::services::sprint_reports::compute_sprint_burndown(&storage, &record, now).unwrap();
     let remaining: Vec<usize> = burndown.computation.series.iter().map(|p| p.remaining_tasks).collect();
     assert_eq!(remaining, vec![1, 1, 0, 0, 0], "fall-back grid");
 }

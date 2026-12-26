@@ -7,7 +7,6 @@ use serde::Serialize;
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 
-use crate::config::types::ResolvedConfig;
 use crate::services::sprint_analytics::{SprintDetail, SprintReviewLifecyclePayload, SprintStatusWarningPayload, SprintSummary, to_status_warning_payloads};
 use crate::services::sprint_metrics::{counts_as_done, ratio, ratio_usize, sprint_task_view};
 use crate::services::sprint_service::{SprintRecord, SprintService};
@@ -342,7 +341,7 @@ struct StatusAggregate {
     done_count: usize,
 }
 
-pub fn compute_sprint_review(storage: &Storage, record: &SprintRecord, _config: &ResolvedConfig, now: Timestamp) -> SprintReviewContext {
+pub fn compute_sprint_review(storage: &Storage, record: &SprintRecord, now: Timestamp) -> SprintReviewContext {
     let lifecycle = sprint_status::derive_status(&record.sprint, now);
     let summary = SprintSummary::from_record(record, &lifecycle);
     let detail = SprintDetail::from_record(record, &summary, &lifecycle);
@@ -368,7 +367,7 @@ pub fn compute_sprint_review(storage: &Storage, record: &SprintRecord, _config: 
     SprintReviewContext { payload, metrics, summary, lifecycle }
 }
 
-pub fn compute_sprint_stats(storage: &Storage, record: &SprintRecord, _config: &ResolvedConfig, now: Timestamp) -> SprintStatsContext {
+pub fn compute_sprint_stats(storage: &Storage, record: &SprintRecord, now: Timestamp) -> SprintStatsContext {
     let lifecycle = sprint_status::derive_status(&record.sprint, now);
     let summary = SprintSummary::from_record(record, &lifecycle);
     let detail = SprintDetail::from_record(record, &summary, &lifecycle);
@@ -451,7 +450,7 @@ pub fn compute_sprint_stats(storage: &Storage, record: &SprintRecord, _config: &
     SprintStatsContext { payload, metrics, durations, summary, lifecycle }
 }
 
-pub fn compute_sprint_summary(storage: &Storage, record: &SprintRecord, _config: &ResolvedConfig, now: Timestamp) -> SprintSummaryContext {
+pub fn compute_sprint_summary(storage: &Storage, record: &SprintRecord, now: Timestamp) -> SprintSummaryContext {
     let lifecycle = sprint_status::derive_status(&record.sprint, now);
     let summary = SprintSummary::from_record(record, &lifecycle);
     let detail = SprintDetail::from_record(record, &summary, &lifecycle);
@@ -535,7 +534,7 @@ pub fn compute_sprint_summary(storage: &Storage, record: &SprintRecord, _config:
     SprintSummaryContext { payload, metrics, durations, summary, lifecycle }
 }
 
-pub fn compute_sprint_burndown(storage: &Storage, record: &SprintRecord, _config: &ResolvedConfig, now: Timestamp) -> Result<SprintBurndownContext, String> {
+pub fn compute_sprint_burndown(storage: &Storage, record: &SprintRecord, now: Timestamp) -> Result<SprintBurndownContext, String> {
     let lifecycle = sprint_status::derive_status(&record.sprint, now);
     let summary = SprintSummary::from_record(record, &lifecycle);
     let detail = SprintDetail::from_record(record, &summary, &lifecycle);

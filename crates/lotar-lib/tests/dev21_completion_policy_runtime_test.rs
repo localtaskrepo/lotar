@@ -285,13 +285,12 @@ fn mixed_project_sprint_analytics_resolve_each_task_policy() {
     let created = SprintService::create(&mut storage, sprint_with(&["ALPHA-3", "BETA-1", "ALPHA-1"]), None).unwrap();
     let records = SprintService::list(&storage).unwrap();
     let record = records.iter().find(|r| r.id == created.record.id).unwrap().clone();
-    let config = lotar::config::resolution::load_and_merge_configs(Some(&fx.tasks_dir)).unwrap();
     let now = time::utc(jiff::civil::date(2026, 5, 20), 12, 0, 0);
 
     // Review: ALPHA-3 (Shipped) and BETA-1 (Done) are done under their own
     // policies; ALPHA-1 stays open. Before DEV-21 the single global set
     // (last state = Archived + named done) miscounted one of them.
-    let review = compute_sprint_review(&storage, &record, &config, now);
+    let review = compute_sprint_review(&storage, &record, now);
     assert_eq!(review.payload.metrics.total_tasks, 3);
     assert_eq!(review.payload.metrics.done_tasks, 2);
 
@@ -299,7 +298,6 @@ fn mixed_project_sprint_analytics_resolve_each_task_policy() {
     let velocity = compute_velocity(
         &storage,
         &records,
-        &config,
         &lotar::services::sprint_velocity::VelocityOptions {
             limit: 10,
             include_active: true,
@@ -312,7 +310,7 @@ fn mixed_project_sprint_analytics_resolve_each_task_policy() {
     assert_eq!(entry.committed, 3.0);
 
     // Burndown ends with exactly the open task remaining.
-    let burndown = compute_sprint_burndown(&storage, &record, &config, now).unwrap();
+    let burndown = compute_sprint_burndown(&storage, &record, now).unwrap();
     assert_eq!(burndown.computation.totals.tasks, 3);
     let last = burndown.computation.series.last().unwrap();
     assert_eq!(last.remaining_tasks, 1);
@@ -344,7 +342,6 @@ fn reopened_and_terminal_to_terminal_timing_replay_per_cut() {
     let created = SprintService::create(&mut storage, sprint_window(&["RP-1"], "2026-09-01", "2026-09-08"), None).unwrap();
     let records = SprintService::list(&storage).unwrap();
     let record = records.iter().find(|r| r.id == created.record.id).unwrap().clone();
-    let config = lotar::config::resolution::load_and_merge_configs(Some(&fx.tasks_dir)).unwrap();
 
     let task = storage.get("RP-1", "RP").expect("task");
     let done: std::collections::HashSet<String> = ["done", "closed"].iter().map(|s| s.to_string()).collect();
@@ -369,7 +366,7 @@ fn reopened_and_terminal_to_terminal_timing_replay_per_cut() {
     // Burndown replays per calendar cut: remaining flips back up after the
     // reopen instead of using the earliest-ever done timestamp.
     let now = time::utc(jiff::civil::date(2026, 9, 20), 12, 0, 0);
-    let burndown = compute_sprint_burndown(&storage, &record, &config, now).unwrap();
+    let burndown = compute_sprint_burndown(&storage, &record, now).unwrap();
     let remaining: Vec<usize> = burndown.computation.series.iter().map(|point| point.remaining_tasks).collect();
     // Days 09-01..09-08 (window anchored by actual start/end).
     assert_eq!(remaining, vec![1, 0, 0, 1, 0, 0, 0, 0], "series: {remaining:?}");

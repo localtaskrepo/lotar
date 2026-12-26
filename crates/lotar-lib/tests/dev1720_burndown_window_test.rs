@@ -4,7 +4,6 @@
 
 use crate::common::cli::{Run, silent_in};
 use jiff::Timestamp;
-use lotar::config::types::{GlobalConfig, ResolvedConfig};
 use lotar::services::sprint_reports::{SprintBurndownComputation, compute_sprint_burndown};
 use lotar::services::sprint_service::SprintService;
 use lotar::storage::manager::Storage;
@@ -44,9 +43,8 @@ fn burndown(tmp: &TempDir, now: &str) -> SprintBurndownComputation {
     let _tz = crate::common::env_mutex::EnvVarGuard::set("TZ", "UTC");
     let storage = Storage::new(&tmp.path().join(".tasks"));
     let record = SprintService::get(&storage, 1).unwrap();
-    let config = ResolvedConfig::from_global(GlobalConfig::default());
     let now: Timestamp = now.parse().unwrap();
-    compute_sprint_burndown(&storage, &record, &config, now).unwrap().computation
+    compute_sprint_burndown(&storage, &record, now).unwrap().computation
 }
 
 fn remaining(computation: &SprintBurndownComputation) -> Vec<usize> {

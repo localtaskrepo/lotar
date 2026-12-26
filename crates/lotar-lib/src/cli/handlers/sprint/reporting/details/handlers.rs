@@ -6,7 +6,6 @@ use std::path::Path;
 use super::super::helpers::select_sprint_id_for_review;
 use super::text::{emit_actual, emit_plan, render_review_text, render_stats_text, render_summary_text};
 use crate::cli::args::sprint::{SprintReviewArgs, SprintShowArgs, SprintStatsArgs, SprintSummaryArgs};
-use crate::config::types::ResolvedConfig;
 use crate::output::{OutputFormat, OutputRenderer};
 use crate::services::sprint_analytics::{SprintDetail, SprintSummary};
 use crate::services::sprint_reports::{compute_sprint_review, compute_sprint_stats, compute_sprint_summary};
@@ -85,7 +84,7 @@ pub(crate) fn handle_review(review_args: &SprintReviewArgs, tasks_root: &Path, r
     }
 
     let record = SprintService::get(&context.storage, target_id)?;
-    render_sprint_review(&context.storage, &record, &context.resolved_config, renderer);
+    render_sprint_review(&context.storage, &record, renderer);
 
     Ok(())
 }
@@ -103,7 +102,7 @@ pub(crate) fn handle_stats(stats_args: &SprintStatsArgs, tasks_root: &Path, rend
     }
 
     let record = SprintService::get(&context.storage, target_id)?;
-    render_sprint_stats(&context.storage, &record, &context.resolved_config, renderer);
+    render_sprint_stats(&context.storage, &record, renderer);
 
     Ok(())
 }
@@ -121,7 +120,7 @@ pub(crate) fn handle_summary(summary_args: &SprintSummaryArgs, tasks_root: &Path
     }
 
     let record = SprintService::get(&context.storage, target_id)?;
-    let summary_context = compute_sprint_summary(&context.storage, &record, &context.resolved_config, Timestamp::now());
+    let summary_context = compute_sprint_summary(&context.storage, &record, Timestamp::now());
 
     match renderer.format {
         OutputFormat::Json => {
@@ -133,8 +132,8 @@ pub(crate) fn handle_summary(summary_args: &SprintSummaryArgs, tasks_root: &Path
     Ok(())
 }
 
-pub(crate) fn render_sprint_review(storage: &Storage, record: &SprintRecord, resolved_config: &ResolvedConfig, renderer: &OutputRenderer) {
-    let context = compute_sprint_review(storage, record, resolved_config, Timestamp::now());
+pub(crate) fn render_sprint_review(storage: &Storage, record: &SprintRecord, renderer: &OutputRenderer) {
+    let context = compute_sprint_review(storage, record, Timestamp::now());
 
     match renderer.format {
         OutputFormat::Json => {
@@ -144,8 +143,8 @@ pub(crate) fn render_sprint_review(storage: &Storage, record: &SprintRecord, res
     }
 }
 
-fn render_sprint_stats(storage: &Storage, record: &SprintRecord, resolved_config: &ResolvedConfig, renderer: &OutputRenderer) {
-    let context = compute_sprint_stats(storage, record, resolved_config, Timestamp::now());
+fn render_sprint_stats(storage: &Storage, record: &SprintRecord, renderer: &OutputRenderer) {
+    let context = compute_sprint_stats(storage, record, Timestamp::now());
 
     match renderer.format {
         OutputFormat::Json => {
