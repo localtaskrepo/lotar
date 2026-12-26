@@ -1,0 +1,57 @@
+title: 'A Jira pull breaks bullet lists inside numbered lists: sub-items are indented 2 spaces, Markdown needs 3'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-26T00:41:01.737747+00:00
+modified: 2026-12-26T00:41:57.519871+00:00
+effort: 2.25pt
+relationships:
+  related:
+  - DEV-1849
+description: |-
+  Pulling a Jira description with a bullet list inside a numbered list writes the sub-items with 2 spaces. Markdown needs 3 under `1. ` and 4 under `10. `, so the sub-items leave their parent and the numbered list splits in two.
+
+  ## Evidence (0.18.0-next.36, scratch project, local mock Jira API)
+
+  Jira: numbered item "first" with bullets "sub a" and "sub b", then item "second". The pull saves:
+
+  ```
+  1. first
+    - sub a
+    - sub b
+  2. second
+  ```
+
+  `marked` renders that as three separate lists: `<ol>` first, `<ul>` sub a and sub b, `<ol start="2">` second. With 3 spaces it renders one list with the bullets inside "first".
+
+  ## Cause
+
+  `list_to_text` in `crates/lotar-lib/src/services/sync_service/adf.rs` always sets `nested_indent` to the current indent plus 2 spaces, whatever the marker's width. Continuation lines and code blocks in an item use the same indent.
+
+  ## Done when
+
+  - [ ] A test that fails first: a bullet list in a numbered list, also from item 10 on, comes out indented by the marker's width
+  - [ ] Bullet lists keep their 2 spaces
+  - [ ] The pulled text still turns back into the same Jira structure on push, and text pulled earlier with 2 spaces still parses as nested
+tags:
+- sync
+- spare
+history:
+- at: 2026-12-26T00:41:05.668503+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt
+- at: 2026-12-26T00:41:57.200093+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: sync
+    new: sync, spare
+- at: 2026-12-26T00:41:57.519871+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

@@ -3773,13 +3773,7 @@ fn apply_release_change(tasks_root: &Path, releases: &mut Vec<u32>, reference: &
     let Some(record) = found else {
         return;
     };
-    if add {
-        releases.push(record.id);
-        releases.sort_unstable();
-        releases.dedup();
-    } else {
-        releases.retain(|id| *id != record.id);
-    }
+    *releases = crate::services::release_service::ReleaseService::with_release(tasks_root, releases, record.id, add);
 }
 
 fn apply_sprint_action(storage: &mut Storage, task_id: &str, sprint_ref: &str, add: bool) -> LoTaRResult<()> {

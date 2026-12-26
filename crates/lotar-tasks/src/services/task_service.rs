@@ -1004,7 +1004,7 @@ impl TaskService {
 
     /// Where the task is stored, when an update issued from this root may
     /// write it.
-    fn updatable_location(storage: &Storage, id: &str) -> LoTaRResult<TaskLocation> {
+    pub(crate) fn updatable_location(storage: &Storage, id: &str) -> LoTaRResult<TaskLocation> {
         match storage.resolve_task_location(id) {
             Ok(location) if !location.is_in_root(&storage.root_path) => Err(LoTaRError::ValidationError(format!(
                 "Task '{}' is stored in workspace tasks root {} and cannot be modified from {}; run the command inside that workspace",
@@ -1048,7 +1048,7 @@ impl TaskService {
     }
 
     /// A write fails on a broken instance config before it changes a file (DEV-1303, DEV-1309).
-    fn ensure_instance_config(storage: &Storage) -> LoTaRResult<()> {
+    pub(crate) fn ensure_instance_config(storage: &Storage) -> LoTaRResult<()> {
         match crate::config::instance::layer_config(&storage.root_path) {
             Some(Err(err)) => Err(LoTaRError::ValidationError(format!("Invalid instance config: {err}"))),
             _ => Ok(()),
@@ -1898,8 +1898,8 @@ impl TaskService {
             let new_releases = Self::normalize_sprint_ids(&ids);
             if new_releases != t.releases {
                 crate::services::release_service::ReleaseService::ensure_exist(&storage.root_path, &new_releases)?;
-                let format = |ids: &[u32]| (!ids.is_empty()).then(|| ids.iter().map(|id| format!("#{id}")).collect::<Vec<_>>().join(", "));
-                record_change(&mut changes, "releases", format(&t.releases), format(&new_releases));
+                let shown = crate::services::release_service::history_value;
+                record_change(&mut changes, "releases", shown(&t.releases), shown(&new_releases));
                 t.releases = new_releases;
             }
         }

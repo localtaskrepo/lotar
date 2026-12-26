@@ -1,0 +1,161 @@
+title: A deleted release stays on archived and deleted tickets, and the next new release takes over its ID and those tickets
+status: Merging
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-25T23:37:35.234858+00:00
+modified: 2026-12-26T00:46:52.393020+00:00
+effort: 2.25pt
+relationships:
+  related:
+  - DEV-1846
+comments:
+- date: 2026-12-26T00:33:27.699088+00:00
+  author: claude
+  text: |-
+    Deleting a release now takes it off archived and deleted tickets too, and a new release never gets an ID that a ticket still names.
+
+    - **Delete:** no `--force-archived` needed; tickets stay archived or deleted and get the usual history entry. `Taken off` and `removed_from` name them, over CLI, REST and MCP.
+    - **A ticket can't be saved:** the release stays and the error names the ticket (`Stopped at REL-3 after changing REL-1, REL-2: ...`). Running delete again finishes the job.
+    - **Create:** skips IDs still on tickets, and the ID of a release file lotar can't read (it could be overwritten before).
+    - **`release add` and `remove`:** drop the ID of a release that is gone. A rule's `add: { release: ... }` failed the same way and is fixed too.
+    - **Automation:** before, a forced releases change on an archived ticket ran the `updating`, `updated` and `release_changed` rules. Delete now runs none for archived or deleted tickets.
+
+    Unchanged: `release add --force-archived` still runs rules on archived tickets, as an ordinary update.
+
+    `dev1721_release_checks_all_tickets_first_test.rs` expected a stale ID to be refused; that case is removed, since it is now dropped. No overlap with `main` or open tickets.
+  report:
+    commits:
+    - hash: a898aaeaf
+      what: the fix, its tests and docs
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/release/) | test(api_error_details) | test(automation)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review and merge agent/DEV-1847
+  job: job-20261226T002054.995Z-7
+- date: 2026-12-26T00:46:35.616152+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `a898aaeaf` (only commit on `main..HEAD`), the ticket, DEV-1846, `docs/help/releases.md`, and recent main commits to `release_service.rs` and `automation_service.rs`.
+    - Every "Done when" item holds. `delete` collects tickets with `DeletionFilter::All` and `ArchiveFilter::All` from this root only. Archived and deleted tickets are written through `mutate_task` with a history entry and no rules. This is the same pattern `archive` uses for its history entry.
+    - `create` skips IDs that tickets still name and IDs of release files it can't read. `with_release` drops stale IDs the same way `ensure_exist` judges them (the file exists).
+    - Removing the stale-ID refusal case from `dev1721_…_test.rs` is what the ticket asks for, not lost coverage.
+    - Reran `cargo nextest run --cargo-profile dev -E 'test(/^(dev393_releases_test|dev1721_release_checks_all_tickets_first_test)::/) | test(/release/)'`: 57 passed.
+    - `npm run lint` and `npm run test:changed` passed.
+    - The ticket's repro with the branch build: `Taken off: REL-1, REL-2, REL-3`. The new 3.0.0 has no tickets, and `release add 1.0.0 REL-1` works on the restored ticket.
+    - `worktree.ts create` ran fine. No UI change, so no screenshots needed. No minor findings filed.
+  job: job-20261226T004230.424Z-21
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4bfbc8ddf313728a126b084666f2e7f2e9958258d36f73572d6720fd7be5df05
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acb0ea91351927b12d46baf8d2ae17d7dc0c185a40247f03267ccb667a74153e5
+description: |-
+  Deleting a release takes it off the listed tickets only. Archived and soft-deleted tickets keep its ID. The next release created gets the same ID when the deleted one was the newest, so those tickets land in a release nobody put them in.
+
+  Reproduced with `0.18.0-next.35` in a scratch project:
+
+  ```sh
+  lotar release create 1.0.0; lotar release create 2.0.0
+  lotar release add 2.0.0 REL-1 REL-2 REL-3
+  lotar task delete REL-1 --yes; lotar task archive REL-2
+  lotar release delete 2.0.0 --force     # "Taken off: REL-3" only
+  lotar release create 3.0.0             # becomes release #2 again
+  lotar task restore REL-1; lotar task unarchive REL-2
+  lotar release show 3.0.0               # lists REL-1 and REL-2
+  ```
+
+  Without a new release, the restored ticket names one that doesn't exist: `lotar release add 1.0.0 REL-1` answers `Release not found: #2` (the user named 1.0.0), and `lotar release backlog` leaves the ticket out. `lotar verify` reports nothing.
+
+  Cause, in `crates/lotar-tasks/src/services/release_service.rs`:
+  - `delete` finds members with `tasks_in`, which uses the default task list (no archived, no deleted tickets).
+  - `create` takes the highest existing release ID + 1.
+  - `assign` (`add`) checks every ID on the ticket, also one already stale.
+
+  `docs/help/releases.md` says delete "deletes the release and takes it off its tickets", with no exception.
+
+  ## Done when
+  - [x] `release delete` takes the release off every ticket in this tasks folder that has it, archived and soft-deleted ones too, without `--force-archived`: the release is gone, so the ID means nothing. The tickets stay archived or deleted and get the usual history entry. CLI, REST and MCP behave the same.
+  - [x] "Taken off" (and `removed_from` in JSON, REST and MCP) names those tickets too.
+  - [x] When a ticket can't be written, the release file stays and the error names the ticket; running delete again finishes the job.
+  - [x] `release create` never gives out an ID that a ticket in this tasks folder still has, archived and deleted ones included: this covers tickets left over from earlier deletes.
+  - [x] `release add` on a ticket with an ID of a release that no longer exists adds the named release and drops the stale ID. A release that the user names and that doesn't exist is still an error.
+  - [x] Automation: check what a `releases` change on an archived or deleted ticket fires, and fire no rule for it.
+  - [x] Tests start failing: extend `delete_takes_the_release_off_its_tickets` in `crates/lotar-lib/tests/dev393_releases_test.rs` (archived, deleted, reused ID, stale ID on add).
+  - [x] `docs/help/releases.md` says that delete covers archived and deleted tickets.
+tags:
+- spare
+history:
+- at: 2026-12-25T23:37:46.469758+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt
+- at: 2026-12-25T23:45:20.804418+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-25T23:45:20.944755+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-26T00:21:08.952131+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-26T00:21:12.007224+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4bfbc8ddf313728a126b084666f2e7f2e9958258d36f73572d6720fd7be5df05
+- at: 2026-12-26T00:33:26.041799+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +8 -8 lines
+- at: 2026-12-26T00:33:47.617875+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-26T00:42:34.625106+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acb0ea91351927b12d46baf8d2ae17d7dc0c185a40247f03267ccb667a74153e5
+- at: 2026-12-26T00:46:50.303776+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-26T00:46:52.393020+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude

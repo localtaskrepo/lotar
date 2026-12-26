@@ -19,7 +19,7 @@ struct Workspace {
 
 /// Five tickets in release 2, so that adding or moving one to release 1 and
 /// removing it from release 2 each change it. RL-2 is soft-deleted, RL-3
-/// archived, and RL-4 also names a release that is gone.
+/// archived.
 fn workspace() -> Workspace {
     let tmp = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
     let tasks = tmp.path().join(".tasks");
@@ -34,11 +34,6 @@ fn workspace() -> Workspace {
     ok(&ws, &["release", "add", "2", "RL-1", "RL-2", "RL-3", "RL-4", "RL-5"]);
     ok(&ws, &["task", "delete", "RL-2", "--force"]);
     ok(&ws, &["task", "archive", "RL-3"]);
-    let four = ws.tasks.join("RL/4.yml");
-    let text = std::fs::read_to_string(&four).unwrap();
-    let dangling = text.replacen("- 2\n", "- 2\n- 99\n", 1);
-    assert_ne!(dangling, text);
-    std::fs::write(&four, dangling).unwrap();
     ws
 }
 
@@ -49,18 +44,13 @@ fn release_for(action: &str) -> u32 {
 
 /// Tickets with a refused one, and its error. Every surface sorts the
 /// tickets by ID, so the refused one runs last, first and in between.
-fn refusals(action: &str) -> Vec<(Vec<&'static str>, &'static str)> {
-    let mut cases = vec![
+fn refusals() -> Vec<(Vec<&'static str>, &'static str)> {
+    vec![
         (vec!["RL-1", "RL-5", "RL-99"], "Task RL-99 not found."),
         (vec!["AA-9", "RL-1", "RL-5"], "Task AA-9 not found."),
         (vec!["RL-1", "RL-2", "RL-5"], "Task not found: RL-2"),
         (vec!["RL-1", "RL-3", "RL-5"], ARCHIVED),
-    ];
-    // A move drops the release that is gone.
-    if action != "move" {
-        cases.push((vec!["RL-1", "RL-4", "RL-5"], "Release not found: #99"));
-    }
-    cases
+    ]
 }
 
 /// A rule that refuses to save RL-5, which the checks don't see.
@@ -121,7 +111,7 @@ fn cli_changes_no_ticket_when_one_is_refused() {
     let before = files(&ws);
     for action in ACTIONS {
         let release = release_for(action).to_string();
-        for (tickets, message) in refusals(action) {
+        for (tickets, message) in refusals() {
             for reversed in [false, true] {
                 let mut args = vec!["release", action, &release];
                 if reversed {
@@ -194,7 +184,7 @@ fn rest_and_mcp_change_no_ticket_when_one_is_refused() {
 
     let before = files(&ws);
     for action in ACTIONS {
-        for (tickets, message) in refusals(action) {
+        for (tickets, message) in refusals() {
             let reversed: Vec<&str> = tickets.iter().rev().copied().collect();
             for tasks in [tickets, reversed] {
                 let body = json!({"release": release_for(action), "tasks": tasks});

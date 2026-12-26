@@ -1,0 +1,48 @@
+title: Web task sort puts dates with different UTC offsets around 1 March in the wrong order
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-26T00:41:03.922895+00:00
+modified: 2026-12-26T00:42:03.635936+00:00
+effort: 2.25pt
+relationships:
+  related:
+  - DEV-1849
+description: |-
+  The web UI's sort turns dates into numbers with a wrong day count. Two times with different UTC offsets around 1 March can therefore sort in the wrong order. Small impact: dates that share one offset still sort correctly.
+
+  ## Evidence (temporary Vitest spec, removed again)
+
+  - `1970-01-01T00:00:00Z` gives 186408604800, expected 0
+  - `2026-02-28T23:00:00-05:00` (04:00 UTC on 1 March) gives 193481409600, `2026-03-01T01:00:00Z` gives 193576093200: the later time gets the smaller number, so sorting by due date puts it first
+
+  ## Cause
+
+  `daysFromCivil` in `view/utils/taskSort.ts` splits years into blocks of 100 but uses the constants for blocks of 400, and counts 1461 days per year instead of 365. The due, created and modified sorts use it through `parseRfc3339Instant`.
+
+  ## Done when
+
+  - [ ] A test that fails first: the two times above sort in the right order, by due date and by created date
+  - [ ] The day count is right; prefer the built-in `Date.UTC` over own calendar arithmetic, and keep the sub-millisecond comparison
+tags:
+- ui
+- spare
+history:
+- at: 2026-12-26T00:41:07.318208+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt
+- at: 2026-12-26T00:42:03.314457+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-26T00:42:03.635936+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

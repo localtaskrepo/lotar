@@ -234,7 +234,7 @@ or journal data. Unavailable locks and pending recovery are reported explicitly.
 
 ### `release_delete`
 - **Params:** `release`.
-- **Effect:** Deletes the release and takes it off its tasks. Response `{ status, deleted, release_id, removed_from[] }`.
+- **Effect:** Deletes the release and takes it off its tasks, archived and deleted ones too. If a task can't be saved, the release stays and the error names the task; call it again to finish. Response `{ status, deleted, release_id, removed_from[] }`.
 
 ### `release_add` / `release_move` / `release_remove`
 - **Params:** `release`, `tasks` (ID or array), and/or `query` (web search syntax selecting more tasks), `force_archived`.

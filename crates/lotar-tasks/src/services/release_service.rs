@@ -18,6 +18,8 @@ use std::path::Path;
 use crate::api_types::{ReleaseListItem, TaskDTO, TaskUpdate};
 use crate::errors::{LoTaRError, LoTaRResult};
 use crate::services::task_service::{TaskService, TaskUpdateContext};
+use crate::storage::filter::{DeletionFilter, TaskFilter};
+use crate::storage::layout::ArchiveFilter;
 use crate::storage::manager::Storage;
 use crate::storage::release::Release;
 use crate::types::{TaskChange, TaskChangeLogEntry};
@@ -223,7 +225,14 @@ impl ReleaseService {
             let records = Self::list(tasks_root)?;
             ensure_unique_version(&records, &release.version, None)?;
             ensure_free_label(&records, &release, None)?;
-            let id = records.iter().map(|record| record.id).max().unwrap_or(0).saturating_add(1);
+            // A ticket can still name a release that is gone, and `list` skips
+            // a file it can't read: neither ID is free (DEV-1847).
+            let used: BTreeSet<u32> = Self::members(tasks_root).into_iter().flat_map(|(_, releases)| releases).collect();
+            let highest = records.iter().map(|record| record.id).max().unwrap_or(0);
+            let id = (highest..=u32::MAX)
+                .skip(1)
+                .find(|id| !used.contains(id) && !Release::path_for_id(tasks_root, *id).exists())
+                .ok_or_else(|| LoTaRError::ValidationError("No release ID is free".to_string()))?;
             crate::storage::safety::atomic_write_file(&Release::path_for_id(tasks_root, id), &release.to_yaml()?)?;
             Ok(ReleaseRecord { id, release })
         })
@@ -320,22 +329,83 @@ impl ReleaseService {
         Self::update(tasks_root, id, &ReleasePatch { released_at: Some(None), ..ReleasePatch::default() })
     }
 
-    /// Delete a release and take it off its tickets. Returns the tickets
-    /// that were in it.
+    /// Delete a release and take it off its tickets, archived and deleted
+    /// ones too. Returns the tickets that were in it. A ticket that can't be
+    /// written keeps the release, so that a second call finishes the job.
     pub fn delete(storage: &mut Storage, id: u32) -> LoTaRResult<Vec<String>> {
         let path = Release::path_for_id(&storage.root_path, id);
         if !path.exists() {
             return Err(LoTaRError::ReleaseNotFound(id));
         }
-        let members: Vec<String> = Self::tasks_in(storage, id).into_iter().map(|(task_id, _)| task_id).collect();
-        for task_id in &members {
-            let task = TaskService::get(storage, task_id, None)?;
-            let releases: Vec<u32> = task.releases.iter().copied().filter(|release| *release != id).collect();
-            TaskService::update_with_receipt(storage, task_id, releases_patch(releases), TaskUpdateContext::default())?;
+        let mut members: Vec<String> =
+            Self::members(&storage.root_path).into_iter().filter(|(_, releases)| releases.contains(&id)).map(|(task_id, _)| task_id).collect();
+        members.dedup();
+        for (index, task_id) in members.iter().enumerate() {
+            Self::take_off(storage, task_id, id).map_err(|source| LoTaRError::PartlyChanged {
+                changed: members[..index].to_vec(),
+                failed: task_id.clone(),
+                source: Box::new(source),
+            })?;
         }
         let dir = Release::dir(&storage.root_path);
         crate::storage::safety::with_storage_lock(&dir, RELEASE_LOCK_NAME, || fs::remove_file(&path).map_err(LoTaRError::from))?;
         Ok(members)
+    }
+
+    /// Take a release off one ticket. An archived or deleted one is written
+    /// directly: it needs no force, and no automation rule sees it.
+    fn take_off(storage: &mut Storage, task_id: &str, id: u32) -> LoTaRResult<()> {
+        let project = TaskService::updatable_location(storage, task_id)?.id.project;
+        let task = TaskService::get_including_deleted(storage, task_id, None)?;
+        let root = storage.root_path.clone();
+        if !task.archived && task.deleted_at.is_none() {
+            let releases = Self::with_release(&root, &task.releases, id, false);
+            return TaskService::update_with_receipt(storage, task_id, releases_patch(releases), TaskUpdateContext::default()).map(|_| ());
+        }
+        TaskService::ensure_instance_config(storage)?;
+        let _writable = crate::storage::operations::allow_archived_writes(true);
+        storage.mutate_task(task_id, |task| {
+            let releases = Self::with_release(&root, &task.releases, id, false);
+            if releases == task.releases {
+                return Ok(false);
+            }
+            let now = time::now_rfc3339();
+            task.history.push(TaskChangeLogEntry {
+                extra: Default::default(),
+                at: now.clone(),
+                actor: crate::utils::identity::resolve_current_user_for_project(Some(&root), Some(&project)),
+                changes: vec![TaskChange { field: "releases".into(), old: history_value(&task.releases), new: history_value(&releases) }],
+            });
+            task.releases = releases;
+            task.modified = now;
+            Ok(true)
+        })?;
+        Ok(())
+    }
+
+    /// `releases` with `id` added or taken off, without the IDs of releases
+    /// that are gone: an update refuses those (DEV-1847). Taking off a
+    /// release that isn't in it changes nothing.
+    pub fn with_release(tasks_root: &Path, releases: &[u32], id: u32, add: bool) -> Vec<u32> {
+        if !add && !releases.contains(&id) {
+            return releases.to_vec();
+        }
+        let kept = releases.iter().copied().filter(|other| *other != id && Release::path_for_id(tasks_root, *other).exists());
+        kept.chain(add.then_some(id)).collect::<BTreeSet<u32>>().into_iter().collect()
+    }
+
+    /// Every ticket of this tasks folder with its releases, archived and
+    /// deleted ones too, in ID order; not those of other workspace roots,
+    /// which number their own releases.
+    fn members(tasks_root: &Path) -> Vec<(String, Vec<u32>)> {
+        let filter = TaskFilter { deletion: DeletionFilter::All, archived: ArchiveFilter::All, ..TaskFilter::default() };
+        let canonical = |root: &Path| root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
+        let own = canonical(tasks_root);
+        crate::storage::search::StorageSearch::search_shared_located(tasks_root, &filter)
+            .into_iter()
+            .filter(|entry| !entry.task.releases.is_empty() && entry.task.moved_to.is_none() && canonical(&entry.root) == own)
+            .map(|entry| (entry.id, entry.task.releases.clone()))
+            .collect()
     }
 
     /// Add tickets to a release, move them into it (leaving their other
@@ -356,13 +426,10 @@ impl ReleaseService {
         // The ticket's releases after the action; `None` when it stays as it is.
         let wanted = |storage: &Storage, task_id: &str| -> LoTaRResult<Option<Vec<u32>>> {
             let task = TaskService::get_without_progress(storage, task_id, None)?;
-            let mut releases: Vec<u32> = match action {
-                ReleaseAssignmentAction::Add => task.releases.iter().copied().chain([record.id]).collect(),
+            let releases = match action {
                 ReleaseAssignmentAction::Move => vec![record.id],
-                ReleaseAssignmentAction::Remove => task.releases.iter().copied().filter(|id| *id != record.id).collect(),
+                _ => Self::with_release(&storage.root_path, &task.releases, record.id, action == ReleaseAssignmentAction::Add),
             };
-            releases.sort_unstable();
-            releases.dedup();
             Ok((releases != task.releases).then_some(releases))
         };
 
@@ -524,6 +591,11 @@ pub fn resolve_in<'a>(records: &'a [ReleaseRecord], reference: &str) -> LoTaRRes
     find_label(records, value)
         .map_err(LoTaRError::ValidationError)?
         .ok_or_else(|| LoTaRError::ValidationError(format!("No release '{value}': name one by ID, version or label (`lotar release list`)")))
+}
+
+/// A ticket's releases as its history shows them.
+pub(crate) fn history_value(ids: &[u32]) -> Option<String> {
+    (!ids.is_empty()).then(|| ids.iter().map(|id| format!("#{id}")).collect::<Vec<_>>().join(", "))
 }
 
 fn releases_patch(releases: Vec<u32>) -> TaskUpdate {

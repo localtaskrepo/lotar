@@ -110,15 +110,158 @@ fn membership_is_not_exclusive_and_move_replaces_it() {
 fn delete_takes_the_release_off_its_tickets() {
     let ws = workspace();
     let mut storage = Storage::new(&ws.tasks_dir);
-    let task = create_task(&mut storage, "One");
     let keep = create_release(&ws.tasks_dir, "1.0.0");
     let gone = create_release(&ws.tasks_dir, "1.1.0");
-    TaskService::update(&mut storage, &task, TaskUpdate { releases: Some(vec![keep, gone]), ..TaskUpdate::default() }).unwrap();
+    let [listed, deleted, archived, both, other] = ["Listed", "Deleted", "Archived", "Both", "Other"].map(|title| create_task(&mut storage, title));
+    for task in [&listed, &deleted, &archived, &both] {
+        set_releases(&mut storage, task, &[keep, gone]);
+    }
+    set_releases(&mut storage, &other, &[keep]);
+    hide(&mut storage, &[&deleted, &both], &[&archived, &both]);
+    // Rules see the listed ticket's change only (DEV-1847).
+    std::fs::write(
+        ws.tasks_dir.join("automation.yml"),
+        "automation:\n  rules:\n    - name: Note\n      on:\n        release_changed: { comment: changed }\n        updated: { comment: saved }\n    - name: Frozen\n      when: { title: { in: [Deleted, Archived, Both] } }\n      on:\n        updating: { refuse: frozen }\n",
+    )
+    .unwrap();
 
     let removed = ReleaseService::delete(&mut storage, gone).unwrap();
-    assert_eq!(removed, vec![task.clone()]);
-    assert_eq!(task_releases(&ws.tasks_dir, &task), vec![keep]);
+    assert_eq!(removed, [&listed, &deleted, &archived, &both].map(String::clone));
     assert!(!ws.tasks_dir.join("@releases/2.yml").exists());
+    for (task, is_deleted, is_archived) in [(&listed, false, false), (&deleted, true, false), (&archived, false, true), (&both, true, true)] {
+        let now = TaskService::get_including_deleted(&storage, task, None).unwrap();
+        assert_eq!((now.releases, now.deleted_at.is_some(), now.archived), (vec![keep], is_deleted, is_archived), "{task}");
+        let change = now.history.iter().flat_map(|entry| &entry.changes).rfind(|change| change.field == "releases").unwrap();
+        assert_eq!((change.old.as_deref(), change.new.as_deref()), (Some("#1, #2"), Some("#1")), "{task}");
+        assert_eq!(now.comments.is_empty(), is_deleted || is_archived, "{task}");
+    }
+
+    // The next release takes the free ID, and no ticket comes with it.
+    assert_eq!(create_release(&ws.tasks_dir, "3.0.0"), gone);
+    assert!(ReleaseService::tasks_in(&storage, gone).is_empty());
+}
+
+fn set_releases(storage: &mut Storage, task: &str, releases: &[u32]) {
+    TaskService::update(storage, task, TaskUpdate { releases: Some(releases.to_vec()), ..TaskUpdate::default() }).unwrap();
+}
+
+fn hide(storage: &mut Storage, deleted: &[&String], archived: &[&String]) {
+    for task in deleted {
+        TaskService::delete(storage, task, None).unwrap();
+    }
+    for task in archived {
+        TaskService::archive_with_receipt(storage, task, None, true).unwrap();
+    }
+}
+
+/// Tickets REL-1 (listed), REL-2 (deleted) and REL-3 (archived) in release 1.
+fn workspace_with_hidden_tickets() -> Workspace {
+    let ws = workspace();
+    let mut storage = Storage::new(&ws.tasks_dir);
+    create_release(&ws.tasks_dir, "1.0.0");
+    let tasks = ["Listed", "Deleted", "Archived"].map(|title| create_task(&mut storage, title));
+    for task in &tasks {
+        set_releases(&mut storage, task, &[1]);
+    }
+    hide(&mut storage, &[&tasks[1]], &[&tasks[2]]);
+    ws
+}
+
+#[test]
+fn every_surface_names_the_hidden_tickets_a_deleted_release_leaves() {
+    let all = json!(["REL-1", "REL-2", "REL-3"]);
+    let ws = workspace_with_hidden_tickets();
+    assert_eq!(cli(&ws, &["release", "delete", "1.0.0", "--force"])["removed_from"], all);
+    let ws = workspace_with_hidden_tickets();
+    let output = common::lotar_cmd().unwrap().args(["release", "delete", "1.0.0", "--force"]).current_dir(ws.tmp.path()).output().unwrap();
+    let said = format!("{}{}", String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr));
+    assert!(said.contains("Taken off: REL-1, REL-2, REL-3"), "{said}");
+
+    let ws = workspace_with_hidden_tickets();
+    let _env = EnvVarGuard::set("LOTAR_TASKS_DIR", &ws.tasks_dir.to_string_lossy());
+    let (status, body) = rest("POST", "/api/releases/delete", &[], json!({"release": 1}));
+    assert_eq!((status, &body["data"]["removed_from"]), (200, &all), "{body}");
+    drop(_env);
+    let ws = workspace_with_hidden_tickets();
+    let _env = EnvVarGuard::set("LOTAR_TASKS_DIR", &ws.tasks_dir.to_string_lossy());
+    assert_eq!(tool_result(1, "release_delete", &json!({"release": 1}))["removed_from"], all);
+}
+
+#[test]
+fn delete_keeps_the_release_until_every_ticket_is_written() {
+    let ws = workspace_with_hidden_tickets();
+    let mut storage = Storage::new(&ws.tasks_dir);
+    let release = ws.tasks_dir.join("@releases/1.yml");
+    // A second file with its number makes a ticket unwritable.
+    let copy = |from: &str, to: &str| {
+        let to = ws.tasks_dir.join("REL").join(to);
+        std::fs::create_dir_all(to.parent().unwrap()).unwrap();
+        std::fs::copy(ws.tasks_dir.join("REL").join(from), &to).unwrap();
+        to
+    };
+    let first = copy("1.yml", "copy/1.yml");
+    let archived = copy("@archive/3.yml", "@archive/copy/3.yml");
+
+    let error = ReleaseService::delete(&mut storage, 1).unwrap_err().to_string();
+    assert!(error.starts_with("Stopped at REL-1: "), "{error}");
+    std::fs::remove_file(first).unwrap();
+    let error = ReleaseService::delete(&mut storage, 1).unwrap_err().to_string();
+    assert!(error.starts_with("Stopped at REL-3 after changing REL-1, REL-2: "), "{error}");
+    assert!(release.exists());
+
+    std::fs::remove_file(archived).unwrap();
+    assert_eq!(ReleaseService::delete(&mut storage, 1).unwrap(), ["REL-3"]);
+    assert!(!release.exists());
+}
+
+#[test]
+fn a_new_release_never_takes_an_id_a_ticket_still_has() {
+    // What a delete before DEV-1847 left: the file gone, the tickets not.
+    let ws = workspace_with_hidden_tickets();
+    let mut storage = Storage::new(&ws.tasks_dir);
+    set_releases(&mut storage, "REL-1", &[]);
+    std::fs::remove_file(ws.tasks_dir.join("@releases/1.yml")).unwrap();
+    assert_eq!(create_release(&ws.tasks_dir, "2.0.0"), 2);
+
+    // Nor the ID of a release file lotar can't read.
+    std::fs::write(ws.tasks_dir.join("@releases/3.yml"), "version: [").unwrap();
+    assert_eq!(create_release(&ws.tasks_dir, "4.0.0"), 4);
+    assert_eq!(std::fs::read_to_string(ws.tasks_dir.join("@releases/3.yml")).unwrap(), "version: [");
+}
+
+#[test]
+fn add_and_remove_drop_the_id_of_a_release_that_is_gone() {
+    let ws = workspace();
+    let mut storage = Storage::new(&ws.tasks_dir);
+    let tasks = ["One", "Two", "Three", "Four"].map(|title| create_task(&mut storage, title));
+    for version in ["1.0.0", "2.0.0", "3.0.0"] {
+        create_release(&ws.tasks_dir, version);
+    }
+    set_releases(&mut storage, &tasks[0], &[2]);
+    set_releases(&mut storage, &tasks[1], &[1, 2, 3]);
+    set_releases(&mut storage, &tasks[2], &[2]);
+    set_releases(&mut storage, &tasks[3], &[2, 3]);
+    std::fs::remove_file(ws.tasks_dir.join("@releases/2.yml")).unwrap();
+
+    ReleaseService::assign(&mut storage, "1.0.0", &tasks[..1], ReleaseAssignmentAction::Add).unwrap();
+    assert_eq!(task_releases(&ws.tasks_dir, &tasks[0]), [1]);
+    ReleaseService::assign(&mut storage, "1.0.0", &tasks[1..2], ReleaseAssignmentAction::Remove).unwrap();
+    assert_eq!(task_releases(&ws.tasks_dir, &tasks[1]), [3]);
+
+    // A named release that doesn't exist is an error.
+    let error = ReleaseService::assign(&mut storage, "#2", &tasks[..1], ReleaseAssignmentAction::Add).unwrap_err();
+    assert!(error.to_string().contains("Release not found: #2"), "{error}");
+    let update = TaskUpdate { releases: Some(vec![1, 2]), ..TaskUpdate::default() };
+    assert!(TaskService::update(&mut storage, &tasks[0], update).unwrap_err().to_string().contains("#2"));
+
+    // A rule's `add: { release }` and a delete pass the stale ID as well.
+    let _env = [EnvVarGuard::set("LOTAR_IGNORE_HOME_CONFIG", "1"), EnvVarGuard::clear("LOTAR_PROJECT")];
+    let rule = "automation:\n  rules:\n    - name: Plan\n      when: { status: Done }\n      on:\n        updated:\n          add: { release: 1.0.0 }\n";
+    std::fs::write(ws.tasks_dir.join("automation.yml"), rule).unwrap();
+    TaskService::update(&mut storage, &tasks[2], TaskUpdate { status: Some("Done".into()), ..TaskUpdate::default() }).unwrap();
+    assert_eq!(task_releases(&ws.tasks_dir, &tasks[2]), [1]);
+    assert_eq!(ReleaseService::delete(&mut storage, 3).unwrap(), tasks[1..2].iter().chain(&tasks[3..]).cloned().collect::<Vec<_>>());
+    assert!(task_releases(&ws.tasks_dir, &tasks[3]).is_empty());
 }
 
 #[test]

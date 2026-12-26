@@ -2753,7 +2753,7 @@
     "/api/releases/delete": {
       "post": {
         "summary": "Delete a release",
-        "description": "Deletes the release file and takes the release off every ticket in it; removed_from lists them.",
+        "description": "Takes the release off every ticket in it, archived and soft-deleted ones too, and deletes the release file; removed_from lists the tickets. When saving a ticket fails, the release stays, `details` is `partly_changed` and names that ticket, and the same request can finish the job.",
         "parameters": [{ "$ref": "#/components/parameters/HubFolder" }],
         "requestBody": {
           "required": true,

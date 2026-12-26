@@ -1,0 +1,124 @@
+title: '''today'' and ''this friday'' are refused on a day whose midnight the clock change skips or repeats, such as in Santiago or Cairo'
+status: Reviewing
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@review'
+created: 2026-12-25T23:37:46.142067+00:00
+modified: 2026-12-26T01:11:20.983319+00:00
+effort: 2.25pt
+relationships:
+  related:
+  - DEV-1846
+comments:
+- date: 2026-12-26T00:38:09.406649+00:00
+  author: claude
+  text: |-
+    `today`, `this friday`, `+3d`, `+1bd` and plain dates now all mean the start of the day, also where the clock change skips or repeats midnight.
+
+    - **Change:** in `crates/lotar-core/src/utils/time.rs`, one function works out which day the words name, and `local_day_start` gives its first instant. `local_midnight`, `earliest_local_instant` and `offset_from_local_today` are gone; no other repo under `~/Development` used `local_midnight`.
+    - **Plain dates also change on such days:** where midnight happens twice, `2027-11-07` in Havana meant 01:00 (`06:00Z`); it now means the first midnight (`04:00Z`).
+    - **Tests:** `dev1848_midnight_clock_change_test.rs` covers a skipped and a repeated midnight for every word, a due date, `stats --since` and a sprint start. All three tests failed on the old code.
+    - **Extra check:** the test makes up a time zone around the current day, so I also ran 84 cases around New Year and leap days: all right.
+    - **Docs:** `docs/help/sprints.md` says what a date means on such a day.
+    - **Overlap:** none; `main` has nothing new and no running thread touches these files.
+  report:
+    commits:
+    - hash: e9b06662c
+      what: day words, offsets and plain dates all start at local_day_start
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run (430 time, due, sprint, stats and automation tests)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261226T002502.589Z-12
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A014772c53d46535955a22ea6671362f3e37680cb40089fa159e9b194c01faceb
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afd00abcd30dafd7ac4a4f7e9420b4fb58e090d42e06e7a3e8594da819d1426e8
+description: |-
+  Where the clocks change at midnight, that day's midnight is skipped or happens twice. On that day lotar refuses `today` and other words that mean it, though the plain date works.
+
+  Real dates (Python `zoneinfo`): Santiago 2027-09-05, Cairo 2027-04-30, Beirut and the Azores 2027-03-28 skip midnight; Havana 2027-11-07 and the Azores 2027-10-31 have it twice.
+
+  Reproduced on 2026-12-25 with `0.18.0-next.35` and a time zone whose clocks change that night:
+
+  ```sh
+  export TZ='AAA4BBB,J359/0,J360/2'
+  lotar add x --due today            # Invalid date format: 'today'
+  lotar add x --due "this friday"    # Invalid date format (it is Friday)
+  lotar stats changed --since today  # Invalid --since value: 'today'
+  lotar add x --due 2026-12-25       # works
+  lotar add x --due +0d              # works
+  ```
+
+  `tomorrow`, `next week`, weekday names and `+1bd` go through the same code, so they should fail when they land on such a day.
+
+  Cause, in `crates/lotar-core/src/utils/time.rs`: `parse_human_datetime_to_utc` turns these words into a time with `local_midnight`, which gives nothing for a skipped or repeated midnight. A plain date uses `earliest_local_instant`, which finds a time. `offset_from_local_today` (`+3d`) falls back to the current time of day instead of the day's start.
+
+  The file already has `local_day_start`: midnight, or the first time that exists that day.
+
+  ## Done when
+  - [x] On a day whose midnight is skipped or repeated, `today`, `tomorrow`, `yesterday`, `next week`, weekday words (`fri`, `this friday`, `next week monday`) and business days (`+1bd`, `next business day`) are accepted and mean the start of that day: the first time that exists, and the first of the two when midnight happens twice.
+  - [x] `+3d`, `-1d`, `in 3 days` and `3 days ago` landing on such a day mean the same start of day, not the current time of day.
+  - [x] A plain date (`2027-09-05`) gives the same instant as a word for that day.
+  - [x] One helper decides the start of a day for all of these; a helper left without callers is removed.
+  - [x] On every other day the results are unchanged; unreadable input is still refused with today's messages.
+  - [x] Tests start failing and cover a skipped and a repeated midnight, for a due date, `stats --since` and a sprint start. `crates/lotar-lib/tests/dev1797_sprint_length_dst_test.rs` is a time zone test to start from.
+
+  Not part of this: a time of day that happens twice (`2026-10-25 02:30` in Berlin) is refused too.
+tags:
+- spare
+history:
+- at: 2026-12-25T23:37:49.297181+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt
+- at: 2026-12-25T23:45:40.395738+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-25T23:45:40.528414+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-26T00:25:39.319070+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-26T00:25:44.984060+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A014772c53d46535955a22ea6671362f3e37680cb40089fa159e9b194c01faceb
+- at: 2026-12-26T00:38:09.252969+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+- at: 2026-12-26T00:38:19.840016+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-26T01:11:20.983319+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afd00abcd30dafd7ac4a4f7e9420b4fb58e090d42e06e7a3e8594da819d1426e8
+fix_provider: claude

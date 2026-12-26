@@ -197,6 +197,7 @@ mod tests {
                 failed: "DEV-3".into(),
                 source: Box::new(LoTaRError::IoError(Error::other("disk full"))),
             },
+            LoTaRError::PartlyChanged { changed: Vec::new(), failed: "DEV-3".into(), source: Box::new(LoTaRError::SprintNotFound(4)) },
         ];
         for error in errors {
             let wire = serde_json::to_value(ApiErrorDetails::from(&error)).unwrap();

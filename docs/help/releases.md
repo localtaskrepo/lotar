@@ -59,13 +59,13 @@ When several release files share a label, naming it is an error that lists them 
 
 ## Commands
 
-- `lotar release create <version> [--label <text>] [--notes <text>] [--planned YYYY-MM-DD] [--released-at <when>]` — creates a release. `--released-at` records one that is already out (RFC 3339 or `YYYY-MM-DD`).
+- `lotar release create <version> [--label <text>] [--notes <text>] [--planned YYYY-MM-DD] [--released-at <when>]` — creates a release. Its ID is the next one that no ticket names, archived and deleted tickets included. `--released-at` records one that is already out (RFC 3339 or `YYYY-MM-DD`).
 - `lotar release list` — every release in version order with its state, dates and how many of its tickets are done.
 - `lotar release show <release>` — one release and its tickets.
 - `lotar release update <release> [--version <v>] [--label <text>] [--notes <text>] [--planned <date>] [--released-at <when>]` — changes the fields given. An empty value (`--label ""`) clears a field; `--released-at ""` marks the release planned again. A change that changes nothing writes nothing.
 - `lotar release release <release> [--at <when>]` — marks it released, now or at `--at`. A release that is already released keeps its date without `--at` (`is unchanged`, nothing is written); a given `--at` replaces the date.
 - `lotar release reopen <release>` — marks a released release planned again.
-- `lotar release delete <release> [--force]` — deletes the release and takes it off its tickets. It asks first; JSON output and non-interactive input need `--force`.
+- `lotar release delete <release> [--force]` — deletes the release and takes it off its tickets, archived and deleted ones too (without `--force-archived`; they stay archived or deleted). `Taken off:` (`removed_from` in JSON, REST and MCP) names them all. If a ticket can't be saved, the release stays and the error names the ticket; run the command again to finish. It asks first; JSON output and non-interactive input need `--force`.
 
 ### Tickets in a release
 
@@ -74,7 +74,9 @@ When several release files share a label, naming it is an error that lists them 
 - `lotar release remove <release> [<task-id>...] [--select '<query>']` — takes the release off the tickets.
 - `lotar release backlog [<query>...] [--project <prefix>] [--limit N]` — open tickets that are in no release, narrowed with the [search syntax](./list.md#filters-in-the-query). A `--project` that names no project is an error (exit code 1) that lists the existing ones.
 
-`--select` picks tickets with the same search syntax as `lotar list`, and the `--select-status`, `--select-tag`, `--select-priority`, `--select-type` and `--select-project` flags work as for [`lotar sprint add`](./sprints.md). Each membership change is an ordinary ticket update: it is recorded in the ticket's history and runs automation.
+`--select` picks tickets with the same search syntax as `lotar list`, and the `--select-status`, `--select-tag`, `--select-priority`, `--select-type` and `--select-project` flags work as for [`lotar sprint add`](./sprints.md). Each membership change is an ordinary ticket update: it is recorded in the ticket's history and runs automation. Only a release delete's changes to archived and deleted tickets run no rule.
+
+A ticket can still name a release that is gone, for example because its file was removed by hand. `add` and `remove` drop that ID when they change the ticket. Naming a release that doesn't exist is an error.
 
 All tickets are checked before the first change. When one is unknown, deleted or archived, `add`, `move` and `remove` report it and change no ticket, over REST and MCP too. `--force-archived` (REST `?force_archived=true`, MCP `force_archived: true`) lets archived tickets through. If saving a ticket fails after the checks, such as on a full disk or because an automation rule refuses it, the tickets changed before it stay changed and the error names them: `Stopped at APP-14 after changing APP-12: ...`.
 

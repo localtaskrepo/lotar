@@ -79,6 +79,7 @@ impl fmt::Display for LoTaRError {
             LoTaRError::SprintCleanupFailed { sprint, source } => {
                 write!(f, "Sprint #{sprint} deleted, but cleaning task references failed: {source}")
             }
+            LoTaRError::PartlyChanged { changed, failed, source } if changed.is_empty() => write!(f, "Stopped at {failed}: {source}"),
             LoTaRError::PartlyChanged { changed, failed, source } => {
                 write!(f, "Stopped at {failed} after changing {}: {source}", changed.join(", "))
             }
