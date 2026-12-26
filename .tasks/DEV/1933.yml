@@ -1,14 +1,45 @@
 title: lotar init --global saves a default status that isn't in its list without a warning
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@review'
 created: 2026-12-27T00:11:07.323809+00:00
-modified: 2026-12-27T00:11:28.352175+00:00
+modified: 2026-12-27T00:22:14.895497+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1928
+comments:
+- date: 2026-12-27T00:21:54.333189+00:00
+  author: claude
+  text: |-
+    **`lotar init --global` now checks the config before it writes it, and so does its `--dry-run`.**
+
+    - **Warnings:** it shows the ones `lotar config validate --global` finds, such as `Default status 'Foo' not found in issue_states list`.
+    - **Errors:** it fails with `Generated global configuration failed validation` and writes nothing, also with `--force`. So `--force` no longer rewrites a global config that stays invalid, for example `strict_members` without members.
+    - **Home and environment settings count too**, as in `config validate --global`: an error that comes from `~/.lotar` also stops the init.
+    - **Agent templates:** `--global --workflow agent-pipeline --states Todo,Done` now warns that the rules name statuses the config lacks, as a project init does.
+    - **Tests:** two new tests and three new cases in `dev1928_init_dry_run_test.rs`; they failed before the fix. `docs/help/config.md` is updated.
+    - **Overlap:** built on DEV-1928's commit `5875fd856`, which changes the same function and was still merging. No other overlap with main.
+  report:
+    commits:
+    - hash: fa043655e
+      what: check the global config in init --global and its dry run
+    checks:
+    - command: npm run lint (its six parts, run separately)
+      result: passed
+    - command: cargo nextest, tests named init, config or template (569)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites and smoke
+      result: not_run
+      reason: the merge runs them
+    next: Review; land DEV-1928 (5875fd856) first
+  job: job-20261227T001601.566Z-12
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae281cce4cd1b9bf8f0e5401b78bbe8762ead2ca8bdeee5156c8f53509d439139
 description: |-
   `lotar init --global` writes its config without checking it, so a default that isn't in its list is saved without a word. A project init validates the same settings and warns.
 
@@ -20,12 +51,51 @@ description: |-
   **Where:** `init_global` in `crates/lotar-lib/src/cli/handlers/config/init/mod.rs` calls `overwrite_global_config` without the `ConfigValidator`; `check_project_config` is the project's version (DEV-1928).
 
   ## Done when
-  - [ ] `lotar init --global` shows the warnings `lotar config validate --global` would show for the config it writes, and fails without writing when that finds errors.
-  - [ ] `--dry-run` shows the same warnings and fails the same way.
-  - [ ] A test that failed before the fix covers both, and `docs/help/config.md` matches.
+  - [x] `lotar init --global` shows the warnings `lotar config validate --global` would show for the config it writes, and fails without writing when that finds errors.
+  - [x] `--dry-run` shows the same warnings and fails the same way.
+  - [x] A test that failed before the fix covers both, and `docs/help/config.md` matches.
+tags:
+- spare
 history:
 - at: 2026-12-27T00:11:28.352175+00:00
   actor: claude
   changes:
   - field: effort
     new: 2.28pt
+- at: 2026-12-27T00:15:53.465833+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-27T00:15:57.001244+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T00:17:18.989904+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T00:17:22.807601+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae281cce4cd1b9bf8f0e5401b78bbe8762ead2ca8bdeee5156c8f53509d439139
+- at: 2026-12-27T00:21:53.456661+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +3 -3 lines
+- at: 2026-12-27T00:22:14.895497+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

@@ -1,11 +1,11 @@
 title: lotar init --dry-run succeeds where the real command fails, and names a default project it won't set
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-26T23:42:25.009406+00:00
-modified: 2026-12-27T00:15:40.144454+00:00
+modified: 2026-12-27T00:17:26.485978+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -13,6 +13,7 @@ relationships:
   - DEV-1918
   - DEV-1933
   - DEV-1927
+  - DEV-1930
 comments:
 - date: 2026-12-27T00:11:45.893858+00:00
   author: claude
@@ -173,4 +174,27 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1a13ade3e611f6244c04b3b8ce24f846b2c8f0f14f1d4ec4972dcb122961e98c
+- at: 2026-12-27T00:16:08.571801+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-27T00:16:12.849909+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+- at: 2026-12-27T00:17:26.485978+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1930"]}'
 fix_provider: claude

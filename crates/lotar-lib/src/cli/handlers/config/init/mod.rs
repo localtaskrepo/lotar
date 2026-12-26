@@ -13,7 +13,7 @@ use crate::config::manager::ConfigManager;
 use crate::config::types::{GlobalConfig, ProjectConfig};
 use crate::output::OutputRenderer;
 use crate::types::{Priority, TaskStatus, TaskType};
-use crate::utils::project::{generate_project_prefix, generate_unique_project_prefix, validate_explicit_prefix};
+use crate::utils::project::{check_generated_prefix_owner, generate_project_prefix, generate_unique_project_prefix, validate_explicit_prefix};
 use crate::workspace::TasksDirectoryResolver;
 
 use builder::{InitOverrides, WorkflowPreset};
@@ -81,11 +81,10 @@ impl ConfigHandler {
                 p
             }
             None => {
-                if args.force {
-                    generate_project_prefix(&project_name)
-                } else {
-                    generate_unique_project_prefix(&project_name, &tasks_root)?
-                }
+                // --force reinitializes the project itself, never another one
+                // whose name shortens to the same prefix.
+                check_generated_prefix_owner(&project_name, &tasks_root)?;
+                if args.force { generate_project_prefix(&project_name) } else { generate_unique_project_prefix(&project_name, &tasks_root)? }
             }
         };
 

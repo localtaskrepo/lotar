@@ -51,7 +51,8 @@ pub fn run(inputs: WizardInputs, detected_project_name: Option<&str>, renderer: 
     let project_name = prompt(&mut stdin, &format!("Project name [{}]", default_name), Some(&default_name))?;
 
     let default_prefix = inputs.prefix.clone().unwrap_or_else(|| crate::utils::project::generate_project_prefix(&project_name));
-    let prefix_raw = prompt(&mut stdin, &format!("Project prefix [{}]", default_prefix), Some(&default_prefix))?;
+    let prefix_raw = prompt(&mut stdin, &format!("Project prefix [{}]", default_prefix), inputs.prefix.as_deref())?;
+    // Enter on a derived prefix leaves it derived, so init checks whose it is.
     let prefix = if prefix_raw.trim().is_empty() { None } else { Some(prefix_raw.trim().to_ascii_uppercase()) };
 
     let default_workflow = inputs.workflow.unwrap_or(WorkflowPreset::Default);

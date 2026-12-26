@@ -1,11 +1,10 @@
 title: lotar task history, diff and at with a lowercase ID say a committed ticket has no history on macOS
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-26T23:31:20.738406+00:00
-modified: 2026-12-27T00:15:44.759466+00:00
+modified: 2026-12-27T00:16:19.694644+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -125,7 +124,6 @@ description: |-
 tags:
 - cli
 - spare
-- live-pending
 history:
 - at: 2026-12-26T23:31:39.208555+00:00
   actor: claude
@@ -248,4 +246,27 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T00:15:51.039816+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-pending
+    new: cli, spare, live-closing
+- at: 2026-12-27T00:15:58.542211+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T00:16:14.183064+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T00:16:19.694644+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-closing
+    new: cli, spare
 fix_provider: claude

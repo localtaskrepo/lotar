@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-26T23:31:01.605948+00:00
-modified: 2026-12-26T23:59:13.812397+00:00
+modified: 2026-12-27T00:17:34.651681+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -55,6 +55,39 @@ comments:
     - **Minor, filed:** [DEV-1930](https://lotar.pyxzl.net/task/DEV-1930): `lotar stats distribution` still counts an old `high` apart from `High`. It's related to this ticket, not a dependency, because the stats code isn't touched here.
     - **Not run:** smoke and the full suites; the merge runs them. There is no UI change, so no screenshots were needed.
   job: job-20261226T235454.402Z-3
+- date: 2026-12-27T00:17:32.759414+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1924` is in `main`.
+
+    - Rebased `agent/DEV-1924` onto `main` (`a59399883a53`): `4c1a2a5e0d5d`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 16 min on `4c1a2a5e0d5d`: https://github.com/localtaskrepo/lotar/actions/runs/52028476677
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1924` onto `main` (`f25a0481fa58`): `739d3e44fd74`
+    - The CI run passed on `4c1a2a5e0d5d`, and the rebase onto `main` was clean: `739d3e44fd74` landed without a new run
+    - Fast-forwarded `main` to `739d3e44fd74`
+    - Amended the pending `.tasks` changes into the merged commit: `0c8bf0e3f1ca`
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/1925.yml
+     M .tasks/DEV/1928.yml
+     M .tasks/DEV/1933.yml
+    ```
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 0c8bf0e3f
+      what: 'DEV-1924 A default priority or status in another letter case (high for High) passes validation: REST and MCP save tickets that priority filters miss, lotar add picks another value'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52028476677, on `4c1a2a5e0d5d` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52028476677, on `4c1a2a5e0d5d` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52028476677, on `4c1a2a5e0d5d` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7886f4cdb356b8cd50351fa2bc5a0fdc44a665985a8ea88de9a4067832840597
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A320f638d918cd4e4b57c38898f6c802c9e01045b51c0f046e158a946a7ad7174
@@ -89,6 +122,7 @@ description: |-
 tags:
 - config
 - spare
+- live-pending
 history:
 - at: 2026-12-26T23:31:12.961097+00:00
   actor: claude
@@ -164,4 +198,10 @@ history:
   - field: tags
     old: config, spare, review-passed
     new: config, spare
+- at: 2026-12-27T00:17:34.651681+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: config, spare
+    new: config, spare, live-pending
 fix_provider: claude

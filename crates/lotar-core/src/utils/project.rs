@@ -133,6 +133,29 @@ pub fn generate_unique_project_prefix(project_name: &str, tasks_dir: &std::path:
     Ok(generated_prefix)
 }
 
+/// Refuses a name whose generated prefix is the folder of a project with
+/// another configured name (`team2` when `TEAM` is `team`, DEV-1927). The
+/// error names that project and a free prefix.
+pub fn check_generated_prefix_owner(project_name: &str, tasks_dir: &std::path::Path) -> Result<(), String> {
+    let prefix = generate_project_prefix(project_name);
+    let folders = project_folders(tasks_dir);
+    let owner = existing_folder(&folders, &prefix).and_then(|folder| configured_name(tasks_dir, &folder));
+    let Some(owner) = owner.filter(|name| !same_ignoring_case(name, project_name)) else {
+        return Ok(());
+    };
+    let mut suffix = 2;
+    let free = loop {
+        let candidate = format!("{prefix}{suffix}");
+        if existing_folder(&folders, &candidate).is_none() && validate_explicit_prefix(&candidate, project_name, tasks_dir).is_ok() {
+            break candidate;
+        }
+        suffix += 1;
+    };
+    Err(format!(
+        "Cannot create project '{project_name}' with prefix '{prefix}': This prefix is already used by project '{owner}'. Choose a different project name or a free prefix, such as --prefix={free}."
+    ))
+}
+
 /// Validate an explicit prefix provided by the user
 ///
 /// Checks for conflicts between:

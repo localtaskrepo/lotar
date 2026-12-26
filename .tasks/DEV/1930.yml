@@ -1,24 +1,60 @@
 title: lotar stats distribution counts a priority saved as high apart from High
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-26T23:58:20.034254+00:00
-modified: 2026-12-27T00:12:55.300090+00:00
+modified: 2026-12-27T00:17:39.812995+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1924
+  - DEV-1921
+  - DEV-1927
+  - DEV-1928
+comments:
+- date: 2026-12-27T00:17:25.540310+00:00
+  author: claude
+  text: |-
+    `lotar stats distribution` now counts `high`, `HIGH` and `High` as one `High`; status and type work the same way.
+
+    - **Name of the bucket:** the project's configured spelling. With `--global`, the first project by name that lists the value decides. A value in no list is one bucket too, in the spelling of the ticket changed last.
+    - **Also fixed:** `lotar stats effort --by priority|status|type` split its groups the same way. Both use one new lookup, `Spellings` in `stats/common.rs`.
+    - **Ticket files:** not rewritten; a test compares them before and after.
+    - **Tests first:** `dev1930_stats_letter_case_test.rs`, 3 of 3 failed before the fix, all pass now.
+    - **When it showed:** only for tickets with a `created` date, which lotar always saves. Files without one are read leniently, and built-in values already get their usual spelling there.
+    - **Unchanged:** only letter case is ignored; `in-progress` still counts apart from `InProgress`.
+    - **Help:** `docs/help/stats.md` describes both commands.
+    - **Overlap:** none. DEV-1924 (`0c8bf0e3f`) landed on `main` meanwhile and touches other files; the branch merges cleanly with `main` and with DEV-1921, DEV-1927 and DEV-1928.
+  report:
+    commits:
+    - hash: 3d06aa6bf
+      what: stats count statuses, priorities and types regardless of letter case
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: targeted nextest (dev1930, stats, effort, help, dev1682, dev1759, dev1809, dev1825; 163 tests)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run smoke
+      result: not_run
+      reason: no smoke spec reaches the change, the merge runs the suite
+    next: review
+  job: job-20261227T000348.595Z-3
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A622b90ba28ca2246b1b133ef13328fe25caee744e29c4634e9d08531c43940ec
 description: |-
   `lotar stats distribution --field priority` (also status and type) counts a ticket saved as `high` apart from `High`. Found in the DEV-1924 review. DEV-1924 stops new tickets from being saved that way and makes filters ignore letter case, but tickets saved earlier (or edited by hand) still split the counts.
 
   ## Done when
-  - [ ] `lotar stats distribution --field priority|status|type` counts values that differ only in letter case under one bucket, named in the configured list's spelling (a value not in the list keeps its own spelling).
-  - [ ] Ticket files aren't rewritten by reading them.
-  - [ ] A failing test first.
+  - [x] `lotar stats distribution --field priority|status|type` counts values that differ only in letter case under one bucket, named in the configured list's spelling (a value not in the list keeps its own spelling).
+  - [x] Ticket files aren't rewritten by reading them.
+  - [x] A failing test first.
+
+  - [x] `lotar stats effort --by priority|status|type` groups the same way (same cause, found while fixing).
+  - [x] With `--global`, the first project by name that lists the value gives the spelling; a value in no list is one bucket, in the spelling of the ticket changed last.
 tags:
 - stats
 - spare
@@ -50,3 +86,23 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A622b90ba28ca2246b1b133ef13328fe25caee744e29c4634e9d08531c43940ec
+- at: 2026-12-27T00:17:25.180955+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -3 lines
+- at: 2026-12-27T00:17:26.486614+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1921","DEV-1927","DEV-1928"]}'
+- at: 2026-12-27T00:17:39.812995+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude
