@@ -1,11 +1,11 @@
 title: Removing an attachment in the web UI deletes the file an archived ticket still uses
-status: Reviewing
+status: Merging
 priority: High
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-26T11:12:55.482355+00:00
-modified: 2026-12-26T13:14:23.031263+00:00
+modified: 2026-12-26T15:15:01.970413+00:00
 relationships:
   related:
   - DEV-1866
@@ -47,8 +47,21 @@ comments:
       reason: the merge runs them
     next: Review, then merge
   job: job-20261226T111634.940Z-129
+- date: 2026-12-26T15:14:37.944075+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** commit `55def2ca2` (4 files), the ticket and its Done when, the fix comment, DEV-1878, AGENTS.md. `main` has no newer commit on these files; `git merge-tree` with `main` is clean.
+    - **Attachments:** `is_hash_referenced` now also searches archived tickets (`attachment_service.rs:294`). It is the only check before the web UI deletes a file (`routes/tasks/attachments.rs:177`). The test covers archived, deleted+archived, and the file going once no ticket uses it.
+    - **Hard delete:** the incoming-link scan includes archived tickets (`task_service.rs:2324`), for the preview and the delete. Tested.
+    - **Sprint scans:** I agree that leaving archived tickets out is right. The cleanup edits the tickets it scans, and an archived ticket can't be edited. A comment in the code says so (`sprint_integrity.rs:109`).
+    - **Reran:** `cargo nextest run -E 'test(/^dev92_soft_deletion_test::/)'`: 13 passed. With `main`'s copy of the two source files, both new tests failed; files put back. `npm run lint` passed.
+    - **Findings:** none. No UI changed, so no screenshots needed.
+  job: job-20261226T151150.877Z-25
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaf14f34f3e78f5b41cabf7267a6f34625bbdc48b272963c06633bca4eff72df5
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A84e7ee16959202e3470f7447ecdf5ff3299555d55bbb760d0e281a6f3f63d154
 description: |-
   Removing an attachment from a ticket in the web UI also deletes the stored file when no other ticket uses it. That check doesn't look at archived tickets, so an archived ticket that shares the file loses it for good, unless the file is in git.
 
@@ -111,4 +124,27 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-26T15:11:58.534402+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A84e7ee16959202e3470f7447ecdf5ff3299555d55bbb760d0e281a6f3f63d154
+- at: 2026-12-26T15:14:57.090862+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: attachments, spare
+    new: attachments, spare, review-passed
+- at: 2026-12-26T15:15:01.970413+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: attachments, spare, review-passed
+    new: attachments, spare
 fix_provider: claude

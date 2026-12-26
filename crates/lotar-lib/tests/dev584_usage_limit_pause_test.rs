@@ -719,6 +719,8 @@ fn a_network_outage_pauses_fix_and_triage_jobs_until_a_try_reaches_the_provider(
         "[agents.t3]\nkind = \"t3\"\n",
         &format!("    runner: t3\n{provider}  triage:\n    runner: t3\n{provider}    permissions: read-only\n"),
     );
+    // The failed tries also count for the provider's health hold (DEV-1860), which would hold the last jobs for its own time.
+    lotar(&ws).succeeds(&["config", "set", "agent.provider_health.failures", "0"]);
     lotar(&ws).succeeds(&["add", "Triage job", "--assignee", "triage", "--tag", "question"]);
     lotar(&ws).succeeds(&["add", "Later job", "--assignee", "fixer"]);
     std::fs::write(ws.t3.join("message"), format!("{NO_NETWORK}\n")).unwrap();

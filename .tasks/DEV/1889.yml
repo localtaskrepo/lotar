@@ -1,0 +1,45 @@
+title: lotar stats due --overdue --threshold accepts a negative or overflowing age and gives a wrong count
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-26T15:13:32.692035+00:00
+modified: 2026-12-26T15:13:43.221051+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-1886
+description: |-
+  `lotar stats due --overdue --threshold` reads its value with a parser of its own, which accepts negative ages and wraps on a huge number of weeks. The result is a wrong count instead of an error. Found in the spare pass DEV-1886 (2026-12-26, lotar 0.18.0-next.41).
+
+  ## Reproduce
+
+  In a scratch project (own `--tasks-dir`, `LOTAR_TASKS_DIR` and `LOTAR_WORKSPACE_ROOT` unset) with one open ticket due 2026-12-01, on 2026-12-26:
+
+  ```sh
+  lotar stats due --overdue --threshold 26d                    # 0, correct
+  lotar stats due --overdue --threshold 9223372036854775807w   # 1, should be an error
+  lotar stats due --overdue --threshold=-5d                    # 1, should be an error
+  lotar stats stale --threshold=-5d                            # refused
+  ```
+
+  `lotar stats due --threshold 7d` without `--overdue` also ignores the threshold without saying so.
+
+  ## Cause
+
+  `crates/lotar-lib/src/cli/handlers/stats/due.rs` parses `Nd`/`Nw` as `i64` and multiplies weeks by 7 unchecked. `stats stale` uses `parse_recent` in `crates/lotar-tasks/src/services/task_query.rs`, which refuses both. `parse_recent` also refuses `0d`, which is the documented default here, so `0` needs to stay allowed.
+
+  ## Done when
+
+  - [ ] A negative or overflowing `--threshold` is an error that names the expected form; `0`, `0d`, `0w`, `7d` and `2w` still work.
+  - [ ] The day/week parsing is shared with `parse_recent` instead of a second copy.
+  - [ ] `--threshold` without `--overdue` is an error or a hint, not silently ignored.
+  - [ ] A test that fails before the fix covers the negative and the overflowing value.
+tags:
+- cli
+history:
+- at: 2026-12-26T15:13:43.221051+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt

@@ -1,0 +1,42 @@
+title: lotar stats custom-field finds nothing when the field name is in another case, while lotar list finds the tickets
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-26T15:13:25.696123+00:00
+modified: 2026-12-26T15:13:35.645480+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-1886
+description: |-
+  `lotar stats custom-field --field Rollback` says "No values found for field." when the project's field is `rollback`, while `lotar list Rollback=x` and `lotar stats effort --by Rollback` find it. With tickets that hold both spellings, each spelling counts only its own tickets. Found in the spare pass DEV-1886 (2026-12-26, lotar 0.18.0-next.41).
+
+  ## Reproduce
+
+  In a scratch project (own `--tasks-dir`, `LOTAR_TASKS_DIR` and `LOTAR_WORKSPACE_ROOT` unset) with `custom_fields: [rollback]`:
+
+  ```sh
+  lotar add one -p AB --field rollback=x
+  lotar stats custom-field --field rollback   # 1  x
+  lotar stats custom-field --field Rollback   # No values found for field.
+  lotar list Rollback=x                       # finds AB-1
+  lotar stats effort --by Rollback            # 0.00h  x
+  ```
+
+  ## Cause
+
+  `run_field` in `crates/lotar-lib/src/cli/handlers/stats/custom.rs` uses `task.custom_fields.get(name)`. `find_value` in `crates/lotar-core/src/utils/custom_fields.rs` does the same lookup ignoring case.
+
+  ## Done when
+
+  - [ ] `stats custom-field` counts a field's values in any case of its name, through the shared lookup.
+  - [ ] A test that fails before the fix covers a name in another case, and tickets that hold two spellings.
+tags:
+- cli
+history:
+- at: 2026-12-26T15:13:35.645480+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt

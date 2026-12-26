@@ -1,11 +1,11 @@
 title: 'Offline Mac: jobs burn all fix retries, as lotar''s harnessmux 0.6.3 calls ''Can''t reach the API server'' not retryable'
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-26T07:29:34.297354+00:00
-modified: 2026-12-26T14:52:39.883652+00:00
+modified: 2026-12-26T15:09:30.669644+00:00
 effort: 2.24pt
 relationships:
   blocks:
@@ -18,6 +18,7 @@ relationships:
   - DEV-1523
   - DEV-1871
   - DEV-1856
+  - DEV-1864
 comments:
 - date: 2026-12-26T08:42:23.295792+00:00
   author: claude
@@ -183,12 +184,61 @@ comments:
     - **Fix:** add `locations: [{ path: <session cwd>/notes.md }]` there, run that smoke spec, amend the commit.
     - **Not landed:** main is unchanged. Lint and `test:agent` were not rerun after the failure.
   job: job-20261226T105713.774Z-103
+- date: 2026-12-26T15:01:24.984967+00:00
+  author: claude
+  text: |-
+    The smoke test that stopped the merge is fixed, and so is a second failure the rebase onto main brought up.
+
+    - **Smoke failure:** reproduced here first. The new harnessmux refuses an edit's permission request that names no file; `smoke/helpers/acp-agent.mjs` now names `notes.md` in the session's folder.
+    - **Overlap with DEV-1862 (`53a7ec663`):** no text conflict, but its test `a_network_outage_pauses_fix_and_triage_jobs_until_a_try_reaches_the_provider` failed on this branch, also alone. With the new harnessmux its failed tries count for the provider health hold, which then kept the last jobs waiting.
+    - **What I did about it:** the test now sets `agent.provider_health.failures` to 0, so it checks only the network pause. Its assertions are unchanged, and this ticket's own test still covers the hold.
+    - **What this means in use:** after 3 connection failures in 30 minutes, a provider's jobs wait for the health hold as well as the network pause. With the defaults, the first try comes after 30 minutes, and later if that one fails too. `docs/help/agent.md` ("With a network pause") already describes this.
+    - **Check command:** `Cargo.lock` names `b8341d5`.
+    - **Rebased** onto `50bad7529`. `main` has one newer commit, `6822c381b` (DEV-1864), which merges cleanly.
+  report:
+    commits:
+    - hash: a5fa0a199
+      what: harnessmux from git at b8341d5, with the test fixtures it needs
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: run as its separate parts; after the last edit only clippy, fmt and gates again
+    - command: npm run test:changed
+      result: passed
+      reason: all 23 tests of the agent-jobs smoke spec; ran before the last edit, to a Rust test
+    - command: cargo nextest dev503_, dev510_, dev626_, dev966_ and lotar-agent-t3 (193)
+      result: passed
+    - command: cargo nextest dev584_ (17)
+      result: passed
+    - command: cargo nextest lotar-agent
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: full test:agent and smoke suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge; DEV-1868 can then move the pin on
+  job: job-20261226T130537.463Z-229
+- date: 2026-12-26T15:09:12.490517+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** commit `a5fa0a199` on `main` `6822c381b` (`Cargo.toml`, `Cargo.lock`, `deny.toml`, `dev503_harness_jobs_test.rs`, `dev584_usage_limit_pause_test.rs`, `smoke/helpers/acp-agent.mjs`), the ticket and comments #9-#12, and `docs/help/agent.md` lines 403-407 and 543-547.
+    - **Check command:** `Cargo.lock` names harnessmux `b8341d5`.
+    - **Smoke fix:** the fake agent now takes `cwd` from `session/new`/`session/load` and puts `notes.md` in `locations`. This matches the Rust fixture.
+    - **DEV-1862 test:** setting `agent.provider_health.failures 0` is the documented off switch (`agent.md:547`). The test's assertions are unchanged. The help page already describes how a network pause and the health hold work together (`agent.md:545`), so nothing new went undocumented.
+    - **Reran:** `cargo nextest` for `dev503_harness_jobs_test` and `dev584_usage_limit_pause_test` (126/126 passed), `npm run lint:agent`, `npm run test:changed` (`ui.agent-jobs.smoke.spec.ts` 23/23 passed) and `cargo deny check`. `worktree.ts create` ran fine. The worktree is unchanged.
+    - **Test failed before the fix:** confirmed in review #9 against harnessmux 0.6.3. The harnessmux change hasn't changed since then.
+    - No findings, no tickets filed.
+  job: job-20261226T150135.070Z-5
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A78422651c509acf27df60d47702c2b844cb785f4209363799b7aeeac64bee0ba
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae7c2fa4524527480e1d727fd94b89c31527bd51dce24559cd39f9fa4bf795373
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afaba26641ffc39ecf4a6e383486d3eb5da0c7ede00a43a59fdbc1151d74854d1
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abe4918c0c16226237aac95ad1ce65ddd6cc5b9b0ba7bc257affe8186739f948a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad4ced8e993793e2ca3f286b3e24fb975e7c317c5846d52e9dcd6300dc76ed81d
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad3b4411a1b9dcc0e0eb29d04f2feb19ade44a6de6c979e50ccc67ea501558c38
 description: |-
   A network outage uses up a ticket's whole retry chain, because lotar's harnessmux doesn't recognise the error as a connection failure.
 
@@ -413,4 +463,41 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad4ced8e993793e2ca3f286b3e24fb975e7c317c5846d52e9dcd6300dc76ed81d
+- at: 2026-12-26T15:01:25.332428+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1864"]}'
+- at: 2026-12-26T15:01:34.870438+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-26T15:07:04.810530+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad3b4411a1b9dcc0e0eb29d04f2feb19ade44a6de6c979e50ccc67ea501558c38
+- at: 2026-12-26T15:09:29.061313+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-pending, review-passed
+- at: 2026-12-26T15:09:30.669644+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, live-pending, review-passed
+    new: health, spare, live-pending
 fix_provider: claude

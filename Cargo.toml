@@ -116,6 +116,11 @@ default = ["parallel", "t3"]
 parallel = ["lotar-lib/parallel"]
 t3 = ["lotar-lib/t3"]
 
+# harnessmux from its main until the next stable: the release skill's step 0 releases it and drops this and
+# deny.toml's allow-git. Has HARN-204: a job that can't reach the API server fails as `transport` (DEV-1860).
+[patch.crates-io]
+harnessmux = { git = "https://github.com/localtaskrepo/harnessmux", rev = "b8341d544c74404b0a3d6a8c45d316dccb71cb41" }
+
 # Production release profile optimized for minimal binary size
 [profile.release]
 lto = "fat"

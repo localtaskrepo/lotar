@@ -82,7 +82,7 @@ while IFS= read -r line; do
         continue
       fi
       if [ -n "$FAKE_ASK" ]; then
-        printf '{"jsonrpc":"2.0","id":900,"method":"session/request_permission","params":{"sessionId":"fake-1","toolCall":{"toolCallId":"edit-1","title":"Edit notes.md","kind":"edit"},"options":[{"optionId":"allow","name":"Allow","kind":"allow_once"},{"optionId":"reject","name":"Reject","kind":"reject_once"}]}}\n'
+        printf '{"jsonrpc":"2.0","id":900,"method":"session/request_permission","params":{"sessionId":"fake-1","toolCall":{"toolCallId":"edit-1","title":"Edit notes.md","kind":"edit","locations":[{"path":"%s/notes.md"}]},"options":[{"optionId":"allow","name":"Allow","kind":"allow_once"},{"optionId":"reject","name":"Reject","kind":"reject_once"}]}}\n' "$cwd"
         IFS= read -r answer
         printf 'answer %s\n' "$answer" >> "$FAKE_LOG"
       fi
@@ -638,7 +638,7 @@ fn checkouts_with_the_same_ticket_and_profile_keep_their_own_sessions() {
 
 #[test]
 fn an_error_the_agent_sends_as_its_reply_fails_the_job() {
-    let harness = harness("", &[("FAKE_REPLY", "Error: model_not_found".into())]);
+    let harness = harness("", &[("FAKE_REPLY", "Error: model_not_found:".into())]);
     harness.run_agent_job(&[]).failure();
 }
 
@@ -2260,6 +2260,27 @@ fn dev1839_a_retry_stays_in_the_avoid_author_fallbacks_thread_it_cannot_settle()
     wait_for_jobs_to_end(&fixtures.tasks_root);
     assert_eq!(dev1839_launched_on(root), ["codex"], "no thread runs beside the resumed one");
     assert_eq!(mcp_calls(root, "t3_thread_send").len(), 1);
+}
+
+/// DEV-1860: a t3 job that fails because the Mac is offline counts for its provider's health hold
+/// (`agent.provider_health`), so the next jobs wait instead of failing one by one.
+#[test]
+fn a_t3_job_that_cannot_reach_the_api_server_holds_its_provider() {
+    let (fixtures, _env) = t3_harness_with(&[("fix", "", "    provider: claudeAgent\n    model: sonnet\n")]);
+    let root = fixtures.get_temp_path().to_path_buf();
+    let _queue = EnvVarGuard::set("LOTAR_AGENT_QUEUE_DIR", root.join("queue").to_str().unwrap());
+    let _no_worker = EnvVarGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+    let config = fixtures.tasks_root.join("config.yml");
+    let yaml = std::fs::read_to_string(&config).unwrap();
+    std::fs::write(&config, yaml.replacen("\nagent:\n", "\nagent:\n  provider_health:\n    failures: 1\n", 1)).unwrap();
+    // The text of DEV-1854's jobs on 2026-12-26.
+    let offline = "Provider error: API Error: Can't reach the API server — check your internet or DNS (ENOTFOUND)";
+    std::fs::write(root.join("failed-thread-0"), "").unwrap();
+    std::fs::write(root.join("limit-thread-0"), offline).unwrap();
+    let _ = run_t3(&fixtures, "fix");
+    let held = AgentQueueService::pauses(&fixtures.tasks_root);
+    let hold = held.iter().find(|pause| pause.start_failed && pause.provider.as_deref() == Some("claude"));
+    assert!(hold.is_some_and(|hold| hold.message.starts_with("failing: ") && hold.message.contains(offline)), "{held:?}");
 }
 
 /// DEV-963: the process that ran a fallback job exits, another one takes the job over, and then Codex's limit

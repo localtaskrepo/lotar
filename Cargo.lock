@@ -993,15 +993,16 @@ dependencies = [
 [[package]]
 name = "harnessmux"
 version = "0.6.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7c64f8ad003f639f675321acb5730d0363153607977656e04ae53d150c95b954"
+source = "git+https://github.com/localtaskrepo/harnessmux?rev=b8341d544c74404b0a3d6a8c45d316dccb71cb41#b8341d544c74404b0a3d6a8c45d316dccb71cb41"
 dependencies = [
  "agent-client-protocol",
  "clap",
  "getrandom 0.4.4",
+ "rustix",
  "serde",
  "serde_json",
  "sha2",
+ "tempfile",
  "tokio",
  "toml",
  "windows-sys 0.101.0",

@@ -5,6 +5,7 @@
 // prompt. With FAKE_ASK set it first asks for permission to edit a file and
 // replies with the option it got.
 
+import path from 'node:path';
 import readline from 'node:readline';
 
 const send = (message) => process.stdout.write(`${JSON.stringify({ jsonrpc: '2.0', ...message })}\n`);
@@ -22,6 +23,8 @@ function reply(id, text) {
 
 /** The prompt that waits for the permission answer. */
 let waiting = null;
+/** The session's working directory. */
+let cwd = process.cwd();
 
 readline.createInterface({ input: process.stdin }).on('line', (line) => {
     let message;
@@ -48,10 +51,12 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
             });
             break;
         case 'session/new':
+            cwd = message.params?.cwd ?? cwd;
             send({ id: message.id, result: { sessionId: 'smoke-1' } });
             break;
         case 'session/resume':
         case 'session/load':
+            cwd = message.params?.cwd ?? cwd;
             send({ id: message.id, result: {} });
             break;
         case 'session/prompt':
@@ -65,7 +70,13 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
                 method: 'session/request_permission',
                 params: {
                     sessionId: 'smoke-1',
-                    toolCall: { toolCallId: 'edit-1', title: 'Edit notes.md', kind: 'edit' },
+                    toolCall: {
+                        toolCallId: 'edit-1',
+                        title: 'Edit notes.md',
+                        kind: 'edit',
+                        // harnessmux refuses an edit's request that names no path.
+                        locations: [{ path: path.join(cwd, 'notes.md') }],
+                    },
                     options: [
                         { optionId: 'allow', name: 'Allow', kind: 'allow_once' },
                         { optionId: 'reject', name: 'Reject', kind: 'reject_once' },

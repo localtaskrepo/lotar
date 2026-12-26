@@ -1,0 +1,92 @@
+title: 'Automation: a rule that names a custom field in another case never sees its value, so exists: false acts on tickets that have it'
+status: InProgress
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-26T15:13:13.551780+00:00
+modified: 2026-12-26T15:21:29.796408+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-1886
+  - DEV-1884
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1733819cc5e5a26996e5a16426393cb797c5bbfb0e0106a1364415e8f931fd7a
+description: |-
+  An automation rule that names a declared custom field in another case (`Rollback` for `rollback`) finds no value on any ticket. With `exists: false` the rule then acts on tickets that have the field filled, so a "field required before Done" rule would act on every ticket. `lotar config validate` and `lotar verify` report nothing. Searches and `stats effort --by` match the same name in any case. Found in the spare pass DEV-1886 (2026-12-26, lotar 0.18.0-next.41).
+
+  ## Reproduce
+
+  In a scratch project (own `--tasks-dir`, `LOTAR_TASKS_DIR` and `LOTAR_WORKSPACE_ROOT` unset) with `default_project: AB` and `custom_fields: [rollback]` in `.tasks/config.yml`, and this `.tasks/automation.yml`:
+
+  ```yaml
+  automation:
+    rules:
+      - name: needs rollback
+        when:
+          all:
+            - current: { custom_fields: { Rollback: { exists: false } } }
+            - status: Done
+        on: { updated: { add: { tags: [no-rollback] } } }
+      - name: copy
+        when: { priority: High }
+        on: { updated: { set: { title: "R ${{ticket.field:Rollback}}" } } }
+  ```
+
+  ```sh
+  lotar config validate                  # rules are valid
+  lotar verify                           # 0 errors, 0 warnings
+  lotar add three -p AB --field rollback=x
+  lotar status AB-1 Done                 # 'needs rollback' adds no-rollback, though rollback is x
+  lotar priority AB-1 High               # title becomes "R", without the x
+  lotar list Rollback=x                  # finds the ticket
+  ```
+
+  With `rollback` in the rules, both work.
+
+  ## Cause
+
+  - `matches_custom_field` and `ChangeSet::changed_custom_field` in `crates/lotar-agent/src/services/automation_matching.rs` look the name up with an exact `get`.
+  - `crates/lotar-agent/src/automation/template.rs` stores `ticket.field:<key>` under the ticket's own spelling.
+  - `find_value` in `crates/lotar-core/src/utils/custom_fields.rs` already does the lookup ignoring case.
+
+  DEV-1884 (misspelled condition names) is separate: it reports names that are not declared. A name that differs only in case is a declared field, so it should work.
+
+  ## Done when
+
+  - [ ] A condition on a declared custom field matches in any case: at the top level, under `custom_fields`, `current`, `not` and for a changed value.
+  - [ ] `${{ticket.field:<name>}}` gives the value in any case.
+  - [ ] A test that fails before the fix covers `exists: false`, a changed value and the template.
+  - [ ] If DEV-1884 is in by then, its check accepts a declared name in another case.
+tags:
+- automation
+- spare
+history:
+- at: 2026-12-26T15:13:26.894974+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-26T15:16:45.115991+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: automation
+    new: automation, spare
+- at: 2026-12-26T15:16:46.995045+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-26T15:21:26.180193+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-26T15:21:29.796408+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1733819cc5e5a26996e5a16426393cb797c5bbfb0e0106a1364415e8f931fd7a
