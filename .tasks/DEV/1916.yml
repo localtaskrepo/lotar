@@ -1,11 +1,10 @@
 title: lotar changelog and task diff --fields leave out changed acceptance criteria
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-26T22:39:59.266232+00:00
-modified: 2026-12-26T22:54:49.983898+00:00
+modified: 2026-12-26T23:37:39.445079+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -13,6 +12,9 @@ relationships:
   - DEV-1913
   - DEV-1914
   - DEV-1915
+  - DEV-1918
+  - DEV-1922
+  - DEV-1523
 comments:
 - date: 2026-12-26T22:50:39.864391+00:00
   author: claude
@@ -60,10 +62,39 @@ comments:
     - command: npm run test:changed
       result: passed
   job: job-20261226T225107.837Z-41
+- date: 2026-12-26T23:33:01.795547+00:00
+  author: automation
+  text: "Merged without an agent: `agent/DEV-1916` is in `main`.\n\n- Left `a26cdc3d672e` out of the rebase: an old copy of a commit that `main` has amended\n- Rebased `agent/DEV-1916` onto `main` (`2a3d65b36bff`): `02035b677bc1`\n- Waited 2 min after CI for the merge of DEV-1918 to land or hand off\n- The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 33 min on `02035b677bc1`: https://github.com/localtaskrepo/lotar/actions/runs/52021442268\nIts first attempt failed, then its failed jobs passed when rerun. The first attempt: Failed: `Rust Quality Checks`. Its failed jobs' log (`gh run view 52021442268 --log-failed --attempt 1`):\n```\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:09:58.8399193Z     ^[[31;1massertion `left == right` failed: lotar [] [\"changelog\"] in /tmp/.lotar-test-scratch/71921-1798326598154247788/.tmpZxIiQA/w1 with [(\"LOTAR_IGNORE_HOME_CONFIG\", \"0\"), (\"LOTAR_TEST_MODE\", \"0\"), (\"HOME\", \"/tmp/.lotar-test-scratch/71921-1798326598154247788/.tmpZxIiQA/home\"), (\"USERPROFILE\", \"/tmp/.lotar-test-scratch/71921-1798326598154247788/.tmpZxIiQA/home\"), (\"LOTAR_PROJECT\", \"PL\")], QA: PL-1  status: \"InProgress\" → \"Done\"^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:09:58.8401527Z     ⚠️  Home config permissions are too open (mode 644). Run chmod 600 /tmp/.lotar-test-scratch/71921-1798326598154247788/.tmpZxIiQA/home/.lotar\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:09:58.8402149Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:09:58.8402521Z       left: true\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:09:58.8402808Z      right: false\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:09:58.8403088Z     stack backtrace:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:09:58.8403437Z        0: __rustc::rust_begin_unwind\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:09:58.8403946Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std/src/panicking.rs:676:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:09:58.8404689Z        1: core::panicking::panic_fmt\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:09:58.8405120Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/panicking.rs:80:14\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:09:58.8405681Z        2: core::panicking::assert_failed_inner\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:09:58.8406117Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/panicking.rs:447:23\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:09:58.8406562Z        3: core::panicking::assert_failed::<bool, bool>\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:09:58.8406908Z        4: integration::dev1682_project_scope_test::assert_covers\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:09:58.8407605Z        5: <integration::dev1682_project_scope_test::git_required::the_default_project_follows_the_configuration_precedence::{closure#0} as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:09:58.8408369Z        6: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:09:58.8408923Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/ops/function.rs:250:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:09:58.8409583Z     note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:09:58.8409865Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:09:58.8410413Z ^[[31;1m  Cancelling^[[0m due to ^[[31;1mtest failure^[[0m: ^[[1m3^[[0m tests still running\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:11:39.6916229Z ────────────\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:11:39.6917644Z ^[[31;1m     Summary^[[0m [ 278.809s] ^[[1m2596^[[0m/^[[1m4400^[[0m tests run: ^[[1m2595^[[0m ^[[32;1mpassed^[[0m (^[[1m2^[[0m ^[[33;1mslow^[[0m, ^[[1m2^[[0m ^[[33;1mleaky^[[0m), ^[[1m1^[[0m ^[[31;1mfailed^[[0m, ^[[1m0^[[0m ^[[33;1mskipped^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:11:39.6919580Z ^[[31;1m        FAIL^[[0m [   0.689s] (2593/4400) ^[[35;1mlotar-lib::integration^[[0m ^[[36mdev1682_project_scope_test::git_required^[[0m^[[36m::^[[0m^[[34;1mthe_default_project_follows_the_configuration_precedence^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:11:39.6920739Z ^[[31;1m ^[[0m ^[[31;1mstdout^[[0m ^[[31;1m───^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:11:39.6920992Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:11:39.6921113Z     running 1 test\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:11:39.6921768Z     test dev1682_project_scope_test::git_required::the_default_project_follows_the_configuration_precedence ... FAILED\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:11:39.6922271Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:11:39.6922396Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:11:39.6922559Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:11:39.6922663Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:11:39.6923193Z         dev1682_project_scope_test::git_required::the_default_project_follows_the_configuration_precedence\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:11:39.6923605Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:11:39.6923995Z     test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2657 filtered out; finished in 0.68s\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:11:39.6924631Z     ^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:11:39.6925017Z ^[[31;1m ^[[0m ^[[31;1mstderr^[[0m ^[[31;1m───^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:11:39.6925195Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:11:39.6925927Z     ^[[0m^[[31;1mthread 'dev1682_project_scope_test::git_required::the_default_project_follows_the_configuration_precedence' (71928) panicked at crates/lotar-lib/tests/dev1682_project_scope_test.rs:63:13:^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:11:39.6927885Z     ^[[31;1massertion `left == right` failed: lotar [] [\"changelog\"] in /tmp/.lotar-test-scratch/71921-1798326598154247788/.tmpZxIiQA/w1 with [(\"LOTAR_IGNORE_HOME_CONFIG\", \"0\"), (\"LOTAR_TEST_MODE\", \"0\"), (\"HOME\", \"/tmp/.lotar-test-scratch/71921-1798326598154247788/.tmpZxIiQA/home\"), (\"USERPROFILE\", \"/tmp/.lotar-test-scratch/71921-1798326598154247788/.tmpZxIiQA/home\"), (\"LOTAR_PROJECT\", \"PL\")], QA: PL-1  status: \"InProgress\" → \"Done\"^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:11:39.6929514Z     ⚠️  Home config permissions are too open (mode 644). Run chmod 600 /tmp/.lotar-test-scratch/71921-1798326598154247788/.tmpZxIiQA/home/.lotar\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:11:39.6929906Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:11:39.6929988Z       left: true\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:11:39.6930383Z      right: false\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:11:39.6930592Z     stack backtrace:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:11:39.6930830Z        0: __rustc::rust_begin_unwind\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:11:39.6931265Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std/src/panicking.rs:676:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:11:39.6931674Z        1: core::panicking::panic_fmt\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:11:39.6932353Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/panicking.rs:80:14\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:11:39.6932778Z        2: core::panicking::assert_failed_inner\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:11:39.6933337Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/panicking.rs:447:23\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:11:39.6933780Z        3: core::panicking::assert_failed::<bool, bool>\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:11:39.6934132Z        4: integration::dev1682_project_scope_test::assert_covers\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:11:39.6934844Z        5: <integration::dev1682_project_scope_test::git_required::the_default_project_follows_the_configuration_precedence::{closure#0} as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:11:39.6935609Z        6: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:11:39.6936167Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/ops/function.rs:250:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:11:39.6936780Z     note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:11:39.6937061Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:11:39.6937672Z ^[[33;1mwarning^[[0m: ^[[1m1804^[[0m/^[[1m4400^[[0m tests were not run due to ^[[33;1mtest failure^[[0m (run with ^[[1m--no-fail-fast^[[0m to run all tests, or run with ^[[1m--max-fail^[[0m)\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:11:39.7103445Z ^[[31;1merror^[[0m: test run failed\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T23:11:39.7136066Z ##[error]Process completed with exit code 100.\n```\n- `main` moved on during the checks: rebasing again\n- Rebased `agent/DEV-1916` onto `main` (`278b90e530e0`): `925c8ab87161`\n- The CI run passed on `02035b677bc1`, and the rebase onto `main` was clean: `925c8ab87161` landed without a new run\n- Fast-forwarded `main` to `925c8ab87161`\n- Amended the pending `.tasks` changes into the merged commit: `547b938b6db2`\n- Left pending `.tasks` changes in the working tree for the next commit:\n```\nM .tasks/DEV/123.yml\n M .tasks/DEV/1423.yml\n M .tasks/DEV/1923.yml\n M .tasks/DEV/1925.yml\n```\n- Pushed 1 commit to `origin/main`"
+  report:
+    commits:
+    - hash: 547b938b6
+      what: DEV-1916 lotar changelog and task diff --fields leave out changed acceptance criteria
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52021442268, on `02035b677bc1` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52021442268, on `02035b677bc1` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52021442268, on `02035b677bc1` before a clean rebase'
+- date: 2026-12-26T23:37:22.032141+00:00
+  author: automation
+  text: DEV-1916 is on main (`@localtaskrepo/lotar` at `547b938b6`, `step lotar` at `547b938b6`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 547b938b6db21e30e103e9ac0b08e98be2870bf4
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - file: crates/lotar-lib/src/services/task_field_diff.rs
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9245306dfe802ee6d9ffde78e0a0480822a98c6bb36f860ce7634bd505676785
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aad22f58c6872279a95f83cda7fa39cdd613c1ca84daae36ebc77e7a46fd21b30
+releases:
+- 34
 description: |-
   `lotar changelog` prints "No task changes." when only a ticket's acceptance criteria changed, and `lotar task diff --fields` prints "No field-level changes detected". Acceptance criteria are what a ticket has to meet, so a reviewer who relies on these commands misses the change. DEV-1657 added the other missing fields to both commands, but not this one.
 
@@ -168,5 +199,54 @@ history:
     new: '@merge'
   - field: tags
     old: cli, spare, review-passed
+    new: cli, spare
+- at: 2026-12-26T23:33:03.313934+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1918"]}'
+- at: 2026-12-26T23:33:06.860738+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, live-pending
+- at: 2026-12-26T23:37:19.412147+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1922"]}'
+- at: 2026-12-26T23:37:20.783404+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-26T23:37:23.305748+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-26T23:37:24.896470+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-pending
+    new: cli, spare, live-closing
+- at: 2026-12-26T23:37:27.995384+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-26T23:37:35.192248+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-26T23:37:39.445079+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-closing
     new: cli, spare
 fix_provider: claude

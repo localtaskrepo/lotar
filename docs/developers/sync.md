@@ -204,6 +204,7 @@ How to get GitHub values:
 
 - Each sync run returns a summary plus per-task results (created/updated/skipped/failed).
 - `--dry-run` returns the same report without applying changes.
+- A status or state change sent after the main write (a Jira transition, closing a new GitHub issue) that fails records the task as failed, with only the applied fields in the entry. The reference is attached and the journal entry removed before that request, so a later push updates the issue.
 - Per-task failures are normally non-fatal to the overall run. Invalid/indeterminate recovery state and concurrent sync runs abort safely with an actionable error.
 - Sync runs emit SSE progress events (`sync_started`, `sync_progress`, `sync_completed`, `sync_failed`) so the UI can show live status.
 - Non-dry-run reports are persisted to disk (default `.tasks/@reports`) when `sync.write_reports` is enabled; disable by setting `sync.write_reports: false`. Filenames include a bounded, sanitized run ID and use exclusive creation with a numeric collision suffix. Identical timestamps, repeated client IDs, sanitization collisions, and existing files never overwrite earlier reports. Original IDs remain unchanged inside reports; slashes and other unsafe filename characters are not used in paths.

@@ -1,0 +1,55 @@
+title: lotar init --dry-run succeeds where the real command fails, and names a default project it won't set
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-26T23:42:25.009406+00:00
+modified: 2026-12-26T23:43:22.471801+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-1926
+  - DEV-1918
+description: |-
+  `lotar init --dry-run` (and `lotar config init --dry-run`) returns before the checks the real command makes, so it reports success for commands that fail, and names a change that doesn't happen.
+
+  **Reproduced** with `0.18.0-next.49` in a scratch workspace that has `BACK` as `default.project`:
+  - **Wrong default project:** `lotar init --project=frontend --dry-run` prints "Global config: … (ensuring default.project=FRON)". The real command leaves `default.project: BACK`; it sets the value only when it is empty.
+  - **Unknown source:** `--copy-from NOPE --dry-run` exits 0; the real command fails with "Source project 'NOPE' does not exist".
+  - **Existing project config:** with a project `team` in `TEAM`, `--project=team2 --dry-run` exits 0; the real command fails with "Project config already exists".
+  - **Existing global config:** `lotar init --global --workflow agile --dry-run` exits 0; the real command fails with "Global config already exists … Use --force to overwrite."
+  - **Missing warnings:** `--states Todo --default-status Foo` warns that the default status isn't in the list only on the real run. By reading the code, the same goes for the agent template's warning about statuses its rules name.
+  - **JSON:** `--dry-run --format json` prints the plan as plain text lines on stdout before the JSON object, so the output can't be parsed.
+
+  **Where:** `handle_config_init` and `init_global` in `crates/lotar-lib/src/cli/handlers/config/init/mod.rs`; both return at `if args.dry_run` before the config is built and validated. The only test of what a dry run does is `dry_run_writes_no_files` in `cli_init_behavior_test.rs`; `cli_init_alias_test.rs` compares the two command names.
+
+  **Suggestion:** build and validate the config first, then branch on `dry_run` just before the first write, so both runs share the checks.
+
+  ## Done when
+  - [ ] For each failing case above, `--dry-run` fails with the same message and exit code as the real command, and writes nothing.
+  - [ ] `--dry-run` shows the warnings the real run would show about the config and the template's statuses.
+  - [ ] The global config line says what will happen: created, `default.project` set because it is empty, or left unchanged.
+  - [ ] With `--force`, the dry run succeeds where the real command does.
+  - [ ] With `--format json`, stdout is valid JSON that includes the planned paths; text output keeps its layout.
+  - [ ] A dry run creates no file or folder, in a new workspace and in an existing one.
+  - [ ] Tests that failed before the fix cover these cases, and `docs/help/config.md` and `docs/help/templates.md` match.
+tags:
+- spare
+history:
+- at: 2026-12-26T23:42:32.868310+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-26T23:43:20.156027+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-26T23:43:22.471801+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

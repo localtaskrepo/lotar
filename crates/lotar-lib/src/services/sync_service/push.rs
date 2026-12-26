@@ -7,6 +7,12 @@ fn carries_push_tag(remote: &SyncRemoteConfig, task: &TaskDTO) -> bool {
     remote.push_tags.is_empty() || task.tags.iter().any(|tag| remote.push_tags.iter().any(|wanted| wanted.trim().eq_ignore_ascii_case(tag.trim())))
 }
 
+/// The entry of a task whose issue got `fields`, but whose status or state
+/// change the remote refused (DEV-1912).
+fn state_failure_entry(task: &TaskDTO, reference: String, fields: Vec<String>, message: String) -> SyncReportEntry {
+    make_entry_with_fields(SyncEntryStatus::Failed, Some(task.id.clone()), Some(reference), Some(task.title.clone()), fields, Some(message))
+}
+
 pub(super) fn perform_push(target: SyncTarget<'_>, project: Option<&str>, client: Option<&SyncClient>, sinks: SyncSinks<'_>) -> LoTaRResult<()> {
     let SyncTarget { resolver, remote, task_id, dry_run } = target;
     let SyncSinks { recorder, warnings, journal } = sinks;
@@ -114,7 +120,14 @@ pub(super) fn perform_push(target: SyncTarget<'_>, project: Option<&str>, client
                     );
                     continue;
                 }
-                payload.apply_remote_state(client, &target, &reference, false, warnings);
+                if let Err((field, err)) = payload.apply_remote_state(client, &target, false) {
+                    changed_fields.retain(|name| name != field);
+                    let done = if changed_fields.is_empty() { "not changed" } else { "updated" };
+                    let message = format!("{reference} {done}, {field} not set: {err}");
+                    failures.push(message.clone());
+                    recorder.record(SyncEntryStatus::Failed, state_failure_entry(&task, reference, changed_fields, message));
+                    continue;
+                }
                 recorder.record(
                     SyncEntryStatus::Updated,
                     make_entry_with_fields(SyncEntryStatus::Updated, Some(task.id.clone()), Some(reference), Some(task.title.clone()), changed_fields, None),
@@ -199,7 +212,14 @@ pub(super) fn perform_push(target: SyncTarget<'_>, project: Option<&str>, client
                     continue;
                 }
                 journal.finish(pending, resolver)?;
-                payload.apply_remote_state(client, &target, &reference, true, warnings);
+                if let Err((field, err)) = payload.apply_remote_state(client, &target, true) {
+                    let mut fields = payload.field_names();
+                    fields.retain(|name| name != field);
+                    let message = format!("{reference} created, {field} not set: {err}");
+                    failures.push(message.clone());
+                    recorder.record(SyncEntryStatus::Failed, state_failure_entry(&task, reference, fields, message));
+                    continue;
+                }
                 recorder.record(
                     SyncEntryStatus::Created,
                     make_entry(
@@ -385,23 +405,19 @@ impl PushPayload {
 
     /// Workflow state that needs a separate request after the main write:
     /// Jira status transitions (update and create) and closing a newly
-    /// created GitHub issue. Failures are warnings, never entry failures.
-    pub(super) fn apply_remote_state(&self, client: &SyncClient, target: &PushTarget, reference: &str, created: bool, warnings: &mut Vec<String>) {
+    /// created GitHub issue. An error names the remote field left unset.
+    pub(super) fn apply_remote_state(&self, client: &SyncClient, target: &PushTarget, created: bool) -> Result<(), (&'static str, LoTaRError)> {
         match (self, target) {
-            (PushPayload::Jira(payload), PushTarget::Jira { key }) => {
-                if let Some(status) = payload.desired_status.as_deref()
-                    && let Err(err) = jira_transition_issue(client, key, status)
-                {
-                    warnings.push(format!("Jira status transition for {} failed: {}", reference, err));
-                }
-            }
+            (PushPayload::Jira(payload), PushTarget::Jira { key }) => match payload.desired_status.as_deref() {
+                Some(status) => jira_transition_issue(client, key, status).map_err(|err| ("status", err)),
+                None => Ok(()),
+            },
             (PushPayload::Github(payload), PushTarget::Github { repo, number }) => {
-                if created && payload.state.as_deref() == Some("closed") {
-                    let close_payload = GithubIssuePayload { state: Some("closed".to_string()), ..Default::default() };
-                    if let Err(err) = github_update_issue(client, repo, *number, &close_payload) {
-                        warnings.push(format!("Failed to close GitHub issue {}: {}", reference, err));
-                    }
+                if !created || payload.state.as_deref() != Some("closed") {
+                    return Ok(());
                 }
+                let close_payload = GithubIssuePayload { state: payload.state.clone(), state_reason: payload.state_reason.clone(), ..Default::default() };
+                github_update_issue(client, repo, *number, &close_payload).map_err(|err| ("state", err))
             }
             _ => unreachable!("payload and target are built for the same provider"),
         }

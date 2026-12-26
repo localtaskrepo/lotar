@@ -1,14 +1,17 @@
 title: 'A default priority or status in another letter case (high for High) passes validation: REST and MCP save tickets that priority filters miss, lotar add picks another value'
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-26T23:31:01.605948+00:00
-modified: 2026-12-26T23:31:12.961097+00:00
+modified: 2026-12-26T23:36:48.517303+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1923
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7886f4cdb356b8cd50351fa2bc5a0fdc44a665985a8ea88de9a4067832840597
 description: |-
   A default priority or status written in another letter case (`high` instead of `High`) passes every config check, but no way of creating a ticket handles it properly. The web server and MCP save a priority that priority filters don't find; the command line picks another value. Found in the spare pass DEV-1923, with 0.18.0-next.49 in a scratch project with the default lists.
 
@@ -39,9 +42,32 @@ description: |-
   - [ ] Failing tests first, for the command line, REST and MCP.
 tags:
 - config
+- spare
 history:
 - at: 2026-12-26T23:31:12.961097+00:00
   actor: claude
   changes:
   - field: effort
     new: 2.28pt
+- at: 2026-12-26T23:33:18.361313+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: config
+    new: config, spare
+- at: 2026-12-26T23:33:19.610612+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-26T23:36:34.727210+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-26T23:36:48.517303+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7886f4cdb356b8cd50351fa2bc5a0fdc44a665985a8ea88de9a4067832840597

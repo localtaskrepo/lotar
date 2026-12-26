@@ -1,0 +1,56 @@
+title: lotar init --force overwrites another project's config when both names shorten to the same prefix, and the error suggests --force
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-26T23:42:18.030198+00:00
+modified: 2026-12-26T23:43:04.658949+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-1926
+  - DEV-1694
+description: |-
+  `lotar init --project team2` in a workspace that has the project `team` (prefix `TEAM`) fails with "Project config already exists at .tasks/TEAM/config.yml. Use --force to overwrite." Following that hint overwrites `team`'s config.
+
+  **Reproduced** with `0.18.0-next.49` in scratch workspaces:
+  - `lotar init --project=team --states Todo,Doing,Done`, then `lotar init --project=team2 --force`: `.tasks/TEAM/config.yml` now holds only `project: name: team2`. The statuses and members are gone, and the tickets of `team` belong to `team2`. Nothing warns about it.
+  - The same with `backend` and `backoffice` (both shorten to `BACK`). Without `--force` that pair gets the better message, "already used by project 'backend'. Choose a different project name or use explicit --prefix argument."; with `--force` it is overwritten too.
+  - `lotar add "x" --project team2` is right: it creates `TEAM2` (DEV-1694). REST `POST /api/projects/create` with `{"name":"team2"}` refuses and changes nothing.
+
+  **Where**
+  - `crates/lotar-lib/src/cli/handlers/config/init/mod.rs`: with `--force` and no `--prefix`, `generate_project_prefix` is used without looking at whose folder it is. `write_project_config` prints the `--force` hint.
+  - `generate_unique_project_prefix` in `crates/lotar-core/src/utils/project.rs` lets a derived prefix through when the existing project's name equals its prefix ("Placeholder config").
+
+  **Watch out**
+  - `--force` must still reinitialize the same project in place (`docs/help/config.md` has the example `--project=backend --workflow=default --force`).
+  - An explicit `--prefix TEAM --force` names the folder and is documented to bypass the collision check: leave it as it is.
+  - `generate_unique_project_prefix` has other callers (`config/bootstrap.rs`, `routes/hub.rs`, `services/config_service.rs`). `cli_project_resolver_unit_test.rs` pins some of its results.
+
+  ## Done when
+  - [ ] Without `--prefix`, `lotar init --project <name> --force` fails and changes no file when the derived prefix belongs to a project with another name. The message names that project and a `--prefix` that is free.
+  - [ ] The same command without `--force` gives that message too, for `team`/`team2` and for `backend`/`backoffice`, and doesn't suggest `--force`.
+  - [ ] `--force` with the same project name (any letter case), or on a folder without a config, works as today. So does an explicit `--prefix` with `--force`.
+  - [ ] `lotar init` and `lotar config init` behave the same, also with `--dry-run`.
+  - [ ] `lotar add --project team2` and REST project creation behave as before.
+  - [ ] A test that failed before the fix covers the refused cases, and `docs/help/config.md` and `docs/help/templates.md` say what `--force` refuses.
+tags:
+- spare
+history:
+- at: 2026-12-26T23:42:28.319162+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-26T23:43:04.017796+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-26T23:43:04.658949+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

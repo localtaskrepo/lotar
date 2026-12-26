@@ -121,6 +121,33 @@ fn a_sync_with_failed_items_exits_non_zero() {
     assert!(String::from_utf8_lossy(&text.stderr).contains("1 failed item"), "{}", String::from_utf8_lossy(&text.stderr));
 }
 
+/// DEV-1912: the title is saved, but Jira has no way to the wanted status.
+#[test]
+fn a_push_whose_jira_status_change_is_refused_exits_non_zero() {
+    let url = server(|| ("200 OK", json!({"id": "1", "key": "ENG-1", "fields": {"summary": "Old"}, "transitions": []}).to_string()));
+    let fixtures = sync_workspace("dev1912-fake-token", &url);
+    let root = fixtures.get_temp_path();
+    std::fs::write(
+        root.join(".tasks/config.yml"),
+        "default:\n  project: GH\nremotes:\n  origin:\n    provider: jira\n    project: ENG\n    auth_profile: fixture\n    mapping:\n      title: summary\n      status: status\n",
+    )
+    .unwrap();
+    let home = root.join(".lotar");
+    let profile = std::fs::read_to_string(&home).unwrap().replace("provider: github", "provider: jira");
+    std::fs::write(&home, profile).unwrap();
+    let ticket = root.join(".tasks/GH/1.yml");
+    let linked = std::fs::read_to_string(&ticket).unwrap() + "references:\n  - jira: ENG-1\n";
+    std::fs::write(&ticket, linked).unwrap();
+
+    let out = lotar(root, root).output_of(&["push", "origin", "--format", "json"]);
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let line = stdout.lines().find(|line| line.contains("\"summary\"")).unwrap_or_else(|| panic!("{stdout}{}", String::from_utf8_lossy(&out.stderr)));
+    let value: Value = serde_json::from_str(line).unwrap();
+    assert_eq!(out.status.code(), Some(1), "{value}");
+    assert_eq!((&value["status"], &value["summary"]["updated"], &value["summary"]["failed"]), (&"partial".into(), &0.into(), &1.into()), "{value}");
+    assert!(value["warnings"].to_string().contains("ENG-1 updated, status not set"), "{value}");
+}
+
 /// A workspace that pulls the served issues, with the milestone as the version field `fixed_in`: a milestone that is
 /// no version makes saving that ticket fail.
 fn pull_workspace(issues: &Arc<Mutex<Value>>) -> TestFixtures {

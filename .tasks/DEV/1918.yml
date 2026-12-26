@@ -1,15 +1,17 @@
 title: lotar git hooks install --dry-run promises a change that the real command refuses
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-26T22:50:55.457073+00:00
-modified: 2026-12-26T23:31:30.986593+00:00
+modified: 2026-12-26T23:42:28.075240+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1917
+  - DEV-1523
+  - DEV-1916
+  - DEV-1928
 comments:
 - date: 2026-12-26T23:10:11.376732+00:00
   author: claude
@@ -95,9 +97,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52023613115, on `08c805187841` before a clean rebase'
+- date: 2026-12-26T23:32:04.265071+00:00
+  author: automation
+  text: DEV-1918 is on main (`@localtaskrepo/lotar` at `278b90e53`, `step lotar` at `547b938b6`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 278b90e530e029c302cc707b8fd0271664b071f5
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae689102aa66644ba3be1de887cfb2594a2f2f54150dbfb23487f460bd29ab832
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0a964dd6ae700f4f681b66a3ad72875e229d575f9f0f11af64fce97400382ed1
+releases:
+- 34
 description: |-
   `lotar git hooks install --dry-run` says "Would set git core.hooksPath to '.githooks'" and exits 0, also where the same command without `--dry-run` refuses and changes nothing.
 
@@ -118,7 +132,6 @@ description: |-
   - [x] `docs/help/git.md` says a dry run fails where the real run would.
 tags:
 - spare
-- live-pending
 history:
 - at: 2026-12-26T22:51:05.364456+00:00
   actor: claude
@@ -190,4 +203,47 @@ history:
   - field: tags
     old: spare
     new: spare, live-pending
+- at: 2026-12-26T23:32:02.918685+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-26T23:32:07.105256+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-26T23:32:14.711649+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-26T23:32:23.718528+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-26T23:32:36.238229+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-26T23:32:40.065876+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
+- at: 2026-12-26T23:33:03.314572+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1916"]}'
+- at: 2026-12-26T23:42:28.075240+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1928"]}'
 fix_provider: claude

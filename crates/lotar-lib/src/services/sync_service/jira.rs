@@ -121,6 +121,12 @@ pub(super) fn jira_transition_issue(client: &SyncClient, key: &str, status: &str
         .or_else(|| transitions.iter().find(|transition| matches(transition_name(transition))));
 
     let Some(transition) = desired else {
+        // Jira lists no transition to the status an issue is already in, such
+        // as a new issue's first status.
+        let current = jira_fetch_issue(client, key, &["status".to_string()]).ok().and_then(|issue| read_jira_field(&issue, "status"));
+        if current.is_some_and(|current| field_values_match(&current, &FieldValue::String(status.to_string()))) {
+            return Ok(());
+        }
         let mut available: Vec<&str> = Vec::new();
         for name in transitions.iter().filter_map(|transition| transition_target(transition).or_else(|| transition_name(transition))) {
             if !available.contains(&name) {

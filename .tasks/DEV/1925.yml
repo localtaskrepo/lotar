@@ -1,13 +1,19 @@
 title: lotar task history, diff and at with a lowercase ID say a committed ticket has no history on macOS
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-26T23:31:20.738406+00:00
+modified: 2026-12-26T23:39:23.765752+00:00
+effort: 2.28pt
 relationships:
   related:
   - DEV-1923
   - DEV-1921
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4415f09e27ed0e82aaacfb1a12b156f9e0efc382db1504f57b10d700e7a1d89d
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6e5e426eb871085915d75fe4b43a5d80ce317875dafbdc13011234bcd92acf4b
 description: |-
   On macOS, the git history commands accept a ticket ID in lowercase, find the file, and then wrongly report that it has no history. Found in the spare pass DEV-1923, with 0.18.0-next.49 in a scratch project whose ticket `ALPH-1` has one commit.
 
@@ -29,5 +35,56 @@ description: |-
   - [ ] Failing tests first, for `history` and `diff` with a lowercase ID.
 
   Whether `lotar show alph-1` and the other commands should accept lowercase IDs too is not part of this ticket.
+
+  Cases the points above leave open:
+  - [ ] Two project folders that differ only in case (possible on Linux): the folder spelled exactly as typed wins.
+  - [ ] The old ID of a moved ticket, typed in lowercase, finds the ticket as its real spelling does. JSON `id` and the messages name the ID the ticket has today, also for a bare number.
 tags:
 - cli
+- spare
+- job-paused
+history:
+- at: 2026-12-26T23:31:39.208555+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-26T23:33:26.916653+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-26T23:33:28.866278+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-26T23:37:10.769986+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-26T23:37:20.919694+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4415f09e27ed0e82aaacfb1a12b156f9e0efc382db1504f57b10d700e7a1d89d
+- at: 2026-12-26T23:37:56.554199+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, job-paused
+- at: 2026-12-26T23:38:54.146920+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6e5e426eb871085915d75fe4b43a5d80ce317875dafbdc13011234bcd92acf4b
+- at: 2026-12-26T23:39:23.765752+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +4 -0 lines
+fix_provider: codex

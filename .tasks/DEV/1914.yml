@@ -1,11 +1,12 @@
 title: Automation end rules can't see a status set while the job runs, so a ticket set Blocked still starts the next agent
-status: Merging
+status: Blocked
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
+assignee: '@fix'
 created: 2026-12-26T22:34:35.647831+00:00
-modified: 2026-12-26T23:29:39.998192+00:00
+modified: 2026-12-26T23:35:49.907034+00:00
+due_date: 2026-12-27T04:00:00+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -14,6 +15,7 @@ relationships:
   - DEV-1909
   - DEV-1921
   - DEV-1922
+  - DEV-1523
 comments:
 - date: 2026-12-26T22:55:11.908880+00:00
   author: claude
@@ -93,9 +95,41 @@ comments:
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52022067732, on `ecb97aeb6140` before a clean rebase'
     - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
       result: passed
+- date: 2026-12-26T23:32:45.127470+00:00
+  author: automation
+  text: 'DEV-1914 is on main (`@localtaskrepo/lotar` at `2dbbcd242`, `step lotar` at `547b938b6`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check. Not Done: tag continues says its Done when is still open, so @fix continues it.'
+  report:
+    commits:
+    - hash: 2dbbcd2423dfc4d203b045bb1471e7493eee9edc
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
+- date: 2026-12-26T23:35:34.855602+00:00
+  author: claude
+  text: |-
+    Waiting for the next lotar build: the fix is on `main`, but not in the installed lotar yet.
+
+    - **Installed:** `0.18.0-next.49`. It rejects the new key: ``unknown field `status`, expected `error` or `pause` ``.
+    - **No build has it yet:** `2dbbcd242` is in no `next` tag; `next.50` was cut before the merge.
+    - **Same rules file, built from this branch (`c7e44bad5`):** `lotar config validate` accepts it.
+    - **When:** `lotar-next` upgrades hourly, so the check is due 2026-12-27 04:00 UTC (20:00 on Dec 26 here). That time is my estimate, it depends on `main` being green.
+    - No files changed in this job.
+  report:
+    checks:
+    - command: lotar config validate, installed 0.18.0-next.49
+      result: failed
+      reason: build predates the commit
+    - command: lotar config validate, built from c7e44bad5
+      result: passed
+    next: 'From 2026-12-27 04:00 UTC: if the installed lotar is newer than next.50 and holds 2dbbcd242, run lotar config validate on a scratch rules file with not: { job: { status: Blocked } }, tick the last box, set Done; then STD-1500 can change its rules'
+  job: job-20261226T233309.515Z-11
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3239f3b4c5a5afe7143f75e76f1c944043705a418d068769e76523647f528459
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A376c1e4dccb2b58dfcaf4c48d177a0eeecd2267b264ccd4aca61b20741a8c792
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af5ac77605f103517f3173ef260cc4b05781be3c76dc43275a9eec71552fbb9b0
+releases:
+- 34
 description: |-
   A ticket someone sets to a waiting status while its job runs still gets that job's end rules, and they can start the next agent. A rule can't prevent it: its conditions see the ticket before the recorded status is applied. Found in STD-1500 (2026-12-26), reproduced with lotar 0.18.0-next.48.
 
@@ -133,8 +167,7 @@ description: |-
 tags:
 - agent
 - spare
-- continues
-- live-pending
+- waits
 custom_fields:
   finding: automation:job-recorded-status
 history:
@@ -236,4 +269,57 @@ history:
   - field: tags
     old: agent, spare, continues
     new: agent, spare, continues, live-pending
+- at: 2026-12-26T23:32:44.346822+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-26T23:32:47.658856+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-26T23:32:51.218851+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, spare, continues, live-pending
+    new: agent, spare, continues, live-closing
+- at: 2026-12-26T23:32:52.384424+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, spare, continues, live-closing
+    new: agent, spare, continues
+- at: 2026-12-26T23:32:53.446905+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+  - field: tags
+    old: agent, spare, continues
+    new: agent, spare
+- at: 2026-12-26T23:34:21.154981+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af5ac77605f103517f3173ef260cc4b05781be3c76dc43275a9eec71552fbb9b0
+- at: 2026-12-26T23:35:37.464848+00:00
+  actor: claude
+  changes:
+  - field: due_date
+    new: 2026-12-27T04:00:00+00:00
+  - field: tags
+    old: agent, spare
+    new: agent, spare, waits
+- at: 2026-12-26T23:35:49.907034+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
 fix_provider: claude

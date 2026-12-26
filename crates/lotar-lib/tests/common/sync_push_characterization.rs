@@ -4,7 +4,9 @@
 //! renders a trace of report entries, warnings, the remote request sequence
 //! and the pending-link journal. The expected traces were captured from the
 //! provider-specific implementation before it was consolidated, so the shared
-//! orchestration must reproduce them exactly.
+//! orchestration must reproduce them exactly. Since DEV-1912 a status or state
+//! change the remote refused fails the entry; the Jira remote here leads only to
+//! `Done`, so a push of `Todo` shows that.
 use crate::utils::time::Rfc3339;
 use jiff::Timestamp;
 
@@ -259,6 +261,76 @@ fn push_create_failure_leaves_indeterminate_pending_link() {
     }
 }
 
+/// Map `status` on the remote: Jira's `status` or GitHub's `state`, always to `value`.
+fn map_status(remote: &mut SyncRemoteConfig, value: &str) {
+    let field = match remote.provider {
+        SyncProvider::Jira => "status",
+        SyncProvider::Github => "state",
+    };
+    remote.mapping.insert("status".into(), serde_yaml_ng::from_str(&format!("{{field: {field}, set: {value}}}")).unwrap());
+}
+
+#[test]
+fn push_applies_the_status_of_a_new_or_linked_issue() {
+    let (_temp, resolver, mut remote) = fixture(SyncProvider::Jira);
+    map_status(&mut remote, "Done");
+    let id = task_with_reference(&resolver, "Local title", "jira", Some("ENG-7"));
+    let server = scripted_remote(SyncProvider::Jira, vec![]);
+    insta_like(SyncProvider::Jira, "update-status", &run_push(&resolver, &remote, Some(&server), Some(&id), false));
+
+    let (_temp, resolver, mut remote) = fixture(SyncProvider::Github);
+    map_status(&mut remote, "closed");
+    remote.mapping.insert("reason".into(), serde_yaml_ng::from_str("{field: state_reason, set: not_planned}").unwrap());
+    let id = task_with_reference(&resolver, "New work", "", None);
+    let server = scripted_remote(SyncProvider::Github, vec![]);
+    insta_like(SyncProvider::Github, "create-closed", &run_push(&resolver, &remote, Some(&server), Some(&id), false));
+    let close = server.requests().into_iter().find(|request| request.method == "PATCH").unwrap();
+    assert_eq!(serde_json::from_str::<JsonValue>(&close.body).unwrap(), json!({"state": "closed", "state_reason": "not_planned"}));
+}
+
+/// Jira offers no transition to the status an issue already has.
+#[test]
+fn push_create_succeeds_when_the_new_jira_issue_starts_in_the_wanted_status() {
+    let (_temp, resolver, remote) = fixture(SyncProvider::Jira);
+    let id = task_with_reference(&resolver, "New work", "", None);
+    let server = MockApi::start(|request| {
+        if request.method == "GET" && request.path.starts_with("/rest/api/3/issue/ENG-9?") {
+            return (200, json!({"key": "ENG-9", "fields": {"status": {"name": "TODO"}}}));
+        }
+        (200, respond(SyncProvider::Jira, &request.method, &request.path))
+    });
+    insta_like(SyncProvider::Jira, "create-in-status", &run_push(&resolver, &remote, Some(&server), Some(&id), false));
+}
+
+#[test]
+fn push_create_with_a_refused_status_fails_but_keeps_the_link() {
+    for provider in [SyncProvider::Jira, SyncProvider::Github] {
+        let (_temp, resolver, mut remote) = fixture(provider);
+        let refused = match provider {
+            SyncProvider::Jira => {
+                map_status(&mut remote, "Done");
+                ("POST", "/rest/api/3/issue/ENG-9/transitions")
+            }
+            SyncProvider::Github => {
+                map_status(&mut remote, "closed");
+                ("PATCH", "/repos/org/repo/issues/9")
+            }
+        };
+        let id = task_with_reference(&resolver, "New work", "", None);
+        let server = scripted_remote(provider, vec![refused]);
+        let out = run_push(&resolver, &remote, Some(&server), Some(&id), false);
+        insta_like(provider, "create-status-fails", &out);
+        let (_, expected) = reference_for(provider, 9);
+        assert_eq!(stored_references(&resolver, &id), vec![expected]);
+
+        // The next push updates that issue instead of creating a second one.
+        let server = scripted_remote(provider, vec![]);
+        let out = run_push(&resolver, &remote, Some(&server), Some(&id), false);
+        assert!(out.entries.len() == 1 && out.entries[0].starts_with("updated "), "{:?}", out.entries);
+        assert!(!out.requests.iter().any(|line| line == "POST /rest/api/3/issue" || line == "POST /repos/org/repo/issues"), "{:?}", out.requests);
+    }
+}
+
 /// Compare a scenario trace with its recorded expectation.
 fn insta_like(provider: SyncProvider, scenario: &str, out: &Outcome) {
     let mut actual = String::new();
@@ -296,11 +368,26 @@ impl ProviderName for SyncProvider {
 
 fn expected_trace(key: &str) -> String {
     let trace = match key {
+        "github:create-closed" => {
+            r#"entry created task=TEST-1 ref=org/repo#9 msg=Created fields: state, title fields=
+request POST /repos/org/repo/issues
+request PATCH /repos/org/repo/issues/9
+journal pending=0 refs=[]
+"#
+        }
         "github:create-fails" => {
             r#"entry failed task=TEST-1 ref=- msg=Failed to create GitHub issue: Validation error: Remote API error (HTTP 500): {"message":"boom"} fields=
 warning Failed to create GitHub issue for TEST-1: Validation error: Remote API error (HTTP 500): {"message":"boom"}; Validation error: Indeterminate sync creation in ROOT/.sync-pending.json. Creation will not be retried. Inspect the remote issues and local tasks, fill the missing task_id/reference in this journal with the verified identity, then retry the same project/remote. Remove an intent only after verifying creation did not occur.
 request POST /repos/org/repo/issues
 journal pending=1 refs=[-]
+"#
+        }
+        "github:create-status-fails" => {
+            r#"entry failed task=TEST-1 ref=org/repo#9 msg=org/repo#9 created, state not set: Validation error: Remote API error (HTTP 500): {"message":"boom"} fields=title
+warning org/repo#9 created, state not set: Validation error: Remote API error (HTTP 500): {"message":"boom"}
+request POST /repos/org/repo/issues
+request PATCH /repos/org/repo/issues/9
+journal pending=0 refs=[]
 "#
         }
         "github:create" => {
@@ -357,13 +444,35 @@ request POST /rest/api/3/issue
 journal pending=1 refs=[-]
 "#
         }
-        "jira:create" => {
+        "jira:create-in-status" => {
             r#"entry created task=TEST-1 ref=ENG-9 msg=Created fields: issuetype, project, status, summary fields=
-warning Jira status transition for ENG-9 failed: Validation error: No Jira transition leads to status 'Todo'; available from here: Done
 request GET /rest/api/3/project/ENG
 request GET /rest/api/3/issuetype/project?projectId=1
 request POST /rest/api/3/issue
 request GET /rest/api/3/issue/ENG-9/transitions
+request GET /rest/api/3/issue/ENG-9?fields=status
+journal pending=0 refs=[]
+"#
+        }
+        "jira:create-status-fails" => {
+            r#"entry failed task=TEST-1 ref=ENG-9 msg=ENG-9 created, status not set: Validation error: Remote API error (HTTP 500): {"message":"boom"} fields=summary,project,issuetype
+warning ENG-9 created, status not set: Validation error: Remote API error (HTTP 500): {"message":"boom"}
+request GET /rest/api/3/project/ENG
+request GET /rest/api/3/issuetype/project?projectId=1
+request POST /rest/api/3/issue
+request GET /rest/api/3/issue/ENG-9/transitions
+request POST /rest/api/3/issue/ENG-9/transitions
+journal pending=0 refs=[]
+"#
+        }
+        "jira:create" => {
+            r#"entry failed task=TEST-1 ref=ENG-9 msg=ENG-9 created, status not set: Validation error: No Jira transition leads to status 'Todo'; available from here: Done fields=summary,project,issuetype
+warning ENG-9 created, status not set: Validation error: No Jira transition leads to status 'Todo'; available from here: Done
+request GET /rest/api/3/project/ENG
+request GET /rest/api/3/issuetype/project?projectId=1
+request POST /rest/api/3/issue
+request GET /rest/api/3/issue/ENG-9/transitions
+request GET /rest/api/3/issue/ENG-9?fields=status
 journal pending=0 refs=[]
 "#
         }
@@ -375,9 +484,9 @@ journal pending=0 refs=[]
 "#
         }
         "jira:update-fetch-fails" => {
-            r#"entry updated task=TEST-1 ref=ENG-7 msg=- fields=summary,status
+            r#"entry failed task=TEST-1 ref=ENG-7 msg=ENG-7 updated, status not set: Validation error: Remote API error (HTTP 500): {"message":"boom"} fields=summary
 warning Jira issue ENG-7 fetch failed; skipping diff: Validation error: Remote API error (HTTP 500): {"message":"boom"}
-warning Jira status transition for ENG-7 failed: Validation error: Remote API error (HTTP 500): {"message":"boom"}
+warning ENG-7 updated, status not set: Validation error: Remote API error (HTTP 500): {"message":"boom"}
 request GET /rest/api/3/project/ENG
 request GET /rest/api/3/issuetype/project?projectId=1
 request GET /rest/api/3/issue/ENG-7?fields=summary%2Cstatus
@@ -387,22 +496,24 @@ journal pending=0 refs=[]
 "#
         }
         "jira:update-no-diff" => {
-            r#"entry updated task=TEST-1 ref=ENG-7 msg=- fields=status
-warning Jira status transition for ENG-7 failed: Validation error: No Jira transition leads to status 'Todo'; available from here: Done
+            r#"entry failed task=TEST-1 ref=ENG-7 msg=ENG-7 not changed, status not set: Validation error: No Jira transition leads to status 'Todo'; available from here: Done fields=
+warning ENG-7 not changed, status not set: Validation error: No Jira transition leads to status 'Todo'; available from here: Done
 request GET /rest/api/3/project/ENG
 request GET /rest/api/3/issuetype/project?projectId=1
 request GET /rest/api/3/issue/ENG-7?fields=summary%2Cstatus
 request GET /rest/api/3/issue/ENG-7/transitions
+request GET /rest/api/3/issue/ENG-7?fields=status
 journal pending=0 refs=[]
 "#
         }
         "jira:update-partial-failure" => {
             r#"entry failed task=TEST-1 ref=ENG-7 msg=Failed to update Jira issue: Validation error: Remote API error (HTTP 500): {"message":"boom"} fields=
-entry updated task=TEST-2 ref=ENG-8 msg=- fields=summary,status
-warning Jira status transition for ENG-8 failed: Validation error: No Jira transition leads to status 'Todo'; available from here: Done
+entry failed task=TEST-2 ref=ENG-8 msg=ENG-8 updated, status not set: Validation error: No Jira transition leads to status 'Todo'; available from here: Done fields=summary
 warning Failed to update Jira issue ENG-7: Validation error: Remote API error (HTTP 500): {"message":"boom"}
+warning ENG-8 updated, status not set: Validation error: No Jira transition leads to status 'Todo'; available from here: Done
 request GET /rest/api/3/issue/ENG-7?fields=summary%2Cstatus
 request GET /rest/api/3/issue/ENG-8/transitions
+request GET /rest/api/3/issue/ENG-8?fields=status
 request GET /rest/api/3/issue/ENG-8?fields=summary%2Cstatus
 request GET /rest/api/3/issuetype/project?projectId=1
 request GET /rest/api/3/project/ENG
@@ -411,14 +522,26 @@ request PUT /rest/api/3/issue/ENG-8
 journal pending=0 refs=[]
 "#
         }
-        "jira:update" => {
+        "jira:update-status" => {
             r#"entry updated task=TEST-1 ref=ENG-7 msg=- fields=summary,status
-warning Jira status transition for ENG-7 failed: Validation error: No Jira transition leads to status 'Todo'; available from here: Done
 request GET /rest/api/3/project/ENG
 request GET /rest/api/3/issuetype/project?projectId=1
 request GET /rest/api/3/issue/ENG-7?fields=summary%2Cstatus
 request PUT /rest/api/3/issue/ENG-7
 request GET /rest/api/3/issue/ENG-7/transitions
+request POST /rest/api/3/issue/ENG-7/transitions
+journal pending=0 refs=[]
+"#
+        }
+        "jira:update" => {
+            r#"entry failed task=TEST-1 ref=ENG-7 msg=ENG-7 updated, status not set: Validation error: No Jira transition leads to status 'Todo'; available from here: Done fields=summary
+warning ENG-7 updated, status not set: Validation error: No Jira transition leads to status 'Todo'; available from here: Done
+request GET /rest/api/3/project/ENG
+request GET /rest/api/3/issuetype/project?projectId=1
+request GET /rest/api/3/issue/ENG-7?fields=summary%2Cstatus
+request PUT /rest/api/3/issue/ENG-7
+request GET /rest/api/3/issue/ENG-7/transitions
+request GET /rest/api/3/issue/ENG-7?fields=status
 journal pending=0 refs=[]
 "#
         }
