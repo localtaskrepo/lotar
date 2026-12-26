@@ -1,19 +1,81 @@
 title: 'A release loses its archived tickets: once shipped work is archived, it shows 0/0 done and ''No tickets yet'''
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-26T19:19:34.003277+00:00
-modified: 2026-12-26T19:42:05.320309+00:00
+modified: 2026-12-26T19:58:36.405627+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1901
   - DEV-1847
   - DEV-1038
+comments:
+- date: 2026-12-26T19:51:50.923549+00:00
+  author: claude
+  text: |-
+    A release now keeps its archived tickets: they count and are listed everywhere, marked as archived.
+
+    - **CLI, REST, MCP:** `release list` and `show` count archived tickets as done or open. `show` lists them, ending in `| archived` in the text output. Deleted tickets still don't count.
+    - **Releases page:** archived tickets carry an "Archived" tag. They can't be dragged or selected, and "Select all" skips them. Counts match the CLI, also with a project picked and while searching.
+    - **Unchanged:** `released` rules skip archived tickets, the backlog leaves them out, and changing their releases still needs `--force-archived`.
+    - **Docs:** `docs/help/releases.md`, `docs/help/mcp-tools.md` and `docs/openapi.json` say so.
+    - **Tests:** the new Rust and UI tests failed before the fix; a new browser test covers the page.
+    - **Test run note:** one Rust test (`done_archives_and_removes_versions_main_supersedes`) was cut off when the session stopped; rerun alone, it passed.
+    - **Merge:** no conflict with `main`, and `main` has no newer commits on these files.
+    - No guidance correction needed.
+
+    **Before / after, desktop light** (1.0.0 went from 0 to 2 done)
+    ![before](attachment:releases-before-light-1440.469537d28c98f255f4d62f3e09ac712d.png)
+    ![after](attachment:releases-after-light-1440.ec12145eb9585bcab1444b789ea2c010.png)
+
+    **Before / after, phone dark**
+    ![before](attachment:releases-before-dark-390.9a982debeaa94ff84f5a9caf320dc2a3.png)
+    ![after](attachment:releases-after-dark-390.dd59cc0e640b5a15dca0dc9e3b47eb5a.png)
+
+    **Other sizes**
+    - 1440 dark: [before](attachment:releases-before-dark-1440.90da175f48f3163d3b7b6d4f7d111075.png), [after](attachment:releases-after-dark-1440.2947fec543ddd9a9fd7a7527f488563b.png)
+    - 1920 light: [before](attachment:releases-before-light-1920.9160bfe7b536060d41f0cfc04278bd54.png), [after](attachment:releases-after-light-1920.0a8de918695f6e5e8bcfdd2d93db9f55.png)
+    - 1920 dark: [before](attachment:releases-before-dark-1920.b193c139a92ff60385cca4cf6eecf3c7.png), [after](attachment:releases-after-dark-1920.f890d4f7ed76dae1b9c5ac09b3dfe265.png)
+    - 390 light: [before](attachment:releases-before-light-390.685b3652870f22cd1dd8b02046315ad8.png), [after](attachment:releases-after-light-390.906b00104fa6a212bbe8897f1a97ca01.png)
+  report:
+    commits:
+    - hash: da6310cc0
+      what: releases count and list their archived tickets
+    checks:
+    - command: npm run lint (run in its parts)
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/release/)'
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/openapi|archiv|mcp_tools|tool_schema|docs/)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: Lighthouse agentic-browsing audit
+      result: not_run
+      reason: not part of the targeted checks; labels and disabled states read from the accessibility tree
+    next: Review and merge agent/DEV-1902
+  job: job-20261226T192051.595Z-18
+- date: 2026-12-26T19:58:27.093757+00:00
+  author: automation
+  text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
+  job: job-20261226T195509.523Z-4
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A47a74c3a9881d4753f4ce9d375403f371e116b7922edbd0908519bb7719cc91f
+- attachment: releases-after-dark-1440.2947fec543ddd9a9fd7a7527f488563b.png
+- attachment: releases-after-dark-1920.f890d4f7ed76dae1b9c5ac09b3dfe265.png
+- attachment: releases-after-dark-390.dd59cc0e640b5a15dca0dc9e3b47eb5a.png
+- attachment: releases-after-light-1440.ec12145eb9585bcab1444b789ea2c010.png
+- attachment: releases-after-light-1920.0a8de918695f6e5e8bcfdd2d93db9f55.png
+- attachment: releases-after-light-390.906b00104fa6a212bbe8897f1a97ca01.png
+- attachment: releases-before-dark-1440.90da175f48f3163d3b7b6d4f7d111075.png
+- attachment: releases-before-dark-1920.b193c139a92ff60385cca4cf6eecf3c7.png
+- attachment: releases-before-dark-390.9a982debeaa94ff84f5a9caf320dc2a3.png
+- attachment: releases-before-light-1440.469537d28c98f255f4d62f3e09ac712d.png
+- attachment: releases-before-light-1920.9160bfe7b536060d41f0cfc04278bd54.png
+- attachment: releases-before-light-390.685b3652870f22cd1dd8b02046315ad8.png
 description: |-
   Found in spare pass DEV-1901, reproduced with the installed lotar 0.18.0-next.45 in a scratch project.
 
@@ -33,15 +95,16 @@ description: |-
 
   ## Done when
 
-  - [ ] A failing test first, next to those in `crates/lotar-lib/tests/dev393_releases_test.rs`: a release with one active and one archived ticket counts and lists both.
-  - [ ] `release list` and `release show` (text and JSON), `GET /api/releases/list` and `/get`, MCP `release_list` and `release_get` count archived tickets in `task_count`, `done_count` and `open_count`; `show` and `get` list them. The text output marks them `archived`.
-  - [ ] Soft-deleted tickets stay uncounted and unlisted.
-  - [ ] Unchanged: `released` rules skip archived tickets (DEV-1038), `release backlog` leaves them out, and changing their releases still needs `--force-archived`.
-  - [ ] The Releases page shows archived tickets in their release, marked as archived and not draggable. Its counts agree with the CLI, also with a project picked and while searching. Checked in a browser.
-  - [ ] `docs/help/releases.md` says that archived tickets count, and `docs/openapi.json` agrees.
+  - [x] A failing test first, next to those in `crates/lotar-lib/tests/dev393_releases_test.rs`: a release with one active and one archived ticket counts and lists both.
+  - [x] `release list` and `release show` (text and JSON), `GET /api/releases/list` and `/get`, MCP `release_list` and `release_get` count archived tickets in `task_count`, `done_count` and `open_count`; `show` and `get` list them. The text output marks them `archived`.
+  - [x] Soft-deleted tickets stay uncounted and unlisted.
+  - [x] Unchanged: `released` rules skip archived tickets (DEV-1038), `release backlog` leaves them out, and changing their releases still needs `--force-archived`.
+  - [x] The Releases page shows archived tickets in their release, marked as archived and not draggable. Its counts agree with the CLI, also with a project picked and while searching. Checked in a browser.
+  - [x] `docs/help/releases.md` says that archived tickets count, and `docs/openapi.json` agrees.
 tags:
 - releases
 - spare
+- ui
 history:
 - at: 2026-12-26T19:19:52.194654+00:00
   actor: claude
@@ -75,3 +138,115 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A47a74c3a9881d4753f4ce9d375403f371e116b7922edbd0908519bb7719cc91f
+- at: 2026-12-26T19:50:40.248347+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-after-dark-1440.2947fec543ddd9a9fd7a7527f488563b.png
+- at: 2026-12-26T19:50:40.381562+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-after-dark-1920.f890d4f7ed76dae1b9c5ac09b3dfe265.png
+- at: 2026-12-26T19:50:40.531306+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-after-dark-390.dd59cc0e640b5a15dca0dc9e3b47eb5a.png
+- at: 2026-12-26T19:50:40.660019+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-after-light-1440.ec12145eb9585bcab1444b789ea2c010.png
+- at: 2026-12-26T19:50:40.793126+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-after-light-1920.0a8de918695f6e5e8bcfdd2d93db9f55.png
+- at: 2026-12-26T19:50:40.928699+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-after-light-390.906b00104fa6a212bbe8897f1a97ca01.png
+- at: 2026-12-26T19:50:41.062900+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-before-dark-1440.90da175f48f3163d3b7b6d4f7d111075.png
+- at: 2026-12-26T19:50:41.197215+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-before-dark-1920.b193c139a92ff60385cca4cf6eecf3c7.png
+- at: 2026-12-26T19:50:41.325523+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-before-dark-390.9a982debeaa94ff84f5a9caf320dc2a3.png
+- at: 2026-12-26T19:50:41.466569+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-before-light-1440.469537d28c98f255f4d62f3e09ac712d.png
+- at: 2026-12-26T19:50:41.604193+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-before-light-1920.9160bfe7b536060d41f0cfc04278bd54.png
+- at: 2026-12-26T19:50:41.731852+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-before-light-390.685b3652870f22cd1dd8b02046315ad8.png
+- at: 2026-12-26T19:50:45.603069+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: releases, spare
+    new: releases, spare, ui
+- at: 2026-12-26T19:50:52.006808+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T19:50:56.868313+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T19:51:21.497+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T19:51:26.150574+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T19:51:30.017588+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T19:51:34.432154+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T19:54:56.251842+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-26T19:58:36.405627+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+fix_provider: claude

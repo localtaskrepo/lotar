@@ -1,0 +1,50 @@
+title: lotar release backlog with a query that matches nothing says every open ticket is in a release
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-26T19:51:28.033744+00:00
+modified: 2026-12-26T19:57:10.206200+00:00
+effort: 2.25pt
+relationships:
+  related:
+  - DEV-1903
+description: |-
+  `lotar release backlog <query>` prints "Every open ticket is in a release." whenever its list is empty, even if only the query matched nothing.
+
+  ## Evidence
+  Reproduced with `0.18.0-next.45` in a scratch workspace that has open tickets without a release:
+
+  - `lotar release backlog` lists those tickets.
+  - `lotar release backlog zzzz` and `lotar release backlog status:done` print "Every open ticket is in a release."
+  - The JSON output is right (total 0).
+  - `lotar sprint backlog` says "No backlog tasks matched the provided filters." in the same case.
+
+  Cause: the `shown.is_empty()` branch in `crates/lotar-lib/src/cli/handlers/release.rs` (about line 254) doesn't look at the query.
+
+  ## Done when
+  - [ ] A test that fails before the fix covers a query without matches while open tickets have no release.
+  - [ ] With a query that matches nothing, the message says that no ticket matched it.
+  - [ ] Without a query, an empty backlog still prints "Every open ticket is in a release."
+  - [ ] JSON output is unchanged.
+tags:
+- cli
+- spare
+history:
+- at: 2026-12-26T19:52:09.041598+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt
+- at: 2026-12-26T19:57:09.732832+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-26T19:57:10.206200+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

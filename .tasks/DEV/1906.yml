@@ -1,0 +1,49 @@
+title: Sprint backlog lists tickets without a saved position as AB-1, AB-10, AB-2, and saves that order
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-26T19:50:44.443148+00:00
+modified: 2026-12-26T19:57:06.876600+00:00
+effort: 2.25pt
+relationships:
+  related:
+  - DEV-1903
+description: |-
+  Tickets without a saved backlog position are listed in text order: AB-1, AB-10, AB-11, AB-12, AB-2. Moving one ticket then saves that wrong order.
+
+  ## Evidence
+  Reproduced with `0.18.0-next.45` in a scratch workspace with AB-1 to AB-12 and no saved order:
+
+  - `lotar sprint backlog` lists AB-1, AB-10, AB-11, AB-12, AB-2 and so on. With the default limit of 20, low numbers can drop off the list.
+  - `lotar sprint order AB-9 --before AB-4` writes AB-11, AB-12, AB-9, AB-4 in that text order to `@sprints/backlog.yml`.
+  - `lotar list --sort-by priority` puts ties in number order.
+
+  Cause: `project_order` in `crates/lotar-tasks/src/services/task_order.rs` collects unlisted IDs in a `BTreeSet<String>`. `task_query.rs` and `changelog.rs` sort with `compare_task_ids` (`crates/lotar-core/src/storage/identity.rs`). The backlog REST endpoints and the web Manual order probably share this code; that was not tested.
+
+  ## Done when
+  - [ ] A test that fails before the fix covers a project with more than 10 unlisted tickets: AB-2 comes before AB-10.
+  - [ ] `lotar sprint backlog`, `lotar sprint order` and the backlog REST endpoints place unlisted tickets in number order.
+  - [ ] Positions already saved in `@sprints/backlog.yml` stay as they are.
+  - [ ] `docs/help/sprints.md` ("Manual backlog ordering") agrees with the behaviour.
+tags:
+- backend
+- spare
+history:
+- at: 2026-12-26T19:51:48.231769+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt
+- at: 2026-12-26T19:57:06.447839+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend
+    new: backend, spare
+- at: 2026-12-26T19:57:06.876600+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

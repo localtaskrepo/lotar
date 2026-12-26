@@ -1,12 +1,57 @@
 title: 'Spare pass (2026-12-25T07, round 19): repo health and quality for @localtaskrepo/lotar'
-status: InProgress
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-26T19:25:45.366880+00:00
-modified: 2026-12-26T19:44:36.280786+00:00
+modified: 2026-12-26T19:54:59.834726+00:00
 effort: 1.71pt
+relationships:
+  related:
+  - DEV-1905
+  - DEV-1906
+  - DEV-1907
+  - DEV-123
+comments:
+- date: 2026-12-26T19:52:21.123183+00:00
+  author: claude
+  text: |-
+    **Three small bugs found and filed; nothing to commit, because this pass changes no code.**
+
+    - DEV-1905: `lotar init --copy-from` drops the type of custom fields and the colour of tags.
+    - DEV-1906: the sprint backlog lists AB-10 before AB-2, and moving a ticket saves that order.
+    - DEV-1907: `lotar release backlog <query>` says every open ticket is in a release when only the query matched nothing.
+    - All three were reproduced in scratch projects; no open ticket covers them.
+    - Security: no open Dependabot or secret alerts on GitHub, none listed for code scanning. `cargo audit` isn't installed, so `cargo deny` stood in.
+    - Dependencies: 10 small npm updates, plus majors for `mermaid` and TypeScript (DEV-123), left for your monthly pass. Outdated Cargo crates were not listed.
+    - Not covered: the web UI in a browser, a full comparison of docs and code, test coverage, and the four named skills step by step.
+
+    Filed: DEV-1905, DEV-1906, DEV-1907
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: npx knip
+      result: failed
+      reason: 8 unused exported types, known from earlier passes
+    - command: node ~/Development/standards/scripts/repos.ts lotar
+      result: failed
+      reason: 2 known lines, AGENTS.md at its size limit and DEV-1423 past due
+    - command: npm run lint
+      result: not_run
+      reason: no code changed
+    - command: npm test
+      result: not_run
+      reason: no code changed
+    - command: npm run smoke
+      result: not_run
+      reason: no code changed
+    next: None here; the three filed tickets wait for the planner
+  job: job-20261226T192621.395Z-21
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac86eb42e1cb62668b0ca5ed02a0ebde09bd87dc99792f982279601898d7a1a99
 description: |-
@@ -51,3 +96,32 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac86eb42e1cb62668b0ca5ed02a0ebde09bd87dc99792f982279601898d7a1a99
+- at: 2026-12-26T19:49:44.007876+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1905"]}'
+- at: 2026-12-26T19:51:06.255514+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1906"]}'
+- at: 2026-12-26T19:51:46.665767+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1907"]}'
+- at: 2026-12-26T19:52:32.540149+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123"]}'
+- at: 2026-12-26T19:54:59.834726+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

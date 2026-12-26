@@ -1,17 +1,17 @@
 title: lotar scan --reanchor removes the anchor of a TODO that is still there, when the scanner stopped reading the file above it
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-26T18:51:10.944693+00:00
-modified: 2026-12-26T19:36:17.200986+00:00
+modified: 2026-12-26T20:04:59.400772+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1890
   - DEV-1899
   - DEV-1900
+  - DEV-1523
 comments:
 - date: 2026-12-26T19:15:11.814410+00:00
   author: claude
@@ -70,9 +70,45 @@ comments:
 
     - `CommentLexer.ambiguous` is now `stopped` (the line), and `CommentLexer::unread_from()` answers what `lost()` asks: stopped, or a literal still open.
     - DEV-1899 waits for DEV-1900, so this ticket can land first. The rebase of DEV-1899 then moves `key_mentions` onto `unread_from()`.
+- date: 2026-12-26T19:57:00.536416+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1898` is in `main`.
+
+    - Rebased `agent/DEV-1898` onto `main` (`1d1c108adbf1`): `85e7bd2e1b89`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 15 min on `85e7bd2e1b89`: https://github.com/localtaskrepo/lotar/actions/runs/51997721671
+    - Fast-forwarded `main` to `85e7bd2e1b89`
+    - Amended the pending `.tasks` changes into the merged commit: `adea3dd471ba`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: adea3dd47
+      what: DEV-1898 lotar scan --reanchor removes the anchor of a TODO that is still there, when the scanner stopped reading the file above it
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51997721671'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51997721671'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51997721671'
+- date: 2026-12-26T20:04:43.943348+00:00
+  author: automation
+  text: DEV-1898 is on main (`@localtaskrepo/lotar` at `adea3dd47`, `step lotar` at `adea3dd47`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: adea3dd471bae3cbe2438a25ace115062fc1abe6
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6ef1fce1030d2b0ead0b578ac5af9424c121609df20f74ba832b6b56924bead1
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af13f7746cfc8c420b5e9da2704f14b57b34fba6b9f0166614abbfee19f446b15
+releases:
+- 34
 description: |-
   Found in spare pass DEV-1890, reproduced with the installed lotar in a scratch project.
 
@@ -186,5 +222,44 @@ history:
     new: '@merge'
   - field: tags
     old: scan, spare, review-passed
+    new: scan, spare
+- at: 2026-12-26T19:57:02.606471+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: scan, spare
+    new: scan, spare, live-pending
+- at: 2026-12-26T20:04:43.065179+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-26T20:04:45.562544+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-26T20:04:48.051060+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: scan, spare, live-pending
+    new: scan, spare, live-closing
+- at: 2026-12-26T20:04:52.969836+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-26T20:04:57.826014+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-26T20:04:59.400772+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: scan, spare, live-closing
     new: scan, spare
 fix_provider: claude

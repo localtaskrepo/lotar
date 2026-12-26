@@ -5,11 +5,13 @@ type: Bug
 reporter: claude
 assignee: '@review-shots'
 created: 2026-12-26T18:51:28.061640+00:00
-modified: 2026-12-26T19:36:42.208432+00:00
+modified: 2026-12-26T20:00:05.084269+00:00
 effort: 2.28pt
 relationships:
   depends_on:
   - DEV-1900
+  blocks:
+  - DEV-1904
   related:
   - DEV-1890
   - DEV-1898
@@ -259,4 +261,9 @@ history:
   - field: status
     old: Reviewing
     new: Blocked
+- at: 2026-12-26T20:00:05.084269+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1904"]}'
 fix_provider: claude

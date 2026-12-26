@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-26T18:51:40.752968+00:00
-modified: 2026-12-26T19:40:28.628334+00:00
+modified: 2026-12-26T20:00:21.977719+00:00
 effort: 2.28pt
 relationships:
   blocks:
@@ -14,6 +14,7 @@ relationships:
   - DEV-1890
   - DEV-1899
   - DEV-1898
+  - DEV-1904
 comments:
 - date: 2026-12-26T19:15:29.202070+00:00
   author: claude
@@ -81,9 +82,16 @@ comments:
     - No UI change. No new findings, so no tickets filed. DEV-1899 already covers the division case and depends on this branch.
     - Guidance: no durable finding.
   job: job-20261226T191615.917Z-15
+- date: 2026-12-26T19:59:26.547637+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1900` onto `main` conflicts in `crates/lotar-core/src/scanner.rs`; lotar aborted the rebase, `agent/DEV-1900` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aed715ecd98aae8294d7dfc960ba8d048659cf52664536e2451f2b184bf32ca48
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9db10d71602b0902e6db55835bd97668fac86051d24d482f9112221b23962f11
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3b4be8a9ad8b68ed56474a7daac76b3befaa727f3dc8043d356daaceea69a63c
 description: |-
   Found in spare pass DEV-1890, reproduced with the installed lotar in a scratch project.
 
@@ -222,4 +230,14 @@ history:
   - field: tags
     old: scan, spare, review-passed
     new: scan, spare
+- at: 2026-12-26T19:59:31.228592+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3b4be8a9ad8b68ed56474a7daac76b3befaa727f3dc8043d356daaceea69a63c
+- at: 2026-12-26T20:00:21.977719+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1904"]}'
 fix_provider: claude

@@ -1,0 +1,57 @@
+title: lotar init --copy-from drops custom field types and tag colours
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-26T19:49:12.827654+00:00
+modified: 2026-12-26T19:51:54.477612+00:00
+effort: 2.25pt
+relationships:
+  related:
+  - DEV-1903
+  - DEV-1747
+  - DEV-1856
+description: |-
+  `lotar init --copy-from <PROJECT>` copies the names of custom fields and tags, but not their properties. A `version` field becomes a plain field, and a coloured tag loses its colour.
+
+  ## Evidence
+  Reproduced with `0.18.0-next.45` in a scratch workspace:
+
+  - Source project BACK has `custom.fields: [product, {name: affects, type: version}]` and the tag `{name: ui, color: green}`.
+  - `lotar init --project Front --prefix FRNT --copy-from BACK --workflow agile -y` writes plain `affects` and `ui`.
+  - `lotar add a --project FRNT --field affects=zzz` is then accepted; BACK refuses it as not a version.
+  - `lotar list --project FRNT 'affects<0.14'` fails: `'affects' is not a version field`.
+
+  Cause: `copy_from_project` in `crates/lotar-lib/src/cli/handlers/config/init/mod.rs` copies `target.tags` and `target.custom_fields`, but never `tag_properties` or `custom_field_properties`. `docs/help/templates.md` and `docs/help/config.md` say tags and custom fields are copied. DEV-1747 and DEV-1856 fixed similar gaps for statuses.
+
+  ## Done when
+  - [ ] A test that fails before the fix covers a typed custom field and a coloured tag copied with `--copy-from`.
+  - [ ] The new project keeps all properties of the copied custom fields and tags; version checks and version filters work in it as in the source.
+  - [ ] Tags or fields given on the command line or by the workflow still win as they do today, with a test for one such case.
+  - [ ] `docs/help/templates.md` and `docs/help/config.md` agree with the behaviour.
+tags:
+- cli
+- spare
+history:
+- at: 2026-12-26T19:49:59.856582+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1747","DEV-1856"]}'
+- at: 2026-12-26T19:51:23.039535+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt
+- at: 2026-12-26T19:51:48.910614+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-26T19:51:54.477612+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

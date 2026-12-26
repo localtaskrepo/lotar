@@ -25,6 +25,8 @@ const FILE_TYPES: &[(&str, &str)] = &[
     ("kotlin", "//"),
     ("dart", "//"),
     ("fsharp", "//"),
+    ("scss", "//"),
+    ("less", "//"),
     ("lua", "--"),
     // Hash-based comment languages
     ("py", "#"),
@@ -85,6 +87,7 @@ use rayon::prelude::*;
 use regex::Regex;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::LazyLock;
 
 /// Byte length of the first character; callers only pass the non-empty rest of a line.
 fn first_char_len(rest: &str) -> usize {
@@ -106,9 +109,10 @@ impl CommentLexer {
 
     // Conservative lexical subset, not a language parser. Unsupported literal
     // forms or unterminated ordinary quotes stop further discovery in the source.
-    fn ranges(&mut self, line: &str, extension: &str) -> Vec<std::ops::Range<usize>> {
-        let mut ranges = Vec::new();
-        let mut index = 0;
+    /// Read `line` from byte `index` on, adding its comments to `ranges`.
+    /// Returns where reading ended: the line's end, or in a file that embeds
+    /// other languages the start of a script or style tag.
+    fn read(&mut self, line: &str, mut index: usize, extension: &str, ranges: &mut Vec<std::ops::Range<usize>>) -> usize {
         let single = Scanner::get_comment_token(extension);
         let (open, close) = Scanner::block_tokens_for(extension);
         while index < line.len() && !self.ambiguous {
@@ -124,7 +128,7 @@ impl CommentLexer {
                     } else if line[index..].starts_with(open) {
                         if !matches!(extension, "rs" | "rust" | "swift" | "scala" | "kotlin") {
                             self.ambiguous = true;
-                            return ranges;
+                            return line.len();
                         }
                         depth += 1;
                         index += open.len();
@@ -165,6 +169,14 @@ impl CommentLexer {
             if let Some((open, close)) = block {
                 index += open.len();
                 self.block = Some((open, close, 1));
+                continue;
+            }
+            if embeds_blocks(extension) && embedded_element(tail).is_some() {
+                return index;
+            }
+            if matches!(extension, "css" | "scss" | "less") && tail.starts_with("url(") && !tail[4..].trim_start().starts_with(['"', '\'']) {
+                // An unquoted address may hold `//` or `/*`.
+                index += tail.find(')').unwrap_or(tail.len());
                 continue;
             }
             let token = single.filter(|token| tail.starts_with(token)).or_else(|| {
@@ -221,7 +233,138 @@ impl CommentLexer {
         if self.quote.as_ref().is_some_and(|(_, _, multiline)| !multiline) {
             self.ambiguous = true;
         }
-        ranges
+        line.len()
+    }
+}
+
+/// File types whose `<script>` and `<style>` blocks hold another language.
+fn embeds_blocks(extension: &str) -> bool {
+    matches!(extension, "vue" | "svelte" | "html" | "htm")
+}
+
+/// The element whose tag starts `tail` with `prefix` (`<` or `</`), when it
+/// is one whose content is another language.
+fn tagged_element(tail: &str, prefix: &str) -> Option<&'static str> {
+    let name = tail.strip_prefix(prefix)?;
+    ["script", "style"].into_iter().find(|element| {
+        name.get(..element.len()).is_some_and(|start| start.eq_ignore_ascii_case(element))
+            && name[element.len()..].chars().next().is_none_or(|c| c.is_whitespace() || matches!(c, '>' | '/'))
+    })
+}
+
+fn embedded_element(tail: &str) -> Option<&'static str> {
+    tagged_element(tail, "<")
+}
+
+/// The language a block is read as, from the attributes of its tag. One that
+/// is neither JS/TS nor CSS, such as `type="text/template"`, is read as
+/// markup (`xml`): only `<!-- -->` comments count.
+fn embedded_language(element: &str, attributes: &str) -> &'static str {
+    static ATTRIBUTE: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r#"(?i)(?:^|\s)(lang|type)\s*=\s*["']?([^\s"'>;]*)"#).expect("the attribute pattern is valid"));
+    let value = |name: &str| ATTRIBUTE.captures_iter(attributes).find(|found| found[1].eq_ignore_ascii_case(name)).map(|found| found[2].to_ascii_lowercase());
+    let language = value("lang").or_else(|| value("type")).unwrap_or_default();
+    let language = language.rsplit('/').next().unwrap_or_default().trim_start_matches("x-");
+    match (element, language) {
+        ("script", "" | "module" | "js" | "jsx" | "javascript" | "ecmascript" | "babel" | "ts" | "tsx" | "typescript") => "ts",
+        ("style", "" | "css" | "postcss" | "pcss") => "css",
+        ("style", "scss") => "scss",
+        ("style", "less") => "less",
+        _ => "xml",
+    }
+}
+
+/// Where a file with embedded blocks is being read.
+#[derive(Default)]
+enum Section {
+    #[default]
+    Markup,
+    /// Inside the start tag of a block, up to its closing `>`.
+    Tag { element: &'static str, attributes: String, quote: Option<char> },
+    /// Inside a block, up to its end tag.
+    Block { element: &'static str, language: &'static str, lexer: CommentLexer },
+}
+
+/// Reads a source line by line, each embedded block with a lexer of its own:
+/// what one can't read ends with its block.
+#[derive(Default)]
+struct SourceLexer {
+    lexer: CommentLexer,
+    section: Section,
+}
+
+impl SourceLexer {
+    /// Whether the lexer of the part being read stopped, or is in a literal
+    /// that may never close.
+    fn lost(&self) -> bool {
+        match &self.section {
+            Section::Block { lexer, .. } => lexer.lost(),
+            _ => self.lexer.lost(),
+        }
+    }
+
+    fn ranges(&mut self, line: &str, extension: &str) -> Vec<std::ops::Range<usize>> {
+        let mut ranges = Vec::new();
+        if !embeds_blocks(extension) {
+            self.lexer.read(line, 0, extension, &mut ranges);
+            return ranges;
+        }
+        let mut index = 0;
+        // Markup the lexer lost track of (an apostrophe in text, an attribute
+        // over several lines) ends at a block whose tag starts a line.
+        if matches!(self.section, Section::Markup) && self.lexer.lost() {
+            let indent = line.len() - line.trim_start().len();
+            if embedded_element(&line[indent..]).is_some() {
+                self.lexer = CommentLexer::default();
+                index = indent;
+            }
+        }
+        loop {
+            match &mut self.section {
+                Section::Markup => {
+                    index = self.lexer.read(line, index, extension, &mut ranges);
+                    let Some(element) = embedded_element(&line[index..]) else {
+                        return ranges;
+                    };
+                    index += 1 + element.len();
+                    self.section = Section::Tag { element, attributes: String::new(), quote: None };
+                }
+                Section::Tag { element, attributes, quote } => {
+                    let start = index;
+                    let end = line[start..].char_indices().find(|(_, ch)| {
+                        match *quote {
+                            Some(open) if open == *ch => *quote = None,
+                            None if matches!(ch, '"' | '\'') => *quote = Some(*ch),
+                            _ => {}
+                        }
+                        quote.is_none() && *ch == '>'
+                    });
+                    let Some((length, _)) = end else {
+                        attributes.push_str(&line[start..]);
+                        attributes.push('\n');
+                        return ranges;
+                    };
+                    attributes.push_str(&line[start..start + length]);
+                    index = start + length + 1;
+                    // `<script src="..." />` is complete in a component; HTML ignores the slash.
+                    self.section = if matches!(extension, "vue" | "svelte") && attributes.ends_with('/') {
+                        Section::Markup
+                    } else {
+                        Section::Block { element, language: embedded_language(element, attributes), lexer: CommentLexer::default() }
+                    };
+                }
+                Section::Block { element, language, lexer } => {
+                    // As in HTML, the first end tag ends the block, also inside a string or comment.
+                    let end = line[index..].match_indices("</").map(|(at, _)| index + at).find(|at| tagged_element(&line[*at..], "</") == Some(*element));
+                    lexer.read(&line[..end.unwrap_or(line.len())], index, language, &mut ranges);
+                    let Some(end) = end else {
+                        return ranges;
+                    };
+                    index = end + 2 + element.len();
+                    self.section = Section::Markup;
+                }
+            }
+        }
     }
 }
 
@@ -572,7 +715,7 @@ impl Scanner {
         if let Ok(file_contents) = fs::read_to_string(file_path)
             && let Some(ext_str) = scan_language(file_path)
         {
-            let mut lexer = CommentLexer::default();
+            let mut lexer = SourceLexer::default();
             for (line_number, raw_line) in file_contents.lines().enumerate() {
                 for range in lexer.ranges(raw_line, &ext_str) {
                     self.process_comment_line(file_path, references, mentions, line_number + 1, &raw_line[range]);
@@ -712,7 +855,7 @@ impl Scanner {
 
     pub fn matched_source_comment_range(&self, path: &Path, contents: &str, line_number: usize) -> Option<std::ops::Range<usize>> {
         let extension = scan_language(path).unwrap_or_default();
-        let mut lexer = CommentLexer::default();
+        let mut lexer = SourceLexer::default();
         for (index, line) in contents.lines().enumerate() {
             let ranges = lexer.ranges(line, &extension);
             if index + 1 == line_number {
@@ -833,7 +976,7 @@ impl Scanner {
     /// strings or executable source are no mentions.
     pub fn key_mentions(&self, path: &Path, contents: &str, key: &str) -> KeyMentions {
         let extension = scan_language(path).unwrap_or_default();
-        let mut lexer = CommentLexer::default();
+        let mut lexer = SourceLexer::default();
         let mut mentions = KeyMentions::default();
         for (index, line) in contents.lines().enumerate() {
             let mentioned = lexer.ranges(line, &extension).iter().any(|range| self.extract_ticket_key_from_line(&line[range.clone()]).as_deref() == Some(key));
@@ -1060,5 +1203,71 @@ mod tests {
         let found = scan_titles("titles.rs", &source);
         let expected: Vec<(usize, String)> = cases.iter().enumerate().map(|(i, (_, title))| (i + 1, (*title).to_string())).collect();
         assert_eq!(found, expected);
+    }
+
+    const COMPONENT: &str = "<script setup lang=\"ts\">\n// TODO: in script\n/* TODO: block in script */\n</script>\n\
+        <template><!-- TODO: tpl --></template>\n<style>\n/* TODO: css in style */\n</style>\n";
+
+    fn titles(name: &str, source: &str) -> Vec<String> {
+        scan_titles(name, source).into_iter().map(|(_, title)| title).collect()
+    }
+
+    #[test]
+    fn component_blocks_are_read_in_their_own_language() {
+        for name in ["a.vue", "a.svelte", "a.html", "a.htm"] {
+            let found = scan_titles(name, COMPONENT);
+            let expected = [(2, "in script"), (3, "block in script"), (5, "tpl"), (7, "css in style")];
+            assert_eq!(found, expected.map(|(line, title)| (line, title.to_string())), "{name}");
+        }
+    }
+
+    #[test]
+    fn comment_tokens_count_only_in_their_block() {
+        let source = "<template>\n// TODO: text\n/* TODO: text */\n</template>\n\
+            <script>\nconst a = \"// TODO: string\"\n</script>\n\
+            <style>\n// TODO: not css\n</style>\n<style lang=\"scss\">\n// TODO: scss\n</style>\n<style lang='less'>\n// TODO: less\n</style>\n";
+        assert_eq!(titles("a.vue", source), ["scss", "less"]);
+    }
+
+    #[test]
+    fn unreadable_blocks_do_not_hide_the_blocks_after_them() {
+        // A division, an open comment and an open template literal in scripts;
+        // an apostrophe and an attribute over several lines in the markup.
+        for script in ["const half = total / 2", "/* open", "const t = `open"] {
+            let source = format!("<script>\n{script}\n</script>\n<!-- TODO: markup -->\n<style>\n/* TODO: style */\n</style>\n");
+            assert_eq!(titles("a.vue", &source), ["markup", "style"], "{script}");
+        }
+        for markup in ["<p>don't</p>", "<p :class=\"{\n  a: b }\">", "<p>a ` b</p>"] {
+            let source = format!("<template>\n{markup}\n</template>\n\n<script>\n// TODO: script\n</script>\n");
+            assert_eq!(titles("a.vue", &source), ["script"], "{markup}");
+        }
+    }
+
+    #[test]
+    fn block_tags_are_recognized_as_html_does() {
+        // On one line, in upper case, with `>` in an attribute, over several lines.
+        assert_eq!(titles("a.html", "<p></p><script>/* TODO: one */</script><!-- TODO: two --><STYLE>/* TODO: three */</STYLE>\n"), ["one", "two", "three"]);
+        assert_eq!(titles("a.vue", "<script\n  lang=\"ts\"\n  generic=\"T extends Record<string, X>\"\n>\n// TODO: typed</script>\n"), ["typed"]);
+        // Not blocks: another element, a tag in an attribute, and a commented-out
+        // one, whose text is part of the HTML comment.
+        let source = "<scripted>\n// TODO: x\n</scripted>\n<!--\n<script>\n// TODO: y\n</script>\n-->\n<a title=\"<script>\">\n// TODO: z\n</a>\n";
+        assert_eq!(titles("a.html", source), ["y"]);
+        // Self-closed in a component; HTML ignores the slash.
+        assert_eq!(titles("a.vue", "<script src=\"./a.ts\" />\n<!-- TODO: after -->\n"), ["after"]);
+    }
+
+    #[test]
+    fn blocks_in_other_languages_are_read_as_markup() {
+        let source = "<script type=\"text/template\">\n// TODO: text\n<!-- TODO: markup -->\ndon't\n</script>\n\
+            <script type=\"module\">\n// TODO: module\n</script>\n<style lang=\"sass\">\n// TODO: sass\n</style>\n";
+        assert_eq!(titles("a.html", source), ["markup", "module"]);
+    }
+
+    #[test]
+    fn stylesheet_urls_are_not_comments() {
+        let source = "// TODO: don't\na { background: url(//todo.example/a.png); } /* TODO: after url */\n";
+        assert_eq!(titles("a.scss", source), ["don't", "after url"]);
+        assert_eq!(titles("a.less", source), ["don't", "after url"]);
+        assert_eq!(titles("a.css", "a { background: url(//x.example/*.png); }\n/* TODO: css */\n"), ["css"]);
     }
 }

@@ -121,9 +121,17 @@ Shapes that match:
 
 LoTaR understands any language that uses common comment tokens (`//`, `#`, `--`, `;`, `%`, `/* */`, `<!-- -->`). Out of the box it covers Rust, JS/TS (including JSX/TSX), HTML/XML/Vue/Svelte, CSS/SCSS/LESS, Python, Java, C/C++, Go, Kotlin, Scala, C#, Swift, Groovy, Dart, Shell, SQL, Terraform/HCL, YAML/TOML/INI, and more.
 
+Vue, Svelte and HTML files are read block by block:
+
+- `<script>`: the comments of JS/TS (`//`, `/* */`).
+- `<style>`: those of CSS (`/* */`), with `lang="scss"` or `lang="less"` also `//`.
+- Everywhere else, and in a block of another language (`type="text/template"`, `lang="sass"`): `<!-- -->` only. A `// TODO` in template text is not a finding.
+
+A block ends at its end tag, so one that scan can't read to its end (see below) doesn't hide the blocks after it. After markup it can't read, such as an apostrophe in text, scan goes on at the next `<script>` or `<style>` tag that starts a line.
+
 A comment is a finding when its text starts with a signal word, after doc-comment markers (`///`, `//!`, `/**`), `*` and list dashes: `/// TODO: x` and `// - FIXME: y` are findings, while prose such as `// This is not a bug` is not. If one finding cannot be edited safely, `lotar scan` reports it as failed and goes on with the others. Inserting a key changes only that line; every line keeps its own ending (`\r\n` or `\n`).
 
-Discovery and edits share a conservative, quote-aware lexical recognizer, not a full language parser. Comment delimiters inside single/double-quoted strings, escaped quotes, triple-quoted strings, simple backtick literals, and Rust raw strings are not scan comments. In Rust, a `'` only opens a char literal (`'x'`, `'\n'`); lifetimes such as `<'a>` and `&'static` do not. Metadata and existing ticket IDs come only from the established comment segment. Unsupported or ambiguous literal forms (including interpolation, JavaScript regex/division syntax, heredocs, and unterminated ordinary quotes) stop further discovery in that source rather than risk changing executable literals. This can intentionally miss later real comments; resolve the ambiguity or use a simpler source file instead of relying on scan to parse every language construct.
+Discovery and edits share a conservative, quote-aware lexical recognizer, not a full language parser. Comment delimiters inside single/double-quoted strings, escaped quotes, triple-quoted strings, simple backtick literals, and Rust raw strings are not scan comments. In Rust, a `'` only opens a char literal (`'x'`, `'\n'`); lifetimes such as `<'a>` and `&'static` do not. Metadata and existing ticket IDs come only from the established comment segment. Unsupported or ambiguous literal forms (including interpolation, JavaScript regex/division syntax, heredocs, and unterminated ordinary quotes) stop further discovery in that source (in Vue, Svelte and HTML: in that block) rather than risk changing executable literals. This can intentionally miss later real comments; resolve the ambiguity or use a simpler source file instead of relying on scan to parse every language construct.
 
 Tweak the vocabulary via:
 

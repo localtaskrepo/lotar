@@ -1,15 +1,37 @@
 title: 'lotar scan still reads 142 of 873 Rust and 201 of 547 TypeScript files only in part: Rust strings, regexes and quotes in template fields'
-status: Todo
+status: Blocked
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-26T19:35:48.216227+00:00
-modified: 2026-12-26T19:37:30.333650+00:00
+modified: 2026-12-26T20:00:37.718572+00:00
 effort: 2.25pt
 relationships:
+  depends_on:
+  - DEV-1899
   related:
   - DEV-1899
+  - DEV-1900
+comments:
+- date: 2026-12-26T20:00:19.279842+00:00
+  author: claude
+  text: |-
+    Not started: waits for DEV-1899, whose code this ticket extends. No code changed yet.
+
+    - **Why:** the parts to change (`plain_field_len`, the operand tracking that tells a division from a regex, the "read only in part" report the measurement needs) exist only on `agent/DEV-1899` (`a45d67d29`), not on `main`.
+    - **Why not build on that branch:** DEV-1899 itself waits for DEV-1900, which is being merged now and conflicts with `main` in `crates/lotar-core/src/scanner.rs`. That code will still change.
+    - **Worktree:** the paused job left older copies of 14 ticket files. I restored them to the committed versions, which are newer in each case.
+
+    **Plan once DEV-1899 is done**, on a rebased branch:
+    - Failing tests first, one per case.
+    - **Rust:** no interpolation fields in strings, and `<<` is not a heredoc.
+    - **JS/TS regex:** where an expression starts, read past a `/` literal that closes on its line, with escapes and `[...]` classes. One that doesn't close still stops and is reported.
+    - **Template fields:** read past complete quoted strings inside `${}`. Fields that go on after the line stay reported.
+    - Update `docs/help/scan.md`, then repeat the measurement (before: 142 of 873 `.rs`, 201 of 547 `.ts`).
+  job: job-20261226T195803.309Z-7
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3c932f228840d7b595e0026514c0ef68c8c99d882a005d47551d44ac90d40927
 description: |-
   Since DEV-1899 `lotar scan` says which files it read only in part. This ticket is for the valid source that still stops it most often in this repo: with a TODO appended to a copy of each tracked file, 142 of 873 `.rs` and 201 of 547 `.ts` files were read only in part.
 
@@ -32,6 +54,8 @@ description: |-
 tags:
 - scan
 - spare
+- job-paused
+- waits
 history:
 - at: 2026-12-26T19:35:52.527562+00:00
   actor: claude
@@ -49,3 +73,43 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-26T19:54:35.565083+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: scan, spare
+    new: scan, spare, job-paused
+- at: 2026-12-26T19:58:56.340317+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-26T19:59:19.814444+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3c932f228840d7b595e0026514c0ef68c8c99d882a005d47551d44ac90d40927
+- at: 2026-12-26T20:00:05.084642+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1899"]}'
+- at: 2026-12-26T20:00:17.407818+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: scan, spare, job-paused
+    new: scan, spare, job-paused, waits
+- at: 2026-12-26T20:00:21.978071+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1900"]}'
+- at: 2026-12-26T20:00:37.718572+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+fix_provider: claude

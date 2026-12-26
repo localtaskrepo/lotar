@@ -336,6 +336,39 @@ mod more_languages {
     }
 
     #[test]
+    fn component_block_comments_get_their_keys_once() {
+        let source = "<script setup lang=\"ts\">\r\n// TODO: in script\r\n/* TODO: block in script */\r\n</script>\r\n<template><!-- TODO: tpl --></template>\r\n<style>\r\n/* TODO: css in style */\r\n</style>\r\n";
+        for name in ["a.vue", "a.svelte", "a.html"] {
+            let tf = TestFixtures::new();
+            let file = tf.temp_dir.path().join(name);
+            fs::write(&file, source).unwrap();
+
+            let output = cargo_bin_in(&tf).args(["--format", "json", "verify"]).output().unwrap();
+            let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+            let untracked: Vec<_> =
+                report["findings"].as_array().unwrap().iter().filter(|f| f["code"] == "untracked_todo").map(|f| f["location"].as_str().unwrap()).collect();
+            assert_eq!(untracked, [2, 3, 5, 7].map(|line| format!("{name}:{line}")), "{report}");
+
+            let scan = || -> serde_json::Value {
+                let output = cargo_bin_in(&tf).args(["--format", "json", "scan"]).assert().success();
+                serde_json::from_slice(&output.get_output().stdout).unwrap()
+            };
+            let first = scan();
+            assert_eq!(first["summary"]["created"], 4, "{first}");
+            let keys: Vec<_> = first["findings"].as_array().unwrap().iter().map(|f| f["task_id"].as_str().unwrap().to_string()).collect();
+            let mut expected = source.to_string();
+            for (title, key) in ["in script", "block in script", "tpl", "css in style"].iter().zip(&keys) {
+                expected = expected.replace(&format!("TODO: {title}"), &format!("TODO ({key}): {title}"));
+            }
+            assert_eq!(fs::read_to_string(&file).unwrap(), expected);
+
+            let second = scan();
+            assert_eq!((&second["count"], &second["summary"]["created"]), (&4.into(), &0.into()), "{second}");
+            assert_eq!(fs::read_to_string(&file).unwrap(), expected);
+        }
+    }
+
+    #[test]
     fn scan_css_block_comments() {
         let tf = TestFixtures::new();
         let root = tf.temp_dir.path();
