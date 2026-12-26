@@ -328,9 +328,39 @@ mod jira_values {
     }
 
     #[test]
+    fn jira_update_looks_up_one_word_names_and_skips_only_unmatched_users() {
+        let api = MockApi::start(|request| match query_param(request, "query") {
+            Some("Jonathan") => ok(json!([{"accountId": "712020:abc-def", "displayName": "Jonathan"}])),
+            Some("jonathan-smith") => ok(json!([])),
+            _ => ok(json!({})),
+        });
+        let client = api.client(SyncProvider::Jira);
+        let mut payload = JiraIssuePayload::default();
+        let mut cache = LookupCache::default();
+        let mut warnings = Vec::new();
+        for (field, text) in [("assignee", "Jonathan"), ("reporter", "jonathan-smith"), ("summary", "Updated")] {
+            apply_jira_field(&mut payload.fields, field, FieldValue::String(text.into()), Some(&client), &mut cache, &mut warnings);
+        }
+        jira_update_issue(&client, "ENG-7", &payload).unwrap();
+
+        let requests = api.requests();
+        let put = requests.iter().find(|r| r.method == "PUT").unwrap();
+        let body: JsonValue = serde_json::from_str(&put.body).unwrap();
+        assert_eq!(body["fields"], json!({"assignee": {"accountId": "712020:abc-def"}, "summary": "Updated"}));
+        assert_eq!(warnings, ["Skipping Jira reporter assignment; value 'jonathan-smith' is not an accountId"]);
+        assert_eq!(requests.iter().filter_map(|r| query_param(r, "query")).collect::<Vec<_>>(), ["Jonathan", "jonathan-smith"]);
+    }
+
+    #[test]
     fn account_ids_need_a_plausible_shape() {
         assert_eq!(normalize_jira_account_id(" accountId: 712020:abc-def "), Some("712020:abc-def".into()));
-        assert_eq!(normalize_jira_account_id("short"), None);
+        assert_eq!(normalize_jira_account_id("accountId:x_y"), Some("x_y".into()));
+        for id in ["5b10ac8d82e05b22cc7d4ef5", "5b10a2844c20165700ede21g", "712020:abc-def", "1:x"] {
+            assert_eq!(normalize_jira_account_id(id).as_deref(), Some(id));
+        }
+        for name in ["short", "abcdefghijklmnopqrstuvwx", "Jonathan1", "team:someone", "712020:", ":someone", "accountId:"] {
+            assert_eq!(normalize_jira_account_id(name), None, "{name}");
+        }
         assert_eq!(normalize_jira_account_id("someone@example.com"), None);
         assert_eq!(normalize_jira_account_id(""), None);
     }

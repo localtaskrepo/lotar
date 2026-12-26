@@ -5,13 +5,14 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-26T20:46:09.733972+00:00
-modified: 2026-12-26T22:42:41.988017+00:00
+modified: 2026-12-26T22:44:46.116088+00:00
 effort: 3.65pt
 relationships:
   related:
   - DEV-876
   - DEV-1905
   - DEV-1907
+  - DEV-1906
 comments:
 - date: 2026-12-26T20:53:33.151156+00:00
   author: claude
@@ -189,4 +190,9 @@ history:
   - field: tags
     old: health
     new: health, live-pending
+- at: 2026-12-26T22:44:46.116088+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1906"]}'
 fix_provider: claude

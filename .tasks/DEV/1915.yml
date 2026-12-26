@@ -1,11 +1,11 @@
 title: A date with a time in the hour a clock change skips or repeats is refused as an invalid date
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-26T22:39:52.237789+00:00
-modified: 2026-12-26T22:41:07.838901+00:00
+modified: 2026-12-26T22:44:36.143699+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -13,6 +13,7 @@ relationships:
   - DEV-1913
 references:
 - file: crates/lotar-core/src/utils/time.rs
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abcf072f1397a9213f5fe7e56ec15740cbdbb662e797bbcff1247f7caa5dc1c90
 description: |-
   A date with a time in an hour that the clock change skips or repeats is refused as an invalid date, although its format is right. Someone in Berlin or New York can't set such a due date, sprint start or `--since`, and the message doesn't say why. DEV-1848 fixed whole days on a clock change and left this case out.
 
@@ -74,3 +75,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-26T22:44:29.054332+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-26T22:44:36.143699+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abcf072f1397a9213f5fe7e56ec15740cbdbb662e797bbcff1247f7caa5dc1c90

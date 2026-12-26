@@ -212,16 +212,16 @@ pub(super) fn jira_search_users(client: &SyncClient, query: &str) -> LoTaRResult
 }
 
 pub(super) fn normalize_jira_account_id(value: &str) -> Option<String> {
-    let trimmed = value.trim();
-    if trimmed.is_empty() {
-        return None;
+    let value = value.trim();
+    if let Some(id) = value.strip_prefix("accountId:") {
+        let id = id.trim();
+        return (!id.is_empty()).then(|| id.to_owned());
     }
 
-    let candidate = trimmed.strip_prefix("accountId:").unwrap_or(trimmed).trim();
-    if candidate.len() < 8 {
-        return None;
-    }
-    if candidate.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == ':') { Some(candidate.to_string()) } else { None }
+    // Long single-word names also need a user search. Only infer these two ID forms.
+    let compact = value.len() == 24 && value.bytes().all(|b| b.is_ascii_alphanumeric()) && value.bytes().any(|b| b.is_ascii_digit());
+    let scoped = value.split_once(':').is_some_and(|(prefix, rest)| !prefix.is_empty() && prefix.bytes().all(|b| b.is_ascii_digit()) && !rest.is_empty());
+    (compact || scoped).then(|| value.to_owned())
 }
 
 pub(super) fn resolve_jira_issue_type(value: &str, lookup: &LookupCache, warnings: &mut Vec<String>) -> String {
