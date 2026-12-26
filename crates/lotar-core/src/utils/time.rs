@@ -391,11 +391,13 @@ pub fn parse_naive_local_datetime_to_utc(s: &str) -> Option<Timestamp> {
     parse_local_naive_datetime_to_utc(s)
 }
 
+/// A local time that a clock change repeats means the first of the two; one it
+/// skips moves forward by the length of the gap, as in [`local_day_start`].
 fn parse_local_naive_datetime_to_utc(s: &str) -> Option<Timestamp> {
     let fmts = ["%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%dT%H:%M"];
     for fmt in fmts {
         if let Ok(ndt) = jiff::civil::DateTime::strptime(fmt, s)
-            && let Ok(dt) = local_tz().to_ambiguous_timestamp(ndt).unambiguous()
+            && let Ok(dt) = local_tz().to_ambiguous_timestamp(ndt).compatible()
         {
             return Some(dt);
         }

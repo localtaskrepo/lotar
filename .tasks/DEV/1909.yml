@@ -4,7 +4,7 @@ priority: High
 type: Feature
 reporter: claude
 created: 2026-12-26T20:46:09.733972+00:00
-modified: 2026-12-26T22:47:31.600884+00:00
+modified: 2026-12-26T22:55:14.976184+00:00
 effort: 3.65pt
 relationships:
   related:
@@ -13,6 +13,7 @@ relationships:
   - DEV-1907
   - DEV-1906
   - DEV-1523
+  - DEV-1914
 comments:
 - date: 2026-12-26T20:53:33.151156+00:00
   author: claude
@@ -239,4 +240,9 @@ history:
   - field: tags
     old: health, live-closing
     new: health
+- at: 2026-12-26T22:55:14.976184+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1914"]}'
 fix_provider: claude

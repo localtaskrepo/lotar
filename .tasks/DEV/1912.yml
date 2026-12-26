@@ -1,10 +1,11 @@
 title: lotar push counts a ticket as updated and exits 0 when Jira refused its status change
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-26T21:51:58.494100+00:00
-modified: 2026-12-26T22:26:21.669657+00:00
+modified: 2026-12-26T23:05:28.871312+00:00
 effort: 2.28pt
 relationships:
   depends_on:
@@ -19,6 +20,8 @@ comments:
 
     - On `agent/DEV-1910` (`2f8cdb469`, not merged yet) it reads `No Jira transition leads to status 'In Progress'; available from here: Done`.
     - A push now finds the transition by the status it leads to. To reproduce the failure, use a status that no transition leads to and that is no transition's name.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adfb35fa766dbb8e8bab2db8c8db86c5871e290757ac7c9a61d17f08ff3412699
 description: |-
   Found in DEV-1908, reproduced with lotar 0.18.0-next.47 against a local fake Jira (not a real site).
 
@@ -43,9 +46,32 @@ description: |-
   - [ ] The characterization cases and `docs/help/sync.md` say the new result
 tags:
 - sync
+- spare
 history:
 - at: 2026-12-26T21:52:12.727246+00:00
   actor: claude
   changes:
   - field: effort
     new: 2.28pt
+- at: 2026-12-26T23:04:56.441120+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: sync
+    new: sync, spare
+- at: 2026-12-26T23:04:56.845040+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-26T23:05:26.832109+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-26T23:05:28.871312+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adfb35fa766dbb8e8bab2db8c8db86c5871e290757ac7c9a61d17f08ff3412699

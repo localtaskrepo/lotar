@@ -1,10 +1,11 @@
 title: --explain prints nothing when lotar due-date, effort, assignee or status makes the change, and never says how a date was read
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-26T22:51:03.839297+00:00
-modified: 2026-12-26T22:51:10.724556+00:00
+modified: 2026-12-26T23:08:37.436483+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -30,9 +31,28 @@ description: |-
   - [ ] With `--format json`, the explanation is in the same field the dry run uses, and stdout stays one JSON document. Without `--explain`, text and JSON output stay as they are.
   - [ ] Tests cover each command with a change, an unchanged value and a dry run.
   - [ ] `docs/help/status.md`, `due-date.md`, `effort.md` and `assignee.md` describe this; the "currently ignored without `--dry-run`" note is gone.
+tags:
+- spare
 history:
 - at: 2026-12-26T22:51:10.724556+00:00
   actor: claude
   changes:
   - field: effort
     new: 2.28pt
+- at: 2026-12-26T23:05:05.222054+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-26T23:05:05.569491+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-26T23:08:37.436483+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress

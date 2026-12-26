@@ -1,14 +1,17 @@
 title: lotar git hooks install --dry-run promises a change that the real command refuses
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-26T22:50:55.457073+00:00
-modified: 2026-12-26T22:51:05.364456+00:00
+modified: 2026-12-26T23:06:35.655551+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1917
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae689102aa66644ba3be1de887cfb2594a2f2f54150dbfb23487f460bd29ab832
 description: |-
   `lotar git hooks install --dry-run` says "Would set git core.hooksPath to '.githooks'" and exits 0, also where the same command without `--dry-run` refuses and changes nothing.
 
@@ -27,9 +30,33 @@ description: |-
   - [ ] A dry run never changes the git config or file permissions, whatever its outcome.
   - [ ] Tests cover each case, written first and failing on the present code.
   - [ ] `docs/help/git.md` says a dry run fails where the real run would.
+tags:
+- spare
 history:
 - at: 2026-12-26T22:51:05.364456+00:00
   actor: claude
   changes:
   - field: effort
     new: 2.28pt
+- at: 2026-12-26T23:05:02.178524+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-26T23:05:02.571644+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-26T23:06:33.068153+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-26T23:06:35.655551+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae689102aa66644ba3be1de887cfb2594a2f2f54150dbfb23487f460bd29ab832

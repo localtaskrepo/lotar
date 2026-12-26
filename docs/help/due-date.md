@@ -46,7 +46,7 @@ lotar due-date 1 2025-09-01 --format=json
 
 - ISO Date: `YYYY-MM-DD` (stored as that date, with no time)
 - RFC3339 DateTime: `2025-12-31T15:04:05Z`, `2025-12-31T15:04:05+02:00`
-- Local DateTime (assumed local tz): `YYYY-MM-DD HH:MM[:SS]`, `YYYY-MM-DDTHH:MM[:SS]`
+- Local DateTime (assumed local tz): `YYYY-MM-DD HH:MM[:SS]`, `YYYY-MM-DDTHH:MM[:SS]`; a time the clock change repeats means the first of the two, a skipped one moves forward by the length of the gap (`02:30` becomes `03:30`)
 - Relative keywords: `today`, `tomorrow`, `next week`, `next <weekday>`
 - Offsets: `+3d`, `-1d`, `+2w`, `+1 day`, `+2 weeks`, `in 3 days`, `3 days ago`, `yesterday`, `now` — whole-day offsets are computed in local date arithmetic (DST-safe)
 - Business days: `+1bd`, `+3 business days`, `next business day`

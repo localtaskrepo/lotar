@@ -1,18 +1,69 @@
 title: Automation end rules can't see a status set while the job runs, so a ticket set Blocked still starts the next agent
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-26T22:34:35.647831+00:00
-modified: 2026-12-26T22:50:42.027452+00:00
+modified: 2026-12-26T23:02:39.698633+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1915
   - DEV-1916
+  - DEV-1909
+comments:
+- date: 2026-12-26T22:55:11.908880+00:00
+  author: claude
+  text: |-
+    End rules can now see a status set while the job ran: `not: { job: { status: Blocked } }` keeps the next agent from starting.
+
+    - **How it behaves:** it works when a job completes, fails or is cancelled, also for a job end kept for a later look. With no status recorded it matches only `exists: false`. Existing rules behave as before; a rule has to add the condition.
+    - **Tests:** a job that sets its ticket `Blocked` queues no agent and keeps the assignee; the same job setting `InProgress` still hands over to `@next`. A second test covers all three job ends, direct and kept.
+    - **Also changed:** a status name the project doesn't have gives the usual warning in this condition, and the web UI describes it as "status set during the job". No page layout changed, so no screenshots.
+    - **An agent handing back to an agent reporter:** if the rule excludes the recorded status, no rule assigns the ticket, so that hand-back applies as recorded.
+    - **Older lotar:** it skips a rule with the new key and warns, so update first. That is the open box, hence tag `continues`.
+    - **Overlap with main:** DEV-1909 (`55dc0f920`) also changed `docs/help/agent.md`; it merges without conflict.
+  report:
+    commits:
+    - hash: 6d4a78e2f
+      what: 'job: { status: ... } condition for end rules, with tests and docs'
+    checks:
+    - command: npm run lint (its seven parts, run separately)
+      result: passed
+    - command: 'cargo nextest: dev320, dev528, dev566 and automation tests'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test and npm run smoke in full
+      result: not_run
+      reason: the merge runs them
+    next: 'After the merge: once the installed lotar has this commit, check that lotar config validate accepts a rule with job: { status: Blocked }, tick the last box, then STD-1500 can change its rules'
+  job: job-20261226T223703.016Z-21
+- date: 2026-12-26T23:02:19.522974+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `6d4a78e2f` on `agent/DEV-1914` (9 files, merges cleanly with `main`), `DEV-1914` and related tickets (`DEV-1909`, `DEV-1915`, `DEV-1916`), plus surrounding code in `crates/lotar-agent/src/services/automation_service.rs`, `automation_matching.rs`, `automation_validation.rs`, `automation/types.rs`, and `view/utils/automationText.ts`.
+    - **Implementation & docs:** `job: { status: ... }` reads `peek_outcome` before matching end rules (covering `job_completed`, `job_failed`, `job_cancelled`, direct and kept via `restore_outcome`), updates `handles_job_end` to use `ChangeSet::job_event(&task, None, None)`, validates status names in `automation_validation.rs`, describes `job.status` in `view/utils/automationText.ts`, and documents it in `docs/help/automation.md` and `docs/help/agent.md`. No page/component/style changes.
+    - **Checks rerun:** `npm run lint`, targeted `cargo nextest --workspace` (`dev320`, `dev528`, `dev566`, and `lotar-agent` automation tests), and `npm run test:changed` (11 UI unit specs, 18 smoke specs) all passed.
+    - **Open box:** the final "Done when" check waits for the installed lotar after merge; `DEV-1914` already carries tag `continues`. No findings or follow-ups filed.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest (dev320, dev528, dev566, lotar-agent automation)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test and npm run smoke (full)
+      result: not_run
+      reason: merge runs them
+  job: job-20261226T225539.171Z-3
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3239f3b4c5a5afe7143f75e76f1c944043705a418d068769e76523647f528459
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A376c1e4dccb2b58dfcaf4c48d177a0eeecd2267b264ccd4aca61b20741a8c792
 description: |-
   A ticket someone sets to a waiting status while its job runs still gets that job's end rules, and they can start the next agent. A rule can't prevent it: its conditions see the ticket before the recorded status is applied. Found in STD-1500 (2026-12-26), reproduced with lotar 0.18.0-next.48.
 
@@ -43,13 +94,14 @@ description: |-
 
   ## Done when
 
-  - [ ] `job: { status: ... }` matches the status recorded while the job ran, on `job_completed`, `job_failed` and `job_cancelled`, also for a job end kept for a later look
-  - [ ] A test: a status recorded during a job, with an end rule that excludes it, starts no agent and leaves the assignee as it was
-  - [ ] `docs/help/automation.md` (Job conditions) and `docs/help/agent.md` (Status and assignee during a job) describe it
+  - [x] `job: { status: ... }` matches the status recorded while the job ran, on `job_completed`, `job_failed` and `job_cancelled`, also for a job end kept for a later look
+  - [x] A test: a status recorded during a job, with an end rule that excludes it, starts no agent and leaves the assignee as it was
+  - [x] `docs/help/automation.md` (Job conditions) and `docs/help/agent.md` (Status and assignee during a job) describe it
   - [ ] The installed lotar accepts it: an older one rejects a rules file with the unknown key, so STD-1500 changes its rules only after that
 tags:
 - agent
 - spare
+- continues
 custom_fields:
   finding: automation:job-recorded-status
 history:
@@ -90,3 +142,49 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1916"]}'
+- at: 2026-12-26T22:55:10.675452+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +3 -3 lines
+  - field: tags
+    old: agent, spare
+    new: agent, spare, continues
+- at: 2026-12-26T22:55:14.976542+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1909"]}'
+- at: 2026-12-26T22:55:35.269588+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-26T22:58:04.863668+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A376c1e4dccb2b58dfcaf4c48d177a0eeecd2267b264ccd4aca61b20741a8c792
+- at: 2026-12-26T23:02:19.931919+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: agent, spare, continues
+    new: agent, spare, continues, review-passed
+- at: 2026-12-26T23:02:39.698633+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: agent, spare, continues, review-passed
+    new: agent, spare, continues
+fix_provider: claude
