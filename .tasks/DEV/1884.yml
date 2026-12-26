@@ -1,0 +1,62 @@
+title: 'Automation: a misspelled field in a rule''s when: passes config validate, and under not: the rule acts on the tickets it should skip'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+created: 2026-12-26T14:05:11.465809+00:00
+modified: 2026-12-26T14:05:32.452276+00:00
+effort: 2.25pt
+relationships:
+  related:
+  - DEV-1882
+  - DEV-993
+  - DEV-1586
+description: |-
+  A misspelled field in an automation rule's `when:` passes `lotar config validate` and `lotar verify`, and nothing warns when the rule runs. Under `not:` the guard is then always true, so the rule acts on exactly the tickets it should skip. Elsewhere the rule never fires. DEV-993 and DEV-1586 made unknown keys errors on rules, in field conditions, events and actions; the field names in `when:` are still open. Found in the spare pass DEV-1882 (2026-12-26, lotar 0.18.0-next.40).
+
+  ## Reproduce
+
+  In a scratch project (own `--tasks-dir`, `LOTAR_TASKS_DIR` and `LOTAR_WORKSPACE_ROOT` unset) with `custom_fields: [area]` in `.tasks/config.yml`, a ticket ABC-1 tagged `hold`, and this `.tasks/automation.yml` (`tag` should be `tags`, `asignee` should be `assignee`):
+
+  ```yaml
+  automation:
+    rules:
+      - name: skip held
+        when: { priority: High, not: { current: { tag: hold } } }
+        on: { updated: { set: { assignee: bob } } }
+      - name: never
+        when: { asignee: bob }
+        on: { updated: { add: { tags: [never] } } }
+  ```
+
+  ```sh
+  lotar config validate                 # rules are valid
+  lotar config validate --project ABC   # valid
+  lotar verify                          # 0 errors, 0 warnings
+  lotar priority ABC-1 High             # 'skip held' changed ABC-1: assignee → bob
+  ```
+
+  `lotar list asignee=bob` in the same project refuses it: "Unknown filter 'asignee': not a query parameter, a built-in field or a declared custom field".
+
+  ## Cause
+
+  - `AutomationConditionGroup.fields` in `crates/lotar-agent/src/automation/types.rs` is a flattened map, so any key is accepted. That is needed: a declared custom field may stand at the top level (`docs/help/automation.md`, Version conditions).
+  - `validate_condition_group` in `crates/lotar-agent/src/services/automation_validation.rs` checks the values in `fields`, `custom_fields` and `changes`, never the names.
+  - `is_top_level_custom` in `automation_matching.rs` treats every name it doesn't know as a custom field.
+
+  ## Done when
+
+  - [ ] `lotar config validate`, `lotar verify` and saving rules (CLI, REST, web) report a condition name that is neither a condition field nor a custom field the project declares, with the rule, the name and the closest valid name (`tag` → `tags`).
+  - [ ] This covers `when:` at the top level and inside `all`, `any`, `not`, `current`, `changes` and `custom_fields`.
+  - [ ] It is a warning, and rules keep running as before: existing files must not lose rules on an upgrade.
+  - [ ] No warning for any documented condition field or alias, for declared custom fields in any letter case, or for a global rule that names a field only some projects declare.
+  - [ ] Where the project allows any custom field (wildcard), a name warns only when it is a near miss of a condition field and no ticket uses it as a custom field.
+  - [ ] This repo's own `.tasks/DEV/automation.yml` gets no new warning, or the names it reports are real mistakes and are listed in the hand-off.
+  - [ ] `docs/help/automation.md` says it under validation.
+  - [ ] Tests fail on the old code first.
+history:
+- at: 2026-12-26T14:05:32.452276+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt

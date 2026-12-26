@@ -1,11 +1,11 @@
 title: 'T3 Code down: every t3 job fails into the retry ladder instead of pausing'
-status: Blocked
+status: InProgress
 priority: High
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-26T10:31:04.606808+00:00
-modified: 2026-12-26T12:28:52.433519+00:00
+modified: 2026-12-26T14:03:20.145026+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -67,7 +67,6 @@ description: |-
 tags:
 - health
 - agents
-- waits
 custom_fields:
   finding: t3:server-down
 history:
@@ -124,4 +123,13 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-26T14:03:20.145026+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: health, agents, waits
+    new: health, agents
 fix_provider: claude

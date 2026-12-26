@@ -1,7 +1,5 @@
 use serde::{Deserialize, Serialize};
-use std::collections::HashSet;
 
-use crate::config::types::ResolvedConfig;
 use crate::storage::task::Task as StoredTask;
 use crate::utils::effort::{self, EffortKind};
 
@@ -46,29 +44,6 @@ pub fn ratio(done: f64, total: f64) -> Option<f64> {
 
 pub fn ratio_usize(done: usize, total: usize) -> Option<f64> {
     if total == 0 { None } else { Some(done as f64 / total as f64) }
-}
-
-pub fn determine_blocked_statuses_from_config(config: &ResolvedConfig) -> HashSet<String> {
-    let mut blocked = HashSet::new();
-
-    for status in &config.issue_states.values {
-        let lowered = status.as_str().to_ascii_lowercase();
-        if lowered.contains("block") {
-            blocked.insert(lowered);
-        }
-    }
-
-    for (alias, status) in &config.branch_status_aliases {
-        if alias.to_ascii_lowercase().contains("block") {
-            blocked.insert(status.as_str().to_ascii_lowercase());
-        }
-        let lowered = status.as_str().to_ascii_lowercase();
-        if lowered.contains("block") {
-            blocked.insert(lowered);
-        }
-    }
-
-    blocked
 }
 
 #[derive(Debug, Default, Clone)]

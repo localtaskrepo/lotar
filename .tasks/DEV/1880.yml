@@ -1,16 +1,53 @@
 title: Jira push turns code blocks in lists, and lists or headings next to text, into plain paragraphs
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-26T13:19:15.427758+00:00
-modified: 2026-12-26T13:53:52.058524+00:00
+modified: 2026-12-26T14:03:14.569854+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1877
   - DEV-1851
+comments:
+- date: 2026-12-26T14:02:56.131583+00:00
+  author: claude
+  text: |-
+    All six Markdown cases in the table now reach Jira as the right blocks, and code in list items survives pull, push, pull unchanged.
+
+    - `crates/lotar-lib/src/services/sync_service/adf.rs`: a block ends where the next one starts, not at the next blank line. The 7 new tests failed before the change.
+    - **Pulled text changes slightly:** a second paragraph in a list item now gets a blank line before it. Without it, it can't be told from a line break. A description pulled earlier with such an item counts as different until the next pull; pushing it first turns that second paragraph into a line break in Jira.
+    - **Also fixed on the way:**
+      - A numbered list directly after bullets was dropped from the push
+      - Bare URLs lost their last `)`
+      - Code that contains a fence broke on pull
+      - An empty code block sent an empty text, which Jira's schema doesn't allow
+      - Code indented by 4 spaces is sent as code
+    - Headings, quotes and rules inside list items or quotes are sent as text: Atlassian's published schema (`@atlaskit/adf-schema`) doesn't allow them there.
+    - One test runs all combinations of 3 awkward lines and checks that no letters are lost and a second pass changes nothing. I also ran it once with 4 lines: passed.
+    - `docs/help/sync.md` lists what is still lost, such as bold, tables, images and checkboxes.
+    - No overlap with `main`; no other running thread in this project.
+  report:
+    commits:
+    - hash: f1c2e80b6
+      what: read Jira-bound Markdown line by line, docs
+    checks:
+    - command: npm run lint (its 7 parts)
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/sync/)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    - command: push to a real or mock Jira
+      result: not_run
+      reason: conversion is unit-tested, node types compared with Atlassian's schema
+    next: Review, then merge
+  job: job-20261226T132912.425Z-263
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5e494b7c565b2cd63ea9a7484107a36ef6fdd9b6b43f42624bf3dd5bf80a0298
 description: |-
@@ -32,10 +69,10 @@ description: |-
   Related, done: DEV-1851 (nested bullets).
 
   ## Done when
-  - [ ] Each row above becomes the right Jira node (`codeBlock`, `bulletList`, `heading`, a second paragraph in the `listItem`, a whole link), with a test that failed before
-  - [ ] A code block in a list item, including one with a blank line, is unchanged after ADF to Markdown to ADF
-  - [ ] Existing `adf.rs` tests pass
-  - [ ] `docs/help/sync.md` names whatever is still lost
+  - [x] Each row above becomes the right Jira node (`codeBlock`, `bulletList`, `heading`, a second paragraph in the `listItem`, a whole link), with a test that failed before
+  - [x] A code block in a list item, including one with a blank line, is unchanged after ADF to Markdown to ADF
+  - [x] Existing `adf.rs` tests pass
+  - [x] `docs/help/sync.md` names whatever is still lost
 tags:
 - spare
 history:
@@ -71,3 +108,18 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5e494b7c565b2cd63ea9a7484107a36ef6fdd9b6b43f42624bf3dd5bf80a0298
+- at: 2026-12-26T14:02:55.490944+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +4 -4 lines
+- at: 2026-12-26T14:03:14.569854+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

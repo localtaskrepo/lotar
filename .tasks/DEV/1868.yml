@@ -1,11 +1,11 @@
 title: 'T3 job takeovers break with harnessmux after 2b266de: a followed thread gets an extra prompt'
-status: Merging
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
+assignee: '@fix'
 created: 2026-12-26T09:20:23.197298+00:00
-modified: 2026-12-26T13:57:54.033616+00:00
+modified: 2026-12-26T14:07:52.783298+00:00
 effort: 2.24pt
 relationships:
   depends_on:
@@ -96,10 +96,23 @@ comments:
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51955896444, on `f29dc1a23392` before a clean rebase'
     - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
       result: passed
+- date: 2026-12-26T14:06:14.712902+00:00
+  author: automation
+  text: 'DEV-1868 is on main (`@localtaskrepo/lotar` at `5a93f094a`, `step lotar` at `53a7ec663`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check. Not Done: tag continues says its Done when is still open, so @fix continues it.'
+  report:
+    commits:
+    - hash: 5a93f094a4fa6e738a9e1a302f7de0abb5945136
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab68d6e2118a54d4f7f2a6ed8f5dadf67f2a7c8e4d49c784533a4787d8147642d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A116b3f193b367512594491d3242579bacaa94db882cb46f1b1e90585817004ce
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ada9daa7f1ba3c07b02e59ca39bca4598a6fbc97c9e00ff9753800d8f04acd34c
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aab4e8b1b78b630415a68af3c0ed6f392fc067d03b35a87f41df0dad9b15bc8e7
+releases:
+- 34
 description: |-
   lotar can't move to harnessmux newer than `2b266de`: a taken-over T3 thread then gets an extra prompt ("The process that ran this job stopped before your turn ended…") instead of only being followed.
 
@@ -125,9 +138,7 @@ description: |-
 tags:
 - health
 - spare
-- continues
 - small-diff
-- live-pending
 custom_fields:
   finding: harnessmux:t3-follow-after-harn-268
 history:
@@ -275,4 +286,38 @@ history:
   - field: tags
     old: health, spare, continues, small-diff
     new: health, spare, continues, small-diff, live-pending
+- at: 2026-12-26T14:06:13.951577+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-26T14:06:16.099640+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, continues, small-diff, live-pending
+    new: health, spare, continues, small-diff, live-closing
+- at: 2026-12-26T14:06:17.010361+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, continues, small-diff, live-closing
+    new: health, spare, continues, small-diff
+- at: 2026-12-26T14:06:17.689812+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+  - field: tags
+    old: health, spare, continues, small-diff
+    new: health, spare, small-diff
+- at: 2026-12-26T14:07:52.783298+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aab4e8b1b78b630415a68af3c0ed6f392fc067d03b35a87f41df0dad9b15bc8e7
 fix_provider: claude

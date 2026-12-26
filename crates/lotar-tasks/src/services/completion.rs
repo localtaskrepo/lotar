@@ -155,19 +155,38 @@ pub fn compute_task_state(status: &TaskStatus, due_raw: Option<&str>, config: &R
 
 /// Per-task done sets for mixed-project collections: each task resolves
 /// against its own project's policy (actual root when the task lives in a
-/// nested/sibling workspace root), cached per (root, prefix) per call.
+/// nested/sibling workspace root), cached per (root, prefix) per call. The
+/// project's `issue.blocked_states` come along (DEV-1863).
 #[derive(Debug, Default, Clone)]
 pub struct TaskDoneSets {
-    by_task: HashMap<String, HashSet<String>>,
+    by_task: HashMap<String, StatusSets>,
+}
+
+/// One project's status roles, lowercase.
+#[derive(Debug, Default, Clone)]
+struct StatusSets {
+    done: HashSet<String>,
+    blocked: HashSet<String>,
+}
+
+impl StatusSets {
+    fn from_config(config: &ResolvedConfig) -> Self {
+        Self { done: effective_done_statuses(config), blocked: config.blocked_states().iter().map(|status| status.as_str().to_ascii_lowercase()).collect() }
+    }
 }
 
 impl TaskDoneSets {
     pub fn is_done(&self, task_id: &str, status: &TaskStatus) -> bool {
-        self.by_task.get(task_id).is_some_and(|done| done.contains(&status.as_str().to_ascii_lowercase()))
+        self.by_task.get(task_id).is_some_and(|sets| sets.done.contains(&status.as_str().to_ascii_lowercase()))
+    }
+
+    /// In a status its project's `issue.blocked_states` lists, and not done.
+    pub fn is_blocked(&self, task_id: &str, status: &TaskStatus) -> bool {
+        !self.is_done(task_id, status) && self.by_task.get(task_id).is_some_and(|sets| sets.blocked.contains(&status.as_str().to_ascii_lowercase()))
     }
 
     pub fn done_set(&self, task_id: &str) -> Option<&HashSet<String>> {
-        self.by_task.get(task_id)
+        self.by_task.get(task_id).map(|sets| &sets.done)
     }
 
     pub fn len(&self) -> usize {
@@ -192,22 +211,22 @@ where
     I: IntoIterator<Item = S>,
     S: AsRef<str>,
 {
-    let mut by_root_prefix: HashMap<(std::path::PathBuf, String), HashSet<String>> = HashMap::new();
-    let mut by_task: HashMap<String, HashSet<String>> = HashMap::new();
+    let mut by_root_prefix: HashMap<(std::path::PathBuf, String), StatusSets> = HashMap::new();
+    let mut by_task: HashMap<String, StatusSets> = HashMap::new();
     for task_id in task_ids {
         let task_id = task_id.as_ref();
         let prefix = crate::storage::TaskId::parse(task_id).map(|parsed| parsed.project).unwrap_or_default();
         // Per-ID actual root FIRST; only the (root, prefix) pair is cached.
         let root = storage.resolve_task_location(task_id).map(|location| location.root).unwrap_or_else(|_| storage.root_path.clone());
-        let done = if let Some(done) = by_root_prefix.get(&(root.clone(), prefix.clone())) {
-            done.clone()
+        let sets = if let Some(sets) = by_root_prefix.get(&(root.clone(), prefix.clone())) {
+            sets.clone()
         } else {
-            let done =
-                crate::config::resolution::config_for_project(root.as_path(), Some(&prefix)).map(|config| effective_done_statuses(&config)).unwrap_or_default();
-            by_root_prefix.insert((root, prefix), done.clone());
-            done
+            let sets =
+                crate::config::resolution::config_for_project(root.as_path(), Some(&prefix)).map(|config| StatusSets::from_config(&config)).unwrap_or_default();
+            by_root_prefix.insert((root, prefix), sets.clone());
+            sets
         };
-        by_task.insert(task_id.to_string(), done);
+        by_task.insert(task_id.to_string(), sets);
     }
     TaskDoneSets { by_task }
 }

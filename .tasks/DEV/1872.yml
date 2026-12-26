@@ -1,15 +1,15 @@
 title: Merge hand-off keeps only the last lines of a failed check, so the failing test's name is lost
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-26T10:37:57.708498+00:00
-modified: 2026-12-26T13:57:59.850656+00:00
+modified: 2026-12-26T14:06:10.615479+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1868
+  - DEV-1523
 comments:
 - date: 2026-12-26T11:07:38.078615+00:00
   author: claude
@@ -86,9 +86,21 @@ comments:
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51955647230'
     - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
       result: passed
+- date: 2026-12-26T14:05:33.231626+00:00
+  author: automation
+  text: DEV-1872 is on main (`@localtaskrepo/lotar` at `84918384b`, `step lotar` at `53a7ec663`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 84918384b9e3434a7ffa7c151424787555c28bc5
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A08786f1901712633ea6d437a3aa623957e10b4abd1ac6cb175d3ae0c812b054c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab34277706b6add84b81d0dbc3871f1a3dda88044e9893a56771e5a7c9d0e0cec
+releases:
+- 34
 description: |-
   When a merge check fails twice, the comment and the job log keep only its last lines. `go test` prints `--- FAIL: <test>` first and the package's log lines after it, so the comment showed 27 log lines and not which test failed. The next agent had to reproduce a failure that comes only sometimes.
 
@@ -104,7 +116,6 @@ description: |-
 tags:
 - health
 - spare
-- live-pending
 custom_fields:
   finding: merge:check-output-tail
 history:
@@ -183,4 +194,37 @@ history:
   - field: tags
     old: health, spare
     new: health, spare, live-pending
+- at: 2026-12-26T14:05:32.140227+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-26T14:05:37.051591+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-26T14:06:02.863410+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-closing
+- at: 2026-12-26T14:06:05.025059+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-26T14:06:09.859794+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-26T14:06:10.615479+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-closing
+    new: health, spare
 fix_provider: claude

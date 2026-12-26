@@ -5,11 +5,11 @@ use jiff::Timestamp;
 use jiff::ZonedDateTime;
 use serde::Serialize;
 use std::borrow::Cow;
-use std::collections::{BTreeMap, HashSet};
+use std::collections::BTreeMap;
 
 use crate::config::types::ResolvedConfig;
 use crate::services::sprint_analytics::{SprintDetail, SprintReviewLifecyclePayload, SprintStatusWarningPayload, SprintSummary, to_status_warning_payloads};
-use crate::services::sprint_metrics::{determine_blocked_statuses_from_config, ratio, ratio_usize};
+use crate::services::sprint_metrics::{ratio, ratio_usize};
 use crate::services::sprint_service::{SprintRecord, SprintService};
 use crate::services::sprint_status::{self, SprintLifecycleState, SprintLifecycleStatus};
 use crate::services::sprint_timing::{
@@ -342,7 +342,7 @@ struct StatusAggregate {
     done_count: usize,
 }
 
-pub fn compute_sprint_review(storage: &Storage, record: &SprintRecord, config: &ResolvedConfig, now: Timestamp) -> SprintReviewContext {
+pub fn compute_sprint_review(storage: &Storage, record: &SprintRecord, _config: &ResolvedConfig, now: Timestamp) -> SprintReviewContext {
     let lifecycle = sprint_status::derive_status(&record.sprint, now);
     let summary = SprintSummary::from_record(record, &lifecycle);
     let detail = SprintDetail::from_record(record, &summary, &lifecycle);
@@ -350,8 +350,7 @@ pub fn compute_sprint_review(storage: &Storage, record: &SprintRecord, config: &
     let tasks = SprintService::load_tasks_for_record(storage, record);
 
     let done_sets = crate::services::completion::resolve_task_done_sets(storage, tasks.iter().map(|(id, _)| id));
-    let blocked_statuses = determine_blocked_statuses_from_config(config);
-    let metrics = summarize_sprint_tasks(&tasks, &done_sets, &blocked_statuses);
+    let metrics = summarize_sprint_tasks(&tasks, &done_sets);
 
     let payload = SprintReviewResponse {
         status: "ok",
@@ -369,7 +368,7 @@ pub fn compute_sprint_review(storage: &Storage, record: &SprintRecord, config: &
     SprintReviewContext { payload, metrics, summary, lifecycle }
 }
 
-pub fn compute_sprint_stats(storage: &Storage, record: &SprintRecord, config: &ResolvedConfig, now: Timestamp) -> SprintStatsContext {
+pub fn compute_sprint_stats(storage: &Storage, record: &SprintRecord, _config: &ResolvedConfig, now: Timestamp) -> SprintStatsContext {
     let lifecycle = sprint_status::derive_status(&record.sprint, now);
     let summary = SprintSummary::from_record(record, &lifecycle);
     let detail = SprintDetail::from_record(record, &summary, &lifecycle);
@@ -377,8 +376,7 @@ pub fn compute_sprint_stats(storage: &Storage, record: &SprintRecord, config: &R
     let tasks = SprintService::load_tasks_for_record(storage, record);
 
     let done_sets = crate::services::completion::resolve_task_done_sets(storage, tasks.iter().map(|(id, _)| id));
-    let blocked_statuses = determine_blocked_statuses_from_config(config);
-    let metrics = summarize_sprint_tasks(&tasks, &done_sets, &blocked_statuses);
+    let metrics = summarize_sprint_tasks(&tasks, &done_sets);
 
     let capacity_points = record.sprint.plan.as_ref().and_then(|plan| plan.capacity.as_ref()).and_then(|capacity| capacity.points).map(|value| value as f64);
     let capacity_hours = record.sprint.plan.as_ref().and_then(|plan| plan.capacity.as_ref()).and_then(|capacity| capacity.hours).map(|value| value as f64);
@@ -453,7 +451,7 @@ pub fn compute_sprint_stats(storage: &Storage, record: &SprintRecord, config: &R
     SprintStatsContext { payload, metrics, durations, summary, lifecycle }
 }
 
-pub fn compute_sprint_summary(storage: &Storage, record: &SprintRecord, config: &ResolvedConfig, now: Timestamp) -> SprintSummaryContext {
+pub fn compute_sprint_summary(storage: &Storage, record: &SprintRecord, _config: &ResolvedConfig, now: Timestamp) -> SprintSummaryContext {
     let lifecycle = sprint_status::derive_status(&record.sprint, now);
     let summary = SprintSummary::from_record(record, &lifecycle);
     let detail = SprintDetail::from_record(record, &summary, &lifecycle);
@@ -461,8 +459,7 @@ pub fn compute_sprint_summary(storage: &Storage, record: &SprintRecord, config: 
     let tasks = SprintService::load_tasks_for_record(storage, record);
 
     let done_sets = crate::services::completion::resolve_task_done_sets(storage, tasks.iter().map(|(id, _)| id));
-    let blocked_statuses = determine_blocked_statuses_from_config(config);
-    let metrics = summarize_sprint_tasks(&tasks, &done_sets, &blocked_statuses);
+    let metrics = summarize_sprint_tasks(&tasks, &done_sets);
 
     let capacity_points = record.sprint.plan.as_ref().and_then(|plan| plan.capacity.as_ref()).and_then(|capacity| capacity.points).map(|value| value as f64);
     let capacity_hours = record.sprint.plan.as_ref().and_then(|plan| plan.capacity.as_ref()).and_then(|capacity| capacity.hours).map(|value| value as f64);
@@ -646,11 +643,7 @@ pub fn compute_sprint_calendar(records: &[SprintRecord], include_complete: bool,
     SprintCalendarContext { payload, entries }
 }
 
-pub fn summarize_sprint_tasks(
-    tasks: &[(String, StoredTask)],
-    done_sets: &crate::services::completion::TaskDoneSets,
-    blocked_statuses: &HashSet<String>,
-) -> SprintTaskMetrics {
+pub fn summarize_sprint_tasks(tasks: &[(String, StoredTask)], done_sets: &crate::services::completion::TaskDoneSets) -> SprintTaskMetrics {
     let mut status_counts: BTreeMap<String, StatusAggregate> = BTreeMap::new();
     let mut remaining_tasks = Vec::new();
     let mut blocked_tasks = Vec::new();
@@ -664,7 +657,6 @@ pub fn summarize_sprint_tasks(
         let label = if task.status.is_empty() { "Unspecified".to_string() } else { task.status.as_str().to_string() };
         let key = label.to_ascii_lowercase();
         let is_done = done_sets.is_done(id, &task.status);
-        let is_blocked = blocked_statuses.contains(&key) || label.to_ascii_lowercase().contains("block");
         let entry = status_counts.entry(key.clone()).or_insert_with(|| StatusAggregate { label: label.clone(), count: 0, done_count: 0 });
         entry.count += 1;
         if is_done {
@@ -672,7 +664,7 @@ pub fn summarize_sprint_tasks(
             done_tasks += 1;
         } else {
             remaining_tasks.push(SprintReviewTask { id: id.clone(), title: task.title.clone(), status: label.clone(), assignee: task.assignee.clone() });
-            if is_blocked {
+            if done_sets.is_blocked(id, &task.status) {
                 blocked_tasks.push(SprintReviewTask { id: id.clone(), title: task.title.clone(), status: label.clone(), assignee: task.assignee.clone() });
             }
         }

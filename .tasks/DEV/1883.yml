@@ -1,0 +1,58 @@
+title: 'Closed sprints: velocity, review, stats and summary change when a ticket is finished after the close, the burndown doesn''t'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+created: 2026-12-26T14:05:03.524400+00:00
+modified: 2026-12-26T14:05:33.029192+00:00
+effort: 2.25pt
+relationships:
+  related:
+  - DEV-1882
+  - DEV-1720
+description: |-
+  A closed sprint's velocity, review, stats and summary change when one of its tickets is finished after the close. A sprint that ended with 6 of 9 points later reads 9 of 9, 100%, and the velocity average rises with it. The burndown doesn't change (DEV-1720), so the reports contradict each other. Found in the spare pass DEV-1882 (2026-12-26, lotar 0.18.0-next.40).
+
+  ## Reproduce
+
+  In a scratch project (own `--tasks-dir`, `LOTAR_TASKS_DIR` and `LOTAR_WORKSPACE_ROOT` unset) with 3 tickets of 3pt:
+
+  ```sh
+  lotar sprint create --label S1 --starts-at 2026-03-23 --ends-at 2026-04-05
+  lotar sprint start 1 --at 2026-03-23
+  lotar sprint add 1 ABC-1 ABC-2 ABC-3
+  lotar status ABC-1 Done; lotar status ABC-2 Done
+  lotar sprint close 1 --at 2026-04-05
+  lotar sprint stats 1        # 9 committed, 6 done, 66.7%
+  lotar status ABC-3 Done
+  lotar sprint stats 1        # 9 committed, 9 done, 100.0%
+  lotar sprint velocity       # 9 completed, 100.0%, average 9 points
+  lotar sprint review 1       # "All sprint tasks are complete."
+  lotar sprint burndown 1     # still counts ABC-3 as remaining
+  ```
+
+  The close is backdated here, so ABC-1 and ABC-2 are also finished after it: counted at the close, this example has 0 done. A test should set the history times itself, with some tickets finished before the close and one after.
+
+  ## Cause
+
+  - `compute_velocity_totals` in `crates/lotar-tasks/src/services/sprint_metrics.rs` counts a ticket as done by its status today; `compute_velocity` (`sprint_velocity.rs`) never passes the sprint's close time.
+  - `compute_sprint_review`, `compute_sprint_stats`, `compute_sprint_summary` and `summarize_sprint_tasks` in `sprint_reports.rs` do the same.
+  - `generate_burndown_series` in `sprint_reports.rs` already does it right, with `task_as_of_close` and `task_done_at_cut` (`completion.rs`). Reuse them.
+  - Read from the code, not reproduced: a ticket carried over and finished in the next sprint counts as completed in both.
+
+  ## Done when
+
+  - [ ] For a closed sprint, velocity, review, stats and summary count what was done at the close, and agree with the last day of its burndown in tasks, points and hours. Finishing, reopening or re-estimating a ticket later changes none of them.
+  - [ ] The status breakdown and the remaining list of a closed sprint show the statuses at the close.
+  - [ ] A ticket finished in a later sprint counts as completed only there.
+  - [ ] Open and overdue sprints still count the current status; a reopened sprint does so again.
+  - [ ] Tickets without history keep the burndown's best-effort rule.
+  - [ ] CLI, REST, MCP and the web sprint insights show the same numbers.
+  - [ ] `docs/help/sprints.md` says so for all of these reports, not only the burndown.
+  - [ ] Tests for each report fail on the old code first.
+history:
+- at: 2026-12-26T14:05:33.029192+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt
