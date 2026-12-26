@@ -333,18 +333,20 @@ impl StorageSearch {
             _ => {}
         }
 
+        // Status, priority and type match in any letter case: a file may hold
+        // another spelling than the configured list (DEV-1924).
         // Check status filter (OR logic - match any of the specified statuses)
-        if !filter.status.is_empty() && !filter.status.contains(&task.status) {
+        if !filter.status.is_empty() && !filter.status.iter().any(|status| status.eq_ignore_case(task.status.as_str())) {
             return false;
         }
 
         // Check priority filter (OR logic - match any of the specified priorities)
-        if !filter.priority.is_empty() && !filter.priority.contains(&task.priority) {
+        if !filter.priority.is_empty() && !filter.priority.iter().any(|priority| priority.eq_ignore_case(task.priority.as_str())) {
             return false;
         }
 
         // Check task type filter (OR logic - match any of the specified types)
-        if !filter.task_type.is_empty() && !filter.task_type.contains(&task.task_type) {
+        if !filter.task_type.is_empty() && !filter.task_type.iter().any(|task_type| task_type.eq_ignore_case(task.task_type.as_str())) {
             return false;
         }
 

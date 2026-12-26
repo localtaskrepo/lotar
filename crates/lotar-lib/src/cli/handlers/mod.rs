@@ -728,98 +728,41 @@ impl AddHandler {
         }
     }
 
-    /// Generic smart default selection with comprehensive fallback logic
-    ///
-    /// Implements the smart default specification:
-    /// 1. Project explicit default (if set and valid in project values)
-    /// 2. Global default (if valid in project values)
-    /// 3. First in project values
-    /// 4. Crash if empty (user configuration error)
-    fn get_smart_default<T>(project_explicit: Option<&T>, global_default: &T, project_values: &[T], field_name: &str) -> LoTaRResult<T>
-    where
-        T: Clone + PartialEq + std::fmt::Debug + std::fmt::Display,
-    {
-        // Error if project has no values configured (user configuration error)
-        if project_values.is_empty() {
-            return Err(format!("Project configuration error: {} list is empty. Please configure at least one {} value.", field_name, field_name).into());
-        }
-
-        // 1. Use project explicit default if set and valid in project values
-        if let Some(explicit) = project_explicit {
-            if project_values.contains(explicit) {
-                return Ok(explicit.clone());
-            } else {
-                // Emit warning unless silenced for tests
-                let formatted_values = project_values.iter().map(|value| value.to_string()).collect::<Vec<_>>().join(", ");
-                Self::warn_logger().log_warn(format_args!(
-                    "Warning: Project default {} '{}' is not in configured {} list [{}]. Using smart fallback.",
-                    field_name, explicit, field_name, formatted_values
-                ));
-            }
-        }
-
-        // 2. Use global default if it's valid in project values
-        if project_values.contains(global_default) {
-            return Ok(global_default.clone());
-        } else {
-            // Emit warning unless silenced for tests
-            let formatted_values = project_values.iter().map(|value| value.to_string()).collect::<Vec<_>>().join(", ");
+    /// The priority of a ticket added without one, with a warning when
+    /// `default.priority` isn't in the project's list.
+    fn get_default_priority(config: &ResolvedConfig) -> Priority {
+        let Some(priority) = config.effective_default_priority() else { Self::exit_on_empty_list("priority") };
+        if !priority.eq_ignore_case(config.default_priority.as_str()) {
             Self::warn_logger().log_warn(format_args!(
-                "Warning: Global default {} '{}' is not in project {} list [{}]. Using first configured value.",
-                field_name, global_default, field_name, formatted_values
+                "Warning: Global default priority '{}' is not in project priority list [{}]. Using first configured value.",
+                config.default_priority,
+                Self::joined(&config.issue_priorities.values)
             ));
         }
-
-        // 3. Use first in project values as final fallback
-        Ok(project_values[0].clone())
+        priority
     }
 
-    /// Get default priority with smart fallback logic
-    fn get_default_priority(config: &ResolvedConfig) -> Priority {
-        // Note (LOTA-9): ResolvedConfig.default_priority is always set (not Option)
-        // We treat it as the global default, and there's no separate project explicit default for priority
-        match Self::get_smart_default(
-            None, // No project explicit default for priority in current design
-            &config.default_priority,
-            &config.issue_priorities.values,
-            "priority",
-        ) {
-            Ok(priority) => priority,
-            Err(e) => {
-                OutputRenderer::new(OutputFormat::Text, LogLevel::Error).log_error(format_args!("Error: {}", e));
-                std::process::exit(1);
-            }
-        }
-    }
-
-    /// Get default status with smart fallback logic  
+    /// The status of a ticket added without one, with a warning when
+    /// `default.status` is set but isn't in the project's list.
     fn get_default_status(config: &ResolvedConfig) -> TaskStatus {
-        // Error if project has no status values configured (user configuration error)
-        if config.issue_states.values.is_empty() {
-            OutputRenderer::new(OutputFormat::Text, LogLevel::Error)
-                .log_error("Project configuration error: status list is empty. Please configure at least one status value.");
-            std::process::exit(1);
+        let Some(status) = config.effective_default_status() else { Self::exit_on_empty_list("status") };
+        if let Some(configured) = config.default_status.as_ref().filter(|configured| !status.eq_ignore_case(configured.as_str())) {
+            Self::warn_logger().log_warn(format_args!(
+                "Warning: Project default status '{configured}' is not in configured status list [{}]. Using smart fallback.",
+                Self::joined(&config.issue_states.values)
+            ));
         }
+        status
+    }
 
-        // 1. Use project explicit default if set and valid in project values
-        if let Some(explicit) = &config.default_status {
-            if config.issue_states.values.contains(explicit) {
-                return explicit.clone();
-            } else {
-                // Emit warning unless silenced for tests
-                let formatted_values = config.issue_states.values.iter().map(|value| value.to_string()).collect::<Vec<_>>().join(", ");
-                Self::warn_logger().log_warn(format_args!(
-                    "Warning: Project default status '{}' is not in configured status list [{}]. Using smart fallback.",
-                    explicit, formatted_values
-                ));
-            }
-        }
+    fn joined<T: ToString>(values: &[T]) -> String {
+        values.iter().map(ToString::to_string).collect::<Vec<_>>().join(", ")
+    }
 
-        // 2. For status, there's typically no global default, so skip to step 3
-        // (Global default_status is usually None)
-
-        // 3. Use first in project values as fallback
-        config.issue_states.values[0].clone()
+    fn exit_on_empty_list(field: &str) -> ! {
+        OutputRenderer::new(OutputFormat::Text, LogLevel::Error)
+            .log_error(format_args!("Project configuration error: {field} list is empty. Please configure at least one {field} value."));
+        std::process::exit(1);
     }
 }
 
@@ -827,16 +770,6 @@ pub mod test_support {
     use super::*;
     use crate::config::types::ResolvedConfig;
     use crate::types::{Priority, TaskStatus};
-
-    /// Expose smart default for String for integration tests
-    pub fn smart_default_string(
-        project_explicit: Option<&String>,
-        global_default: &String,
-        project_values: &[String],
-        field_name: &str,
-    ) -> LoTaRResult<String> {
-        AddHandler::get_smart_default(project_explicit, global_default, project_values, field_name)
-    }
 
     /// Expose default priority selection for integration tests
     pub fn default_priority(config: &ResolvedConfig) -> Priority {

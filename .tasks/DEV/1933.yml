@@ -1,0 +1,31 @@
+title: lotar init --global saves a default status that isn't in its list without a warning
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-27T00:11:07.323809+00:00
+modified: 2026-12-27T00:11:28.352175+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-1928
+description: |-
+  `lotar init --global` writes its config without checking it, so a default that isn't in its list is saved without a word. A project init validates the same settings and warns.
+
+  **Reproduced** on branch `agent/DEV-1928` in a scratch workspace:
+  - `lotar init --yes --global --states Todo --default-status Foo --force` prints only "Global configuration initialized" and writes `default.status: Foo` with `issue.states: [Todo]`.
+  - `lotar config validate --global` then warns "Default status 'Foo' not found in issue_states list".
+  - `lotar init --yes --project=app --states Todo --default-status Foo` does show that warning.
+
+  **Where:** `init_global` in `crates/lotar-lib/src/cli/handlers/config/init/mod.rs` calls `overwrite_global_config` without the `ConfigValidator`; `check_project_config` is the project's version (DEV-1928).
+
+  ## Done when
+  - [ ] `lotar init --global` shows the warnings `lotar config validate --global` would show for the config it writes, and fails without writing when that finds errors.
+  - [ ] `--dry-run` shows the same warnings and fails the same way.
+  - [ ] A test that failed before the fix covers both, and `docs/help/config.md` matches.
+history:
+- at: 2026-12-27T00:11:28.352175+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt

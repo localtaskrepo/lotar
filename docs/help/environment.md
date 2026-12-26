@@ -34,8 +34,8 @@ All rows below are defined inside the same override table and map directly to th
 | `default_assignee` | `LOTAR_DEFAULT_ASSIGNEE` | username / `@me` | Auto-populates the assignee on new tasks. |
 | `default_reporter` | `LOTAR_DEFAULT_REPORTER` | username / email | Names the current user (`@me`, comment author, history actor) ahead of a project's `default.reporter`; also a default reporter for new tickets below project config. |
 | `default_tags` | `LOTAR_DEFAULT_TAGS` | JSON/YAML list or comma string | Extra tags added to every new task. |
-| `default_priority` | `LOTAR_DEFAULT_PRIORITY` | Priority slug | Sets the initial priority when not provided. |
-| `default_status` | `LOTAR_DEFAULT_STATUS` | Status slug | Sets the initial workflow status. |
+| `default_priority` | `LOTAR_DEFAULT_PRIORITY` | Priority slug | Sets the initial priority when not provided, in the spelling of `issue.priorities` whatever its letter case. |
+| `default_status` | `LOTAR_DEFAULT_STATUS` | Status slug | Sets the initial workflow status, in the spelling of `issue.states` whatever its letter case. |
 | `members` | `LOTAR_MEMBERS` | JSON/YAML list or comma string | Replaces the members directory used by mention auto-complete. |
 | `strict_members` | `LOTAR_STRICT_MEMBERS` | `true`/`false` | When true, limits assignments to the declared members list. |
 | `auto_populate_members` | `LOTAR_AUTO_POPULATE_MEMBERS` | `true`/`false` | Automatically add new assignees/reporters into the members list. |

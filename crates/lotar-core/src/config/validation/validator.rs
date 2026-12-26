@@ -242,7 +242,7 @@ impl ConfigValidator {
 
         // Validate default values exist in lists
         if let Some(default_status) = &config.default_status
-            && !config.issue_states.values.contains(default_status)
+            && !config.issue_states.values.iter().any(|state| state.eq_ignore_case(default_status.as_str()))
         {
             result.add_error(
                 ValidationError::warning(Some("default_status".to_string()), format!("Default status '{}' not found in issue_states list", default_status))
@@ -574,7 +574,7 @@ impl ConfigValidator {
     fn validate_defaults_consistency(&self, config: &ProjectConfig, result: &mut ValidationResult) {
         // Check if default status exists in issue states
         if let (Some(default_status), Some(issue_states)) = (&config.default_status, &config.issue_states)
-            && !issue_states.values.contains(default_status)
+            && !issue_states.values.iter().any(|state| state.eq_ignore_case(default_status.as_str()))
         {
             result.add_error(
                 ValidationError::warning(Some("default_status".to_string()), format!("Default status '{}' not found in issue_states", default_status))

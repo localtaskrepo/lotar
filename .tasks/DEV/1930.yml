@@ -1,15 +1,17 @@
 title: lotar stats distribution counts a priority saved as high apart from High
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-26T23:58:20.034254+00:00
-modified: 2026-12-27T00:03:48.204713+00:00
+modified: 2026-12-27T00:12:55.300090+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1924
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A622b90ba28ca2246b1b133ef13328fe25caee744e29c4634e9d08531c43940ec
 description: |-
   `lotar stats distribution --field priority` (also status and type) counts a ticket saved as `high` apart from `High`. Found in the DEV-1924 review. DEV-1924 stops new tickets from being saved that way and makes filters ignore letter case, but tickets saved earlier (or edited by hand) still split the counts.
 
@@ -37,3 +39,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T00:12:39.823040+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T00:12:55.300090+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A622b90ba28ca2246b1b133ef13328fe25caee744e29c4634e9d08531c43940ec

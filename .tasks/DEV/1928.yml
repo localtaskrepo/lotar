@@ -1,18 +1,66 @@
 title: lotar init --dry-run succeeds where the real command fails, and names a default project it won't set
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-26T23:42:25.009406+00:00
-modified: 2026-12-27T00:04:26.413117+00:00
+modified: 2026-12-27T00:15:40.144454+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1926
   - DEV-1918
+  - DEV-1933
+  - DEV-1927
+comments:
+- date: 2026-12-27T00:11:45.893858+00:00
+  author: claude
+  text: |-
+    **`lotar init --dry-run` now fails where the real command fails, with the same message and exit code, and says what happens to each file.**
+
+    - **Same checks:** an unknown `--copy-from`, an existing project or global config without `--force`, and an invalid config all stop the dry run. It also shows the real run's warnings about the config, the template's statuses and a skipped `automation.yml`.
+    - **Global config line:** `(new, default.project=FRON)`, `(setting default.project=FRON)` when it was empty, or `(unchanged, default.project=BACK)`. Files that `--force` replaces say `(overwritten)`; `--global --force` says `(updated)`, because it keeps your other settings.
+    - **JSON:** `--format json` prints one object; its `plan` lists `kind`, `action` and `path` per change. Warnings and errors go to stderr.
+    - **Writes nothing:** the tests compare every file and folder before and after, for `lotar init` and `lotar config init`, in new and existing workspaces.
+    - **Tests:** the six in `dev1928_init_dry_run_test.rs` all failed before the fix. `dry_run_writes_no_files` now also fails if an empty `.tasks` folder appears.
+    - **Help:** `docs/help/config.md`, `docs/help/templates.md`.
+    - **Overlap:** DEV-1927 (`5544cb5d3`, merging now) changes the same files. The two combine without a conflict. The branch is up to date with main at `f25a0481f`.
+    - **Found on the way:** the real `lotar init --global` never checks the config it writes, so the dry run has no warning to show there either. Filed as DEV-1933.
+  report:
+    commits:
+    - hash: 4d8f2691d
+      what: init --dry-run makes the real command's checks, then prints what happens to each file
+    checks:
+    - command: npm run lint (its seven parts run separately)
+      result: passed
+    - command: 'cargo nextest run --cargo-profile dev (init, config_advanced, dev1810, dev1694: 81 tests)'
+      result: passed
+    - command: init and dev1927 tests on a temporary rebase onto agent/DEV-1927 (64 tests)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261227T000411.465Z-15
+- date: 2026-12-27T00:15:40.144454+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `4d8f2691d` (only commit on `main..HEAD`, branch on main `f25a0481f`), the ticket's Done when, fix comment, DEV-1927 and DEV-1933, the last commits to `config/init/` on main.
+    - **Code:** `handle_config_init` and `init_global` now build, copy-from and `check_project_config` before the `dry_run` branch, so dry and real runs share the checks; `plan.rs` gives the text and JSON plan. The real run's order of checks and writes is unchanged.
+    - **Done when:** every box holds. The six tests in `dev1928_init_dry_run_test.rs` compare dry and real output for each failing case in text and JSON, the warnings, `--force`, the global line, and the whole file tree before and after. On main the early `return` makes these exit 0, so they fail there.
+    - **By hand** (scratch workspace, built binary): `--format json` with a bad default status prints one parseable object on stdout and the warning on stderr; `--workflow=agent-pipeline --states=Todo,Done` shows `(unchanged, default.project=BACK)` and the rules warning, and writes nothing.
+    - **Split:** `lotar init --global` saving without validation went to DEV-1933, which has its own Done when. That's the agents' call.
+    - **Reran:** `worktree.ts create` ok; `cargo nextest run --cargo-profile dev -E 'test(/^dev1928_init_dry_run_test::/) | test(/^cli_init/)'` 36 passed; `npm run lint` passed; `npm run test:changed` 4 passed.
+    - **Findings:** none blocking, none minor filed.
+  job: job-20261227T001234.054Z-25
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad712f30b6110a62a35bcf59c90be1d493452dfdc03353dcdcb9aa37686d87cae
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1a13ade3e611f6244c04b3b8ce24f846b2c8f0f14f1d4ec4972dcb122961e98c
 description: |-
   `lotar init --dry-run` (and `lotar config init --dry-run`) returns before the checks the real command makes, so it reports success for commands that fail, and names a change that doesn't happen.
 
@@ -29,13 +77,13 @@ description: |-
   **Suggestion:** build and validate the config first, then branch on `dry_run` just before the first write, so both runs share the checks.
 
   ## Done when
-  - [ ] For each failing case above, `--dry-run` fails with the same message and exit code as the real command, and writes nothing.
-  - [ ] `--dry-run` shows the warnings the real run would show about the config and the template's statuses.
-  - [ ] The global config line says what will happen: created, `default.project` set because it is empty, or left unchanged.
-  - [ ] With `--force`, the dry run succeeds where the real command does.
-  - [ ] With `--format json`, stdout is valid JSON that includes the planned paths; text output keeps its layout.
-  - [ ] A dry run creates no file or folder, in a new workspace and in an existing one.
-  - [ ] Tests that failed before the fix cover these cases, and `docs/help/config.md` and `docs/help/templates.md` match.
+  - [x] For each failing case above, `--dry-run` fails with the same message and exit code as the real command, and writes nothing.
+  - [x] `--dry-run` shows the warnings the real run would show about the config and the template's statuses.
+  - [x] The global config line says what will happen: created, `default.project` set because it is empty, or left unchanged.
+  - [x] With `--force`, the dry run succeeds where the real command does.
+  - [x] With `--format json`, stdout is valid JSON that includes the planned paths; text output keeps its layout.
+  - [x] A dry run creates no file or folder, in a new workspace and in an existing one.
+  - [x] Tests that failed before the fix cover these cases, and `docs/help/config.md` and `docs/help/templates.md` match.
 tags:
 - spare
 history:
@@ -66,3 +114,63 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad712f30b6110a62a35bcf59c90be1d493452dfdc03353dcdcb9aa37686d87cae
+- at: 2026-12-27T00:11:13.752115+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1933"]}'
+- at: 2026-12-27T00:11:25.108959+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T00:11:27.094960+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T00:11:29.062155+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T00:11:30.893221+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T00:11:33.350730+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T00:11:35.641808+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T00:11:37.157278+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T00:11:49.642827+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1927"]}'
+- at: 2026-12-27T00:12:07.035562+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T00:12:58.748162+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1a13ade3e611f6244c04b3b8ce24f846b2c8f0f14f1d4ec4972dcb122961e98c
+fix_provider: claude

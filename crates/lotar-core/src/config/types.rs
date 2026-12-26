@@ -918,31 +918,20 @@ impl ResolvedConfig {
         Some(format!("{}/task/{}", base.trim_end_matches('/'), id))
     }
 
+    /// `default.status` in the spelling of `issue.states`, in any letter case,
+    /// else the first state (DEV-1924).
     pub fn effective_default_status(&self) -> Option<TaskStatus> {
-        if self.issue_states.values.is_empty() {
-            return None;
-        }
-
-        if let Some(explicit) = &self.default_status
-            && self.issue_states.values.contains(explicit)
-        {
-            return Some(explicit.clone());
-        }
-
-        Some(self.issue_states.values[0].clone())
+        let states = &self.issue_states.values;
+        let configured = self.default_status.as_ref().and_then(|wanted| states.iter().find(|state| state.eq_ignore_case(wanted.as_str())));
+        configured.or_else(|| states.first()).cloned()
     }
 
+    /// `default.priority` in the spelling of `issue.priorities`, in any letter
+    /// case, else the first priority (DEV-1924).
     pub fn effective_default_priority(&self) -> Option<Priority> {
-        if self.issue_priorities.values.is_empty() {
-            return None;
-        }
-
-        let configured = self.default_priority.clone();
-        if self.issue_priorities.values.iter().any(|value| value.eq_ignore_case(configured.as_str())) {
-            return Some(configured);
-        }
-
-        Some(self.issue_priorities.values[0].clone())
+        let priorities = &self.issue_priorities.values;
+        let configured = priorities.iter().find(|priority| priority.eq_ignore_case(self.default_priority.as_str()));
+        configured.or_else(|| priorities.first()).cloned()
     }
 
     /// Feature when the project allows it, else the first configured type. A

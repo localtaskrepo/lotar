@@ -466,8 +466,8 @@ The last command clears the project override, so the project inherits the global
 - `default.assignee` - Default task assignee
 - `default.reporter` - Default task reporter (also used for auto-assign resolution)
 - `default.tags` - Default tags for new tasks (applied when no tags provided)
-- `default.priority` - Default task priority
-- `default.status` - Default task status
+- `default.priority` - Default task priority. Letter case doesn't matter: a new ticket gets the spelling in `issue.priorities`, or its first value when the default isn't listed
+- `default.status` - Default task status, matched against `issue.states` the same way
 - `members` - Allowed members when `default.strict_members` is true
 - `review.reviewers` - Opt-in project-only list of named identities allowed to resolve review status/assignee changes alongside the reporter. Absent or empty means reporter-only. No workspace-global, home, environment, or inline-global override inheritance; use `--project` with config mutations. Entries are literal names/emails, not `@me`, agent directives, or `*`.
 - `default.strict_members` - Enforce member list for reporter/assignee fields

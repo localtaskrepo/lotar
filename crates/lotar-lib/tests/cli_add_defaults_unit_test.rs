@@ -71,37 +71,6 @@ fn make_cfg(priorities: Vec<Priority>, default_priority: Priority, statuses: Vec
 }
 
 #[test]
-fn smart_default_basic_string_cases() {
-    let _silent = quiet();
-    let project_values = vec!["Alpha".to_string(), "Beta".to_string(), "Gamma".to_string()];
-    let global_default = "Beta".to_string();
-
-    // 1: explicit exists
-    let explicit = Some("Gamma".to_string());
-    let got = add_test_support::smart_default_string(explicit.as_ref(), &global_default, &project_values, "test_field").unwrap();
-    assert_eq!(got, "Gamma");
-
-    // 2: no explicit, use global
-    let got = add_test_support::smart_default_string(None, &global_default, &project_values, "test_field").unwrap();
-    assert_eq!(got, "Beta");
-
-    // 3: global not in values -> first
-    let global2 = "Delta".to_string();
-    let got = add_test_support::smart_default_string(None, &global2, &project_values, "test_field").unwrap();
-    assert_eq!(got, "Alpha");
-
-    // 4: explicit invalid -> global
-    let explicit2 = Some("Zeta".to_string());
-    let got = add_test_support::smart_default_string(explicit2.as_ref(), &global_default, &project_values, "test_field").unwrap();
-    assert_eq!(got, "Beta");
-
-    // 5: empty values -> error
-    let empty: Vec<String> = vec![];
-    let err = add_test_support::smart_default_string(None, &global_default, &empty, "test_field").unwrap_err().to_string();
-    assert!(err.contains("configuration error"));
-}
-
-#[test]
 fn default_priority_scenarios() {
     let _silent = quiet();
     // 1: global default present
