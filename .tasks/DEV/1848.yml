@@ -1,11 +1,10 @@
 title: '''today'' and ''this friday'' are refused on a day whose midnight the clock change skips or repeats, such as in Santiago or Cairo'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-25T23:37:46.142067+00:00
-modified: 2026-12-26T01:15:14.829055+00:00
+modified: 2026-12-26T01:47:45.006197+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -14,6 +13,7 @@ relationships:
   - DEV-1799
   - DEV-1814
   - DEV-1825
+  - DEV-1523
 comments:
 - date: 2026-12-26T00:38:09.406649+00:00
   author: claude
@@ -55,9 +55,45 @@ comments:
     - **Not run:** full suites (the merge runs them). No UI changes, so no screenshots needed.
     - **Findings:** none. No tickets filed.
   job: job-20261226T011114.961Z-18
+- date: 2026-12-26T01:42:50.310258+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1848` is in `main`.
+
+    - Rebased `agent/DEV-1848` onto `main` (`d6b393cc7b65`): `9f37400c6a75`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 16 min on `9f37400c6a75`: https://github.com/localtaskrepo/lotar/actions/runs/51877323569
+    - Fast-forwarded `main` to `9f37400c6a75`
+    - Amended the pending `.tasks` changes into the merged commit: `6d4c34005a47`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 6d4c34005
+      what: DEV-1848 'today' and 'this friday' are refused on a day whose midnight the clock change skips or repeats, such as in Santiago or Cairo
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51877323569'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51877323569'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51877323569'
+- date: 2026-12-26T01:47:18.701561+00:00
+  author: automation
+  text: DEV-1848 is on main (`@localtaskrepo/lotar` at `6d4c34005`, `step lotar` at `6d4c34005`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 6d4c34005a47e40b5bd0fa6381797c43dae567b2
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A014772c53d46535955a22ea6671362f3e37680cb40089fa159e9b194c01faceb
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afd00abcd30dafd7ac4a4f7e9420b4fb58e090d42e06e7a3e8594da819d1426e8
+releases:
+- 34
 description: |-
   Where the clocks change at midnight, that day's midnight is skipped or happens twice. On that day lotar refuses `today` and other words that mean it, though the plain date works.
 
@@ -160,5 +196,44 @@ history:
     new: '@merge'
   - field: tags
     old: spare, review-passed
+    new: spare
+- at: 2026-12-26T01:42:57.906564+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2026-12-26T01:47:17.473542+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-26T01:47:21.332730+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-26T01:47:24.280696+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-26T01:47:27.407411+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-26T01:47:43.845721+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-26T01:47:45.006197+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
     new: spare
 fix_provider: claude

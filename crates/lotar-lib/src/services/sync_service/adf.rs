@@ -67,7 +67,8 @@ fn list_to_text(node: &JsonValue, indent: &str) -> String {
     let mut lines = Vec::new();
     for (index, item) in children(node).iter().enumerate() {
         let marker = if ordered { format!("{}. ", start + index as u64) } else { "- ".to_string() };
-        let nested_indent = format!("{indent}  ");
+        // Markdown nests what is indented by the marker's width.
+        let nested_indent = format!("{indent}{}", " ".repeat(marker.len()));
         let mut first = true;
         for block in children(item) {
             if matches!(node_type(block), "bulletList" | "orderedList") {
@@ -377,6 +378,36 @@ mod tests {
         round_trip("# Title\n\nsee [docs](https://example.com/docs) or https://example.com.");
         round_trip("```rust\nfn main() {}\n```\n\n> quoted\n> more\n\n---");
         assert_eq!(text_to_adf("   "), JsonValue::Null);
+    }
+
+    #[test]
+    fn nested_lists_are_indented_by_the_marker_width() {
+        // DEV-1851: Markdown ends the numbered list when its sub-items are
+        // indented less than the marker's width.
+        let paragraph = |text: &str| json!({"type": "paragraph", "content": [{"type": "text", "text": text}]});
+        let bullets = |items: JsonValue| json!({"type": "bulletList", "content": items});
+        let item = |content: JsonValue| json!({"type": "listItem", "content": content});
+        let sub = |text: &str| bullets(json!([item(json!([paragraph(text)]))]));
+        let deep = bullets(json!([item(json!([paragraph("sub b"), sub("deep")]))]));
+        let adf = json!({"type": "doc", "version": 1, "content": [
+            {"type": "orderedList", "attrs": {"order": 9}, "content": [
+                item(json!([paragraph("nine"), sub("sub a")])),
+                item(json!([paragraph("ten"), deep])),
+                item(json!([paragraph("eleven")])),
+            ]},
+        ]});
+        let text = "9. nine\n   - sub a\n10. ten\n    - sub b\n      - deep\n11. eleven";
+        assert_eq!(adf_to_text(&adf), text);
+        assert_eq!(text_to_adf(text), adf);
+        // Text pulled before used 2 spaces per level.
+        assert_eq!(text_to_adf("9. nine\n  - sub a\n10. ten\n  - sub b\n    - deep\n11. eleven"), adf);
+
+        round_trip("- bullet\n  1. first\n     - sub\n  2. second");
+
+        let with_break = json!({"content": [{"type": "orderedList", "content": [
+            item(json!([{"type": "paragraph", "content": [{"type": "text", "text": "one"}, {"type": "hardBreak"}, {"type": "text", "text": "two"}]}])),
+        ]}]});
+        assert_eq!(adf_to_text(&with_break), "1. one\n   two");
     }
 
     #[test]
