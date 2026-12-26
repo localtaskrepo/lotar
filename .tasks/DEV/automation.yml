@@ -1959,10 +1959,11 @@ automation:
             "$HOME/Development/standards/scripts/repos.ts" --triage "$1"' sh ${{ticket.id}} "The merge agent's job
             ${{agent.job_id}} failed again (lotar agent logs ${{agent.job_id}}). The fix is on branch
             ${{agent.worktree_branch}}. Retry with @fix, or will you merge it yourself?" ${{agent.job_id}}
-    # A job that stops on its provider's usage or rate limit, or on a paused queue (commit signing, a full disk, a login), pauses
-    # instead of failing (lotar DEV-584; t3 jobs since 0.15.6): no job_failed rule runs, the ticket keeps its status and
-    # assignee, and the job reruns on the same profile once the limit resets or the pause ends. So nobody is asked; one
-    # note in the ticket's event log says so, outside git and on the Timeline (lotar DEV-1027, 0.16.9; STD-246, STD-557).
+    # A job that stops on its provider's usage or rate limit, or on a paused queue (commit signing, a full disk, a login, a
+    # lost connection to the provider's API: lotar DEV-1862, STD-1461), pauses instead of failing (lotar DEV-584; t3 jobs
+    # since 0.15.6): no job_failed rule runs, so it uses up no try, the ticket keeps its status and assignee, and the job
+    # reruns on the same profile once the limit resets or the pause ends. So nobody is asked; one note in the ticket's
+    # event log says so, outside git and on the Timeline (lotar DEV-1027, 0.16.9; STD-246, STD-557).
     # Tag job-paused keeps a pause that repeats, or a later job's, quiet until the ticket is done.
     - name: "Job paused: note once"
       when:
@@ -1972,10 +1973,11 @@ automation:
           add:
             tags: [job-paused]
           note: >-
-            Paused, not failed: the job ${{agent.job_id}} (${{agent.profile}}) stopped on a usage limit or a paused
-            queue and runs again by itself, on a usage limit at its reset, on an expired login once mallox signs in
-            (a ticket of its own asks him). Nobody needs to act here; lotar agent list-jobs shows when it resumes,
-            lotar agent logs ${{agent.job_id}} why.
+            Paused, not failed: the job ${{agent.job_id}} (${{agent.profile}}) stopped on a usage limit, a lost
+            connection or a paused queue and runs again by itself, on a usage limit at its reset, on a lost connection
+            once the provider's API answers (a try every 10 minutes), on an expired login once mallox signs in (a
+            ticket of its own asks him). Nobody needs to act here; lotar agent list-jobs shows when it resumes, lotar
+            agent logs ${{agent.job_id}} why.
     # An expired provider login pauses that provider's jobs (lotar DEV-835, 0.15.7): they wait until he signs in, so it
     # asks mallox in a ticket of its own in the repo's default project, related to the paused one, whose retry is queued
     # and moves it on. Only the job that opened the pause matches job.pause, and the finding keeps one open ticket per
@@ -2442,20 +2444,6 @@ automation:
               STD-357 and LOCA-693 stretched older decisions the same way. When unsure, 4. Change no files (uploads to
               tickets aside) and commit nothing. Don't set the status or assignee except as the kinds, a to c and 1 to 3 say: the
               rules give the ticket back to him when your job ends.
-    # Manual, the same on @triage-codex: repos.ts --live --report reruns a triage that failed on a usage or rate limit
-    # once a provider answers, at most once an hour, on Gemini, or while Gemini is out on @triage-codex's Claude Sonnet,
-    # then @triage's usage_fallback Codex (owner 2026-11-18, STD-196, docs/decisions/2026-11-17-provider-limits.md;
-    # STD-665, STD-666; owner 2026-12-10, STD-753).
-    - name: "Owner: triage on Claude"
-      when:
-        current: { tags: { any: [triage-start] } }
-      on:
-        manual:
-          set:
-            assignee: "@triage-codex"
-          remove:
-            tags: [triage-start]
-          agent: *triage
     # Tag triaged at the start: the sweep starts no second triage while it runs or after it ran. The ticket stays
     # HelpNeeded, so no stall check or start gate takes it.
     - name: "Owner: triage lifecycle"
