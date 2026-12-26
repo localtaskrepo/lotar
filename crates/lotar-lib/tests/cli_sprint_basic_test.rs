@@ -14,6 +14,15 @@ use predicates::prelude::*;
 use serde_json::Value;
 
 use crate::common;
+
+/// A ticket last changed on 2025-01-02, while the closed sprints of these tests ran.
+fn task_from_the_sprint(fixtures: &common::TestFixtures, title: &str) -> Task {
+    let mut task = Task::new(fixtures.tasks_root.clone(), title.to_string(), Priority::from("Medium"));
+    task.created = "2025-01-02T09:00:00Z".to_string();
+    task.modified = task.created.clone();
+    task
+}
+
 fn append_sprint_tasks(storage: &mut Storage, sprint_id: u32, task_ids: &[String]) {
     let mut record = SprintService::get(storage, sprint_id).expect("sprint exists");
     let mut tasks = record.sprint.tasks;
@@ -673,15 +682,15 @@ issue.priorities: [Medium]
     let mut close_cmd = common::cargo_bin_in(&fixtures);
     close_cmd.args(["sprint", "close", "1", "--at", "2025-01-14T17:00:00Z"]).assert().success();
 
-    let mut task_done = Task::new(fixtures.tasks_root.clone(), "Finish release notes".to_string(), Priority::from("Medium"));
+    let mut task_done = task_from_the_sprint(&fixtures, "Finish release notes");
     task_done.status = TaskStatus::from("Done");
     let task_done_id = storage.add(&task_done, "TEST", Some("Test Project")).expect("failed to add done task");
 
-    let mut task_in_progress = Task::new(fixtures.tasks_root.clone(), "Implement feature".to_string(), Priority::from("Medium"));
+    let mut task_in_progress = task_from_the_sprint(&fixtures, "Implement feature");
     task_in_progress.status = TaskStatus::from("InProgress");
     let task_in_progress_id = storage.add(&task_in_progress, "TEST", Some("Test Project")).expect("failed to add in-progress task");
 
-    let mut task_todo = Task::new(fixtures.tasks_root.clone(), "Backlog refinement".to_string(), Priority::from("Medium"));
+    let mut task_todo = task_from_the_sprint(&fixtures, "Backlog refinement");
     task_todo.status = TaskStatus::from("Todo");
     let task_todo_id = storage.add(&task_todo, "TEST", Some("Test Project")).expect("failed to add todo task");
 
@@ -741,22 +750,22 @@ issue.priorities: [Medium]
 
     let mut storage = Storage::new(&fixtures.tasks_root.clone());
 
-    let mut done_hours_task = Task::new(fixtures.tasks_root.clone(), "Complete API work".to_string(), Priority::from("Medium"));
+    let mut done_hours_task = task_from_the_sprint(&fixtures, "Complete API work");
     done_hours_task.status = TaskStatus::from("Done");
     done_hours_task.effort = Some("8h".to_string());
     let done_hours_id = storage.add(&done_hours_task, "TEST", Some("Test Project")).expect("failed to add done hours task");
 
-    let mut remaining_hours_task = Task::new(fixtures.tasks_root.clone(), "Continue UI polish".to_string(), Priority::from("Medium"));
+    let mut remaining_hours_task = task_from_the_sprint(&fixtures, "Continue UI polish");
     remaining_hours_task.status = TaskStatus::from("InProgress");
     remaining_hours_task.effort = Some("4h".to_string());
     let remaining_hours_id = storage.add(&remaining_hours_task, "TEST", Some("Test Project")).expect("failed to add remaining hours task");
 
-    let mut done_points_task = Task::new(fixtures.tasks_root.clone(), "Deploy landing page".to_string(), Priority::from("Medium"));
+    let mut done_points_task = task_from_the_sprint(&fixtures, "Deploy landing page");
     done_points_task.status = TaskStatus::from("Done");
     done_points_task.effort = Some("3pt".to_string());
     let done_points_id = storage.add(&done_points_task, "TEST", Some("Test Project")).expect("failed to add done points task");
 
-    let mut remaining_points_task = Task::new(fixtures.tasks_root.clone(), "Write documentation".to_string(), Priority::from("Medium"));
+    let mut remaining_points_task = task_from_the_sprint(&fixtures, "Write documentation");
     remaining_points_task.status = TaskStatus::from("Todo");
     remaining_points_task.effort = Some("5pt".to_string());
     let remaining_points_id = storage.add(&remaining_points_task, "TEST", Some("Test Project")).expect("failed to add remaining points task");

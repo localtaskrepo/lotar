@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-26T17:41:26.092701+00:00
-modified: 2026-12-26T17:49:07.942341+00:00
+modified: 2026-12-26T18:02:22.189965+00:00
 effort: 2.24pt
 relationships:
   related:
@@ -18,9 +18,9 @@ description: |-
   Check: a rule with `when: { changes: { area: { to: x } } }` and `custom_fields: [area]`; set the field on a ticket.
 
   Done when:
-  - [ ] `changes:` matches custom fields that changed.
-  - [ ] Names it can't match there get a warning from `lotar config validate`, `lotar verify` and saving rules.
-  - [ ] docs/help/automation.md says which fields `changes:` takes.
+  - [x] `changes:` matches custom fields that changed.
+  - [x] Names it can't match there get a warning from `lotar config validate`, `lotar verify` and saving rules.
+  - [x] docs/help/automation.md says which fields `changes:` takes.
 tags:
 - health
 - spare
@@ -59,3 +59,8 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1952022ca702c7a29608dd1479d5284e1da8a597f4f3d0755a1803cecaadaab6
+- at: 2026-12-26T18:02:22.189965+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +3 -3 lines

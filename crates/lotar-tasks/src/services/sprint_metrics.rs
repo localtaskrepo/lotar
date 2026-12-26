@@ -1,7 +1,13 @@
+use std::borrow::Cow;
+
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
+use crate::services::completion::{TaskDoneSets, status_at_cut, task_done_at_cut};
 use crate::storage::task::Task as StoredTask;
+use crate::types::TaskStatus;
 use crate::utils::effort::{self, EffortKind};
+use crate::utils::time;
 
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -56,12 +62,59 @@ pub struct VelocityTotals {
     pub done_hours: f64,
 }
 
-pub fn compute_velocity_totals(tasks: &[(String, StoredTask)], done_sets: &crate::services::completion::TaskDoneSets) -> VelocityTotals {
+/// The task as a sprint report counts it: as it was at the close of a closed
+/// sprint, which later edits must not change, else as it is now.
+pub(crate) fn sprint_task_view(task: &StoredTask, closed: Option<Timestamp>) -> Cow<'_, StoredTask> {
+    closed.map_or(Cow::Borrowed(task), |closed| Cow::Owned(task_as_of_close(task, closed)))
+}
+
+/// Whether a [`sprint_task_view`] was done at the close, or is done now in an
+/// open sprint.
+pub(crate) fn counts_as_done(id: &str, view: &StoredTask, done_sets: &TaskDoneSets, closed: Option<Timestamp>) -> bool {
+    match closed {
+        Some(closed) => done_sets.done_set(id).is_some_and(|done| task_done_at_cut(view, done, closed)),
+        None => done_sets.is_done(id, &view.status),
+    }
+}
+
+/// The parts of a task the sprint reports read, as they were when its sprint
+/// was closed.
+fn task_as_of_close(task: &StoredTask, closed: Timestamp) -> StoredTask {
+    let mut task = task.clone();
+    let recorded_at = |raw: &str| time::parse_rfc3339(raw.trim()).ok();
+    // The value before the first change after the close.
+    let value_at_close = |field: &str| {
+        let later = task.history.iter().filter(|entry| recorded_at(&entry.at).is_some_and(|at| at >= closed));
+        later.flat_map(|entry| &entry.changes).find(|change| change.field == field).map(|change| change.old.clone())
+    };
+    let (effort, assignee) = (value_at_close("effort"), value_at_close("assignee"));
+    let status = status_at_cut(&task, closed).map(TaskStatus::from);
+    if let Some(effort) = effort {
+        task.effort = effort;
+    }
+    if let Some(assignee) = assignee {
+        task.assignee = assignee;
+    }
+    if let Some(status) = status {
+        task.status = status;
+    }
+    // Without status history the completion estimate is `modified`.
+    if recorded_at(&task.modified).is_some_and(|at| at >= closed) {
+        let edits = task.history.iter().map(|entry| entry.at.as_str()).chain(task.comments.iter().map(|comment| comment.date.as_str()));
+        let last_edit = edits.filter(|raw| recorded_at(raw).is_some_and(|at| at < closed)).max_by_key(|raw| recorded_at(raw));
+        task.modified = last_edit.unwrap_or(&task.created).to_string();
+    }
+    task
+}
+
+/// `closed` is when the sprint was closed, as in [`sprint_task_view`].
+pub fn compute_velocity_totals(tasks: &[(String, StoredTask)], done_sets: &TaskDoneSets, closed: Option<Timestamp>) -> VelocityTotals {
     let mut totals = VelocityTotals::default();
 
     for (id, task) in tasks.iter() {
+        let task = sprint_task_view(task, closed);
         totals.total_tasks += 1;
-        let is_done = done_sets.is_done(id, &task.status);
+        let is_done = counts_as_done(id, &task, done_sets, closed);
         if is_done {
             totals.done_tasks += 1;
         }

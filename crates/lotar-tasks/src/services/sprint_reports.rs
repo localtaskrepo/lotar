@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 
 use crate::config::types::ResolvedConfig;
 use crate::services::sprint_analytics::{SprintDetail, SprintReviewLifecyclePayload, SprintStatusWarningPayload, SprintSummary, to_status_warning_payloads};
-use crate::services::sprint_metrics::{ratio, ratio_usize};
+use crate::services::sprint_metrics::{counts_as_done, ratio, ratio_usize, sprint_task_view};
 use crate::services::sprint_service::{SprintRecord, SprintService};
 use crate::services::sprint_status::{self, SprintLifecycleState, SprintLifecycleStatus};
 use crate::services::sprint_timing::{
@@ -350,7 +350,7 @@ pub fn compute_sprint_review(storage: &Storage, record: &SprintRecord, _config: 
     let tasks = SprintService::load_tasks_for_record(storage, record);
 
     let done_sets = crate::services::completion::resolve_task_done_sets(storage, tasks.iter().map(|(id, _)| id));
-    let metrics = summarize_sprint_tasks(&tasks, &done_sets);
+    let metrics = summarize_sprint_tasks(&tasks, &done_sets, lifecycle.actual_end);
 
     let payload = SprintReviewResponse {
         status: "ok",
@@ -376,7 +376,7 @@ pub fn compute_sprint_stats(storage: &Storage, record: &SprintRecord, _config: &
     let tasks = SprintService::load_tasks_for_record(storage, record);
 
     let done_sets = crate::services::completion::resolve_task_done_sets(storage, tasks.iter().map(|(id, _)| id));
-    let metrics = summarize_sprint_tasks(&tasks, &done_sets);
+    let metrics = summarize_sprint_tasks(&tasks, &done_sets, lifecycle.actual_end);
 
     let capacity_points = record.sprint.plan.as_ref().and_then(|plan| plan.capacity.as_ref()).and_then(|capacity| capacity.points).map(|value| value as f64);
     let capacity_hours = record.sprint.plan.as_ref().and_then(|plan| plan.capacity.as_ref()).and_then(|capacity| capacity.hours).map(|value| value as f64);
@@ -459,7 +459,7 @@ pub fn compute_sprint_summary(storage: &Storage, record: &SprintRecord, _config:
     let tasks = SprintService::load_tasks_for_record(storage, record);
 
     let done_sets = crate::services::completion::resolve_task_done_sets(storage, tasks.iter().map(|(id, _)| id));
-    let metrics = summarize_sprint_tasks(&tasks, &done_sets);
+    let metrics = summarize_sprint_tasks(&tasks, &done_sets, lifecycle.actual_end);
 
     let capacity_points = record.sprint.plan.as_ref().and_then(|plan| plan.capacity.as_ref()).and_then(|capacity| capacity.points).map(|value| value as f64);
     let capacity_hours = record.sprint.plan.as_ref().and_then(|plan| plan.capacity.as_ref()).and_then(|capacity| capacity.hours).map(|value| value as f64);
@@ -643,7 +643,13 @@ pub fn compute_sprint_calendar(records: &[SprintRecord], include_complete: bool,
     SprintCalendarContext { payload, entries }
 }
 
-pub fn summarize_sprint_tasks(tasks: &[(String, StoredTask)], done_sets: &crate::services::completion::TaskDoneSets) -> SprintTaskMetrics {
+/// `closed` is when the sprint was closed: its tasks then count as they were at
+/// that time, those of an open sprint as they are now.
+pub fn summarize_sprint_tasks(
+    tasks: &[(String, StoredTask)],
+    done_sets: &crate::services::completion::TaskDoneSets,
+    closed: Option<Timestamp>,
+) -> SprintTaskMetrics {
     let mut status_counts: BTreeMap<String, StatusAggregate> = BTreeMap::new();
     let mut remaining_tasks = Vec::new();
     let mut blocked_tasks = Vec::new();
@@ -654,9 +660,10 @@ pub fn summarize_sprint_tasks(tasks: &[(String, StoredTask)], done_sets: &crate:
     let mut done_points = 0.0f64;
 
     for (id, task) in tasks.iter() {
+        let task = sprint_task_view(task, closed);
         let label = if task.status.is_empty() { "Unspecified".to_string() } else { task.status.as_str().to_string() };
         let key = label.to_ascii_lowercase();
-        let is_done = done_sets.is_done(id, &task.status);
+        let is_done = counts_as_done(id, &task, done_sets, closed);
         let entry = status_counts.entry(key.clone()).or_insert_with(|| StatusAggregate { label: label.clone(), count: 0, done_count: 0 });
         entry.count += 1;
         if is_done {
@@ -720,13 +727,7 @@ pub fn generate_burndown_series(
 ) -> Result<SprintBurndownComputation, String> {
     let window = resolve_burndown_window(record, lifecycle, tasks, done_sets, now)?;
     let closed = lifecycle.actual_end;
-    let tasks: Vec<(&str, Cow<'_, StoredTask>)> = tasks
-        .iter()
-        .map(|(id, task)| {
-            let task = closed.map_or(Cow::Borrowed(task), |closed| Cow::Owned(task_as_of_close(task, closed)));
-            (id.as_str(), task)
-        })
-        .collect();
+    let tasks: Vec<(&str, Cow<'_, StoredTask>)> = tasks.iter().map(|(id, task)| (id.as_str(), sprint_task_view(task, closed))).collect();
 
     let start_day = time::local_date(window.start);
     let days_from_start = |at: Timestamp| time::whole_days(time::local_date(at).duration_since(start_day)).max(0) as usize;
@@ -806,30 +807,6 @@ pub fn generate_burndown_series(
     let totals = SprintBurndownTotals { tasks: total_tasks, points: points_available, hours: hours_available };
 
     Ok(SprintBurndownComputation { totals, series, ideal_days })
-}
-
-/// The parts of a task the burndown reads, as they were when its sprint was
-/// closed: later edits must not change a closed sprint's chart.
-fn task_as_of_close(task: &StoredTask, closed: Timestamp) -> StoredTask {
-    let mut task = task.clone();
-    let recorded_at = |raw: &str| time::parse_rfc3339(raw.trim()).ok();
-    let later_effort = task
-        .history
-        .iter()
-        .filter(|entry| recorded_at(&entry.at).is_some_and(|at| at >= closed))
-        .flat_map(|entry| &entry.changes)
-        .find(|change| change.field == "effort")
-        .map(|change| change.old.clone());
-    if let Some(effort) = later_effort {
-        task.effort = effort;
-    }
-    // Without status history the completion estimate is `modified`.
-    if recorded_at(&task.modified).is_some_and(|at| at >= closed) {
-        let edits = task.history.iter().map(|entry| entry.at.as_str()).chain(task.comments.iter().map(|comment| comment.date.as_str()));
-        let last_edit = edits.filter(|raw| recorded_at(raw).is_some_and(|at| at < closed)).max_by_key(|raw| recorded_at(raw));
-        task.modified = last_edit.unwrap_or(&task.created).to_string();
-    }
-    task
 }
 
 fn parse_effort_values(task: &StoredTask) -> (f64, f64) {

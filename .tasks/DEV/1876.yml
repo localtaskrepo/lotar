@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-26T11:14:30.924952+00:00
-modified: 2026-12-26T13:16:28.181216+00:00
+modified: 2026-12-26T18:02:12.083636+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -61,6 +61,7 @@ references:
 - attachment: description-before-light-1440.9bdbfce0ec9dbfe680a095dd3c3392cf.png
 - attachment: description-before-light-1920.9750cdb94b202832e18b4cada5453039.png
 - attachment: description-before-light-390.300cf022433f4b26b38432e729838676.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A93e7233c210e93ecffebdc74b2a3a1db78f992a02447bb4451b0555a79f80f1f
 description: |-
   The web UI turns `attachment:` targets into URLs by a text replacement before the Markdown is parsed. The replacement also hits code, and misses two valid link forms.
 
@@ -151,4 +152,9 @@ history:
   - field: assignee
     old: '@review-shots'
     new: '@review'
+- at: 2026-12-26T18:02:12.083636+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A93e7233c210e93ecffebdc74b2a3a1db78f992a02447bb4451b0555a79f80f1f
 fix_provider: claude

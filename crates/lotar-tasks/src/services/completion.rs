@@ -283,14 +283,12 @@ pub fn current_completion_started_at(task: &StoredTask, done: &HashSet<String>) 
     started.or_else(|| legacy_completion_estimate(task))
 }
 
-/// Whether the task was terminal strictly before the given cut instant,
-/// reconstructed by replaying the status history. Reopened tasks count as
-/// done before the reopen and open afterwards until they re-complete;
-/// terminal-to-terminal transitions keep the task done throughout. Tasks
-/// without status history use the legacy estimate.
-pub fn task_done_at_cut(task: &StoredTask, done: &HashSet<String>, cut: Timestamp) -> bool {
-    let mut replayed: Option<String> = None;
-    let mut initial: Option<String> = None;
+/// The status the task held strictly before the given cut instant,
+/// reconstructed by replaying the status history. `None` without any status
+/// history.
+pub fn status_at_cut(task: &StoredTask, cut: Timestamp) -> Option<&str> {
+    let mut replayed: Option<&str> = None;
+    let mut initial: Option<&str> = None;
     for entry in &task.history {
         let Some(at) = parse_history_timestamp(&entry.at) else {
             continue;
@@ -300,26 +298,28 @@ pub fn task_done_at_cut(task: &StoredTask, done: &HashSet<String>, cut: Timestam
                 continue;
             }
             if initial.is_none() {
-                initial = change.old.clone();
+                initial = change.old.as_deref();
             }
             if let Some(new) = change.new.as_deref()
                 && at < cut
             {
-                replayed = Some(new.to_string());
+                replayed = Some(new);
             }
         }
     }
-    match replayed {
-        // The status held at the cut is the last recorded transition
-        // before it.
+    // The last recorded transition before the cut. When history starts at or
+    // after it, the pre-history status is the first transition's `old` value.
+    replayed.or(initial)
+}
+
+/// Whether the task was terminal strictly before the given cut instant.
+/// Reopened tasks count as done before the reopen and open afterwards until
+/// they re-complete; terminal-to-terminal transitions keep the task done
+/// throughout. Tasks without status history use the legacy estimate.
+pub fn task_done_at_cut(task: &StoredTask, done: &HashSet<String>, cut: Timestamp) -> bool {
+    match status_at_cut(task, cut) {
         Some(status) => done.contains(&status.to_ascii_lowercase()),
-        None => match initial {
-            // History exists but starts at/after the cut: the
-            // pre-history status is the first transition's `old` value.
-            Some(initial) => done.contains(&initial.to_ascii_lowercase()),
-            // No status history at all: legacy estimate.
-            None => done.contains(&task.status.as_str().to_ascii_lowercase()) && legacy_completion_estimate(task).is_some_and(|at| at < cut),
-        },
+        None => done.contains(&task.status.as_str().to_ascii_lowercase()) && legacy_completion_estimate(task).is_some_and(|at| at < cut),
     }
 }
 

@@ -5,13 +5,14 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-26T15:58:42.339846+00:00
-modified: 2026-12-26T16:47:00.601853+00:00
+modified: 2026-12-26T18:02:20.052335+00:00
 effort: 2.25pt
 relationships:
   depends_on:
   - DEV-1880
   related:
   - DEV-1880
+  - DEV-1868
 comments:
 - date: 2026-12-26T16:30:04.635359+00:00
   author: claude
@@ -56,6 +57,38 @@ comments:
     - **Reran:** `cargo nextest run -E 'test(/adf::/)'` 12/12 passed, `-E 'test(/sync/)'` 129/129 passed, `npm run lint` passed. `worktree.ts create` ran without errors.
     - **Findings:** none. A paragraph that is only `1986.` now becomes an empty numbered item. The fix comment names this, and it matches how an unescaped `- a` paragraph is already handled.
   job: job-20261226T163037.225Z-26
+- date: 2026-12-26T18:02:17.341037+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1893` is in `main`.
+
+    - Rebased `agent/DEV-1893` onto `main` (`a26e3b3d5aca`): `b8cf31d43f7d`
+    - Waited 3 min after CI for the merge of DEV-1868 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 18 min on `b8cf31d43f7d`: https://github.com/localtaskrepo/lotar/actions/runs/51984266262
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1893` onto `main` (`ddaa4c50bdb1`): `3368f6447397`
+    - The CI run passed on `b8cf31d43f7d`, and the rebase onto `main` was clean: `3368f6447397` landed without a new run
+    - Fast-forwarded `main` to `3368f6447397`
+    - Amended the pending `.tasks` changes into the merged commit: `2bab25b0262a`
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/1892.yml
+    ```
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 2bab25b02
+      what: DEV-1893 Jira push turns an empty numbered item into text 2. and joins adjacent bullet lists
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51984266262, on `b8cf31d43f7d` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51984266262, on `b8cf31d43f7d` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51984266262, on `b8cf31d43f7d` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4901461dd4f4e7a995ca3e2a210019966b030836bb89aecdb380eff4e2e3e75f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A194a4806aa2b3d79892b06dbcef35e0c1a576a82825f2ec9c5eeac195845bea7
@@ -78,6 +111,7 @@ description: |-
 tags:
 - sync
 - spare
+- live-pending
 history:
 - at: 2026-12-26T15:58:44.195141+00:00
   actor: claude
@@ -158,4 +192,15 @@ history:
   - field: tags
     old: sync, spare, review-passed
     new: sync, spare
+- at: 2026-12-26T18:02:17.606651+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1868"]}'
+- at: 2026-12-26T18:02:20.052335+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: sync, spare
+    new: sync, spare, live-pending
 fix_provider: claude

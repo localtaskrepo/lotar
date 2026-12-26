@@ -21,7 +21,9 @@ fn workspace(efforts: &[&str]) -> TempDir {
     }
     for (index, effort) in efforts.iter().enumerate() {
         let estimate = effort.trim_end_matches(char::is_alphabetic);
-        let task = format!("title: T\nstatus: Done\npriority: Medium\ntype: Feature\neffort: {effort}\ncustom_fields:\n  estimate: '{estimate}'\n");
+        let task = format!(
+            "title: T\nstatus: Done\npriority: Medium\ntype: Feature\ncreated: 2024-05-01T09:00:00Z\nmodified: 2024-05-02T09:00:00Z\neffort: {effort}\ncustom_fields:\n  estimate: '{estimate}'\n"
+        );
         fs::write(tasks_dir.join(format!("DEMO/{}.yml", index + 1)), task).unwrap();
     }
     tmp

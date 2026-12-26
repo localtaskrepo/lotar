@@ -8,7 +8,9 @@ use predicates::prelude::*;
 use serde_json::Value;
 
 use crate::common;
-fn create_task(storage: &mut Storage, title: &str, status: &str, effort: Option<&str>, sprint_id: u32) -> String {
+
+/// Creates and updates a ticket of the sprint, both dated `at`.
+fn create_task(storage: &mut Storage, title: &str, status: &str, effort: Option<&str>, sprint_id: u32, at: &str) {
     let task = TaskService::create(
         storage,
         TaskCreate {
@@ -39,7 +41,13 @@ fn create_task(storage: &mut Storage, title: &str, status: &str, effort: Option<
     )
     .expect("update task");
 
-    task.id
+    let mut stored = storage.get(&task.id, "TEST").expect("stored task");
+    stored.created = at.to_string();
+    stored.modified = at.to_string();
+    for entry in &mut stored.history {
+        entry.at = at.to_string();
+    }
+    storage.edit(&task.id, &stored).expect("backdate task");
 }
 
 #[test]
@@ -77,8 +85,8 @@ issue.priorities: [Low, Medium, High]
     alpha_doc.actual = Some(SprintActual { started_at: Some("2025-09-01T09:00:00Z".to_string()), closed_at: Some("2025-09-12T17:00:00Z".to_string()) });
     SprintService::update(&mut storage, alpha_id, alpha_doc).expect("close sprint alpha");
 
-    create_task(&mut storage, "Ship alpha feature", "Done", Some("13pt"), alpha_id);
-    create_task(&mut storage, "Carry alpha bug", "Blocked", Some("5pt"), alpha_id);
+    create_task(&mut storage, "Ship alpha feature", "Done", Some("13pt"), alpha_id, "2025-09-02T09:00:00Z");
+    create_task(&mut storage, "Carry alpha bug", "Blocked", Some("5pt"), alpha_id, "2025-09-02T09:00:00Z");
 
     // Recent completed sprint
     let sprint_beta = Sprint {
@@ -97,8 +105,8 @@ issue.priorities: [Low, Medium, High]
     beta_doc.actual = Some(SprintActual { started_at: Some("2025-10-01T09:00:00Z".to_string()), closed_at: Some("2025-10-15T15:00:00Z".to_string()) });
     SprintService::update(&mut storage, beta_id, beta_doc).expect("close sprint beta");
 
-    create_task(&mut storage, "Finish beta story", "Done", Some("8pt"), beta_id);
-    create_task(&mut storage, "Stretch beta story", "InProgress", Some("5pt"), beta_id);
+    create_task(&mut storage, "Finish beta story", "Done", Some("8pt"), beta_id, "2025-10-02T09:00:00Z");
+    create_task(&mut storage, "Stretch beta story", "InProgress", Some("5pt"), beta_id, "2025-10-02T09:00:00Z");
 
     // Active sprint (should be skipped by default)
     let sprint_gamma = Sprint {
@@ -116,7 +124,7 @@ issue.priorities: [Low, Medium, High]
     gamma_doc.actual = Some(SprintActual { started_at: Some("2025-10-20T09:00:00Z".to_string()), ..SprintActual::default() });
     SprintService::update(&mut storage, gamma_id, gamma_doc).expect("start sprint gamma");
 
-    create_task(&mut storage, "Gamma story", "InProgress", Some("3pt"), gamma_id);
+    create_task(&mut storage, "Gamma story", "InProgress", Some("3pt"), gamma_id, "2025-10-21T09:00:00Z");
 
     // JSON output defaults to points metric
     let mut json_cmd = common::cargo_bin_in(&fixtures);

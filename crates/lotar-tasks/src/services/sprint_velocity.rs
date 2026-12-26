@@ -198,7 +198,7 @@ pub fn compute_velocity(
         // Each record's tasks resolve against their own project completion
         // policy (DEV-21), so the per-task done sets are rebuilt per record.
         let done_sets = crate::services::completion::resolve_task_done_sets(storage, tasks.iter().map(|(id, _)| id));
-        let totals = compute_velocity_totals(&tasks, &done_sets);
+        let totals = compute_velocity_totals(&tasks, &done_sets, lifecycle.actual_end);
 
         let (committed, completed, capacity) = match options.metric {
             SprintBurndownMetric::Tasks => (totals.total_tasks as f64, totals.done_tasks as f64, None),

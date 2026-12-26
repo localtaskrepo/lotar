@@ -84,7 +84,7 @@
         </article>
       </div>
       <p v-if="summary.metrics.blocked" class="sprint-health__blocked-count">
-        {{ summary.metrics.blocked }} task{{ summary.metrics.blocked === 1 ? '' : 's' }} currently blocked.
+        {{ summary.metrics.blocked }} task{{ summary.metrics.blocked === 1 ? '' : 's' }} blocked.
       </p>
     </section>
 
