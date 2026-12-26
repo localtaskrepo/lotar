@@ -1,0 +1,67 @@
+title: lotar scan and verify skip the rest of a file after a division, a regex or an f-string, and don't say so
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-26T18:51:28.061640+00:00
+modified: 2026-12-26T18:53:13.699755+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-1890
+  - DEV-1898
+  - DEV-1900
+description: |-
+  Found in spare pass DEV-1890, reproduced with the installed lotar in a scratch project.
+
+  The scanner stops reading a source at the first literal it can't parse. `docs/help/scan.md` documents this as intended ("can intentionally miss later real comments"), but no output says which file was cut: `lotar scan` prints `No TODO comments found.`, `--verbose` adds nothing, and `lotar verify --strict` passes.
+
+  ## Reproduce
+
+  `src/k.js`:
+
+  ```js
+  const half = total / 2
+  // TODO: retry the upload
+  ```
+
+  `lotar scan` answers `✅ No TODO comments found.` and exits 0. The same in Python after `s = f"{x}"`, and in JS/TS after a template literal with `${}`.
+
+  ## How often
+
+  Measured on this repo: a TODO appended to the end of a copy of each tracked file, then `lotar scan --dry-run`. Found in 179 of 547 `.ts`, 76 of 186 `.vue` (as an HTML comment) and 731 of 872 `.rs` files; in the others the scanner had stopped before the end.
+
+  ## Done when
+
+  - [ ] A failing test first, for `.js` (division), `.ts` (`${}` in a template literal) and `.py` (f-string).
+  - [ ] `lotar scan` ends with one summary line that says how many files it read only in part; `--detailed` lists each with the line where it stopped. The exit code doesn't change.
+  - [ ] `lotar --format json scan` and the REST scan carry the same files and lines in a field; `api_types`, `view/api/types.ts`, `docs/openapi.json` and the help agree, and the Scan page shows the count.
+  - [ ] `lotar verify` reports each such file as one `scan` finding that never blocks, also with `--strict`: a hook must not fail on a plain division.
+  - [ ] The simple cases are read on instead of stopping: a `/` in JS/TS that follows an identifier, a number, `)` or `]` is a division, and a Python f-string without nested quotes is a string. A TODO inside a string still never becomes a ticket, and what stays ambiguous still stops.
+  - [ ] The measurement above is repeated and its numbers are in the hand-off comment.
+tags:
+- scan
+- spare
+history:
+- at: 2026-12-26T18:51:43.804375+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-26T18:52:03.350054+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1898","DEV-1900"]}'
+- at: 2026-12-26T18:53:13.294733+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: scan
+    new: scan, spare
+- at: 2026-12-26T18:53:13.699755+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

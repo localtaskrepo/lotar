@@ -144,6 +144,22 @@ fn change_key(field: &str) -> String {
     }
 }
 
+/// Whether `changes:` can match the built-in field `field` (DEV-1895).
+pub(crate) fn is_change_field(field: &str) -> bool {
+    CHANGE_FIELDS.contains(&change_key(field).as_str())
+}
+
+/// The custom field `key` names where built-in fields can stand too:
+/// `field:<name>`, a declared one, or any name where the project allows any.
+fn custom_field_name(key: &str, config: &ResolvedConfig) -> Option<String> {
+    if crate::utils::fields::is_reserved_field(key).is_some() { None } else { crate::utils::custom_fields::resolve_filter_name(key, config) }
+}
+
+/// `<name>` when `key` is written `field:<name>`, which names a custom field.
+pub(crate) fn prefixed_custom_field(key: &str) -> Option<&str> {
+    key.split_once(':').filter(|(prefix, _)| prefix.trim().eq_ignore_ascii_case("field")).map(|(_, name)| name.trim())
+}
+
 fn capture_change(field: &str, before: Option<String>, after: Option<String>, out: &mut HashMap<String, FieldChange>) {
     if before.is_none() && after.is_none() {
         return;
@@ -157,7 +173,7 @@ fn capture_change(field: &str, before: Option<String>, after: Option<String>, ou
 // ── Change requirements (DEV-362) ───────────────────────────────────────────
 
 /// The fields a [`ChangeSet`] records.
-const CHANGE_FIELDS: [&str; 10] = ["status", "assignee", "reporter", "priority", "type", "title", "description", "due_date", "effort", "tags"];
+pub(crate) const CHANGE_FIELDS: [&str; 10] = ["status", "assignee", "reporter", "priority", "type", "title", "description", "due_date", "effort", "tags"];
 
 impl ChangeSet {
     /// The changes of an update that changed only `fields` and left the task
@@ -172,8 +188,9 @@ impl ChangeSet {
             } else if CHANGE_FIELDS.contains(&key.as_str()) {
                 out.fields.insert(key, FieldChange { before: None, after: None });
             }
-            let change = find_value(&all.custom_fields, field).cloned().unwrap_or(FieldChange { before: None, after: None });
-            out.custom_fields.insert(field.clone(), change);
+            let name = prefixed_custom_field(field).unwrap_or(field);
+            let change = find_value(&all.custom_fields, name).cloned().unwrap_or(FieldChange { before: None, after: None });
+            out.custom_fields.insert(name.to_string(), change);
         }
         out
     }
@@ -361,7 +378,7 @@ fn matches_group(
     }
 
     if let Some(change_group) = group.changes.as_ref()
-        && !matches_changes(change_group, changes, mode)
+        && !matches_changes(change_group, changes, mode, config)
     {
         return false;
     }
@@ -407,12 +424,18 @@ fn matches_group(
     true
 }
 
-fn matches_changes(group: &BTreeMap<String, crate::automation::types::AutomationChangeCondition>, changes: &ChangeSet, mode: MatchMode) -> bool {
+fn matches_changes(
+    group: &BTreeMap<String, crate::automation::types::AutomationChangeCondition>,
+    changes: &ChangeSet,
+    mode: MatchMode,
+    config: &ResolvedConfig,
+) -> bool {
     if matches!(mode, MatchMode::Current) {
         return false;
     }
     for (field, condition) in group {
-        let Some(change) = changes.changed_field(field) else {
+        let custom = || custom_field_name(field, config).and_then(|name| changes.changed_custom_field(&name));
+        let Some(change) = changes.changed_field(field).or_else(custom) else {
             return false;
         };
         if let Some(from) = condition.from.as_ref()
@@ -540,9 +563,7 @@ fn matches_field_map(
                     }
                     return false;
                 }
-                let custom =
-                    if crate::utils::fields::is_reserved_field(key).is_none() { crate::utils::custom_fields::resolve_filter_name(key, config) } else { None };
-                match custom {
+                match custom_field_name(key, config) {
                     Some(name) if matches_custom_field(&name, condition, current, changes, mode) => continue,
                     _ => return false,
                 }

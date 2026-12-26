@@ -1,11 +1,10 @@
 title: 'Automation: a misspelled field in a rule''s when: passes config validate, and under not: the rule acts on the tickets it should skip'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-26T14:05:11.465809+00:00
-modified: 2026-12-26T18:27:14.019447+00:00
+modified: 2026-12-26T18:32:32.488882+00:00
 effort: 2.25pt
 relationships:
   blocks:
@@ -16,6 +15,8 @@ relationships:
   - DEV-1586
   - DEV-1887
   - DEV-1895
+  - DEV-1876
+  - DEV-1523
 comments:
 - date: 2026-12-26T17:42:14.241489+00:00
   author: claude
@@ -109,6 +110,16 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51986467081, on `64c64c292d27` before a clean rebase'
+- date: 2026-12-26T18:32:25.109614+00:00
+  author: automation
+  text: DEV-1884 is on main (`@localtaskrepo/lotar` at `a879d614f`, `step lotar` at `6a1121012`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: a879d614f62d61896b0595c857219b558f05f8a4
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5123953449bc1f955b47800f4c073340ca07a2b09a45c30b7f5f2d36a871c61e
 - attachment: automations-before-light-1920.1e0975461265a7b4f536a12841d1d205.png
@@ -124,6 +135,8 @@ references:
 - attachment: automations-after-dark-1440.5e1126b42b1f41c6ce750b1fd6f06feb.png
 - attachment: automations-after-dark-390.9415027492fe4f3ffa9ab724d345ffed.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6e10576793c376e32efc63c30463602358e1c4a841185eb4ce9f14953f436f83
+releases:
+- 34
 description: |-
   A misspelled field in an automation rule's `when:` passes `lotar config validate` and `lotar verify`, and nothing warns when the rule runs. Under `not:` the guard is then always true, so the rule acts on exactly the tickets it should skip. Elsewhere the rule never fires. DEV-993 and DEV-1586 made unknown keys errors on rules, in field conditions, events and actions; the field names in `when:` are still open. Found in the spare pass DEV-1882 (2026-12-26, lotar 0.18.0-next.40).
 
@@ -170,7 +183,6 @@ description: |-
 tags:
 - spare
 - ui
-- live-pending
 history:
 - at: 2026-12-26T14:05:32.452276+00:00
   actor: claude
@@ -271,4 +283,42 @@ history:
   - field: tags
     old: spare, ui
     new: spare, ui, live-pending
+- at: 2026-12-26T18:30:18.905966+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1876"]}'
+- at: 2026-12-26T18:32:24.489046+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-26T18:32:25.739647+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-26T18:32:26.822668+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, ui, live-pending
+    new: spare, ui, live-closing
+- at: 2026-12-26T18:32:28.428527+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-26T18:32:32.075416+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-26T18:32:32.488882+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, ui, live-closing
+    new: spare, ui
 fix_provider: claude

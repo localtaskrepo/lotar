@@ -1,0 +1,59 @@
+title: lotar scan --reanchor removes the anchor of a TODO that is still there, when the scanner stopped reading the file above it
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-26T18:51:10.944693+00:00
+modified: 2026-12-26T18:53:10.189718+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-1890
+  - DEV-1899
+description: |-
+  Found in spare pass DEV-1890, reproduced with the installed lotar in a scratch project.
+
+  `--reanchor` treats "the scanner didn't see the ID" as "the file no longer mentions the ID". The scanner stops reading a source at the first literal it can't parse (`CommentLexer.ambiguous`, `crates/lotar-core/src/scanner.rs`), so every ticket comment below that point looks gone and loses its code reference.
+
+  ## Reproduce
+
+  1. `src/m.py` holds `# TODO: cache it`; `lotar scan` writes `# TODO (ALP-1): cache it` and the anchor `src/m.py#1`.
+  2. Insert a line `s = f"{x}"` above it.
+  3. `lotar scan --reanchor` prints `Removed dead anchor src/m.py#1 from ALP-1.`, though line 2 still says `# TODO (ALP-1)`.
+
+  The same happens in a `.js` file with `const half = total / 2` above the comment. `docs/help/scan.md` promises: "Anchors at live mentions in any file are kept".
+
+  Start at `crates/lotar-lib/src/services/scan_anchor_service.rs` and `scan_service.rs`.
+
+  ## Done when
+
+  - [ ] A failing test first: for the `.py` and the `.js` case above, `lotar scan --reanchor` keeps the anchor.
+  - [ ] When the scanner stopped early in a file and the unread rest contains the ticket ID, the anchor stays. The CLI, `--dry-run` and `POST /api/scan/run` with `reanchor: true` decide alike.
+  - [ ] An anchor is still removed when the file is gone, or its text no longer contains the ID anywhere.
+  - [ ] `docs/help/scan.md` says what happens to anchors in a file scan read only in part.
+tags:
+- scan
+- spare
+history:
+- at: 2026-12-26T18:51:33.877841+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-26T18:52:03.349943+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1899"]}'
+- at: 2026-12-26T18:53:09.823874+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: scan
+    new: scan, spare
+- at: 2026-12-26T18:53:10.189718+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

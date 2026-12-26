@@ -1,11 +1,10 @@
 title: Check that --dropped lets Done through once DEV-1353 is on main
-status: InProgress
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-12T20:44:19.686967+00:00
-modified: 2026-12-26T18:20:32.617542+00:00
+modified: 2026-12-26T18:44:25.304022+00:00
 due_date: 2026-12-26
 relationships:
   depends_on:
@@ -13,6 +12,41 @@ relationships:
   related:
   - DEV-1353
   - DEV-1427
+  - DEV-1469
+  - DEV-1545
+  - DEV-1735
+  - DEV-1749
+comments:
+- date: 2026-12-26T18:44:11.687268+00:00
+  author: claude
+  text: |-
+    Check passed: no ticket got a "Work on main first" refusal comment after it used `--dropped`.
+
+    - **Looked at:** all 42 tickets on this Mac with a `--dropped` hand-off since 2026-12-12 (45 comments, 12 repos), with lotar `0.18.0-next.44` installed now.
+    - **Result:** 39 are Done. FND-394 and QIS-692 (Merging) and G-313 (HelpNeeded, a failed merge job) haven't reached Done yet; none of the three was refused.
+    - **Clearest case:** HARN-108 was refused on 2026-12-22, then named `ba046b67` as dropped and is now Done. The false refusal before the drop is a different bug, DEV-1545 (Done).
+    - **Refusals without `--dropped`** still happened after DEV-1353 landed, on 6 other tickets: DEV-1469, DEV-1735, LOCA-819, QIS-675, STAF-257 and HARN-108. They don't count for this check. STAF-257's cause is fixed in DEV-1749.
+    - **Limit:** I only searched ticket comments. A refusal shown only in an agent's terminal wouldn't be found.
+    - No bug ticket needed.
+  report:
+    checks:
+    - command: scan of all ticket files under ~/Development for --dropped hand-offs followed by a 'Work on main first' refusal
+      result: passed
+      reason: 0 found
+    - command: npm run lint, npm run test:changed
+      result: not_run
+      reason: no files changed
+  job: job-20261226T184228.402Z-46
+- date: 2026-12-26T18:44:18.474970+00:00
+  author: claude
+  text: |-
+    Correction to my comment above; the result stays the same: passed.
+
+    - The 42 tickets are in 13 repos, not 12.
+    - Refusals without `--dropped` since DEV-1353 landed: 5 other tickets, plus HARN-108 before it used the flag.
+  job: job-20261226T184228.402Z-46
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abd92b84aef223842719eedd2d5b12396d309e8ee88a130cd188be79c70a1411a
 description: 'From DEV-1353 (STD-390). Check: the first tickets after 2026-12-12 whose comments use `lotar comment --dropped`: none got a ''Work on main first'' refusal comment for a dropped commit while main had the kept work. Done: checked; a false refusal gets a bug ticket.'
 history:
 - at: 2026-12-12T20:44:39.785709+00:00
@@ -39,3 +73,22 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-26T18:43:11.353958+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abd92b84aef223842719eedd2d5b12396d309e8ee88a130cd188be79c70a1411a
+- at: 2026-12-26T18:44:12.531753+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1469","DEV-1545","DEV-1735","DEV-1749"]}'
+- at: 2026-12-26T18:44:25.304022+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

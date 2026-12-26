@@ -1,17 +1,21 @@
 title: Sprint review, stats and summary keep a config parameter they no longer read
-status: Reviewing
+status: Merging
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-26T09:39:14.438657+00:00
-modified: 2026-12-26T18:13:08.262576+00:00
+modified: 2026-12-26T18:48:38.706568+00:00
 effort: 1.71pt
 relationships:
   depends_on:
   - DEV-1863
+  blocks:
+  - DEV-1896
   related:
   - DEV-1863
+  - DEV-1896
+  - DEV-1888
 comments:
 - date: 2026-12-26T18:12:48.898040+00:00
   author: claude
@@ -43,8 +47,21 @@ comments:
       reason: the merge runs it
     next: Review on another model
   job: job-20261226T180541.135Z-19
+- date: 2026-12-26T18:46:52.143015+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read: commit `ea7633f81` (13 files), the ticket's Done when, DEV-1863, AGENTS.md. Main has 3 newer commits; none touches these files.
+    - All 5 functions (`compute_sprint_review`, `_stats`, `_summary`, `_burndown`, `compute_velocity`) drop the parameter, and the CLI, REST and MCP callers follow. The CLI review/stats handlers still get the config from the shared `SprintRecordsContext`.
+    - The claim holds: `resolve_task_done_sets` (`crates/lotar-tasks/src/services/completion.rs:210`) uses `unwrap_or_default()` on a config error. So keeping `load_and_merge_configs` as a check is right, and `broken_config_fails_the_sprint_reports` covers it in REST (500), MCP and the CLI.
+    - Reran: `node ~/Development/standards/scripts/worktree.ts create` (ok), `npm run lint` (exit 0), `cargo nextest run --cargo-profile dev -E 'test(/sprint|dev58_typed_error_mapping|dev1883|dev1720|dev21_/)'`: 248 passed. The working tree is clean after the checks.
+    - No UI change; no stray files.
+    - Minor, filed: [DEV-1896](https://lotar.pyxzl.net/task/DEV-1896). `render_operation_response` (`operations/support.rs:51`) has the same unread `_resolved_config`. DEV-1896 depends on this ticket.
+  job: job-20261226T184419.572Z-50
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0c8b5038fdf6b216133f3d96e963c6a9c906c66862f53637149139d9ace1feb0
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3d9fa182eeb35a203b0e9285d81fb746fe80a53a7eba241baebfbce713a480ef
 description: |-
   DEV-1863 stopped reading the config in `compute_sprint_review`, `compute_sprint_stats` and `compute_sprint_summary` (`crates/lotar-tasks/src/services/sprint_reports.rs`) but left the parameter as `_config`. The callers in the CLI (`cli/handlers/sprint/reporting/details/handlers.rs`), REST (`routes/sprints.rs`, `routes/mod.rs`) and MCP (`mcp/server/handlers/sprints.rs`) still build and pass it. `compute_sprint_burndown` and `compute_velocity` carry the same unread parameter.
 
@@ -117,4 +134,42 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-26T18:44:24.150554+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3d9fa182eeb35a203b0e9285d81fb746fe80a53a7eba241baebfbce713a480ef
+- at: 2026-12-26T18:46:36.272784+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1896"]}'
+- at: 2026-12-26T18:46:50.381441+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1896"]}'
+- at: 2026-12-26T18:47:05.180150+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cleanup, spare
+    new: cleanup, spare, review-passed
+- at: 2026-12-26T18:47:07.505722+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cleanup, spare, review-passed
+    new: cleanup, spare
+- at: 2026-12-26T18:48:38.706568+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1888"]}'
 fix_provider: claude

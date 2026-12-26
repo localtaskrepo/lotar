@@ -5,13 +5,17 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-26T13:19:17.965059+00:00
-modified: 2026-12-26T18:12:48.798917+00:00
+modified: 2026-12-26T18:49:30.953115+00:00
 effort: 2.25pt
 relationships:
+  blocks:
+  - DEV-1897
   related:
   - DEV-1877
   - DEV-1788
   - DEV-1848
+  - DEV-1897
+  - DEV-1889
 comments:
 - date: 2026-12-26T18:08:34.059732+00:00
   author: claude
@@ -166,4 +170,19 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-26T18:49:10.872182+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1897"]}'
+- at: 2026-12-26T18:49:21.057278+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1897"]}'
+- at: 2026-12-26T18:49:30.953115+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1889"]}'
 fix_provider: claude

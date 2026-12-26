@@ -1,15 +1,73 @@
 title: lotar stats custom-field finds nothing when the field name is in another case, while lotar list finds the tickets
-status: Todo
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-26T15:13:25.696123+00:00
-modified: 2026-12-26T15:29:18.067634+00:00
+modified: 2026-12-26T18:51:42.330195+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1886
+  - DEV-1869
+  - DEV-1887
+comments:
+- date: 2026-12-26T18:48:35.850800+00:00
+  author: claude
+  text: |-
+    `lotar stats custom-field` now counts a field in any case of its name.
+
+    - **Fix:** `run_field` in `crates/lotar-lib/src/cli/handlers/stats/custom.rs` uses the shared `find_value`.
+    - **Two spellings:** tickets that spell the field differently are counted together. One ticket holding both spellings counts by the exact one you typed.
+    - **Test:** `stats_custom_field_ignores_the_case_of_the_name` failed before the fix (empty result) and passes now.
+    - **Help:** `docs/help/stats.md` says so.
+    - **Not changed:** `stats custom-keys` still lists each spelling on its own line.
+    - **Overlap:** none with `main`; the running DEV-1869 touches other files.
+  report:
+    commits:
+    - hash: e73ee6a82
+      what: custom-field stats look the name up ignoring case, with test and help
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^custom_field_versions_test::/) or test(/^stats_snapshot_test::/) or test(/^dev1809_limit_zero_test::/)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites (npm test, npm run smoke)
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261226T184427.201Z-51
+- date: 2026-12-26T18:51:18.309670+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read `e73ee6a82` (only commit in `main..HEAD`), ticket, DEV-1886/DEV-1869 context, recent `main` commits to `stats/custom.rs` and `custom_fields.rs` (DEV-1887 uses the same `find_value`).
+    - `run_field` in `crates/lotar-lib/src/cli/handlers/stats/custom.rs:43` now uses the shared `find_value`: exact key first, then any case. Both Done-when boxes hold.
+    - Test `stats_custom_field_ignores_the_case_of_the_name`: with `main`'s `custom.rs` put back it fails at line 183; with the fix it passes. File restored afterwards, tree clean.
+    - `docs/help/stats.md` notes the case rule. No UI, no REST shape change, no stray files.
+    - Reran: the custom-field and stats nextest tests (43 passed), `npm run lint` (passed). `worktree.ts create` ran without errors.
+    - No minor findings filed.
+  report:
+    checks:
+    - command: cargo nextest run -E 'test(/^custom_field_versions_test::/) | test(/stats/)'
+      result: passed
+      reason: 43 tests
+    - command: new test on main's custom.rs
+      result: passed
+      reason: fails as expected, file restored
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: not_run
+      reason: Rust-only change, no UI specs reach it
+  job: job-20261226T184918.169Z-57
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3f8b5a030d453596d30fafd04135fdb471f2ce50c25a5f7214f1e989b41f4272
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A44fe7061ca4733fe7a76c85ae4d40b294c8b16dceb5981628706e3a71af68163
 description: |-
   `lotar stats custom-field --field Rollback` says "No values found for field." when the project's field is `rollback`, while `lotar list Rollback=x` and `lotar stats effort --by Rollback` find it. With tickets that hold both spellings, each spelling counts only its own tickets. Found in the spare pass DEV-1886 (2026-12-26, lotar 0.18.0-next.41).
 
@@ -31,8 +89,8 @@ description: |-
 
   ## Done when
 
-  - [ ] `stats custom-field` counts a field's values in any case of its name, through the shared lookup.
-  - [ ] A test that fails before the fix covers a name in another case, and tickets that hold two spellings.
+  - [x] `stats custom-field` counts a field's values in any case of its name, through the shared lookup.
+  - [x] A test that fails before the fix covers a name in another case, and tickets that hold two spellings.
 tags:
 - cli
 - spare
@@ -53,3 +111,62 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-26T18:44:42.890606+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-26T18:44:46.974591+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3f8b5a030d453596d30fafd04135fdb471f2ce50c25a5f7214f1e989b41f4272
+- at: 2026-12-26T18:48:35.219531+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+- at: 2026-12-26T18:48:38.707119+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1869"]}'
+- at: 2026-12-26T18:48:59.017600+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-26T18:49:38.239900+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A44fe7061ca4733fe7a76c85ae4d40b294c8b16dceb5981628706e3a71af68163
+- at: 2026-12-26T18:51:23.283339+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1887"]}'
+- at: 2026-12-26T18:51:39.137355+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, review-passed
+- at: 2026-12-26T18:51:42.330195+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, spare, review-passed
+    new: cli, spare
+fix_provider: claude

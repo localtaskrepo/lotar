@@ -1,11 +1,10 @@
 title: Check on GitHub that green main commits get a next build within about an hour (DEV-1763 live proof)
-status: InProgress
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-24T19:24:19.406797+00:00
-modified: 2026-12-26T18:20:37.349023+00:00
+modified: 2026-12-26T18:46:33.712541+00:00
 due_date: 2026-12-26
 relationships:
   depends_on:
@@ -20,6 +19,31 @@ comments:
 
     - The 14 of 26 in this ticket's last criterion were arm64 jobs (`macos-latest`).
     - Next builds tagged after DEV-1684's merge use `macos-15-intel`: count them apart from older ones.
+- date: 2026-12-26T18:46:08.873035+00:00
+  author: claude
+  text: |-
+    Passed: green main commits now get their next build within an hour, and builds never overlap.
+
+    Checked on GitHub, from the DEV-1763 merge (2026-12-24 22:13Z) to 2026-12-26 18:43Z: 31 next builds, `next.15` to `next.45`, all successful.
+
+    - **Delay:** all 45 green commits were in a next tag 1 to 60 minutes after their Quality Assurance run (longest: `4dd247335`, 60 min).
+    - **Spacing:** tags came at least 60.6 minutes apart. Each build started after the previous one had ended (closest: `next.29`, 1.5 min after `next.28`).
+    - **Trigger:** `next.yml` runs with event `workflow_run` exist and lead to most tags.
+    - **Cancelled Quality Assurance runs don't stop a waiting job:** run `51971021616` kept waiting past those at 16:10Z and 16:14Z on 2026-12-26. Only the next green commit replaced it, as intended.
+    - **Retries work while a job waits:** `next.44` got no macOS runner; its retry started attempt 2 at 17:27Z on 2026-12-26 while run `51978386860` waited, and that kept waiting.
+    - **macOS jobs without a runner:** on Intel (`next.16` to `next.45`) 4 of 124, about 3%, against 14 of 26 before. They hit `next.28`, `next.44` and `next.45`; attempt 2 fixed each. The last arm64 build, `next.15`, had 1 of 5. No finding needed.
+
+    No files changed, so there is no commit.
+  report:
+    checks:
+    - command: gh run list/view on next.yml, release.yml, ci.yml
+      result: passed
+    - command: repo test suites
+      result: not_run
+      reason: no files changed
+  job: job-20261226T184307.005Z-48
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae4e5b976f511464318a218313c752e2e8acf54fb0f8f25858fbc7863cb9678a6
 description: |-
   Split from DEV-1763. Since its merge, `next.yml` also starts when Quality Assurance succeeds on main. Its new first job `wait` holds the tag until the last next build has ended and, if it succeeded, is an hour old. This can only run on GitHub after the merge.
 
@@ -30,9 +54,9 @@ description: |-
   - After a build GitHub gave no macOS runner, `retry-next` still started attempt 2 while a `wait` job was waiting.
 
   ## Done when
-  - [ ] A green main commit got its next tag within about an hour, or as soon as a build that ran longer had ended.
-  - [ ] New tags came at most about one an hour (a tag after a failed build, or by hand, may come sooner), and no two next builds ran at once.
-  - [ ] The share of macOS jobs without a runner is not clearly worse than before (14 of 26, DEV-1684). If it is, file a finding with the numbers.
+  - [x] A green main commit got its next tag within about an hour, or as soon as a build that ran longer had ended.
+  - [x] New tags came at most about one an hour (a tag after a failed build, or by hand, may come sooner), and no two next builds ran at once.
+  - [x] The share of macOS jobs without a runner is not clearly worse than before (14 of 26, DEV-1684). If it is, file a finding with the numbers.
 tags:
 - health
 history:
@@ -50,3 +74,32 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-26T18:43:47.374346+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae4e5b976f511464318a218313c752e2e8acf54fb0f8f25858fbc7863cb9678a6
+- at: 2026-12-26T18:46:06.673295+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T18:46:07.429243+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T18:46:08.359129+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T18:46:33.712541+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

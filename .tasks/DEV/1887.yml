@@ -5,13 +5,14 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-26T15:13:13.551780+00:00
-modified: 2026-12-26T16:45:31.245501+00:00
+modified: 2026-12-26T18:51:23.282435+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1886
   - DEV-1884
   - DEV-1523
+  - DEV-1888
 comments:
 - date: 2026-12-26T15:30:08.490888+00:00
   author: claude
@@ -258,4 +259,9 @@ history:
   - field: tags
     old: automation, spare, live-closing
     new: automation, spare, live-pending
+- at: 2026-12-26T18:51:23.282435+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1888"]}'
 fix_provider: claude

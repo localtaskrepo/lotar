@@ -1,0 +1,32 @@
+title: Sprint create, update, start and close pass a config to render_operation_response, which never reads it
+status: Todo
+priority: Low
+type: Chore
+reporter: claude
+created: 2026-12-26T18:46:33.484735+00:00
+modified: 2026-12-26T18:46:50.381654+00:00
+effort: 1.73pt
+relationships:
+  depends_on:
+  - DEV-1869
+  related:
+  - DEV-1869
+description: |-
+  `render_operation_response` in `crates/lotar-lib/src/cli/handlers/sprint/operations/support.rs` takes `_resolved_config: &ResolvedConfig` and never reads it. Its callers in `create_update.rs` and `lifecycle.rs` still pass one. Found while reviewing DEV-1869, which removed the same kind of unread parameter from the sprint reports.
+
+  ## Done when
+  - [ ] `render_operation_response` takes no config parameter, and its callers in `create_update.rs` and `lifecycle.rs` stop passing one. They keep loading the config where they still read it (`sprint_notifications`, `sprint_defaults`).
+  - [ ] `npm run lint` and the sprint tests pass.
+tags:
+- cleanup
+history:
+- at: 2026-12-26T18:46:42.771453+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.73pt
+- at: 2026-12-26T18:46:50.381654+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1869"]}'

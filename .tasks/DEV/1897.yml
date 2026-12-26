@@ -1,0 +1,35 @@
+title: 'stats help: the intro says --threshold accepts timestamps and day names, it takes only Nd or Nw'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-26T18:49:03.702510+00:00
+modified: 2026-12-26T18:49:22.079592+00:00
+effort: 2.28pt
+relationships:
+  depends_on:
+  - DEV-1881
+  related:
+  - DEV-1889
+  - DEV-1881
+description: |-
+  `docs/help/stats.md`, "Time windows (`--since`, `--until`, `--threshold`, etc.)", says `--threshold` accepts RFC3339 timestamps, ISO dates and names such as `yesterday`. `stats stale` and `stats due` take only whole days or weeks (`7d`, `2w`, or `0`).
+
+  Left out of DEV-1889 because DEV-1881, then merging, inserts a line directly below: the two edits conflict. Start after DEV-1881 is on main.
+
+  ## Done when
+
+  - [ ] That line names only the flags that accept those values, and `--threshold` is described as `Nd`/`Nw`.
+tags:
+- docs
+history:
+- at: 2026-12-26T18:49:21.068211+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1881"]}'
+- at: 2026-12-26T18:49:22.079592+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt

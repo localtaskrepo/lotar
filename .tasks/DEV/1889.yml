@@ -1,15 +1,62 @@
 title: lotar stats due --overdue --threshold accepts a negative or overflowing age and gives a wrong count
-status: Todo
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-26T15:13:32.692035+00:00
-modified: 2026-12-26T15:30:46.513710+00:00
+modified: 2026-12-26T18:51:46.741991+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1886
+  - DEV-1897
+  - DEV-1881
+comments:
+- date: 2026-12-26T18:49:29.180315+00:00
+  author: claude
+  text: |-
+    `stats due --overdue --threshold` now refuses a negative or overflowing age instead of giving a wrong count.
+
+    - **Error:** `Invalid threshold '-5d'. Use Nd or Nw, e.g., 0d, 7d, 2w`, for `--threshold=-5d` and `--threshold -5d`. `0`, `0d`, `0w`, `7d` and `2w` still work.
+    - **Without `--overdue`:** `--threshold` is an error that names the missing flag.
+    - **Shared parser:** `parse_age_days` in `crates/lotar-tasks/src/services/task_query.rs`, used by `recent:`, `stats stale` and `stats due`.
+    - **Test:** `stats_due_threshold_refuses_what_it_cannot_count` failed before the fix (`-5d` counted 1). The overflow, run by hand on the old code, panicked in the debug build.
+    - **Also changed:** an empty `--threshold ""` counted as 0 and is now an error, as in `stats stale`.
+    - **Also fixed:** a typo next to `stats due --overdue` no longer says "`--overdue` was removed"; that hint is for `lotar list`.
+    - **Overlap:** DEV-1881 (merging) also edits `stats.md` and `args/stats.rs`; a trial merge is clean. A wrong line in the `stats.md` intro would conflict with it, so that is DEV-1897.
+  report:
+    commits:
+    - hash: 4a454da83
+      what: threshold parsing shared, bad values refused
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: 'cargo nextest: stats, recent, task query, due, preprocess tests (124)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+  job: job-20261226T184437.918Z-52
+- date: 2026-12-26T18:51:23.359416+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `4a454da83` on `agent/DEV-1889` (only commit over `main`; branch and HEAD agree).
+    - **Done when:** all four points hold. `parse_age_days` in `crates/lotar-tasks/src/services/task_query.rs` is shared by `parse_recent`, `stats stale` and `stats due`; `u32` parse plus `checked_mul` refuses negatives and overflow; `0` stays allowed.
+    - **Without `--overdue`:** clap `requires = "overdue"` in `crates/lotar-lib/src/cli/args/stats.rs` gives `the following required arguments were not provided: --overdue`; the `0d` default doesn't trigger it.
+    - **By hand (scratch project, ticket due 2026-12-01):** `--threshold 26d` → 0, `9223372036854775807w` and `--threshold=-5d` → `Invalid threshold ... Use Nd or Nw`; `stats stale --threshold 0w` lists everything; `lotar list --overdue` still shows the `due:overdue` hint.
+    - **Reran:** `cargo nextest` on `stats_snapshot_test`, `preprocess`, `task_query`, `stats` (77 passed); `npm run lint` passed. `worktree.ts create` ran clean.
+    - **Docs:** `docs/help/stats.md` defaults updated; the wrong intro line is split to DEV-1897 (depends on DEV-1881), fine.
+    - No stray files, no UI change, nothing filed.
+  job: job-20261226T184950.189Z-58
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ada02cc32a7886d5b3f25c3c3374a39f34d75b523e941a3d9efb7cf7fd8f08849
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A18cdb91a66eaa9eab2b9e023aaba1a76b618f1c941a8354376ead59b9d424613
 description: |-
   `lotar stats due --overdue --threshold` reads its value with a parser of its own, which accepts negative ages and wraps on a huge number of weeks. The result is a wrong count instead of an error. Found in the spare pass DEV-1886 (2026-12-26, lotar 0.18.0-next.41).
 
@@ -32,10 +79,10 @@ description: |-
 
   ## Done when
 
-  - [ ] A negative or overflowing `--threshold` is an error that names the expected form; `0`, `0d`, `0w`, `7d` and `2w` still work.
-  - [ ] The day/week parsing is shared with `parse_recent` instead of a second copy.
-  - [ ] `--threshold` without `--overdue` is an error or a hint, not silently ignored.
-  - [ ] A test that fails before the fix covers the negative and the overflowing value.
+  - [x] A negative or overflowing `--threshold` is an error that names the expected form; `0`, `0d`, `0w`, `7d` and `2w` still work.
+  - [x] The day/week parsing is shared with `parse_recent` instead of a second copy.
+  - [x] `--threshold` without `--overdue` is an error or a hint, not silently ignored.
+  - [x] A test that fails before the fix covers the negative and the overflowing value.
 tags:
 - cli
 - spare
@@ -56,3 +103,77 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-26T18:45:00.503311+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-26T18:45:02.355472+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ada02cc32a7886d5b3f25c3c3374a39f34d75b523e941a3d9efb7cf7fd8f08849
+- at: 2026-12-26T18:49:10.880108+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1897"]}'
+- at: 2026-12-26T18:49:23.163047+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T18:49:24.598499+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T18:49:26.540923+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T18:49:28.279037+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T18:49:30.953732+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1881"]}'
+- at: 2026-12-26T18:49:46.363772+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-26T18:49:58.060561+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A18cdb91a66eaa9eab2b9e023aaba1a76b618f1c941a8354376ead59b9d424613
+- at: 2026-12-26T18:51:41.059885+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, review-passed
+- at: 2026-12-26T18:51:46.741991+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, spare, review-passed
+    new: cli, spare
+fix_provider: claude

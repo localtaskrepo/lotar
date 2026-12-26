@@ -110,7 +110,7 @@ Supported combinators:
 - `all`: all conditions must match (AND)
 - `any`: at least one condition matches (OR)
 - `not`: invert a condition
-- `changes`: explicit from/to checks
+- `changes`: explicit from/to checks ([Fields for `changes`](#fields-for-changes))
 - `current`: conditions on the task as it is now
 - `comment`: conditions on the comment of a `commented` event
 - `job`: conditions on the agent job of a job event
@@ -193,6 +193,18 @@ when:
   changes:
     status: { from: Todo, to: InProgress }
 ```
+
+### Fields for `changes`
+
+`changes` takes `status`, `assignee`, `reporter`, `priority`, `type` (or `task_type`), `title`, `description`, `due_date`, `effort`, `tags` (or `labels`), and custom fields by name or as `field:<name>`, in any letter case. A field that was or becomes empty has no value on that side: `exists: false` matches it.
+
+```yaml
+when:
+  changes:
+    area: { from: { exists: false }, to: backend }    # custom field
+```
+
+It can't match `sprint`, `release`, [relationships](#relationship-conditions), `created`, `modified` or `status_changed`: such a condition never matches, and saving or validating the rules [warns about it](#validation). Name them outside `changes`, where they are checked as they are now; the `sprint_changed` and `release_changed` events fire when a ticket's sprints or releases change.
 
 ### Comment conditions
 
@@ -833,4 +845,4 @@ The preview applies the matched actions the same way a real run would, without w
 
 LoTaR validates status/type/priority values against the project config, and that an `effort` is one (`2h`, `5pt`). Invalid values are skipped at runtime, with a comment on the ticket naming the rule and the value (`Automation rule 'typer' didn't set type 'Task' on GLIT-1: the project doesn't configure it.`), and reported as warnings when saving the automation file. A `due_date` takes what [`lotar due-date`](./due-date.md#supported-date-formats) takes, after templates are filled in: a relative date such as `+3d` is saved as the date it means when the rule runs, an empty value clears the field, and an unreadable one is skipped, commented on and warned about the same way (a value with a template only when the rule runs). Saving the file also refuses a [question](#asking-a-question) that can't be asked. `lotar config validate` checks the automation file of the scope it validates (`.tasks/automation.yml` for the global scope, `.tasks/<PREFIX>/automation.yml` with `--project`) the same way. A key lotar doesn't know, on a rule, beside `rules:`, in a condition (`status: { equls: Done }`), under `on:` (`creatd:`) or at any level of an action (`add_tag:`, `add: { tag: a }`, `run: { command: make, arg: [a] }`), fails it with the key, where it is and the line (``automation.rules[0]: unknown field `current`, ... at line 6 column 7``). When rules run, a rule with such a key is skipped and the file's other rules still run; a key beside `rules:` is ignored, and an unknown key inside a comment's `question` fails only that comment ([Asking a question](#asking-a-question)). Each skipped rule and ignored key prints a `[lotar][warn]` line on stderr with the file and the rule's number and name. The web UI's rule editor and `GET /api/automation/show` refuse such a file with the parse error instead, so a save can't drop the skipped rule: fix the file first. Saving rules (`POST /api/automation/set`) refuses such a key too. An `assignee` or `reporter` that isn't an [accepted name](./assignee.md#accepted-assignee-formats) is skipped with such a comment too, once templates are filled in.
 
-A name in `when:` that is neither a condition field nor a custom field the scope declares never matches; under `not:` its rule then acts on the tickets it should skip. `lotar config validate`, [`lotar verify`](./verify.md) and saving rules warn about it with the rule, the name and the closest valid one (`Rule 'skip held': 'tag' is neither a condition field nor a declared custom field, so the condition never matches; did you mean 'tags'?`), at the top level and inside `all`, `any`, `not`, `current`, `changes` and `custom_fields`. It stays a warning: the rule keeps running as before. Letter case doesn't matter, and a global rule may name a field that only some projects declare, projects in the other folders an instance serves included. Where a project allows any custom field (`*`, the default), or an instance's other folders aren't known, only a likely typo of a condition field (`asignee`, `due`) that no ticket, archived or not, has as a custom field is reported.
+A name in `when:` that is neither a condition field nor a custom field the scope declares never matches; under `not:` its rule then acts on the tickets it should skip. `lotar config validate`, [`lotar verify`](./verify.md) and saving rules warn about it with the rule, the name and the closest valid one (`Rule 'skip held': 'tag' is neither a condition field nor a declared custom field, so the condition never matches; did you mean 'tags'?`), at the top level and inside `all`, `any`, `not`, `current`, `changes` and `custom_fields`. They also warn about a field that [`changes` can't match](#fields-for-changes), such as `sprint`. It stays a warning: the rule keeps running as before. Letter case doesn't matter, and a global rule may name a field that only some projects declare, projects in the other folders an instance serves included. Where a project allows any custom field (`*`, the default), or an instance's other folders aren't known, only a likely typo of a condition field (`asignee`, `due`) that no ticket, archived or not, has as a custom field is reported.

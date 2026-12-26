@@ -1,12 +1,13 @@
 //! Warns about a condition name that is neither a condition field nor a
 //! custom field the scope declares (DEV-1884). Such a condition never
 //! matches, so under `not:` its rule acts on the tickets it should skip.
+//! The same goes for a field `changes:` can't match (DEV-1895).
 use crate::automation::types::{AutomationConditionGroup, AutomationFile};
 use crate::config::persistence::existing_projects;
 use crate::config::resolution::config_for_project_strict;
 use crate::config::types::ResolvedConfig;
 use crate::config::validation::errors::{ValidationError, ValidationResult};
-use crate::services::automation_matching::condition_fields;
+use crate::services::automation_matching::{CHANGE_FIELDS, condition_fields, is_change_field, prefixed_custom_field};
 use crate::storage::layout::ArchiveFilter;
 use crate::storage::{TaskFilter, manager::Storage};
 use crate::utils::custom_fields::{FINDING_BUNDLE_FIELD, FINDING_FIELD, FINDING_SEEN_FIELD};
@@ -89,14 +90,13 @@ impl<'a> Scope<'a> {
         for entry in group.all.iter().flatten().chain(group.any.iter().flatten()).chain(group.not.as_deref()).chain(group.current.as_deref()) {
             self.check_group(entry, problems);
         }
-        for name in group.fields.keys().chain(group.changes.iter().flat_map(|changes| changes.keys())) {
-            // `field:<name>` names a custom field.
-            let custom = name.split_once(':').filter(|(prefix, _)| prefix.trim().eq_ignore_ascii_case("field")).map(|(_, rest)| rest.trim());
-            problems.extend(match custom {
-                Some(custom) => self.custom_problem(custom),
-                None => self.field_problem(name),
-            });
-        }
+        let named = |name: &str| match prefixed_custom_field(name) {
+            Some(custom) => self.custom_problem(custom),
+            None => self.field_problem(name),
+        };
+        problems.extend(group.fields.keys().filter_map(|name| named(name)));
+        let changes = group.changes.iter().flat_map(|changes| changes.keys());
+        problems.extend(changes.filter_map(|name| self.change_problem(name).or_else(|| named(name))));
         problems.extend(group.custom_fields.keys().filter_map(|name| self.custom_problem(name)));
     }
 
@@ -116,6 +116,22 @@ impl<'a> Scope<'a> {
             "neither a condition field nor a declared custom field"
         };
         Some(format!("'{name}' is {what}, so the condition never matches{hint}"))
+    }
+
+    /// What is wrong with a built-in `name` under `changes:`, which takes only some.
+    fn change_problem(&self, name: &str) -> Option<String> {
+        let reserved = is_reserved_field(name);
+        let built_in = reserved.is_some() || is_condition_field(name);
+        // `due` gets the hint `due_date` instead.
+        if !built_in || is_change_field(reserved.unwrap_or(name)) || (reserved.is_none() && self.is_used_custom(name)) {
+            return None;
+        }
+        Some(format!("changes: can't match '{name}', so the condition never matches; it takes {} and custom fields", CHANGE_FIELDS.join(", ")))
+    }
+
+    /// Whether `name` is a custom field here: declared, or allowed and on a ticket.
+    fn is_used_custom(&self, name: &str) -> bool {
+        self.is_declared(name) || (self.open && self.is_used(name))
     }
 
     /// What is wrong with `name` where only a custom field can stand.

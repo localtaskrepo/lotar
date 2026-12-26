@@ -1,0 +1,68 @@
+title: lotar scan finds no TODO in the script and style blocks of Vue, Svelte and HTML files
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-26T18:51:40.752968+00:00
+modified: 2026-12-26T18:56:30.885098+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-1890
+  - DEV-1899
+description: |-
+  Found in spare pass DEV-1890, reproduced with the installed lotar in a scratch project.
+
+  `docs/help/scan.md` lists Vue, Svelte and HTML as covered, but for these the scanner knows only `<!-- -->` (`block_tokens_for` in `crates/lotar-core/src/scanner.rs`). Most of a Vue component's code sits in `<script>`, where no comment is found, and nothing says so.
+
+  ## Reproduce
+
+  `src/a.vue`:
+
+  ```vue
+  <script setup lang="ts">
+  // TODO: in script
+  /* TODO: block in script */
+  </script>
+  <template><!-- TODO: tpl --></template>
+  <style>
+  /* TODO: css in style */
+  </style>
+  ```
+
+  `lotar scan --dry-run src` lists only `tpl`. The same content as `.svelte` and `.html` gives the same result.
+
+  ## Done when
+
+  - [ ] A failing test first, with the file above as `.vue`, `.svelte` and `.html`: all four comments are found.
+  - [ ] Inside `<script>` the comment rules of JS/TS apply, inside `<style>` those of CSS (`//` too with `lang="scss"` or `lang="less"`), elsewhere `<!-- -->` as today.
+  - [ ] `// TODO` in template text outside these blocks still gives no finding.
+  - [ ] Applying the scan inserts the key in the comment's own syntax and changes no other line; a second scan finds the same tickets and creates none.
+  - [ ] A `<script>` block the scanner can't read to its end doesn't stop it from reading the blocks after it.
+  - [ ] `lotar verify` lists these comments as `untracked_todo`, and `docs/help/scan.md` names the blocks.
+tags:
+- scan
+- spare
+history:
+- at: 2026-12-26T18:51:54.366695+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-26T18:52:03.350148+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1899"]}'
+- at: 2026-12-26T18:56:30.735133+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: scan
+    new: scan, spare
+- at: 2026-12-26T18:56:30.885098+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

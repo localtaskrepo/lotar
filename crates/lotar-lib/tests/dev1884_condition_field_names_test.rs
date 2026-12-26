@@ -119,9 +119,8 @@ fn known_names_get_no_warning() {
                   depends_on blocks related children fixes parent duplicate_of area AREA field:Area finding finding_seen finding_bundle Status TAGS";
     for config in [AREA, ""] {
         for field in fields.split_whitespace() {
-            for when in [format!("{{ '{field}': {{ exists: true }} }}"), format!("{{ changes: {{ '{field}': {{ to: {{ exists: true }} }} }} }}")] {
-                assert!(warnings(config, &when).is_empty(), "{when}: {:?}", warnings(config, &when));
-            }
+            let when = format!("{{ '{field}': {{ exists: true }} }}");
+            assert!(warnings(config, &when).is_empty(), "{when}: {:?}", warnings(config, &when));
         }
         for field in ["created", "modified", "status_changed"] {
             assert!(warnings(config, &format!("{{ {field}: {{ older_than: 3d }} }}")).is_empty(), "{field}");

@@ -1,11 +1,11 @@
 title: Runner pause for this Mac's T3 Code server also holds t3 jobs bound for an agent host
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-26T15:43:41.291185+00:00
-modified: 2026-12-26T18:20:59.408385+00:00
+modified: 2026-12-26T18:53:20.361606+00:00
 effort: 2.25pt
 relationships:
   depends_on:
@@ -42,8 +42,22 @@ comments:
       reason: the merge runs the full suites
     next: Review, then merge
   job: job-20261226T180206.976Z-1
+- date: 2026-12-26T18:40:52.792790+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `3111b99b1` (diff, Done when, fix comment, DEV-1871). On main, nothing has touched `pause.rs`, `finalize.rs` or `session.rs` since DEV-1871 `3fc668829`.
+    - **Reversed scope holds:** in harnessmux `f702c7a`, `t3_mcp.rs:556`, `:358` and `:714` connect only to this Mac's server, even with an `environmentId` (`t3.rs` `try_call`). A host job can't run while that server is down, so holding it is right.
+    - **Host's own failure:** it reads "the T3 Code environment <label> didn't answer" (`t3.rs` `server()`). That doesn't match `server_down` (`crates/lotar-agent-t3/src/lib.rs:588`), so the job still fails.
+    - **Failed before:** I put main's `pause.rs`, `finalize.rs` and `session.rs` back for a moment. The new test then failed (`("failed", [])` instead of `paused`). I restored the files and the tree is clean.
+    - **Reran:** `cargo nextest run -p lotar-agent -E 'test(/agent_queue_service::|agent_job_service::/)'` (426 passed) and `npm run lint` (passed). `worktree.ts create` ran fine.
+    - **For the merge:** the branch still carries the older DEV-1883 commit `123d11097` (`git cherry` shows it isn't the same patch as main's `03e8b0f0f`). Rebase onto main and keep only `3111b99b1`.
+    - No minor findings and no tickets filed.
+  job: job-20261226T182102.151Z-4
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1051478d7fa410f275f3ff0ae569582e24a2375b8c6ddddfe01849257739ec76
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2ec5bab5bd23e357b61f8854ca9f7c65674f5e7e5854d1b2d670beb4bdb32216
 description: |-
   A `t3` job on an agent host starts and is followed through this Mac's T3 Code server. When that server is down, such a job failed into the retry ladder instead of pausing like the other `t3` jobs (DEV-1871).
 
@@ -63,6 +77,7 @@ description: |-
 tags:
 - agents
 - spare
+- job-paused
 history:
 - at: 2026-12-26T15:44:34.328526+00:00
   actor: claude
@@ -120,4 +135,33 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-26T18:37:20.150293+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2ec5bab5bd23e357b61f8854ca9f7c65674f5e7e5854d1b2d670beb4bdb32216
+- at: 2026-12-26T18:41:06.387077+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agents, spare
+    new: agents, spare, review-passed
+- at: 2026-12-26T18:41:07.201072+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: agents, spare, review-passed
+    new: agents, spare
+- at: 2026-12-26T18:53:20.361606+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agents, spare
+    new: agents, spare, job-paused
 fix_provider: claude

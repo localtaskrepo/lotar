@@ -1,11 +1,11 @@
 title: 'Automation: changes: on a custom field, sprint, release or relationship never matches, and nothing says so'
-status: Blocked
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-26T17:41:26.092701+00:00
-modified: 2026-12-26T18:02:42.756644+00:00
+modified: 2026-12-26T18:44:39.546678+00:00
 effort: 2.24pt
 relationships:
   depends_on:
@@ -47,8 +47,24 @@ comments:
       reason: the merge runs them
     next: review once DEV-1884 is on main
   job: job-20261226T174206.689Z-28
+- date: 2026-12-26T18:44:26.280739+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `894a45b2d` only. DEV-1884 (`44bd22b89`) has since landed on main as `a879d614f`. The fix cherry-picks cleanly onto main `6a1121012`, so `git rebase main` drops the DEV-1884 copy.
+    - **Done when:** `matches_changes` now falls back to the custom field (`custom_field_name`, also `field:<name>`, any case). `change_problem` warns about built-in names `changes:` can't match, but not about a custom field of that name. The new section "Fields for changes" in `docs/help/automation.md` lists them.
+    - **Consistent:** matching and the warning agree. A reserved name never resolves to a custom field in either. `sprint` and `parent` aren't reserved, so a declared or used custom field with that name both matches and gets no warning.
+    - **Reran:** `cargo nextest run --cargo-profile dev -E 'test(/^dev1895_changes_custom_field_test::/) | test(/^dev1884_condition_field_names_test::/) | test(/automation/)'`: 293 passed. `cargo clippy -p lotar-agent --all-targets -- -D warnings`: clean. `rustfmt --check` on the changed Rust files and `prettier --check` on the doc: clean.
+    - **This repo:** `config validate`, global and `--project DEV`: no new warnings.
+    - **Not rerun:** that the new tests fail on the old code. The fix agent claims they did. Reading the code agrees: before the fix, `changed_field` looked only at built-in fields.
+    - **No UI changes:** no stray files, no second branch.
+    - **Narrowed DEV-1884 test:** it now checks the top-level case only. The `changes:` cases moved to the new test, so nothing is lost.
+    - **No findings:** no minor tickets filed.
+  job: job-20261226T183751.467Z-44
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1952022ca702c7a29608dd1479d5284e1da8a597f4f3d0755a1803cecaadaab6
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab5d849e40629906f51bed80aa04d1f4e9c0a4c4d16b02cd569abcb59baa769b3
 description: |-
   Found in DEV-1884 by reading the code (not run). `matches_changes` in crates/lotar-agent/src/services/automation_matching.rs looks a name up only among the built-in fields of CHANGE_FIELDS, so `changes: { area: { to: x } }` with a declared custom field, or `sprint`, `release`, `depends_on`, `created`, never matches; under `not:` the rule always acts. DEV-1884's name check accepts these names there, as its ticket asked.
 
@@ -121,4 +137,33 @@ history:
   - field: status
     old: Reviewing
     new: Blocked
+- at: 2026-12-26T18:32:31.188871+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: Reviewing
+- at: 2026-12-26T18:38:14.573347+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab5d849e40629906f51bed80aa04d1f4e9c0a4c4d16b02cd569abcb59baa769b3
+- at: 2026-12-26T18:44:27.202773+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-passed
+- at: 2026-12-26T18:44:39.546678+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-passed
+    new: health, spare
 fix_provider: claude
