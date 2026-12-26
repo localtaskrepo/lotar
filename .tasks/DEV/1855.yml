@@ -1,0 +1,37 @@
+title: Web calendar draws a sprint planned by length one day too long, so back-to-back sprints overlap
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-26T02:13:28.077158+00:00
+modified: 2026-12-26T02:13:34.481273+00:00
+effort: 2.24pt
+relationships:
+  related:
+  - DEV-1853
+description: |-
+  The web calendar draws a sprint planned by length one day too long. Back-to-back sprints both appear on the changeover day.
+
+  **Reproduced** (server `0.18.0-next.37`, `main` at `448db1a70`):
+  - Sprint 1 starts 2027-01-04 and sprint 2 starts 2027-01-18, both with length `2w`.
+  - `lotar sprint calendar` shows 14 days for each.
+  - `buildSprintSchedule` (the function the Calendar page uses) returns 15 days for each, and both sprints on 2027-01-18.
+  - It was run directly in Node with TZ America/Los_Angeles; the page itself was not opened in a browser.
+
+  **Cause:** `normalizeSprintWindow` in `view/utils/sprintCalendar.ts` uses `computed_end` as the last day. For a length, `computed_end` is start + length: midnight after the last day (`docs/help/sprints.md`: `2w` from 2026-10-19 ends on 2026-11-02 at the same time of day). The `plan_length` fallback does subtract that day, but it isn't reached when the server sends `computed_end`.
+
+  **Scope:** only ends that come from the length. A sprint with an explicit planned end date keeps showing that date as its last day. `computed_end` equals the planned end there, so tell the two apart. The first case in `view/__tests__/sprintCalendar.spec.ts` expects a `computed_end` to be drawn as the end day; check whether it has to change.
+
+  ## Done when
+  - [ ] A failing test first: two back-to-back `2w` sprints with server-shaped data (`planned_start`, `plan_length`, `computed_end`, `dates`) cover 14 days each and share no day.
+  - [ ] A sprint with an explicit planned end still shows that day as its last.
+  - [ ] Sprints whose length runs across a clock change also show the right number of days.
+  - [ ] The calendar is checked in a browser or by a smoke spec.
+tags:
+- ui
+history:
+- at: 2026-12-26T02:13:34.481273+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.24pt

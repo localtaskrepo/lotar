@@ -1,0 +1,62 @@
+title: 'A killed job''s uncommitted changes are committed as the next job''s work: a review''s test revert undid the fix'
+status: InProgress
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-26T02:13:18.452983+00:00
+modified: 2026-12-26T02:14:18.044593+00:00
+effort: 2.24pt
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5fe683612aabffbf9f54a24a70a434989e548dbe043112f72d72f25de595f645
+description: |-
+  A job killed mid-run leaves its uncommitted changes in the ticket's worktree. The next job that succeeds there commits them as its own work, even if it changed nothing.
+
+  ## Found
+  Seen on MGP-202 (mailgpg), 2026-12-25:
+
+  - Review job `job-20261226T013330.341Z-37` was killed (exit code 143) during a test run. It had `MailGPG/GPGServiceImpl+MIME.swift` reverted to the main version.
+  - Triage job `job-20261226T014240.550Z-59` reported that it changed no files, and noted the dirty file in a comment.
+  - lotar then committed the revert as `b7abc32` "MGP-202: changes from the triage agent". It undid fix `e33800f`; the branch kept only the tests.
+
+  The new tests would probably have stopped the merge, but a revert no test covers could land. `docs/help/agent.md` describes the commit of a job's leftovers, not what happens to changes that were there before the job.
+
+  ## Check
+  In a test repo: end a worktree job by a signal with a tracked file changed, run a second job on the ticket that changes nothing, then look at `git log` on the ticket branch.
+
+  ## Done when
+  - [ ] A test that failed before the fix shows that changes left by a killed job aren't committed under a later job that didn't make them
+  - [ ] The changes aren't lost, and the next job is told about them
+tags:
+- health
+- spare
+custom_fields:
+  finding: agent:killed-job-leftovers-committed
+history:
+- at: 2026-12-26T02:13:20.469094+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.24pt
+- at: 2026-12-26T02:13:50.765501+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-26T02:13:51.075560+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-26T02:14:12.584144+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-26T02:14:18.044593+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5fe683612aabffbf9f54a24a70a434989e548dbe043112f72d72f25de595f645

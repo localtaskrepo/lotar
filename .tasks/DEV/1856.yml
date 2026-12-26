@@ -1,0 +1,55 @@
+title: 'Won''t-do statuses are guessed from their names: epics close early and dropped findings are filed again'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-26T02:13:29.787445+00:00
+modified: 2026-12-26T02:16:31.387230+00:00
+effort: 2.24pt
+relationships:
+  related:
+  - DEV-1853
+  - DEV-1480
+  - DEV-1780
+description: |-
+  lotar decides whether a finished ticket was done or dropped by its status name. A project with other names gets wrong results. The owner's rule (2026-12-19, DEV-1480, `AGENTS.md`): status roles come from a config key, never from status names.
+
+  **Where:** `WONT_DO_NAMES` / `is_wont_do` in `crates/lotar-tasks/src/services/epic.rs` (wontdo, wontfix, cancelled, canceled, rejected, declined). Used by epic progress and auto-close, by findings (`crates/lotar-lib/src/services/finding_service.rs`) and by insights (`crates/lotar-lib/src/services/insights.rs`).
+
+  **Reproduced** with `0.18.0-next.37` in a scratch project with states `Todo, InProgress, Rejected, Done, Dropped` and done states `Done, Dropped`:
+  - `Rejected` is not a done state there, but moving the last open child to it closed the epic automatically.
+  - A `--finding` ticket set to `Dropped` did not stop the next report: lotar filed the same finding again.
+
+  From the code, not run: insights count a `Dropped` ticket as completed.
+
+  **Proposal** (not an owner decision): a key next to the other roles, for example `issue.wont_do_states`, that follows the rules of `issue.waiting_states` (values from `issue.states`, project list replaces the global one, `[]` turns it off).
+
+  **Existing projects:** unset means off for the other roles. Here that would silently change projects that rely on the names today, because their dropped findings would be filed again. Handle this in the change, for example with a `config validate` hint, and say in the hand-off what happens to a project without the key.
+
+  ## Done when
+  - [ ] No code reads the won't-do role from a status name; epics, findings and insights read the config key.
+  - [ ] Failing tests first for the two reproduced cases, with status names of their own.
+  - [ ] The `lotar init` templates with a won't-do status set the key, `--copy-from` copies it, and this repo's config sets it for `WontDo`.
+  - [ ] Upgrading a project without the key is covered by a test and described in the help.
+  - [ ] The help (`config.md`, `config-reference.md`, `add.md`, `task.md`, `serve.md`), `docs/openapi.json`, the API types and the text in `OverviewLens.vue` describe the key instead of the names.
+tags:
+- config
+- spare
+history:
+- at: 2026-12-26T02:13:34.320295+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.24pt
+- at: 2026-12-26T02:16:29.561575+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: config
+    new: config, spare
+- at: 2026-12-26T02:16:31.387230+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

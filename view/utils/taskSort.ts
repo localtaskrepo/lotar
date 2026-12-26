@@ -332,19 +332,6 @@ export interface ParsedInstant {
 
 const RFC3339_RE = /^(\d{4})-(\d{2})-(\d{2})[Tt ](\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?([Zz]|[+-]\d{2}:?\d{2})$/
 
-/** Days from 1970-01-01 for a proleptic Gregorian date (Howard Hinnant's algorithm). */
-function daysFromCivil(year: number, month: number, day: number): bigint {
-    const y = BigInt(month <= 2 ? year - 1 : year)
-    const m = BigInt(month)
-    const d = BigInt(day)
-    const era = (y >= 0n ? y : y - 99n) / 100n
-    const yoe = y - era * 100n // [0, 99]
-    const mp = (m + 9n) % 12n // [0, 11]
-    const doy = (153n * mp + 2n) / 5n + d - 1n // [0, 365]
-    const doe = yoe * 1461n + yoe / 4n - yoe / 100n + doy // [0, 146096]
-    return era * 146097n + doe - 719468n
-}
-
 /**
  * Parse an RFC3339 timestamp (offset REQUIRED) into a nanosecond instant.
  * Returns null for naive values and anything malformed — mirroring the
@@ -372,8 +359,9 @@ export function parseRfc3339Instant(raw: string | null | undefined): ParsedInsta
         if (oh > 23 || om > 59) return null
         offsetSeconds = sign * (oh * 3600 + om * 60)
     }
-    const days = daysFromCivil(year, month, day)
-    const secs = days * 86400n + BigInt(hour * 3600 + minute * 60 + second) - BigInt(offsetSeconds)
+    // Not Date.UTC: it reads the years 0 to 99 as 1900 to 1999.
+    const midnightMs = new Date(0).setUTCFullYear(year, month - 1, day)
+    const secs = BigInt(midnightMs / 1000 + hour * 3600 + minute * 60 + second - offsetSeconds)
     const nanos = frac ? BigInt(frac.padEnd(9, '0').slice(0, 9)) : 0n
     return { secs, nanos }
 }

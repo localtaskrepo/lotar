@@ -1,15 +1,16 @@
 title: 'A Jira pull breaks bullet lists inside numbered lists: sub-items are indented 2 spaces, Markdown needs 3'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-26T00:41:01.737747+00:00
-modified: 2026-12-26T01:35:05.061329+00:00
+modified: 2026-12-26T02:13:43.517830+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1849
+  - DEV-1523
+  - DEV-1853
 comments:
 - date: 2026-12-26T01:29:52.132473+00:00
   author: claude
@@ -50,9 +51,48 @@ comments:
     - No stray files, no second branch. No UI change, so no screenshots needed. `worktree.ts create` ran.
     - Findings: none.
   job: job-20261226T013250.092Z-42
+- date: 2026-12-26T01:58:09.623935+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1851` is in `main`.
+
+    - Rebase onto `main` changed nothing (`853836e1527b`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 15 min on `853836e1527b`: https://github.com/localtaskrepo/lotar/actions/runs/51878477385
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1851` onto `main` (`6d4c34005a47`): `84d361b1c423`
+    - The CI run passed on `853836e1527b`, and the rebase onto `main` was clean: `84d361b1c423` landed without a new run
+    - Fast-forwarded `main` to `84d361b1c423`
+    - Amended the pending `.tasks` changes into the merged commit: `448db1a70d63`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 448db1a70
+      what: 'DEV-1851 A Jira pull breaks bullet lists inside numbered lists: sub-items are indented 2 spaces, Markdown needs 3'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51878477385, on `853836e1527b` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51878477385, on `853836e1527b` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51878477385, on `853836e1527b` before a clean rebase'
+- date: 2026-12-26T02:01:17.067740+00:00
+  author: automation
+  text: DEV-1851 is on main (`@localtaskrepo/lotar` at `448db1a70`, `step lotar` at `448db1a70`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 448db1a70d631e9696aea2ba66a1ee3fa8c6551f
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeb07590a6e074fd91540e7d1cc22d0bd422e1514c78b283254c26771ceabbfb9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8d92c1b462e46dd8781ae1537a5d14e7345534c02738b1aacce255679fa16852
+releases:
+- 34
 description: |-
   Pulling a Jira description with a bullet list inside a numbered list writes the sub-items with 2 spaces. Markdown needs 3 under `1. ` and 4 under `10. `, so the sub-items leave their parent and the numbered list splits in two.
 
@@ -146,4 +186,48 @@ history:
   - field: tags
     old: sync, spare, review-passed
     new: sync, spare
+- at: 2026-12-26T01:58:13.421900+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: sync, spare
+    new: sync, spare, live-pending
+- at: 2026-12-26T02:01:16.238898+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-26T02:01:18.419221+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-26T02:01:22.950643+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: sync, spare, live-pending
+    new: sync, spare, live-closing
+- at: 2026-12-26T02:01:24.763799+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-26T02:01:40.404785+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-26T02:01:41.096025+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: sync, spare, live-closing
+    new: sync, spare
+- at: 2026-12-26T02:13:43.517830+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1853"]}'
 fix_provider: claude

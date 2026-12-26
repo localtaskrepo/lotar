@@ -11,6 +11,7 @@ import {
     normalizeSortBy,
     normalizeSortOrder,
     parseEffort,
+    parseRfc3339Instant,
     sortByToColKey,
     sortTasks,
 } from '../utils/taskSort'
@@ -333,6 +334,30 @@ describe('sortTasks', () => {
         ]
         expect(sortTasks(tasks, 'modified', 'asc').map((t) => t.id)).toEqual(['A-1', 'A-2'])
         expect(sortTasks(tasks, 'modified', 'desc').map((t) => t.id)).toEqual(['A-1', 'A-2'])
+    })
+
+    it.each(['due_date', 'created', 'modified'] as const)(
+        'sorts %s by instant when different offsets put times on different days around 1 March (DEV-1852)',
+        (field) => {
+            const earlier = task({ id: 'A-2', [field]: '2026-03-01T01:00:00Z' })
+            const later = task({ id: 'A-1', [field]: '2026-02-28T23:00:00-05:00' }) // 04:00 UTC on 1 March
+            const sortBy = field === 'due_date' ? 'due' : field
+            expect(sortTasks([later, earlier], sortBy, 'asc').map((t) => t.id)).toEqual(['A-2', 'A-1'])
+            expect(sortTasks([earlier, later], sortBy, 'desc').map((t) => t.id)).toEqual(['A-1', 'A-2'])
+        },
+    )
+
+    it('parses timestamps to seconds since the Unix epoch, keeping nanoseconds (DEV-1852)', () => {
+        for (const [raw, secs, nanos] of [
+            ['1970-01-01T00:00:00Z', 0n, 0n],
+            ['1969-12-31T23:59:59.5Z', -1n, 500_000_000n],
+            ['2000-02-29T12:00:00Z', 951_825_600n, 0n],
+            ['2026-02-28T23:00:00-05:00', 1_772_337_600n, 0n],
+            ['2026-03-01T01:00:00.123456789Z', 1_772_326_800n, 123_456_789n],
+            ['0001-01-01T00:00:00Z', -62_135_596_800n, 0n],
+        ] as const) {
+            expect(parseRfc3339Instant(raw), raw).toEqual({ secs, nanos })
+        }
     })
 
     it('falls back to lexical order when a timestamp has no RFC3339 offset', () => {
