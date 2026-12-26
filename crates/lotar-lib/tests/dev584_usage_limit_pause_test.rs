@@ -21,6 +21,7 @@ use lotar::services::agent_queue_service::AgentQueueService;
 
 const CODEX_LIMIT_2099: &str = "You've hit your usage limit. Upgrade to Pro or try again at Nov 20th, 2099 7:43 PM.";
 const CLAUDE_LIMIT: &str = "Claude API rate limit reached. Try again later.";
+const NO_NETWORK: &str = "API Error: Can't reach the API server — check your internet or DNS (ENOTFOUND)";
 
 /// `t3 thread start`, which the fake T3 Code server runs for `t3_thread_launch`
 /// ([`FakeT3Code`]), counts its runs in `starts`; while that count is at most
@@ -704,4 +705,85 @@ fn an_expired_login_pauses_the_job_with_one_notice_until_a_retry_completes() {
     assert!(!comments.iter().any(|text| text == "failed"), "no failure rule ran: {comments:?}");
     let queue = json(&ws, &["agent", "queue"]);
     assert_eq!(queue["pauses"], serde_json::json!([]), "the retry that completed ended the pause: {queue}");
+}
+
+/// A network outage (DEV-1862): T3's turns can't reach the provider's API. A
+/// fix and a triage job pause instead of failing, no failure rule runs, and
+/// their tickets keep their status, assignee and tags. A job started during
+/// the outage waits. Once a try gets through, all run on their own profiles.
+#[test]
+fn a_network_outage_pauses_fix_and_triage_jobs_until_a_try_reaches_the_provider() {
+    let provider = "    provider: claude\n    model: opus\n";
+    let ws = workspace_on(
+        FAKE_T3,
+        "[agents.t3]\nkind = \"t3\"\n",
+        &format!("    runner: t3\n{provider}  triage:\n    runner: t3\n{provider}    permissions: read-only\n"),
+    );
+    lotar(&ws).succeeds(&["add", "Triage job", "--assignee", "triage", "--tag", "question"]);
+    lotar(&ws).succeeds(&["add", "Later job", "--assignee", "fixer"]);
+    std::fs::write(ws.t3.join("message"), format!("{NO_NETWORK}\n")).unwrap();
+    std::fs::write(ws.t3.join("limited"), "1000").unwrap();
+
+    // Each job meets the outage by itself: the first opens the pause, and a try of it lets the second run into it.
+    lotar(&ws).succeeds(&["agent", "run", "TEST-2", "Triage it", "--agent", "triage"]);
+    wait_for("the triage job to pause", || !jobs(&ws, "paused").is_empty());
+    start_job(&ws);
+    let paused_on = |ticket: &str| jobs(&ws, "paused").into_iter().find(|job| job["ticket_id"] == ticket);
+    let summary = paused_on("TEST-2").unwrap()["summary"].as_str().unwrap_or_default().to_string();
+    assert!(summary.starts_with("Paused, not failed: the claude API can't be reached (") && summary.contains(NO_NETWORK), "{summary}");
+    let queue = json(&ws, &["agent", "queue"]);
+    assert_eq!((&queue["pauses"][0]["reason"], &queue["pauses"][0]["provider"]), (&"network".into(), &"claude".into()), "{queue}");
+    lotar(&ws).succeeds(&["agent", "run", "TEST-3", "Fix it", "--agent", "fixer"]);
+    let tried = starts(&ws.t3);
+    wait_for("two more tries", || starts(&ws.t3) >= tried + 2);
+    assert!(paused_on("TEST-3").is_none(), "a new start waits behind the paused jobs' retries");
+    assert!(jobs(&ws, "failed").is_empty() && jobs(&ws, "completed").is_empty(), "no job failed");
+    for (ticket, assignee) in [("TEST-1", "fixer"), ("TEST-2", "triage")] {
+        let show = json(&ws, &["show", ticket]);
+        assert_eq!((&show["status"], &show["assignee"]), (&"Todo".into(), &assignee.into()), "the ticket keeps its status and assignee: {show}");
+    }
+    assert_eq!(json(&ws, &["show", "TEST-2"])["tags"], serde_json::json!(["question"]));
+
+    // The network is back: the next try completes, which starts the rest.
+    std::fs::write(ws.t3.join("limited"), "0").unwrap();
+    wait_for("every job to complete", || jobs(&ws, "completed").len() == 3);
+    let mut done: Vec<(String, String)> = jobs(&ws, "completed")
+        .iter()
+        .map(|job| (job["ticket_id"].as_str().unwrap_or_default().to_string(), job["round_kind"].as_str().unwrap_or_default().to_string()))
+        .collect();
+    done.sort();
+    let on = |ticket: &str, kind: &str| (ticket.to_string(), kind.to_string());
+    assert_eq!(done, [on("TEST-1", "fix"), on("TEST-2", "triage"), on("TEST-3", "fix")], "each on its own profile");
+    assert!(jobs(&ws, "failed").is_empty());
+    for ticket in ["TEST-1", "TEST-2", "TEST-3"] {
+        wait_for("the completed job's rule", || json(&ws, &["show", ticket])["status"] == "Done");
+        let show = json(&ws, &["show", ticket]).to_string();
+        assert!(!show.contains("\"failed\""), "no failure rule ran: {show}");
+    }
+    assert_eq!(json(&ws, &["agent", "queue"])["pauses"], serde_json::json!([]));
+}
+
+/// A network pause ends when a try's agent calls its first tool (DEV-1862),
+/// not only when that job completes, which can take an hour.
+#[test]
+fn a_network_pause_ends_at_the_first_tool_call_of_a_try() {
+    let fake = FAKE_ACP.replace(
+        FAKE_ACP.lines().find(|line| line.contains("rateLimit")).unwrap(),
+        r#"      if [ "$(wc -l < "$dir/starts")" -le 1 ]; then
+        printf '{"jsonrpc":"2.0","id":%s,"error":{"code":-32603,"message":"%s"}}\n' "$id" "$(cat "$dir/message")"
+      else
+        printf '{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"fake-1","update":{"sessionUpdate":"tool_call","toolCallId":"t1","title":"Read notes.md","kind":"read","status":"pending"}}}\n'
+        while [ ! -f "$dir/release" ]; do sleep 0.1; done
+        respond "$id" '{"stopReason":"end_turn"}'
+      fi ;;"#,
+    );
+    let ws = workspace_on(&fake, "[agents.claude]\n", "    runner: claude\n    model: opus\n");
+    std::fs::write(ws.t3.join("message"), NO_NETWORK).unwrap();
+    start_job(&ws);
+    wait_for("the job to pause", || !jobs(&ws, "paused").is_empty());
+    wait_for("the try to call a tool and end the pause", || starts(&ws.t3) == 2 && json(&ws, &["agent", "queue"])["pauses"] == serde_json::json!([]));
+    assert_eq!((jobs(&ws, "running").len(), jobs(&ws, "completed").len()), (1, 0), "the try still runs");
+    std::fs::write(ws.t3.join("release"), "").unwrap();
+    wait_for("the try to complete", || !jobs(&ws, "completed").is_empty());
+    assert!(jobs(&ws, "failed").is_empty());
 }

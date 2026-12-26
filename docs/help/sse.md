@@ -54,7 +54,7 @@ Combine filters freely: e.g., subscribe to only `task_created` from project `ENG
 - `agent_job_stalled` — emitted when the profile's inactivity timeout fires, before the job ends. Its `at` is the job's `stalled_since`.
 - `agent_job_orphaned` — emitted when a worker takes over a job whose LoTaR process died. Its `at` is the time of takeover. Read `GET /api/jobs` for jobs still awaiting takeover.
 - `agent_job_cancelled` — `{ "id": "job-...", "ticket_id": "<PROJECT-N>", "status": "cancelled", "finished_at": "...", "sequence": 5, "at": "..." }`.
-- `agent_job_paused` — `{ "id": "job-...", "ticket_id": "<PROJECT-N>", "status": "paused", "finished_at": "...", "message": "Paused, not failed: ...", "sequence": 7, "at": "..." }`: the job paused instead of failing: on its provider's usage limit, on commit signing or a full disk (the queue paused), or as a taken-over job that runs again in a new session (a taken-over `t3` job fails there instead and sends `agent_job_failed`; see `agent.md`: Usage limits, Paused queue, Jobs whose process died).
+- `agent_job_paused` — `{ "id": "job-...", "ticket_id": "<PROJECT-N>", "status": "paused", "finished_at": "...", "message": "Paused, not failed: ...", "sequence": 7, "at": "..." }`: the job paused instead of failing: on its provider's usage limit, on a failed login, a provider API it can't reach, commit signing or a full disk (the queue paused), or as a taken-over job that runs again in a new session (a taken-over `t3` job fails there instead and sends `agent_job_failed`; see `agent.md`: Usage limits, Paused queue, Jobs whose process died).
 
 Every `agent_job_*` SSE event carries `sequence` and `at` taken from the exact
 same log entry served by `GET /api/jobs/logs`: `sequence` is the stable per-job

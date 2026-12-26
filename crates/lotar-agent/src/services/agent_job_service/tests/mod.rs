@@ -206,6 +206,36 @@ fn a_runner_login_failure_names_its_pause() {
     assert!(auth_failure_in(&[]).is_none());
 }
 
+/// DEV-1862: a runner failure that says the provider's API can't be reached
+/// pauses the queue, whatever its type; a certificate error, an overloaded
+/// provider, a lost agent and a connection error of something else don't.
+#[test]
+fn a_runner_connection_failure_names_its_pause() {
+    use harnessmux::{Failure, FailureKind};
+    for unreachable in [
+        "API Error: Can't reach the API server — check your internet or DNS (ENOTFOUND)",
+        "Provider error: API Error: Can’t reach the API server — check your internet or DNS (ENOTFOUND)",
+        "API Error: Connection refused — a firewall or proxy may be blocking it (ECONNREFUSED)",
+        "API Error: No internet route — check your connection or VPN (ENETUNREACH)",
+        "API Error: Request timed out. Check your internet connection and proxy settings",
+        "API Error: Unable to connect to API (ETIMEDOUT)",
+        "stream disconnected before completion: error sending request for url (https://api.example.com/responses)",
+    ] {
+        for kind in [FailureKind::Other, FailureKind::Transport] {
+            assert_eq!(network_failure_in(&[Failure::new(unreachable, kind)]).as_deref(), Some(unreachable));
+        }
+    }
+    for (other, kind) in [
+        ("API Error: Unable to connect to API: SSL certificate has expired", FailureKind::Other),
+        ("API Error: 529 Overloaded", FailureKind::Overloaded),
+        ("the agent stopped before the turn ended", FailureKind::Transport),
+        ("npm error: connect ECONNREFUSED 127.0.0.1:4873", FailureKind::Other),
+    ] {
+        assert!(network_failure_in(&[Failure::new(other, kind)]).is_none(), "{other}");
+    }
+    assert!(network_failure_in(&[]).is_none());
+}
+
 /// DEV-604: which failures pause the queue, and the line that says so.
 #[test]
 fn signing_and_disk_failures_name_their_pause() {

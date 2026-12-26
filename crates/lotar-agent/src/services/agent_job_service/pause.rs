@@ -1,4 +1,4 @@
-//! Pauses on usage limits, sign-in or signing failures, and the queue pause.
+//! Pauses on usage limits, sign-in, network or signing failures, and the queue pause.
 
 use super::*;
 
@@ -54,6 +54,41 @@ pub(super) fn auth_failure_in(errors: &[harnessmux::Failure]) -> Option<String> 
         let auth = failure.kind == harnessmux::FailureKind::AuthRequired || AUTH_FAILURES.iter().any(|text| lower.contains(text));
         let line = failure.error.lines().map(str::trim).find(|line| !line.is_empty()).unwrap_or("the provider's login failed");
         auth.then(|| line.chars().take(300).collect())
+    })
+}
+
+/// Texts of a runner's failure that show the provider's API can't be
+/// reached (DEV-1862), by the agents' own words: Claude Code's, then
+/// Codex's and Copilot's. Not harnessmux's `transport`, which it also gives
+/// an agent process that went away.
+const NETWORK_FAILURES: [&str; 8] = [
+    "can't reach the api server",
+    "api error: connection refused",
+    "api error: connection error",
+    "api error: no internet route",
+    "api error: request timed out",
+    "error sending request for url",
+    "failed native model http request",
+    "capierror: connection error",
+];
+/// Connection error codes that count on a line that names the API: the
+/// agent's own commands fail with them too.
+const NETWORK_CODES: [&str; 8] = ["enotfound", "eai_again", "econnrefused", "etimedout", "enetunreach", "enetdown", "ehostunreach", "ehostdown"];
+
+/// The line of the runner's failure report that shows the provider's API
+/// can't be reached, trimmed. As for a login ([`auth_failure`]), only the
+/// runner's reports count.
+pub(super) fn network_failure(job_id: &str) -> Option<String> {
+    let errors = JOB_REGISTRY.lock().ok().and_then(|registry| registry.jobs.get(job_id).map(|state| state.runner_errors.clone()))?;
+    network_failure_in(&errors)
+}
+
+pub(super) fn network_failure_in(errors: &[harnessmux::Failure]) -> Option<String> {
+    errors.iter().flat_map(|failure| failure.error.lines()).find_map(|line| {
+        let lower = line.to_lowercase().replace('\u{2019}', "'");
+        let names_api = lower.contains("api error") || lower.contains("connect to api");
+        let unreachable = NETWORK_FAILURES.iter().any(|text| lower.contains(text)) || (names_api && NETWORK_CODES.iter().any(|code| lower.contains(code)));
+        unreachable.then(|| line.trim().chars().take(300).collect())
     })
 }
 
@@ -267,12 +302,12 @@ pub(super) fn save_retry<T, E>(
 /// for the job; `None` when it fails as before: it can't be retried (taken
 /// over from another process), the queue can't be paused, or signing
 /// failed a job that doesn't commit, which such a pause wouldn't hold. A
-/// login pause holds the jobs on the job's provider. Also whether this job
+/// login or network pause holds the jobs on the job's provider. Also whether this job
 /// opened the pause, rather than joined an open one.
 pub(super) fn pause_queue(job_id: &str, tasks_dir: &std::path::Path, reason: PauseReason, line: &str, retry_commit: bool) -> Option<(String, bool)> {
     let (mut request, fallback_kept_off, ticket_id, worktree, branch, provider, since, main_head) = JOB_REGISTRY.lock().ok().and_then(|registry| {
         let state = registry.jobs.get(job_id).filter(|state| reason != PauseReason::Signing || state.scope.commits || state.commit_retry.is_some())?;
-        let provider = (reason == PauseReason::Auth).then(|| state.scope.provider.clone());
+        let provider = reason.of_provider().then(|| state.scope.provider.clone());
         // A job on its usage fallback retries on the profile's usual route,
         // in a fresh thread rather than the fallback's (DEV-963).
         let unrouted = state.unrouted_request.clone().map(|request| AgentJobCreateRequest { session: Some(AgentSession::Fresh), ..request });
@@ -303,8 +338,9 @@ pub(super) fn pause_queue(job_id: &str, tasks_dir: &std::path::Path, reason: Pau
         (retry.fallback_not_before, retry.fallback_limited) = fallback_kept_off.clone();
         AgentQueueService::pause(tasks_dir, reason, provider.as_deref(), line, job_id, &retry)
     })?;
+    let ends = if reason == PauseReason::Network { "gets through" } else { "completes" };
     let note = format!(
-        "Paused, not failed: {} ({line}). The queue holds {} and tries one again at {}; this job {retry} first. The first of them that completes ends the pause.",
+        "Paused, not failed: {} ({line}). The queue holds {} and tries one again at {}; this job {retry} first. The first of them that {ends} ends the pause.",
         pause.describe(),
         pause.scope(),
         pause.next_try_at

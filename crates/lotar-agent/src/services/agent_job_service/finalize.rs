@@ -433,7 +433,9 @@ pub(super) fn finalize_job(
     // A failure every job like this one would hit pauses the queue instead
     // of failing (DEV-604); a job that completes ends a pause it would have hit.
     // A login the runner reports failing pauses that provider's jobs
-    // (DEV-835); a full disk or signing failure the others.
+    // (DEV-835), and so does an API it can't reach (DEV-1862), unless the
+    // runner did its work and only LoTaR's own step after it failed. A full
+    // disk or signing failure pauses the others.
     // The pause this job opened, for `job: { pause: ... }` rules: the
     // owner's one notice of it (DEV-835).
     let mut opened_pause = None;
@@ -441,8 +443,10 @@ pub(super) fn finalize_job(
         Some((note, _)) => Some((None, note)),
         None if success || handed_back => None,
         None => {
-            auth_failure(job_id).map(|line| (PauseReason::Auth, line)).or_else(|| pause_cause(job_id, failure_reason.as_deref())).and_then(|(reason, line)| {
-                let (note, opened) = pause_queue(job_id, tasks_dir, reason, &line, commit_failed && reason != PauseReason::Auth)?;
+            let network = || network_failure(job_id).filter(|_| failure_note.is_none()).map(|line| (PauseReason::Network, line));
+            let cause = auth_failure(job_id).map(|line| (PauseReason::Auth, line)).or_else(network);
+            cause.or_else(|| pause_cause(job_id, failure_reason.as_deref())).and_then(|(reason, line)| {
+                let (note, opened) = pause_queue(job_id, tasks_dir, reason, &line, commit_failed && !reason.of_provider())?;
                 opened_pause = opened.then_some(reason);
                 Some((Some(reason), note))
             })

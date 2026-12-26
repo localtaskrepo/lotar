@@ -64,6 +64,15 @@ describe('AgentQueueState', () => {
                     job_id: 'job-3',
                     ticket_id: 'STD-3',
                 },
+                {
+                    reason: 'network',
+                    provider: 'claude',
+                    message: 'ENOTFOUND',
+                    since: '2026-12-10T07:30:00Z',
+                    next_try_at: '2099-12-01T16:00:00Z',
+                    job_id: 'job-4',
+                    ticket_id: 'STD-4',
+                },
             ],
             memory_error: 'vm_stat failed',
         })
@@ -97,11 +106,11 @@ describe('AgentQueueState', () => {
 
         expect(there.get('[data-testid="agent-queue-state-slots"]').text()).toBe('0 running, max_parallel 0 (paused)')
         const kinds = there.findAll('[data-kind]').map((item) => item.attributes('data-kind'))
-        expect(kinds).toEqual(['worker', 'memory-error', 'disk', 'provider', 'pause'])
+        expect(kinds).toEqual(['worker', 'memory-error', 'disk', 'provider', 'pause', 'pause'])
         expect(there.get('[data-testid="agent-provider-hold"]').text()).toContain('claude usage held until')
-        expect(there.get('[data-kind="pause"]').text()).toContain(
-            'commit signing fails (STD-3: gpg failed to sign the data)',
-        )
+        const pauses = texts(there, '[data-kind="pause"]')
+        expect(pauses[0]).toContain('commit signing fails (STD-3: gpg failed to sign the data)')
+        expect(pauses[1]).toContain("the claude API can't be reached (STD-4: ENOTFOUND)")
         expect(there.get('[data-kind="disk"] time').attributes('datetime')).toBe('2026-12-10T09:00:00Z')
 
         // DEV-1360: the first line sums it up: the workers and how much holds work back for each reason.
@@ -117,7 +126,7 @@ describe('AgentQueueState', () => {
             'Memory reading failed 1',
             'Disk gate 1',
             'Provider hold 1',
-            'Queue paused 1',
+            'Queue paused 2',
         ])
     })
 

@@ -466,8 +466,12 @@ pub(super) fn provider_fallback(
             Some("the profile's own provider".to_string())
         } else if let Some(until) = kept_off.until(&target.provider) {
             Some(format!("hit its usage limit, kept off until {until}"))
-        } else if let Some(pause) = pauses.iter().find(|pause| matches!(pause.reason, PauseReason::Usage | PauseReason::Auth) && pause.holds(&target)) {
-            Some(if pause.reason == PauseReason::Auth { "held for a login".to_string() } else { format!("held until {}", pause.next_try_at) })
+        } else if let Some(pause) = pauses.iter().find(|pause| pause.reason.of_provider() && pause.holds(&target)) {
+            Some(match pause.reason {
+                PauseReason::Auth => "held for a login".to_string(),
+                PauseReason::Network => "held while its API can't be reached".to_string(),
+                _ => format!("held until {}", pause.next_try_at),
+            })
         } else {
             slots.and_then(|slots| slots.full(&target.provider)).map(|full| format!("has {full}"))
         };

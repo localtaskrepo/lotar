@@ -2,7 +2,7 @@ import type { AgentQueueOverview, QueueStall, StatusFeed, StatusOdd } from '../.
 import { formatRelativeTime } from '../../utils/date'
 import { heldGates, jobIdOf } from './agentStatus'
 import { formatReset, providerName } from './providerUsage'
-import { holdReason, PAUSES, plainReason, stallDuration, stallText } from './queueState'
+import { holdReason, pauseCause, plainReason, stallDuration, stallText } from './queueState'
 
 /** Where an issue's link leads. */
 export type IssueTarget =
@@ -84,8 +84,7 @@ function pauseIssues(queue: AgentQueueOverview): AgentIssue[] {
     const pauses = (queue.pauses ?? []).filter((pause) => pause.reason !== 'usage')
     return [
         ...pauses.map((pause) => {
-            const why =
-                pause.reason === 'auth' ? `the ${pause.provider ?? 'provider'} login fails` : PAUSES[pause.reason]
+            const why = pauseCause(pause)
             const cause = pause.ticket_id ? `${pause.ticket_id}: ${pause.message}` : pause.message
             return {
                 key: `pause:${pause.reason}:${pause.provider ?? ''}`,

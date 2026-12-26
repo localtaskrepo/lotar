@@ -5,8 +5,11 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-26T10:37:57.708498+00:00
-modified: 2026-12-26T12:55:38.656884+00:00
+modified: 2026-12-26T13:57:59.850656+00:00
 effort: 2.25pt
+relationships:
+  related:
+  - DEV-1868
 comments:
 - date: 2026-12-26T11:07:38.078615+00:00
   author: claude
@@ -50,6 +53,39 @@ comments:
     - **Scope:** `install` and `finding_check` still quote only their tails. The fix agent said so, and the ticket asks only about checks.
     - **Findings:** none. No tickets filed. No instructions or rules changed, so no Must-not-change line was needed.
   job: job-20261226T110801.469Z-120
+- date: 2026-12-26T13:57:52.866283+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1872` is in `main`.
+
+    - Rebased `agent/DEV-1872` onto `main` (`7b16386223e3`): `dd5851ced3e8`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 15 min on `dd5851ced3e8`: https://github.com/localtaskrepo/lotar/actions/runs/51955647230
+    - Fast-forwarded `main` to `dd5851ced3e8`
+    - Amended the pending `.tasks` changes into the merged commit: `84918384b9e3`
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/1880.yml
+    ```
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[merge:check-output-tail]`
+  report:
+    commits:
+    - hash: 84918384b
+      what: DEV-1872 Merge hand-off keeps only the last lines of a failed check, so the failing test's name is lost
+    - hash: 5a93f094a
+      what: 'DEV-1868 T3 job takeovers break with harnessmux after 2b266de: a followed thread gets an extra prompt'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51955647230'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51955647230'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51955647230'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A08786f1901712633ea6d437a3aa623957e10b4abd1ac6cb175d3ae0c812b054c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab34277706b6add84b81d0dbc3871f1a3dda88044e9893a56771e5a7c9d0e0cec
@@ -68,6 +104,7 @@ description: |-
 tags:
 - health
 - spare
+- live-pending
 custom_fields:
   finding: merge:check-output-tail
 history:
@@ -135,4 +172,15 @@ history:
   - field: tags
     old: health, spare, review-passed
     new: health, spare
+- at: 2026-12-26T13:57:52.145785+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1868"]}'
+- at: 2026-12-26T13:57:59.850656+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, live-pending
 fix_provider: claude

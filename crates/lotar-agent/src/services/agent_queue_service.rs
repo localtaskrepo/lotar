@@ -46,7 +46,7 @@ struct AgentQueueState {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     taken: Vec<AgentQueueEntry>,
     /// The open pauses: at most one for commit signing or a full disk, and
-    /// one login pause per provider. Usage holds are stored in a sidecar.
+    /// one login and one network pause per provider. Usage holds are stored in a sidecar.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pauses: Vec<QueuePause>,
     /// The one pause an older build kept, read into `pauses`.
@@ -88,6 +88,9 @@ pub enum PauseReason {
     /// A provider's login fails (expired, signed out): the jobs on that
     /// provider wait (DEV-835).
     Auth,
+    /// A provider's API can't be reached (no network, no DNS): the jobs on
+    /// that provider wait (DEV-1862).
+    Network,
     /// An operator set a deadline for this provider's usage hold.
     Usage,
 }
@@ -98,23 +101,26 @@ impl PauseReason {
             Self::Signing => "signing",
             Self::Disk => "disk",
             Self::Auth => "auth",
+            Self::Network => "network",
             Self::Usage => "usage",
         }
     }
 
+    /// Whether the pause is its provider's: a job on it hit the pause, and
+    /// other providers' jobs run.
+    pub fn of_provider(self) -> bool {
+        matches!(self, Self::Auth | Self::Network | Self::Usage)
+    }
+
     /// Whether a pause for this reason (and `provider`) joins the `open` one:
-    /// signing and disk share one pause, a login pause is its provider's.
+    /// signing and disk share one pause, a provider's joins its own kind.
     fn joins(self, provider: Option<&str>, open: &QueuePause) -> bool {
-        match (self, open.reason) {
-            (Self::Auth, Self::Auth) | (Self::Usage, Self::Usage) => open.provider.as_deref() == provider,
-            (Self::Auth | Self::Usage, _) | (_, Self::Auth | Self::Usage) => false,
-            _ => true,
-        }
+        if self.of_provider() || open.reason.of_provider() { self == open.reason && open.provider.as_deref() == provider } else { true }
     }
 }
 
 /// What decides whether a pause holds a job: whether it commits (signing)
-/// and its provider (a login pause), DEV-835.
+/// and its provider (a login or network pause), DEV-835.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct JobScope {
     pub commits: bool,
@@ -131,7 +137,7 @@ pub struct JobScope {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct QueuePause {
     pub reason: PauseReason,
-    /// The provider whose login fails, for an `auth` pause.
+    /// The provider of an `auth`, `network` or `usage` pause.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub provider: Option<String>,
     /// The output line that showed it.
@@ -286,6 +292,7 @@ impl QueuePause {
             PauseReason::Signing => "commit signing fails".to_string(),
             PauseReason::Disk => "the disk is full".to_string(),
             PauseReason::Auth => format!("the {} login fails", self.provider.as_deref().unwrap_or("provider")),
+            PauseReason::Network => format!("the {} API can't be reached", self.provider.as_deref().unwrap_or("provider's")),
         }
     }
 
@@ -297,7 +304,7 @@ impl QueuePause {
             PauseReason::Usage if self.function.is_some() => {
                 format!("the {} jobs on {}", self.function.as_deref().unwrap_or_default(), self.provider.as_deref().unwrap_or("its provider"))
             }
-            PauseReason::Auth | PauseReason::Usage => format!("the jobs on {}", self.provider.as_deref().unwrap_or("its provider")),
+            PauseReason::Auth | PauseReason::Network | PauseReason::Usage => format!("the jobs on {}", self.provider.as_deref().unwrap_or("its provider")),
         }
     }
 
@@ -306,7 +313,7 @@ impl QueuePause {
         match self.reason {
             PauseReason::Disk => true,
             PauseReason::Signing => scope.commits,
-            PauseReason::Auth => self.provider.as_deref() == Some(scope.provider.as_str()),
+            PauseReason::Auth | PauseReason::Network => self.provider.as_deref() == Some(scope.provider.as_str()),
             PauseReason::Usage => {
                 !self.expired()
                     && (self.provider.as_deref() == Some(scope.provider.as_str()) || scope.provider == "t3")
@@ -1268,7 +1275,7 @@ impl AgentQueueService {
     /// Pause the queue because a job failed on `reason` (a login on
     /// `provider`'s), and put that job's retry first in the queue (DEV-604,
     /// DEV-835). An open disk pause stays one: it holds every job, a
-    /// signing pause only those that commit. A login pause is its
+    /// signing pause only those that commit. A login or network pause is its
     /// provider's, beside the others. An open pause keeps its start; its
     /// next try moves to an interval from now, and waits for the job to end.
     /// Also whether the job opened the pause: none was open for `reason`
@@ -1617,12 +1624,32 @@ impl AgentQueueService {
     /// End the pauses a job of `scope` just proved over, by completing: it
     /// would have hit them. The held entries start.
     pub fn end_pause(tasks_dir: &Path, scope: &JobScope) -> Vec<QueuePause> {
+        Self::end_pauses(tasks_dir, |pause| pause.reason != PauseReason::Usage && pause.holds(scope))
+    }
+
+    /// End the network pause of `scope`'s provider: a job started at
+    /// `started_at` does agent work, so the API answers. A job that ran
+    /// before the pause proves nothing: its work may be from before the
+    /// outage (DEV-1862).
+    pub fn provider_reached(tasks_dir: &Path, scope: &JobScope, started_at: &str) -> Vec<QueuePause> {
+        let Ok(started) = time::parse_rfc3339(started_at) else { return Vec::new() };
+        let over = |pause: &QueuePause| {
+            pause.reason == PauseReason::Network && pause.holds(scope) && time::parse_rfc3339(&pause.since).is_ok_and(|since| since < started)
+        };
+        // Every job asks at its first tool call: only an open pause takes the lock.
+        if !Self::pauses(tasks_dir).iter().any(over) {
+            return Vec::new();
+        }
+        Self::end_pauses(tasks_dir, over)
+    }
+
+    fn end_pauses(tasks_dir: &Path, over: impl Fn(&QueuePause) -> bool) -> Vec<QueuePause> {
         if !queue_file_path(tasks_dir).exists() {
             return Vec::new();
         }
         let mut ended = Vec::new();
         let _ = with_locked_queue(tasks_dir, |state| {
-            let (gone, open) = std::mem::take(&mut state.pauses).into_iter().partition(|pause| pause.reason != PauseReason::Usage && pause.holds(scope));
+            let (gone, open) = std::mem::take(&mut state.pauses).into_iter().partition(&over);
             ended = gone;
             state.pauses = open;
         });
@@ -6664,6 +6691,38 @@ agents:
         assert_eq!(ended, [PauseReason::Auth]);
         let taken: Vec<String> = dequeue_startable(&tasks_dir, &[]).unwrap().into_iter().map(|entry| entry.ticket_id).collect();
         assert_eq!(taken, ["TEST-1"]);
+    }
+
+    /// DEV-1862: a network pause holds its provider's jobs beside a login
+    /// pause. The first agent work of a job started since ends it, not that
+    /// of one that ran before, and the login pause stays.
+    #[test]
+    fn a_network_pause_ends_when_a_job_started_since_reaches_the_provider() {
+        let dir = tempdir().unwrap();
+        let _guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker_guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let _interval = EnvGuard::set("LOTAR_AGENT_PAUSE_RETRY_SECONDS", "3600");
+        let tasks_dir = dir.path().join("tasks");
+        std::fs::create_dir_all(&tasks_dir).unwrap();
+        let before = time::now_rfc3339();
+        let pause = |reason, job: &str, ticket: &str| {
+            AgentQueueService::pause(&tasks_dir, reason, Some("claude"), "ENOTFOUND", job, &runner_entry(ticket, "claude")).unwrap()
+        };
+        let (open, opened) = pause(PauseReason::Network, "job-1", "TEST-1");
+        assert_eq!((open.describe().as_str(), open.scope().as_str(), opened), ("the claude API can't be reached", "the jobs on claude", true));
+        assert!(!pause(PauseReason::Network, "job-2", "TEST-2").1, "one pause per provider");
+        assert!(pause(PauseReason::Auth, "job-3", "TEST-3").1, "a login pause is its own");
+        assert!(AgentQueueService::holding(&tasks_dir, &scope(true, "codex")).is_none(), "another provider's jobs run");
+        assert!(dequeue_startable(&tasks_dir, &[]).unwrap().is_empty(), "no try before it is due");
+
+        let after = jiff::Timestamp::now().checked_add(jiff::SignedDuration::from_secs(1)).unwrap().to_rfc3339();
+        assert!(AgentQueueService::provider_reached(&tasks_dir, &scope(true, "claude"), &before).is_empty(), "it started before the outage");
+        assert!(AgentQueueService::provider_reached(&tasks_dir, &scope(true, "codex"), &after).is_empty());
+        let ended: Vec<PauseReason> =
+            AgentQueueService::provider_reached(&tasks_dir, &scope(true, "claude"), &after).into_iter().map(|pause| pause.reason).collect();
+        assert_eq!(ended, [PauseReason::Network]);
+        let open: Vec<PauseReason> = AgentQueueService::pauses(&tasks_dir).iter().map(|pause| pause.reason).collect();
+        assert_eq!(open, [PauseReason::Auth]);
     }
 
     /// An older build's one `pause` reads as the first of `pauses`.

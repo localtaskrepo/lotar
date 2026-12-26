@@ -264,7 +264,7 @@ when:
       set: { assignee: "@fix-retry" }
 ```
 
-`job: { pause: ... }` matches the [queue pause](agent.md#paused-queue) a `job_paused` job opened: `auth` (a provider's login fails), `signing` or `disk`. A job that joined an open pause (another ticket's job opened it, or it is a retry that failed the same way) or paused on a usage limit opened none, so it matches only `exists: false`. That makes one notice per pause, not one per held ticket. This rule hands the ticket whose job found an expired login to you, with the provider's name:
+`job: { pause: ... }` matches the [queue pause](agent.md#paused-queue) a `job_paused` job opened: `auth` (a provider's login fails), `network` (its API can't be reached), `signing` or `disk`. A job that joined an open pause (another ticket's job opened it, or it is a retry that failed the same way) or paused on a usage limit opened none, so it matches only `exists: false`. That makes one notice per pause, not one per held ticket. This rule hands the ticket whose job found an expired login to you, with the provider's name:
 
 ```yaml
 - name: Login expired

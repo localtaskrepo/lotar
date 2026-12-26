@@ -8,7 +8,7 @@ use crate::api_types::{
 use crate::config::AgentConfigExt;
 use crate::config::types::ResolvedConfig;
 use crate::services::agent_job_service::AgentJobService;
-use crate::services::agent_queue_service::{AgentQueueService, PauseReason, QueueOverview, QueuedEntry};
+use crate::services::agent_queue_service::{AgentQueueService, QueueOverview, QueuedEntry};
 use crate::services::{agent_hosts, agent_job_service, disk_gate, load_supervisor, memory_gate, provider_gate};
 use crate::storage::TaskFilter;
 use crate::storage::layout::ArchiveFilter;
@@ -215,7 +215,7 @@ fn queue_holds(folder: &Path, overview: &QueueOverview) -> Vec<String> {
     if let Some(hold) = &overview.disk {
         reasons.push(format!("waiting for disk space: {}", hold.describe()));
     }
-    let whole_queue = overview.pauses.iter().filter(|pause| !matches!(pause.reason, PauseReason::Usage | PauseReason::Auth));
+    let whole_queue = overview.pauses.iter().filter(|pause| !pause.reason.of_provider());
     reasons.extend(whole_queue.map(|pause| format!("the queue is {}", pause.summary())));
     reasons
 }

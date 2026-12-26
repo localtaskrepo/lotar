@@ -379,7 +379,7 @@ export interface AgentMemoryHold {
 
 /** An open pause of the agent queue (DEV-604): `usage` ones are also in `provider_holds` */
 export interface AgentQueuePause {
-    reason: 'signing' | 'disk' | 'auth' | 'usage'
+    reason: 'signing' | 'disk' | 'auth' | 'network' | 'usage'
     provider?: string
     function?: string
     message: string

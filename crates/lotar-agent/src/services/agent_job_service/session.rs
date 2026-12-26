@@ -510,6 +510,18 @@ pub(super) fn end_session(job_id: &str, session: &harnessmux::Session) {
     }
 }
 
+/// End the network pause of the job's provider, which just answered it.
+fn end_network_pause(job_id: &str, tasks_dir: &std::path::Path) {
+    let job = JOB_REGISTRY.lock().ok().and_then(|registry| registry.jobs.get(job_id).map(|state| (state.scope.clone(), state.record.started_at.clone())));
+    let Some((scope, Some(started_at))) = job else { return };
+    for pause in AgentQueueService::provider_reached(tasks_dir, &scope, &started_at) {
+        let note = format!("The {} API answers again, so the queue's pause (since {}) ended: the jobs it held start.", scope.provider, pause.since);
+        update_job(job_id, |state| {
+            record_and_emit(state, "agent_job_progress", Some(note.clone()));
+        });
+    }
+}
+
 /// Whether a session event shows the agent at work, for the stall watch: usage and config reports come from the
 /// runner and keep coming while the agent hangs (DEV-1207).
 pub(super) fn is_agent_sign(body: &harnessmux::EventBody) -> bool {
@@ -614,6 +626,8 @@ pub(super) fn drive_turns(
     let mut thought = ReplyStream::default();
     let mut tools = tools::ToolCalls::default();
     let mut tool_called = false;
+    // A tool call shows that the provider answers, which ends its network pause (DEV-1862).
+    let mut reached = false;
     let thought_part = |part: String| {
         update_job(job_id, |state| {
             record_and_emit(state, "agent_job_thought", Some(part.clone()));
@@ -780,6 +794,9 @@ pub(super) fn drive_turns(
             }
             EventBody::ToolStarted { id, title, kind, input, locations } => {
                 tool_called = true;
+                if !std::mem::replace(&mut reached, true) {
+                    end_network_pause(job_id, tasks_dir);
+                }
                 tool_entry(tools.started(id, tools::ToolFields { title: Some(title), kind, input, locations }, at, prefixes));
             }
             EventBody::ToolUpdated { id, title, kind, input, locations } => {

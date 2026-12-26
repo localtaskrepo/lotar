@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-26T09:20:23.197298+00:00
-modified: 2026-12-26T13:41:15.864219+00:00
+modified: 2026-12-26T13:57:54.033616+00:00
 effort: 2.24pt
 relationships:
   depends_on:
@@ -13,6 +13,7 @@ relationships:
   related:
   - DEV-1860
   - DEV-1523
+  - DEV-1872
 comments:
 - date: 2026-12-26T09:58:27.823166+00:00
   author: automation
@@ -64,6 +65,37 @@ comments:
     - Ticket keeps tag `continues`: the harnessmux-main pin and the `dev966` fix wait on HARN-288 and DEV-1860, so the merge doesn't close it.
     - Not rerun: the four tests against harnessmux main (needs HARN-288 merged). No separate test fails before this change at the current pin; the change is verified at harnessmux main per the fix comment.
   job: job-20261226T134001.428Z-1
+- date: 2026-12-26T13:57:51.591371+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1868` is in `main`.
+
+    - Rebased `agent/DEV-1868` onto `main` (`7b16386223e3`): `f29dc1a23392`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `f29dc1a23392`: https://github.com/localtaskrepo/lotar/actions/runs/51955896444
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1868` onto `main` (`84918384b9e3`): `93423bc3f98a`
+    - The CI run passed on `f29dc1a23392`, and the rebase onto `main` was clean: `93423bc3f98a` landed without a new run
+    - Fast-forwarded `main` to `93423bc3f98a`
+    - Amended the pending `.tasks` changes into the merged commit: `5a93f094a4fa`
+    - Waited 12 s for the merge of DEV-1872 to push
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[harnessmux:t3-follow-after-harn-268]`
+  report:
+    commits:
+    - hash: 5a93f094a
+      what: 'DEV-1868 T3 job takeovers break with harnessmux after 2b266de: a followed thread gets an extra prompt'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51955896444, on `f29dc1a23392` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51955896444, on `f29dc1a23392` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51955896444, on `f29dc1a23392` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab68d6e2118a54d4f7f2a6ed8f5dadf67f2a7c8e4d49c784533a4787d8147642d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A116b3f193b367512594491d3242579bacaa94db882cb46f1b1e90585817004ce
@@ -95,6 +127,7 @@ tags:
 - spare
 - continues
 - small-diff
+- live-pending
 custom_fields:
   finding: harnessmux:t3-follow-after-harn-268
 history:
@@ -231,4 +264,15 @@ history:
   - field: tags
     old: health, spare, continues, small-diff, review-passed
     new: health, spare, continues, small-diff
+- at: 2026-12-26T13:57:52.006698+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1872"]}'
+- at: 2026-12-26T13:57:54.033616+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare, continues, small-diff
+    new: health, spare, continues, small-diff, live-pending
 fix_provider: claude

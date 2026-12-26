@@ -2,6 +2,7 @@ import type {
     AgentFolderQueue,
     AgentProviderHold,
     AgentQueueOverview,
+    AgentQueuePause,
     AgentQueueStats,
     QueueStall,
     StatusMachine,
@@ -92,10 +93,17 @@ export function holdReason(hold: AgentProviderHold) {
     return hold.reason && hold.reason !== fallback ? hold.reason : ''
 }
 
-export const PAUSES: Record<string, string> = {
-    signing: 'commit signing fails',
-    disk: 'the disk is full',
-    auth: 'login fails',
+/** Why the queue is paused, in words. */
+export function pauseCause(pause: AgentQueuePause) {
+    const provider = pause.provider ?? 'provider'
+    const causes: Record<AgentQueuePause['reason'], string> = {
+        signing: 'commit signing fails',
+        disk: 'the disk is full',
+        auth: `the ${provider} login fails`,
+        network: `the ${provider} API can't be reached`,
+        usage: `the ${provider} usage limit is reached`,
+    }
+    return causes[pause.reason]
 }
 
 // The saved check updates only when a job is about to start, so on an idle queue it can say nothing while the
@@ -190,7 +198,7 @@ function itemsOf(folder: QueueFolder, machine?: StatusMachine | null): QueueItem
     }
     // Usage pauses are the provider holds above.
     for (const pause of (queue.pauses ?? []).filter((pause) => pause.reason !== 'usage')) {
-        const what = pause.reason === 'auth' ? `the ${pause.provider ?? 'provider'} login fails` : PAUSES[pause.reason]
+        const what = pauseCause(pause)
         const job = pause.ticket_id
             ? ` (${pause.ticket_id}: ${pause.message})`
             : pause.message
