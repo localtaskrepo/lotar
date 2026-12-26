@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-26T15:13:13.551780+00:00
-modified: 2026-12-26T15:30:23.437697+00:00
+modified: 2026-12-26T15:58:31.135989+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -43,6 +43,7 @@ comments:
   job: job-20261226T151650.488Z-12
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1733819cc5e5a26996e5a16426393cb797c5bbfb0e0106a1364415e8f931fd7a
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acaf99db1bee90648da5ecb6a8e7d3d72189774f0dc47d2ce7860b34a0ea7b1d5
 description: |-
   An automation rule that names a declared custom field in another case (`Rollback` for `rollback`) finds no value on any ticket. With `exists: false` the rule then acts on tickets that have the field filled, so a "field required before Done" rule would act on every ticket. `lotar config validate` and `lotar verify` report nothing. Searches and `stats effort --by` match the same name in any case. Found in the spare pass DEV-1886 (2026-12-26, lotar 0.18.0-next.41).
 
@@ -149,4 +150,9 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-26T15:58:31.135989+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acaf99db1bee90648da5ecb6a8e7d3d72189774f0dc47d2ce7860b34a0ea7b1d5
 fix_provider: claude

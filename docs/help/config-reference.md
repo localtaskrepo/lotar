@@ -27,6 +27,7 @@ CLI > env > project > home > global > defaults (commands without a project skip 
 - issue.merging_states: optional string[] of statuses an agent merges in. A job without a profile on a ticket in one is a merge job; a bundle in one takes no findings. Same rules as `issue.work_states`.
 - issue.wont_do_states: optional string[] of statuses of a ticket closed without the work: finished for its epic, its finding not filed again, and in insights not completed work. Same rules as `issue.work_states`; unset, no status means won't do. See [Won't-Do States](./config.md#wont-do-states).
 - issue.types: string[] (built-in [Feature, Bug, Chore, Epic])
+- issue.bug_types: optional string[] of the types that count as bugs in [Insights](./serve.md), from the effective `issue.types` (case is ignored). Project replaces global, `[]` means none; unset, the type `Bug`. See [Bug Types](./config.md#bug-types).
 - issue.priorities: string[] (built-in [Low, Medium, High]; Critical requires configuration)
 - issue.tags: list of tag names (default wildcard ["*"]); an entry can also be an object with properties, `{ name: ui, color: "#0ea5e9" }`. See [Tag colours](./config.md#tag-colours)
 - issue.tag_properties: map of tag name to properties (`color`), for a project that colours inherited tags without its own `issue.tags` list; `config set tag_properties` writes it

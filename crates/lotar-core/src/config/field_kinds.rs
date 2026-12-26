@@ -10,7 +10,7 @@
 use crate::config::operations::{
     parse_alias_map, parse_bool_flag, parse_custom_field_properties, parse_custom_fields_from, parse_done_states_value, parse_optional_bool_flag,
     parse_optional_string, parse_repos, parse_review_reviewers, parse_serve_folders, parse_simple_csv, parse_status_list_value, parse_sync_remotes,
-    parse_tag_properties, parse_token_list, validate_public_url,
+    parse_tag_properties, parse_token_list, parse_type_list_value, validate_public_url,
 };
 use crate::config::types::*;
 use crate::storage::safety::validate_project_prefix;
@@ -334,6 +334,14 @@ pub fn statuses(_field: &str, value: &str) -> Result<ConfigurableField<TaskStatu
 
 pub fn types(_field: &str, value: &str) -> Result<ConfigurableField<TaskType>, ConfigError> {
     Ok(ConfigurableField { values: parse_token_list(value, "task type")? })
+}
+
+/// `issue.bug_types` (DEV-1875): blank unsets the list, `[]` means none.
+pub fn bug_types(field: &str, value: &str) -> Result<Option<ConfigurableField<TaskType>>, ConfigError> {
+    if value.trim().is_empty() {
+        return Ok(None);
+    }
+    Ok(Some(ConfigurableField { values: parse_type_list_value(value, field)? }))
 }
 
 pub fn priorities(_field: &str, value: &str) -> Result<ConfigurableField<Priority>, ConfigError> {

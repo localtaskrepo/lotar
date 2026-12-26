@@ -1,15 +1,15 @@
 title: Removing an attachment in the web UI deletes the file an archived ticket still uses
-status: Merging
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-26T11:12:55.482355+00:00
-modified: 2026-12-26T15:15:01.970413+00:00
+modified: 2026-12-26T15:36:46.014774+00:00
 relationships:
   related:
   - DEV-1866
   - DEV-1878
+  - DEV-1523
 comments:
 - date: 2026-12-26T13:13:33.984785+00:00
   author: claude
@@ -59,9 +59,48 @@ comments:
     - **Reran:** `cargo nextest run -E 'test(/^dev92_soft_deletion_test::/)'`: 13 passed. With `main`'s copy of the two source files, both new tests failed; files put back. `npm run lint` passed.
     - **Findings:** none. No UI changed, so no screenshots needed.
   job: job-20261226T151150.877Z-25
+- date: 2026-12-26T15:35:20.664370+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1874` is in `main`.
+
+    - Rebased `agent/DEV-1874` onto `main` (`6822c381bec6`): `d4d75174b791`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 15 min on `d4d75174b791`: https://github.com/localtaskrepo/lotar/actions/runs/51967300427
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1874` onto `main` (`7dbfbf3bcfa1`): `50cfcf9a5746`
+    - The CI run passed on `d4d75174b791`, and the rebase onto `main` was clean: `50cfcf9a5746` landed without a new run
+    - Fast-forwarded `main` to `50cfcf9a5746`
+    - Amended the pending `.tasks` changes into the merged commit: `c95d0a68102b`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: c95d0a681
+      what: DEV-1874 Removing an attachment in the web UI deletes the file an archived ticket still uses
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51967300427, on `d4d75174b791` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51967300427, on `d4d75174b791` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51967300427, on `d4d75174b791` before a clean rebase'
+- date: 2026-12-26T15:36:22.947831+00:00
+  author: automation
+  text: DEV-1874 is on main (`@localtaskrepo/lotar` at `c95d0a681`, `step lotar` at `c95d0a681`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: c95d0a68102b38850d9bba5b0306b60425b8cf47
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaf14f34f3e78f5b41cabf7267a6f34625bbdc48b272963c06633bca4eff72df5
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A84e7ee16959202e3470f7447ecdf5ff3299555d55bbb760d0e281a6f3f63d154
+releases:
+- 34
 description: |-
   Removing an attachment from a ticket in the web UI also deletes the stored file when no other ticket uses it. That check doesn't look at archived tickets, so an archived ticket that shares the file loses it for good, unless the file is in git.
 
@@ -146,5 +185,44 @@ history:
     new: '@merge'
   - field: tags
     old: attachments, spare, review-passed
+    new: attachments, spare
+- at: 2026-12-26T15:35:22.133094+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: attachments, spare
+    new: attachments, spare, live-pending
+- at: 2026-12-26T15:36:22.263370+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-26T15:36:23.346826+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-26T15:36:24.376539+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: attachments, spare, live-pending
+    new: attachments, spare, live-closing
+- at: 2026-12-26T15:36:26.135144+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-26T15:36:45.736892+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-26T15:36:46.014774+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: attachments, spare, live-closing
     new: attachments, spare
 fix_provider: claude

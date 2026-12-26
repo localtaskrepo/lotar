@@ -414,6 +414,8 @@ impl ConfigService {
             "issue_waiting_states" | "issue_blocked_states" | "issue_work_states" | "issue_merging_states" | "issue_review_states" | "issue_wont_do_states" => {
                 false
             }
+            // Same for the bug types pin (DEV-1875).
+            "issue_bug_types" => false,
             // enum list overrides
             "issue_states" => {
                 let local: Vec<String> = csv(value).into_iter().filter_map(|s| s.parse::<crate::types::TaskStatus>().ok()).map(|e| e.to_string()).collect();

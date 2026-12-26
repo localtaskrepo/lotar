@@ -1,0 +1,35 @@
+title: Runner pause for this Mac's T3 Code server also holds t3 jobs bound for an agent host
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-26T15:43:41.291185+00:00
+modified: 2026-12-26T15:44:39.912486+00:00
+effort: 2.25pt
+relationships:
+  depends_on:
+  - DEV-1871
+  related:
+  - DEV-1871
+description: |-
+  While this Mac's T3 Code server is down, a DEV-1871 runner pause also holds queued `t3` jobs that would run on an agent host, whose own server may be up.
+
+  ## Found
+  - Review of DEV-1871: the queue and dispatch check pauses with `JobScope.runner` = the profile's runner before host placement (`dispatch.rs` scope, `agent_queue_service.rs` `entry_route`); only a running job's `pause_scope` clears the runner for a host job. The fix agent named this in its hand-off.
+
+  ## Done when
+  - [ ] A `t3` queue entry that placement sends to an agent host isn't held by this machine's `runner` pause.
+  - [ ] A test covers it.
+tags:
+- agents
+history:
+- at: 2026-12-26T15:44:34.328526+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt
+- at: 2026-12-26T15:44:39.912486+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1871"]}'

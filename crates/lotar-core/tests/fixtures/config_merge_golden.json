@@ -55,6 +55,9 @@
     "issue_blocked_states": [
       "Blocked1"
     ],
+    "issue_bug_types": [
+      "Defect1"
+    ],
     "issue_done_states": [
       "Done1"
     ],
@@ -212,6 +215,9 @@
     "issue_blocked_states": [
       "Blocked1"
     ],
+    "issue_bug_types": [
+      "Defect1"
+    ],
     "issue_done_states": [
       "Done1"
     ],
@@ -364,6 +370,9 @@
     ],
     "issue_blocked_states": [
       "Blocked1"
+    ],
+    "issue_bug_types": [
+      "Defect1"
     ],
     "issue_done_states": [
       "Done1"
@@ -523,6 +532,9 @@
     "issue_blocked_states": [
       "Blocked2"
     ],
+    "issue_bug_types": [
+      "Defect2"
+    ],
     "issue_done_states": [
       "Done2"
     ],
@@ -680,6 +692,9 @@
     "issue_blocked_states": [
       "Blocked1"
     ],
+    "issue_bug_types": [
+      "Defect1"
+    ],
     "issue_done_states": [
       "Done1"
     ],
@@ -823,6 +838,9 @@
     "issue_blocked_states": [
       "Blocked1"
     ],
+    "issue_bug_types": [
+      "Defect1"
+    ],
     "issue_done_states": [
       "Done1"
     ],
@@ -961,6 +979,9 @@
     ],
     "issue_blocked_states": [
       "Blocked1"
+    ],
+    "issue_bug_types": [
+      "Defect1"
     ],
     "issue_done_states": [
       "Done1"
@@ -1108,6 +1129,9 @@
     ],
     "issue_blocked_states": [
       "Blocked2"
+    ],
+    "issue_bug_types": [
+      "Defect2"
     ],
     "issue_done_states": [
       "Done2"
@@ -1263,6 +1287,9 @@
     "issue_blocked_states": [
       "Blocked3"
     ],
+    "issue_bug_types": [
+      "Defect3"
+    ],
     "issue_done_states": [
       "Done3"
     ],
@@ -1416,6 +1443,9 @@
     "issue_blocked_states": [
       "Blocked1"
     ],
+    "issue_bug_types": [
+      "Defect1"
+    ],
     "issue_done_states": [
       "Done1"
     ],
@@ -1560,6 +1590,9 @@
     "issue_blocked_states": [
       "Blocked3"
     ],
+    "issue_bug_types": [
+      "Defect3"
+    ],
     "issue_done_states": [
       "Done3"
     ],
@@ -1700,6 +1733,9 @@
     ],
     "issue_blocked_states": [
       "Blocked3"
+    ],
+    "issue_bug_types": [
+      "Defect3"
     ],
     "issue_done_states": [
       "Done3"

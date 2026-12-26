@@ -1,6 +1,6 @@
 use crate::config::types::*;
 use crate::config::validation::errors::ValidationResult;
-use crate::types::TaskStatus;
+use crate::types::{TaskStatus, TaskType};
 use serde::de::DeserializeOwned;
 use serde_yaml_ng;
 use std::collections::BTreeMap;
@@ -34,6 +34,18 @@ pub(crate) fn parse_status_list_value(value: &str, field: &str) -> Result<Vec<Ta
         if !seen.insert(status.as_str().to_ascii_lowercase()) {
             let kind = field.trim_start_matches("issue_").trim_end_matches("_states");
             return Err(ConfigError::ParseError(format!("Duplicate {kind} state '{}' in {field}", status.as_str())));
+        }
+    }
+    Ok(values)
+}
+
+/// Parse an `issue.bug_types` list (DEV-1875): duplicate-free
+/// (case-insensitive), every entry a valid task type.
+pub(crate) fn parse_type_list_value(value: &str, field: &str) -> Result<Vec<TaskType>, ConfigError> {
+    let values = parse_token_list::<TaskType>(value, "task type")?;
+    for (index, task_type) in values.iter().enumerate() {
+        if values[..index].iter().any(|earlier| earlier.eq_ignore_case(task_type.as_str())) {
+            return Err(ConfigError::ParseError(format!("Duplicate type '{task_type}' in {field}")));
         }
     }
     Ok(values)

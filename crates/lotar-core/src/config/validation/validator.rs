@@ -81,6 +81,7 @@ impl ConfigValidator {
             } else {
                 self.warn_on_duplicate_values("issue_types", types.values.iter().map(|v| v.as_str()), &mut result);
             }
+            self.validate_issue_bug_types(config.issue_bug_types.as_ref(), types, &mut result);
         }
 
         if let Some(priorities) = &config.issue_priorities {
@@ -199,6 +200,7 @@ impl ConfigValidator {
             }
         }
         self.warn_on_duplicate_values("issue_types", config.issue_types.values.iter().map(|v| v.as_str()), &mut result);
+        self.validate_issue_bug_types(config.issue_bug_types.as_ref(), &config.issue_types, &mut result);
         self.warn_on_duplicate_values("issue_priorities", config.issue_priorities.values.iter().map(|v| v.as_str()), &mut result);
         self.warn_on_duplicate_values("default_tags", config.default_tags.iter().map(|v| v.as_str()), &mut result);
         self.warn_on_duplicate_values("scan_signal_words", config.scan_signal_words.iter().map(|v| v.as_str()), &mut result);
@@ -321,6 +323,8 @@ impl ConfigValidator {
                 self.validate_issue_status_list(field, list, &config.issue_states, &mut result);
             }
         }
+
+        self.validate_issue_bug_types(config.issue_bug_types.as_ref(), &config.issue_types, &mut result);
 
         if !config.issue_states.values.is_empty()
             && let Some(default_status) = config.default_status.as_ref()
@@ -511,6 +515,31 @@ impl ConfigValidator {
             result.add_error(
                 ValidationError::error(Some(field.to_string()), format!("{field} contains values not present in issue_states: {}", invalid.join(", ")))
                     .with_fix(format!("Add the statuses to issue_states or remove them from {field}")),
+            );
+        }
+    }
+
+    /// `issue.bug_types` (DEV-1875): every entry must be in the effective
+    /// `issue_types`; an empty list is a valid "none", unset is always valid.
+    fn validate_issue_bug_types(
+        &self,
+        bugs: Option<&crate::config::types::ConfigurableField<crate::types::TaskType>>,
+        types: &crate::config::types::ConfigurableField<crate::types::TaskType>,
+        result: &mut ValidationResult,
+    ) {
+        let Some(bugs) = bugs else {
+            return;
+        };
+        self.warn_on_duplicate_values("issue_bug_types", bugs.values.iter().map(|v| v.as_str()), result);
+        let invalid: Vec<&str> =
+            bugs.values.iter().map(|value| value.as_str()).filter(|value| !types.values.iter().any(|known| known.eq_ignore_case(value))).collect();
+        if !invalid.is_empty() {
+            result.add_error(
+                ValidationError::error(
+                    Some("issue_bug_types".to_string()),
+                    format!("issue_bug_types contains values not present in issue_types: {}", invalid.join(", ")),
+                )
+                .with_fix("Add the types to issue_types or remove them from issue_bug_types".to_string()),
             );
         }
     }

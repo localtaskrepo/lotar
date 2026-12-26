@@ -6,6 +6,7 @@ use crate::api_types::{
     InsightsActorKind, InsightsBucket, InsightsCompletedBy, InsightsCompletedTask, InsightsCount, InsightsGroup, InsightsOpenTask, InsightsPeriodStats,
     InsightsRange, InsightsResponse, InsightsSeries, InsightsStatusTime, TaskDTO, TaskDueBucketDTO,
 };
+use crate::types::TaskType;
 use crate::utils::time::{StoredDue, parse_stored_due};
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
@@ -67,9 +68,9 @@ pub fn status_key(value: &str) -> String {
     value.chars().filter(|c| !c.is_whitespace() && *c != '_' && *c != '-').flat_map(char::to_lowercase).collect()
 }
 
-/// A project's statuses as Insights reads them from its config.
+/// What a project's statuses and types mean to Insights, from its config.
 #[derive(Debug, Clone, Default)]
-pub struct ProjectStatuses {
+pub struct ProjectRoles {
     /// Its first configured status: with the starting status its history shows, it is "not started".
     pub initial: Option<String>,
     /// Its `issue.waiting_states` and `issue.blocked_states` (DEV-1482): waiting work is neither in progress nor a
@@ -77,6 +78,8 @@ pub struct ProjectStatuses {
     pub waiting: Vec<String>,
     /// Its `issue.wont_do_states` (DEV-1856): closed in one, a ticket isn't completed work.
     pub wont_do: Vec<String>,
+    /// Its `issue.bug_types` (DEV-1875), case aside.
+    pub bug_types: Vec<TaskType>,
 }
 
 /// What an actor or assignee is (DEV-1466): `@` names are agent queues, `automation` and `lotar` automation, agent
@@ -127,14 +130,6 @@ fn due_bucket(due: Option<&str>, today: Date, tz: &TimeZone) -> Option<TaskDueBu
     })
 }
 
-/// Bug-like task types (Bug, Defect, Incident, Regression, Hotfix, also plural).
-pub fn is_bug_type(value: &str) -> bool {
-    value
-        .split(|c: char| !c.is_alphanumeric() && c != '_')
-        .map(str::to_lowercase)
-        .any(|word| ["bug", "defect", "incident", "regression", "hotfix"].iter().any(|bug| word == *bug || word.strip_suffix('s') == Some(bug)))
-}
-
 struct StatusChange {
     at: i64,
     old: Option<String>,
@@ -157,6 +152,8 @@ struct Timeline<'a> {
     is_done: bool,
     /// Closed in one of its project's won't-do statuses ([`compute`] sets it): closed, but not completed work.
     wont_do: bool,
+    /// Its type is one of its project's bug types ([`compute`] sets it).
+    bug: bool,
     in_progress: bool,
     waiting: bool,
     /// Open and waiting: since its last move into a waiting status from one that isn't (DEV-1467).
@@ -323,6 +320,7 @@ fn build_timeline<'a>(task: &'a TaskDTO, not_started: &[String], waiting: &HashS
         reopened_at,
         is_done,
         wont_do: false,
+        bug: false,
         in_progress,
         waiting,
         waiting_since,
@@ -333,10 +331,6 @@ fn build_timeline<'a>(task: &'a TaskDTO, not_started: &[String], waiting: &HashS
 /// Closed in `range` as completed work (not won't do).
 fn completed_in(timeline: &Timeline, range: InsightsRange) -> bool {
     !timeline.wont_do && in_range(timeline.done_at, range)
-}
-
-fn is_bug(timeline: &Timeline) -> bool {
-    is_bug_type(timeline.task.task_type.as_str())
 }
 
 fn in_range(at: Option<i64>, range: InsightsRange) -> bool {
@@ -493,7 +487,7 @@ fn period_stats(timelines: &[Timeline], range: InsightsRange, tz: &TimeZone) -> 
     let lead: Vec<f64> = completed.iter().filter_map(|t| lead_days(t)).collect();
     let cycle: Vec<f64> = completed.iter().filter_map(|t| cycle_days(t)).collect();
     let due_results: Vec<bool> = completed.iter().filter_map(|t| met_due_date(t, tz)).collect();
-    let bug_lead: Vec<f64> = completed.iter().filter(|t| is_bug(t)).filter_map(|t| lead_days(t)).collect();
+    let bug_lead: Vec<f64> = completed.iter().filter(|t| t.bug).filter_map(|t| lead_days(t)).collect();
     // Over the completed tasks with a lead time: their active time over their lead time, summed.
     let (active_ms, lead_ms) = completed
         .iter()
@@ -511,8 +505,8 @@ fn period_stats(timelines: &[Timeline], range: InsightsRange, tz: &TimeZone) -> 
         cycle_p85: stable_percentile(&cycle, 85.0),
         with_due: due_results.len(),
         on_time: due_results.iter().filter(|met| **met).count(),
-        bugs_reported: created.filter(|t| is_bug(t)).count(),
-        bugs_fixed: completed.iter().filter(|t| is_bug(t)).count(),
+        bugs_reported: created.filter(|t| t.bug).count(),
+        bugs_fixed: completed.iter().filter(|t| t.bug).count(),
         bug_fix_p50: percentile(&bug_lead, 50.0),
         reopened: timelines.iter().filter(|t| t.reopened_at.iter().any(|at| in_range(Some(*at), range))).count(),
         flow_efficiency: (lead_ms > 0).then(|| active_ms.min(lead_ms) as f64 / lead_ms as f64),
@@ -621,14 +615,14 @@ pub fn projects_of(tasks: &[TaskDTO]) -> Vec<String> {
 }
 
 /// Everything the Insights page shows for `tasks` (already filtered, deleted ones too when the filter asks for them).
-/// `configured` holds each project's statuses from its config. `agents` names agent runners and profiles, lower case,
+/// `configured` holds what each project's statuses and types mean, from its config. `agents` names agent runners and profiles, lower case,
 /// for [`actor_kind`].
 pub fn compute(
     tasks: &[TaskDTO],
     period: &InsightsPeriod,
     tz: &TimeZone,
     now: i64,
-    configured: &HashMap<String, ProjectStatuses>,
+    configured: &HashMap<String, ProjectRoles>,
     agents: &HashSet<String>,
 ) -> InsightsResponse {
     let live: Vec<&TaskDTO> = tasks.iter().collect();
@@ -640,7 +634,7 @@ pub fn compute(
             keys.push(key);
         }
     }
-    let keys_of = |list: fn(&ProjectStatuses) -> &Vec<String>| -> HashMap<&str, HashSet<String>> {
+    let keys_of = |list: fn(&ProjectRoles) -> &Vec<String>| -> HashMap<&str, HashSet<String>> {
         configured.iter().map(|(project, statuses)| (project.as_str(), list(statuses).iter().map(|status| status_key(status)).collect())).collect()
     };
     let waiting = keys_of(|statuses| &statuses.waiting);
@@ -652,7 +646,8 @@ pub fn compute(
             let project = project_of(&task.id);
             let timeline = build_timeline(task, not_started.get(project).map_or(&[][..], Vec::as_slice), waiting.get(project).unwrap_or(&none));
             let dropped = timeline.is_done && wont_do.get(project).unwrap_or(&none).contains(&status_key(task.status.as_str()));
-            Timeline { wont_do: dropped, ..timeline }
+            let bug = configured.get(project).is_some_and(|roles| roles.bug_types.iter().any(|bug| bug.eq_ignore_case(task.task_type.as_str())));
+            Timeline { wont_do: dropped, bug, ..timeline }
         })
         .collect();
 
@@ -665,9 +660,9 @@ pub fn compute(
     let created: Vec<&Timeline> = timelines.iter().filter(|t| in_range(t.created, range)).collect();
 
     let mut bug_types: Vec<String> = Vec::new();
-    for task in &live {
-        let task_type = task.task_type.as_str();
-        if is_bug_type(task_type) && !bug_types.iter().any(|known| known == task_type) {
+    for timeline in timelines.iter().filter(|t| t.bug) {
+        let task_type = timeline.task.task_type.as_str();
+        if !bug_types.iter().any(|known| known == task_type) {
             bug_types.push(task_type.to_string());
         }
     }
@@ -693,6 +688,7 @@ pub fn compute(
             started_at: t.started_at.filter(|_| t.in_progress),
             waiting: t.waiting,
             waiting_since: t.waiting_since,
+            bug: t.bug,
         })
         .collect();
     let mut completed_rows: Vec<InsightsCompletedTask> = completed
@@ -713,10 +709,10 @@ pub fn compute(
     let series = InsightsSeries {
         created: count_per_bucket(created.iter().map(|t| t.created), &buckets),
         completed: count_per_bucket(completed.iter().map(|t| t.done_at), &buckets),
-        bugs_reported: count_per_bucket(created.iter().filter(|t| is_bug(t)).map(|t| t.created), &buckets),
-        bugs_fixed: count_per_bucket(completed.iter().filter(|t| is_bug(t)).map(|t| t.done_at), &buckets),
+        bugs_reported: count_per_bucket(created.iter().filter(|t| t.bug).map(|t| t.created), &buckets),
+        bugs_fixed: count_per_bucket(completed.iter().filter(|t| t.bug).map(|t| t.done_at), &buckets),
         open: open_at_bucket_ends(&timelines, &buckets, now, |_| true),
-        open_bugs: open_at_bucket_ends(&timelines, &buckets, now, |t| is_bug_type(t.task.task_type.as_str())),
+        open_bugs: open_at_bucket_ends(&timelines, &buckets, now, |t| t.bug),
     };
     let cycle: Vec<f64> = completed.iter().filter_map(|t| cycle_days(t)).collect();
     let activity = activity_by_actor(&timelines, range);

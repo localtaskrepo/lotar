@@ -317,6 +317,9 @@ fn agent_team_template_validates_and_names_only_its_own_statuses_and_agents() {
     // DEV-1856: and which status closes a ticket without the work.
     assert_eq!(shown["config"]["issue_wont_do_states"], serde_json::json!(["WontDo"]));
     assert!(!validated.contains("issue.wont_do_states is not set"), "{validated}");
+    // DEV-1875: and which type is a bug.
+    assert_eq!(shown["config"]["issue_bug_types"], serde_json::json!(["Bug"]));
+    assert!(!validated.contains("issue.bug_types is not set"), "{validated}");
     let config = yaml(&project_dir.join("config.yml"));
     assert_eq!(config["agent"]["worktree"]["enabled"].as_bool(), Some(true));
     let states: Vec<&str> = config["issue"]["states"].as_sequence().expect("states").iter().filter_map(|v| v.as_str()).collect();
@@ -497,6 +500,47 @@ fn copy_from_without_statuses_keeps_the_template_statuses_and_roles() {
     let copied = yaml(&tmp.path().join(".tasks/NEW/config.yml"));
     let plain = yaml(&tmp.path().join(".tasks/PLAIN/config.yml"));
     assert_eq!(copied["issue"], plain["issue"]);
+}
+
+/// DEV-1875: bug types travel with the types they name.
+#[test]
+fn bug_types_follow_the_types() {
+    let bug_types = |tmp: &TempDir, prefix: &str| yaml(&tmp.path().join(format!(".tasks/{prefix}/config.yml")))["issue"]["bug_types"].clone();
+    let list = |names: &[&str]| serde_yaml_ng::Value::from(names.to_vec());
+
+    let tmp = workspace_with_source("issue:\n  types: [Feature, Fehler]\n  bug_types: [Fehler]\n");
+    silent_in(tmp.path()).stdout_ok(&copy_from_old(&["--workflow=agent-team"]));
+    assert_eq!(bug_types(&tmp, "NEW"), list(&["Fehler"]));
+
+    // The template's bug types don't stay next to copied or given types.
+    let tmp = workspace_with_source("issue:\n  types: [Feature, Fehler]\n");
+    silent_in(tmp.path()).stdout_ok(&copy_from_old(&["--workflow=agile"]));
+    assert!(bug_types(&tmp, "NEW").is_null());
+    silent_in(tmp.path()).stdout_ok(&["config", "init", "--yes", "--project=Given", "--prefix=GIVE", "--workflow=agile", "--types=Feature,Fehler"]);
+    assert!(bug_types(&tmp, "GIVE").is_null());
+
+    // Bug types the new project doesn't have stop the command before it writes.
+    let tmp = workspace_with_source("issue:\n  bug_types: [Fehler]\n");
+    let (ok, text) = silent_in(tmp.path()).text(&copy_from_old(&[]));
+    assert!(!ok && text.contains("issue.bug_types: Fehler"), "{text}");
+    assert!(!tmp.path().join(".tasks/NEW").exists());
+}
+
+/// DEV-1875: `config validate` tells a project with types of its own that only `Bug` counts, until the key is set.
+#[test]
+fn validate_names_the_types_that_do_not_count_as_bugs() {
+    let hint = "issue.bug_types is not set, so the insights count only the type Bug as a bug, none of Defect.";
+    let validate = |tmp: &TempDir| silent_in(tmp.path()).text_ok(&["config", "validate", "--project=OLD"]);
+    let tmp = workspace_with_source("issue:\n  types: [Feature, Bug, Defect]\n");
+    let text = validate(&tmp);
+    assert!(text.contains(hint) && text.contains("lotar config set issue.bug_types '<TYPE>' --project=OLD"), "{text}");
+    silent_in(tmp.path()).stdout_ok(&["config", "set", "issue.bug_types", "Bug,Defect", "--project=OLD"]);
+    assert!(!validate(&tmp).contains("issue.bug_types is not set"));
+    let (ok, text) = silent_in(tmp.path()).text(&["config", "set", "issue.bug_types", "Bug,bug", "--project=OLD"]);
+    assert!(!ok && text.contains("Duplicate type"), "{text}");
+
+    let tmp = workspace_with_source("issue:\n  types: [Feature, Bug]\n");
+    assert!(!validate(&tmp).contains("issue.bug_types is not set"), "built-in types only");
 }
 
 // Tiny walker — avoid adding a dev-dep just for tests.

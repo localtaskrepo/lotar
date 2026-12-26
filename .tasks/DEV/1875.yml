@@ -1,15 +1,19 @@
 title: 'Insights guesses bug types from English words: a project whose bug type has another name gets no bug figures'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-26T11:13:32.552143+00:00
-modified: 2026-12-26T13:24:39.342047+00:00
+modified: 2026-12-26T15:44:55.201210+00:00
 relationships:
+  blocks:
+  - DEV-1891
   related:
   - DEV-1866
   - DEV-1480
+  - DEV-1891
+  - DEV-1864
 comments:
 - date: 2026-12-26T13:23:55.154471+00:00
   author: claude
@@ -71,6 +75,25 @@ comments:
   author: automation
   text: 'Screenshot check passed: 24 shots, 2 views; the review starts (STD-1041)'
   job: job-20261226T132427.817Z-254
+- date: 2026-12-26T15:40:25.598723+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** commit `eea48d333` against base `3fad19e04`, the ticket and its hand-off, DEV-1480, and `AGENTS.md`'s rule on roles from config. Every "Done when" holds. The default `Bug` keeps today's figures for projects with that type, and the ticket left the default to the agent.
+    - **No word list left:** `is_bug_type` and `isBugType` are gone. `QualityLens.vue` counts the server's per-task `bug` flag and uses `bug_types` for its filter. `openapi.json`, `api_types/insights.rs` and `view/api/types.ts` agree, and `config-reference.md` and `config.md#bug-types` document the key.
+    - **Test:** `dev1364_insights_route_test.rs` `bug_figures_follow_each_projects_bug_types` covers `Fehler`, an unset `Bug` project, `[]` and the same type treated differently in two projects. On main it would fail: `Fehler` gets no figures.
+    - **Reran:** `cargo nextest` for the insights, bug_types, config validation, init and golden tests: 102 passed. `vitest` `ProjectInsights.spec.ts` and `insightsMetrics.spec.ts`: 42 passed. `npm run lint` passed.
+    - **App:** served a scratch workspace with a `Fehler` project and a plain `Bug` project. `/api/insights` gives `bug_types [Fehler, Bug]`, 5 reported, 2 fixed and 3 open bugs, and `FEHL-4` (Feature) has no `bug` flag. I took my own Quality screenshots, light and dark at 1920, 1440 and 390 px, and read them alongside the fix agent's 24: no visual problems.
+    - **Merge note:** `main` has moved 10 commits on. `docs/help/serve.md` conflicts in one line, the Quality definition, with DEV-1864's added sentence about reopened tasks. Keep both changes when rebasing.
+    - **Filed (minor):** [DEV-1891](https://lotar.pyxzl.net/task/DEV-1891): the Open bugs tile and the priority bars filter the list by type name, so across projects the list can hold non-bugs. It depends on DEV-1875.
+  job: job-20261226T153607.290Z-56
+- date: 2026-12-26T15:44:48.940847+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1875` onto `main` conflicts in `docs/help/serve.md`; lotar aborted the rebase, `agent/DEV-1875` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2eaefaab87584899fa7521e372b885ede3998daba08646ee60edd0e3f8984e63
 - attachment: quality-after-dark-1440.8ac8062ec6265354f6ab689d2b6e0881.png
@@ -97,6 +120,8 @@ references:
 - attachment: quality-no-bugs-before-light-1440.b418d02eab6e0dbb2b6bc92a0db62818.png
 - attachment: quality-no-bugs-before-light-1920.400dde2eb8659c30ea76c172c892e918.png
 - attachment: quality-no-bugs-before-light-390.71696a11b0d5e406521185759dadcdd2.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aff8ace84cf923e9b2e1983eafaac880b81af5246059a103bb5d2f8c17b34f143
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af280f5be4f1780ab086ed0b86d2765e4519c28f6e221aea12e377a9c6c578abc
 description: |-
   Insights decides which tickets are bugs by looking for the English words bug, defect, incident, regression or hotfix in the type name. A project that names its bug type differently, such as `Fehler` or `Problem`, gets no bug figures. `AGENTS.md` rules out reading roles from names (owner 2026-12-19, DEV-1480): they come from config.
 
@@ -312,4 +337,47 @@ history:
   - field: assignee
     old: '@review-shots'
     new: '@review'
+- at: 2026-12-26T15:36:15.232130+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aff8ace84cf923e9b2e1983eafaac880b81af5246059a103bb5d2f8c17b34f143
+- at: 2026-12-26T15:40:12.878452+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1891"]}'
+- at: 2026-12-26T15:40:24.792864+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1891"]}'
+- at: 2026-12-26T15:40:26.015675+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1864"]}'
+- at: 2026-12-26T15:40:40.040372+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: insights, spare, ui
+    new: insights, spare, ui, review-passed
+- at: 2026-12-26T15:40:40.459836+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: insights, spare, ui, review-passed
+    new: insights, spare, ui
+- at: 2026-12-26T15:44:55.201210+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af280f5be4f1780ab086ed0b86d2765e4519c28f6e221aea12e377a9c6c578abc
 fix_provider: claude

@@ -508,6 +508,7 @@ const SHOWN_FIELDS: &[(&str, &str, &str, &str)] = &[
     ("issue_review_states", "issue.review_states", "Held", "[Held]"),
     ("issue_wont_do_states", "issue.wont_do_states", "Held", "[Held]"),
     ("issue_types", "issue.types", "Feature,Bug", "[Feature, Bug]"),
+    ("issue_bug_types", "issue.bug_types", "Feature", "[Feature]"),
     ("issue_priorities", "issue.priorities", "Low,Medium,High,Now", "[Low, Medium, High, Now]"),
     ("auto_set_reporter", "auto.set_reporter", "false", "false"),
     ("auto_reciprocal_relationships", "auto.reciprocal_relationships", "false", "false"),

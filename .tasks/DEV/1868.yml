@@ -1,11 +1,11 @@
 title: 'T3 job takeovers break with harnessmux after 2b266de: a followed thread gets an extra prompt'
-status: Blocked
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-26T09:20:23.197298+00:00
-modified: 2026-12-26T14:19:33.564532+00:00
+modified: 2026-12-26T15:36:58.562154+00:00
 effort: 2.24pt
 relationships:
   depends_on:
@@ -162,7 +162,6 @@ tags:
 - health
 - spare
 - small-diff
-- waits
 - continues
 custom_fields:
   finding: harnessmux:t3-follow-after-harn-268
@@ -364,4 +363,13 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-26T15:36:58.562154+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: health, spare, small-diff, waits, continues
+    new: health, spare, small-diff, continues
 fix_provider: claude

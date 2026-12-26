@@ -53,7 +53,7 @@ Behavior:
   - `agents:pipeline` / `agents:reviewed` / `agents:team` — merges the agent template's statuses, types, priorities, agent profiles and worktree settings into the project config. `--states`/`--types`/`--priorities`/`--tags` still win.
   - `sync:jira` / `sync:github` — appends a commented `remotes:` block to the project config.
 - Overrides: `--default-assignee`, `--default-reporter`, `--default-priority`, `--default-status`, `--states`, `--types`, `--priorities`, `--tags` (comma-separated for lists).
-- `--copy-from` merges non-identity fields from an existing project (pass its prefix). Its statuses are copied together with their roles (`issue.done_states`, `waiting_states`, `blocked_states`, `work_states`, `review_states`, `merging_states`, `wont_do_states`); see [Templates](templates.md#initializing-from-a-template).
+- `--copy-from` merges non-identity fields from an existing project (pass its prefix). Its statuses are copied together with their roles (`issue.done_states`, `waiting_states`, `blocked_states`, `work_states`, `review_states`, `merging_states`, `wont_do_states`), its types with `issue.bug_types`; see [Templates](templates.md#initializing-from-a-template).
 - `--global` writes `.tasks/config.yml` only. Combine with overrides to set workspace-wide defaults.
 - `--dry-run` prints the resolved plan (paths and scaffolds) without touching disk.
 - `--force` overwrites existing config / scaffold files: the config is written fresh in canonical form, so its old comments and unknown keys are gone.
@@ -424,6 +424,28 @@ lotar config set issue.wont_do_states 'WontDo' --global
 lotar config set issue.wont_do_states '[]' --project=ENG
 ```
 
+## Bug Types
+
+`issue.bug_types` names the types that count as bugs in the bug figures of [Insights](./serve.md): reported, fixed and open bugs, time to fix and bug share. LoTaR never guesses them from other type names.
+
+```yaml
+issue:
+  types: [Feature, Fehler, Chore]
+  bug_types: [Fehler]
+```
+
+Values must belong to the resolved project's `issue.types`; case is ignored. A project list replaces the global one, and `[]` means the project has no bugs. When no layer sets it, the built-in type `Bug` counts, so a project with that type needs no setting.
+
+**Upgrading:** Insights used to count every type with the word Bug, Defect, Incident, Regression or Hotfix in its name, also in the plural. A project that relied on a name other than `Bug` has to set the key; until then those types have no bug figures. `lotar config validate` points at the key while it is unset and the project has types besides the built-in ones.
+
+```bash
+lotar config set issue.bug_types 'Bug,Defect' --global
+lotar config set issue.bug_types '[]' --project=ENG
+lotar config set issue.bug_types '' --project=ENG
+```
+
+The last command clears the project override, so the project inherits the global list again.
+
 ## Configuration Keys
 
 > Legacy note: `issue.categories` is no longer read, and a canonical rewrite drops it. Model the same information with `custom_fields` (the older `custom.fields` alias remains accepted).
@@ -437,6 +459,7 @@ lotar config set issue.wont_do_states '[]' --project=ENG
 - `issue.work_states`, `issue.review_states`, `issue.merging_states` - Statuses an agent works, reviews or merges in; subsets of the effective `issue.states`, `[]` for none. See [Status Roles](#status-roles).
 - `issue.wont_do_states` - Statuses of a ticket closed without the work; same rules. See [Won't-Do States](#wont-do-states).
 - `issue.types` - Available task types  
+- `issue.bug_types` - Types that count as bugs in Insights; a subset of the effective `issue.types`, `[]` for none. Omit or clear the override to inherit. See [Bug Types](#bug-types).
 - `issue.priorities` - Available priorities, lowest to highest (sorting by priority and the board use this order)
 - `issue.tags` - Available tags, optionally with properties such as a colour ([Tag colours](#tag-colours))
 - `issue.tag_properties` - Tag colours for inherited tags
@@ -498,6 +521,7 @@ Automation (defaults inherited from global):
 - `issue.work_states`, `issue.review_states`, `issue.merging_states` - Optional default [status roles](#status-roles). Unset, the role's behaviour is off.
 - `issue.wont_do_states` - Optional default [won't-do states](#wont-do-states). Unset, no status means won't do.
 - `issue.types` - Default task types for all projects
+- `issue.bug_types` - Optional default [bug types](#bug-types). Unset, the type `Bug`.
 - `issue.priorities` - Default priorities for all projects
 - `issue.tags` - Default tags for all projects
 - `default.assignee` - Default task assignee for all projects

@@ -393,7 +393,7 @@ fn copy_from_project(tasks_root: &Path, source_prefix: &str, target: &mut Projec
 
     // Copy everything except identity fields (name, prefix handled by caller).
     builder::copy_statuses(target, &parsed, source_prefix, tasks_root)?;
-    target.issue_types = parsed.issue_types.clone().or(target.issue_types.take());
+    builder::copy_types(target, &parsed, source_prefix, tasks_root)?;
     target.issue_priorities = parsed.issue_priorities.clone().or(target.issue_priorities.take());
     target.tags = parsed.tags.clone().or(target.tags.take());
     target.default_assignee = parsed.default_assignee.clone().or(target.default_assignee.take());

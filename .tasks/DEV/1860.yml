@@ -1,11 +1,10 @@
 title: 'Offline Mac: jobs burn all fix retries, as lotar''s harnessmux 0.6.3 calls ''Can''t reach the API server'' not retryable'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-26T07:29:34.297354+00:00
-modified: 2026-12-26T15:33:49.010917+00:00
+modified: 2026-12-26T15:37:13.961977+00:00
 effort: 2.24pt
 relationships:
   blocks:
@@ -264,6 +263,16 @@ comments:
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51966290168'
     - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
       result: passed
+- date: 2026-12-26T15:36:54.302953+00:00
+  author: automation
+  text: DEV-1860 is on main (`@localtaskrepo/lotar` at `8a496ad54`, `step lotar` at `c95d0a681`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 8a496ad54981da961ad992692a51a1ce5ce1a454
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A78422651c509acf27df60d47702c2b844cb785f4209363799b7aeeac64bee0ba
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae7c2fa4524527480e1d727fd94b89c31527bd51dce24559cd39f9fa4bf795373
@@ -271,6 +280,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abe4918c0c16226237aac95ad1ce65ddd6cc5b9b0ba7bc257affe8186739f948a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad4ced8e993793e2ca3f286b3e24fb975e7c317c5846d52e9dcd6300dc76ed81d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad3b4411a1b9dcc0e0eb29d04f2feb19ade44a6de6c979e50ccc67ea501558c38
+releases:
+- 34
 description: |-
   A network outage uses up a ticket's whole retry chain, because lotar's harnessmux doesn't recognise the error as a connection failure.
 
@@ -290,7 +301,6 @@ description: |-
 tags:
 - health
 - spare
-- live-pending
 custom_fields:
   finding: harnessmux:transport-kind
 history:
@@ -537,4 +547,32 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1859"]}'
+- at: 2026-12-26T15:36:53.994600+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-26T15:36:54.835479+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-closing
+- at: 2026-12-26T15:36:56.233826+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-26T15:37:13.604097+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-26T15:37:13.961977+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-closing
+    new: health, spare
 fix_provider: claude

@@ -40,6 +40,7 @@ fn test_global_config_validation_valid() {
         issue_merging_states: None,
         issue_review_states: None,
         issue_wont_do_states: None,
+        issue_bug_types: None,
         issue_types: ConfigurableField { values: vec![TaskType::from("Feature"), TaskType::from("Bug")] },
         issue_priorities: ConfigurableField { values: vec![Priority::from("Low"), Priority::from("Medium"), Priority::from("High")] },
         tags: StringConfigField::new_wildcard(),
@@ -116,6 +117,7 @@ fn test_global_config_validation_privileged_port_warning() {
         issue_merging_states: None,
         issue_review_states: None,
         issue_wont_do_states: None,
+        issue_bug_types: None,
         issue_types: ConfigurableField { values: vec![TaskType::from("Feature")] },
         issue_priorities: ConfigurableField { values: vec![Priority::from("Medium")] },
         tags: StringConfigField::new_wildcard(),
@@ -201,6 +203,7 @@ fn test_global_config_validation_empty_lists_error() {
         issue_merging_states: None,
         issue_review_states: None,
         issue_wont_do_states: None,
+        issue_bug_types: None,
         issue_types: ConfigurableField {
             values: vec![], // Empty list should trigger error
         },
@@ -288,6 +291,7 @@ fn test_global_config_validation_invalid_defaults() {
         issue_merging_states: None,
         issue_review_states: None,
         issue_wont_do_states: None,
+        issue_bug_types: None,
         issue_types: ConfigurableField { values: vec![TaskType::from("Feature")] },
         issue_priorities: ConfigurableField {
             values: vec![Priority::from("Low")], // Default priority is Medium but only Low is in list
@@ -370,6 +374,7 @@ fn test_global_config_duplicate_entries_warning() {
         issue_merging_states: None,
         issue_review_states: None,
         issue_wont_do_states: None,
+        issue_bug_types: None,
         issue_types: ConfigurableField { values: vec![TaskType::from("Feature"), TaskType::from("feature")] },
         issue_priorities: ConfigurableField { values: vec![Priority::from("Low"), Priority::from("Medium")] },
         tags: StringConfigField::new_wildcard(),
@@ -503,6 +508,33 @@ fn test_status_roles_must_be_configured_statuses() {
     project.issue_states = statuses(&["Todo", "Done"]);
     project.issue_merging_states = statuses(&["Land"]);
     assert!(validator.validate_project_config(&project).has_errors());
+}
+
+/// DEV-1875: `issue.bug_types` names configured types only, case aside; `[]` means none.
+#[test]
+fn test_bug_types_must_be_configured_types() {
+    let temp_dir = TempDir::new().unwrap();
+    let validator = ConfigValidator::new(temp_dir.path());
+    let types = |names: &[&str]| Some(ConfigurableField { values: names.iter().map(|name| TaskType::from(*name)).collect() });
+    let message = "issue_bug_types contains values not present in issue_types: Defect";
+
+    let mut config = base_global_config();
+    config.issue_types = types(&["Feature", "Fehler"]).unwrap();
+    for valid in [None, types(&[]), types(&["fehler"])] {
+        config.issue_bug_types = valid;
+        assert!(!validator.validate_global_config(&config).has_errors());
+    }
+    config.issue_bug_types = types(&["Fehler", "Defect"]);
+    let result = validator.validate_global_config(&config);
+    assert!(result.errors.iter().any(|err| err.message == message), "{:?}", result.errors);
+
+    let mut project = base_project_config();
+    project.issue_types = None;
+    project.issue_bug_types = types(&["Defect"]);
+    assert!(!validator.validate_project_config(&project).has_errors(), "checked against the inherited types once resolved");
+    project.issue_types = types(&["Feature"]);
+    let result = validator.validate_project_config(&project);
+    assert!(result.errors.iter().any(|err| err.message == message), "{:?}", result.errors);
 }
 
 #[test]

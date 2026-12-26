@@ -29,12 +29,13 @@ fn agents() -> HashSet<String> {
 }
 
 /// Projects whose first configured status is Todo.
-/// Each project starts at Todo, waits in Blocked and HelpNeeded and drops work in Dropped.
-fn todo_first(projects: &[&str]) -> HashMap<String, ProjectStatuses> {
-    let statuses = ProjectStatuses {
+/// Each project starts at Todo, waits in Blocked and HelpNeeded and drops work in Dropped; Bug is its bug type.
+fn todo_first(projects: &[&str]) -> HashMap<String, ProjectRoles> {
+    let statuses = ProjectRoles {
         initial: Some("Todo".to_string()),
         waiting: vec!["Blocked".to_string(), "HelpNeeded".to_string()],
         wont_do: vec!["Dropped".to_string()],
+        bug_types: vec![TaskType::from("Bug")],
     };
     projects.iter().map(|project| (project.to_string(), statuses.clone())).collect()
 }
@@ -56,14 +57,19 @@ fn period_parses_presets_and_custom_days() {
     );
 }
 
+/// DEV-1875: only the types a project lists are bugs, whatever their names say; case is ignored.
 #[test]
-fn bug_types_match_whole_words() {
-    for bug in ["Bug", "bugs", "Defect", "Production incident", "Regression", "Hotfix"] {
-        assert!(is_bug_type(bug), "{bug}");
-    }
-    for other in ["Feature", "Debugging", "Chore"] {
-        assert!(!is_bug_type(other), "{other}");
-    }
+fn bug_types_come_from_the_config_not_their_names() {
+    let types = |id: &str, task_type: &str| task(&json!({"id": id, "task_type": task_type}), false);
+    let tasks = [types("P-1", "bug"), types("P-2", "Defect"), types("Q-1", "Fehler"), types("Q-2", "Bug"), types("R-1", "Bug")];
+    let mut configured = todo_first(&["P", "R"]);
+    configured.insert("Q".to_string(), ProjectRoles { bug_types: vec![TaskType::from("fehler")], ..Default::default() });
+    configured.insert("R".to_string(), ProjectRoles::default());
+    let answer = compute(&tasks, &InsightsPeriod::Days(30), &UTC, ms("2026-01-10T00:00:00Z"), &configured, &agents());
+    assert_eq!(answer.bug_types, ["bug", "Fehler"]);
+    assert_eq!(answer.current.bugs_reported, 2);
+    let bugs: Vec<&str> = answer.open.iter().filter(|row| row.bug).map(|row| row.id.as_str()).collect();
+    assert_eq!(bugs, ["P-1", "Q-1"]);
 }
 
 #[test]
@@ -339,7 +345,7 @@ fn waiting_statuses_come_from_the_config_not_their_names() {
     let named_blocked = task(&json!({"id": "Q-2", "status": "Blocked"}), false);
     let spelled = task(&json!({"id": "P-1", "status": "help_needed"}), false);
     let mut configured = todo_first(&["P"]);
-    configured.insert("Q".to_string(), ProjectStatuses { initial: Some("Todo".to_string()), waiting: vec!["NeedsAnswer".to_string()], ..Default::default() });
+    configured.insert("Q".to_string(), ProjectRoles { initial: Some("Todo".to_string()), waiting: vec!["NeedsAnswer".to_string()], ..Default::default() });
     let answer = compute(&[custom, named_blocked, spelled], &InsightsPeriod::Days(30), &UTC, ms("2026-01-10T00:00:00Z"), &configured, &agents());
     let waiting = |id: &str| answer.open.iter().find(|row| row.id == id).expect("open row").waiting;
     assert!(waiting("Q-1"));
@@ -450,7 +456,7 @@ fn wont_do_is_closed_but_not_completed() {
         true,
     );
     // Without `issue.wont_do_states` every done status is completed work (DEV-1856).
-    let unset = HashMap::from([("P".to_string(), ProjectStatuses { initial: Some("Todo".to_string()), ..Default::default() })]);
+    let unset = HashMap::from([("P".to_string(), ProjectRoles { initial: Some("Todo".to_string()), ..Default::default() })]);
     let answer = compute(&[done.clone(), dropped.clone()], &InsightsPeriod::Days(30), &UTC, now, &unset, &agents());
     assert_eq!((answer.current.completed, answer.current.wont_do), (2, 0));
 

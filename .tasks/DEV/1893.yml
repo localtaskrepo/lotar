@@ -1,0 +1,42 @@
+title: Jira push turns an empty numbered item into text 2. and joins adjacent bullet lists
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-26T15:58:42.339846+00:00
+modified: 2026-12-26T15:58:52.243039+00:00
+effort: 2.25pt
+relationships:
+  depends_on:
+  - DEV-1880
+  related:
+  - DEV-1880
+description: |-
+  Found reviewing DEV-1880 (`crates/lotar-lib/src/services/sync_service/adf.rs` on `agent/DEV-1880`), by probing `adf_to_text` / `text_to_adf` in a scratch test.
+
+  | Jira description | Pull writes | Push sends |
+  | --- | --- | --- |
+  | Numbered list `a`, empty item, `c` | `1. a\n2.\n3. c` | Two items; the first reads `a`, line break, `2.` |
+  | Two bullet lists right after each other | `- a\n\n- b` | One list (before DEV-1880: two) |
+
+  **Cause:** `list_marker` needs a space after `1.`, so the `2.` that `list_to_text` writes for an empty numbered item is not an item (CommonMark counts it as one). Adjacent lists: a blank line no longer ends a list.
+
+  Only matters when the description is edited locally and pushed: the push compares both sides after the same pass, so an unchanged one isn't sent.
+
+  ## Done when
+  - [ ] An empty numbered item stays an empty `listItem` after ADF to Markdown to ADF, with a test that failed before
+  - [ ] Two adjacent lists either stay two lists, or `docs/help/sync.md` says they become one
+  - [ ] Existing `adf.rs` tests pass
+tags:
+- sync
+history:
+- at: 2026-12-26T15:58:44.195141+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt
+- at: 2026-12-26T15:58:52.243039+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1880"]}'

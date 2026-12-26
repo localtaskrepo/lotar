@@ -110,6 +110,9 @@ pub struct TaskType(String);
 /// The built-in type that groups child tickets (DEV-1060).
 pub const EPIC_TYPE: &str = "Epic";
 
+/// The built-in type that counts as a bug while `issue.bug_types` is unset (DEV-1875).
+pub const BUG_TYPE: &str = "Bug";
+
 impl TaskType {
     pub fn new<S: Into<String>>(value: S) -> Self {
         Self(normalize_token(&value.into()))

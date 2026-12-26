@@ -8,7 +8,7 @@
 use crate::config::AgentConfigExt;
 use crate::config::types::{ConfigurableField, GlobalConfig, ProjectConfig, StringConfigField};
 use crate::errors::LoTaRResult;
-use crate::types::{Priority, TaskStatus, TaskType};
+use crate::types::{BUG_TYPE, Priority, TaskStatus, TaskType};
 use std::path::Path;
 
 /// Overrides supplied on the CLI (after wizard prompts have filled in gaps).
@@ -43,6 +43,7 @@ pub fn build_project_config(project_name: &str, workflow: WorkflowPreset, overri
             cfg.issue_types = Some(ConfigurableField {
                 values: vec![TaskType::from("Epic"), TaskType::from("Feature"), TaskType::from("Bug"), TaskType::from("Spike"), TaskType::from("Chore")],
             });
+            cfg.issue_bug_types = Some(ConfigurableField { values: vec![TaskType::from(BUG_TYPE)] });
             cfg.issue_priorities =
                 Some(ConfigurableField { values: vec![Priority::from("Low"), Priority::from("Medium"), Priority::from("High"), Priority::from("Critical")] });
         }
@@ -73,6 +74,7 @@ pub fn build_global_config(base: Option<GlobalConfig>, workflow: WorkflowPreset,
             cfg.issue_types = ConfigurableField {
                 values: vec![TaskType::from("Epic"), TaskType::from("Feature"), TaskType::from("Bug"), TaskType::from("Spike"), TaskType::from("Chore")],
             };
+            cfg.issue_bug_types = Some(ConfigurableField { values: vec![TaskType::from(BUG_TYPE)] });
             cfg.issue_priorities =
                 ConfigurableField { values: vec![Priority::from("Low"), Priority::from("Medium"), Priority::from("High"), Priority::from("Critical")] };
         }
@@ -82,6 +84,7 @@ pub fn build_global_config(base: Option<GlobalConfig>, workflow: WorkflowPreset,
             };
             cfg.issue_types =
                 ConfigurableField { values: vec![TaskType::from("Feature"), TaskType::from("Bug"), TaskType::from("Epic"), TaskType::from("Chore")] };
+            cfg.issue_bug_types = None;
         }
     }
 
@@ -106,6 +109,7 @@ pub fn apply_agent_template_project(cfg: &mut ProjectConfig, template: ProjectCo
     }
     if o.types.is_none() && template.issue_types.is_some() {
         cfg.issue_types = template.issue_types;
+        cfg.issue_bug_types = template.issue_bug_types;
     }
     if o.priorities.is_none() && template.issue_priorities.is_some() {
         cfg.issue_priorities = template.issue_priorities;
@@ -172,6 +176,34 @@ pub fn copy_statuses(cfg: &mut ProjectConfig, source: &ProjectConfig, source_pre
     .into())
 }
 
+/// `--copy-from`: the source's types with its `issue.bug_types` (DEV-1875). A
+/// source without its own types only passes on the bug types it sets, and
+/// fails when the new project lacks one of them.
+pub fn copy_types(cfg: &mut ProjectConfig, source: &ProjectConfig, source_prefix: &str, tasks_root: &Path) -> LoTaRResult<()> {
+    if source.issue_types.is_some() {
+        cfg.issue_types.clone_from(&source.issue_types);
+        cfg.issue_bug_types.clone_from(&source.issue_bug_types);
+        return Ok(());
+    }
+    let Some(bugs) = &source.issue_bug_types else {
+        return Ok(());
+    };
+    let types = match &cfg.issue_types {
+        Some(types) => types.values.clone(),
+        None => crate::config::resolution::load_and_merge_configs(Some(tasks_root))?.issue_types.values,
+    };
+    let missing: Vec<&str> = bugs.values.iter().map(TaskType::as_str).filter(|bug| !types.iter().any(|known| known.eq_ignore_case(bug))).collect();
+    if !missing.is_empty() {
+        return Err(format!(
+            "Source project '{source_prefix}' counts types as bugs that the new project doesn't have (issue.bug_types: {}). Nothing was written; name all types with --types or pick another --workflow.",
+            missing.join(", ")
+        )
+        .into());
+    }
+    cfg.issue_bug_types = Some(bugs.clone());
+    Ok(())
+}
+
 /// The statuses a project with this config has: its own, else the inherited ones.
 pub fn effective_states(cfg: &ProjectConfig, tasks_root: &Path) -> LoTaRResult<Vec<TaskStatus>> {
     if let Some(states) = &cfg.issue_states {
@@ -207,6 +239,7 @@ pub fn apply_agent_template_global(cfg: &mut GlobalConfig, template: GlobalConfi
     }
     if o.types.is_none() {
         cfg.issue_types = template.issue_types;
+        cfg.issue_bug_types = template.issue_bug_types;
     }
     if o.priorities.is_none() {
         cfg.issue_priorities = template.issue_priorities;
@@ -234,6 +267,8 @@ fn apply_overrides_project(cfg: &mut ProjectConfig, o: &InitOverrides) {
     }
     if let Some(v) = &o.types {
         cfg.issue_types = Some(ConfigurableField { values: v.clone() });
+        // A role list belongs to the types it names.
+        cfg.issue_bug_types = None;
     }
     if let Some(v) = &o.priorities {
         cfg.issue_priorities = Some(ConfigurableField { values: v.clone() });
@@ -261,6 +296,8 @@ fn apply_overrides_global(cfg: &mut GlobalConfig, o: &InitOverrides) {
     }
     if let Some(v) = &o.types {
         cfg.issue_types = ConfigurableField { values: v.clone() };
+        // A role list belongs to the types it names.
+        cfg.issue_bug_types = None;
     }
     if let Some(v) = &o.priorities {
         cfg.issue_priorities = ConfigurableField { values: v.clone() };

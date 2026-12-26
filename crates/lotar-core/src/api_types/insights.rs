@@ -25,7 +25,7 @@ pub struct InsightsResponse {
     pub stale_open: usize,
     /// Tasks completed in `range`, newest first.
     pub completed: Vec<InsightsCompletedTask>,
-    /// Bug-like task types among the matching tasks (Bug, Defect, Incident, Regression, Hotfix).
+    /// The types of the matching tasks that are bugs: their project's `issue.bug_types` (unset, `Bug`) lists them (DEV-1875).
     pub bug_types: Vec<String>,
     pub current: InsightsPeriodStats,
     #[serde(skip_serializing_if = "Option::is_none", default)]
@@ -104,6 +104,9 @@ pub struct InsightsOpenTask {
     /// waiting (DEV-1467).
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub waiting_since: Option<i64>,
+    /// Its type is one of its project's `issue.bug_types` (DEV-1875).
+    #[serde(skip_serializing_if = "std::ops::Not::not", default)]
+    pub bug: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

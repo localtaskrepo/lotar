@@ -790,6 +790,8 @@ export interface InsightsOpenTask {
     waiting?: boolean
     /** Waiting work only: its last move into a waiting status from one that isn't, or its creation. */
     waiting_since?: number
+    /** Its type is one of its project's `issue.bug_types`; absent when false. */
+    bug?: boolean
 }
 
 export interface InsightsCompletedTask {
@@ -861,6 +863,7 @@ export interface InsightsResponse {
     stale_open: number
     /** Completed in `range`, newest first. */
     completed: InsightsCompletedTask[]
+    /** The types of the matching tasks that are bugs by their project's `issue.bug_types`. */
     bug_types: string[]
     current: InsightsPeriodStats
     previous_stats?: InsightsPeriodStats
@@ -1664,6 +1667,8 @@ export interface ResolvedConfigDTO {
     issue_merging_states?: string[] | null
     /** Statuses of a ticket closed without the work (DEV-1856); null/absent when unset. */
     issue_wont_do_states?: string[] | null
+    /** Types that count as bugs in Insights (DEV-1875); null/absent when unset: the type Bug. */
+    issue_bug_types?: string[] | null
     /** Server-resolved terminal statuses; always present. */
     effective_done_states: string[]
     /** Whether the effective list came from an explicit setting or inference. */
@@ -1767,6 +1772,8 @@ export interface GlobalConfigRaw {
     issue_merging_states?: string[] | null
     /** Statuses of a ticket closed without the work (DEV-1856); null/absent = off. */
     issue_wont_do_states?: string[] | null
+    /** Types that count as bugs in Insights (DEV-1875); null/absent = the type Bug. */
+    issue_bug_types?: string[] | null
     tags: string[]
     default_assignee?: string | null
     default_reporter?: string | null
@@ -1834,6 +1841,8 @@ export interface ProjectConfigRaw {
     issue_merging_states?: string[] | null
     /** Statuses of a ticket closed without the work (DEV-1856); null/absent = inherit the global setting. */
     issue_wont_do_states?: string[] | null
+    /** Types that count as bugs in Insights (DEV-1875); null/absent = inherit the global setting. */
+    issue_bug_types?: string[] | null
     tags?: string[]
     default_assignee?: string | null
     default_reporter?: string | null

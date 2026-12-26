@@ -43,6 +43,9 @@ issue:
   - Chore
   - Research
   - Epic
+  # DEV-1875: the types Insights counts as bugs.
+  bug_types:
+  - Bug
 attachments:
   dir: DEV/@attachments
 agent:

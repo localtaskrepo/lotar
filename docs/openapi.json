@@ -5656,6 +5656,11 @@
             "type": ["array", "null"],
             "items": { "type": "string" },
             "description": "Statuses of a ticket closed without the work (DEV-1856): finished for its epic, not completed work in the insights, its finding not filed again. A subset of the effective issue_states; empty for none. Absent/null project values inherit; unset everywhere, the role is off."
+          },
+          "issue_bug_types": {
+            "type": ["array", "null"],
+            "items": { "type": "string" },
+            "description": "Types that count as bugs in the insights (DEV-1875), a subset of the effective issue_types; empty for none. Absent/null project values inherit; unset everywhere, the type Bug."
           }
         },
         "additionalProperties": true
@@ -11614,6 +11619,10 @@
           "waiting_since": {
             "type": "integer",
             "description": "Waiting work only: its last move into a waiting status from one that isn't, or its creation when created waiting, epoch ms."
+          },
+          "bug": {
+            "type": "boolean",
+            "description": "Its type is one its project's issue.bug_types lists (unset, Bug). Absent when false."
           }
         },
         "required": [
@@ -11956,7 +11965,8 @@
             "type": "array",
             "items": {
               "type": "string"
-            }
+            },
+            "description": "The types of the matching tasks that are bugs: their project's issue.bug_types (unset, Bug) lists them."
           },
           "current": {
             "$ref": "#/components/schemas/InsightsPeriodStats"

@@ -295,6 +295,13 @@ const CORE_FIELDS: &[ConfigFieldMeta] = &[
         .task_conflict()
         .set(&token_list(types, |g| &mut g.issue_types, |p| &mut p.issue_types))
         .check(Parse),
+    field("issue_bug_types")
+        .both()
+        .aliases(&["issue.bug_types"])
+        .source("issue.bug_types")
+        .resolved()
+        .set(&Setter::new(bug_types).global(|g| &mut g.issue_bug_types).project(Unset::Never, same, Slot::Top(|p| &mut p.issue_bug_types)))
+        .check(Parse),
     field("issue_priorities")
         .both()
         .aliases(&["issue.priorities"])
@@ -617,6 +624,7 @@ mod tests {
         "issue_review_states",
         "issue_wont_do_states",
         "issue_types",
+        "issue_bug_types",
         "issue_priorities",
         "auto_set_reporter",
         "auto_reciprocal_relationships",
@@ -678,6 +686,7 @@ mod tests {
         "issue_review_states",
         "issue_wont_do_states",
         "issue_types",
+        "issue_bug_types",
         "issue_priorities",
         "tags",
         "tag_properties",
@@ -738,6 +747,7 @@ mod tests {
         ("issue.review_states", "issue_review_states"),
         ("issue.wont_do_states", "issue_wont_do_states"),
         ("issue.types", "issue_types"),
+        ("issue.bug_types", "issue_bug_types"),
         ("issue.priorities", "issue_priorities"),
         ("custom.fields", "custom_fields"),
         ("custom.field_properties", "custom_field_properties"),
@@ -799,6 +809,7 @@ mod tests {
         ("issue.review_states", "issue_review_states", "issue_review_states"),
         ("issue.wont_do_states", "issue_wont_do_states", "issue_wont_do_states"),
         ("issue.types", "issue_types", "issue_types"),
+        ("issue.bug_types", "issue_bug_types", "issue_bug_types"),
         ("issue.priorities", "issue_priorities", "issue_priorities"),
         ("issue.tags", "issue_tags", "tags"),
         ("issue.tag-properties", "tag_properties", "tag_properties"),
@@ -902,6 +913,7 @@ mod tests {
                 "issue_review_states",
                 "issue_wont_do_states",
                 "issue_types",
+                "issue_bug_types",
                 "issue_priorities",
                 "tags",
                 "default_tags",

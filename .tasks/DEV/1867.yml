@@ -1,17 +1,18 @@
 title: 'Standards server: one unnamed background thread is busy 54 to 76 % of the time on next.39'
-status: Merging
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
+assignee: '@fix'
 created: 2026-12-26T08:42:14.147800+00:00
-modified: 2026-12-26T15:34:12.077363+00:00
+modified: 2026-12-26T15:36:48.611766+00:00
 effort: 2.24pt
 relationships:
   related:
   - DEV-1778
   - DEV-1280
   - DEV-1859
+  - DEV-1523
 comments:
 - date: 2026-12-26T10:00:40.624208+00:00
   author: automation
@@ -100,9 +101,21 @@ comments:
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51966243670, on `63edaa6a8513` before a clean rebase'
     - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
       result: passed
+- date: 2026-12-26T15:36:47.234925+00:00
+  author: automation
+  text: 'DEV-1867 is on main (`@localtaskrepo/lotar` at `7dbfbf3bc`, `step lotar` at `c95d0a681`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check. Not Done: tag continues says its Done when is still open, so @fix continues it.'
+  report:
+    commits:
+    - hash: 7dbfbf3bcfa15678eb19a25f931a0bbdd1808961
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7c61bb1fa61fbf77ebcad9998456bbe35c1131af58b6df3317bd2a8fe2c48992
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac44488035b7861fc85149b039e0fb120da64cce5e5b7576fb11580a2e7a8d88f
+releases:
+- 34
 description: |-
   Found while checking DEV-1778 (2026-12-26 00:40 PST, `0.18.0-next.39`, 1-minute load 52 to 73, 12 jobs running, 78 queued): in two 60 s samples of the live standards server, one long-lived thread was not sleeping in 53.5 % and 76.1 % of samples. The next busiest long-lived background threads that DEV-1778 names are at 6 to 10 %.
 
@@ -119,8 +132,6 @@ description: |-
 tags:
 - health
 - spare
-- continues
-- live-pending
 custom_fields:
   finding: cpu-sample:serve-unnamed-thread
 history:
@@ -254,4 +265,38 @@ history:
   - field: tags
     old: health, spare, continues, job-paused
     new: health, spare, continues, live-pending
+- at: 2026-12-26T15:36:46.943765+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-26T15:36:47.591164+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-26T15:36:47.978224+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, continues, live-pending
+    new: health, spare, continues, live-closing
+- at: 2026-12-26T15:36:48.298793+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, continues, live-closing
+    new: health, spare, continues
+- at: 2026-12-26T15:36:48.611766+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+  - field: tags
+    old: health, spare, continues
+    new: health, spare
 fix_provider: claude

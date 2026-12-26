@@ -1,0 +1,33 @@
+title: 'Insights Open bugs link filters by type name: across projects it lists tasks their project doesn''t count as bugs'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-26T15:40:12.298807+00:00
+modified: 2026-12-26T15:40:24.793718+00:00
+effort: 2.25pt
+relationships:
+  depends_on:
+  - DEV-1875
+  related:
+  - DEV-1875
+description: |-
+  In Insights' Quality view, the "Open bugs" tile and the "Open bugs by priority" bars open the task list filtered by `type: <bug_types joined>` (`view/components/insights/lenses/QualityLens.vue:13`, `:60`). Since DEV-1875 a type counts as a bug per project (`issue.bug_types`), so across projects the list can show tasks of a project that doesn't count that type: project A `bug_types: [Defect]`, project B with type `Defect` not listed; the tile counts only A's, the list shows both. Found reviewing DEV-1875 (the fix agent noted it as a known limit).
+
+  ## Done when
+  - [ ] The list the tile and bars open holds the same tasks the counts cover, also across projects with different `issue.bug_types` (for example a filter per project, or the server's ids).
+  - [ ] A test with two projects that treat one type name differently.
+tags:
+- insights
+- ui
+history:
+- at: 2026-12-26T15:40:14.699249+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt
+- at: 2026-12-26T15:40:24.793718+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1875"]}'

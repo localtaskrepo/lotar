@@ -32,6 +32,7 @@ config:
       - Chore
       - Refactor
       - Epic
+    bug_types: [Bug]            # Counted as bugs in the insights
     priorities:
       - Low
       - Medium

@@ -141,11 +141,6 @@ export function parseDue(value: string | null | undefined): number | null {
     return parseTime(value)
 }
 
-/** Bug-like task types (Bug, Defect, Incident, Regression...). */
-export function isBugType(type: string | null | undefined): boolean {
-    return /\b(bug|defect|incident|regression|hotfix)s?\b/i.test(type ?? '')
-}
-
 /** Format a day count compactly: "4h", "2.5d", "3w". */
 export function formatDays(days: number | null | undefined): string {
     if (days == null || !Number.isFinite(days)) return '—'

@@ -538,8 +538,8 @@ describe('ProjectInsights', () => {
             answer({
                 bug_types: ['Bug'],
                 open: [
-                    open('A-1', { task_type: 'Bug', created: null }),
-                    open('A-2', { task_type: 'Bug', created: Date.parse(iso(-3)) }),
+                    open('A-1', { task_type: 'Bug', bug: true, created: null }),
+                    open('A-2', { task_type: 'Bug', bug: true, created: Date.parse(iso(-3)) }),
                 ],
             }),
         )
@@ -549,6 +549,32 @@ describe('ProjectInsights', () => {
         expect(rows.map((row) => row[0]?.slice(0, 3))).toEqual(['A-2', 'A-1'])
         expect(rows[0]![3]).toBe('3d')
         expect(rows[1]![3]).toBe('—')
+    })
+
+    it("counts the open bugs the server marks, whatever their type's name (DEV-1875)", async () => {
+        api.insights.mockResolvedValue(
+            answer({
+                bug_types: ['Fehler'],
+                open: [
+                    open('A-1', { task_type: 'Fehler', bug: true }),
+                    open('B-1', { task_type: 'Fehler' }),
+                    open('B-2', { task_type: 'Bug' }),
+                ],
+            }),
+        )
+        await mountInsights()
+        await openLens('quality')
+        expect(tile('Open bugs')).toBe('1')
+        expect(cardRows('Oldest open bugs')).toHaveLength(1)
+        expect(wrapper!.find('.insights-callout').exists()).toBe(false)
+    })
+
+    it('names the setting when no task is a bug (DEV-1875)', async () => {
+        api.insights.mockResolvedValue(answer({ open: [open('A-1', { task_type: 'Bug' })] }))
+        await mountInsights()
+        await openLens('quality')
+        expect(tile('Open bugs')).toBe('0')
+        expect(wrapper!.find('.insights-callout').text()).toContain('issue.bug_types')
     })
 
     it('leaves waiting work out of the time to clear open work (DEV-1467)', async () => {

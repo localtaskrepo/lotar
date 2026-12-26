@@ -1,7 +1,7 @@
 <template>
   <p v-if="!bugTypesPresent" class="insights-callout">
-    No bug-type tasks match this view. Quality tracks tasks whose type is named like Bug, Defect, Incident or
-    Regression.
+    No bug-type tasks match this view. The project's <code>issue.bug_types</code> setting lists the types that count as
+    bugs; without it, only Bug does.
   </p>
   <div class="stat-row">
     <StatTile
@@ -68,11 +68,11 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { DAY_MS, formatDays, isBugType } from '../../../utils/insightsMetrics'
+import { DAY_MS, formatDays } from '../../../utils/insightsMetrics'
 import BarList from '../BarList.vue'
 import ChartCard from '../ChartCard.vue'
 import ColumnChart from '../ColumnChart.vue'
-import { fmt, pct, share, useInsights, type OpenTask } from '../insightsContext'
+import { fmt, pct, share, useInsights } from '../insightsContext'
 import SeriesTable from '../SeriesTable.vue'
 import StatTile from '../StatTile.vue'
 import TaskTable, { type TaskTableRow } from '../TaskTable.vue'
@@ -95,11 +95,10 @@ const {
   openTask,
 } = useInsights()
 
-const isBug = (task: OpenTask) => isBugType(task.task_type)
 const bugTypes = computed(() => data.value?.bug_types ?? [])
 const bugTypesPresent = computed(() => bugTypes.value.length > 0)
 const bugTypeFilter = computed(() => bugTypes.value.join(','))
-const openBugs = computed(() => open.value.filter(isBug))
+const openBugs = computed(() => open.value.filter((task) => task.bug))
 const bugsReported = computed(() => stats.value.bugs_reported)
 const bugsReportedPrev = computed(() => prevStats.value.bugs_reported)
 const bugsFixed = computed(() => stats.value.bugs_fixed)

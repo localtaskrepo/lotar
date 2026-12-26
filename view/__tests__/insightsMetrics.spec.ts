@@ -8,7 +8,6 @@ import {
     DAY_MS,
     effortTotals,
     formatDays,
-    isBugType,
     orderByConfigured,
     roundTenth,
     unitsIn,
@@ -100,9 +99,7 @@ describe('aggregates', () => {
         expect(roundTenth(Number.MAX_VALUE)).toBe(Number.MAX_VALUE)
     })
 
-    it('recognises bug-like types and formats durations', () => {
-        expect(['Bug', 'defect', 'Incident', 'Regression'].every(isBugType)).toBe(true)
-        expect(isBugType('Debugging spike')).toBe(false)
+    it('formats durations', () => {
         expect(formatDays(0.25)).toBe('6h')
         expect(formatDays(0.01)).toBe('<1h')
         expect(formatDays(2.34)).toBe('2.3d')

@@ -190,6 +190,9 @@ fn render_resolved_config_yaml(
         issue_written |= write_sequence(&mut issue_body, 2, "wont-do-states", &wont_do.values, sources.get("issue.wont_do_states"), options);
     }
     issue_written |= write_sequence(&mut issue_body, 2, "types", &resolved.issue_types.values, sources.get("issue.types"), options);
+    if let Some(bugs) = &resolved.issue_bug_types {
+        issue_written |= write_sequence(&mut issue_body, 2, "bug-types", &bugs.values, sources.get("issue.bug_types"), options);
+    }
     issue_written |= write_sequence(&mut issue_body, 2, "priorities", &resolved.issue_priorities.values, sources.get("issue.priorities"), options);
     issue_written |= write_sequence(&mut issue_body, 2, "tags", &resolved.tags.values, sources.get("issue.tags"), options);
     // Tag properties (DEV-20) as one flow mapping per tag.

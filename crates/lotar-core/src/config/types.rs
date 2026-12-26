@@ -367,6 +367,10 @@ pub struct ProjectConfig {
     pub issue_wont_do_states: Option<ConfigurableField<TaskStatus>>,
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub issue_types: Option<ConfigurableField<TaskType>>,
+    /// Types that count as bugs in the insights (DEV-1875); unset, the
+    /// built-in type `Bug` does.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub issue_bug_types: Option<ConfigurableField<TaskType>>,
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub issue_priorities: Option<ConfigurableField<Priority>>,
     #[serde(skip_serializing_if = "Option::is_none", default)]
@@ -478,6 +482,7 @@ impl ProjectConfig {
             issue_review_states: None,
             issue_wont_do_states: None,
             issue_types: None,
+            issue_bug_types: None,
             issue_priorities: None,
             tags: None,
             default_assignee: None,
@@ -601,6 +606,10 @@ pub struct GlobalConfig {
     pub issue_wont_do_states: Option<ConfigurableField<TaskStatus>>,
     #[serde(default = "default_issue_types")]
     pub issue_types: ConfigurableField<TaskType>,
+    /// Types that count as bugs in the insights (DEV-1875); unset, the
+    /// built-in type `Bug` does.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub issue_bug_types: Option<ConfigurableField<TaskType>>,
     #[serde(default = "default_issue_priorities")]
     pub issue_priorities: ConfigurableField<Priority>,
     #[serde(default = "default_tags")]
@@ -768,6 +777,7 @@ pub struct ResolvedConfig {
     pub issue_review_states: Option<ConfigurableField<TaskStatus>>,
     pub issue_wont_do_states: Option<ConfigurableField<TaskStatus>>,
     pub issue_types: ConfigurableField<TaskType>,
+    pub issue_bug_types: Option<ConfigurableField<TaskType>>,
     pub issue_priorities: ConfigurableField<Priority>,
     pub tags: StringConfigField,
     /// Effective per-tag properties: global, then project entries per tag.
@@ -886,6 +896,12 @@ impl ResolvedConfig {
     /// Whether `status` is in `issue.wont_do_states`, case aside (DEV-1856).
     pub fn is_wont_do_state(&self, status: &str) -> bool {
         states_contain(self.issue_wont_do_states.as_ref(), status)
+    }
+
+    /// The types that count as bugs (DEV-1875): `issue.bug_types`, unset the
+    /// built-in type `Bug`.
+    pub fn bug_types(&self) -> Vec<TaskType> {
+        self.issue_bug_types.as_ref().map_or_else(|| vec![TaskType::from(crate::types::BUG_TYPE)], |list| list.values.clone())
     }
 
     /// The type of a custom field, by name ignoring case (DEV-373); fields
@@ -1073,6 +1089,7 @@ impl Default for GlobalConfig {
             issue_review_states: None,
             issue_wont_do_states: None,
             issue_types: default_issue_types(),
+            issue_bug_types: None,
             issue_priorities: default_issue_priorities(),
             tags: default_tags(),
             tag_properties: BTreeMap::new(),

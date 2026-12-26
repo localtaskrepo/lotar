@@ -105,6 +105,7 @@ impl ConfigHandler {
             if let Some(resolved) = resolved_base.as_ref() {
                 result.merge(validator.validate_resolved_config(resolved));
                 hints.extend(wont_do_hint(resolved, &ValidationScope::Global));
+                hints.extend(bug_types_hint(resolved, &ValidationScope::Global));
             }
 
             if result.has_errors() || result.has_warnings() {
@@ -139,7 +140,9 @@ impl ConfigHandler {
                                 match crate::config::resolution::get_project_config(base_resolved, &project_name, &resolver.path) {
                                     Ok(project_resolved) => {
                                         combined_result.merge(validator.validate_resolved_config(&project_resolved));
-                                        hints.extend(wont_do_hint(&project_resolved, &ValidationScope::Project(project_name.clone())));
+                                        let scope = ValidationScope::Project(project_name.clone());
+                                        hints.extend(wont_do_hint(&project_resolved, &scope));
+                                        hints.extend(bug_types_hint(&project_resolved, &scope));
                                     }
                                     Err(e) => {
                                         renderer.emit_error(format_args!("Failed to resolve project configuration '{}': {}", project_label, e));
@@ -274,6 +277,24 @@ fn wont_do_hint(config: &crate::config::types::ResolvedConfig, scope: &Validatio
     Some(format!(
         "issue.wont_do_states is not set, so every done status ({}) counts as completed work and a finding closed in one is filed again. Name the statuses that mean won't do, or [] for none: lotar config set issue.wont_do_states '<STATUS>'{}",
         done.join(", "),
+        scope.cli_suffix()
+    ))
+}
+
+/// An older config may rely on the insights guessing bug types from their
+/// names, which they no longer do (DEV-1875): with types besides the built-in
+/// ones, one may be such a type. Setting the key, also to `[]`, ends it.
+fn bug_types_hint(config: &crate::config::types::ResolvedConfig, scope: &ValidationScope) -> Option<String> {
+    let built_in = crate::config::types::GlobalConfig::default().issue_types.values;
+    let own: Vec<&str> =
+        config.issue_types.values.iter().map(|value| value.as_str()).filter(|value| !built_in.iter().any(|known| known.eq_ignore_case(value))).collect();
+    if config.issue_bug_types.is_some() || own.is_empty() {
+        return None;
+    }
+    Some(format!(
+        "issue.bug_types is not set, so the insights count only the type {} as a bug, none of {}. Name the types that are bugs, or [] for none: lotar config set issue.bug_types '<TYPE>'{}",
+        crate::types::BUG_TYPE,
+        own.join(", "),
         scope.cli_suffix()
     ))
 }
