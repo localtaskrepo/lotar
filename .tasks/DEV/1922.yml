@@ -1,11 +1,11 @@
 title: lotar task edit --dry-run leaves out the title, effort, reporter and custom fields it would change
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-26T23:16:23.354562+00:00
-modified: 2026-12-26T23:41:24.704111+00:00
+modified: 2026-12-26T23:46:22.199655+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -13,6 +13,7 @@ relationships:
   - DEV-1914
   - DEV-1919
   - DEV-1916
+  - DEV-1924
 comments:
 - date: 2026-12-26T23:26:50.644178+00:00
   author: claude
@@ -99,6 +100,18 @@ comments:
       reason: the merge runs them
     next: Review f29d30c73 again
   job: job-20261226T232943.715Z-51
+- date: 2026-12-26T23:46:03.905040+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `f29d30c73` against `main` at `547b938b6`: the preview, `TaskService::preview_update`, the help text and the new tests. Every "Done when" item is covered.
+    - Both earlier blocking findings are fixed. With `default.tags: [triage]` and no stored tags, `--tag triage -n` shows `Tags: (empty) → triage` in text and JSON, which matches the history the real edit writes. A description-only JSON preview keeps `tags: []`.
+    - Ran 15 edits by hand on a scratch project. Each listed only the changed field, with no Rust notation. A cleared field reads `(empty)`, `--untag nope` and `--title <same>` say "Would change nothing", `--priority Nope` is refused, and the ticket file stayed unchanged.
+    - Review owner: the dry run refuses a non-reporter's assignee change on a `NeedsReview` ticket, and the real CLI edit refuses it too.
+    - Checks: `npm run lint` passed, and 132 targeted Rust tests passed (`dev1922_*`, `cli_task_dryrun`, `dev99_*`, `edit`). On `main` merged with this branch (a clean merge, built in a scratch copy), 24 tests passed: `dev1922`, `dev1916`, `field_diff` and `cli_task_dryrun`.
+    - No minor findings and no tickets filed.
+  job: job-20261226T234023.406Z-15
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1bf5ef42e2006b01378453cd2f8e3340587c552b7175ffb1dd44fac3f7256010
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A60fb6502406e3b6f7cb02b7163ddd1fb3a00d238a1088ac5d7e2e36665e24148
@@ -235,4 +248,27 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A20dc3e0103415fc8cca9f18056aafb83b9b7834e0869df15a29d6f7910e6d599
+- at: 2026-12-26T23:46:03.770429+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1924"]}'
+- at: 2026-12-26T23:46:06.549350+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare, review-returned, job-paused
+    new: spare, review-returned, job-paused, review-passed
+- at: 2026-12-26T23:46:22.199655+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-returned, job-paused, review-passed
+    new: spare, review-returned, job-paused
 fix_provider: claude

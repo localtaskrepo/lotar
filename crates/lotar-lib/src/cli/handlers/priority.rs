@@ -2,7 +2,8 @@ use crate::cli::handlers::CommandHandler;
 use crate::cli::handlers::task::context::TaskCommandContext;
 use crate::cli::handlers::task::mutation::{LoadedTask, load_task};
 use crate::cli::handlers::task::render::{
-    PropertyCurrent, PropertyNoop, PropertySuccess, render_property_current, render_property_noop, render_property_success,
+    ExplainPlacement, PropertyCurrent, PropertyExplain, PropertyNoop, PropertyPreview, PropertySuccess, render_property_current, render_property_noop,
+    render_property_preview, render_property_success,
 };
 use crate::cli::validation::CliValidator;
 use crate::errors::LoTaRResult;
@@ -58,26 +59,29 @@ fn handle_set_priority(
     let validated_priority = validator.validate_priority(candidate).map_err(|e| format!("Priority validation failed: {}", e))?;
 
     let old_priority = task.priority.clone();
-    if explain && !matches!(renderer.format, crate::output::OutputFormat::Json) {
+    let explain = explain.then(|| {
         let allowed: Vec<String> = ctx.config.issue_priorities.values.iter().map(|p| p.to_string()).collect();
-        renderer.emit_info(format_args!("Explanation: '{}' matched configured priority '{}' (allowed: {})", candidate, validated_priority, allowed.join(", ")));
-    }
+        PropertyExplain::info(
+            format!("Explanation: '{}' matched configured priority '{}' (allowed: {})", candidate, validated_priority, allowed.join(", ")),
+            ExplainPlacement::Before,
+        )
+    });
     if old_priority == validated_priority {
-        render_noop_priority(renderer, full_id, &validated_priority);
+        render_noop_priority(renderer, full_id, &validated_priority, explain);
         return Ok(());
     }
     if dry_run {
-        if matches!(renderer.format, crate::output::OutputFormat::Json) {
-            renderer.emit_json(&serde_json::json!({
-                "status": "preview",
-                "action": "priority",
-                "task_id": full_id,
-                "old_priority": old_priority.to_string(),
-                "new_priority": validated_priority.to_string(),
-            }));
-        } else {
-            renderer.emit_info(format_args!("DRY RUN: would change priority of {} from {} to {}", full_id, old_priority, validated_priority));
-        }
+        let preview = PropertyPreview::new(
+            full_id,
+            "priority",
+            "old_priority",
+            "new_priority",
+            Some(old_priority.to_string()),
+            Some(validated_priority.to_string()),
+            format!("DRY RUN: would change priority of {} from {} to {}", full_id, old_priority, validated_priority),
+        )
+        .with_explain(explain);
+        render_property_preview(renderer, preview);
         return Ok(());
     }
 
@@ -86,7 +90,7 @@ fn handle_set_priority(
     crate::services::instance_writes::update(&mut ctx.storage, full_id, patch, &|note| renderer.log_info(note))?;
     renderer.log_info("priority: updated successfully");
 
-    render_priority_success(renderer, full_id, &old_priority, &validated_priority);
+    render_priority_success(renderer, full_id, &old_priority, &validated_priority, explain);
     Ok(())
 }
 
@@ -96,7 +100,7 @@ fn render_current_priority(renderer: &OutputRenderer, task_id: &str, priority: &
     render_property_current(renderer, current);
 }
 
-fn render_noop_priority(renderer: &OutputRenderer, task_id: &str, priority: &Priority) {
+fn render_noop_priority(renderer: &OutputRenderer, task_id: &str, priority: &Priority, explain: Option<PropertyExplain>) {
     let value = priority.to_string();
     let noop = PropertyNoop::new(
         task_id,
@@ -104,15 +108,17 @@ fn render_noop_priority(renderer: &OutputRenderer, task_id: &str, priority: &Pri
         Some(value.clone()),
         format!("Task {} priority unchanged", task_id),
         format!("Task {} priority is already {}", task_id, value),
-    );
+    )
+    .with_explain(explain);
     render_property_noop(renderer, noop);
 }
 
-fn render_priority_success(renderer: &OutputRenderer, task_id: &str, old_priority: &Priority, new_priority: &Priority) {
+fn render_priority_success(renderer: &OutputRenderer, task_id: &str, old_priority: &Priority, new_priority: &Priority, explain: Option<PropertyExplain>) {
     let old_value = old_priority.to_string();
     let new_value = new_priority.to_string();
     let message = format!("Task {} priority changed from {} to {}", task_id, old_value, new_value);
-    let success = PropertySuccess::new(task_id, "old_priority", "new_priority", Some(old_value.clone()), Some(new_value.clone()), message.clone(), message);
+    let success = PropertySuccess::new(task_id, "old_priority", "new_priority", Some(old_value.clone()), Some(new_value.clone()), message.clone(), message)
+        .with_explain(explain);
     render_property_success(renderer, success);
 }
 

@@ -56,8 +56,8 @@ impl PropertyCurrent {
         Self { task_id: task_id.into(), field: field.into(), value, text_message: text_message.into(), text_level: TextLevel::Success, explain: None }
     }
 
-    pub fn with_explain(mut self, explain: PropertyExplain) -> Self {
-        self.explain = Some(explain);
+    pub fn with_explain(mut self, explain: Option<PropertyExplain>) -> Self {
+        self.explain = explain;
         self
     }
 }
@@ -72,6 +72,7 @@ pub struct PropertyNoop {
     pub text_level: TextLevel,
     pub extra_json: Vec<(String, Value)>,
     pub notice: Option<String>,
+    pub explain: Option<PropertyExplain>,
 }
 
 impl PropertyNoop {
@@ -91,7 +92,13 @@ impl PropertyNoop {
             text_level: TextLevel::Warning,
             extra_json: Vec::new(),
             notice: None,
+            explain: None,
         }
+    }
+
+    pub fn with_explain(mut self, explain: Option<PropertyExplain>) -> Self {
+        self.explain = explain;
+        self
     }
 
     pub fn with_extra_json(mut self, key: impl Into<String>, value: Value) -> Self {
@@ -150,8 +157,8 @@ impl PropertyPreview {
         self
     }
 
-    pub fn with_explain(mut self, explain: PropertyExplain) -> Self {
-        self.explain = Some(explain);
+    pub fn with_explain(mut self, explain: Option<PropertyExplain>) -> Self {
+        self.explain = explain;
         self
     }
 
@@ -173,6 +180,7 @@ pub struct PropertySuccess {
     pub new_value: Option<String>,
     pub extra_json: Vec<(String, Value)>,
     pub dropped_job: Option<crate::api_types::DroppedJob>,
+    pub explain: Option<PropertyExplain>,
 }
 
 impl PropertySuccess {
@@ -196,7 +204,13 @@ impl PropertySuccess {
             new_value,
             extra_json: Vec::new(),
             dropped_job: None,
+            explain: None,
         }
+    }
+
+    pub fn with_explain(mut self, explain: Option<PropertyExplain>) -> Self {
+        self.explain = explain;
+        self
     }
 
     pub fn with_extra_json(mut self, key: impl Into<String>, value: Value) -> Self {
@@ -224,30 +238,16 @@ pub fn render_property_current(renderer: &OutputRenderer, payload: PropertyCurre
             let field = if field == "status" { "task_status".to_string() } else { field };
             root.insert(field, option_to_value(value));
             root.insert("changed".to_string(), Value::Bool(false));
-            if let Some(explain_ref) = explain.as_ref() {
-                root.insert("explain".to_string(), Value::String(explain_ref.message.clone()));
-            }
+            insert_explain(&mut root, explain);
             let payload = Value::Object(root);
             renderer.emit_json(&payload);
         }
-        _ => {
-            if let Some(explain_ref) = explain.as_ref()
-                && explain_ref.placement == ExplainPlacement::Before
-            {
-                explain_ref.level.emit(renderer, &explain_ref.message);
-            }
-            text_level.emit(renderer, &text_message);
-            if let Some(explain_ref) = explain.as_ref()
-                && explain_ref.placement == ExplainPlacement::After
-            {
-                explain_ref.level.emit(renderer, &explain_ref.message);
-            }
-        }
+        _ => emit_with_explain(renderer, explain.as_ref(), || text_level.emit(renderer, &text_message)),
     }
 }
 
 pub fn render_property_noop(renderer: &OutputRenderer, payload: PropertyNoop) {
-    let PropertyNoop { task_id, field, value, json_message, text_message, text_level, extra_json, notice } = payload;
+    let PropertyNoop { task_id, field, value, json_message, text_message, text_level, extra_json, notice, explain } = payload;
 
     match renderer.format {
         OutputFormat::Json => {
@@ -266,15 +266,16 @@ pub fn render_property_noop(renderer: &OutputRenderer, payload: PropertyNoop) {
             if let Some(notice_value) = notice.as_ref() {
                 root.insert("notice".to_string(), Value::String(notice_value.clone()));
             }
+            insert_explain(&mut root, explain);
             let payload = Value::Object(root);
             renderer.emit_json(&payload);
         }
-        _ => {
+        _ => emit_with_explain(renderer, explain.as_ref(), || {
             text_level.emit(renderer, &text_message);
             if let Some(notice_value) = notice.as_ref() {
                 renderer.emit_notice(notice_value);
             }
-        }
+        }),
     }
 }
 
@@ -292,33 +293,20 @@ pub fn render_property_preview(renderer: &OutputRenderer, payload: PropertyPrevi
             if let Some(message) = json_message {
                 root.insert("message".to_string(), Value::String(message));
             }
-            if let Some(explain_ref) = explain.as_ref() {
-                root.insert("explain".to_string(), Value::String(explain_ref.message.clone()));
-            }
+            insert_explain(&mut root, explain);
             for (key, value) in extra_json {
                 root.insert(key, value);
             }
             let payload = Value::Object(root);
             renderer.emit_json(&payload);
         }
-        _ => {
-            if let Some(explain_ref) = explain.as_ref()
-                && explain_ref.placement == ExplainPlacement::Before
-            {
-                explain_ref.level.emit(renderer, &explain_ref.message);
-            }
-            text_level.emit(renderer, &text_message);
-            if let Some(explain_ref) = explain.as_ref()
-                && explain_ref.placement == ExplainPlacement::After
-            {
-                explain_ref.level.emit(renderer, &explain_ref.message);
-            }
-        }
+        _ => emit_with_explain(renderer, explain.as_ref(), || text_level.emit(renderer, &text_message)),
     }
 }
 
 pub fn render_property_success(renderer: &OutputRenderer, payload: PropertySuccess) {
-    let PropertySuccess { task_id, json_message, text_message, text_level, old_field, new_field, old_value, new_value, extra_json, dropped_job } = payload;
+    let PropertySuccess { task_id, json_message, text_message, text_level, old_field, new_field, old_value, new_value, extra_json, dropped_job, explain } =
+        payload;
 
     match renderer.format {
         OutputFormat::Json => {
@@ -334,15 +322,34 @@ pub fn render_property_success(renderer: &OutputRenderer, payload: PropertySucce
             if let Some(dropped) = dropped_job {
                 root.insert("dropped_job".to_string(), serde_json::json!(dropped));
             }
+            insert_explain(&mut root, explain);
             let payload = Value::Object(root);
             renderer.emit_json(&payload);
         }
-        _ => {
+        _ => emit_with_explain(renderer, explain.as_ref(), || {
             text_level.emit(renderer, &text_message);
-            if let Some(dropped) = dropped_job {
-                renderer.emit_info(dropped.message);
+            if let Some(dropped) = &dropped_job {
+                renderer.emit_info(&dropped.message);
             }
+        }),
+    }
+}
+
+/// The text output of `emit`, with the explanation before or after it.
+fn emit_with_explain(renderer: &OutputRenderer, explain: Option<&PropertyExplain>, emit: impl FnOnce()) {
+    let explain_at = |placement| {
+        if let Some(explain) = explain.filter(|explain| explain.placement == placement) {
+            explain.level.emit(renderer, &explain.message);
         }
+    };
+    explain_at(ExplainPlacement::Before);
+    emit();
+    explain_at(ExplainPlacement::After);
+}
+
+fn insert_explain(root: &mut Map<String, Value>, explain: Option<PropertyExplain>) {
+    if let Some(explain) = explain {
+        root.insert("explain".to_string(), Value::String(explain.message));
     }
 }
 
@@ -356,23 +363,26 @@ fn option_to_value(value: Option<String>) -> Value {
 /// A status/assignee change held back for the ticket's running agent job
 /// (DEV-320): one line per field, `changed: false` and the `deferred`
 /// outcome in JSON.
-pub fn render_job_outcome(renderer: &OutputRenderer, task_id: &str, outcome: &crate::api_types::JobOutcome) {
+pub fn render_job_outcome(renderer: &OutputRenderer, task_id: &str, outcome: &crate::api_types::JobOutcome, explain: Option<PropertyExplain>) {
     let lines = crate::api_types::describe_job_outcome(outcome);
     match renderer.format {
         OutputFormat::Json => {
-            let payload = serde_json::json!({
+            let mut payload = serde_json::json!({
                 "status": "success",
                 "message": lines.join("; "),
                 "task_id": task_id,
                 "changed": false,
                 "deferred": outcome,
             });
+            if let Some(explain) = explain {
+                payload["explain"] = explain.message.into();
+            }
             renderer.emit_json(&payload);
         }
-        _ => {
+        _ => emit_with_explain(renderer, explain.as_ref(), || {
             for line in lines {
                 renderer.emit_success(format_args!("{task_id}: {line}"));
             }
-        }
+        }),
     }
 }

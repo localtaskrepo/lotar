@@ -276,12 +276,13 @@ fn main() {
                 }
             }
         }
-        Commands::DueDate { id, clear: true, dry_run, .. } => lotar::cli::handlers::clear_field::clear_task_field(
+        Commands::DueDate { id, clear: true, dry_run, explain, .. } => lotar::cli::handlers::clear_field::clear_task_field(
             &resolver,
             cli.project.as_deref(),
             &id,
             lotar::cli::handlers::clear_field::ClearableField::DueDate,
             dry_run,
+            explain,
             &renderer,
         )
         .inspect_err(|e| renderer.emit_error(e)),
@@ -315,12 +316,13 @@ fn main() {
                 }
             }
         }
-        Commands::Assignee { id, clear: true, dry_run, .. } => lotar::cli::handlers::clear_field::clear_task_field(
+        Commands::Assignee { id, clear: true, dry_run, explain, .. } => lotar::cli::handlers::clear_field::clear_task_field(
             &resolver,
             cli.project.as_deref(),
             &id,
             lotar::cli::handlers::clear_field::ClearableField::Assignee,
             dry_run,
+            explain,
             &renderer,
         )
         .inspect_err(|e| renderer.emit_error(e)),

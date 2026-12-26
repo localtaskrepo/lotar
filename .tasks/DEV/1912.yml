@@ -1,11 +1,10 @@
 title: lotar push counts a ticket as updated and exits 0 when Jira refused its status change
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-26T21:51:58.494100+00:00
-modified: 2026-12-26T23:17:34.541595+00:00
+modified: 2026-12-26T23:47:25.695835+00:00
 effort: 2.28pt
 relationships:
   depends_on:
@@ -13,6 +12,7 @@ relationships:
   related:
   - DEV-1908
   - DEV-1915
+  - DEV-1523
 comments:
 - date: 2026-12-26T22:26:21.669657+00:00
   author: claude
@@ -79,9 +79,52 @@ comments:
       reason: merge runs full suites
     next: Merge
   job: job-20261226T231133.710Z-18
+- date: 2026-12-26T23:46:39.103442+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1912` is in `main`.
+
+    - Rebased `agent/DEV-1912` onto `main` (`2dbbcd2423df`): `24e47e957090`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 15 min on `24e47e957090`: https://github.com/localtaskrepo/lotar/actions/runs/52025135826
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1912` onto `main` (`547b938b6db2`): `e30763ce14b9`
+    - The CI run passed on `24e47e957090`, and the rebase onto `main` was clean: `e30763ce14b9` landed without a new run
+    - Fast-forwarded `main` to `e30763ce14b9`
+    - Amended the pending `.tasks` changes into the merged commit: `1eeb5a0326aa`
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/1925.yml
+    ```
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 1eeb5a032
+      what: DEV-1912 lotar push counts a ticket as updated and exits 0 when Jira refused its status change
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52025135826, on `24e47e957090` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52025135826, on `24e47e957090` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52025135826, on `24e47e957090` before a clean rebase'
+- date: 2026-12-26T23:47:11.527695+00:00
+  author: automation
+  text: DEV-1912 is on main (`@localtaskrepo/lotar` at `1eeb5a032`, `step lotar` at `1eeb5a032`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 1eeb5a0326aac133f0e331822562586a560c5df0
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adfb35fa766dbb8e8bab2db8c8db86c5871e290757ac7c9a61d17f08ff3412699
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae933bad6cd7152e5b9c73c9e199759fc09b333a34aaef88ccba21ff258158e48
+releases:
+- 34
 description: |-
   Found in DEV-1908, reproduced with lotar 0.18.0-next.47 against a local fake Jira (not a real site).
 
@@ -176,5 +219,44 @@ history:
     new: '@merge'
   - field: tags
     old: sync, spare, review-passed
+    new: sync, spare
+- at: 2026-12-26T23:46:43.202668+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: sync, spare
+    new: sync, spare, live-pending
+- at: 2026-12-26T23:47:10.662674+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-26T23:47:12.477032+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-26T23:47:13.688759+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: sync, spare, live-pending
+    new: sync, spare, live-closing
+- at: 2026-12-26T23:47:15.828744+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-26T23:47:24.466168+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-26T23:47:25.695835+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: sync, spare, live-closing
     new: sync, spare
 fix_provider: claude

@@ -4,6 +4,7 @@
 
 use crate::cli::handlers::task::context::TaskCommandContext;
 use crate::cli::handlers::task::elsewhere::refusal;
+use crate::cli::handlers::task::render::{ExplainPlacement, PropertyExplain};
 use crate::errors::LoTaRResult;
 use crate::output::{OutputFormat, OutputRenderer};
 use crate::workspace::TasksDirectoryResolver;
@@ -22,6 +23,13 @@ impl ClearableField {
         }
     }
 
+    fn explanation(self) -> &'static str {
+        match self {
+            Self::DueDate => "--clear removes the due date",
+            Self::Assignee => "--clear or an empty value removes the assignee",
+        }
+    }
+
     fn key(self) -> &'static str {
         match self {
             Self::DueDate => "due_date",
@@ -36,6 +44,7 @@ pub fn clear_task_field(
     id: &str,
     field: ClearableField,
     dry_run: bool,
+    explain: bool,
     renderer: &OutputRenderer,
 ) -> LoTaRResult<()> {
     let mut ctx = TaskCommandContext::new(resolver, project, Some(id))?;
@@ -60,6 +69,7 @@ pub fn clear_task_field(
         to_job = !dry_run;
     }
     let label = field.label();
+    let explain = explain.then(|| PropertyExplain::info(field.explanation(), ExplainPlacement::After));
     let mut dropped_job = None;
     let (status, message, changed) = match (&current, dry_run) {
         (None, _) if !to_job => ("success", format!("Task {full_id} has no {label}; no changes"), false),
@@ -72,7 +82,7 @@ pub fn clear_task_field(
             }
             let receipt = crate::services::instance_writes::update(&mut ctx.storage, &full_id, patch, &|note| renderer.log_info(note))?;
             if let Some(outcome) = receipt.deferred.as_ref() {
-                crate::cli::handlers::task::render::render_job_outcome(renderer, &full_id, outcome);
+                crate::cli::handlers::task::render::render_job_outcome(renderer, &full_id, outcome, explain);
                 return Ok(());
             }
             dropped_job = receipt.dropped_job;
@@ -94,14 +104,22 @@ pub fn clear_task_field(
         if let Some(dropped) = dropped_job {
             payload["dropped_job"] = serde_json::json!(dropped);
         }
+        if let Some(explain) = explain {
+            payload["explain"] = explain.message.into();
+        }
         renderer.emit_json(&payload);
-    } else if status == "preview" {
+        return Ok(());
+    }
+    if status == "preview" {
         renderer.emit_info(message);
     } else {
         renderer.emit_success(message);
         if let Some(dropped) = dropped_job {
             renderer.emit_info(dropped.message);
         }
+    }
+    if let Some(explain) = explain {
+        renderer.emit_info(explain.message);
     }
     Ok(())
 }

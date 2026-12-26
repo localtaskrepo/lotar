@@ -46,7 +46,7 @@ lotar status 42 done --dry-run --explain
 
 - `-a, --assignee <HANDLE>` - Set the assignee together with the status; takes the [same values](assignee.md#accepted-assignee-formats) as `lotar assignee`, and an empty one clears it.
 - `-n, --dry-run` - Preview the change without writing files. Only useful when `<NEW_STATUS>` is provided.
-- `-e, --explain` - Adds an explanation block to the dry-run preview (currently ignored without `--dry-run`).
+- `-e, --explain` - Explain how `<NEW_STATUS>` and a named assignee were read and how an assignee is chosen; printed with and without `--dry-run`, also when the value is unchanged. With `--format json` it is the `explain` field. Without `<NEW_STATUS>` there is nothing to explain.
 - `-p, --project` - Override project detection. Accepts either a prefix (AUTH) or the human-readable project name.
 - `--tasks-dir` - Override the workspace path. Shares precedence with `LOTAR_TASKS_DIR` and config defaults (see `docs/help/precedence.md`).
 - `-f, --format` - `text` or `json`. `table`, `markdown`, and `md` are aliases for `text`; `jsonl` and `ndjson` alias to `json`.
@@ -79,8 +79,8 @@ Changing a status follows these stages:
 2. Validate `<NEW_STATUS>` against the merged `issue_states` from config, and a named assignee as `lotar assignee` does. If either is invalid, neither changes.
 3. Detect no-op transitions and report when the status (and the named assignee) already matches.
 4. Without `--assignee`, decide whether this standalone CLI handler should add an owner (when enabled) by checking CODEOWNERS defaults first, then falling back to identity. CODEOWNERS is not itself part of the `@me` identity chain; generic service updates can make their own unassigned-transition decision.
-5. If `--dry-run` is present, emit the preview (and optional explanation) and exit without touching disk.
-6. Otherwise write the status and the assignee together, as one history entry, and print the result.
+5. If `--dry-run` is present, emit the preview and exit without touching disk.
+6. Otherwise write the status and the assignee together, as one history entry, and print the result. With `--explain`, the explanation follows the output of steps 3, 5 and 6.
 
 The `lotar task status` alias builds the same arguments and reuses this workflow.
 
@@ -177,18 +177,18 @@ Task AUTH-7 status changed from NeedsReview to Todo; assignee cleared (was bob)
 
 With `--assignee` the object also has `old_assignee` and `new_assignee`, `null` for nobody.
 
-Dry-run previews emit `status: "preview"`, a `status_change` action name, `old_status`, `new_status`, and any `would_set_assignee` or `explain` strings.
+Dry-run previews emit `status: "preview"`, a `status_change` action name, `old_status`, `new_status`, and any `would_set_assignee`. With `--explain`, every output has an `explain` string.
 
 ## Dry-run and explain
 
-`--dry-run` (with optional `--explain`) shows exactly what would happen without writing:
+`--dry-run` shows exactly what would happen without writing. `--explain` adds the last line, also to a real change:
 
 ```
 DRY RUN: Would change AUTH-7 status from Todo to InProgress; would set assignee = jane.doe
-Explanation: status validated against project config; auto-assign uses CODEOWNERS default when enabled, otherwise default_reporter→git user.name/email→system username.
+Explanation: 'in_progress' read as InProgress, a valid status for this project; auto-assign uses CODEOWNERS default when enabled, otherwise default_reporter→git user.name/email→system username
 ```
 
-JSON mode includes the same properties plus the explanation string.
+When the status stays the same, the auto-assign part is left out. With `--assignee`, the line says how that value was read instead, `@me` included. JSON mode has the same text in `explain`.
 
 ## Auto-assign semantics
 

@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-26T23:16:20.917566+00:00
-modified: 2026-12-26T23:31:26.260501+00:00
+modified: 2026-12-26T23:45:43.737769+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -47,6 +47,13 @@ comments:
       reason: the merge runs them on GitHub Actions
     next: Review
   job: job-20261226T231719.647Z-25
+- date: 2026-12-26T23:45:43.737769+00:00
+  author: claude
+  text: |-
+    DEV-1925 (`2afe2f433`) adds the same `project_folder` function to `crates/lotar-core/src/utils/project.rs`.
+
+    - Copied unchanged from this branch (`aab9a6890`), at the same place; a trial merge of both branches has no conflict.
+    - If a rework here changes that function, `history.rs` uses it too once DEV-1925 lands.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad1a6080ac64e470548fd20abb528d61a5b1bbf573734f61339c5efbd64437d78
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A158929333d83d48030051a6e241e7b24497e3033073d37dcfde06efac10a46fc

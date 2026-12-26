@@ -16,6 +16,8 @@ lotar priority <TASK_ID> <NEW_PRIORITY>
 ```
 
 Flags:
+- `--dry-run`, `-n` — Show the change without saving it.
+- `--explain`, `-e` — Say which configured priority the value matched; printed with and without `--dry-run`, also when the value is unchanged. With `--format json` it is the `explain` field.
 - `--project <PREFIX>` / `-p <PREFIX>` — Override project auto-detection. A ticket number is then looked up in that project only.
 - `--format <FORMAT>` — Same renderer options as other commands (text, json, table, markdown).
 - `--tasks-dir <PATH>` — Execute against an alternate `.tasks` workspace.

@@ -30,8 +30,6 @@ impl AssigneeArgs {
     }
 }
 
-const ASSIGNEE_DRY_RUN_EXPLANATION: &str = "assignee validated against project members; @me resolved during persistence";
-
 impl CommandHandler for AssigneeHandler {
     type Args = AssigneeArgs;
     type Result = LoTaRResult<()>;
@@ -44,7 +42,7 @@ impl CommandHandler for AssigneeHandler {
 
         // An empty value clears, as `--clear` and `task edit -a ""` do (DEV-1544).
         if new_assignee.as_deref().is_some_and(|value| value.trim().is_empty()) {
-            return clear_task_field(resolver, project_hint, &task_id, ClearableField::Assignee, dry_run, renderer);
+            return clear_task_field(resolver, project_hint, &task_id, ClearableField::Assignee, dry_run, explain, renderer);
         }
 
         let mut ctx = if new_assignee.is_some() {
@@ -92,8 +90,19 @@ pub(super) fn validate_new_assignee(candidate: &str, task: &crate::storage::task
 /// lock. [`validate_new_assignee`] has refused an unresolvable `@me` before.
 pub(super) fn is_current_assignee(next: &str, current: Option<&str>, ctx: &TaskCommandContext) -> bool {
     let key = |value: &str| crate::utils::member::member_for_assignment_comparison(value, |name| ctx.config.is_agent(name));
-    let resolved = crate::utils::identity::resolve_me_alias_for_project(next, Some(&ctx.storage.root_path), ctx.resolved_project_name());
-    resolved.is_some_and(|next| current.is_some_and(|current| key(current) == key(&next)))
+    resolve_me(next, ctx).is_some_and(|next| current.is_some_and(|current| key(current) == key(&next)))
+}
+
+fn resolve_me(name: &str, ctx: &TaskCommandContext) -> Option<String> {
+    crate::utils::identity::resolve_me_alias_for_project(name, Some(&ctx.storage.root_path), ctx.resolved_project_name())
+}
+
+/// What `--explain` says about a named assignee: the name it is saved as,
+/// with `@me` resolved.
+pub(super) fn explain_assignee(candidate: &str, validated: &str, ctx: &TaskCommandContext) -> String {
+    let resolved = resolve_me(validated, ctx).unwrap_or_else(|| validated.to_string());
+    let saved = crate::utils::member::normalize_member_value(&resolved, |name| ctx.config.is_agent(name));
+    format!("'{}' read as {}, a valid assignee for this project", candidate.trim(), saved)
 }
 
 fn handle_set_assignee(
@@ -109,6 +118,7 @@ fn handle_set_assignee(
 
     let validated = validate_new_assignee(candidate, &task, ctx)?;
     let previous = task.assignee.clone();
+    let explain = explain.then(|| PropertyExplain::info(explain_assignee(candidate, &validated, ctx), ExplainPlacement::After));
 
     // A same-value assignment must report the property no-op here — BEFORE
     // the active-job refusal below blocks an effectively unchanged assignee.
@@ -123,7 +133,7 @@ fn handle_set_assignee(
         && (running_job.as_ref().is_some_and(|job| job.takes_ticket_changes(&ctx.tasks_dir.path, full_id))
             || crate::services::instance_writes::served(&ctx.tasks_dir.path));
     if unchanged && !to_job {
-        render_assignee_noop(renderer, full_id, previous.as_deref());
+        render_assignee_noop(renderer, full_id, previous.as_deref(), explain);
         return Ok(());
     }
     if let Some(job) = running_job.as_ref()
@@ -157,16 +167,16 @@ fn handle_set_assignee(
     };
     let receipt = crate::services::instance_writes::update(&mut ctx.storage, full_id, patch, &|note| renderer.log_info(note))?;
     if let Some(outcome) = receipt.deferred.as_ref() {
-        crate::cli::handlers::task::render::render_job_outcome(renderer, full_id, outcome);
+        crate::cli::handlers::task::render::render_job_outcome(renderer, full_id, outcome, explain);
         return Ok(());
     }
     if unchanged {
-        render_assignee_noop(renderer, full_id, previous.as_deref());
+        render_assignee_noop(renderer, full_id, previous.as_deref(), explain);
         return Ok(());
     }
     let updated = receipt.dto;
 
-    render_assignee_success(renderer, full_id, previous.as_deref(), updated.assignee.as_deref(), receipt.dropped_job);
+    render_assignee_success(renderer, full_id, previous.as_deref(), updated.assignee.as_deref(), receipt.dropped_job, explain);
     Ok(())
 }
 
@@ -174,13 +184,13 @@ fn render_current_assignee(renderer: &OutputRenderer, task_id: &str, assignee: O
     let display = assignee.unwrap_or("-");
     let mut current = PropertyCurrent::new(task_id, "assignee", assignee.map(|value| value.to_string()), format!("Task {} assignee: {}", task_id, display));
     if explain {
-        current =
-            current.with_explain(PropertyExplain::info("When updating, @me resolves using git user.name/email or system username.", ExplainPlacement::After));
+        current = current
+            .with_explain(Some(PropertyExplain::info("When updating, @me resolves using git user.name/email or system username.", ExplainPlacement::After)));
     }
     render_property_current(renderer, current);
 }
 
-fn render_assignee_noop(renderer: &OutputRenderer, task_id: &str, assignee: Option<&str>) {
+fn render_assignee_noop(renderer: &OutputRenderer, task_id: &str, assignee: Option<&str>, explain: Option<PropertyExplain>) {
     let display = assignee.unwrap_or("-");
     let noop = PropertyNoop::new(
         task_id,
@@ -188,14 +198,15 @@ fn render_assignee_noop(renderer: &OutputRenderer, task_id: &str, assignee: Opti
         assignee.map(|value| value.to_string()),
         format!("Task {} assignee unchanged", task_id),
         format!("Task {} assignee is already {}", task_id, display),
-    );
+    )
+    .with_explain(explain);
     render_property_noop(renderer, noop);
 }
 
-fn render_assignee_dry_run(renderer: &OutputRenderer, task_id: &str, old_assignee: Option<&str>, new_assignee: Option<&str>, explain: bool) {
+fn render_assignee_dry_run(renderer: &OutputRenderer, task_id: &str, old_assignee: Option<&str>, new_assignee: Option<&str>, explain: Option<PropertyExplain>) {
     let old_display = old_assignee.unwrap_or("-");
     let new_display = new_assignee.unwrap_or("-");
-    let mut preview = PropertyPreview::new(
+    let preview = PropertyPreview::new(
         task_id,
         "assignee_change",
         "old_assignee",
@@ -203,10 +214,8 @@ fn render_assignee_dry_run(renderer: &OutputRenderer, task_id: &str, old_assigne
         old_assignee.map(|value| value.to_string()),
         new_assignee.map(|value| value.to_string()),
         format!("DRY RUN: Would change {} assignee from {} to {}", task_id, old_display, new_display),
-    );
-    if explain {
-        preview = preview.with_explain(PropertyExplain::info(ASSIGNEE_DRY_RUN_EXPLANATION, ExplainPlacement::After));
-    }
+    )
+    .with_explain(explain);
     render_property_preview(renderer, preview);
 }
 
@@ -216,6 +225,7 @@ fn render_assignee_success(
     old_assignee: Option<&str>,
     new_assignee: Option<&str>,
     dropped_job: Option<crate::api_types::DroppedJob>,
+    explain: Option<PropertyExplain>,
 ) {
     let old_display = old_assignee.unwrap_or("-");
     let new_display = new_assignee.unwrap_or("-");
@@ -228,6 +238,7 @@ fn render_assignee_success(
         format!("Task {} assignee changed from {} to {}", task_id, old_display, new_display),
         format!("Task {} assignee changed: {} -> {}", task_id, old_display, new_display),
     )
-    .with_dropped_job(dropped_job);
+    .with_dropped_job(dropped_job)
+    .with_explain(explain);
     render_property_success(renderer, success);
 }

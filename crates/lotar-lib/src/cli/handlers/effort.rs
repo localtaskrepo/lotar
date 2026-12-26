@@ -28,8 +28,6 @@ impl EffortArgs {
     }
 }
 
-const EFFORT_DRY_RUN_EXPLANATION: &str = "effort normalized into canonical units; no write performed in dry run";
-
 impl CommandHandler for EffortHandler {
     type Args = EffortArgs;
     type Result = LoTaRResult<()>;
@@ -75,13 +73,14 @@ fn handle_clear_effort(
     renderer: &OutputRenderer,
 ) -> LoTaRResult<()> {
     let previous = task.effort.take();
+    let explain = explain.then(|| PropertyExplain::info("--clear removes the effort", ExplainPlacement::After));
 
     if previous.is_none() {
         if dry_run {
             render_effort_preview(renderer, full_id, None, None, explain, "Task effort already clear; nothing to change");
             return Ok(());
         }
-        render_effort_noop(renderer, full_id, None);
+        render_effort_noop(renderer, full_id, None, explain);
         return Ok(());
     }
 
@@ -95,7 +94,7 @@ fn handle_clear_effort(
         ..Default::default()
     };
     crate::services::instance_writes::update(&mut ctx.storage, full_id, patch, &|note| renderer.log_info(note))?;
-    render_effort_clear_success(renderer, full_id, previous.as_deref());
+    render_effort_clear_success(renderer, full_id, previous.as_deref(), explain);
     Ok(())
 }
 
@@ -110,10 +109,11 @@ fn handle_set_effort(
 ) -> LoTaRResult<()> {
     let parsed = crate::utils::effort::parse_effort(candidate).map_err(|e| format!("Effort validation failed: {}", e))?;
     let normalized = parsed.canonical;
+    let explain = explain.then(|| PropertyExplain::info(format!("'{}' read as {}", candidate.trim(), normalized), ExplainPlacement::After));
 
     let previous = task.effort.clone();
     if previous.as_deref() == Some(normalized.as_str()) {
-        render_effort_noop(renderer, full_id, previous.as_deref());
+        render_effort_noop(renderer, full_id, previous.as_deref(), explain);
         return Ok(());
     }
 
@@ -141,7 +141,7 @@ fn handle_set_effort(
     };
     let updated = crate::services::instance_writes::update(&mut ctx.storage, full_id, patch, &|note| renderer.log_info(note))?.dto;
 
-    render_effort_set_success(renderer, full_id, previous.as_deref(), updated.effort.as_deref());
+    render_effort_set_success(renderer, full_id, previous.as_deref(), updated.effort.as_deref(), explain);
     Ok(())
 }
 
@@ -150,12 +150,12 @@ fn render_current_effort(renderer: &OutputRenderer, task_id: &str, effort: Optio
     let mut current = PropertyCurrent::new(task_id, "effort", effort.map(|value| value.to_string()), format!("Task {} effort: {}", task_id, display));
     if explain {
         current = current
-            .with_explain(PropertyExplain::info("Effort values are normalized on write using time units (m/h/d/w) or points.", ExplainPlacement::Before));
+            .with_explain(Some(PropertyExplain::info("Effort values are normalized on write using time units (m/h/d/w) or points.", ExplainPlacement::Before)));
     }
     render_property_current(renderer, current);
 }
 
-fn render_effort_noop(renderer: &OutputRenderer, task_id: &str, effort: Option<&str>) {
+fn render_effort_noop(renderer: &OutputRenderer, task_id: &str, effort: Option<&str>, explain: Option<PropertyExplain>) {
     let display = effort.unwrap_or("-");
     let noop = PropertyNoop::new(
         task_id,
@@ -163,11 +163,19 @@ fn render_effort_noop(renderer: &OutputRenderer, task_id: &str, effort: Option<&
         effort.map(|value| value.to_string()),
         format!("Task {} effort unchanged", task_id),
         format!("Task {} effort is already {}", task_id, display),
-    );
+    )
+    .with_explain(explain);
     render_property_noop(renderer, noop);
 }
 
-fn render_effort_preview(renderer: &OutputRenderer, task_id: &str, old_effort: Option<&str>, new_effort: Option<&str>, explain: bool, message: &str) {
+fn render_effort_preview(
+    renderer: &OutputRenderer,
+    task_id: &str,
+    old_effort: Option<&str>,
+    new_effort: Option<&str>,
+    explain: Option<PropertyExplain>,
+    message: &str,
+) {
     let old_display = old_effort.unwrap_or("-");
     let text = if let Some(new) = new_effort {
         format!("DRY RUN: Would change {} effort: {} -> {}", task_id, old_display, new)
@@ -177,7 +185,7 @@ fn render_effort_preview(renderer: &OutputRenderer, task_id: &str, old_effort: O
         format!("DRY RUN: {}", message)
     };
 
-    let mut preview = PropertyPreview::new(
+    let preview = PropertyPreview::new(
         task_id,
         "effort_change",
         "old_effort",
@@ -186,16 +194,13 @@ fn render_effort_preview(renderer: &OutputRenderer, task_id: &str, old_effort: O
         new_effort.map(|value| value.to_string()),
         text,
     )
-    .with_json_message(message.to_string());
-
-    if explain {
-        preview = preview.with_explain(PropertyExplain::info(EFFORT_DRY_RUN_EXPLANATION, ExplainPlacement::After));
-    }
+    .with_json_message(message.to_string())
+    .with_explain(explain);
 
     render_property_preview(renderer, preview);
 }
 
-fn render_effort_set_success(renderer: &OutputRenderer, task_id: &str, old_effort: Option<&str>, new_effort: Option<&str>) {
+fn render_effort_set_success(renderer: &OutputRenderer, task_id: &str, old_effort: Option<&str>, new_effort: Option<&str>, explain: Option<PropertyExplain>) {
     let old_display = old_effort.unwrap_or("-");
     let new_display = new_effort.unwrap_or("-");
     let success = PropertySuccess::new(
@@ -206,11 +211,12 @@ fn render_effort_set_success(renderer: &OutputRenderer, task_id: &str, old_effor
         new_effort.map(|value| value.to_string()),
         format!("Task {} effort updated", task_id),
         format!("Task {} effort changed: {} -> {}", task_id, old_display, new_display),
-    );
+    )
+    .with_explain(explain);
     render_property_success(renderer, success);
 }
 
-fn render_effort_clear_success(renderer: &OutputRenderer, task_id: &str, old_effort: Option<&str>) {
+fn render_effort_clear_success(renderer: &OutputRenderer, task_id: &str, old_effort: Option<&str>, explain: Option<PropertyExplain>) {
     let old_display = old_effort.unwrap_or("-");
     let success = PropertySuccess::new(
         task_id,
@@ -220,6 +226,7 @@ fn render_effort_clear_success(renderer: &OutputRenderer, task_id: &str, old_eff
         None,
         format!("Task {} effort cleared", task_id),
         format!("Task {} effort cleared (was: {})", task_id, old_display),
-    );
+    )
+    .with_explain(explain);
     render_property_success(renderer, success);
 }

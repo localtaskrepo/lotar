@@ -9,7 +9,7 @@ Change or view a task's assignee with validation and project-aware ID resolution
 lotar assignee <TASK_ID>
 
 # Unassign (-n previews); an empty value does the same
-lotar assignee <TASK_ID> --clear
+lotar assignee <TASK_ID> --clear [--dry-run] [--explain]
 lotar assignee <TASK_ID> ""
 
 # Change assignee
@@ -20,7 +20,7 @@ lotar status <TASK_ID> <NEW_STATUS> --assignee <NEW_ASSIGNEE>
 ```
 
 - `--dry-run`, `-n` - Show the change without saving it
-- `--explain`, `-e` - Explain how the value was validated and normalized
+- `--explain`, `-e` - Say what the value was read as and who `@me` is, such as `'@me' read as jane.doe, a valid assignee for this project`; printed with and without `--dry-run`, also when the value is unchanged. With `--format json` it is the `explain` field.
 
 While an agent job runs on the ticket, a new or cleared assignee is recorded for the job's end and the command says so (`ravi will be assigned when job <id> ends`); see [Status and assignee during a job](agent.md#status-and-assignee-during-a-job). A job that is only queued holds nothing: the change applies at once, the assignee's queued job leaves the queue unstarted, and the command says so.
 

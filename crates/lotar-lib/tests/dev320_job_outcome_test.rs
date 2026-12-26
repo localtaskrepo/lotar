@@ -397,7 +397,9 @@ fn setting_the_current_value_back_lets_the_job_completed_rule_decide() {
     // A mistake, then the current values back: both recorded changes go.
     let out = run(&["assignee", "OUTB-1", "claude"]);
     assert!(out.contains("claude will be assigned when job job-back ends"), "{out}");
-    assert!(run(&["status", "OUTB-1", "HelpNeeded"]).contains("HelpNeeded will be set when job job-back ends"));
+    // DEV-1919: `--explain` also explains a change that is held back.
+    let out = run(&["status", "OUTB-1", "helpneeded", "--explain"]);
+    assert!(out.contains("HelpNeeded will be set when job job-back ends") && out.contains("'helpneeded' read as HelpNeeded"), "{out}");
     let out = run(&["assignee", "OUTB-1", "fixer"]);
     assert!(out.contains("OUTB-1: deferred assignee cleared; the job's rules decide when job job-back ends"), "{out}");
     let json: serde_json::Value = serde_json::from_str(&run(&["--format", "json", "status", "OUTB-1", "Todo"])).unwrap();

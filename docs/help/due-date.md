@@ -9,14 +9,14 @@ Change or view a task's due date with validation and project-aware ID resolution
 lotar due-date <TASK_ID>
 
 # Remove the due date (-n previews)
-lotar due-date <TASK_ID> --clear
+lotar due-date <TASK_ID> --clear [--dry-run] [--explain]
 
 # Change due date
 lotar due-date <TASK_ID> <NEW_DATE> [--dry-run] [--explain]
 ```
 
 - `--dry-run`, `-n` - Show the change without saving it
-- `--explain`, `-e` - Explain how the date was read and validated
+- `--explain`, `-e` - Say how the date was read, such as `'in 2 weeks' read as 2027-01-09`; printed with and without `--dry-run`, also when the value is unchanged. With `--format json` it is the `explain` field.
 
 ## Examples
 

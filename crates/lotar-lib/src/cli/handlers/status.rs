@@ -1,6 +1,6 @@
 use crate::api_types::TaskUpdate;
 use crate::cli::handlers::CommandHandler;
-use crate::cli::handlers::assignee::{is_current_assignee, validate_new_assignee};
+use crate::cli::handlers::assignee::{explain_assignee, is_current_assignee, validate_new_assignee};
 use crate::cli::handlers::task::context::TaskCommandContext;
 use crate::cli::handlers::task::errors::TaskStorageAction;
 use crate::cli::handlers::task::mutation::{LoadedTask, load_task};
@@ -13,12 +13,13 @@ use crate::config::types::ResolvedConfig;
 use crate::errors::LoTaRResult;
 use crate::output::OutputRenderer;
 use crate::services::running_jobs::running_job_for_ticket;
+use crate::services::task_service::TaskUpdateReceipt;
 use crate::types::TaskStatus;
 use crate::workspace::TasksDirectoryResolver;
 use serde_json::Value;
 
-const DRY_RUN_EXPLANATION: &str = "status validated against project config; auto-assign uses CODEOWNERS default when enabled, otherwise default_reporter→git user.name/email→system username.";
-const NAMED_ASSIGNEE_DRY_RUN_EXPLANATION: &str = "status validated against project config, assignee against project members; the named assignee wins over auto-assign and over one an automation rule sets for this change.";
+const AUTO_ASSIGN_EXPLANATION: &str = "auto-assign uses CODEOWNERS default when enabled, otherwise default_reporter→git user.name/email→system username";
+const NAMED_ASSIGNEE_EXPLANATION: &str = "the named assignee wins over auto-assign and over one an automation rule sets for this change";
 
 pub struct StatusHandler;
 
@@ -133,10 +134,12 @@ fn handle_set_status(
     let to_job = !dry_run
         && (running_job.as_ref().is_some_and(|job| job.takes_ticket_changes(&ctx.tasks_dir.path, full_id))
             || crate::services::instance_writes::served(&ctx.tasks_dir.path));
+    let explain = explain
+        .then(|| PropertyExplain::info(explain_status(candidate, assignee, &old_status, &validated_status, named.as_ref(), ctx), ExplainPlacement::After));
     let unchanged = old_status == validated_status && named.as_ref().is_none_or(|named| named.unchanged);
     if unchanged && !to_job {
         renderer.log_info("status: no-op (old == new)");
-        render_status_noop(renderer, full_id, &old_status, named.as_ref());
+        render_status_noop(renderer, full_id, &old_status, named.as_ref(), explain);
         return Ok(());
     }
 
@@ -169,23 +172,49 @@ fn handle_set_status(
     let receipt = crate::services::instance_writes::update_as_named(&mut ctx.storage, full_id, patch, named.is_some(), &|note| renderer.log_info(note))
         .map_err(TaskStorageAction::Update.map_err(full_id))?;
     if let Some(outcome) = receipt.deferred.as_ref() {
-        render_job_outcome(renderer, full_id, outcome);
+        render_job_outcome(renderer, full_id, outcome, explain);
         return Ok(());
     }
     if unchanged {
-        render_status_noop(renderer, full_id, &old_status, named.as_ref());
+        render_status_noop(renderer, full_id, &old_status, named.as_ref(), explain);
         return Ok(());
     }
-    let updated = receipt.dto;
     // `@me` as it was resolved for the write.
     if let Some(named) = named.as_mut() {
-        named.new.clone_from(&updated.assignee);
+        named.new.clone_from(&receipt.dto.assignee);
     }
 
     renderer.log_info("status: updated successfully");
 
-    render_status_success(renderer, full_id, &old_status, &validated_status, updated.assignee.as_deref(), named.as_ref(), receipt.dropped_job);
+    render_status_success(renderer, full_id, &old_status, &validated_status, named.as_ref(), receipt, explain);
     Ok(())
+}
+
+/// What `--explain` says about the change, whether it is written, already in
+/// place or only previewed.
+fn explain_status(
+    candidate: &str,
+    assignee: Option<&str>,
+    old_status: &TaskStatus,
+    new_status: &TaskStatus,
+    named: Option<&NamedAssignee>,
+    ctx: &TaskCommandContext,
+) -> String {
+    let mut text = format!("Explanation: '{}' read as {}, a valid status for this project", candidate.trim(), new_status);
+    let mut add = |part: &str| {
+        text.push_str("; ");
+        text.push_str(part);
+    };
+    if let Some(named) = named {
+        match &named.new {
+            Some(new) => add(&explain_assignee(assignee.unwrap_or(new), new, ctx)),
+            None => add("an empty assignee clears it"),
+        }
+        add(NAMED_ASSIGNEE_EXPLANATION);
+    } else if old_status != new_status {
+        add(AUTO_ASSIGN_EXPLANATION);
+    }
+    text
 }
 
 fn render_current_status(renderer: &OutputRenderer, task_id: &str, status: &TaskStatus) {
@@ -194,14 +223,14 @@ fn render_current_status(renderer: &OutputRenderer, task_id: &str, status: &Task
     render_property_current(renderer, payload);
 }
 
-fn render_status_noop(renderer: &OutputRenderer, task_id: &str, status: &TaskStatus, named: Option<&NamedAssignee>) {
+fn render_status_noop(renderer: &OutputRenderer, task_id: &str, status: &TaskStatus, named: Option<&NamedAssignee>, explain: Option<PropertyExplain>) {
     let fields = if named.is_some() { "status and assignee" } else { "status" };
     let message = format!("Task {} {} unchanged", task_id, fields);
     let mut text_message = format!("Task {} already has status '{}'", task_id, status);
     if let Some(named) = named {
         text_message = format!("{text_message}; {}", named.describe(false));
     }
-    let mut payload = PropertyNoop::new(task_id, "status", Some(status.to_string()), message.clone(), text_message).with_notice(message);
+    let mut payload = PropertyNoop::new(task_id, "status", Some(status.to_string()), message.clone(), text_message).with_notice(message).with_explain(explain);
     if let Some(named) = named {
         payload = payload.with_extra_json("assignee", named.old.clone().into());
     }
@@ -215,7 +244,7 @@ fn render_status_preview(
     new_status: &TaskStatus,
     assignee: Option<&str>,
     named: Option<&NamedAssignee>,
-    explain: bool,
+    explain: Option<PropertyExplain>,
 ) {
     let mut text_message = if old_status == new_status {
         format!("DRY RUN: {} already has status '{}'", task_id, old_status)
@@ -238,18 +267,14 @@ fn render_status_preview(
         Some(new_status.to_string()),
         text_message.clone(),
     )
-    .with_json_message(text_message.clone());
+    .with_json_message(text_message)
+    .with_explain(explain);
 
     if let Some(candidate) = assignee {
         payload = payload.with_extra_json("would_set_assignee", Value::String(candidate.to_string()));
     }
     for (key, value) in named.map(NamedAssignee::json).into_iter().flatten() {
         payload = payload.with_extra_json(key, value);
-    }
-
-    if explain {
-        let explain_message = format!("Explanation: {}", if named.is_some() { NAMED_ASSIGNEE_DRY_RUN_EXPLANATION } else { DRY_RUN_EXPLANATION });
-        payload = payload.with_explain(PropertyExplain::info(explain_message, ExplainPlacement::After));
     }
 
     render_property_preview(renderer, payload);
@@ -260,9 +285,9 @@ fn render_status_success(
     task_id: &str,
     old_status: &TaskStatus,
     new_status: &TaskStatus,
-    assignee: Option<&str>,
     named: Option<&NamedAssignee>,
-    dropped_job: Option<crate::api_types::DroppedJob>,
+    receipt: TaskUpdateReceipt,
+    explain: Option<PropertyExplain>,
 ) {
     let mut message = if old_status == new_status {
         format!("Task {} already has status '{}'", task_id, old_status)
@@ -274,10 +299,11 @@ fn render_status_success(
     }
     let mut payload =
         PropertySuccess::new(task_id, "old_status", "new_status", Some(old_status.to_string()), Some(new_status.to_string()), message.clone(), message)
-            .with_dropped_job(dropped_job);
+            .with_dropped_job(receipt.dropped_job)
+            .with_explain(explain);
 
-    if let Some(value) = assignee {
-        payload = payload.with_extra_json("assignee", Value::String(value.to_string()));
+    if let Some(value) = receipt.dto.assignee {
+        payload = payload.with_extra_json("assignee", Value::String(value));
     }
     for (key, value) in named.map(NamedAssignee::json).into_iter().flatten() {
         payload = payload.with_extra_json(key, value);
