@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-26T07:29:34.297354+00:00
-modified: 2026-12-26T15:29:37.147264+00:00
+modified: 2026-12-26T15:33:49.010917+00:00
 effort: 2.24pt
 relationships:
   blocks:
@@ -233,6 +233,37 @@ comments:
     - **Test failed before the fix:** confirmed in review #9 against harnessmux 0.6.3. The harnessmux change hasn't changed since then.
     - No findings, no tickets filed.
   job: job-20261226T150135.070Z-5
+- date: 2026-12-26T15:33:49.010917+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1860` is in `main`.
+
+    - Rebased `agent/DEV-1860` onto `main` (`6822c381bec6`): `fc25755beffb`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 15 min on `fc25755beffb`: https://github.com/localtaskrepo/lotar/actions/runs/51966290168
+    - Fast-forwarded `main` to `fc25755beffb`
+    - Amended the pending `.tasks` changes into the merged commit: `8a496ad54981`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[harnessmux:transport-kind]`
+  report:
+    commits:
+    - hash: 8a496ad54
+      what: 'DEV-1860 Offline Mac: jobs burn all fix retries, as lotar''s harnessmux 0.6.3 calls ''Can''t reach the API server'' not retryable'
+    - hash: 4c0828326
+      what: DEV-1859 The owner of root files in CODEOWNERS (/* @bob) is auto-assigned to tickets instead of the catch-all owner
+    - hash: 7dbfbf3bc
+      what: 'DEV-1867 Standards server: one unnamed background thread is busy 54 to 76 % of the time on next.39'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51966290168'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51966290168'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51966290168'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A78422651c509acf27df60d47702c2b844cb785f4209363799b7aeeac64bee0ba
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae7c2fa4524527480e1d727fd94b89c31527bd51dce24559cd39f9fa4bf795373

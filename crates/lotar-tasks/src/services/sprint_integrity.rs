@@ -106,7 +106,9 @@ pub fn detect_missing_sprints(storage: &Storage, records: &[SprintRecord]) -> Mi
     let existing_ids: HashSet<u32> = records.iter().map(|record| record.id).collect();
     // Integrity scans include tombstones (DEV-92): a deleted task's sprint
     // references are still stored invariants and must be reported (and
-    // locked for) exactly like active ones.
+    // locked for) exactly like active ones. Archived tasks stay out of every
+    // scan here: they are read-only, so a cleanup that tried to edit one
+    // would fail as a whole (DEV-1874).
     let tasks = storage.search(&TaskFilter { deletion: DeletionFilter::All, ..Default::default() });
     build_missing_report(&tasks, &existing_ids)
 }

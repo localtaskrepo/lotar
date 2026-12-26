@@ -1,16 +1,46 @@
 title: 'Automation: a rule that names a custom field in another case never sees its value, so exists: false acts on tickets that have it'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-26T15:13:13.551780+00:00
-modified: 2026-12-26T15:21:29.796408+00:00
+modified: 2026-12-26T15:30:23.437697+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1886
   - DEV-1884
+comments:
+- date: 2026-12-26T15:30:08.490888+00:00
+  author: claude
+  text: |-
+    A rule can now name a custom field in any letter case: `Rollback` finds `rollback`, so `exists: false` no longer acts on tickets that have it.
+
+    - **Conditions**: top level, `custom_fields`, `current`, `not` and changed values, also in the rule preview (`automation_matching.rs`).
+    - **Templates**: `${{ticket.field:Rollback}}` and `${{previous.field:Rollback}}` give the value (`template.rs`).
+    - **Also fixed**: `set: { custom_fields: { Rollback: … } }` failed with "both resolve to 'rollback'" when the ticket had the field. It now replaces the value, under the ticket's spelling.
+    - **Which wins**: if a ticket holds two spellings (possible with the `*` wildcard), the exact one.
+    - **Tests**: `dev1887_automation_field_case_test.rs` has five; four failed before the fix, the fifth checks that a ticket without the field still matches.
+    - **Docs**: `docs/help/automation.md` says any letter case works.
+    - **DEV-1884** is not in yet, so there is no check to adapt; its own "Done when" already accepts any letter case.
+    - **Overlap with main**: none in these files, and the merge is clean.
+  report:
+    commits:
+    - hash: 94e9a7ef6
+      what: custom field names in rules match in any letter case
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run (367 automation, template and custom field tests)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review
+  job: job-20261226T151650.488Z-12
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1733819cc5e5a26996e5a16426393cb797c5bbfb0e0106a1364415e8f931fd7a
 description: |-
@@ -55,10 +85,10 @@ description: |-
 
   ## Done when
 
-  - [ ] A condition on a declared custom field matches in any case: at the top level, under `custom_fields`, `current`, `not` and for a changed value.
-  - [ ] `${{ticket.field:<name>}}` gives the value in any case.
-  - [ ] A test that fails before the fix covers `exists: false`, a changed value and the template.
-  - [ ] If DEV-1884 is in by then, its check accepts a declared name in another case.
+  - [x] A condition on a declared custom field matches in any case: at the top level, under `custom_fields`, `current`, `not` and for a changed value.
+  - [x] `${{ticket.field:<name>}}` gives the value in any case.
+  - [x] A test that fails before the fix covers `exists: false`, a changed value and the template.
+  - [x] If DEV-1884 is in by then, its check accepts a declared name in another case.
 tags:
 - automation
 - spare
@@ -90,3 +120,33 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1733819cc5e5a26996e5a16426393cb797c5bbfb0e0106a1364415e8f931fd7a
+- at: 2026-12-26T15:30:03.081708+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T15:30:03.684605+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T15:30:04.227278+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T15:30:05.778038+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T15:30:23.437697+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

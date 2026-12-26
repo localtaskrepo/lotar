@@ -2286,9 +2286,9 @@ impl TaskService {
     }
 
     /// Warnings for a hard deletion: every managed attachment blob that
-    /// stays behind (with its stored path) and every stored task — active or
-    /// tombstoned — whose relationships point at the deleted task. Nothing
-    /// is cleaned up; the caller merely reports the hazards.
+    /// stays behind (with its stored path) and every stored task — active,
+    /// tombstoned or archived — whose relationships point at the deleted
+    /// task. Nothing is cleaned up; the caller merely reports the hazards.
     fn hard_delete_warnings(storage: &Storage, canonical: &str, task: &Task) -> Vec<String> {
         let moves = crate::storage::moves::MoveResolver::new(&storage.root_path);
         let current = &|raw: &str| moves.current(raw);
@@ -2321,7 +2321,8 @@ impl TaskService {
             warnings.push(format!("retained attachment '{name}' ({location}); blob preserved, no cleanup performed"));
         }
 
-        for (id, other) in storage.search(&crate::storage::TaskFilter { deletion: DeletionFilter::All, ..Default::default() }) {
+        let incoming = crate::storage::TaskFilter { deletion: DeletionFilter::All, archived: crate::storage::layout::ArchiveFilter::All, ..Default::default() };
+        for (id, other) in storage.search(&incoming) {
             let mut fields: Vec<&str> = Vec::new();
             let rel = &other.relationships;
             if rel.depends_on.iter().any(|v| entry_matches_task(current, v, canonical)) {

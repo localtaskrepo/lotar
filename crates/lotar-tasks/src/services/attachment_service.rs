@@ -1,7 +1,8 @@
 use crate::errors::{LoTaRError, LoTaRResult};
 use crate::services::reference_service::{ReferenceMutationOutcome, ReferenceService};
-use crate::storage::TaskFilter;
+use crate::storage::layout::ArchiveFilter;
 use crate::storage::manager::Storage;
+use crate::storage::{DeletionFilter, TaskFilter};
 use crate::types::ReferenceEntry;
 use crate::utils::time;
 use std::ffi::OsStr;
@@ -279,9 +280,10 @@ impl AttachmentService {
     /// Tasks sharing one configured store root still protect each other.
     /// Soft-deleted tombstones COUNT as live references (DEV-92): their
     /// blobs must survive until the task is hard-deleted or restored and
-    /// the reference removed. Any resolution failure (unparseable id,
-    /// ambiguous location, config or store error) counts conservatively as
-    /// a live reference so a blob is never deleted on uncertain grounds.
+    /// the reference removed. Archived tasks count too (DEV-1874). Any
+    /// resolution failure (unparseable id, ambiguous location, config or
+    /// store error) counts conservatively as a live reference so a blob is
+    /// never deleted on uncertain grounds.
     pub fn is_hash_referenced(storage: &Storage, store_root: &Path, hash_tag: &str) -> bool {
         let target = hash_tag.trim();
         if target.len() != 32 || !target.bytes().all(|b: u8| b.is_ascii_hexdigit()) {
@@ -289,7 +291,7 @@ impl AttachmentService {
         }
         let target = target.to_ascii_lowercase();
         let store_canonical = store_root.canonicalize().unwrap_or_else(|_| store_root.to_path_buf());
-        let all = storage.search(&TaskFilter { deletion: crate::storage::DeletionFilter::All, ..Default::default() });
+        let all = storage.search(&TaskFilter { deletion: DeletionFilter::All, archived: ArchiveFilter::All, ..Default::default() });
         for (id, task) in all {
             let has_match =
                 task.references.iter().any(|reference| reference.attachment.as_deref().and_then(Self::extract_hash_tag).is_some_and(|hash| hash == target));

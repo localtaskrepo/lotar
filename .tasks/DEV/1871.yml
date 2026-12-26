@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-26T10:31:04.606808+00:00
-modified: 2026-12-26T14:03:20.145026+00:00
+modified: 2026-12-26T15:30:13.938058+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -51,6 +51,7 @@ comments:
   job: job-20261226T103107.633Z-56
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac6d143ffd7dcd5dcae1a8e72e389cb886dd80c434f89da659466443d8274c3e8
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A951573f5da2136973ecd9a4e8f7a0f4950dbbe1ddf3a71564df0d1a551132a60
 description: |-
   While T3 Code's server is down, every `t3` job fails at once, and its fix, retry and triage steps fail with it.
 
@@ -132,4 +133,9 @@ history:
   - field: tags
     old: health, agents, waits
     new: health, agents
+- at: 2026-12-26T15:30:13.938058+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A951573f5da2136973ecd9a4e8f7a0f4950dbbe1ddf3a71564df0d1a551132a60
 fix_provider: claude

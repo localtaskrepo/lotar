@@ -3,8 +3,9 @@ status: Todo
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-26T15:13:32.692035+00:00
-modified: 2026-12-26T15:13:43.221051+00:00
+modified: 2026-12-26T15:30:46.513710+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -37,9 +38,21 @@ description: |-
   - [ ] A test that fails before the fix covers the negative and the overflowing value.
 tags:
 - cli
+- spare
 history:
 - at: 2026-12-26T15:13:43.221051+00:00
   actor: claude
   changes:
   - field: effort
     new: 2.28pt
+- at: 2026-12-26T15:30:44.598867+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-26T15:30:46.513710+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

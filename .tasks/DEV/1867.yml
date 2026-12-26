@@ -5,12 +5,13 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-26T08:42:14.147800+00:00
-modified: 2026-12-26T14:54:27.978063+00:00
+modified: 2026-12-26T15:34:12.077363+00:00
 effort: 2.24pt
 relationships:
   related:
   - DEV-1778
   - DEV-1280
+  - DEV-1859
 comments:
 - date: 2026-12-26T10:00:40.624208+00:00
   author: automation
@@ -68,6 +69,37 @@ comments:
     - Reran: `cargo nextest run -p lotar-agent` 861/861 passed; `npm run lint` passed. `worktree.ts create` ran fine.
     - The second Done-when box waits for a release and a live `sample`; tag `continues` is on the ticket. No minor findings filed.
   job: job-20261226T110738.439Z-117
+- date: 2026-12-26T15:34:10.132621+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1867` is in `main`.
+
+    - Rebased `agent/DEV-1867` onto `main` (`6822c381bec6`): `63edaa6a8513`
+    - Waited 2 min after CI for the merge of DEV-1859 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 17 min on `63edaa6a8513`: https://github.com/localtaskrepo/lotar/actions/runs/51966243670
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1867` onto `main` (`4c0828326191`): `525ea17d10be`
+    - The CI run passed on `63edaa6a8513`, and the rebase onto `main` was clean: `525ea17d10be` landed without a new run
+    - Fast-forwarded `main` to `525ea17d10be`
+    - Amended the pending `.tasks` changes into the merged commit: `7dbfbf3bcfa1`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[cpu-sample:serve-unnamed-thread]`
+  report:
+    commits:
+    - hash: 7dbfbf3bc
+      what: 'DEV-1867 Standards server: one unnamed background thread is busy 54 to 76 % of the time on next.39'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51966243670, on `63edaa6a8513` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51966243670, on `63edaa6a8513` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51966243670, on `63edaa6a8513` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7c61bb1fa61fbf77ebcad9998456bbe35c1131af58b6df3317bd2a8fe2c48992
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac44488035b7861fc85149b039e0fb120da64cce5e5b7576fb11580a2e7a8d88f
@@ -88,7 +120,7 @@ tags:
 - health
 - spare
 - continues
-- job-paused
+- live-pending
 custom_fields:
   finding: cpu-sample:serve-unnamed-thread
 history:
@@ -211,4 +243,15 @@ history:
   - field: tags
     old: health, spare, continues
     new: health, spare, continues, job-paused
+- at: 2026-12-26T15:34:10.408705+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1859"]}'
+- at: 2026-12-26T15:34:12.077363+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare, continues, job-paused
+    new: health, spare, continues, live-pending
 fix_provider: claude

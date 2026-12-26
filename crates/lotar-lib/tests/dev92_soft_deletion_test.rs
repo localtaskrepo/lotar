@@ -375,6 +375,67 @@ fn attachment_reachability_counts_tombstones() {
     assert!(root.join(&name).exists(), "hard delete never removes blobs");
 }
 
+/// DEV-1874: an archived ticket still uses its files, deleted or not.
+#[test]
+fn removing_an_attachment_keeps_a_file_an_archived_ticket_uses() {
+    let fx = isolated_workspace();
+    let api = server();
+    let ids = ["remover", "archived", "deleted and archived"].map(|title| rest_create(&api, "TP", title));
+    let root = fx.tasks_dir.join("@attachments");
+    let (name, _created) = AttachmentService::store_bytes(&root, "doc.txt", b"shared").unwrap();
+    let mut storage = Storage::try_open(&fx.tasks_dir).unwrap();
+    for id in &ids {
+        let _attach = AttachmentService::attach_managed_reference(&mut storage, id, &name).unwrap();
+    }
+    TaskService::delete(&mut storage, &ids[2], None).unwrap();
+    for id in &ids[1..] {
+        TaskService::archive_with_receipt(&mut storage, id, None, true).unwrap();
+    }
+
+    let remove = |id: &str| {
+        let resp = api.handle_request(&mk_req("POST", "/api/tasks/attachments/remove", &[], json!({"id": id, "stored_path": name})));
+        assert_eq!(resp.status, 200, "{}", String::from_utf8_lossy(&resp.body));
+        let data = body_of(&resp)["data"].clone();
+        (data["deleted"].as_bool().unwrap(), data["still_referenced"].as_bool().unwrap())
+    };
+    assert_eq!(remove(&ids[0]), (false, true), "two archived tickets use the file");
+    assert!(root.join(&name).exists());
+
+    // The archived and deleted ticket alone keeps the file too.
+    TaskService::archive_with_receipt(&mut storage, &ids[1], None, false).unwrap();
+    assert_eq!(remove(&ids[1]), (false, true), "a deleted, archived ticket uses the file");
+    assert!(root.join(&name).exists());
+
+    TaskService::archive_with_receipt(&mut storage, &ids[2], None, false).unwrap();
+    TaskService::restore(&mut storage, &ids[2], None).unwrap();
+    assert_eq!(remove(&ids[2]), (true, false), "no ticket uses the file any more");
+    assert!(!root.join(&name).exists());
+}
+
+/// DEV-1874: the link of an archived ticket breaks like any other.
+#[test]
+fn hard_delete_warns_about_archived_tickets_that_link_to_it() {
+    let fx = isolated_workspace();
+    let api = server();
+    let target = rest_create(&api, "TP", "Hard target");
+    let dependent = rest_create(&api, "TP", "Archived dependent");
+    let mut storage = Storage::try_open(&fx.tasks_dir).unwrap();
+    let update = lotar::api_types::TaskUpdate {
+        relationships: Some(lotar::types::TaskRelationships { depends_on: vec![target.clone()], ..Default::default() }),
+        ..Default::default()
+    };
+    TaskService::update(&mut storage, &dependent, update).unwrap();
+    TaskService::archive_with_receipt(&mut storage, &dependent, None, true).unwrap();
+
+    let expected = format!("task '{dependent}' references the deleted task via depends_on; left unchanged");
+    let preview = TaskService::preview_delete(&storage, &target, None, true).unwrap();
+    assert!(preview.warnings.contains(&expected), "{:?}", preview.warnings);
+    let resp = api.handle_request(&mk_req("POST", "/api/tasks/delete", &[], json!({"id": target, "hard": true})));
+    assert_eq!(resp.status, 200);
+    let warnings = body_of(&resp)["data"]["warnings"].clone();
+    assert!(warnings.as_array().unwrap().contains(&json!(expected)), "{warnings}");
+}
+
 #[test]
 fn sprint_analytics_exclude_deleted_but_integrity_scans_include_them() {
     let fx = isolated_workspace();
