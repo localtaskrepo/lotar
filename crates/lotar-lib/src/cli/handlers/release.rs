@@ -136,7 +136,8 @@ fn show(reference: &str, root: &Path, renderer: &OutputRenderer) -> LoTaRResult<
         renderer.emit_raw_stdout("  No tickets yet: `lotar release add <release> <task-id>`.");
     }
     for task in &tasks {
-        renderer.emit_raw_stdout(format_args!("  {:<10} {:<12} {}", task.id, task.status, task.title));
+        let archived = if task.archived { " | archived" } else { "" };
+        renderer.emit_raw_stdout(format_args!("  {:<10} {:<12} {}{archived}", task.id, task.status, task.title));
     }
     Ok(())
 }

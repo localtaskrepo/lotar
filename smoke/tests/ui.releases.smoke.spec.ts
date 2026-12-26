@@ -83,6 +83,42 @@ describe.concurrent('UI releases smoke scenarios (DEV-393)', () => {
         }
     });
 
+    it('keeps archived tickets in their release, marked and not draggable (DEV-1902)', async ({ expect }) => {
+        const workspace = await SmokeWorkspace.create();
+
+        try {
+            const active = await workspace.addTask('Still active', { args: ['--project', 'WEB'] });
+            const shipped = await workspace.addTask('Shipped and archived', { args: ['--project', 'WEB'] });
+            await workspace.runLotar(['release', 'create', '1.0.0']);
+            await workspace.runLotar(['release', 'add', '1.0.0', active.id, shipped.id]);
+            await workspace.runLotar(['status', shipped.id, 'Done']);
+            await workspace.runLotar(['task', 'archive', shipped.id]);
+            const server = await startLotarServer(workspace);
+
+            try {
+                await withPage(server.url, async (page) => {
+                    const group = page.locator('[data-testid="release-group"]');
+                    const counts = () => group.getByTestId('release-counts').innerText();
+                    for (const query of ['', '?project=WEB', '?q=archived']) {
+                        await page.goto(`${server.url}/releases${query}`);
+                        const row = group.locator(`tr[data-task-id="${shipped.id}"]`);
+                        await row.getByTestId('task-archived').waitFor({ timeout: 15_000 });
+                        expect(await row.getAttribute('draggable')).toBe('false');
+                        expect(await row.locator('input').isDisabled()).toBe(true);
+                        expect(await counts()).toBe('1 open · 1 done');
+                    }
+                    await page.goto(`${server.url}/releases`);
+                    await group.getByTestId('release-delete').click();
+                    await page.waitForSelector('text=2 tickets will leave it', { timeout: 10_000 });
+                });
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
+
     it('offers Add to release in the row menu once a release appears (DEV-464)', async ({ expect }) => {
         const workspace = await SmokeWorkspace.create();
 

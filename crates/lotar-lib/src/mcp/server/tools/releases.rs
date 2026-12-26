@@ -8,7 +8,7 @@ const RELEASE_LABEL: &str = "A name no other release has, in any case; not an ID
 pub(super) fn make_release_list_tool() -> Value {
     json!({
         "name": "release_list",
-        "description": "List releases in version order, each with its state (planned or released), planned_date, released_at, overdue flag and task counts (task_count, done_count, open_count).",
+        "description": "List releases in version order, each with its state (planned or released), planned_date, released_at, overdue flag and task counts (task_count, done_count, open_count; archived tasks count, deleted ones don't).",
         "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false}
     })
 }
@@ -16,7 +16,7 @@ pub(super) fn make_release_list_tool() -> Value {
 pub(super) fn make_release_get_tool() -> Value {
     json!({
         "name": "release_get",
-        "description": "Fetch a release with its tasks and history.",
+        "description": "Fetch a release with its tasks, archived ones too (archived: true), and history.",
         "inputSchema": {
             "type": "object",
             "properties": {"release": {"type": ["string", "integer"], "description": RELEASE_REFERENCE}},

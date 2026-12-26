@@ -1,17 +1,18 @@
 title: 'Insights drill-downs filter open work by status name: across projects with different done_states they can list tasks that count as done'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-26T16:16:57.828060+00:00
-modified: 2026-12-26T21:10:55.516495+00:00
+modified: 2026-12-26T21:20:50.461018+00:00
 effort: 2.28pt
 relationships:
   depends_on:
   - DEV-1891
   related:
   - DEV-1891
+  - DEV-1896
+  - DEV-1523
 comments:
 - date: 2026-12-26T16:23:01.922021+00:00
   author: claude
@@ -114,6 +115,16 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52006456182, on `308d61f38ef2` before a clean rebase'
+- date: 2026-12-26T21:19:45.327857+00:00
+  author: automation
+  text: DEV-1894 is on main (`@localtaskrepo/lotar` at `eba402260`, `step lotar` at `492def8d9`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: eba402260b83480e0918673729181cb87855d781
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9f6be220c518dcf52777a6bbdbf01863f0f546efd44ea1c8bb746d364d35a4d9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8c7abed44fbb1c734328f16d0e6353cbeb84a1728dde37f80eda02a2b2102b08
@@ -154,6 +165,8 @@ references:
 - attachment: waiting-list-before-light-1920.39b1fd1e0ca60994046cb68abb9df634.png
 - attachment: waiting-list-before-light-390.7945fb39af1d7b3ba50df9106b4e1305.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5ad9be9301bf38e1d3e2f5757d02664819d8e7cccf670eed4aa36fee73355da2
+releases:
+- 34
 description: |-
   Found while working on DEV-1891, by reading the code; not reproduced.
 
@@ -175,7 +188,6 @@ tags:
 - insights
 - ui
 - spare
-- live-pending
 history:
 - at: 2026-12-26T16:17:00.663860+00:00
   actor: claude
@@ -296,4 +308,42 @@ history:
   - field: tags
     old: insights, ui, spare
     new: insights, ui, spare, live-pending
+- at: 2026-12-26T21:13:47.247612+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1896"]}'
+- at: 2026-12-26T21:19:42.742313+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-26T21:19:52.612008+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-26T21:20:09.186665+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: insights, ui, spare, live-pending
+    new: insights, ui, spare, live-closing
+- at: 2026-12-26T21:20:27.676443+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-26T21:20:47.758670+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-26T21:20:50.461018+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: insights, ui, spare, live-closing
+    new: insights, ui, spare
 fix_provider: claude

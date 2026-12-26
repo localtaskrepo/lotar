@@ -1,17 +1,18 @@
 title: Sprint create, update, start and close pass a config to render_operation_response, which never reads it
-status: Merging
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-26T18:46:33.484735+00:00
-modified: 2026-12-26T20:50:51.293754+00:00
+modified: 2026-12-26T21:19:31.737205+00:00
 effort: 1.73pt
 relationships:
   depends_on:
   - DEV-1869
   related:
   - DEV-1869
+  - DEV-1894
+  - DEV-1523
 comments:
 - date: 2026-12-26T19:42:35.073470+00:00
   author: claude
@@ -62,9 +63,49 @@ comments:
       result: passed
       reason: 0 UI/smoke specs mapped
   job: job-20261226T204822.556Z-34
+- date: 2026-12-26T21:13:41.101011+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1896` is in `main`.
+
+    - Rebased `agent/DEV-1896` onto `main` (`e3159ec97dd2`): `d0a172fa58c3`
+    - Waited 7 min after CI for the merge of DEV-1894 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `d0a172fa58c3`: https://github.com/localtaskrepo/lotar/actions/runs/52006952668
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1896` onto `main` (`eba402260b83`): `69a253051636`
+    - The CI run passed on `d0a172fa58c3`, and the rebase onto `main` was clean: `69a253051636` landed without a new run
+    - Fast-forwarded `main` to `69a253051636`
+    - Amended the pending `.tasks` changes into the merged commit: `492def8d9409`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 492def8d9
+      what: DEV-1896 Sprint create, update, start and close pass a config to render_operation_response, which never reads it
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52006952668, on `d0a172fa58c3` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52006952668, on `d0a172fa58c3` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52006952668, on `d0a172fa58c3` before a clean rebase'
+- date: 2026-12-26T21:18:24.864180+00:00
+  author: automation
+  text: DEV-1896 is on main (`@localtaskrepo/lotar` at `492def8d9`, `step lotar` at `492def8d9`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 492def8d9409af2cf7871edb2b2ddc30378b69a0
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8b8e9a61c4c4bfe26a9084ba01b47aa036f4373216b30cd549fde3f89d08b947
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A45f26d50dd22358bd5585ae402234b108f13d1f70b8aeb904d0b7ac7607044cd
+releases:
+- 34
 description: |-
   `render_operation_response` in `crates/lotar-lib/src/cli/handlers/sprint/operations/support.rs` takes `_resolved_config: &ResolvedConfig` and never reads it. Its callers in `create_update.rs` and `lifecycle.rs` still pass one. Found while reviewing DEV-1869, which removed the same kind of unread parameter from the sprint reports.
 
@@ -148,5 +189,49 @@ history:
     new: '@merge'
   - field: tags
     old: cleanup, spare, review-passed
+    new: cleanup, spare
+- at: 2026-12-26T21:13:47.250037+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1894"]}'
+- at: 2026-12-26T21:14:03.045853+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cleanup, spare
+    new: cleanup, spare, live-pending
+- at: 2026-12-26T21:18:21.725384+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-26T21:18:33.946103+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-26T21:18:42.043827+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cleanup, spare, live-pending
+    new: cleanup, spare, live-closing
+- at: 2026-12-26T21:18:51.777006+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-26T21:19:26.755369+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-26T21:19:31.737205+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cleanup, spare, live-closing
     new: cleanup, spare
 fix_provider: claude

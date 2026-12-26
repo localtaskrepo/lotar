@@ -289,6 +289,55 @@ describe('ReleasesList', () => {
         expect(api.releaseMove).toHaveBeenCalledWith({ release: 2, tasks: ['A-3'] })
     })
 
+    it('shows archived tickets, counted and marked, but not to drag or select (DEV-1902)', async () => {
+        const archived = { ...task('B-3', [1], true), archived: true }
+        vi.mocked(api.releaseGet).mockImplementation(async (id) => ({
+            status: 'ok',
+            release: RELEASES.find((entry) => entry.id === id)!,
+            tasks: id === 1 ? [...TASKS[1]!, archived] : [],
+            history: [],
+        }))
+        const wrapper = await mountPage()
+        const row = groupOf(wrapper, 1).get('tr[data-task-id="B-3"]')
+        expect(row.get('[data-testid="task-archived"]').text()).toBe('Archived')
+        expect(row.attributes('draggable')).toBe('false')
+        expect(row.get('input').attributes('disabled')).toBeDefined()
+        const active = groupOf(wrapper, 1).get('tr[data-task-id="B-1"]')
+        expect(active.find('[data-testid="task-archived"]').exists()).toBe(false)
+        expect(active.attributes('draggable')).toBe('true')
+
+        // "Select all" takes the tickets that can change, and is checked then.
+        const all = groupOf(wrapper, 1).get('thead input')
+        await all.setValue(true)
+        expect(wrapper.get('.releases-bulk').text()).toContain('4 selected')
+        expect((all.element as HTMLInputElement).checked).toBe(true)
+        expect((row.get('input').element as HTMLInputElement).checked).toBe(false)
+
+        await wrapper.get('[data-testid="release-project"]').setValue('B')
+        await flushPromises()
+        expect(rowsOf(wrapper, 1)).toEqual(['B-1', 'B-2', 'B-3'])
+        expect(groupOf(wrapper, 1).get('[data-testid="release-counts"]').text()).toBe('1 open · 2 done')
+        await wrapper.get('[data-testid="release-search"]').setValue('B-3')
+        await flushPromises()
+        expect(rowsOf(wrapper, 1)).toEqual(['B-3'])
+        expect(groupOf(wrapper, 1).get('[data-testid="release-counts"]').text()).toBe('1 open · 2 done')
+    })
+
+    it('drops a selected ticket from the selection once it is archived (DEV-1902)', async () => {
+        const wrapper = await mountPage()
+        await groupOf(wrapper, 1).get('input[aria-label="Select A-2"]').setValue(true)
+        expect(wrapper.find('.releases-bulk').exists()).toBe(true)
+        vi.mocked(api.releaseGet).mockImplementation(async (id) => ({
+            status: 'ok',
+            release: RELEASES.find((entry) => entry.id === id)!,
+            tasks: (TASKS[Number(id)] ?? []).map((entry) => ({ ...entry, archived: entry.id === 'A-2' })),
+            history: [],
+        }))
+        await wrapper.get('.reload').trigger('click')
+        await flushPromises()
+        expect(wrapper.find('.releases-bulk').exists()).toBe(false)
+    })
+
     it('marks a release released and creates a release', async () => {
         vi.mocked(api.releaseMarkReleased).mockResolvedValue({ status: 'ok', release: RELEASES[1]!, changed: true })
         vi.mocked(api.releaseCreate).mockResolvedValue({ status: 'ok', release: release(4, '0.12.0'), changed: true })

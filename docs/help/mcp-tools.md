@@ -218,11 +218,11 @@ or journal data. Unavailable locks and pending recovery are reported explicitly.
 
 ### `release_list`
 - **Params:** none.
-- **Response:** `{ status, total, releases[] }` in version order; each release has `id`, `version`, `label?`, `display_name`, `notes?`, `planned_date?`, `released_at?`, `state` (`planned`|`released`), `overdue`, `task_count`, `done_count`, `open_count`.
+- **Response:** `{ status, total, releases[] }` in version order; each release has `id`, `version`, `label?`, `display_name`, `notes?`, `planned_date?`, `released_at?`, `state` (`planned`|`released`), `overdue`, `task_count`, `done_count`, `open_count`. Archived tasks count, deleted ones don't.
 
 ### `release_get`
 - **Params:** `release`.
-- **Response:** `{ status, release, tasks[], history[] }`.
+- **Response:** `{ status, release, tasks[], history[] }`; `tasks` holds archived tasks too, with `archived: true`.
 
 ### `release_create` / `release_update`
 - **Params:** `version` (required to create; stored without a leading `v`, unique), `label` (unique in any case; not an ID, a version or `none`), `notes`, `planned_date` (`YYYY-MM-DD`), `released_at` (RFC 3339 or `YYYY-MM-DD`). `release_update` also takes `release`; an empty string clears a field.

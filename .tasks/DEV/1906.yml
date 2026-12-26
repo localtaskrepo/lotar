@@ -1,11 +1,11 @@
 title: Sprint backlog lists tickets without a saved position as AB-1, AB-10, AB-2, and saves that order
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-26T19:50:44.443148+00:00
-modified: 2026-12-26T20:57:40.284256+00:00
+modified: 2026-12-26T21:30:39.002632+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -39,8 +39,32 @@ comments:
       reason: the merge runs the full suites
     next: Review on another model, then merge
   job: job-20261226T195707.229Z-6
+- date: 2026-12-26T21:29:42.484051+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `d6f56faa7` on `agent/DEV-1906` (`git diff main...HEAD`, 6 files), `crates/lotar-tasks/src/services/task_order.rs`, `crates/lotar-core/src/storage/identity.rs`, `view/composables/sprints/useSprintTaskLists.ts`, `view/utils/taskSort.ts`, `crates/lotar-lib/tests/task_order_test.rs`, and the doc updates (`docs/help/sprints.md`, `docs/help/mcp-tools.md`, `docs/openapi.json`, `docs/developers/task-model.md`).
+    - **Behaviour:** `project_order` now sorts unlisted IDs with `compare_task_ids` (matching `lotar list` and the web UI's `compareTaskIds`), while keeping saved positions in `@sprints/backlog.yml` untouched. CLI, REST, and MCP all flow through it. Clean merge against `main` (`492def8d9`) via `git merge-tree`.
+    - **Checks:** `node ~/Development/standards/scripts/worktree.ts create`, `cargo nextest run --cargo-profile dev -E 'test(/^task_order_test::/) | test(backlog) | test(openapi)'` (37 passed), `npm run lint`, and `npm run test:changed` (4 passed) all pass with a clean worktree.
+    - **Findings:** none; no tickets filed.
+  report:
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^task_order_test::/) | test(backlog) | test(openapi)'
+      result: passed
+      reason: 37 passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 1 spec, 4 tests
+    - command: npm test / npm run smoke
+      result: not_run
+      reason: merge runs the full suites
+  job: job-20261226T205742.605Z-2
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab94dab84da8a9a59f066c48754019ed157a13b0498f5dfa3b8021b58fe9dc0ef
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A42dce9b5c81a16f08c11ab596c945e320b72710b79a1140c07f2dad0ea7a1af5
 description: |-
   Tickets without a saved backlog position are listed in text order: AB-1, AB-10, AB-11, AB-12, AB-2. Moving one ticket then saves that wrong order.
 
@@ -108,4 +132,27 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-26T21:26:51.041017+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A42dce9b5c81a16f08c11ab596c945e320b72710b79a1140c07f2dad0ea7a1af5
+- at: 2026-12-26T21:30:01.410484+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: backend, spare
+    new: backend, spare, review-passed
+- at: 2026-12-26T21:30:39.002632+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: backend, spare, review-passed
+    new: backend, spare
 fix_provider: claude

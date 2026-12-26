@@ -14,6 +14,7 @@
               :aria-label="`Select all: ${caption}`"
               :checked="allSelected"
               :indeterminate.prop="someSelected && !allSelected"
+              :disabled="!taskIds.length"
               @change="emit('toggle-all', taskIds, source, ($event.target as HTMLInputElement).checked)"
             />
           </th>
@@ -30,10 +31,11 @@
           class="release-row"
           :class="{
             'release-row--done': task.task_state?.is_done,
+            'release-row--archived': task.archived,
             'release-row--dragging': draggingId === task.id,
             'release-row--selected': isSelected(task.id, source),
           }"
-          draggable="true"
+          :draggable="!task.archived"
           :data-task-id="task.id"
           @dragstart="emit('dragstart', $event, task.id, source)"
           @dragend="emit('dragend')"
@@ -44,6 +46,8 @@
               type="checkbox"
               :aria-label="`Select ${task.id}`"
               :checked="isSelected(task.id, source)"
+              :disabled="task.archived"
+              :title="task.archived ? ARCHIVED_HINT : undefined"
               @change="emit('toggle', task.id, source)"
             />
           </td>
@@ -55,6 +59,13 @@
               {{ task.title || 'Untitled task' }}
             </button>
             <FeatureSlot name="task-badge" :task-id="task.id" label />
+            <span
+              v-if="task.archived"
+              class="tag release-table__archived"
+              :title="ARCHIVED_HINT"
+              data-testid="task-archived"
+              >Archived</span
+            >
           </td>
           <td class="release-table__status">{{ task.status }}</td>
           <td class="release-table__assignee">
@@ -92,9 +103,12 @@ const emit = defineEmits<{
   (e: 'dragend'): void
 }>()
 
-const taskIds = computed(() => props.tasks.map((task) => task.id))
-const selectedCount = computed(() => props.tasks.filter((task) => props.isSelected(task.id, props.source)).length)
-const allSelected = computed(() => props.tasks.length > 0 && selectedCount.value === props.tasks.length)
+const ARCHIVED_HINT = 'In the project archive; read-only'
+
+/** The tickets that can be selected: archived ones are read-only. */
+const taskIds = computed(() => props.tasks.filter((task) => !task.archived).map((task) => task.id))
+const selectedCount = computed(() => taskIds.value.filter((id) => props.isSelected(id, props.source)).length)
+const allSelected = computed(() => taskIds.value.length > 0 && selectedCount.value === taskIds.value.length)
 const someSelected = computed(() => selectedCount.value > 0)
 
 function onRowClick(event: MouseEvent, task: TaskDTO) {
@@ -171,6 +185,11 @@ function onRowClick(event: MouseEvent, task: TaskDTO) {
   overflow-wrap: anywhere;
 }
 
+.release-table__archived {
+  margin-left: var(--space-2, 0.5rem);
+  white-space: nowrap;
+}
+
 .release-table__open:hover,
 .release-table__open:focus-visible {
   text-decoration: underline;
@@ -179,6 +198,10 @@ function onRowClick(event: MouseEvent, task: TaskDTO) {
 .release-row {
   cursor: grab;
   transition: background var(--duration-med) var(--ease-standard);
+}
+
+.release-row--archived {
+  cursor: pointer;
 }
 
 .release-row:hover {

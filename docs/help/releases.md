@@ -43,7 +43,7 @@ title: Fix crash on start
 releases: [3, 4]
 ```
 
-A ticket can be in several releases: a fix can ship in 0.15.1 and in 0.16.0. Because the list is on the ticket, a ticket keeps its releases when it is moved to another project, renamed or archived. Task files without `releases` are in no release.
+A ticket can be in several releases: a fix can ship in 0.15.1 and in 0.16.0. Because the list is on the ticket, a ticket keeps its releases when it is moved to another project, renamed or archived. Archived tickets still count in their releases and are listed there; deleted ones are not. Task files without `releases` are in no release.
 
 ## Naming a release
 
@@ -60,8 +60,8 @@ When several release files share a label, naming it is an error that lists them 
 ## Commands
 
 - `lotar release create <version> [--label <text>] [--notes <text>] [--planned YYYY-MM-DD] [--released-at <when>]` — creates a release. Its ID is the next one that no ticket names, archived and deleted tickets included. `--released-at` records one that is already out (RFC 3339 or `YYYY-MM-DD`).
-- `lotar release list` — every release in version order with its state, dates and how many of its tickets are done.
-- `lotar release show <release>` — one release and its tickets.
+- `lotar release list` — every release in version order with its state, dates and how many of its tickets are done, archived ones included.
+- `lotar release show <release>` — one release and its tickets; archived ones end in `| archived`.
 - `lotar release update <release> [--version <v>] [--label <text>] [--notes <text>] [--planned <date>] [--released-at <when>]` — changes the fields given. An empty value (`--label ""`) clears a field; `--released-at ""` marks the release planned again. A change that changes nothing writes nothing.
 - `lotar release release <release> [--at <when>]` — marks it released, now or at `--at`. A release that is already released keeps its date without `--at` (`is unchanged`, nothing is written); a given `--at` replaces the date.
 - `lotar release reopen <release>` — marks a released release planned again.
@@ -110,8 +110,8 @@ Several values (`release:0.15,0.16`) match tickets in any of them. REST `/api/ta
 
 ## REST API
 
-- `GET /api/releases/list` — releases in version order with counts (`task_count`, `done_count`, `open_count`), `state` (`planned` or `released`) and `overdue`.
-- `GET /api/releases/get?release=<release>` — one release with its tickets and history.
+- `GET /api/releases/list` — releases in version order with counts (`task_count`, `done_count`, `open_count`; archived tickets count, deleted ones don't), `state` (`planned` or `released`) and `overdue`.
+- `GET /api/releases/get?release=<release>` — one release with its tickets, archived ones too (`archived: true`), and history.
 - `GET /api/releases/backlog` — open tickets in no release; takes the `/api/tasks/list` filters plus `limit` and `offset`. With `ids=<A,B>` (up to 100) it answers instead where those tickets stand: `named` holds them as list rows, `positions` the backlog index of those in it, `total` the backlog's size.
 - `POST /api/releases/create`, `/update`, `/release`, `/reopen`, `/delete`. `/release` without `at` on a release that is already released keeps its date and answers `changed: false`.
 - `POST /api/releases/add`, `/move`, `/remove` with `{ "release": ..., "tasks": [...], "query": "..." }`.
@@ -127,7 +127,7 @@ The schemas are in [openapi.json](../openapi.json). A change to a release file s
 
 ## Web UI
 
-The Releases page lists the releases newest first, planned ones above released ones, each with its tickets, a progress bar of done tickets, and its planned and release dates. The backlog holds open tickets in no release. Drag a ticket from the backlog onto a release to add it, from one release to another to move it, or back to the backlog to take it out of that release; select several to add, move or remove them at once. A release's menu edits, deletes, marks it released or reopens it. The project picker in the header shows only that project's tickets, in the releases, their counts and the backlog; the releases themselves span projects. The search box finds releases by version, label and notes, and tickets in releases by ID and title: a release that matches shows all its tickets, otherwise only the matching ones show. The status picker narrows the list to planned, released or overdue releases. Both stay in the address (`?q=`, `?state=`), and the bulk move still offers every release, so a ticket you found can go to a release the filter hides. The backlog is not searched. The task panel shows a ticket's releases and sets them, and on the Tasks page a row's actions menu and the bulk actions add tickets to a release. Pages update their list of releases when one is created, changed or deleted elsewhere.
+The Releases page lists the releases newest first, planned ones above released ones, each with its tickets, a progress bar of done tickets, and its planned and release dates. The backlog holds open tickets in no release. Drag a ticket from the backlog onto a release to add it, from one release to another to move it, or back to the backlog to take it out of that release; select several to add, move or remove them at once. Archived tickets are marked and count in their release, but are read-only: they can't be dragged or selected. A release's menu edits, deletes, marks it released or reopens it. The project picker in the header shows only that project's tickets, in the releases, their counts and the backlog; the releases themselves span projects. The search box finds releases by version, label and notes, and tickets in releases by ID and title: a release that matches shows all its tickets, otherwise only the matching ones show. The status picker narrows the list to planned, released or overdue releases. Both stay in the address (`?q=`, `?state=`), and the bulk move still offers every release, so a ticket you found can go to a release the filter hides. The backlog is not searched. The task panel shows a ticket's releases and sets them, and on the Tasks page a row's actions menu and the bulk actions add tickets to a release. Pages update their list of releases when one is created, changed or deleted elsewhere.
 
 ## Automation
 

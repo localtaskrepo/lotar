@@ -1,15 +1,46 @@
 title: lotar release backlog with a query that matches nothing says every open ticket is in a release
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-26T19:51:28.033744+00:00
-modified: 2026-12-26T19:57:10.206200+00:00
+modified: 2026-12-26T21:35:05.576421+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1903
+  - DEV-1902
+comments:
+- date: 2026-12-26T21:34:51.136672+00:00
+  author: claude
+  text: |-
+    **`lotar release backlog <query>` now says when only the query matched nothing.**
+
+    - With a query (also an excluded filter such as `-status:Todo`): "No open ticket without a release matched the query."
+    - Without a query, or with an empty one: still "Every open ticket is in a release."
+    - JSON output is unchanged; the fix only touches the text branch in `crates/lotar-lib/src/cli/handlers/release.rs`.
+    - The new test in `crates/lotar-lib/tests/dev393_releases_test.rs` failed before the fix and passes now.
+    - Overlap: DEV-1902 (`090358bdc`, merging) changes other parts of the same two files; a trial merge of both branches has no conflict.
+  report:
+    commits:
+    - hash: 1195916c7
+      what: backlog message depends on whether a query was given
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev393_releases_test::/)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261226T212849.575Z-20
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeafef230a779c1a6a3724ec812d2ac7d0959bd6ccce5977456644e2d29a05896
 description: |-
   `lotar release backlog <query>` prints "Every open ticket is in a release." whenever its list is empty, even if only the query matched nothing.
 
@@ -24,10 +55,10 @@ description: |-
   Cause: the `shown.is_empty()` branch in `crates/lotar-lib/src/cli/handlers/release.rs` (about line 254) doesn't look at the query.
 
   ## Done when
-  - [ ] A test that fails before the fix covers a query without matches while open tickets have no release.
-  - [ ] With a query that matches nothing, the message says that no ticket matched it.
-  - [ ] Without a query, an empty backlog still prints "Every open ticket is in a release."
-  - [ ] JSON output is unchanged.
+  - [x] A test that fails before the fix covers a query without matches while open tickets have no release.
+  - [x] With a query that matches nothing, the message says that no ticket matched it.
+  - [x] Without a query, an empty backlog still prints "Every open ticket is in a release."
+  - [x] JSON output is unchanged.
 tags:
 - cli
 - spare
@@ -48,3 +79,34 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-26T21:32:12.878109+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-26T21:32:18.547726+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeafef230a779c1a6a3724ec812d2ac7d0959bd6ccce5977456644e2d29a05896
+- at: 2026-12-26T21:34:50.589866+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +4 -4 lines
+- at: 2026-12-26T21:34:52.815493+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1902"]}'
+- at: 2026-12-26T21:35:05.576421+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

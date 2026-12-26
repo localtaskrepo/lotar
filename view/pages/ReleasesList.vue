@@ -756,11 +756,11 @@ function clearSelection() {
   selection.value = new Map()
 }
 
-/** Drop selections whose ticket left the section it was selected in. */
+/** Drop selections whose ticket was archived or left the section it was selected in. */
 function pruneSelection() {
   const present = new Set<string>()
   for (const release of releases.value) {
-    for (const task of shownTasks(release.id)) present.add(selectionKey(task.id, release.id))
+    for (const task of shownTasks(release.id)) if (!task.archived) present.add(selectionKey(task.id, release.id))
   }
   for (const task of backlog.value) present.add(selectionKey(task.id, null))
   const next = new Map([...selection.value].filter(([key]) => present.has(key)))

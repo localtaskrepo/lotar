@@ -1,11 +1,11 @@
 title: lotar init --copy-from drops custom field types and tag colours
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-26T19:49:12.827654+00:00
-modified: 2026-12-26T20:55:36.272244+00:00
+modified: 2026-12-26T21:30:53.787188+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -40,8 +40,31 @@ comments:
       reason: the merge runs them
     next: Review
   job: job-20261226T205027.262Z-35
+- date: 2026-12-26T21:30:16.711345+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Reviewed commit `a966b4781` on `agent/DEV-1905` (`builder.rs`, `init/mod.rs`, `cli_init_behavior_test.rs`, `docs/help/config.md`, `docs/help/templates.md`), plus related tickets `DEV-1903`, `DEV-1747`, `DEV-1856` and recent `main` history on the touched files.
+    - `copy_named_list` in `crates/lotar-lib/src/cli/handlers/config/init/builder.rs` preserves all tag and custom field properties (including unknown keys) when the source sets a list, and filters properties to allowed names when the source sets properties without its own list. Empty filtered maps serialize and validate cleanly as unset.
+    - Precedence matches existing `--copy-from` behaviour (source list replaces template and CLI flags; absent source list preserves `--tags`), covered by both new tests in `crates/lotar-lib/tests/cli_init_behavior_test.rs` and accurately documented in `docs/help/templates.md` and `docs/help/config.md`.
+    - No blocking or minor issues found; no stray files or edits in the worktree.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: 'cargo nextest run (cli_init_behavior_test, config_tag_properties_test, custom_field: 86)'
+      result: passed
+    - command: 'npm run test:changed (view/__tests__/docLinks.spec.ts: 4)'
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Merge
+  job: job-20261226T212653.748Z-17
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa05702da34cef2241817863a148d5a553b0f7a5390177cdbf40f4029479068ee
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1bf48f99009647d12b8a1a9dac1a091c92d8a8bcc0ec5e8ea8b749f747679ac5
 description: |-
   `lotar init --copy-from <PROJECT>` copies the names of custom fields and tags, but not their properties. A `version` field becomes a plain field, and a coloured tag loses its colour.
 
@@ -110,4 +133,27 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-26T21:27:15.303952+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1bf48f99009647d12b8a1a9dac1a091c92d8a8bcc0ec5e8ea8b749f747679ac5
+- at: 2026-12-26T21:30:19.222751+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, review-passed
+- at: 2026-12-26T21:30:53.787188+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, spare, review-passed
+    new: cli, spare
 fix_provider: claude

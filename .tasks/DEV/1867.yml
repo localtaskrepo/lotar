@@ -1,11 +1,11 @@
 title: 'Standards server: one unnamed background thread is busy 54 to 76 % of the time on next.39'
-status: Blocked
+status: Todo
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-26T08:42:14.147800+00:00
-modified: 2026-12-26T17:24:40.209016+00:00
+modified: 2026-12-26T21:31:14.707746+00:00
 due_date: 2026-12-26T20:00:00+00:00
 effort: 2.24pt
 relationships:
@@ -337,4 +337,20 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-26T21:31:08.651022+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: Todo
+- at: 2026-12-26T21:31:11.735738+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-26T21:31:14.707746+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
 fix_provider: claude

@@ -2454,7 +2454,7 @@
     "/api/releases/list": {
       "get": {
         "summary": "List releases",
-        "description": "Every release in version order, with its state, dates and counts over its tickets (DEV-393).",
+        "description": "Every release in version order, with its state, dates and counts over its tickets (DEV-393). Archived tickets count, soft-deleted ones don't.",
         "parameters": [
           { "name": "project", "in": "query", "schema": { "type": "string" }, "description": "A project prefix or name: on a hub, only the releases of the folder that holds it; none when no folder does. Ignored outside a hub." },
           { "$ref": "#/components/parameters/HubReadFolder" }
@@ -2479,7 +2479,7 @@
     "/api/releases/get": {
       "get": {
         "summary": "Get a release",
-        "description": "A release with its tickets and history.",
+        "description": "A release with its tickets and history. Archived tickets are listed too, with archived true; soft-deleted ones aren't.",
         "parameters": [
           { "$ref": "#/components/parameters/HubReadFolder" },
           {

@@ -187,6 +187,56 @@ fn every_surface_names_the_hidden_tickets_a_deleted_release_leaves() {
     assert_eq!(tool_result(1, "release_delete", &json!({"release": 1}))["removed_from"], all);
 }
 
+/// DEV-1902: archived tickets count and show in their release, deleted ones don't.
+#[test]
+fn every_surface_counts_and_lists_archived_tickets() {
+    let ws = workspace_with_hidden_tickets();
+    let mut storage = Storage::new(&ws.tasks_dir);
+    // REL-4 is done and archived, REL-5 archived and deleted.
+    for title in ["Shipped", "Both"] {
+        let task = create_task(&mut storage, title);
+        set_releases(&mut storage, &task, &[1]);
+    }
+    TaskService::update(&mut storage, "REL-4", TaskUpdate { status: Some("Done".into()), ..TaskUpdate::default() }).unwrap();
+    hide(&mut storage, &[&"REL-5".to_string()], &[&"REL-4".to_string(), &"REL-5".to_string()]);
+
+    let counts = |release: &Value| ["task_count", "done_count", "open_count"].map(|key| release[key].as_u64().unwrap());
+    let listed = |tasks: &Value| {
+        let mut listed: Vec<(String, bool)> =
+            tasks.as_array().unwrap().iter().map(|task| (task["id"].as_str().unwrap().to_string(), task["archived"] == true)).collect();
+        listed.sort();
+        listed
+    };
+    let expected = [("REL-1", false), ("REL-3", true), ("REL-4", true)].map(|(id, archived)| (id.to_string(), archived));
+    let check = |surface: &str, list: &Value, shown: &Value| {
+        assert_eq!(counts(&list["releases"][0]), [3, 1, 2], "{surface} list");
+        assert_eq!(counts(&shown["release"]), [3, 1, 2], "{surface} show");
+        assert_eq!(listed(&shown["tasks"]), expected, "{surface} show");
+    };
+
+    check("CLI", &cli(&ws, &["release", "list"]), &cli(&ws, &["release", "show", "1.0.0"]));
+    let text = |args: &[&str]| {
+        let output = common::lotar_cmd().unwrap().args(args).current_dir(ws.tmp.path()).output().unwrap();
+        String::from_utf8_lossy(&output.stdout).into_owned()
+    };
+    assert!(text(&["release", "list"]).contains("1/3 done"));
+    let shown = text(&["release", "show", "1.0.0"]);
+    assert!(shown.contains("1/3 done"), "{shown}");
+    let marked: Vec<&str> = shown.lines().filter(|line| line.ends_with(" | archived")).filter_map(|line| line.split_whitespace().next()).collect();
+    assert_eq!(marked, ["REL-3", "REL-4"], "{shown}");
+    assert!(shown.contains("REL-1") && !shown.contains("REL-2") && !shown.contains("REL-5"), "{shown}");
+
+    let _env = EnvVarGuard::set("LOTAR_TASKS_DIR", &ws.tasks_dir.to_string_lossy());
+    let (_, list) = rest("GET", "/api/releases/list", &[], Value::Null);
+    let (_, shown) = rest("GET", "/api/releases/get", &[("release", "1")], Value::Null);
+    check("REST", &list["data"], &shown["data"]);
+    check("MCP", &tool_result(1, "release_list", &json!({})), &tool_result(1, "release_get", &json!({"release": 1})));
+
+    // Changing an archived ticket's releases still needs force.
+    let error = ReleaseService::assign(&mut storage, "1.0.0", &["REL-3".to_string()], ReleaseAssignmentAction::Remove).unwrap_err();
+    assert!(error.to_string().contains("archived"), "{error}");
+}
+
 #[test]
 fn delete_keeps_the_release_until_every_ticket_is_written() {
     let ws = workspace_with_hidden_tickets();

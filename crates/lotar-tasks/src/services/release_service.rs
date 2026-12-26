@@ -468,10 +468,19 @@ impl ReleaseService {
         Ok(ReleaseAssignmentOutcome { action, record, modified, unchanged })
     }
 
-    /// The tickets in a release.
+    /// The tickets in a release, archived ones too.
     pub fn tasks_in(storage: &Storage, id: u32) -> Vec<(String, TaskDTO)> {
-        let mut tasks = TaskService::list(storage, &crate::api_types::TaskListFilter::default());
+        let mut tasks = Self::tasks_in_releases(storage);
         tasks.retain(|(_, task)| task.releases.contains(&id));
+        tasks
+    }
+
+    /// The tickets in any release: shipped work stays in its release when it
+    /// is archived (DEV-1902), deleted tickets don't count.
+    fn tasks_in_releases(storage: &Storage) -> Vec<(String, TaskDTO)> {
+        let filter = crate::api_types::TaskListFilter { archived: ArchiveFilter::All, ..Default::default() };
+        let mut tasks = TaskService::list(storage, &filter);
+        tasks.retain(|(_, task)| !task.releases.is_empty());
         tasks
     }
 
@@ -565,8 +574,7 @@ impl ReleaseService {
         if records.is_empty() {
             return Ok(Vec::new());
         }
-        let mut tasks = TaskService::list(storage, &crate::api_types::TaskListFilter::default());
-        tasks.retain(|(_, task)| !task.releases.is_empty());
+        let tasks = Self::tasks_in_releases(storage);
         Ok(records.iter().map(|record| Self::list_item(record, &tasks)).collect())
     }
 

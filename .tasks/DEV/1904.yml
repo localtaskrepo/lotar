@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-26T19:35:48.216227+00:00
-modified: 2026-12-26T21:01:02.889954+00:00
+modified: 2026-12-26T21:36:13.786650+00:00
 effort: 2.25pt
 relationships:
   depends_on:
@@ -32,6 +32,7 @@ comments:
   job: job-20261226T195803.309Z-7
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3c932f228840d7b595e0026514c0ef68c8c99d882a005d47551d44ac90d40927
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8f973147100e6eac0b416122a01f2fa2520046377577553c3f2a37c38bace79d
 description: |-
   Since DEV-1899 `lotar scan` says which files it read only in part. This ticket is for the valid source that still stops it most often in this repo: with a TODO appended to a copy of each tracked file, 142 of 873 `.rs` and 201 of 547 `.ts` files were read only in part.
 
@@ -120,4 +121,9 @@ history:
   - field: tags
     old: scan, spare, job-paused, waits
     new: scan, spare, job-paused
+- at: 2026-12-26T21:36:13.786650+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8f973147100e6eac0b416122a01f2fa2520046377577553c3f2a37c38bace79d
 fix_provider: claude
