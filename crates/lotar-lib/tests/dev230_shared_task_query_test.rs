@@ -377,3 +377,41 @@ fn every_interface_filters_waiting_tickets_by_their_own_project() {
         assert_eq!(mcp_ids(case.mcp).unwrap_or_else(|e| panic!("{name}: mcp {e}")), expected, "{name}: mcp");
     }
 }
+
+/// DEV-1891: `has:bug` applies each task's own project's `issue.bug_types`
+/// (unset, `Bug`), so it lists the open bugs Insights counts, not every task
+/// of a type that is a bug in some project.
+#[test]
+fn every_interface_filters_bugs_by_their_own_project() {
+    let fx = Fixture::new();
+    std::fs::write(fx.tasks_dir.join("config.yml"), "default:\n  project: QP\nissue:\n  types: [Feature, Bug, Defect]\n").unwrap();
+    std::fs::create_dir_all(fx.tasks_dir.join("TWO")).unwrap();
+    std::fs::write(fx.tasks_dir.join("TWO").join("config.yml"), "issue:\n  bug_types: [Defect]\n").unwrap();
+    for (id, task_type) in [("QP-1", "Bug"), ("QP-2", "Defect"), ("QP-3", "Feature"), ("TWO-4", "defect"), ("TWO-5", "Bug")] {
+        let (project, num) = id.split_once('-').unwrap();
+        let yaml =
+            format!("title: {id}\nstatus: Todo\npriority: Medium\ntype: {task_type}\ncreated: 2026-01-01T00:00:00Z\nmodified: 2026-01-0{num}T00:00:00Z\n");
+        std::fs::write(fx.tasks_dir.join(project).join(format!("{num}.yml")), yaml).unwrap();
+    }
+    let _guard = EnvVarGuard::set("LOTAR_TASKS_DIR", fx.tasks_dir.to_string_lossy().as_ref());
+    let api = api();
+
+    let cases = [
+        Case { name: "bug", cli: &["has:bug"], rest: &[("has", "bug")], mcp: json!({"has": ["bug"]}), expected: &[] },
+        Case { name: "not bug", cli: &["-has:bug"], rest: &[("query", "-has:bug")], mcp: json!({"query": "-has:bug"}), expected: &[] },
+    ];
+    let expected = [["TWO-4", "QP-1"].as_slice(), ["TWO-5", "QP-3", "QP-2"].as_slice()];
+    // Two projects: the ids don't fit `Case::expected`, so they sit beside the cases.
+    for (case, expected) in cases.into_iter().zip(expected) {
+        let name = case.name;
+        let expected: Vec<String> = expected.iter().map(ToString::to_string).collect();
+        assert_eq!(cli_ids(&fx.tasks_dir, case.cli).unwrap_or_else(|e| panic!("{name}: cli {e}")), expected, "{name}: cli");
+        assert_eq!(rest_ids(&api, case.rest).unwrap_or_else(|e| panic!("{name}: rest {e}")), expected, "{name}: rest");
+        assert_eq!(mcp_ids(case.mcp).unwrap_or_else(|e| panic!("{name}: mcp {e}")), expected, "{name}: mcp");
+    }
+    let insights: Value = serde_json::from_slice(&api.handle_request(&request("/api/insights", &[])).body).unwrap();
+    let mut counted: Vec<&str> =
+        insights["data"]["open"].as_array().unwrap().iter().filter(|task| task["bug"] == true).filter_map(|task| task["id"].as_str()).collect();
+    counted.sort_unstable();
+    assert_eq!(counted, ["QP-1", "TWO-4"], "Insights counts the tasks the filter lists");
+}

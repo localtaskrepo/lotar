@@ -121,7 +121,7 @@ impl<T: std::ops::Deref<Target = Task>, E> TaskView<T, E> {
     pub(crate) fn new(task: T, archived: bool, sprints: Vec<u32>, config: &ResolvedConfig, now: Timestamp, extra: E) -> Self {
         let defaults = TaskDefaults::compute(&task, config);
         let effective_status = defaults.status.as_ref().unwrap_or(&task.status);
-        let task_state = crate::services::completion::compute_task_state(effective_status, task.due_date.as_deref(), config, now);
+        let task_state = crate::services::completion::compute_task_state(effective_status, &task.task_type, task.due_date.as_deref(), config, now);
         Self { task, archived, defaults, task_state, sprints, extra }
     }
 
@@ -2708,7 +2708,7 @@ impl TaskService {
         let modified = Self::shown_modified(&task);
         let sprint_order = sprint_lookup.and_then(|lookup| lookup.get(id)).cloned().unwrap_or_default();
         let sprints: Vec<u32> = sprint_order.keys().copied().collect();
-        let task_state = Some(crate::services::completion::compute_task_state(&task.status, task.due_date.as_deref(), config, now));
+        let task_state = Some(crate::services::completion::compute_task_state(&task.status, &task.task_type, task.due_date.as_deref(), config, now));
         TaskDTO {
             id: id.to_string(),
             url: config.task_url(id),

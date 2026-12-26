@@ -94,7 +94,7 @@ pub struct TaskQueryInput {
     pub recent: Option<String>,
     /// CSV of `effort`, `due`.
     pub needs: Option<String>,
-    /// CSV of `attachment`, `image`, `link`, `tag`.
+    /// CSV of `attachment`, `image`, `link`, `tag`, `question`, `sprint`, `waiting`, `bug`.
     pub has: Option<String>,
     /// CSV of agent job states: `running`, `queued`, `waiting`, `paused` (DEV-1292).
     pub agent: Option<String>,

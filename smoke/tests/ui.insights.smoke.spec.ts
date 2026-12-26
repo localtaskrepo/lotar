@@ -1,4 +1,5 @@
 import fs from 'fs-extra';
+import path from 'node:path';
 import type { Page, Route } from '@playwright/test';
 import { describe, it } from 'vitest';
 import { parse, stringify } from 'yaml';
@@ -155,6 +156,35 @@ describe.concurrent('UI Insights (DEV-91)', () => {
                     expect(queries.urls).toHaveLength(1);
                     expect(new URL(queries.urls[0]!).searchParams.get('status')).toBe('Todo');
                     await page.close();
+                });
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
+
+    it("opens the open bugs by each project's own bug types (DEV-1891)", async ({ expect }) => {
+        const workspace = await SmokeWorkspace.create();
+        try {
+            const bugTypes = { CNT: ['Defect'], NOT: ['Bug'] };
+            for (const [project, bugs] of Object.entries(bugTypes)) {
+                const { filePath } = await seedTask(workspace, { project, title: `Defect in ${project}` });
+                const yaml = parse(await fs.readFile(filePath, 'utf8')) as Record<string, unknown>;
+                await fs.writeFile(filePath, stringify({ ...yaml, type: 'Defect' }));
+                const issue = { types: ['Feature', 'Bug', 'Defect'], bug_types: bugs };
+                await fs.writeFile(path.join(path.dirname(filePath), 'config.yml'), stringify({ issue }));
+            }
+            const server = await startLotarServer(workspace);
+            try {
+                await withPage(`${server.url}/insights`, async (page) => {
+                    await page.getByTestId('insights-tab-quality').click();
+                    await expect.poll(() => tileValue(page, 'Open bugs')).toBe('1');
+                    await page.locator('.stat-tile').filter({ hasText: 'Open bugs' }).click();
+                    await page.getByText('Defect in CNT').first().waitFor();
+                    expect(new URL(page.url()).searchParams.get('has')).toBe('bug');
+                    expect(await page.getByText('Defect in NOT').count()).toBe(0);
                 });
             } finally {
                 await server.stop();

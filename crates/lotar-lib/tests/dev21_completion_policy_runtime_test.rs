@@ -414,6 +414,7 @@ fn query_predicates_evaluate_injected_clock_not_snapshots() {
             due_bucket: Some(TaskDueBucketDTO::Later),
             calendar_day: "2000-01-01".to_string(),
             is_waiting: false,
+            is_bug: false,
         }),
         priority: lotar::types::Priority::from("Medium"),
         task_type: lotar::types::TaskType::from("Feature"),

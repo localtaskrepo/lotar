@@ -426,7 +426,7 @@ lotar config set issue.wont_do_states '[]' --project=ENG
 
 ## Bug Types
 
-`issue.bug_types` names the types that count as bugs in the bug figures of [Insights](./serve.md): reported, fixed and open bugs, time to fix and bug share. LoTaR never guesses them from other type names.
+`issue.bug_types` names the types that count as bugs in the bug figures of [Insights](./serve.md): reported, fixed and open bugs, time to fix and bug share. LoTaR never guesses them from other type names. `has:bug` ([list](./list.md)) finds these tickets, each project by its own list; the open bug figures link to it.
 
 ```yaml
 issue:

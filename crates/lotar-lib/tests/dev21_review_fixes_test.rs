@@ -323,7 +323,7 @@ fn f3_fall_back_hour_offsets_parse_deterministically() {
 fn f3_bucket_and_replay_boundaries_pinned_at_dst_days() {
     use lotar::services::completion::{compute_task_state, task_done_at_cut};
     use lotar::services::task_query::{DueFilter, due_raw_matches_bucket, today_local};
-    use lotar::types::TaskStatus;
+    use lotar::types::{TaskStatus, TaskType};
 
     let spring = jiff::civil::date(2026, 3, 8);
     let fall = jiff::civil::date(2026, 11, 1);
@@ -341,7 +341,7 @@ fn f3_bucket_and_replay_boundaries_pinned_at_dst_days() {
         time::utc(jiff::civil::date(2026, 3, 8), 7, 0, 0),  // 02:00 local jump (US)
         time::utc(jiff::civil::date(2026, 11, 1), 6, 0, 0), // repeated hour boundary
     ] {
-        let state = compute_task_state(&TaskStatus::from("Todo"), None, &config, now);
+        let state = compute_task_state(&TaskStatus::from("Todo"), &TaskType::from("Feature"), None, &config, now);
         assert_eq!(state.calendar_day, today_local(now).strftime("%Y-%m-%d").to_string());
     }
 

@@ -19,7 +19,7 @@ use crate::api_types::{TaskDueBucketDTO, TaskStateDTO};
 use crate::config::types::ResolvedConfig;
 use crate::storage::manager::Storage;
 use crate::storage::task::Task as StoredTask;
-use crate::types::TaskStatus;
+use crate::types::{TaskStatus, TaskType};
 
 /// Which policy produced the effective done set.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -128,7 +128,7 @@ pub fn local_calendar_day(now: Timestamp) -> String {
 /// clock, and the server-local calendar day at build time. Terminal past-due
 /// tasks have no bucket (only the Overdue bucket excludes terminal tasks);
 /// tasks due today stay `today` even when done.
-pub fn compute_task_state(status: &TaskStatus, due_raw: Option<&str>, config: &ResolvedConfig, now: Timestamp) -> TaskStateDTO {
+pub fn compute_task_state(status: &TaskStatus, task_type: &TaskType, due_raw: Option<&str>, config: &ResolvedConfig, now: Timestamp) -> TaskStateDTO {
     let done = effective_done_statuses(config);
     let is_done = done.contains(&status.as_str().to_ascii_lowercase());
     let today = crate::services::task_query::today_local(now);
@@ -150,6 +150,7 @@ pub fn compute_task_state(status: &TaskStatus, due_raw: Option<&str>, config: &R
         due_bucket,
         calendar_day: today.strftime("%Y-%m-%d").to_string(),
         is_waiting: config.waiting_states().iter().any(|state| state.eq_ignore_case(status.as_str())),
+        is_bug: config.bug_types().iter().any(|bug| bug.eq_ignore_case(task_type.as_str())),
     }
 }
 
@@ -359,18 +360,18 @@ mod tests {
     fn terminal_past_due_has_no_bucket() {
         let config = ResolvedConfig::from_global(crate::config::types::GlobalConfig::default());
         let now = time::parse_rfc3339("2026-10-03T12:00:00Z").unwrap();
-        let open_overdue = compute_task_state(&TaskStatus::from("Todo"), Some("2026-10-01"), &config, now);
+        let open_overdue = compute_task_state(&TaskStatus::from("Todo"), &TaskType::from("Feature"), Some("2026-10-01"), &config, now);
         assert!(!open_overdue.is_done);
         // The embedded policy is the ordered effective list actually used
         // (default states end in Done: inferred = ["Done"]).
         assert_eq!(open_overdue.done_states, vec!["Done".to_string()]);
         assert_eq!(open_overdue.due_bucket, Some(TaskDueBucketDTO::Overdue));
 
-        let done_overdue = compute_task_state(&TaskStatus::from("Done"), Some("2026-10-01"), &config, now);
+        let done_overdue = compute_task_state(&TaskStatus::from("Done"), &TaskType::from("Feature"), Some("2026-10-01"), &config, now);
         assert!(done_overdue.is_done);
         assert_eq!(done_overdue.due_bucket, None);
 
-        let done_today = compute_task_state(&TaskStatus::from("Done"), Some("2026-10-03T08:00:00+00:00"), &config, now);
+        let done_today = compute_task_state(&TaskStatus::from("Done"), &TaskType::from("Feature"), Some("2026-10-03T08:00:00+00:00"), &config, now);
         // Due today stays `today` even when done; only Overdue excludes
         // terminal tasks.
         assert_eq!(done_today.due_bucket, Some(TaskDueBucketDTO::Today));

@@ -1772,7 +1772,8 @@ fn simulate_action(
 
     // The simulated state must reflect the projected completion/due
     // classification (DEV-21), not the pre-action snapshot.
-    simulated.task_state = Some(crate::services::completion::compute_task_state(&simulated.status, simulated.due_date.as_deref(), config, Timestamp::now()));
+    simulated.task_state =
+        Some(crate::services::completion::compute_task_state(&simulated.status, &simulated.task_type, simulated.due_date.as_deref(), config, Timestamp::now()));
 
     simulated
 }

@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-26T02:13:28.077158+00:00
-modified: 2026-12-26T13:12:30.943612+00:00
+modified: 2026-12-26T17:41:46.047876+00:00
 effort: 2.24pt
 relationships:
   related:
@@ -158,6 +158,30 @@ comments:
     - `worktree.ts create` ran and printed nothing: no lockfile changed.
     - No minor findings filed.
   job: job-20261226T125124.476Z-220
+- date: 2026-12-26T17:41:44.307102+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1855` is in `main`.
+
+    - Rebased `agent/DEV-1855` onto `main` (`5acd79e04d8c`): `b300ccfb76b6`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 16 min on `b300ccfb76b6`: https://github.com/localtaskrepo/lotar/actions/runs/51982240975
+    - Fast-forwarded `main` to `b300ccfb76b6`
+    - Amended the pending `.tasks` changes into the merged commit: `a26e3b3d5aca`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: a26e3b3d5
+      what: DEV-1855 Web calendar draws a sprint planned by length one day too long, so back-to-back sprints overlap
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51982240975'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51982240975'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51982240975'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9c4595cab22349262c096793f8c2e050ffa80545f67519ba995ea06a6892e2d4
 - attachment: calendar-after-dark-1440.b0c7f1ad55cf64810c7bd2cecfeb6490.png
@@ -199,7 +223,7 @@ description: |-
 tags:
 - ui
 - spare
-- retry-fix
+- live-pending
 history:
 - at: 2026-12-26T02:13:34.481273+00:00
   actor: claude
@@ -528,4 +552,10 @@ history:
   - field: tags
     old: ui, spare, retry-fix, review-passed
     new: ui, spare, retry-fix
+- at: 2026-12-26T17:41:46.047876+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare, retry-fix
+    new: ui, spare, live-pending
 fix_provider: claude

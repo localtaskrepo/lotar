@@ -171,6 +171,8 @@ pub enum HasFlag {
     /// (DEV-1488). It needs each project's configuration, so the task list
     /// applies it ([`crate::services::task_list`]), not [`apply_smart_filters`].
     Waiting,
+    /// A type the task's own project lists in `issue.bug_types` (unset, `Bug`; DEV-1891).
+    Bug,
 }
 
 /// Strict `agent` CSV parser (DEV-1292): each entry one of `states`, what
@@ -389,10 +391,10 @@ pub fn parse_needs(raw: &str) -> Result<BTreeSet<NeedsFlag>, String> {
     Ok(out)
 }
 
-/// Strict `has` CSV parser: attachment, image, link, tag, question, sprint or waiting.
+/// Strict `has` CSV parser: attachment, image, link, tag, question, sprint, waiting or bug.
 pub fn parse_has(raw: &str) -> Result<BTreeSet<HasFlag>, String> {
     if raw.trim().is_empty() {
-        return Err("Invalid has: must not be blank (omit the parameter or supply attachment, image, link, tag, question, sprint, waiting)".to_string());
+        return Err("Invalid has: must not be blank (omit the parameter or supply attachment, image, link, tag, question, sprint, waiting, bug)".to_string());
     }
     let mut out = BTreeSet::new();
     for token in raw.split(',') {
@@ -404,11 +406,12 @@ pub fn parse_has(raw: &str) -> Result<BTreeSet<HasFlag>, String> {
             "question" | "questions" => HasFlag::Question,
             "sprint" | "sprints" => HasFlag::Sprint,
             "waiting" => HasFlag::Waiting,
+            "bug" | "bugs" => HasFlag::Bug,
             "" => {
-                return Err("Invalid has: empty entry (expected CSV of attachment, image, link, tag, question, sprint, waiting)".to_string());
+                return Err("Invalid has: empty entry (expected CSV of attachment, image, link, tag, question, sprint, waiting, bug)".to_string());
             }
             other => {
-                return Err(format!("Invalid has entry: '{other}' (expected attachment, image, link, tag, question, sprint or waiting)"));
+                return Err(format!("Invalid has entry: '{other}' (expected attachment, image, link, tag, question, sprint, waiting or bug)"));
             }
         };
         out.insert(flag);
@@ -547,6 +550,7 @@ impl<T: std::ops::Deref<Target = crate::storage::task::Task>, E> TaskSortFields 
 pub trait TaskQueryView: TaskSortFields + Searchable + crate::utils::custom_fields::TaskFilterSource {
     fn is_done(&self) -> bool;
     fn is_waiting(&self) -> bool;
+    fn is_bug(&self) -> bool;
     fn deleted_at(&self) -> Option<&str>;
     fn is_archived(&self) -> bool;
     fn status_ref(&self) -> &crate::types::TaskStatus;
@@ -564,6 +568,9 @@ impl TaskQueryView for TaskDTO {
     }
     fn is_waiting(&self) -> bool {
         self.task_state.as_ref().is_some_and(|state| state.is_waiting)
+    }
+    fn is_bug(&self) -> bool {
+        self.task_state.as_ref().is_some_and(|state| state.is_bug)
     }
     fn deleted_at(&self) -> Option<&str> {
         self.deleted_at.as_deref()
@@ -600,6 +607,9 @@ impl<T: std::ops::Deref<Target = crate::storage::task::Task>, E> TaskQueryView f
     }
     fn is_waiting(&self) -> bool {
         self.task_state.is_waiting
+    }
+    fn is_bug(&self) -> bool {
+        self.task_state.is_bug
     }
     fn deleted_at(&self) -> Option<&str> {
         self.task.deleted_at.as_deref()
@@ -725,6 +735,7 @@ fn task_matches_has<T: TaskQueryView>(task: &T, has: &BTreeSet<HasFlag>) -> bool
         HasFlag::Sprint => !task.sprint_ids().is_empty(),
         // Checked against each project's configuration by the task list.
         HasFlag::Waiting => true,
+        HasFlag::Bug => task.is_bug(),
     })
 }
 

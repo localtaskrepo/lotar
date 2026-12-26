@@ -1,11 +1,11 @@
 title: 'Automation: a misspelled field in a rule''s when: passes config validate, and under not: the rule acts on the tickets it should skip'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-26T14:05:11.465809+00:00
-modified: 2026-12-26T17:18:49.396072+00:00
+modified: 2026-12-26T17:42:40.730818+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -13,8 +13,73 @@ relationships:
   - DEV-993
   - DEV-1586
   - DEV-1887
+  - DEV-1895
+comments:
+- date: 2026-12-26T17:42:14.241489+00:00
+  author: claude
+  text: |-
+    A misspelled name in a rule's `when:` now gets a warning with the rule, the name and the closest valid one; rules keep running as before.
+
+    - Where: `lotar config validate`, `lotar verify`, and saving rules over REST and on the web. There is no CLI command that saves rules.
+    - Web: the Automations page dropped the warnings of a save; it now shows them above the rules until the next load or save.
+    - Global rules know the custom fields of every project, also in the other folders the instance serves.
+    - Any custom field allowed, or the other folders not known: only a likely typo of a built-in field that no ticket has as a custom field warns.
+    - This repo: `.tasks/DEV/automation.yml` and the global scope get no new warning.
+    - The ticket's example now gives both warnings (`tag` → `tags`, `asignee` → `assignee`).
+    - Tests failed on the old code first. The one that lists valid names passes there too, as it should. The REST test first hung on its own lock; fixed, it fails with the new check switched off.
+    - Found and filed: DEV-1895. `changes:` on a custom field, sprint or relationship never matches. This check accepts those names there, as the ticket asks.
+    - No guidance correction needed.
+
+    Screenshots after saving the example rules, before and after:
+
+    Light 1920: ![before](attachment:automations-before-light-1920.1e0975461265a7b4f536a12841d1d205.png) ![after](attachment:automations-after-light-1920.70f06824ff5648d204a4ff3c4952bcec.png)
+    Light 1440: ![before](attachment:automations-before-light-1440.b5c7115319d6f9f4181417d3949b8b3f.png) ![after](attachment:automations-after-light-1440.476f6ccb609e882ca7c3e0e514221e0a.png)
+    Light 390: ![before](attachment:automations-before-light-390.6969da56cfc458042690bc04090f70b7.png) ![after](attachment:automations-after-light-390.7e392cae755271fafad0630a6d578655.png)
+    Dark 1920: ![before](attachment:automations-before-dark-1920.9dd706103435034e9a77a06a802a6bf0.png) ![after](attachment:automations-after-dark-1920.ba17c5aa203f3ff028e39bf57ca4ba74.png)
+    Dark 1440: ![before](attachment:automations-before-dark-1440.adf6eec68524e8a4bb85bc1e5a1b71ae.png) ![after](attachment:automations-after-dark-1440.5e1126b42b1f41c6ce750b1fd6f06feb.png)
+    Dark 390: ![before](attachment:automations-before-dark-390.9b59285618927067965fbd88ed2b6975.png) ![after](attachment:automations-after-dark-390.9415027492fe4f3ffa9ab724d345ffed.png)
+  report:
+    commits:
+    - hash: 01f4a896c
+      what: warn about unknown condition names, show save warnings on the Automations page
+    checks:
+    - command: npm run lint (its seven parts, run side by side)
+      result: passed
+    - command: 'nextest: dev1884, automation, config validate and verify tests (357)'
+      result: passed
+    - command: vitest AutomationView.spec.ts
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: git merge-tree --write-tree main HEAD
+      result: passed
+    - command: lighthouse agentic-browsing
+      result: not_run
+      reason: the change adds no control, only text
+    - command: full suites (test:agent, smoke)
+      result: not_run
+      reason: the merge runs them
+    next: review
+  job: job-20261226T171800.982Z-18
+- date: 2026-12-26T17:42:30.329509+00:00
+  author: automation
+  text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
+  job: job-20261226T174226.992Z-35
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5123953449bc1f955b47800f4c073340ca07a2b09a45c30b7f5f2d36a871c61e
+- attachment: automations-before-light-1920.1e0975461265a7b4f536a12841d1d205.png
+- attachment: automations-before-light-1440.b5c7115319d6f9f4181417d3949b8b3f.png
+- attachment: automations-before-light-390.6969da56cfc458042690bc04090f70b7.png
+- attachment: automations-before-dark-1920.9dd706103435034e9a77a06a802a6bf0.png
+- attachment: automations-before-dark-1440.adf6eec68524e8a4bb85bc1e5a1b71ae.png
+- attachment: automations-before-dark-390.9b59285618927067965fbd88ed2b6975.png
+- attachment: automations-after-light-1920.70f06824ff5648d204a4ff3c4952bcec.png
+- attachment: automations-after-light-1440.476f6ccb609e882ca7c3e0e514221e0a.png
+- attachment: automations-after-light-390.7e392cae755271fafad0630a6d578655.png
+- attachment: automations-after-dark-1920.ba17c5aa203f3ff028e39bf57ca4ba74.png
+- attachment: automations-after-dark-1440.5e1126b42b1f41c6ce750b1fd6f06feb.png
+- attachment: automations-after-dark-390.9415027492fe4f3ffa9ab724d345ffed.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6e10576793c376e32efc63c30463602358e1c4a841185eb4ce9f14953f436f83
 description: |-
   A misspelled field in an automation rule's `when:` passes `lotar config validate` and `lotar verify`, and nothing warns when the rule runs. Under `not:` the guard is then always true, so the rule acts on exactly the tickets it should skip. Elsewhere the rule never fires. DEV-993 and DEV-1586 made unknown keys errors on rules, in field conditions, events and actions; the field names in `when:` are still open. Found in the spare pass DEV-1882 (2026-12-26, lotar 0.18.0-next.40).
 
@@ -50,16 +115,17 @@ description: |-
 
   ## Done when
 
-  - [ ] `lotar config validate`, `lotar verify` and saving rules (CLI, REST, web) report a condition name that is neither a condition field nor a custom field the project declares, with the rule, the name and the closest valid name (`tag` → `tags`).
-  - [ ] This covers `when:` at the top level and inside `all`, `any`, `not`, `current`, `changes` and `custom_fields`.
-  - [ ] It is a warning, and rules keep running as before: existing files must not lose rules on an upgrade.
-  - [ ] No warning for any documented condition field or alias, for declared custom fields in any letter case, or for a global rule that names a field only some projects declare.
-  - [ ] Where the project allows any custom field (wildcard), a name warns only when it is a near miss of a condition field and no ticket uses it as a custom field.
-  - [ ] This repo's own `.tasks/DEV/automation.yml` gets no new warning, or the names it reports are real mistakes and are listed in the hand-off.
-  - [ ] `docs/help/automation.md` says it under validation.
-  - [ ] Tests fail on the old code first.
+  - [x] `lotar config validate`, `lotar verify` and saving rules (CLI, REST, web) report a condition name that is neither a condition field nor a custom field the project declares, with the rule, the name and the closest valid name (`tag` → `tags`).
+  - [x] This covers `when:` at the top level and inside `all`, `any`, `not`, `current`, `changes` and `custom_fields`.
+  - [x] It is a warning, and rules keep running as before: existing files must not lose rules on an upgrade.
+  - [x] No warning for any documented condition field or alias, for declared custom fields in any letter case, or for a global rule that names a field only some projects declare.
+  - [x] Where the project allows any custom field (wildcard), a name warns only when it is a near miss of a condition field and no ticket uses it as a custom field.
+  - [x] This repo's own `.tasks/DEV/automation.yml` gets no new warning, or the names it reports are real mistakes and are listed in the hand-off.
+  - [x] `docs/help/automation.md` says it under validation.
+  - [x] Tests fail on the old code first.
 tags:
 - spare
+- ui
 history:
 - at: 2026-12-26T14:05:32.452276+00:00
   actor: claude
@@ -93,3 +159,42 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5123953449bc1f955b47800f4c073340ca07a2b09a45c30b7f5f2d36a871c61e
+- at: 2026-12-26T17:41:25.596049+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automations-before-light-1920.1e0975461265a7b4f536a12841d1d205.png, attachment:automations-before-light-1440.b5c7115319d6f9f4181417d3949b8b3f.png, attachment:automations-before-light-390.6969da56cfc458042690bc04090f70b7.png, attachment:automations-before-dark-1920.9dd706103435034e9a77a06a802a6bf0.png, attachment:automations-before-dark-1440.adf6eec68524e8a4bb85bc1e5a1b71ae.png, attachment:automations-before-dark-390.9b59285618927067965fbd88ed2b6975.png, attachment:automations-after-light-1920.70f06824ff5648d204a4ff3c4952bcec.png, attachment:automations-after-light-1440.476f6ccb609e882ca7c3e0e514221e0a.png, attachment:automations-after-light-390.7e392cae755271fafad0630a6d578655.png, attachment:automations-after-dark-1920.ba17c5aa203f3ff028e39bf57ca4ba74.png, attachment:automations-after-dark-1440.5e1126b42b1f41c6ce750b1fd6f06feb.png, attachment:automations-after-dark-390.9415027492fe4f3ffa9ab724d345ffed.png
+- at: 2026-12-26T17:41:26.917350+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1895"]}'
+- at: 2026-12-26T17:42:14.030609+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +8 -8 lines
+  - field: tags
+    old: spare
+    new: spare, ui
+- at: 2026-12-26T17:42:25.659486+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-26T17:42:31.531315+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-26T17:42:40.730818+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6e10576793c376e32efc63c30463602358e1c4a841185eb4ce9f14953f436f83
+fix_provider: claude

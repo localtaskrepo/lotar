@@ -10,7 +10,7 @@
       :tone="openBugs.length ? 'alert' : 'neutral'"
       :breakdown="statusParts(openBugs)"
       :clickable="bugTypesPresent"
-      @select="openTasks({ type: bugTypeFilter }, true)"
+      @select="openTasks({ has: bugFilter }, true)"
     />
     <StatTile label="Reported" :value="fmt(bugsReported)" :delta="delta(bugsReported, bugsReportedPrev, 'down')" />
     <StatTile label="Fixed" :value="fmt(bugsFixed)" :delta="delta(bugsFixed, bugsFixedPrev, 'up')" />
@@ -57,7 +57,7 @@
         :rows="priorityRows(openBugs)"
         label="Open bugs by priority"
         clickable
-        @select="(key) => openTasks({ type: bugTypeFilter, priority: key }, true)"
+        @select="(key) => openTasks({ has: bugFilter, priority: key }, true)"
       />
     </ChartCard>
     <ChartCard title="Oldest open bugs" :empty="!openBugs.length" empty-text="No open bugs.">
@@ -80,6 +80,7 @@ import TrendChart from '../TrendChart.vue'
 
 const {
   data,
+  filter,
   now,
   bucketLabels,
   bucketPartial,
@@ -97,7 +98,8 @@ const {
 
 const bugTypes = computed(() => data.value?.bug_types ?? [])
 const bugTypesPresent = computed(() => bugTypes.value.length > 0)
-const bugTypeFilter = computed(() => bugTypes.value.join(','))
+/** `has:bug` applies each project's own `issue.bug_types`, as the counts do (DEV-1891); the page's own `has` stays. */
+const bugFilter = computed(() => [filter.value.has, 'bug'].filter(Boolean).join(','))
 const openBugs = computed(() => open.value.filter((task) => task.bug))
 const bugsReported = computed(() => stats.value.bugs_reported)
 const bugsReportedPrev = computed(() => prevStats.value.bugs_reported)

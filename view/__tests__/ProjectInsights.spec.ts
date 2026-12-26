@@ -569,6 +569,32 @@ describe('ProjectInsights', () => {
         expect(wrapper!.find('.insights-callout').exists()).toBe(false)
     })
 
+    it("opens the open bugs by each project's own bug types, not by type name (DEV-1891)", async () => {
+        filterBar.hydration = [{ type: 'Fehler,Bug', has: 'tag' }]
+        api.insights.mockResolvedValue(
+            answer({
+                bug_types: ['Fehler'],
+                open: [
+                    open('A-1', { task_type: 'Fehler', bug: true, priority: 'High' }),
+                    open('B-1', { task_type: 'Fehler' }),
+                ],
+            }),
+        )
+        await mountInsights()
+        await openLens('quality')
+        // The page's own filters stay, since the counts cover only what they match.
+        const query = { type: 'Fehler,Bug', has: 'tag,bug', status: 'Todo' }
+        const bugTile = wrapper!.findAll('.stat-tile').find((el) => el.text().includes('Open bugs'))!
+        await bugTile.trigger('click')
+        expect(routerPush).toHaveBeenLastCalledWith({ path: '/', query })
+
+        const card = wrapper!
+            .findAll('.chart-card')
+            .find((el) => el.find('.chart-card__title').text() === 'Open bugs by priority')!
+        await card.get('button').trigger('click')
+        expect(routerPush).toHaveBeenLastCalledWith({ path: '/', query: { ...query, priority: 'High' } })
+    })
+
     it('names the setting when no task is a bug (DEV-1875)', async () => {
         api.insights.mockResolvedValue(answer({ open: [open('A-1', { task_type: 'Bug' })] }))
         await mountInsights()
