@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-26T21:51:30.589028+00:00
-modified: 2026-12-26T22:31:40.568566+00:00
+modified: 2026-12-26T22:46:51.432757+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -68,6 +68,33 @@ comments:
     - All `Done when` items hold: `normalize_jira_account_id` always honors nonempty `accountId:<id>` and only infers 24-char ASCII alphanumeric IDs containing a digit or `<digits>:<rest>`, so one-word names like `Jonathan` and `jonathan-smith` go through user lookup for both `assignee` and `reporter`, skipping unmatched fields with the existing warning while pushing other fields.
     - Reran `node ~/Development/standards/scripts/worktree.ts create`, `cargo nextest run --cargo-profile dev -E 'test(/(^|::|_)sync/)' --no-fail-fast`, `npm run lint`, and `npm run test:changed` (4 tests in `docLinks.spec.ts`); all passed with a clean working tree. No findings or follow-up tickets.
   job: job-20261226T222919.235Z-33
+- date: 2026-12-26T22:46:47.554317+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1911` is in `main`.
+
+    - Rebase onto `main` changed nothing (`fd728cfbaf27`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `fd728cfbaf27`: https://github.com/localtaskrepo/lotar/actions/runs/52018688405
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1911` onto `main` (`34deb2788602`): `a26cdc3d672e`
+    - The CI run passed on `fd728cfbaf27`, and the rebase onto `main` was clean: `a26cdc3d672e` landed without a new run
+    - Fast-forwarded `main` to `a26cdc3d672e`
+    - Amended the pending `.tasks` changes into the merged commit: `609833683247`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: '609833683'
+      what: DEV-1911 lotar push sends a one-word name of 8 or more letters to Jira as an account ID instead of looking it up
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52018688405, on `fd728cfbaf27` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52018688405, on `fd728cfbaf27` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52018688405, on `fd728cfbaf27` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acd16d2b2f80d6be8f8af9c25212b0e14949250821a3b2dee37ab68525177f3dd
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Add6ac366f074b292ffbaca54e9b00c771711b88b367bbbe5c52003bd3791a38b
@@ -94,6 +121,7 @@ description: |-
 tags:
 - sync
 - spare
+- live-pending
 history:
 - at: 2026-12-26T21:51:44.521998+00:00
   actor: claude
@@ -159,4 +187,10 @@ history:
   - field: tags
     old: sync, spare, review-passed
     new: sync, spare
+- at: 2026-12-26T22:46:51.432757+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: sync, spare
+    new: sync, spare, live-pending
 fix_provider: codex

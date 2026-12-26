@@ -359,7 +359,7 @@ journal pending=1 refs=[-]
         }
         "jira:create" => {
             r#"entry created task=TEST-1 ref=ENG-9 msg=Created fields: issuetype, project, status, summary fields=
-warning Jira status transition for ENG-9 failed: Validation error: No Jira transition named 'Todo'
+warning Jira status transition for ENG-9 failed: Validation error: No Jira transition leads to status 'Todo'; available from here: Done
 request GET /rest/api/3/project/ENG
 request GET /rest/api/3/issuetype/project?projectId=1
 request POST /rest/api/3/issue
@@ -388,7 +388,7 @@ journal pending=0 refs=[]
         }
         "jira:update-no-diff" => {
             r#"entry updated task=TEST-1 ref=ENG-7 msg=- fields=status
-warning Jira status transition for ENG-7 failed: Validation error: No Jira transition named 'Todo'
+warning Jira status transition for ENG-7 failed: Validation error: No Jira transition leads to status 'Todo'; available from here: Done
 request GET /rest/api/3/project/ENG
 request GET /rest/api/3/issuetype/project?projectId=1
 request GET /rest/api/3/issue/ENG-7?fields=summary%2Cstatus
@@ -399,7 +399,7 @@ journal pending=0 refs=[]
         "jira:update-partial-failure" => {
             r#"entry failed task=TEST-1 ref=ENG-7 msg=Failed to update Jira issue: Validation error: Remote API error (HTTP 500): {"message":"boom"} fields=
 entry updated task=TEST-2 ref=ENG-8 msg=- fields=summary,status
-warning Jira status transition for ENG-8 failed: Validation error: No Jira transition named 'Todo'
+warning Jira status transition for ENG-8 failed: Validation error: No Jira transition leads to status 'Todo'; available from here: Done
 warning Failed to update Jira issue ENG-7: Validation error: Remote API error (HTTP 500): {"message":"boom"}
 request GET /rest/api/3/issue/ENG-7?fields=summary%2Cstatus
 request GET /rest/api/3/issue/ENG-8/transitions
@@ -413,7 +413,7 @@ journal pending=0 refs=[]
         }
         "jira:update" => {
             r#"entry updated task=TEST-1 ref=ENG-7 msg=- fields=summary,status
-warning Jira status transition for ENG-7 failed: Validation error: No Jira transition named 'Todo'
+warning Jira status transition for ENG-7 failed: Validation error: No Jira transition leads to status 'Todo'; available from here: Done
 request GET /rest/api/3/project/ENG
 request GET /rest/api/3/issuetype/project?projectId=1
 request GET /rest/api/3/issue/ENG-7?fields=summary%2Cstatus

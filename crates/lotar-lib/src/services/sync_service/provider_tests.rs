@@ -263,12 +263,66 @@ mod http {
         jira_transition_issue(&client, "ENG-1", "done").unwrap();
         let err = jira_transition_issue(&client, "ENG-1", "Archived").unwrap_err();
 
-        assert!(err.to_string().contains("No Jira transition named 'Archived'"));
+        assert!(err.to_string().contains("No Jira transition leads to status 'Archived'; available from here: In Progress, Done"), "{err}");
         let posts: Vec<_> = api.requests().into_iter().filter(|r| r.method == "POST").collect();
         assert_eq!(posts.len(), 1);
         assert_eq!(posts[0].path, "/rest/api/3/issue/ENG-1/transitions");
         let body: JsonValue = serde_json::from_str(&posts[0].body).unwrap();
         assert_eq!(body, json!({"transition": {"id": "31"}}));
+    }
+
+    /// The transition id a push of `status` posts, or its error.
+    fn transition_for(transitions: JsonValue, status: &str) -> Result<String, String> {
+        let api = MockApi::start(move |request| ok(if request.method == "GET" { json!({"transitions": transitions}) } else { json!({}) }));
+        jira_transition_issue(&api.client(SyncProvider::Jira), "ENG-1", status).map_err(|err| err.to_string())?;
+        let post = api.requests().into_iter().find(|r| r.method == "POST").expect("a transition was posted");
+        let body: JsonValue = serde_json::from_str(&post.body).unwrap();
+        Ok(body["transition"]["id"].as_str().unwrap().to_string())
+    }
+
+    #[test]
+    fn jira_transition_is_found_by_the_status_it_leads_to() {
+        let transitions = json!([
+            {"id": "11", "name": "Close", "to": {"name": "Done"}},
+            {"id": "21", "name": "Start Progress", "to": {"name": "In Progress"}},
+        ]);
+        assert_eq!(transition_for(transitions.clone(), "in progress").unwrap(), "21");
+        // Mappings that list the transition's own name keep working.
+        assert_eq!(transition_for(transitions, "start progress").unwrap(), "21");
+    }
+
+    #[test]
+    fn jira_transition_target_status_wins_over_the_transition_name() {
+        let transitions = json!([
+            {"id": "11", "name": "Review", "to": {"name": "Closed"}},
+            {"id": "21", "name": "Submit", "to": {"name": "Review"}},
+        ]);
+        assert_eq!(transition_for(transitions, "Review").unwrap(), "21");
+    }
+
+    #[test]
+    fn jira_transition_with_the_status_name_wins_among_those_leading_to_it() {
+        let mut transitions = vec![
+            json!({"id": "11", "name": "Reject", "to": {"name": "Done"}}),
+            json!({"id": "21", "name": "Resolve", "to": {"name": "Done"}}),
+            json!({"id": "31", "name": "done", "to": {"name": "Done"}}),
+        ];
+        assert_eq!(transition_for(json!(transitions), "Done").unwrap(), "31");
+        transitions.pop();
+        assert_eq!(transition_for(json!(transitions), "Done").unwrap(), "11");
+    }
+
+    #[test]
+    fn jira_transition_error_lists_each_available_status_once() {
+        let transitions = json!([
+            {"id": "11", "name": "Reject", "to": {"name": "Done"}},
+            {"id": "21", "name": "Resolve", "to": {"name": "Done"}},
+            {"id": "31", "name": "Start Progress", "to": {"name": "In Progress"}},
+        ]);
+        let err = transition_for(transitions, "Archived").unwrap_err();
+        assert!(err.ends_with("No Jira transition leads to status 'Archived'; available from here: Done, In Progress"), "{err}");
+        let err = transition_for(json!([]), "Archived").unwrap_err();
+        assert!(err.ends_with("No Jira transition leads to status 'Archived'; available from here: none"), "{err}");
     }
 
     #[test]

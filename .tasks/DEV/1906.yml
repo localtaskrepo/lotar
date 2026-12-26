@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-26T19:50:44.443148+00:00
-modified: 2026-12-26T22:44:53.193906+00:00
+modified: 2026-12-26T22:46:51.941830+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -91,9 +91,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52017480003, on `c0899393810f` before a clean rebase'
+- date: 2026-12-26T22:46:51.941830+00:00
+  author: automation
+  text: DEV-1906 is on main (`@localtaskrepo/lotar` at `34deb2788`, `step lotar` at `609833683`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 34deb2788602e6e20886f76de50319dc5551e461
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab94dab84da8a9a59f066c48754019ed157a13b0498f5dfa3b8021b58fe9dc0ef
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A42dce9b5c81a16f08c11ab596c945e320b72710b79a1140c07f2dad0ea7a1af5
+releases:
+- 34
 description: |-
   Tickets without a saved backlog position are listed in text order: AB-1, AB-10, AB-11, AB-12, AB-2. Moving one ticket then saves that wrong order.
 
@@ -196,4 +208,9 @@ history:
   - field: tags
     old: backend, spare
     new: backend, spare, live-pending
+- at: 2026-12-26T22:46:51.171210+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
 fix_provider: claude

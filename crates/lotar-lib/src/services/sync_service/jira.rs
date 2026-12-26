@@ -95,17 +95,40 @@ pub(super) fn jira_update_issue(client: &SyncClient, key: &str, payload: &JiraIs
     Ok(())
 }
 
+fn transition_name(transition: &JsonValue) -> Option<&str> {
+    transition.get("name").and_then(|v| v.as_str())
+}
+
+/// The status a transition leads to.
+fn transition_target(transition: &JsonValue) -> Option<&str> {
+    transition.pointer("/to/name").and_then(|v| v.as_str())
+}
+
+/// Move an issue to `status`, the Jira status name a pull reads too. A
+/// transition's own name only counts between several that lead there, or when
+/// none does (mappings that list transition names).
 pub(super) fn jira_transition_issue(client: &SyncClient, key: &str, status: &str) -> LoTaRResult<()> {
     let url = format!("{}/rest/api/3/issue/{}/transitions", client.auth.api_base, key);
     let req = client.agent.get(&url).force_send_body();
     let payload = send_json_request(client, req, None)?;
-    let transitions = payload.get("transitions").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+    let transitions = payload.get("transitions").and_then(|v| v.as_array()).map(Vec::as_slice).unwrap_or_default();
+    let matches = |name: Option<&str>| name.is_some_and(|name| name.eq_ignore_ascii_case(status));
+
     let desired = transitions
-        .into_iter()
-        .find(|transition| transition.get("name").and_then(|v| v.as_str()).map(|name| name.eq_ignore_ascii_case(status)).unwrap_or(false));
+        .iter()
+        .find(|transition| matches(transition_target(transition)) && matches(transition_name(transition)))
+        .or_else(|| transitions.iter().find(|transition| matches(transition_target(transition))))
+        .or_else(|| transitions.iter().find(|transition| matches(transition_name(transition))));
 
     let Some(transition) = desired else {
-        return Err(LoTaRError::ValidationError(format!("No Jira transition named '{}'", status)));
+        let mut available: Vec<&str> = Vec::new();
+        for name in transitions.iter().filter_map(|transition| transition_target(transition).or_else(|| transition_name(transition))) {
+            if !available.contains(&name) {
+                available.push(name);
+            }
+        }
+        let available = if available.is_empty() { "none".to_string() } else { available.join(", ") };
+        return Err(LoTaRError::ValidationError(format!("No Jira transition leads to status '{status}'; available from here: {available}")));
     };
     let transition_id = transition.get("id").and_then(|v| v.as_str()).ok_or_else(|| LoTaRError::SerializationError("Missing transition id".to_string()))?;
 

@@ -1,11 +1,11 @@
 title: lotar changelog and task diff --fields leave out changed acceptance criteria
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-26T22:39:59.266232+00:00
-modified: 2026-12-26T22:41:16.897012+00:00
+modified: 2026-12-26T22:46:33.402755+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -13,6 +13,7 @@ relationships:
   - DEV-1913
 references:
 - file: crates/lotar-lib/src/services/task_field_diff.rs
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9245306dfe802ee6d9ffde78e0a0480822a98c6bb36f860ce7634bd505676785
 description: |-
   `lotar changelog` prints "No task changes." when only a ticket's acceptance criteria changed, and `lotar task diff --fields` prints "No field-level changes detected". Acceptance criteria are what a ticket has to meet, so a reviewer who relies on these commands misses the change. DEV-1657 added the other missing fields to both commands, but not this one.
 
@@ -65,3 +66,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-26T22:46:28.057985+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-26T22:46:33.402755+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9245306dfe802ee6d9ffde78e0a0480822a98c6bb36f860ce7634bd505676785
