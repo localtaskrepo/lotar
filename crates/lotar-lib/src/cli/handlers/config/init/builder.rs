@@ -9,6 +9,7 @@ use crate::config::AgentConfigExt;
 use crate::config::types::{ConfigurableField, GlobalConfig, ProjectConfig, StringConfigField};
 use crate::errors::LoTaRResult;
 use crate::types::{BUG_TYPE, Priority, TaskStatus, TaskType};
+use std::collections::BTreeMap;
 use std::path::Path;
 
 /// Overrides supplied on the CLI (after wizard prompts have filled in gaps).
@@ -202,6 +203,28 @@ pub fn copy_types(cfg: &mut ProjectConfig, source: &ProjectConfig, source_prefix
     }
     cfg.issue_bug_types = Some(bugs.clone());
     Ok(())
+}
+
+/// `--copy-from`: the source's tags or custom fields with their properties
+/// (DEV-1905). A source without its own list only passes on the properties of
+/// names the new project's list allows.
+pub fn copy_named_list<P: Clone>(
+    list: &mut Option<StringConfigField>,
+    properties: &mut Option<BTreeMap<String, P>>,
+    source_list: &Option<StringConfigField>,
+    source_properties: &Option<BTreeMap<String, P>>,
+) {
+    if source_list.is_some() {
+        list.clone_from(source_list);
+        properties.clone_from(source_properties);
+        return;
+    }
+    let Some(source_properties) = source_properties else {
+        return;
+    };
+    let allowed = |name: &str| list.as_ref().is_none_or(|list| list.has_wildcard() || list.values.iter().any(|known| known.eq_ignore_ascii_case(name)));
+    let copied = source_properties.iter().filter(|(name, _)| allowed(name)).map(|(name, props)| (name.clone(), props.clone()));
+    properties.get_or_insert_default().extend(copied);
 }
 
 /// The statuses a project with this config has: its own, else the inherited ones.

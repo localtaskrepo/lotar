@@ -526,6 +526,50 @@ fn bug_types_follow_the_types() {
     assert!(!tmp.path().join(".tasks/NEW").exists());
 }
 
+/// DEV-1905: copied tags and custom fields keep their properties, also those a newer version wrote.
+#[test]
+fn copy_from_takes_tags_and_custom_fields_with_their_properties() {
+    let tmp = workspace_with_source(
+        "issue:\n  tags: [api, {name: ui, color: green, future_key: 1}]\ncustom:\n  fields: [product, {name: affects, type: version, future_key: 1}]\n",
+    );
+    silent_in(tmp.path()).stdout_ok(&copy_from_old(&["--workflow=agile", "--tags=given"]));
+    let source = yaml(&tmp.path().join(".tasks/OLD/config.yml"));
+    let copied = yaml(&tmp.path().join(".tasks/NEW/config.yml"));
+    // Tags the source sets replace the given ones.
+    assert_eq!(copied["issue"]["tags"], source["issue"]["tags"], "{copied:?}");
+    assert_eq!(copied["custom"]["fields"], source["custom"]["fields"], "{copied:?}");
+
+    for project in ["OLD", "NEW"] {
+        let flag = format!("--project={project}");
+        let (ok, text) = silent_in(tmp.path()).text(&["add", "Bad", &flag, "--field", "affects=zzz"]);
+        assert!(!ok && text.contains("affects"), "{project}: {text}");
+        silent_in(tmp.path()).stdout_ok(&["add", "Older", &flag, "--field", "affects=0.9"]);
+        silent_in(tmp.path()).stdout_ok(&["add", "Newer", &flag, "--field", "affects=0.14"]);
+        let listed = silent_in(tmp.path()).stdout_ok(&["list", &flag, "affects<0.14"]);
+        assert!(listed.contains("Older") && !listed.contains("Newer"), "{project}: {listed}");
+    }
+}
+
+/// DEV-1905: a source without its own tag list leaves the given tags, and passes on the properties that fit them.
+#[test]
+fn copy_from_without_a_tag_list_keeps_the_given_tags() {
+    let source = "issue:\n  tag_properties:\n    ui: {color: green}\n    api: {color: teal}\ncustom:\n  field_properties:\n    affects: {type: version}\n";
+    let tmp = workspace_with_source(source);
+    let text = silent_in(tmp.path()).text_ok(&copy_from_old(&["--tags=ui,docs"]));
+    assert!(!text.contains("has properties but is not in"), "{text}");
+    let config = yaml(&tmp.path().join(".tasks/NEW/config.yml"));
+    let expected: serde_yaml_ng::Value = serde_yaml_ng::from_str("[{name: ui, color: green}, docs]").unwrap();
+    assert_eq!(config["issue"]["tags"], expected, "{config:?}");
+    assert!(config["issue"]["tag_properties"].is_null(), "{config:?}");
+    assert_eq!(config["custom"], yaml(&tmp.path().join(".tasks/OLD/config.yml"))["custom"], "{config:?}");
+
+    // Without given tags both projects inherit the list, so every property is copied.
+    let tmp = workspace_with_source(source);
+    silent_in(tmp.path()).stdout_ok(&copy_from_old(&[]));
+    let config = yaml(&tmp.path().join(".tasks/NEW/config.yml"));
+    assert_eq!(config["issue"], yaml(&tmp.path().join(".tasks/OLD/config.yml"))["issue"], "{config:?}");
+}
+
 /// DEV-1875: `config validate` tells a project with types of its own that only `Bug` counts, until the key is set.
 #[test]
 fn validate_names_the_types_that_do_not_count_as_bugs() {

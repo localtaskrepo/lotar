@@ -1,11 +1,11 @@
 title: 'lotar scan still reads 142 of 873 Rust and 201 of 547 TypeScript files only in part: Rust strings, regexes and quotes in template fields'
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-26T19:35:48.216227+00:00
-modified: 2026-12-26T21:36:13.786650+00:00
+modified: 2026-12-26T21:44:20.433864+00:00
 effort: 2.25pt
 relationships:
   depends_on:
@@ -30,6 +30,45 @@ comments:
     - **Template fields:** read past complete quoted strings inside `${}`. Fields that go on after the line stay reported.
     - Update `docs/help/scan.md`, then repeat the measurement (before: 142 of 873 `.rs`, 201 of 547 `.ts`).
   job: job-20261226T195803.309Z-7
+- date: 2026-12-26T21:44:01.270983+00:00
+  author: claude
+  text: |-
+    `lotar scan` now reads every Rust file in this repo to the end, and all but 3 TypeScript files.
+
+    **Measurement** (a TODO appended to a copy of each file tracked on `main`; before is the same `main` without the fix)
+
+    | Files | Read in part before | Now | TODO found before | Now |
+    | --- | --- | --- | --- | --- |
+    | `.rs` | 143 of 874 | 0 | 731 | 874 |
+    | `.ts` | 201 of 548 | 3 | 347 | 545 |
+    | `.vue` | 83 of 186 | 47 | 186 | 186 |
+
+    Every file whose TODO was missed is reported.
+
+    - **Rust:** `${`, `$(`, `#{`, `\(` in strings and `<<` no longer stop reading.
+    - **JS/TS regexes:** read past where an expression starts, when they close on their line. After `}`, `x++`, `x!`, a string or in a JSX tag a `/` stays ambiguous: scan stops and reports it.
+    - **Template fields:** strings, regexes and nested templates in `${}` are read past. A field with a comment, or one that goes on after its line, still stops; the 3 `.ts` files left are the latter.
+    - **Added beyond the ticket:** Rust strings over several lines (the cause in all 44 `.rs` files that were left) and `<<` in JS/TS, a shift there too.
+    - **Still in part:** the `.vue` files I looked at stop in the markup, at apostrophes in text and attributes over several lines, not in scripts.
+    - **Failing first:** the new tests for all three cases failed before the fix. Older tests that used `/x/` as the unreadable example now use a regex that never closes (`/[/`).
+  report:
+    commits:
+    - hash: 791ba7cbc
+      what: the lexer, its tests and the scan help
+    checks:
+    - command: npm run lint (its parts, run separately)
+      result: passed
+    - command: cargo nextest run, scanner unit tests (26)
+      result: passed
+    - command: cargo nextest run, scan, verify, reanchor, mentions and help tests (235)
+      result: passed
+    - command: npm run test:changed (ui.scan-partial smoke spec)
+      result: passed
+    - command: npm test and npm run smoke in full
+      result: not_run
+      reason: the merge runs them
+    next: review
+  job: job-20261226T210116.705Z-4
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3c932f228840d7b595e0026514c0ef68c8c99d882a005d47551d44ac90d40927
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8f973147100e6eac0b416122a01f2fa2520046377577553c3f2a37c38bace79d
@@ -46,12 +85,12 @@ description: |-
 
   ## Done when
 
-  - [ ] A failing test first for each of the three cases.
-  - [ ] In Rust, interpolation openers in strings and `<<` no longer stop reading.
-  - [ ] A regex literal that closes on its line, and quotes inside a `${}` field, are read past.
-  - [ ] A TODO inside a string, a template literal or a regex still never becomes a ticket, and what stays ambiguous still stops and is reported.
-  - [ ] `docs/help/scan.md` describes the new rules.
-  - [ ] The measurement is repeated and its numbers are in the hand-off comment.
+  - [x] A failing test first for each of the three cases.
+  - [x] In Rust, interpolation openers in strings and `<<` no longer stop reading.
+  - [x] A regex literal that closes on its line, and quotes inside a `${}` field, are read past.
+  - [x] A TODO inside a string, a template literal or a regex still never becomes a ticket, and what stays ambiguous still stops and is reported.
+  - [x] `docs/help/scan.md` describes the new rules.
+  - [x] The measurement is repeated and its numbers are in the hand-off comment.
 tags:
 - scan
 - spare
@@ -126,4 +165,18 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8f973147100e6eac0b416122a01f2fa2520046377577553c3f2a37c38bace79d
+- at: 2026-12-26T21:44:00.151843+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+- at: 2026-12-26T21:44:20.433864+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
 fix_provider: claude

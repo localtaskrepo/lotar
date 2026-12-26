@@ -1,11 +1,11 @@
 title: lotar release backlog with a query that matches nothing says every open ticket is in a release
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-26T19:51:28.033744+00:00
-modified: 2026-12-26T21:35:05.576421+00:00
+modified: 2026-12-26T21:41:49.139222+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -39,8 +39,31 @@ comments:
       reason: the merge runs them
     next: Review, then merge
   job: job-20261226T212849.575Z-20
+- date: 2026-12-26T21:41:16.350683+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Reviewed `1195916c7` on `agent/DEV-1907` (`crates/lotar-lib/src/cli/handlers/release.rs`, `crates/lotar-lib/tests/dev393_releases_test.rs`) against DEV-1907, related DEV-1902/DEV-1903, and current `main` (`665557b97`).
+    - Matches all Done when criteria: empty text output now prints `"No open ticket without a release matched the query."` when `query` or `query_terms` is non-empty, keeps `"Every open ticket is in a release."` when empty/omitted, and leaves JSON output unchanged.
+    - `an_empty_backlog_says_whether_the_query_or_the_releases_emptied_it` covers text, excluded filter (`-status:Todo`), JSON output, and empty-backlog without a query.
+    - Clean merge check (`git merge-tree`) with current `main` (which now includes DEV-1902). No findings or follow-up tickets.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev393_releases_test::/)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 0 UI/smoke specs reach the 2 changed Rust files
+    next: Merge
+  job: job-20261226T213934.105Z-29
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeafef230a779c1a6a3724ec812d2ac7d0959bd6ccce5977456644e2d29a05896
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3cc0b7bbcd6e3949e7ce1166d06358134b54776f8ca23d4fda307c09f6764099
 description: |-
   `lotar release backlog <query>` prints "Every open ticket is in a release." whenever its list is empty, even if only the query matched nothing.
 
@@ -109,4 +132,27 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-26T21:39:47.515579+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3cc0b7bbcd6e3949e7ce1166d06358134b54776f8ca23d4fda307c09f6764099
+- at: 2026-12-26T21:41:23.760970+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, review-passed
+- at: 2026-12-26T21:41:49.139222+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, spare, review-passed
+    new: cli, spare
 fix_provider: claude

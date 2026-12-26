@@ -395,13 +395,13 @@ fn copy_from_project(tasks_root: &Path, source_prefix: &str, target: &mut Projec
     builder::copy_statuses(target, &parsed, source_prefix, tasks_root)?;
     builder::copy_types(target, &parsed, source_prefix, tasks_root)?;
     target.issue_priorities = parsed.issue_priorities.clone().or(target.issue_priorities.take());
-    target.tags = parsed.tags.clone().or(target.tags.take());
+    builder::copy_named_list(&mut target.tags, &mut target.tag_properties, &parsed.tags, &parsed.tag_properties);
     target.default_assignee = parsed.default_assignee.clone().or(target.default_assignee.take());
     target.default_reporter = parsed.default_reporter.clone().or(target.default_reporter.take());
     target.default_priority = parsed.default_priority.clone().or(target.default_priority.take());
     target.default_status = parsed.default_status.clone().or(target.default_status.take());
     target.default_tags = parsed.default_tags.clone().or(target.default_tags.take());
     target.members = parsed.members.clone().or(target.members.take());
-    target.custom_fields = parsed.custom_fields.clone().or(target.custom_fields.take());
+    builder::copy_named_list(&mut target.custom_fields, &mut target.custom_field_properties, &parsed.custom_fields, &parsed.custom_field_properties);
     Ok(())
 }
