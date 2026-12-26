@@ -225,8 +225,8 @@ pub trait RunnerBackend: Sync {
         ("settling its thread", "settling kept threads")
     }
 
-    /// A completed job's session, once its end rules moved the ticket on.
-    fn settle(&self, _job_id: &str, _ticket_id: &str, _tasks_dir: &std::path::Path, _config: &ResolvedConfig) {}
+    /// Settle a completed job's thread, once its end rules ran.
+    fn settle(&self, _job_id: &str, _config: &ResolvedConfig) {}
 
     /// A cancelled job's thread `thread`, which runs on without lotar.
     fn stop_cancelled(&self, _job_id: &str, _tasks_dir: &std::path::Path, _ticket_id: &str, _agent: Option<&str>, _thread: &str) {}

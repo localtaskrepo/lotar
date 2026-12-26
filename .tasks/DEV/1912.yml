@@ -4,13 +4,21 @@ priority: Medium
 type: Bug
 reporter: claude
 created: 2026-12-26T21:51:58.494100+00:00
-modified: 2026-12-26T21:52:12.727246+00:00
+modified: 2026-12-26T22:26:21.669657+00:00
 effort: 2.28pt
 relationships:
   depends_on:
   - DEV-1910
   related:
   - DEV-1908
+comments:
+- date: 2026-12-26T22:26:21.669657+00:00
+  author: claude
+  text: |-
+    **DEV-1910 changes the warning quoted here.**
+
+    - On `agent/DEV-1910` (`2f8cdb469`, not merged yet) it reads `No Jira transition leads to status 'In Progress'; available from here: Done`.
+    - A push now finds the transition by the status it leads to. To reproduce the failure, use a status that no transition leads to and that is no transition's name.
 description: |-
   Found in DEV-1908, reproduced with lotar 0.18.0-next.47 against a local fake Jira (not a real site).
 

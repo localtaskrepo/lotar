@@ -563,7 +563,7 @@ pub(super) fn finalize_job(
         end.step("the end rules", || apply_job_end_rules(job_id, ticket_id, tasks_dir, event, job_context));
         if success {
             for backend in thread_backends() {
-                end.step(backend.end_steps().0, || backend.settle(job_id, ticket_id, tasks_dir, config));
+                end.step(backend.end_steps().0, || backend.settle(job_id, config));
             }
         }
         // The threads earlier jobs kept active, now that this one may have
@@ -635,20 +635,6 @@ pub fn carry_outcome(job_id: &str, tasks_dir: &std::path::Path, ticket_id: &str,
             record_and_emit(state, "agent_job_progress", Some(note.clone()));
         });
     }
-}
-
-/// Why the ticket waits for a person, if it does: it is in a status its
-/// project's `issue.waiting_states` lists (DEV-1482), or open and assigned to
-/// someone other than an agent profile. A done ticket that keeps its owner as
-/// assignee waits for nobody.
-pub fn ticket_waits_for_a_person(tasks_dir: &std::path::Path, ticket_id: &str) -> Option<String> {
-    let (status, assignee) = ticket_state(tasks_dir, ticket_id)?;
-    if super::worktree::ticket_config(tasks_dir, ticket_id).is_some_and(|config| config.waiting_states().iter().any(|waiting| waiting.eq_ignore_case(&status)))
-    {
-        return Some(format!("is {status}"));
-    }
-    let person = assignee.filter(|assignee| !assignee.trim().is_empty() && !assignee.starts_with('@'))?;
-    (ticket_done_state(tasks_dir, ticket_id) != Some(true)).then(|| format!("is {status}, assigned to {person}"))
 }
 
 /// How a runner process ended, for a failure's reason.

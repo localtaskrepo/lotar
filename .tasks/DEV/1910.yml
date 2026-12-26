@@ -1,17 +1,71 @@
 title: lotar push to Jira finds a status change by the transition's name, not the status it leads to, so one mapping can't serve push and pull
-status: Todo
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-26T21:51:19.490863+00:00
-modified: 2026-12-26T21:52:52.693340+00:00
+modified: 2026-12-26T22:31:38.321895+00:00
 effort: 2.28pt
 relationships:
   blocks:
   - DEV-1912
   related:
   - DEV-1908
+  - DEV-1911
+comments:
+- date: 2026-12-26T22:26:21.175401+00:00
+  author: claude
+  text: |-
+    **A push now finds the Jira status change by the status it leads to, so one mapping such as `In Progress` works for push and pull.**
+
+    - **Order:** a transition that leads to the status and has the same name, then the first one Jira lists that leads there, then one that only has that name. Mappings like `Start Progress` still push, unless another transition leads to a status with that name.
+    - **Warning:** now reads `No Jira transition leads to status 'Todo'; available from here: Done` (or `none`). Each status is listed once.
+    - **Tests:** four new ones in `provider_tests.rs`, one per case. All failed before the fix. The recorded warnings in `sync_push_characterization.rs` have the new text.
+    - **Docs:** `docs/help/sync.md` says to map the Jira status name, and that a pull doesn't recognize a transition name.
+    - **Overlap:** none with `main`. DEV-1911 is working in the same files but on other parts; its agent confirmed that.
+  report:
+    commits:
+    - hash: 2f8cdb469
+      what: push finds the Jira transition by the status it leads to
+    checks:
+    - command: npm run lint (its seven parts, run side by side)
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(sync)' (133 tests)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    - command: push against a real Jira site
+      result: not_run
+      reason: tested with the mock API only
+    next: Review, then merge
+  job: job-20261226T222137.368Z-28
+- date: 2026-12-26T22:31:17.762661+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `2f8cdb469` on `agent/DEV-1910` (`crates/lotar-lib/src/services/sync_service/jira.rs`, `provider_tests.rs`, `tests/common/sync_push_characterization.rs`, `docs/help/sync.md`), plus `DEV-1908`, `DEV-1911`, `DEV-1912`, and recent `main` history on those files.
+    - **Done when:** all six items match the implementation—`jira_transition_issue` prefers `to.name` + `name`, then first `to.name`, then `name` fallback (case-insensitive), lists deduplicated available statuses (or `none`) on miss, updates `docs/help/sync.md`, and adds four targeted unit tests covering every branch.
+    - **Checks:** reran `worktree.ts create`, `npm run lint`, `cargo nextest run --cargo-profile dev -E 'test(sync)'`, and `npm run test:changed` (`view/__tests__/docLinks.spec.ts`); all passed with a clean worktree.
+    - **Findings:** none; no follow-up tickets filed.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(sync)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+  job: job-20261226T222929.798Z-34
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2e078cfdd2a9a72c37293843b6f52c682a5e9d961a63ad0a373d3ce362ea8d96
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A35d4f130a71f8d993bee0aca5b0670a5e9b81b2cd63af0730fafdff04aee4907
 description: |-
   Found in DEV-1908, reproduced with lotar 0.18.0-next.47 against a local fake Jira (not a real site).
 
@@ -27,12 +81,12 @@ description: |-
   So no single mapping works both ways in such a workflow. `docs/help/sync.md` describes the transition-name rule; change it with the code.
 
   ## Done when
-  - [ ] A push picks the available transition whose `to.name` is the mapped status, ignoring case, with a test that failed before (transition `Start Progress` to `In Progress`)
-  - [ ] When no `to.name` matches, a transition with that `name` is still used, so existing mappings keep working. When both exist on different transitions, `to.name` wins; a test covers it
-  - [ ] When several transitions lead to the status, the one whose `name` also matches wins, else the first Jira lists
-  - [ ] When none matches, the warning names the wanted status and lists the statuses available from here
-  - [ ] `docs/help/sync.md` says the mapped value is the Jira status name
-  - [ ] The existing sync tests pass
+  - [x] A push picks the available transition whose `to.name` is the mapped status, ignoring case, with a test that failed before (transition `Start Progress` to `In Progress`)
+  - [x] When no `to.name` matches, a transition with that `name` is still used, so existing mappings keep working. When both exist on different transitions, `to.name` wins; a test covers it
+  - [x] When several transitions lead to the status, the one whose `name` also matches wins, else the first Jira lists
+  - [x] When none matches, the warning names the wanted status and lists the statuses available from here
+  - [x] `docs/help/sync.md` says the mapped value is the Jira status name
+  - [x] The existing sync tests pass
 tags:
 - sync
 - spare
@@ -58,3 +112,82 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-26T22:22:13.352888+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-26T22:22:21.932077+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2e078cfdd2a9a72c37293843b6f52c682a5e9d961a63ad0a373d3ce362ea8d96
+- at: 2026-12-26T22:23:04.378821+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1911"]}'
+- at: 2026-12-26T22:26:18.674817+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T22:26:19.006436+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T22:26:19.394655+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T22:26:20.094011+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T22:26:20.455638+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T22:26:20.854243+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T22:26:33.828535+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-26T22:29:39.665371+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A35d4f130a71f8d993bee0aca5b0670a5e9b81b2cd63af0730fafdff04aee4907
+- at: 2026-12-26T22:31:18.626747+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: sync, spare
+    new: sync, spare, review-passed
+- at: 2026-12-26T22:31:38.321895+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: sync, spare, review-passed
+    new: sync, spare
+fix_provider: claude

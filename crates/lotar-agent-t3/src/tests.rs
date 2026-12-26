@@ -184,14 +184,13 @@ T3CODE_HOME="{root}/host-t3" PATH="{root}/host-bin:$PATH" exec sh -c "$cmd"
 /// DEV-710: a t3 job whose thread can't be settled says why in its log instead of ending silently.
 #[test]
 fn a_t3_job_that_cannot_settle_its_thread_says_why() {
-    let dir = tempfile::tempdir().unwrap();
     let config = ResolvedConfig::from_global(GlobalConfig::default());
     let notes = |id: &str, session: Option<&str>| {
         let mut state = unit_job_state(id);
         state.record.runner = AgentRunnerKind::T3.as_str().to_string();
         state.record.session_id = session.map(str::to_string);
         JOB_REGISTRY.lock().unwrap().jobs.insert(id.to_string(), state);
-        settle_t3_thread(id, "TEST-1", dir.path(), &config);
+        settle_t3_thread(id, &config);
         let state = JOB_REGISTRY.lock().unwrap().jobs.remove(id).unwrap();
         state.events.into_iter().filter_map(|event| event.message).collect::<Vec<_>>()
     };

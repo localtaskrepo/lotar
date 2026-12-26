@@ -1,0 +1,76 @@
+title: A date with a time in the hour a clock change skips or repeats is refused as an invalid date
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-26T22:39:52.237789+00:00
+modified: 2026-12-26T22:41:07.838901+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-1848
+  - DEV-1913
+references:
+- file: crates/lotar-core/src/utils/time.rs
+description: |-
+  A date with a time in an hour that the clock change skips or repeats is refused as an invalid date, although its format is right. Someone in Berlin or New York can't set such a due date, sprint start or `--since`, and the message doesn't say why. DEV-1848 fixed whole days on a clock change and left this case out.
+
+  ## Seen
+
+  lotar 0.18.0-next.48, scratch project `AL`:
+
+  ```bash
+  TZ=America/New_York lotar due-date AL-1 "2026-11-01 01:30"   # repeated hour: Invalid date format, exit 1
+  TZ=America/New_York lotar due-date AL-1 "2026-03-08 02:30"   # skipped hour: the same
+  TZ=America/New_York lotar due-date AL-1 "2026-11-01 03:30"   # same day, other hour: saved
+  TZ=Europe/Berlin lotar stats changed --since "2026-10-25 02:30"                 # Invalid --since value
+  TZ=Europe/Berlin lotar sprint create --label s1 --starts-at "2027-03-28 02:30"  # Invalid date/time
+  ```
+
+  ## Cause
+
+  `parse_local_naive_datetime_to_utc` in `crates/lotar-core/src/utils/time.rs` takes a local time only when it is `unambiguous()`. Every reader of such dates goes through it: due dates, sprint dates, `--since` and `--until`, automation date conditions, and `parse_stored_due` for a value already in a ticket file (that one from reading the code, not tried).
+
+  ## Fix
+
+  Use the rule `local_day_start` in the same file already follows (jiff's "compatible" choice): a repeated time means the first of the two, a skipped time moves forward by the length of the gap.
+
+  ## Done when
+
+  - [ ] Failing tests come first, for a repeated and a skipped hour, with a fixed time zone (start from `crates/lotar-lib/tests/dev1797_sprint_length_dst_test.rs`).
+  - [ ] `2026-11-01 01:30` in New York is saved as `2026-11-01T05:30:00Z`, `2026-03-08 02:30` as `2026-03-08T07:30:00Z`.
+  - [ ] Due dates, sprint dates and `--since`/`--until` accept such times, with a space or a `T`.
+  - [ ] A due date stored by hand in that form is read the same way.
+  - [ ] A really malformed date still gives today's error.
+  - [ ] The help page that describes date formats says in one line which time is used.
+tags:
+- backend
+- spare
+history:
+- at: 2026-12-26T22:40:01.142247+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-26T22:40:04.001895+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: file:crates/lotar-core/src/utils/time.rs
+- at: 2026-12-26T22:40:14.290047+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1913"]}'
+- at: 2026-12-26T22:41:06.907204+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend
+    new: backend, spare
+- at: 2026-12-26T22:41:07.838901+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

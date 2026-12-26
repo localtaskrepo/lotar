@@ -378,11 +378,11 @@ pub(crate) fn stop_cancelled_thread(job_id: &str, tasks_dir: &std::path::Path, t
     });
 }
 
-/// A completed t3 job settles its thread in T3 Code once the end rules moved
-/// the ticket on (owner 2026-11-17), so the sidebar keeps only the threads
-/// that still need someone. A ticket that waits for a person keeps its thread
-/// active, and a settle that can't happen is a job note only (DEV-710).
-pub(crate) fn settle_t3_thread(job_id: &str, ticket_id: &str, tasks_dir: &std::path::Path, config: &ResolvedConfig) {
+/// A completed t3 job settles its thread in T3 Code once its end rules ran
+/// (owner 2026-11-17), also while the ticket waits for a person: the question
+/// is on the ticket, the thread only a record (owner 2026-12-26, DEV-1909). A
+/// settle that can't happen is a job note only (DEV-710).
+pub(crate) fn settle_t3_thread(job_id: &str, config: &ResolvedConfig) {
     let job = JOB_REGISTRY.lock().ok().and_then(|registry| {
         registry.jobs.get(job_id).map(|state| (state.record.runner.clone(), state.record.agent_profile.clone(), state.record.session_id.clone()))
     });
@@ -397,10 +397,6 @@ pub(crate) fn settle_t3_thread(job_id: &str, ticket_id: &str, tasks_dir: &std::p
         note("The T3 Code thread was not settled: the job has no harnessmux session.".to_string());
         return;
     };
-    if let Some(waits) = ticket_waits_for_a_person(tasks_dir, ticket_id) {
-        note(format!("The T3 Code thread stays active: {ticket_id} {waits}."));
-        return;
-    }
     let record = match crate::services::agent_runner::registry().load(&session) {
         Ok(record) => record,
         Err(err) => {
@@ -668,8 +664,8 @@ impl RunnerBackend for T3 {
         ("settling its T3 Code thread", "settling kept T3 Code threads")
     }
 
-    fn settle(&self, job_id: &str, ticket_id: &str, tasks_dir: &std::path::Path, config: &ResolvedConfig) {
-        settle_t3_thread(job_id, ticket_id, tasks_dir, config);
+    fn settle(&self, job_id: &str, config: &ResolvedConfig) {
+        settle_t3_thread(job_id, config);
     }
 
     fn stop_cancelled(&self, job_id: &str, tasks_dir: &std::path::Path, ticket_id: &str, agent: Option<&str>, thread: &str) {

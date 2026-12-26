@@ -1,7 +1,7 @@
 //! T3 Code threads lotar kept active (DEV-747). A job settles its own
-//! thread only when it completes and its ticket waits for nobody, so the
-//! threads of failed or cancelled jobs, and of jobs that ended while the
-//! ticket waited for a person, stayed active for good. Such a thread is
+//! thread only when it completes (also when its ticket then waits for a
+//! person, DEV-1909), so the threads of failed or cancelled jobs, and those
+//! T3 Code refused to settle, would stay active for good. Such a thread is
 //! settled once its ticket is done, or once the thread of a later job on the
 //! ticket is settled: that job moved the ticket on. A new job settles the
 //! threads of the ticket's earlier jobs, and a done ticket all of its

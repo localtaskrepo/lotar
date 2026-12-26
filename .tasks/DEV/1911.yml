@@ -1,15 +1,76 @@
 title: lotar push sends a one-word name of 8 or more letters to Jira as an account ID instead of looking it up
-status: Todo
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-26T21:51:30.589028+00:00
-modified: 2026-12-26T21:52:58.601340+00:00
+modified: 2026-12-26T22:31:40.568566+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1908
+  - DEV-1910
+comments:
+- date: 2026-12-26T22:23:02.748913+00:00
+  author: codex
+  text: |-
+    Plan to reproduce the missed lookup with the existing fake Jira.
+
+    - Check both user fields, the warning and remaining update, then narrow ID detection in `jira.rs` and document it.
+    - Coordinated shared files with DEV-1910. Run sync tests, lint and changed checks.
+  job: job-20261226T222142.459Z-29
+- date: 2026-12-26T22:25:05.561284+00:00
+  author: codex
+  text: |-
+    Reproduced both wrong IDs before the fix.
+
+    - The fake Jira PUT contained `Jonathan` and `jonathan-smith` as IDs. The old rule also rejected `accountId:x_y`.
+    - `npm run test:changed` passed. I edited embedded help during the first sync run, so the CLI freshness guard stopped it. Rerunning with the rebuilt binary.
+  job: job-20261226T222142.459Z-29
+- date: 2026-12-26T22:26:07.615849+00:00
+  author: codex
+  text: |-
+    Jira push now looks up one-word names for both user fields.
+
+    - `fd728cfba` narrows bare IDs in `jira.rs`. A nonempty `accountId:` value always wins. `docs/help/sync.md` explains both forms.
+    - `provider_tests.rs` reproduced the bad PUT, then verified the resolved assignee, skipped reporter, warning and updated summary against fake Jira.
+    - `cargo nextest` passed 125 tests, `npm run test:changed` passed 4 and `npm run lint` passed.
+    - No main overlap. Coordinated separate sections with DEV-1910. No guidance changes needed.
+  report:
+    commits:
+    - hash: fd728cfbaf2775a3d704f39600f94b56ec06edb6
+      what: Look up Jira names and preserve explicit and recognized bare IDs
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(/(^|::|_)sync/)' --no-fail-fast
+      result: passed
+      reason: 125 tests after rebuild
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 4 doc link tests
+    - command: git diff --cached --check
+      result: passed
+    - command: git merge-tree --write-tree main WIP
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: merge only
+    next: Review fd728cfba, then merge through automation
+  job: job-20261226T222142.459Z-29
+- date: 2026-12-26T22:31:17.112169+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Reviewed `fd728cfba` (`main..HEAD`) across `crates/lotar-lib/src/services/sync_service/jira.rs`, `crates/lotar-lib/src/services/sync_service/provider_tests.rs`, and `docs/help/sync.md`, plus `apply_jira_field` in `payloads.rs`, recent `main` commits, and related tickets `DEV-1908` / `DEV-1910`.
+    - All `Done when` items hold: `normalize_jira_account_id` always honors nonempty `accountId:<id>` and only infers 24-char ASCII alphanumeric IDs containing a digit or `<digits>:<rest>`, so one-word names like `Jonathan` and `jonathan-smith` go through user lookup for both `assignee` and `reporter`, skipping unmatched fields with the existing warning while pushing other fields.
+    - Reran `node ~/Development/standards/scripts/worktree.ts create`, `cargo nextest run --cargo-profile dev -E 'test(/(^|::|_)sync/)' --no-fail-fast`, `npm run lint`, and `npm run test:changed` (4 tests in `docLinks.spec.ts`); all passed with a clean working tree. No findings or follow-up tickets.
+  job: job-20261226T222919.235Z-33
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acd16d2b2f80d6be8f8af9c25212b0e14949250821a3b2dee37ab68525177f3dd
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Add6ac366f074b292ffbaca54e9b00c771711b88b367bbbe5c52003bd3791a38b
 description: |-
   Found in DEV-1908, reproduced with lotar 0.18.0-next.47 against a local fake Jira (not a real site).
 
@@ -50,3 +111,52 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-26T22:22:18.643036+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-26T22:22:24.870122+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acd16d2b2f80d6be8f8af9c25212b0e14949250821a3b2dee37ab68525177f3dd
+- at: 2026-12-26T22:23:04.378965+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1910"]}'
+- at: 2026-12-26T22:26:19.705121+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-26T22:29:29.374286+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Add6ac366f074b292ffbaca54e9b00c771711b88b367bbbe5c52003bd3791a38b
+- at: 2026-12-26T22:31:17.649050+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: sync, spare
+    new: sync, spare, review-passed
+- at: 2026-12-26T22:31:40.568566+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: sync, spare, review-passed
+    new: sync, spare
+fix_provider: codex

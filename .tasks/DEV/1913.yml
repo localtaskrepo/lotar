@@ -1,12 +1,71 @@
 title: 'Spare pass (2026-12-25T07, round 21): repo health and quality for @localtaskrepo/lotar'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-26T21:53:07.594603+00:00
-modified: 2026-12-26T21:53:15.087364+00:00
+modified: 2026-12-26T22:40:27.809206+00:00
 effort: 1.71pt
+relationships:
+  related:
+  - DEV-123
+  - DEV-1423
+  - DEV-1915
+  - DEV-1916
+comments:
+- date: 2026-12-26T22:40:12.853754+00:00
+  author: claude
+  text: |-
+    Found two small bugs and filed a ticket for each. No code changed, so there is nothing to commit or merge.
+
+    **Filed**
+    - DEV-1915: a date with a time in the hour a clock change skips or repeats (`2026-11-01 01:30` in New York) is refused as an invalid date. Reproduced for due dates, sprint starts and `--since`.
+    - DEV-1916: `lotar changelog` and `lotar task diff --fields` don't show changed acceptance criteria. Reproduced in a scratch project.
+
+    **Security and dependencies**
+    - No open GitHub alerts, no known vulnerabilities, no unused Rust dependencies.
+    - 10 small npm updates wait for your monthly pass, plus two major ones: `mermaid` 13 and TypeScript 7 (DEV-123). Outdated Rust crates were not checked.
+
+    **Seen, not filed**
+    - New: `.tasks/DEV/automation.yml` is one commit behind the copy in standards. `repos.ts lotar` reports it; `--fix` copies the standard one over if ours has no local edits. I left it alone.
+    - Known: `AGENTS.md` is at 8.0 KB, and DEV-1423 is past its due date (2026-12-24).
+    - Known: `knip` lists 8 unused exported types.
+
+    **Not looked at**: the web UI in a browser, test coverage, a full comparison of docs and code. Of the four skills the ticket names, only `deslop` exists in standards, and with no diff there was nothing to run it on.
+
+    Filed: DEV-1915, DEV-1916
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: GitHub security alerts
+      result: passed
+    - command: npx knip
+      result: failed
+      reason: 8 unused exported types, same count as earlier passes
+    - command: repos.ts lotar
+      result: failed
+      reason: 3 findings, listed above
+    - command: npm run lint
+      result: not_run
+      reason: no code changed
+    - command: npm test
+      result: not_run
+      reason: no code changed
+    - command: npm run smoke
+      result: not_run
+      reason: no code changed
+    - command: scorecard.ts
+      result: not_run
+      reason: measures agent work, not this repo
+    next: None here; DEV-1915 and DEV-1916 wait for the planner
+  job: job-20261226T223518.907Z-38
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aabe5b70fc8f6962186abe0a8cb801068f8abd677dc89af9fb945f862f6940ebe
 description: |-
   Spare-work pass (repo) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -38,3 +97,28 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-26T22:36:24.291930+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-26T22:36:42.728424+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aabe5b70fc8f6962186abe0a8cb801068f8abd677dc89af9fb945f862f6940ebe
+- at: 2026-12-26T22:40:14.289245+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-1423","DEV-1915","DEV-1916"]}'
+- at: 2026-12-26T22:40:27.809206+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

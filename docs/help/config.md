@@ -364,7 +364,7 @@ The last command clears the project override, so the project inherits the global
 - Waiting for you (`waiting_count`, the web UI button): `issue.waiting_states` only.
 - The blocked tickets in [`lotar sprint summary`](./sprints.md): `issue.blocked_states` only.
 - The status feed's `waiting` list, the insights' waiting time and the agent worktree's [`waiting_run`](./agent.md#build-output-while-a-ticket-waits): both lists. `has:on_hold` ([list](./list.md)) finds the tickets in either.
-- An agent job's T3 Code thread stays active while its ticket is in a waiting state; a thread that waits for an answer hands the ticket back in the first waiting state.
+- An agent job's T3 Code thread that waits for an answer hands the ticket back in the first waiting state (`issue.waiting_states`).
 - A job held back for open prerequisites ([automation](./automation.md)) sets the first blocked state.
 
 ```yaml

@@ -3,7 +3,7 @@
 //! registry, saved jobs, worktrees and host waits through this module only.
 
 pub use super::events::{prune_finished_jobs, record_and_emit};
-pub use super::finalize::{active_record_of, carry_outcome, ticket_state, ticket_waits_for_a_person, update_job};
+pub use super::finalize::{active_record_of, carry_outcome, ticket_state, update_job};
 #[cfg(feature = "machine")]
 pub use super::host_placement::{close_dropped_waits_on_host, hosts_waited_on};
 pub use super::process::{REPORTER_VAR, RunningJobSlot, make_job_id};

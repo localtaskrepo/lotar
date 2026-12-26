@@ -1,11 +1,10 @@
 title: 'Standards server: one unnamed background thread is busy 54 to 76 % of the time on next.39'
-status: Todo
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
 created: 2026-12-26T08:42:14.147800+00:00
-modified: 2026-12-26T21:31:14.707746+00:00
+modified: 2026-12-26T22:21:37.068496+00:00
 due_date: 2026-12-26T20:00:00+00:00
 effort: 2.24pt
 relationships:
@@ -128,10 +127,26 @@ comments:
       reason: this Mac still runs next.43, the fix ships first in next.44
     next: 'From 2026-12-26 12:00 PST: check that lotar --version prints 0.18.0-next.44 or later and the server was restarted on it, then run sample <pid of the standards server> 60 5 while jobs wait in its memory; under 20 % busy closes the second box'
   job: job-20261226T172320.690Z-20
+- date: 2026-12-26T22:21:19.955200+00:00
+  author: codex
+  text: |-
+    The Standards queue watcher was 8.6% busy on `next.48`, down from 53.5% and 76.1% on `next.39`.
+
+    - `sample 37475 60 5` at 14:19 PST on Dec 26. The machine had 15–16 running jobs and the server held 1 waiting job throughout, versus 9 waiting in the 89.3% sample on `next.40`.
+    - Matched `watch_pending_queue` in `agent_job_service/dispatch.rs` to `0x48d1a4` via `xcrun llvm-objdump` (500 ms sleep, 5× rest, 30 s cap). Counted all three stack groups, including 290 samples in macOS dispatch queues. 8,144 of 8,911 were in `__semwait_signal`. Even counting only the 7,389 loop sleeps as idle gives 17.1% busy.
+    - `lsof` confirmed the running binary. `7dbfbf3bc` is in `v0.18.0-next.48` and on `main`. The old branch commit `525ea17d1` differs only in `.tasks`. No code changes or new commit. No guidance finding.
+  report:
+    checks:
+    - command: sample 37475 60 5
+      result: passed
+      reason: 767/8911 busy (8.6%, below 20%)
+    next: Close after live verification. No further merge needed.
+  job: job-20261226T221831.541Z-25
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7c61bb1fa61fbf77ebcad9998456bbe35c1131af58b6df3317bd2a8fe2c48992
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac44488035b7861fc85149b039e0fb120da64cce5e5b7576fb11580a2e7a8d88f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af602c191a9caffcf9b318dfcaa65838b1214a0ebe8c996736c09148d64e6be46
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8629b26fee8924f362df56c6a9b7f86562a52e4781c98a1ffa072bc4e399ffb9
 releases:
 - 34
 description: |-
@@ -146,7 +161,7 @@ description: |-
 
   ## Done when
   - [x] The thread and its repeated work are named.
-  - [ ] It is busy under 20 % of a 60 s sample while jobs run, measured before and after, or the reason it can't be is noted.
+  - [x] It is busy under 20 % of a 60 s sample while jobs run, measured before and after, or the reason it can't be is noted.
 tags:
 - health
 - spare
@@ -353,4 +368,28 @@ history:
   changes:
   - field: assignee
     new: '@fix'
-fix_provider: claude
+- at: 2026-12-26T22:19:07.981670+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-26T22:19:09.498613+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8629b26fee8924f362df56c6a9b7f86562a52e4781c98a1ffa072bc4e399ffb9
+- at: 2026-12-26T22:21:18.276223+00:00
+  actor: codex
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T22:21:37.068496+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: codex

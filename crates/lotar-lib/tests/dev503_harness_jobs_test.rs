@@ -2593,32 +2593,36 @@ fn a_completed_t3_job_settles_its_thread_once_the_ticket_moves_on() {
     assert!(job_logs(&fixtures).contains("Settled the T3 Code thread https://t3.test/thread-0"), "the job says so");
 }
 
-/// DEV-652: a thread whose ticket waits for a person, or whose job failed, stays active in T3 Code, and a settle T3
-/// Code refuses is a note: the job still completes.
+/// DEV-1909 (owner 2026-12-26, "Yes, settle them"): a completed job's thread is settled also while its ticket waits for
+/// a person, as the question is on the ticket.
 #[test]
-fn a_t3_thread_stays_active_while_its_ticket_waits_or_its_job_failed() {
-    let (fixtures, _env) = t3_harness("");
-    let root = fixtures.get_temp_path();
-    let rules = |set: &str| {
+fn a_completed_t3_job_settles_its_thread_while_its_ticket_waits_for_a_person() {
+    for set in ["{ status: HelpNeeded, assignee: mallox }", "{ status: InProgress, assignee: mallox }"] {
+        let (fixtures, _env) = t3_harness("");
+        let root = fixtures.get_temp_path();
         lotar::services::automation_service::AutomationService::set(
             &fixtures.tasks_root,
             None,
-            &format!("automation:\n  rules:\n    - name: End\n      on:\n        job_completed:\n          set: {set}\n"),
+            &format!("automation:\n  rules:\n    - name: Ask\n      on:\n        job_completed:\n          set: {set}\n"),
         )
         .expect("automation rules");
-    };
-    rules("{ status: InProgress, assignee: mallox }");
-    run_t3(&fixtures, "review").success();
-    rules("{ status: HelpNeeded }");
-    run_t3(&fixtures, "review").success();
-    rules("{ status: Done }");
-    std::fs::write(root.join("failed-thread-2"), "").unwrap();
+        run_t3(&fixtures, "review").success();
+        assert_eq!(mcp_calls(root, "t3_thread_organize"), vec![serde_json::json!({"threadId": "thread-0", "action": "settle"})], "{set}");
+        assert!(job_logs(&fixtures).contains("Settled the T3 Code thread https://t3.test/thread-0"), "{set}: the job says so");
+    }
+}
+
+/// DEV-652: a thread whose job failed stays active in T3 Code, and a settle T3 Code refuses is a note: the job still
+/// completes.
+#[test]
+fn a_t3_thread_stays_active_when_its_job_failed_or_t3_code_refuses() {
+    let (fixtures, _env) = t3_harness("");
+    let root = fixtures.get_temp_path();
+    std::fs::write(root.join("failed-thread-0"), "").unwrap();
     run_t3(&fixtures, "review").failure();
     assert_eq!(mcp_calls(root, "t3_thread_organize"), Vec::<serde_json::Value>::new(), "no thread was settled");
-    let logs = job_logs(&fixtures);
-    assert!(logs.contains("The T3 Code thread stays active: TEST-1 is InProgress, assigned to mallox."), "{logs}");
-    assert!(logs.contains("The T3 Code thread stays active: TEST-1 is HelpNeeded."), "{logs}");
     std::fs::write(root.join("organize-error"), "T3 Code refuses").unwrap();
+    std::fs::remove_file(root.join("failed-thread-0")).unwrap();
     run_t3(&fixtures, "review").success();
     assert!(job_logs(&fixtures).contains("The T3 Code thread was not settled: "), "the refusal is a note");
 }
@@ -2690,18 +2694,16 @@ fn a_later_thread_the_list_leaves_out_counts_as_settled() {
     // Each look runs: none waits out the look interval.
     let _look = EnvVarGuard::set("LOTAR_AGENT_RESUMED_LOOK_SECONDS", "0");
     let root = fixtures.get_temp_path();
-    lotar::services::automation_service::AutomationService::set(
-        &fixtures.tasks_root,
-        None,
-        "automation:\n  rules:\n    - name: Ask\n      on:\n        job_completed:\n          set: { status: InProgress, assignee: mallox }\n",
-    )
-    .expect("automation rules");
+    // Both jobs fail, so their threads stay active; the threads complete after it, as DEV-729's did.
     // Without a list, the later job's start doesn't settle the earlier thread (DEV-876).
-    run_t3(&fixtures, "fix").success();
-    run_t3(&fixtures, "review").success();
+    for (profile, failed) in [("fix", "failed-thread-0"), ("review", "failed-thread-1")] {
+        std::fs::write(root.join(failed), "").unwrap();
+        run_t3(&fixtures, profile).failure();
+        std::fs::remove_file(root.join(failed)).unwrap();
+    }
     std::fs::write(root.join("list-threads"), "").unwrap();
     AgentJobService::adopt_resumed_t3_threads(&fixtures.tasks_root);
-    assert!(settled_threads(root).is_empty(), "the later thread is listed unsettled: the ticket waits for mallox");
+    assert!(settled_threads(root).is_empty(), "the later thread is listed unsettled");
     std::fs::write(root.join("hidden-thread-1"), "").unwrap();
     AgentJobService::adopt_resumed_t3_threads(&fixtures.tasks_root);
     assert_eq!(settled_threads(root), vec!["thread-0"], "the unlisted later thread counts as settled, and isn't settled itself");
@@ -2709,21 +2711,20 @@ fn a_later_thread_the_list_leaves_out_counts_as_settled() {
     assert_eq!(settled_threads(root), vec!["thread-0"], "a later look settles nothing more");
 }
 
-/// DEV-747: a thread whose job ended while its ticket was HelpNeeded stays active until the ticket is done, however it
-/// got there; the look `lotar serve` runs at its start and every 30 seconds settles it then.
+/// DEV-747: a failed job's thread stays active until its ticket is done, however it got there; the look `lotar serve`
+/// runs at its start and every 30 seconds settles it then.
 #[test]
-fn a_helpneeded_jobs_thread_is_settled_once_the_ticket_is_done() {
+fn a_failed_jobs_thread_is_settled_once_the_ticket_is_done() {
     let (fixtures, _env) = t3_harness("");
+    // Each look runs: none waits out the look interval.
+    let _look = EnvVarGuard::set("LOTAR_AGENT_RESUMED_LOOK_SECONDS", "0");
     let root = fixtures.get_temp_path();
     std::fs::write(root.join("list-threads"), "").unwrap();
-    lotar::services::automation_service::AutomationService::set(
-        &fixtures.tasks_root,
-        None,
-        "automation:\n  rules:\n    - name: Ask\n      on:\n        job_completed:\n          set: { status: HelpNeeded, assignee: mallox }\n",
-    )
-    .expect("automation rules");
-    run_t3(&fixtures, "review").success();
-    assert!(settled_threads(root).is_empty(), "the ticket waits for mallox");
+    std::fs::write(root.join("failed-thread-0"), "").unwrap();
+    run_t3(&fixtures, "review").failure();
+    std::fs::remove_file(root.join("failed-thread-0")).unwrap();
+    AgentJobService::adopt_resumed_t3_threads(&fixtures.tasks_root);
+    assert!(settled_threads(root).is_empty(), "the ticket is open and no later job moved it on");
     let update = lotar::api_types::TaskUpdate { status: Some("Done".into()), ..Default::default() };
     TaskService::update(&mut fixtures.create_storage(), "TEST-1", update).unwrap();
     AgentJobService::adopt_resumed_t3_threads(&fixtures.tasks_root);

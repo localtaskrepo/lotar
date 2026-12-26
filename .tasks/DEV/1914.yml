@@ -1,0 +1,78 @@
+title: Automation end rules can't see a status set while the job runs, so a ticket set Blocked still starts the next agent
+status: InProgress
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-26T22:34:35.647831+00:00
+modified: 2026-12-26T22:41:24.560381+00:00
+effort: 2.28pt
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3239f3b4c5a5afe7143f75e76f1c944043705a418d068769e76523647f528459
+description: |-
+  A ticket someone sets to a waiting status while its job runs still gets that job's end rules, and they can start the next agent. A rule can't prevent it: its conditions see the ticket before the recorded status is applied. Found in STD-1500 (2026-12-26), reproduced with lotar 0.18.0-next.48.
+
+  ## Reproduced
+
+  Scratch tasks folder, `command` profiles `review`, `merge` and `fix`. While the review job runs, tag the ticket with its verdict and run `lotar status <ID> Blocked` (recorded for the job's end). The end rules skip a ticket with status `Blocked`.
+
+  - Verdict passed: the ticket ends `Blocked`, assigned to `@merge`, with a merge job queued.
+  - Verdict blocked: the `fix` job starts and runs; the ticket ended `Done`, not `Blocked`.
+
+  An `updated` rule that clears the assignee when the recorded status is applied is too late: it dropped the queued merge (3 of 3 runs), but the `fix` job had already started (3 of 3 runs).
+
+  ## Cause
+
+  `apply_job_event_with` in `crates/lotar-agent/src/services/automation_service.rs` matches the rules first and reads the recorded outcome (`peek_outcome`) after that. The outcome only replaces the actions' `set.status` and `set.assignee`; a recorded status leaves the rule's assignee, and so its agent start, in place.
+
+  ## Proposed fix
+
+  A job condition on the recorded status, next to `error` and `pause` in `AutomationJobCondition`:
+
+  ```yaml
+  when:
+    all:
+      - not: { job: { status: Blocked } }
+  ```
+
+  It takes any field condition. A job with no recorded status has no value (`exists: false`). Status names come from the rule, none from code.
+
+  ## Done when
+
+  - [ ] `job: { status: ... }` matches the status recorded while the job ran, on `job_completed`, `job_failed` and `job_cancelled`, also for a job end kept for a later look
+  - [ ] A test: a status recorded during a job, with an end rule that excludes it, starts no agent and leaves the assignee as it was
+  - [ ] `docs/help/automation.md` (Job conditions) and `docs/help/agent.md` (Status and assignee during a job) describe it
+  - [ ] The installed lotar accepts it: an older one rejects a rules file with the unknown key, so STD-1500 changes its rules only after that
+tags:
+- agent
+- spare
+custom_fields:
+  finding: automation:job-recorded-status
+history:
+- at: 2026-12-26T22:34:40.256295+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-26T22:36:55.273901+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent
+    new: agent, spare
+- at: 2026-12-26T22:36:58.205008+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-26T22:41:12.992565+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-26T22:41:24.560381+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3239f3b4c5a5afe7143f75e76f1c944043705a418d068769e76523647f528459

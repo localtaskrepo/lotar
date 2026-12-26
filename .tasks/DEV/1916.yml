@@ -1,0 +1,67 @@
+title: lotar changelog and task diff --fields leave out changed acceptance criteria
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-26T22:39:59.266232+00:00
+modified: 2026-12-26T22:41:16.897012+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-1657
+  - DEV-1913
+references:
+- file: crates/lotar-lib/src/services/task_field_diff.rs
+description: |-
+  `lotar changelog` prints "No task changes." when only a ticket's acceptance criteria changed, and `lotar task diff --fields` prints "No field-level changes detected". Acceptance criteria are what a ticket has to meet, so a reviewer who relies on these commands misses the change. DEV-1657 added the other missing fields to both commands, but not this one.
+
+  ## Seen
+
+  lotar 0.18.0-next.48, scratch project `BE` with everything committed:
+
+  1. Set `acceptance_criteria` to `["A works", "B works"]` on `BE-3` with the MCP tool `task_update`. The file and the ticket's history have the change, and `lotar show BE-3` lists both criteria.
+  2. `lotar changelog` says "No task changes."; its JSON has `"count": 0`.
+  3. After a commit, `lotar changelog HEAD~1` says the same, and `lotar task diff BE-3 --fields` says "No field-level changes detected between these commits." Without `--fields` the diff shows the new lines.
+
+  ## Cause
+
+  `field_changes` in `crates/lotar-lib/src/services/task_field_diff.rs` lists the compared fields by hand, and `acceptance_criteria` isn't among them. Both commands use it.
+
+  ## Done when
+
+  - [ ] Failing tests come first, one for `lotar changelog` (working tree and `<ref>`) and one for `lotar task diff --fields`.
+  - [ ] Both commands list `acceptance_criteria`; JSON has the full old and new values.
+  - [ ] In the changelog's text output a long value is a short note, as for `description`, so a ticket stays on one line.
+  - [ ] Every other stored field of `Task` is either compared or left out on purpose (`modified`, `history`), and a test or an exhaustive destructuring makes a newly added field fail until someone decides.
+  - [ ] `docs/help/changelog.md` and `docs/help/history.md` name the field.
+tags:
+- cli
+- spare
+history:
+- at: 2026-12-26T22:40:04.117103+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: file:crates/lotar-lib/src/services/task_field_diff.rs
+- at: 2026-12-26T22:40:05.735954+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-26T22:40:14.290438+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1913"]}'
+- at: 2026-12-26T22:41:16.587212+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-26T22:41:16.897012+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

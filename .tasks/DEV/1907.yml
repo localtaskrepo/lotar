@@ -1,16 +1,16 @@
 title: lotar release backlog with a query that matches nothing says every open ticket is in a release
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-26T19:51:28.033744+00:00
-modified: 2026-12-26T21:41:49.139222+00:00
+modified: 2026-12-26T22:07:44.705236+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1903
   - DEV-1902
+  - DEV-1523
 comments:
 - date: 2026-12-26T21:34:51.136672+00:00
   author: claude
@@ -61,9 +61,48 @@ comments:
       reason: 0 UI/smoke specs reach the 2 changed Rust files
     next: Merge
   job: job-20261226T213934.105Z-29
+- date: 2026-12-26T22:02:25.682078+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1907` is in `main`.
+
+    - Rebased `agent/DEV-1907` onto `main` (`665557b97937`): `0376bfb954eb`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 15 min on `0376bfb954eb`: https://github.com/localtaskrepo/lotar/actions/runs/52013226696
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1907` onto `main` (`bcb2d81adfc6`): `a80d577bd4c0`
+    - The CI run passed on `0376bfb954eb`, and the rebase onto `main` was clean: `a80d577bd4c0` landed without a new run
+    - Fast-forwarded `main` to `a80d577bd4c0`
+    - Amended the pending `.tasks` changes into the merged commit: `943c145971b0`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 943c14597
+      what: DEV-1907 lotar release backlog with a query that matches nothing says every open ticket is in a release
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52013226696, on `0376bfb954eb` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52013226696, on `0376bfb954eb` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52013226696, on `0376bfb954eb` before a clean rebase'
+- date: 2026-12-26T22:07:31.480541+00:00
+  author: automation
+  text: DEV-1907 is on main (`@localtaskrepo/lotar` at `943c14597`, `step lotar` at `943c14597`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 943c145971b046ab3045666c5336d484f72991c4
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeafef230a779c1a6a3724ec812d2ac7d0959bd6ccce5977456644e2d29a05896
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3cc0b7bbcd6e3949e7ce1166d06358134b54776f8ca23d4fda307c09f6764099
+releases:
+- 34
 description: |-
   `lotar release backlog <query>` prints "Every open ticket is in a release." whenever its list is empty, even if only the query matched nothing.
 
@@ -154,5 +193,44 @@ history:
     new: '@merge'
   - field: tags
     old: cli, spare, review-passed
+    new: cli, spare
+- at: 2026-12-26T22:02:29.445154+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, live-pending
+- at: 2026-12-26T22:07:31.256733+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-26T22:07:31.855450+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-26T22:07:32.205220+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-pending
+    new: cli, spare, live-closing
+- at: 2026-12-26T22:07:33.379385+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-26T22:07:44.340637+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-26T22:07:44.705236+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-closing
     new: cli, spare
 fix_provider: claude
