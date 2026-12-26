@@ -1,0 +1,253 @@
+title: 'Automation: a rule''s comment can ask a question with options'
+status: Done
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@merge'
+created: 2026-11-24T21:03:41.684865+00:00
+modified: 2026-12-01T16:34:24.875001+00:00
+relationships:
+  blocks:
+  - DEV-796
+  - DEV-878
+  - DEV-879
+  related:
+  - DEV-796
+  - DEV-488
+  - DEV-878
+  - DEV-879
+  - DEV-853
+  - DEV-884
+  - DEV-949
+  - DEV-968
+comments:
+- date: 2026-11-25T08:02:46.204900+00:00
+  author: claude
+  text: |-
+    A rule's `comment:` can now ask a question with options; answering applies the option's `set`.
+
+    - `comment:` keeps the string form and also takes `{ text, question: { options: [{ key, label, set }], recommended, multiple, other } }` (`AutomationComment` in `crates/lotar-agent/src/automation/types.rs`)
+    - Written by `automation` through the new `TaskService::ask_question_with_context`, so it fires no `on.commented` rules; `text` and labels take templates
+    - Saving rules and `lotar config validate` refuse bad questions with `Rule '<name>' (<event>): comment question: ...`. `config validate` now also checks the scope's `automation.yml`; the standards rules file gives warnings only, no errors
+    - `lotar automation simulate` shows `Ask: ...` with the options
+    - Web rule builder: a rule with a question is YAML-only, so the builder can't drop it; summaries say `ask`. Only `view/utils` changed (no page, component or style), so no ui tag or screenshots
+    - REST/OpenAPI unchanged: rules travel as YAML text
+    - Docs: `docs/help/automation.md#asking-a-question`, `docs/help/config.md`. The example was run end to end in a scratch workspace
+    - Guidance: no durable finding
+  report:
+    commits:
+    - hash: 01daa6380
+      what: comment action takes { text, question }; validation, config validate, simulate, UI guard, docs
+    checks:
+    - command: cargo nextest run --workspace -E 'test(dev852) | test(validate) | test(automation) | test(question)'
+      result: passed
+      reason: 244 tests
+    - command: vitest view/__tests__/automationRules*.spec.ts AutomationRulesEditor.spec.ts
+      result: passed
+    - command: cargo clippy --all-targets --all-features -- -D warnings
+      result: passed
+    - command: cargo fmt --all --check
+      result: passed
+    - command: vue-tsc --project view/tsconfig.json --noEmit
+      result: passed
+    - command: npx prettier --check <changed files>
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites (owner 2026-11-22, DEV-797)
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review on another model, then merge
+- date: 2026-11-25T20:00:56.825955+00:00
+  author: claude
+  text: |-
+    Review: passed. `01daa6380` does what "Done when" asks. Two minor findings are filed as tickets.
+
+    - Read: the ticket, DEV-796/DEV-488, the whole diff (`git diff main...HEAD`), AGENTS.md, and the touched files' recent commits on main. The branch merges cleanly onto main `56de78e33` (`git merge-tree`). `npm ci` passed.
+    - Reran: `cargo nextest run -p lotar-agent checks_comment_questions`, `cargo nextest run --test integration dev852` (3/3), `cargo nextest run -p lotar-agent -p lotar-tasks automation question` (85/85), `npx vitest run view/__tests__/automationRules.spec.ts` (10/10). All passed.
+    - Ran by hand in a scratch workspace:
+      - The docs example runs end to end: `simulate` shows `Ask:` with the options and the recommended one, `automation run` posts the question as `automation`, `list --has question` finds it, and `--answer hand` sets the assignee.
+      - A bad question in a hand-edited file fails at run time: the error goes to stderr, no comment is written, and the `set`/`add` that come before it still apply.
+    - The claim that `config validate` now also checks automation files holds. I checked every repo under `~/Development` that has a `.tasks/**/automation.yml` (lotar DEV and standards included): no errors. No CI step runs `config validate`.
+    - REST: simulate's new action kind `ask_question` isn't in the `docs/openapi.json` list, but that list is marked "e.g." and already leaves out `tell_agent` and others, so it needs no change.
+    - Already true before this change, no ticket: a value of the wrong type (`multiple: maybe`) gives serde's `data did not match any variant of untagged enum AutomationRuleSet`, which doesn't name the rule. This happens for any action field, not only questions.
+    - Minor findings, filed:
+      - [DEV-878](https://lotar.pyxzl.net/task/DEV-878): in `automation_service.rs:3072`, `expand_comment` took over `append_automation_comment`'s doc comment.
+      - [DEV-879](https://lotar.pyxzl.net/task/DEV-879): in `view/utils/automationRules.ts:790`, the builder says "comments with a question" for a `comment:` map that has no question.
+    - UI: there is no `ui` tag and only `view/utils` changed (no pages, components or styles), so there was no screenshot review.
+- date: 2026-11-26T01:26:55.480804+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-852` onto `main` conflicts in `crates/lotar-lib/tests/integration.rs`; lotar aborted the rebase, `agent/DEV-852` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
+- date: 2026-11-26T02:07:49.218096+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `2e49a88db` is on main and origin.
+
+    - Rebase conflict in `crates/lotar-lib/tests/integration.rs`: two `mod` lines in the list (main's `dev842_…`, the branch's `dev852_…`). I kept both
+    - Main then moved on (DEV-853 `c7d2b1663`), so I rebased again with no conflict and reran the checks
+    - `npm ci`, `lint:agent` and `test:agent` passed on both rebases. `smoke` passed 411/411 on the first rebase
+    - The second smoke run had 2 UI timeouts, `ui.relationships` ("exposes Dependencies in navigation…") and `ui.sync-scope` ("editor saves global edits…"). Both pass alone (27/27), and DEV-852 touches neither
+    - Wall-clock test: `tests/ui.relationships.smoke.spec.ts` now runs in the serial wall-clock group (`smoke/vitest.config.ts`), as AGENTS.md asks; `ui.sync-scope` was already there. I amended this into the DEV-852 commit, and full `smoke` then passed 411/411
+    - Main checkout's `.tasks` changes are amended into the merge commit
+    - Trust: not needed, no rule or config file changed
+    - Guidance: no durable finding
+  report:
+    commits:
+    - hash: 2e49a88db
+      what: rule comment can ask a question with options; ui.relationships smoke spec joins the wall-clock group
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+      reason: 411/411 after moving ui.relationships to wall-clock
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae300be0eb1776a74acd7f47cd42c1d251db1f4df2ca39cae4f189033f9da6082
+releases:
+- 12
+description: |-
+  A rule's `comment` action writes plain text only, so a rule that asks a person a choice has to shell out: `run: lotar comment --question ... --option ...`, which needs `lotar trust`. Found while drafting DEV-796 (built-in `agent-team` template): a shipped template can't rely on `run`, so its questions come out as prose without options. The owner chose to fix this first (DEV-796, 2026-11-24: "First fix the lotar gaps (question comments in rules, job reporter), then build").
+
+  ## Evidence
+
+  - `crates/lotar-agent/src/automation/types.rs` `AutomationAction.comment: Option<String>`
+  - standards `configs/lotar/automation.yml:671`: `env LOTAR_DEFAULT_REPORTER=automation sh -c 'lotar comment "$1" --question "$2" --option "fix: ..."'`
+  - `CommentQuestion`/`QuestionOption` (with `set`) already exist in `crates/lotar-core/src/types.rs` (DEV-488)
+
+  ## Proposal
+
+  - `comment:` keeps the string form and also takes a map: `{ text, question: { options: [{ key, label, set }], recommended, multiple, other } }`, the same fields `lotar comment --question` writes. `text` and labels take `${{...}}` templates.
+  - The question comment's author is `automation`, as other rule comments.
+  - `lotar config validate` and the automation validation refuse bad keys, duplicate keys, a `recommended` that is no option, and `set` fields an answer can't set (as `--set` does).
+  - `lotar automation simulate` shows the question and its options.
+
+
+  ## Done when
+
+  - [ ] `comment: "text"` works as before; `comment: { text }` without `question` writes the same plain comment
+  - [ ] A rule with `comment: { text, question }` writes a question comment by `automation` (no `on.commented` rules fire from it) that `lotar list --has question` finds and `lotar comment --answer <key>` answers, applying the option's `set`
+  - [ ] `text` and each option `label` expand `${{...}}` templates; `key`, `recommended` and `set` values are taken as written
+  - [ ] A `text` that expands to nothing posts nothing, as for a plain comment
+  - [ ] Invalid questions (no options, bad or duplicate key, empty label, `recommended` not an option, a `set` field an answer can't set, an unknown status/priority/type in `set`, an empty `text`, unknown keys in `comment` or `question`) are errors naming the rule, in the automation save (REST/web) and in `lotar config validate` (which now also checks the scope's automation file)
+  - [ ] A rule file edited by hand whose question is invalid fails that action at run time: no comment is written, the error is reported like other failed actions; the rule's other actions keep their usual order
+  - [ ] `lotar automation simulate` lists the question with its options and the recommended one
+  - [ ] The web rule builder shows a rule with a question comment as YAML-only (not editable there) so saving from the builder can't drop the question; rule summaries name the question
+  - [ ] docs/help/automation.md describes the map form with an example; REST/OpenAPI need no change (automation rules travel as YAML text)
+history:
+- at: 2026-11-24T21:03:47.328905+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-488"]}'
+- at: 2026-11-24T21:03:49.733987+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-24T21:04:34.642620+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-851"]}'
+- at: 2026-11-24T21:05:00.745186+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-796"]}'
+- at: 2026-11-25T07:46:14.312375+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-25T07:46:15.107392+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae300be0eb1776a74acd7f47cd42c1d251db1f4df2ca39cae4f189033f9da6082
+- at: 2026-11-25T07:48:50.212746+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +10 -3 lines
+- at: 2026-11-25T08:03:00.201445+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-25T20:00:38.973338+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-878"]}'
+- at: 2026-11-25T20:00:40.061338+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-879"]}'
+- at: 2026-11-25T20:01:07.491695+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-26T01:26:42.536772+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-878"]}'
+- at: 2026-11-26T01:27:07.624602+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-879"]}'
+- at: 2026-11-26T02:07:49.469729+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-853"]}'
+- at: 2026-11-26T02:07:56.045056+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-11-26T02:14:43.540877+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-884"]}'
+- at: 2026-11-26T17:48:49.884002+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#12'
+- at: 2026-11-29T20:38:31.911485+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-949"]}'
+- at: 2026-12-01T16:34:24.875001+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-968"]}'
+- at: 2026-12-26T18:21:03.017621+00:00
+  actor: claude
+  changes:
+  - field: archived

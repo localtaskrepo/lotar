@@ -1,0 +1,208 @@
+title: 'Status feed: a small standard endpoint with each instance''s running jobs, queue and who it waits on'
+status: Done
+priority: High
+type: Feature
+reporter: claude
+assignee: '@merge'
+created: 2026-11-25T21:43:44.403743+00:00
+modified: 2026-11-27T03:17:48.631088+00:00
+relationships:
+  related:
+  - DEV-797
+  - DEV-835
+  - DEV-837
+  - DEV-882
+  - DEV-883
+  - DEV-876
+  - DEV-860
+  - DEV-786
+  - DEV-903
+comments:
+- date: 2026-11-26T02:07:06.711209+00:00
+  author: claude
+  text: |-
+    Added `GET /api/status`: one small, versioned JSON document per instance, with every link absolute.
+
+    - `version: 1`, `instance` (`ui.name`, else the repo folder; `url` = `server.public_url`, else `http://<Host>`), `generated_at`
+    - `running`: jobs from this process's memory and the other processes' job records, with ticket, title, profile, started, `job_url` (`/agents?job=<id>`), `ticket_url`
+    - `queue`: `count`, `held` + `held_reason` (memory hold or paused queue), and entries in start order as `lotar agent queue` lists them (ticket, profile, queued_at, waits_for)
+    - `waiting`: HelpNeeded/Blocked tickets with assignee, `since` (when they got that status) and link
+    - Cheap: the waiting list is read in full once, then kept current ticket by ticket from the task events (the server's own writes and the file watcher). A full read happens again only after a project/config change or every 15 min. Code is in `crates/lotar-lib/src/services/status_feed.rs`
+    - Docs: `docs/openapi.json` (`StatusFeed` schemas), `docs/help/serve.md#status-feed`, `api-quick-reference.md`, `view/api/types.ts`
+    - Test: `crates/lotar-lib/tests/dev881_status_feed_test.rs` covers a running job, a memory-held queue, a HelpNeeded ticket and a Blocked ticket announced by an event
+    - Staff connector on the same Mac: `GET http://localhost:<port>/api/status`, server-side. It needs no auth, as for the other endpoints. It must not send a browser `Origin` from another site.
+    - No UI, no aggregation in lotar
+  report:
+    commits:
+    - hash: 7e1d92369
+      what: GET /api/status status feed, docs, tests
+    checks:
+    - command: cargo nextest run --test integration -E 'test(dev881) | test(openapi) | test(dev771) | test(contract)'
+      result: passed
+      reason: 74 tests
+    - command: cargo clippy -p lotar-lib -p lotar-core --all-targets
+      result: passed
+    - command: rustfmt + prettier --check on changed files
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: the merge runs the full gates (DEV-797)
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full gates (DEV-797)
+    - command: npm run smoke
+      result: not_run
+      reason: no UI change; the merge runs it
+    next: Review, then merge; then the staff aggregator page can read the feed
+- date: 2026-11-26T07:00:53.147347+00:00
+  author: claude
+  text: |-
+    Review: passed. `GET /api/status` in `7e1d92369` does everything "Done when" asks and nothing more.
+
+    - Read: the diff (11 files), the ticket, the fix agent's comment, `AGENTS.md`, and the code it relies on: `api_events::subscribe/emit`, the file watcher's `emit_watched_task` (`web_server.rs:1347`, started for every `serve` at `:193`), `AgentQueueService::overview` (the same source `lotar agent queue` uses) and `agent_active_jobs::list` (it drops dead owner pids).
+    - Done when: name and base URL (`ui.name`/folder, `server.public_url`/`Host`), running jobs with `job_url` (`/agents?job=` is a route `AgentJobs.vue` handles), the queue with count, held and reason, and the entries with what each waits for. The waiting list covers HelpNeeded and Blocked tickets with assignee, `since` and link. `version: 1`. `openapi.json`, `serve.md#status-feed`, `api_types.rs` and `types.ts` agree. No UI, no aggregation.
+    - Cheap per call: no ticket scan per call. The waiting list is updated ticket by ticket from task events; a full read runs only after a project or config change, or every 15 minutes.
+    - Staff on the same Mac: `http://localhost:<port>/api/status`, fetched server-side. Links use `public_url` (`https://lotar.pyxzl.net` in this repo's config), so they open from the phone too.
+    - Reran: `npm ci` passed; `cargo nextest run --test integration -E 'test(dev881) | test(openapi) | test(dev771) | test(contract)'` passed (74 tests); `cargo clippy -p lotar-lib -p lotar-core --all-targets` and `prettier --check` on the changed files passed. The worktree is clean afterwards.
+    - Merge note: main is 4 commits ahead, and `git merge-tree` shows a conflict only in the `mod` list of `crates/lotar-lib/tests/integration.rs` (one line each side). The rebase keeps both lines.
+    - Not run: `npm run lint`, `npm test`, `npm run smoke` (the merge runs them, DEV-797). No UI change, so no screenshots needed.
+    - No minor tickets filed.
+- date: 2026-11-26T17:28:10.117868+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-881` onto `main` conflicts in `crates/lotar-lib/tests/integration.rs`; lotar aborted the rebase, `agent/DEV-881` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
+- date: 2026-11-26T18:01:22.359978+00:00
+  author: claude
+  text: |-
+    Merged into main as `e709ce7e8`, not pushed: main has to be rebased onto `origin/main` first, which DEV-882 and DEV-883 are queued to do.
+
+    - First rebase: conflict in `crates/lotar-lib/tests/integration.rs`, two module lines side by side (`dev852_…` from main, `dev881_status_feed_test`). Kept both.
+    - Semantic conflict, found by lint: DEV-835 replaced `QueueOverview.pause` with `pauses: Vec<QueuePause>`, and DEV-837 added `disk: Option<DiskHold>`. `status_feed.rs` now sets `held_reason` from every hold (memory, disk, each pause), joined by `; `. The JSON format is unchanged. `docs/help/serve.md` and `docs/openapi.json` now mention the disk hold. I amended this into the ticket's commit.
+    - Main moved on (DEV-883, DEV-797) after the first full run, so I rebased again (no conflicts) and reran every check on the new hash: `npm ci`, `lint:agent`, `test:agent` and `smoke` all passed.
+    - `git merge --ff-only` landed it. The main checkout's `.tasks` changes were amended into `e709ce7e8`, and the checkout is clean.
+    - No rules or profiles changed, so no `lotar trust` was needed.
+    - Push: `main` is ahead 4 and behind 1 (`71791a991 DEV-804 Release v0.15.7`). The owner already decided on rebase-and-push in DEV-882/DEV-883, and both are Todo for `@fix`, so I left it to them.
+    - Staff on the same Mac reaches the feed at `http://localhost:<port>/api/status`.
+  report:
+    commits:
+    - hash: e709ce7e8
+      what: DEV-881 status feed GET /api/status, rebased onto main, adapted to the queue's new pauses list and disk hold
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+      reason: 2590 Rust tests plus the UI, release, hooks and seed suites
+    - command: npm run -s smoke
+      result: passed
+      reason: 411 tests
+    - command: git push
+      result: not_run
+      reason: main is 1 behind origin/main (71791a991 DEV-804 Release v0.15.7); DEV-882/DEV-883 hold the rebase-and-push decision
+    next: 'DEV-882/DEV-883 fix job: rebase main onto origin/main and push; that pushes e709ce7e8 too'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A85ab6982e8b10a529998e720ae87709922febb25e5570efd75bed6f19ac4f22d
+releases:
+- 13
+description: |-
+  Owner by voice 2026-11-25 13:40 PST (as the voice assistant relayed it): "Status overview: each lotar instance exposes a small standard status feed (running jobs, queue, waiting on whom) without knowing about other instances; a thin aggregator, starting as a page in the staff app, reads all the feeds and links into each instance's UI. No pluggable lotar UI for now." And: "File the lotar status feed endpoint as the first step."
+
+  This ticket is that first step. The aggregator page comes after it, in staff (filed there, waiting for this one). No ticket covered it before (searched every repo's open tickets 2026-11-25).
+
+  ## Done when
+  - [ ] A read-only REST endpoint (e.g. GET /api/status) returns one small JSON document for this instance: its name and base URL; the running jobs (ticket, title, profile, started, link to the job in this instance's UI); the queue (count and entries in start order with kind and ticket, as `lotar agent queue` shows them; whether it is held and why, e.g. memory pressure); and what waits on whom (tickets HelpNeeded or Blocked, with assignee, the question's date and a link).
+  - [ ] It knows nothing about other instances and needs no configuration; every link in it is absolute, so an aggregator can link straight into this instance's UI.
+  - [ ] A version field so the format can grow; the format is written down in docs (openapi.json and docs/help agree), short enough for another tool to implement against.
+  - [ ] Cheap to call every minute: it reads only what's already in memory or the queue state, no full ticket scan per call.
+  - [ ] Access as the other API endpoints; say in the hand-off how the staff connector on the same Mac should reach it.
+  - [ ] Tests cover an instance with running jobs, a held queue and a HelpNeeded ticket.
+  - [ ] No pluggable UI, no aggregation in lotar (owner: "No pluggable lotar UI for now").
+history:
+- at: 2026-11-26T01:58:01.994735+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-26T01:58:02.559283+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A85ab6982e8b10a529998e720ae87709922febb25e5570efd75bed6f19ac4f22d
+- at: 2026-11-26T02:07:18.899077+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-26T07:00:53.415429+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-797"]}'
+- at: 2026-11-26T07:01:03.140499+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-26T16:52:54.674400+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-11-26T16:52:54.754333+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@merge'
+- at: 2026-11-26T18:01:22.642854+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-835","DEV-837","DEV-882","DEV-883"]}'
+- at: 2026-11-26T18:01:31.279884+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-11-26T18:34:41.865677+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-876"]}'
+- at: 2026-11-26T19:20:46.283405+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-860"]}'
+- at: 2026-11-27T00:04:23.949168+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-786"]}'
+- at: 2026-11-27T03:17:35.442120+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-903"]}'
+- at: 2026-11-27T03:17:48.631088+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#13'
+- at: 2026-12-26T18:21:03.499640+00:00
+  actor: claude
+  changes:
+  - field: archived

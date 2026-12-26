@@ -55,6 +55,56 @@ describe('attachment links in markdown', () => {
     it('drops them otherwise, like any unknown scheme', () => {
         expect(renderMarkdownToHtml(source)).not.toContain('attachment:')
     })
+
+    // DEV-1876: targets are resolved after parsing, so code stays as written.
+    const render = (markdown: string) =>
+        renderMarkdownToHtml(markdown, { resolveAttachment: (stored) => `/files/${encodeURIComponent(stored)}` })
+
+    it.each([
+        ['inline code', '`[a](attachment:a.png)`'],
+        ['a fenced block', '```\n[a](attachment:a.png)\n```'],
+        ['an indented block', '    [a](attachment:a.png)'],
+    ])('shows attachment links in %s as written', (_name, markdown) => {
+        const html = render(markdown)
+        expect(html).toContain('[a](attachment:a.png)')
+        expect(html).not.toContain('/files/')
+    })
+
+    it.each([
+        ['a link with a title', '[a](attachment:a.png "title")', '<a href="/files/a.png" title="title">a</a>'],
+        ['an image with a title', '![a](attachment:a.png "title")', '<img src="/files/a.png" alt="a" title="title">'],
+        ['a link in angle brackets', '[a](<attachment:a b.png>)', '<a href="/files/a%20b.png">a</a>'],
+        [
+            'an image in angle brackets',
+            '![a](<attachment:a b.png> "t")',
+            '<img src="/files/a%20b.png" alt="a" title="t">',
+        ],
+        ['escaped characters', '[a](attachment:a\\)&amp;.png)', '<a href="/files/a)%26.png">a</a>'],
+        ['a reference definition', '[a][x]\n\n[x]: attachment:a.png "t"', '<a href="/files/a.png" title="t">a</a>'],
+        [
+            'an image inside a link',
+            '[![a](attachment:a.png)](attachment:b.png)',
+            '<a href="/files/b.png"><img src="/files/a.png" alt="a"></a>',
+        ],
+        ['a table cell', '| h |\n| - |\n| [a](attachment:a.png) |', '<td><a href="/files/a.png">a</a></td>'],
+    ])('resolves %s', (_name, markdown, expected) => {
+        expect(render(markdown)).toContain(expected)
+    })
+
+    it('still drops other unknown schemes', () => {
+        const markdown = '[a](javascript:alert(1)) [b](<other:b> "t") ![c](data:image/png;base64,AA) [d](attachment:)'
+        for (const html of [render(markdown), renderMarkdownToHtml(markdown)]) {
+            expect(html).not.toMatch(/(?:href|src)="[^"]/)
+        }
+        expect(render('[a](https://example.com/attachment:a.png)')).toContain(
+            '<a href="https://example.com/attachment:a.png">a</a>',
+        )
+    })
+
+    it('does not let a resolved URL bring in an unknown scheme', () => {
+        const html = renderMarkdownToHtml('[a](attachment:a.png)', { resolveAttachment: () => 'javascript:alert(1)' })
+        expect(html).not.toContain('javascript:')
+    })
 })
 
 describe('toasts with an action', () => {

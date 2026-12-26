@@ -119,10 +119,13 @@ export function useTaskPanelStagedAttachments(): TaskPanelStagedAttachmentsApi {
         }
         const description = task.description ?? ''
         if (storedByKey.size && description.includes('attachment:staged-')) {
-            const fixed = description.replace(/\(attachment:staged-(\d+)\)/g, (match, key: string) => {
-                const stored = storedByKey.get(key)
-                return stored ? `(attachment:${stored})` : match
-            })
+            const fixed = description.replace(
+                /(\(<?attachment:)staged-(\d+)(?=[\s>)])/g,
+                (match, start: string, key: string) => {
+                    const stored = storedByKey.get(key)
+                    return stored ? `${start}${stored}` : match
+                },
+            )
             if (fixed !== description) {
                 try {
                     task = await api.updateTask(created.id, { description: fixed })

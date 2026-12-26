@@ -1,5 +1,5 @@
 import DOMPurify from 'dompurify'
-import { micromark } from 'micromark'
+import { compile, parse, postprocess, preprocess, type Options } from 'micromark'
 import { gfm, gfmHtml } from 'micromark-extension-gfm'
 import { parseChartSpec, type ChartParseResult } from './chartSpec'
 import { codeFileCandidate, parseFileLocation, textFileCandidates, type FileLocation } from './fileReferences'
@@ -52,20 +52,49 @@ export const FILE_END_LINE_ATTRIBUTE = 'data-file-end-line'
 const TASK_REFERENCE_CANDIDATE =
     /(?<![\p{Alphabetic}\p{Number}_-])[\p{Alphabetic}\p{Number}][\p{Alphabetic}\p{Number}_-]*-[0-9]+(?![\p{Alphabetic}\p{Number}_-])/gu
 
+const ATTACHMENT_SCHEME = 'attachment:'
+// Our own event, put at the end of every link and image target.
+const TARGET_END = 'lotarTargetEnd'
+
+type Compile = ReturnType<typeof compile>
+type HtmlExtension = NonNullable<Options['htmlExtensions']>[number]
+
+/**
+ * micromark's own steps, with `attachment:` targets resolved between parsing
+ * and compiling. micromark blanks unknown URL schemes; the resolved
+ * same-origin URLs pass its check, which still applies to every target.
+ */
+function markdownToHtml(source: string, resolve: RenderMarkdownOptions['resolveAttachment']): string {
+    const resolveTargets = {
+        exit: {
+            // micromark collects the decoded target in a buffer: take it out
+            // and put back what the target should be.
+            [TARGET_END](this: { resume: () => string; buffer: () => void; raw: (value: string) => void }) {
+                const target = this.resume()
+                const stored = target.startsWith(ATTACHMENT_SCHEME) ? target.slice(ATTACHMENT_SCHEME.length) : ''
+                this.buffer()
+                this.raw(resolve && stored.trim() ? resolve(stored) : target)
+            },
+        },
+    } as HtmlExtension
+
+    const events = postprocess(
+        parse({ extensions: [gfm()] })
+            .document()
+            .write(preprocess()(source, undefined, true)),
+    )
+    const withTargetEnds = events.flatMap((event) => {
+        const [kind, token, context] = event
+        const endsTarget =
+            kind === 'exit' &&
+            (token.type === 'resourceDestinationString' || token.type === 'definitionDestinationString')
+        return endsTarget ? [['exit', { ...token, type: TARGET_END }, context], event] : [event]
+    }) as Parameters<Compile>[0]
+    return compile({ htmlExtensions: [gfmHtml(), resolveTargets] })(withTargetEnds)
+}
+
 export function renderMarkdownToHtml(source: string, options: RenderMarkdownOptions = {}): string {
-    const markdown = source
-
-    // micromark blanks unknown URL schemes, so resolve `attachment:` targets
-    // in the source; the resolved same-origin URLs pass its checks.
-    const resolve = options.resolveAttachment
-    const withAttachments = resolve
-        ? markdown.replace(/\]\(attachment:([^)\s]+)\)/g, (_match, stored: string) => `](${resolve(stored)})`)
-        : markdown
-
-    const rawHtml = micromark(withAttachments, {
-        extensions: [gfm()],
-        htmlExtensions: [gfmHtml()],
-    })
+    const rawHtml = markdownToHtml(source, options.resolveAttachment)
 
     const safeHtml = DOMPurify.sanitize(rawHtml, {
         USE_PROFILES: {

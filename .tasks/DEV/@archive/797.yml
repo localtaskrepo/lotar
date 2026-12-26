@@ -1,0 +1,771 @@
+title: 'Checks: full suites once per ticket, at merge, and only one full suite on the machine at a time'
+status: Done
+priority: High
+type: Feature
+reporter: claude
+assignee: '@merge'
+created: 2026-11-22T19:02:53.318852+00:00
+modified: 2026-12-23T18:51:47.402292+00:00
+relationships:
+  blocks:
+  - DEV-801
+  - DEV-867
+  - DEV-868
+  related:
+  - DEV-763
+  - DEV-780
+  - DEV-787
+  - DEV-792
+  - DEV-867
+  - DEV-868
+  - DEV-832
+  - DEV-784
+  - DEV-873
+  - DEV-884
+  - DEV-880
+  - DEV-853
+  - DEV-881
+  - DEV-882
+  - DEV-883
+  - DEV-876
+  - DEV-888
+  - DEV-860
+  - DEV-793
+  - DEV-909
+  - DEV-925
+  - DEV-929
+  - DEV-923
+  - DEV-899
+  - DEV-967
+  - DEV-972
+  - DEV-815
+  - DEV-986
+  - DEV-990
+  - DEV-978
+  - DEV-995
+  - DEV-998
+  - DEV-988
+  - DEV-991
+  - DEV-989
+  - DEV-992
+  - DEV-1002
+  - DEV-1014
+  - DEV-1013
+  - DEV-1017
+  - DEV-964
+  - DEV-1001
+  - DEV-1021
+  - DEV-1025
+  - DEV-981
+  - DEV-1006
+  - DEV-1089
+  - DEV-1090
+  - DEV-1077
+  - DEV-1220
+  - DEV-1308
+  - DEV-1413
+  - DEV-1440
+  - DEV-1671
+comments:
+- date: 2026-11-22T21:30:02.840094+00:00
+  author: claude
+  text: |-
+    Done: one merge runs its checks on the machine at a time, and fix, rework and review jobs run only targeted tests.
+
+    - Lock: `crates/lotar-agent/src/services/agent_job_service/checks_lock.rs`, a file lock `checks.lock` in the agent queue folder (`.../agent-queue/`). Any repo, any lotar process. The OS frees it when the holder exits.
+    - lotar's own merge takes it before its first rebase when `agent.merge` has checks. A merge agent takes it before it starts (a hand-off keeps it). It is held until the job ends. Waiting is no stall. The log line names the holder; the merge comment says how long it waited.
+    - Fallback: if the lock can't be opened, the merge runs without it and says why.
+    - Limit: a waiting merge occupies a job slot.
+    - Tests: `crates/lotar-lib/tests/dev797_one_merge_checks_at_a_time_test.rs` holds the lock like another process; both paths wait, then run. Merges in one process were already serialized.
+    - Prompts: `.tasks/DEV/automation.yml` (fix, work, review, rework, continue, owner-answer: targeted; merge: full suites). Also `AGENTS.md`, `.github/skills/testing-strategy/SKILL.md`, `docs/help/agent.md` ("The checks lock").
+    - Standards source `configs/lotar/automation.yml`: the same edit, identical prefix, **uncommitted** in `~/.t3/worktrees/standards/dev-797-targeted-checks`. The standards commit gate (`npm run -s check`) fails on 2 usage-limit tests (STD-130/133, STD-194) that fail on main too; no `--no-verify`.
+    - Git hooks unchanged: pre-commit runs staged-file checks, pre-push runs clippy and the typecheck; neither runs test or smoke.
+    - Guidance correction: AGENTS.md and testing-strategy now say targeted checks in agent jobs, full suites only at merge.
+  report:
+    commits:
+    - hash: afdb9d5c0
+      what: machine-wide checks lock for merge jobs, targeted-check prompts, docs
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/dev797/) | test(/dev605/) | test(/checks_lock/)'
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'package(lotar-agent) | test(/merge/) | test(/agent_job/)'
+      result: passed
+    - command: lotar automation simulate --ticket DEV-797 --event manual
+      result: passed
+      reason: .tasks/DEV/automation.yml loads
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    - command: 'standards: node --test --test-name-pattern=STD-155 scripts/automation.test.ts'
+      result: passed
+    - command: 'standards: npm run -s check'
+      result: failed
+      reason: STD-130/133 and STD-194 usage-limit tests in scripts/automation.test.ts fail on main's file too; the commit gate refuses the standards commit
+    next: Merge afdb9d5c0; commit the uncommitted standards change in ~/.t3/worktrees/standards/dev-797-targeted-checks once standards' check passes, and land it; after the release, measure merge check rounds against the 84% failure baseline
+- date: 2026-11-23T03:32:06.765553+00:00
+  author: claude
+  text: |-
+    Review: blocking. The lock works, but cancelling a waiting merge from another process doesn't end the wait, and a waiting merge agent never comments its wait time.
+
+    Read: `afdb9d5c0` (diff `main...HEAD`), the ticket, its Done when and the fix comment, DEV-801, AGENTS.md, main's newer commits to the same files (DEV-763, DEV-792, DEV-787, DEV-780).
+    Reran: `npm ci`, `npm run lint` (passed, no warnings), `cargo nextest run -p lotar-agent checks_lock` (2 passed), `cargo nextest run -p lotar-lib --test integration -E 'test(dev797) or test(dev605) or test(dev783)'` (22 passed).
+
+    **Blocking**
+    1. **Cancel from another process doesn't end the wait.** In `crates/lotar-agent/src/services/agent_job_service/checks_lock.rs:72`, the wait loop only calls `should_stop_job`, which reads this process's job registry. `lotar agent cancel <id>` from another process (a CLI, or a job running in the queue worker) writes a `<job>.cancel` file (`agent_active_jobs::request_cancel`). Only the runner loops read that file (`agent_job_service.rs` ~4035 and ~4641, `cancel_requested`). So the merge keeps waiting, the CLI reports "has not stopped yet" after 15 s, and the merge runs its full checks once the lock frees. That misses Done when: "cancelling the job while it waits ends the wait". **Fix:** in the wait loop, also check `agent_active_jobs::cancel_requested(tasks_dir, job_id)`, then call `AgentJobService::cancel_job(job_id)` and return `Cancelled`. Add a test that writes the cancel request while the job waits.
+    2. **A waiting merge agent doesn't comment its wait.** At `agent_job_service.rs` ~3604-3626 (the merge-agent path, used by every repo without `agent.merge`), `Waited … the merge agent starts now` and `starts without the checks lock` go only to the job's progress log. Only lotar's own merge puts them in its comment (`merge.rs` `wait_for_checks_lock`). Done when says the waiting job "comments the wait time". **Fix:** comment the wait on the ticket there too, and update `docs/help/agent.md` ("lotar's merge comments how long it waited"). The test `a_merge_agent_waits_for_another_merges_checks` should then assert the comment.
+
+    **Not blocking**
+    - The standards half of Done when (`configs/lotar/automation.yml`) is still uncommitted in `~/.t3/worktrees/standards/dev-797-targeted-checks`, on the old base `01f8784e`. Filed [STD-324](https://standards.pyxzl.net/task/STD-324) so it isn't lost. It doesn't block this lotar merge.
+    - Checked and fine: the lock is taken only by merge jobs, after "nothing to merge" and the hand-offs that come before it; it's held through a hand-off until `run_job` returns; no stall watch runs during the wait; tests use their own queue folder (the `common` ctor and `smoke/helpers/workspace.ts`), so a merge's own checks never wait on the lock that merge holds; the git hooks are unchanged; the prompts, AGENTS.md and testing-strategy edits match the owner's words.
+    - Rebasing onto main has a trivial conflict in `crates/lotar-lib/tests/integration.rs` (adjacent `mod` lines, next to DEV-763).
+    - My own slip: I first filed the standards ticket in lotar as DEV-824, because the job's `LOTAR_TASKS_DIR` overrides the folder. I hard-deleted it and removed its link from DEV-797.
+- date: 2026-11-23T07:00:49.043125+00:00
+  author: claude
+  text: |-
+    Rework: both blocking findings fixed, amended as `3c444f069`.
+
+    - Review read `afdb9d5c0`, which was HEAD.
+    - **Cancel from another process:** the wait loop in `checks_lock.rs` now reads `agent_active_jobs::cancel_requested`, calls `AgentJobService::cancel_job` and stops the wait. The job's record exists while it waits (`start_job` registers it), so `lotar agent cancel` finds it. New test `a_cancel_from_another_process_ends_the_wait`: the job ends `cancelled` and runs no checks once the lock frees. Without the fix it fails (still `running` after 60 s).
+    - **Merge agent's wait comment:** `comment_checks_lock` in `agent_job_service.rs` puts "Waited … the merge agent starts now" (or "starts without the checks lock: …") in the job log and on the ticket. `a_merge_agent_waits_for_another_merges_checks` now checks for the comment. Without the fix it fails.
+    - `docs/help/agent.md` "The checks lock": both kinds of merge comment the wait, `lotar agent cancel` ends it, and the "no lock" fallback is in the comment.
+    - Not changed: STD-324 (the standards prompt copy) is still open, as the review noted.
+  report:
+    commits:
+    - hash: 3c444f069
+      what: cancel from another process ends the lock wait; a waiting merge agent comments its wait
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(dev797) or test(dev605) or test(dev783)'
+      result: passed
+      reason: 23 passed
+    - command: cargo nextest run -p lotar-agent checks_lock
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: rework job, the merge runs the full suites (AGENTS.md)
+    - command: npm run smoke
+      result: not_run
+      reason: rework job, the merge runs it
+    next: Review again, then merge
+- date: 2026-11-23T08:54:50.250175+00:00
+  author: automation
+  text: 'Paused, not failed: the job job-20261123T085437.865Z-111 (review) stopped on a usage limit or a paused queue and runs again by itself, on a usage limit at its reset. Nobody needs to act; lotar agent list-jobs shows when it resumes, lotar agent logs job-20261123T085437.865Z-111 why.'
+- date: 2026-11-25T07:46:00.303397+00:00
+  author: claude
+  text: |-
+    Review: passed. Both earlier blocking findings are fixed in `3c444f069`; two minor follow-ups filed.
+
+    Read: `3c444f069` (diff `main...HEAD`, HEAD = the ticket branch), Done when, the fix and review comments, AGENTS.md, `.githooks/*`, standards' `configs/lotar/automation.yml` (STD-324 landed in `70707838`), and main's newer commits to the same files.
+    Reran: `npm ci` (ok), `npm run lint` (passed), `cargo nextest run -p lotar-agent checks_lock` (2 passed), `cargo nextest run -p lotar-lib --test integration -E 'test(dev797) or test(dev605) or test(dev783)'` (23 passed). The worktree is unchanged.
+
+    - **Cancel from another process:** `checks_lock.rs` wait loop reads `cancel_requested` and ends with `Cancelled`; `a_cancel_from_another_process_ends_the_wait` covers it.
+    - **Merge agent's wait comment:** `comment_checks_lock` comments on the ticket; the test checks the comment.
+    - Done when is met: the lock is taken before the first rebase only when there are checks, a hand-off keeps it, the merge agent takes it otherwise, fix and review jobs never take it, an unavailable lock lets the merge go on, and the prompts, AGENTS.md, testing-strategy and `docs/help/agent.md` all match. The git hooks are unchanged and don't run test or smoke suites.
+    - **Merge note:** `main` moved on. `git merge-tree` shows conflicts in `.tasks/DEV/automation.yml`, `agent_job_service.rs`, `merge.rs` and `integration.rs`, so the merge needs a rebase.
+    - Not a finding, just noise: `AGENTS.md` got unrelated Prettier formatting (the skill table realigned, two continuation lines de-indented). Prettier doesn't check that file.
+
+    Filed (minor):
+    - [DEV-867](https://lotar.pyxzl.net/task/DEV-867): a merge job taken over after lotar exits (`adopt_orphaned_job` → `finish_orphaned_job`) resumes its merge agent without the checks lock.
+    - [DEV-868](https://lotar.pyxzl.net/task/DEV-868): `comment_checks_lock` was inserted under `comment_merge`'s doc comment (`agent_job_service.rs:3808`).
+- date: 2026-11-25T18:00:54.970083+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-797` onto `main` conflicts in `.tasks/DEV/automation.yml`, `crates/lotar-agent/src/services/agent_job_service.rs`, `crates/lotar-agent/src/services/agent_job_service/merge.rs`, `crates/lotar-lib/tests/integration.rs`; lotar aborted the rebase, `agent/DEV-797` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
+- date: 2026-11-25T18:02:18.875527+00:00
+  author: claude
+  text: |-
+    Merge stopped: main already has a different machine-wide check lock (DEV-784, `425fe5664`). Which lock should stay?
+
+    - **Main (DEV-784):** `check_lock.rs`, a TCP socket on `127.0.0.1:47586`. It is held only while a merge round's checks run, and the repo's test scripts (`scripts/check-lock.mjs`, `rust-test-runner.mjs`) take it too. It sets `LOTAR_CHECK_LOCK_HELD=1` and is described in `docs/help/agent.md`.
+    - **This branch (DEV-797):** `checks_lock.rs`, a file lock on `checks.lock` in the queue folder. It is held from the checks until the job ends, the hand-off to the merge agent keeps it, and the merge agent also takes it. It comments the wait on the ticket.
+    - Keeping both would put two locks around the same checks. Picking one, or folding DEV-797's extras (the merge agent takes it, the hand-off keeps it, the wait comment) into DEV-784's socket lock, is a design choice, so I didn't resolve it.
+    - The other conflicts were mechanical: main already has the prompt text in `.tasks/DEV/automation.yml` (from the standards sync), and `integration.rs` only needed both test modules listed.
+    - `git rebase --abort` ran, `agent/DEV-797` is unchanged at `3c444f069`, and no checks ran.
+    - Options: (a) rework DEV-797 on top of DEV-784's socket lock, adding only the merge-agent hold, the hand-off and the wait comment, then drop `checks_lock.rs`; (b) replace DEV-784's lock with the file lock; (c) close DEV-797 as covered by DEV-784 and keep only its prompt and doc changes.
+- date: 2026-11-25T20:38:49.983961+00:00
+  author: mallox
+  text: 'Answer: fold (Rework DEV-797 on DEV-784''s socket lock: add only the merge-agent hold, hand-off and wait comment; drop checks_lock.rs) (answered in INBOX-730)'
+- date: 2026-11-26T02:06:23.547836+00:00
+  author: claude
+  text: |-
+    Folded onto DEV-784's socket lock as decided (INBOX-730). `checks_lock.rs` is gone; rebased on `main`, now `164c930dd` (was `3c444f069`).
+
+    - **Hand-off keeps the lock:** in `merge.rs`, the lock taken for a round's checks now lives on the merge. A check that fails twice hands off with it (`Outcome::HandOff(summary, lock)`), and the merge agent keeps it until the job ends. After the checks the lock is still freed, as in DEV-784.
+    - **Merge agent takes it:** in `run_job`, a merge agent with no lock yet waits for it on port 47586, in any repo, and holds it until the job ends. This happens before the agent starts, so the wait is no stall.
+    - **No self-deadlock:** a merge agent that holds the lock gets `LOTAR_CHECK_LOCK_HELD=1` in its environment. Its prompt also gets a "Check lock" note to run checks with it, because a T3 thread doesn't get the job's environment.
+    - **Wait comment:** lotar's merge comment says `Waited <N> for the machine's check lock, held by <holder>`. A merge agent comments the same, ending `; the merge agent starts now.`, or that it starts without the lock.
+    - **Cancel:** `lotar agent cancel` from another process ends the wait (`wait_cancelled` in `agent_job_service.rs`), in both paths.
+    - `LOTAR_CHECK_LOCK_PORT` moves the lock to another port, in lotar and `scripts/check-lock.mjs`, so the tests hold their own lock and never the machine's.
+    - Tests in `dev797_one_merge_checks_at_a_time_test.rs`:
+      - lotar's merge waits for another holder.
+      - A merge agent waits, holds the lock while it runs and sees `held=1`.
+      - A hand-off from the checks keeps the lock.
+      - A cancel from another process ends the wait.
+    - Updated `docs/help/agent.md` (new section "Merge checks, once and one at a time"). Dropped the unrelated Prettier changes to `AGENTS.md`.
+    - Note: dev605 tests timed out once when run without `LOTAR_CHECK_LOCK_HELD=1`: they then wait for the machine's real lock. They passed when run the way the test runner runs them.
+  report:
+    commits:
+    - hash: 164c930dd
+      what: DEV-797 folded onto DEV-784's socket lock, rebased on main
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: LOTAR_CHECK_LOCK_HELD=1 cargo nextest run -p lotar-lib --test integration -E 'test(dev797) or test(dev605) or test(dev783)'
+      result: passed
+      reason: 25 passed
+    - command: cargo nextest run -p lotar-agent check_lock merge
+      result: passed
+      reason: 12 passed
+    - command: node --test scripts/tests/check-lock.test.mjs
+      result: passed
+      reason: 5 passed
+    - command: npm run test:agent
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: 'Merge: rebased on main already, no conflicts expected'
+- date: 2026-11-26T06:59:44.277210+00:00
+  author: claude
+  text: |-
+    Review: passed. The fold onto DEV-784's socket lock (INBOX-730) does what Done when asks; no findings, no tickets filed.
+
+    Read: `164c930dd` (`git diff main...HEAD`), Done when, the fix comments and the owner's answer, AGENTS.md, `scripts/check-lock.mjs`, `watch.rs`, main's `.tasks/DEV/automation.yml` and standards' `configs/lotar/automation.yml`.
+
+    - **Hand-off keeps the lock:** `merge.rs` keeps the lock on `Merge.lock`. A failing `self.check(..)?` hands off with it via `Outcome::HandOff(summary, lock)`. After a round it is freed (`self.lock = None`), so a hand-off after the checks takes the lock anew.
+    - **Merge agent takes it:** `run_job` calls `merge_agent_check_lock` after `start_job` and before the agent starts. The job shows as running, and `JobWatch` (stall) only starts with the agent, so the wait is no stall. A cancel returns `Err` and the job ends as cancelled.
+    - **Lock already held:** a merge started under `LOTAR_CHECK_LOCK_HELD=1` doesn't wait (`HeldAbove`). Its agent still gets the "Check lock" note and the env.
+    - **Prompts:** main already has the targeted-test text in both automation files (fix, rework, review, merge). The merge prompt doesn't name the lock, but the "Check lock" note lotar adds to the merge agent's prompt covers it.
+    - **Git hooks:** unchanged (`.githooks` not in the diff).
+    - **The file lock items in Done when** (`checks.lock`) were replaced by the owner's fold decision, so they don't apply.
+    - **Merge note:** `main` moved on again. `git merge-tree` shows one conflict in `agent_job_service.rs`: DEV-853 (`c7d2b1663`) changed `job_env(..)` to take `&profile, runner_kind`. To resolve it, keep main's call and add the `mut env` plus the `HELD_ENV` insert. The worktree is unchanged.
+  report:
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: LOTAR_CHECK_LOCK_HELD=1 cargo nextest run -p lotar-lib --test integration -E 'test(dev797) or test(dev605) or test(dev783)'
+      result: passed
+      reason: 25 passed
+    - command: cargo nextest run -p lotar-agent check_lock merge
+      result: passed
+      reason: 12 passed
+    - command: node --test scripts/tests/check-lock.test.mjs
+      result: passed
+      reason: 5 passed
+    - command: npm run test:agent
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: 'Merge: rebase on main resolves one mechanical conflict in agent_job_service.rs (job_env signature, DEV-853)'
+- date: 2026-11-26T17:30:51.594168+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-797` onto `main` conflicts in `crates/lotar-agent/src/services/agent_job_service.rs`; lotar aborted the rebase, `agent/DEV-797` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
+- date: 2026-11-26T17:48:14.818511+00:00
+  author: claude
+  text: |-
+    Merged into local `main` as `3d83a25ad`, not pushed yet.
+
+    - Rebase conflict in `crates/lotar-agent/src/services/agent_job_service.rs`, one line: main gave `job_env` two new arguments (`&profile, runner_kind`), the branch made `env` mutable to add `LOTAR_CHECK_LOCK_HELD`. I kept both.
+    - `npm ci`, `lint:agent`, `test:agent` (nextest 2589 passed) and `smoke` (411 passed) all passed on `311da2ed7`. Then main fast-forwarded and I amended the open `.tasks` changes in (`3d83a25ad`).
+    - Trust: the merge changed no rule or config files, so I didn't run `lotar trust`.
+    - Push: local `main` is 3 ahead of and 1 behind `origin/main` (`71791a991 DEV-804 Release v0.15.7`), so git would refuse the push. Triage has already given DEV-882/DEV-883 (@fix) the job of rebasing local `main` onto `origin/main` and pushing. That rebase pushes `3d83a25ad` too, so I left the main checkout alone.
+  report:
+    commits:
+    - hash: 3d83a25ad
+      what: DEV-797 lock hold through hand-off, merge agent takes the lock, wait comment
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+      reason: nextest 2589/2589, view 1623/1623
+    - command: npm run -s smoke
+      result: passed
+      reason: 411/411
+    - command: git push
+      result: not_run
+      reason: local main is behind origin/main by 71791a991 (DEV-804 release); the rebase onto it is DEV-882/DEV-883's step
+    next: DEV-882/DEV-883 fix job rebases local main onto origin/main and pushes, DEV-797 included
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A24997d74fd08e2c2eb74c51480fcdf71764ecf6fa3b20ccc8e7adbbd95e01ac8
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abbebea19908acedec9b979da44631b9668a7b16d048b62abbf9f92ab411f1264
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa00fe7bc5eb2894b055779cd369595cb28dabc9e9c397115b41d9f6674492e0a
+releases:
+- 13
+description: |-
+  Owner decision 2026-11-22 (chief of staff's options picker, after a 72 h pipeline measurement): picked "Full suites once, one at a time": fix and review jobs run only the tests for what changed; only the merge runs the full suites; one full suite runs on the machine at a time (a shared lock in lotar). Not picked: the lock alone, or 2 parallel jobs instead of 3.
+
+  Why (measured 2026-11-20..22, 657 jobs): load average 50-60 on 14 cores; 37 of 44 lotar merge check rounds failed (84%), about 24 of 43 analysed failures were load timeouts that passed alone; each DEV ticket ran the full suites 3-4 times (fix, review, merge, merge-agent reruns); one full round (lint + test:agent + smoke) took a median 34.7 min under load vs 4-12 min on a quiet machine; checks plus merge-agent cleanup after failed checks: 43.8 slot-h; flaky-test tickets another 35 slot-h.
+
+  Scope:
+  - A machine-wide lock (or queue) so only one full suite (lotar's test:agent, smoke; and the same for other repos' full checks run by lotar's merge) runs at a time; others wait for it instead of running side by side. Waiting must not count as a stall or a timeout.
+  - The fix and review prompts in .tasks/DEV/automation.yml (and the other repos' automation, standards' shared prompts if they hold the same text) ask for targeted tests only; the merge runs the full suites once.
+  - The git hooks (pre-commit, pre-push) of lotar must not run the full suites again in a job's worktree if that defeats this; say what they run and propose, don't widen or skip hooks.
+
+
+  ## Done when
+
+  - [ ] The lock: every merge job (lotar's own merge with `agent.merge`, and the merge agent, in any repo lotar runs) takes one machine-wide lock before its checks and holds it until the job ends. A second merge job waits, then runs. lotar's own merge takes it only when it gets to the checks (not for "nothing to merge" or a hand-off before them); a hand-off keeps it held while the merge agent runs. Fix, review and rework jobs never take it.
+  - [ ] The lock is a file lock (`checks.lock` in lotar's queue folder, `LOTAR_AGENT_QUEUE_DIR` when set); the OS frees it when lotar exits or crashes, so a dead holder never blocks. The waiting job says in its progress whose checks it waits for (ticket, job, since when) and comments the wait time. A lock file lotar can't open or lock: the merge runs without it and says so (a fix of the lock must not stop merges).
+  - [ ] Waiting is no stall and no timeout: the job runs (live check sees it), no agent is started yet, so no `stall_timeout_seconds` applies; cancelling the job while it waits ends the wait.
+  - [ ] A test shows two merge jobs that reach their checks at the same time run them one after the other, and one says it waited.
+  - [ ] Fix, work, rework and review prompts in `.tasks/DEV/automation.yml` and standards' `configs/lotar/automation.yml` (the source of every repo's copy; repos.ts `--fix` copies it on) ask for targeted tests for what changed, not the full suites; the merge prompt says the merge runs them once, under the lock. lotar's AGENTS.md and skill testing-strategy say the same (owner 2026-11-22: "fix and review jobs run only the tests for what changed; only the merge runs the full suites").
+  - [ ] Git hooks: unchanged. pre-commit checks only staged files (format, oxlint, ESLint, secrets); pre-push runs fmt + clippy (lib, bins) and the frontend typecheck/lint for what the push changes; neither runs test or smoke suites, so neither defeats this.
+  - [ ] docs/help/agent.md describes the lock and the check rule.
+  - [ ] Measured after release: merge check rounds that fail on load timeouts, against the 84% baseline (a follow-up after the release, not this job).
+tags:
+- agent
+history:
+- at: 2026-11-22T19:02:57.524782+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-22T19:22:15.481974+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-801"]}'
+- at: 2026-11-22T20:40:16.593737+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-22T20:40:19.626839+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A24997d74fd08e2c2eb74c51480fcdf71764ecf6fa3b20ccc8e7adbbd95e01ac8
+- at: 2026-11-22T20:46:08.262949+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +10 -4 lines
+- at: 2026-11-22T21:30:16.313374+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-23T03:29:48.472575+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-824"]}'
+- at: 2026-11-23T03:31:24.730543+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: 'removed: {"related":["DEV-824"]}'
+- at: 2026-11-23T03:32:08.563090+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-763","DEV-780","DEV-787","DEV-792"]}'
+- at: 2026-11-23T03:32:10.459871+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent
+    new: agent, review-blocked
+- at: 2026-11-23T03:32:30.069780+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: agent, review-blocked
+    new: agent, review-returned
+- at: 2026-11-23T06:57:29.941892+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-11-23T06:57:34.928335+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abbebea19908acedec9b979da44631b9668a7b16d048b62abbf9f92ab411f1264
+- at: 2026-11-23T07:01:14.879755+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-23T08:54:50.098660+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent, review-returned
+    new: agent, review-returned, job-paused
+- at: 2026-11-25T07:45:41.456594+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-867"]}'
+- at: 2026-11-25T07:45:43.145522+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-868"]}'
+- at: 2026-11-25T07:46:09.273545+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-25T12:41:44.072805+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-832"]}'
+- at: 2026-11-25T18:01:05.096242+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-867"]}'
+- at: 2026-11-25T18:01:15.472717+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-868"]}'
+- at: 2026-11-25T18:02:19.124382+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-784"]}'
+- at: 2026-11-25T18:02:29.201019+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent, review-returned, job-paused
+    new: agent
+- at: 2026-11-25T18:02:29.257885+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-11-25T20:38:51.209954+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-11-26T01:14:50.982748+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-873"]}'
+- at: 2026-11-26T01:41:22.081631+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-11-26T01:41:22.512265+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa00fe7bc5eb2894b055779cd369595cb28dabc9e9c397115b41d9f6674492e0a
+- at: 2026-11-26T02:06:36.906843+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-26T02:14:43.540083+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-884"]}'
+- at: 2026-11-26T06:25:01.447814+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-880"]}'
+- at: 2026-11-26T06:59:44.543200+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-853"]}'
+- at: 2026-11-26T06:59:53.017698+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-26T07:00:53.414544+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-881"]}'
+- at: 2026-11-26T07:08:46.785171+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-882"]}'
+- at: 2026-11-26T16:53:01.779031+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-11-26T16:53:01.962075+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@merge'
+- at: 2026-11-26T17:48:15.113336+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-883"]}'
+- at: 2026-11-26T17:48:24.250458+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-11-26T18:34:41.863606+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-876"]}'
+- at: 2026-11-26T18:40:40.318277+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-888"]}'
+- at: 2026-11-26T19:20:46.281770+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-860"]}'
+- at: 2026-11-26T19:37:09.010100+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-793"]}'
+- at: 2026-11-27T03:17:47.642331+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#13'
+- at: 2026-11-27T05:44:12.166741+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-909"]}'
+- at: 2026-11-27T09:17:11.082348+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-925"]}'
+- at: 2026-11-27T11:38:11.995251+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-929"]}'
+- at: 2026-11-27T12:27:12.639513+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-923"]}'
+- at: 2026-11-30T23:43:51.234746+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-899"]}'
+- at: 2026-12-01T16:24:18.670349+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-967"]}'
+- at: 2026-12-01T19:27:39.746040+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-972"]}'
+- at: 2026-12-01T21:12:31.085758+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-815"]}'
+- at: 2026-12-02T21:09:48.937668+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-986"]}'
+- at: 2026-12-02T21:11:58.559822+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-990"]}'
+- at: 2026-12-02T21:19:19.110329+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-978"]}'
+- at: 2026-12-02T21:28:18.275961+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-995"]}'
+- at: 2026-12-02T21:59:17.661512+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-998"]}'
+- at: 2026-12-02T22:13:12.781383+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-988"]}'
+- at: 2026-12-02T22:16:59.089652+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-991"]}'
+- at: 2026-12-02T22:18:11.597136+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-989"]}'
+- at: 2026-12-02T22:22:14.393615+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-992"]}'
+- at: 2026-12-03T02:11:36.025307+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1002"]}'
+- at: 2026-12-03T10:17:35.547383+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1014"]}'
+- at: 2026-12-03T10:23:10.335316+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1013"]}'
+- at: 2026-12-03T10:39:52.654618+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1017"]}'
+- at: 2026-12-03T13:08:25.476805+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-964"]}'
+- at: 2026-12-03T13:18:30.781791+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1001"]}'
+- at: 2026-12-03T13:29:47.122178+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1021"]}'
+- at: 2026-12-03T14:39:25.971090+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1025"]}'
+- at: 2026-12-03T16:59:16.674366+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-981"]}'
+- at: 2026-12-05T19:04:51.015380+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1006"]}'
+- at: 2026-12-06T08:11:48.524561+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1089"]}'
+- at: 2026-12-06T21:05:21.910610+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1090"]}'
+- at: 2026-12-06T21:15:40.263212+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1077"]}'
+- at: 2026-12-08T10:36:35.295684+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1220"]}'
+- at: 2026-12-10T12:04:20.363242+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1308"]}'
+- at: 2026-12-16T02:38:31.032815+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1413"]}'
+- at: 2026-12-17T20:46:38.705121+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1440"]}'
+- at: 2026-12-23T18:51:47.402292+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1671"]}'
+- at: 2026-12-26T18:21:02.073033+00:00
+  actor: claude
+  changes:
+  - field: archived

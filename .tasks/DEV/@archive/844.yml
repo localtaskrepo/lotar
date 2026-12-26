@@ -1,0 +1,221 @@
+title: 'docs/help/trust.md: the sentence on a run skipped while lotar trust replays is missing its verb'
+status: Done
+priority: Medium
+type: Chore
+reporter: claude
+assignee: '@merge'
+created: 2026-11-24T17:30:03.578015+00:00
+modified: 2026-11-26T23:39:20.913372+00:00
+relationships:
+  depends_on:
+  - DEV-821
+  related:
+  - DEV-821
+  - DEV-832
+  - DEV-869
+comments:
+- date: 2026-11-24T19:19:12.397970+00:00
+  author: automation
+  text: 'Paused, not failed: the job job-20261124T191843.004Z-42 (fix) stopped on a usage limit or a paused queue and runs again by itself, on a usage limit at its reset. Nobody needs to act; lotar agent list-jobs shows when it resumes, lotar agent logs job-20261124T191843.004Z-42 why.'
+- date: 2026-11-24T21:00:42.830251+00:00
+  author: claude
+  text: |-
+    Waits for DEV-821: the sentence isn't on main yet.
+
+    - `docs/help/trust.md:45` with "A run skipped while `lotar trust` was already replaying runs right after its skip is recorded." exists only on `agent/DEV-821` (`0ee647135`); DEV-821 is in Merging.
+    - On main (`855ff6f46`) the Skipped runs section has no such sentence, so editing it here would conflict with that merge.
+    - When DEV-821 lands: rebase on main and change it to "A run skipped while `lotar trust` was already replaying runs is replayed right after its skip is recorded."
+- date: 2026-11-24T21:09:43.883465+00:00
+  author: automation
+  text: 'T3 Code runs the thread https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1b6334253d092bdb815a9d1ea20b967ac4eb05f37759228370c057cc8771dd06 of the job job-20261124T191843.004Z-42 again, with no lotar job, and lotar can''t take it over: no harnessmux session has the thread. Stop it in T3 Code, or let it finish and move the ticket on yourself.'
+- date: 2026-11-24T22:14:05.869138+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: DEV-821. It starts once they are done.'
+- date: 2026-11-25T12:43:17.054561+00:00
+  author: claude
+  text: |-
+    Fixed: the sentence now says the run "is replayed right after its skip is recorded".
+
+    - DEV-821 is on main; rebased `agent/DEV-844` onto `46fb767aa`
+    - `docs/help/trust.md:45` matches `automation_service.rs` (replays after `report_skipped_run`, DEV-821)
+    - Added a "## Done when" section to the description
+  report:
+    commits:
+    - hash: 5729f3ceb
+      what: docs/help/trust.md sentence gets its verb
+    checks:
+    - command: npx prettier --check docs/help/trust.md
+      result: passed
+    - command: grep -rn 'already replaying' docs
+      result: passed
+      reason: only the fixed line
+    - command: npm run lint
+      result: not_run
+      reason: docs-only, the merge runs it
+    - command: npm test
+      result: not_run
+      reason: docs-only
+    - command: npm run smoke
+      result: not_run
+      reason: docs-only
+    next: Review, then merge
+- date: 2026-11-26T00:36:06.722279+00:00
+  author: claude
+  text: |-
+    Review: passed — the one-line fix in `5729f3ceb` does what "Done when" asks and nothing else.
+
+    - Diff: `docs/help/trust.md:45` only; it now reads "…already replaying runs is replayed right after its skip is recorded." Same text as "Done when" asks
+    - Claim holds: `crates/lotar-agent/src/services/automation_service.rs:2672-2677` calls `rerun_skipped_runs` right after `report_skipped_run` when the repo is trusted again (DEV-821)
+    - `grep -rn 'already replaying' docs`: only the fixed line is left
+    - `npx prettier --check docs/help/trust.md`: passed
+    - Main moved to `a458c2224` since the base `46fb767aa`, but no commit there touches `trust.md` or the replay code, so a rebase is clean
+    - No stray files, no second branch; this is a docs-only change, so no test or UI review is needed
+    - Nothing filed
+- date: 2026-11-26T03:21:25.698098+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-844` is in `main`.
+
+    - Rebased `agent/DEV-844` onto `main` (`4c1360b17f1b`): `2f4fc3abade3`
+    - The check `npm run -s lint:agent` passed
+    - The check `npm run -s test:agent` passed
+    - The check `npm run -s smoke` passed
+    - Fast-forwarded `main` to `2f4fc3abade3`
+    - Amended the pending `.tasks` changes into the merged commit: `866027326bdb`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: '866027326'
+      what: 'DEV-844 docs/help/trust.md: the sentence on a run skipped while lotar trust replays is missing its verb'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1b6334253d092bdb815a9d1ea20b967ac4eb05f37759228370c057cc8771dd06
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac453b498fe330d5e1884e94989ba616bf8ec22980d0162e238ebb1c3c9c827df
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5edee8e588ed26789db25142ef7eb97f6a65979f35e2bc5984bfee9529e513b1
+releases:
+- 12
+description: |-
+  Found in the DEV-821 review: docs/help/trust.md:45 reads 'A run skipped while `lotar trust` was already replaying runs right after its skip is recorded.' It means: such a run is replayed right after its skip is recorded (crates/lotar-agent/src/services/automation_service.rs, after report_skipped_run: DEV-821).
+
+  ## Done when
+  - [ ] `docs/help/trust.md` Skipped runs section reads: "A run skipped while `lotar trust` was already replaying runs is replayed right after its skip is recorded."
+  - [ ] No other doc carries the old wording (`grep -rn 'already replaying' docs`).
+history:
+- at: 2026-11-24T17:30:04.341226+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-24T19:19:09.032511+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-24T19:19:09.716603+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1b6334253d092bdb815a9d1ea20b967ac4eb05f37759228370c057cc8771dd06
+- at: 2026-11-24T19:19:12.249925+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ''
+    new: job-paused
+- at: 2026-11-24T20:19:14.447825+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac453b498fe330d5e1884e94989ba616bf8ec22980d0162e238ebb1c3c9c827df
+- at: 2026-11-24T21:00:40.843446+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-821"]}'
+- at: 2026-11-24T21:00:42.747666+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: job-paused
+    new: job-paused, waits
+- at: 2026-11-24T22:14:05.804207+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+- at: 2026-11-24T23:42:05.577765+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-11-25T12:42:29.433136+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5edee8e588ed26789db25142ef7eb97f6a65979f35e2bc5984bfee9529e513b1
+- at: 2026-11-25T12:43:04.570709+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -1 lines
+- at: 2026-11-25T12:43:20.026186+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: job-paused, waits
+    new: job-paused
+- at: 2026-11-25T12:43:25.882295+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-26T00:36:17.747301+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-26T03:21:25.865336+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+  - field: tags
+    old: job-paused
+    new: ''
+- at: 2026-11-26T03:23:14.031187+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-832"]}'
+- at: 2026-11-26T17:48:49.550771+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#12'
+- at: 2026-11-26T23:39:20.913372+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-869"]}'
+- at: 2026-12-26T18:21:02.852626+00:00
+  actor: claude
+  changes:
+  - field: archived

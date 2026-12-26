@@ -1,0 +1,880 @@
+title: 'Agent job log viewer: filters, search, folded tool calls, live status line, and jobs list filters'
+status: Done
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@merge'
+created: 2026-11-21T20:47:12.959394+00:00
+modified: 2026-11-26T17:48:47.211917+00:00
+relationships:
+  depends_on:
+  - DEV-766
+  - DEV-767
+  blocks:
+  - DEV-859
+  related:
+  - harnessmux:HARN-15
+  - DEV-768
+  - DEV-832
+  - DEV-836
+  - DEV-849
+  - DEV-859
+  - DEV-774
+  - DEV-805
+  - DEV-875
+  - DEV-789
+  - DEV-803
+  - DEV-807
+  - DEV-811
+  - DEV-823
+  - DEV-777
+  - DEV-798
+comments:
+- date: 2026-11-24T19:37:14.500501+00:00
+  author: automation
+  text: 'Automation rule ''Prerequisites done: continue the waiting ticket'' told no agent on DEV-769 yet. Agent job job-20261124T193713.829Z-21 is queued: it is waiting for a free slot (4 of DEV''s agent.worktree.max_parallel_jobs 3 running).'
+- date: 2026-11-24T19:41:54.383033+00:00
+  author: automation
+  text: 'Paused, not failed: the job job-20261124T193713.829Z-21 (fix) stopped on a usage limit or a paused queue and runs again by itself, on a usage limit at its reset. Nobody needs to act; lotar agent list-jobs shows when it resumes, lotar agent logs job-20261124T193713.829Z-21 why.'
+- date: 2026-11-24T21:02:56.736325+00:00
+  author: claude
+  text: |-
+    Picked up: building the log viewer in `view/utils/agentJobLog.ts` (grouping, filters) and `AgentJobLog.vue`.
+
+    - Filters: one-click views **All · Conversation · Tools · lotar · Problems** with counts, plus a **Thinking** toggle (off by default), and a search. Kept per viewer in `localStorage`.
+    - Question entries today carry only `<command> (Yes, No)`; the viewer splits command and options. No tool name is logged for a question, so that part stays as it is (backend change, not in this job).
+    - Jobs list: search (ticket ID, title, last message), agent and runner selects. The ticket filter is the search box (a ticket ID matches).
+- date: 2026-11-24T21:04:04.704108+00:00
+  author: claude
+  text: |-
+    Started: DEV-766 and DEV-767 are in main, building the viewer now.
+
+    - Grouping and filters go in a new `view/utils/agentJobLog.ts`, rendered by `view/components/AgentJobLog.vue`
+    - Filter: one view at a time (All, Conversation, Tools, lotar, Problems) so each is one click, plus a Thinking toggle, off by default
+    - A question shows the tool call that asked for permission: harnessmux sends no tool with the request, so the log takes the newest unfinished call before it
+- date: 2026-11-24T21:08:00.591005+00:00
+  author: claude
+  text: |-
+    Stopped this session: a second Claude session works on DEV-769 in the same worktree. This is the duplicate resume of DEV-832/DEV-836.
+
+    - I found it when it overwrote my `view/utils/agentJobLog.ts`. The two sessions were writing the same files.
+    - I handed the worktree to the other session by message and stopped editing. I made no commits and changed neither status nor assignee.
+    - My uncommitted files are left for it to reuse or delete: `view/components/AgentJobLogCall.vue`, `AgentJobLogRow.vue`, `AgentJobLogText.vue`, and my rewrite of `AgentJobLog.vue` (13:07), which may have replaced its version.
+    - My earlier plan comment is only a proposal. The other session's work decides the design.
+- date: 2026-11-24T21:19:38.228649+00:00
+  author: automation
+  text: 'T3 Code runs the thread https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A38f9ce1840c3a937b227e02e5e61ea330a8e130718e29d27dbd9c6b926e42655 of the job job-20261124T193713.829Z-21 again, beside the thread https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7d3f6b399f3becc20e4ff6d9bb4e12692a038b41b3a2e1268b73b12b1ba22392 that waits for an answer. lotar can''t stop a T3 Code thread (T3''s CLI has no interrupt) and takes over only one per ticket: stop it in T3 Code.'
+- date: 2026-11-24T21:37:17.047788+00:00
+  author: automation
+  text: 'T3 Code runs the thread https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A38f9ce1840c3a937b227e02e5e61ea330a8e130718e29d27dbd9c6b926e42655 of the job job-20261124T193713.829Z-21 again, with no lotar job (it resumed a turn a restart or a usage limit cut off, or someone wrote in the thread). lotar takes it over as the job job-20261124T213716.934Z-37: DEV-769 goes back to @fix, and the job''s end rules run when the thread''s run ends.'
+- date: 2026-11-24T22:00:38.717599+00:00
+  author: claude
+  text: |-
+    Done: the job log viewer has views, search, folded tool calls, a live status line and a result card; the jobs list has filters.
+
+    - Log views (All, Conversation, Tools, lotar, Problems) and a Thinking chip, remembered per viewer; search highlights matches, also in tool output
+    - Tool calls between messages fold into one row (`3 commands · 1 read · 1 failed`); a failed call opens with its output, ANSI stripped; setup notes fold into one row
+    - Running job: live line (`Running <cmd> · 42s`, context %), Jump to latest; one result card at the end; questions show the call that asked
+    - Log header: Instructions button, `Link` to `/agents?job=<id>`, Full height. The link also waits for a job that joins the list later
+    - Jobs list: search, agent/runner and ticket filters
+    - New: `view/utils/agentJobLog.ts`, `view/components/AgentJobToolCall.vue`; tests `view/__tests__/AgentJobLog.spec.ts`, `agentJobLogLayout.spec.ts`, smoke test in `smoke/tests/ui.agent-jobs.smoke.spec.ts`
+    - Smoke fix on the side: two tests in that `describe.concurrent` file used the global `expect.poll` and failed about half the time; they now take `expect` from the test
+    - DEV-849 adds `AgentT3Thread` to the log panel; I told it to put it in the `#actions` slot next to `AgentRunInputs`. Whichever lands second rebases
+    - No guidance correction
+  report:
+    commits:
+    - hash: bdfe13fd9
+      what: log viewer views, search, folded tool calls, live line, result card, jobs list filters
+    checks:
+    - command: npx vitest run --config view/vitest.config.ts
+      result: passed
+      reason: 142 files, 1585 tests
+    - command: npm run test:smoke:quick:agent -- smoke/tests/ui.agent-jobs.smoke.spec.ts smoke/tests/ui.task-timeline
+      result: passed
+      reason: 15 tests, 3 runs in a row
+    - command: prettier --check, oxlint, eslint, vue-tsc, tsc -p smoke on the changed files
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: targeted lint only; the merge runs the full suites
+    - command: npm test (Rust nextest)
+      result: not_run
+      reason: no Rust changes; the merge runs it
+    - command: npm run smoke (full)
+      result: not_run
+      reason: targeted smoke files only; the merge runs it
+    - command: ui-review screenshots (themes, dark mode, phone width)
+      result: not_run
+      reason: not taken in this job
+    - command: 'Done when: a real Claude review log in the viewer'
+      result: not_run
+      reason: no real log checked, only fixtures
+    next: Open a real Claude review job at /agents?job=<id> on a phone and in dark mode, and check the folded tool calls and the live line
+- date: 2026-11-24T22:36:33.460718+00:00
+  author: claude
+  text: 'Stalled since 2026-11-24T22:00Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review on Codex"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-11-24T22:51:20.294352+00:00
+  author: claude
+  text: |-
+    Review: blocking. The code works, but the ticket has no UI screenshots attached, and both the plan and the ui-review rule require them.
+
+    - **Missing screenshots:** the ticket has no attachments (`lotar --format json show DEV-769`: `attachments` is empty). The plan asks for "before and after screenshots attached", in light and dark mode, at 1920, 1440 and 390 px. Fix: take them of `/agents` with a log open (All, Problems and an open Tools group) and of the task panel thread, then attach them.
+    - **Invalid CSS** (fix it in the rework): `view/components/AgentJobLog.vue:612` `margin: 0 6px 4px calc(max-content);` is invalid, so the browser drops the whole line. Fix: give it a real left margin or delete the line.
+    - **Done when, verification limit:** real Claude logs show every call as `Run Terminal` without its command, because the running lotar 0.15.6 does not include DEV-774 (`504d8b538`, no release yet). This is not a bug in this change. The "see which commands ran" part can only be checked once a release with DEV-774 records a job. Say so in the hand-off.
+    - **Reran:** `npm ci` passed. `npm run test:ui:agent` on the four AgentJob specs passed (52 tests). `npm run lint:frontend`, `oxlint`, `eslint` and `prettier --check` on the changed files passed. `test:smoke:quick:agent smoke/tests/ui.agent-jobs.smoke.spec.ts` passed (14 tests) after `build:web` and `cargo build --bins`.
+    - **My screenshots:** I served the worktree build on a copy of `.tasks` with automation removed, then opened two real Claude jobs (`job-20261124T173855.041Z-13`, a review; `job-20261123T054906.949Z-70`, a failed merge) in light and dark mode at 1920, 1440 and 390 px. The views, counts, folded groups, the failed call opening with its output, the result card, `/agents?job=` and the 390 px layout all look right. There were no console errors.
+    - **Scope:** the diff matches the plan. No stray files; the other session's `AgentJobLogCall.vue`, `AgentJobLogRow.vue` and `AgentJobLogText.vue` are not in the commit. The plan's checkboxes are still unticked.
+    - **Filed:** [DEV-859](https://lotar.pyxzl.net/task/DEV-859). A search match inside a call's output is counted but stays hidden in the folded call.
+- date: 2026-11-25T02:22:56.230798+00:00
+  author: claude
+  text: |-
+    Rework done: screenshots attached, the invalid CSS fixed, commit amended as `cc5a852c9`.
+
+    - **Screenshots:** 42 attached, named `before-…` and `after-…`, each in light and dark at 1920, 1440 and 390 px. Before is the installed lotar 0.15.6, after is this branch, both served on a copy of `.tasks` with `DEV/automation.yml` removed and a scratch queue dir
+    - What they show: `/agents` with the review job `job-20261124T173855.041Z-13` (DEV-805) open: `agents-all`, `agents-problems`, `agents-tools-open` (a group opened), `agents-list` (search, agent and ticket filters), and `task-thread` (the thread on `/task/DEV-805`). Before has only `agents-all` and `task-thread`, the old UI has no views or filters
+    - I read a sample myself (dark tools group at 1440, Problems in light at 1920, thread and list at 390): no layout problems; no page errors during the runs
+    - **Invalid CSS:** `view/components/AgentJobLog.vue` `.log-group__calls` now has `margin: 0 6px 4px;`, so the calls' left rule lines up with the row padding and the 4 px bottom gap applies
+    - **Verification limit (Done when):** real Claude logs from 0.15.6 show each call as `RUN Terminal` without its command, as the screenshots show. That comes from the data: DEV-774 (`504d8b538`) isn't released. Whether you "see which commands ran" on a real log can only be checked once a release with DEV-774 records a job
+    - No guidance correction
+  report:
+    commits:
+    - hash: cc5a852c9
+      what: DEV-769 job log viewer, amended with the CSS fix
+    checks:
+    - command: prettier --check view/components/AgentJobLog.vue
+      result: passed
+    - command: npm run lint:frontend
+      result: passed
+    - command: eslint view/components/AgentJobLog.vue
+      result: passed
+    - command: npm run test:ui:agent AgentJobLog.spec.ts agentJobLogLayout.spec.ts
+      result: passed
+      reason: 10 tests
+    - command: npm run test:smoke:quick:agent smoke/tests/ui.agent-jobs.smoke.spec.ts
+      result: passed
+      reason: 14 tests, after build:web and cargo build --bins
+    - command: npm run lint, npm test, npm run smoke (full)
+      result: not_run
+      reason: one CSS line changed; the merge runs the full suites
+    next: Review again; the commands in tool rows can be checked once a release with DEV-774 records a job
+- date: 2026-11-25T05:09:53.063710+00:00
+  author: claude
+  text: |-
+    Review: blocking. An open Instructions panel now renders inside the log's header row, which breaks the header and pushes the log down.
+
+    - **Instructions panel in the header:** `view/pages/AgentJobs.vue:283` and `view/components/task-panel/TaskPanelTimelineTab.vue:107` put the whole `AgentRunInputs` into the `#actions` slot (`view/components/AgentJobLog.vue:35`, a flex row). Its panel (`run-inputs__panel`: settings table and prompt sections) then opens in that row. At 1440 px the chips, search box and `Link`/`Full height` sit centred beside a ~400 px panel, and the log starts below it. At 390 px the panel fills the header, with `Link Full height` stuck under it. On main the panel opened full width below the log. The plan asked to put the *button* in the header, not the panel.
+    - Evidence: attached `review-instructions-open-light-1440.png` and `review-instructions-open-dark-390.png`. The fix agent's set has no shot with Instructions open, so it missed this: no real job has recorded inputs yet (DEV-767 is unreleased). I faked a recorded `/api/jobs/inputs` response in Playwright.
+    - Fix: keep only the toggle in the header and render the panel full width between the header and the list. For example, split `AgentRunInputs` into a button and a panel with a shared `open` state, or give `AgentJobLog` a slot below the header. Then add an "Instructions open" screenshot (light and dark, 1920, 1440 and 390 px) and a smoke assertion that the panel sits below the header.
+    - **The rest checks out:** the views, counts, folded tools, failed call open with output, setup row, result card, search highlight, the `/agents?job=` link and the list filters all match the plan. No console errors in my run. The fix agent's 42 screenshots show no layout problems. The earlier CSS fix is in (`margin: 0 6px 4px;`).
+    - **Done when:** the limit stays the same. Real logs show `RUN Terminal` without the command until a release includes DEV-774 (`504d8b538`).
+    - **Read:** `main..HEAD` is one commit, `cc5a852c9`, based on `855ff6f46`. It merges cleanly onto main `a63022225`. I also read the ticket and its comments, and DEV-766, DEV-767 and DEV-774 on the touched files.
+    - **Reran, all passed:** `npm ci`; `npm run test:ui:agent` on `AgentJobLog`, `AgentJobs` and `agentJobLogLayout` (44 tests); `npm run lint:frontend`; `oxlint`, `eslint` and `prettier --check` on the changed files; `build:web` and `cargo build --bins`, then `test:smoke:quick:agent smoke/tests/ui.agent-jobs.smoke.spec.ts` (14 tests).
+    - **My screenshots:** worktree build served on a copy of `.tasks` with automation removed and the queue worker off. Job `job-20261124T173855.041Z-13`, light and dark at 1920, 1440 and 390 px: All, Problems, tools open, search, Instructions. Kept in `/tmp/dev769-review/shots`.
+    - No new tickets: the hidden search match in a folded call is already DEV-859.
+- date: 2026-11-25T05:19:48.441974+00:00
+  author: claude
+  text: |-
+    Rework done: the Instructions panel now opens full width below the log header. The header holds only the button.
+
+    - **Review read HEAD:** the review read `cc5a852c9`, the HEAD of this branch, so I fixed the finding
+    - **Fix:** I moved the panel into its own component, `view/components/AgentRunInputsPanel.vue`. `AgentJobLog` has a new `instructions` prop: it puts the Instructions button in the header and the panel between the header and the list, with `aria-controls` linking them. The panel stays mounted after the first open, so it loads only once. `AgentJobs.vue` and `TaskPanelTimelineTab.vue` pass `instructions` and no longer use the `#actions` slot, which I removed. `AgentRunInputs.vue` (button and panel) is still used when a job has no log yet
+    - **Tests:** a new Vitest case in `AgentJobLog.spec.ts` checks the button is in the header and the panel is the header's next sibling, not inside it. The smoke test `ui.agent-jobs.smoke.spec.ts` (real recorded inputs from the mock profile) checks that the panel is not in the header, starts below it and is as wide as it
+    - **Screenshots:** 12 attached as `after-instructions-open-{agents,task-thread}-{light,dark}-{1920,1440,390}.png`. They show job `job-20261124T173855.041Z-13` with faked recorded inputs, served from a copy of `.tasks` with no queue worker. I checked light at 1440 and dark at 390 on both pages: the chips, search box, `Link` and `Full height` stay in one header row, the panel follows at full width, and the list keeps its 420 px height
+    - **Done when:** the limit hasn't changed. Real logs show `RUN Terminal` without the command until a release includes DEV-774
+    - No guidance correction
+  report:
+    commits:
+    - hash: b29879cb9
+      what: Instructions button in the log header, its panel full width below it
+    checks:
+    - command: npm run test:ui:agent (AgentJobLog, AgentRunInputs, AgentJobs)
+      result: passed
+      reason: 46 tests
+    - command: npm run lint:frontend
+      result: passed
+    - command: oxlint, eslint, prettier --check on changed files
+      result: passed
+    - command: build:web + cargo build --bins + test:smoke:quick:agent ui.agent-jobs.smoke.spec.ts
+      result: passed
+      reason: 14 tests
+    - command: npm test, npm run lint, npm run smoke (full suites)
+      result: not_run
+      reason: the merge runs them
+    next: Review again
+- date: 2026-11-25T05:34:06.666358+00:00
+  author: claude
+  text: |-
+    Review: passed. The Instructions panel now opens full width below the log header, and the earlier findings are fixed.
+
+    - **Read:** `main..HEAD` is one commit, `b29879cb9` (HEAD; the ticket branch has no newer commits), based on `855ff6f46`. It merges onto main `6c2aa4916` without conflicts. I read the rework diff against `cc5a852c9`, the ticket and its comments, and DEV-849's branch. DEV-849 doesn't use the removed `#actions` slot, so taking the slot out breaks nothing
+    - **Fix:** `view/components/AgentJobLog.vue` has an `instructions` prop. It puts the button in the header and `AgentRunInputsPanel.vue` between the header and the list, with `aria-controls`. `AgentRunInputs.vue` reuses the same panel for jobs with no log yet. Nothing is duplicated
+    - **Reran, all passed:** `npm ci`. `npm run test:ui:agent` on AgentJobLog, AgentJobs, agentJobLogLayout, AgentRunInputs and TaskPanelTimeline: 57 tests. `npm run lint:frontend`. `oxlint`, `eslint` and `prettier --check` on the changed files. `build:web` and `cargo build --bins`, then `test:smoke:quick:agent` on `ui.agent-jobs.smoke.spec.ts` and `ui.task-timeline`: 15 tests
+    - **Screenshots:** I read the fix agent's new `after-instructions-open-*` set (light 1440, dark 390 on the thread): no problems. For my own, I served this build on a copy of `.tasks` with automation removed and the queue worker off. I opened job `job-20261124T173855.041Z-13` with faked recorded inputs, in light and dark at 1920, 1440 and 390 px. The views are All, Problems, tools open, Instructions open and search. At every width the panel starts below the header and is the header's width (Playwright bounding boxes). The list keeps its 420 px. No page or console errors. The shots are in `/tmp/dev769-review3/shots`
+    - **Done when:** the same limit as before. Real logs show `RUN Terminal` without the command until a release includes DEV-774 (`504d8b538`)
+    - **Not run:** the full `npm run lint`, `npm test` and `npm run smoke`. The merge runs them
+    - No new tickets. The hidden search match in a folded call is already DEV-859
+- date: 2026-11-25T12:39:07.356357+00:00
+  author: automation
+  text: 'The queued @review job didn''t start: DEV-769 is assigned to @merge now.'
+- date: 2026-11-25T13:24:39.629142+00:00
+  author: claude
+  text: 'Stalled since 2026-11-25T12:42Z with no lotar job: the live check restarted the merge after the passed review (lotar rule "Stalled: merge after a passed review"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-11-25T16:26:25.052568+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-769` onto `main` conflicts in `view/components/AgentRunInputs.vue`; lotar aborted the rebase, `agent/DEV-769` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
+- date: 2026-11-25T19:54:07.021270+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `56de78e33` is on `main` and `origin/main`.
+
+    - **Conflict 1, `view/components/AgentRunInputs.vue`:** main's DEV-807 makes the Instructions panel load again when it opens with no record yet. This branch moved the loading into `AgentRunInputsPanel.vue`, which loaded only once. I kept both: the panel has a new `open` prop and loads again when it opens with no record. `AgentJobLog.vue` and `AgentRunInputs.vue` pass the prop. DEV-807's tests in `AgentRunInputs.spec.ts` pass
+    - **Conflict 2, `view/__tests__/AgentJobs.spec.ts`:** DEV-789 and this branch each added tests at the same spot. I kept all of them
+    - **Formatting:** after `npm ci`, main's newer Prettier wraps one line of `AgentJobLog.vue` differently. I applied it; the text on screen is the same
+    - **Main moved 4 times** during the checks (DEV-789, DEV-811, DEV-823, DEV-803). After each move I rebased and ran the checks again. The last move was DEV-803, which changed only docs, so I fast-forwarded without another run
+    - **Smoke failures, both passed alone and in the later full runs:** this ticket's Instructions smoke test failed once under load, so I filed [DEV-875](https://lotar.pyxzl.net/task/DEV-875). `ui.sync-scope` timed out once while another worktree held the machine's check lock
+    - **Trust:** the merge changes no rules or config, so I didn't run `lotar trust`
+  report:
+    commits:
+    - hash: 56de78e33
+      what: DEV-769 job log viewer, rebased onto main, on origin/main
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+      reason: 2536 Rust, 1616 Vitest
+    - command: npm run -s smoke
+      result: passed
+      reason: 411/411 on bd4c626cb and a4e9b1ede
+    - command: checks on 5d90d3e02
+      result: not_run
+      reason: main only gained DEV-803's docs (docs/help/automation.md, docs/help/sse.md, docs/developers/sse.md)
+    next: 'None: merged and pushed'
+- date: 2026-11-26T00:48:59.672212+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: `agent/DEV-769` doesn't exist.
+  report:
+    next: The merge agent takes over in a new session
+- date: 2026-11-26T00:49:14.732787+00:00
+  author: claude
+  text: |-
+    Nothing to merge: DEV-769 is already on main and pushed.
+
+    - `agent/DEV-769` sits at main's HEAD `87482fff4`: `git log main..HEAD` is empty
+    - The work landed earlier as `56de78e33` on `main`, and `origin/main` contains it
+    - No rebase, checks, trust or push were needed
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A38f9ce1840c3a937b227e02e5e61ea330a8e130718e29d27dbd9c6b926e42655
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7d3f6b399f3becc20e4ff6d9bb4e12692a038b41b3a2e1268b73b12b1ba22392
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa3782d973becd57a97aa257e515afcecccd9e0478079cf346f1915e85e07bdb1
+- attachment: before-agents-all-light-1440.fedec56a83ece043bda5d6155a6ec4c7.png
+- attachment: after-agents-all-dark-1440.055170431e3a81a9f6aaa96699b20125.png
+- attachment: after-agents-all-dark-1920.b76ad65c76aa024c73ef5b19271b0154.png
+- attachment: after-agents-all-dark-390.b2d312ad02b7a860937ffa57be07c724.png
+- attachment: after-agents-all-light-1440.a10efed42a463fee8743153e3717dfc2.png
+- attachment: after-agents-all-light-1920.bde304cd91cabfa29b465758d84d6bc8.png
+- attachment: after-agents-all-light-390.5e81f2fc4574c42cad8d4ca1a52bca0d.png
+- attachment: after-agents-list-dark-1440.f4cbea35d30eff8076ca1ecf5ef2ce99.png
+- attachment: after-agents-list-dark-1920.27dc44e19774a27f74ae0a2f552a7d2e.png
+- attachment: after-agents-list-dark-390.e5c39807a510cf952672d78bbadf3f09.png
+- attachment: after-agents-list-light-1440.7b482efce890bf96af011036b0edfc4e.png
+- attachment: after-agents-list-light-1920.ea6fdc104f77699d0905ced87125c0de.png
+- attachment: after-agents-list-light-390.8a8a4b6d580c2f32012b4629c1fa866c.png
+- attachment: after-agents-problems-dark-1440.15b38aa2e145238c040460667ed1385c.png
+- attachment: after-agents-problems-dark-1920.82c0cd62938d6f4f2d1c7a1ebcb7e442.png
+- attachment: after-agents-problems-dark-390.233de86af7bba9260dc4f0200c954f72.png
+- attachment: after-agents-problems-light-1440.ab2665cd0d2ed1e5038df938f5af7aac.png
+- attachment: after-agents-problems-light-1920.541ac71704f484881524574771984cf6.png
+- attachment: after-agents-problems-light-390.ca1a057633d8fd38a10b75611b6d5026.png
+- attachment: after-agents-tools-open-dark-1440.61f7d24304a62e880dae647d541b4ea9.png
+- attachment: after-agents-tools-open-dark-1920.87155ec44a48d7e466c900a69977bfc4.png
+- attachment: after-agents-tools-open-dark-390.b5dabeb6373ee16331bae52c4733ed39.png
+- attachment: after-agents-tools-open-light-1440.3ba16c75846ca071607ac7ecf68db61f.png
+- attachment: after-agents-tools-open-light-1920.448ad4a13ec8ee21ed0f06cbd2a46c0a.png
+- attachment: after-agents-tools-open-light-390.c3fac2f1dacac7267798eb885fb7c39a.png
+- attachment: after-task-thread-dark-1440.49a6a1a5f150da475b29aa52f226b087.png
+- attachment: after-task-thread-dark-1920.c0fefed4fd1747ec3a1b03f702d317d4.png
+- attachment: after-task-thread-dark-390.f439efe3c35a084f6959583c0ed84411.png
+- attachment: after-task-thread-light-1440.45dc687890708635dd257bed090c3e2f.png
+- attachment: after-task-thread-light-1920.d2b329b2d7c580121021517ae7191d60.png
+- attachment: after-task-thread-light-390.b2242ad31ce3808f94577275158ce2ff.png
+- attachment: before-agents-all-dark-1440.168e63fb773124b4050ef1cac8c4f9a9.png
+- attachment: before-agents-all-dark-1920.ecd3eee67269de4997177850909c479e.png
+- attachment: before-agents-all-dark-390.bb7de10b98b46c314523d961907664ae.png
+- attachment: before-agents-all-light-1920.92829b01d6fa6570b236243ee4024039.png
+- attachment: before-agents-all-light-390.a31f005bf8fa58ec5d13d62ce24eaaee.png
+- attachment: before-task-thread-dark-1440.e56003f1c9405016d213dfd4b3cfbb43.png
+- attachment: before-task-thread-dark-1920.63c60f63f6a5f43063d2217d80650a65.png
+- attachment: before-task-thread-dark-390.c824cec78f75054f817eeacd84c39dd7.png
+- attachment: before-task-thread-light-1440.030b58b432e931a02dadab9c8b8cd3e0.png
+- attachment: before-task-thread-light-1920.ed555052d04da73d6df0e501ac631db1.png
+- attachment: before-task-thread-light-390.0106ba3fd48ff038292e49959b220c59.png
+- attachment: review-instructions-open-light-1440.f72e9e910cbddbdb6470c3b3a21975ce.png
+- attachment: review-instructions-open-dark-390.d2e318db1296fdad6f5e0539adb94351.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6d11be24d32c117939fedc9635f75f16c9c5731347d65a23766d3f46348be219
+- attachment: after-instructions-open-agents-dark-1440.34bd405543695157ca23cfc86893f24f.png
+- attachment: after-instructions-open-agents-dark-1920.3a4a875d08a8e0180f6fa7f68c0d56bc.png
+- attachment: after-instructions-open-agents-dark-390.13542393e02da883c0703f4424c84a4f.png
+- attachment: after-instructions-open-agents-light-1440.81098822b53f02f82c32fa9db557e9bd.png
+- attachment: after-instructions-open-agents-light-1920.578d568bfdfb420401ed1aa8ba4bd399.png
+- attachment: after-instructions-open-agents-light-390.83c66343134f84688d44cc937f120fc5.png
+- attachment: after-instructions-open-task-thread-dark-1440.129d2f0c61b9092316fb1ada9681e164.png
+- attachment: after-instructions-open-task-thread-dark-1920.6e3d9210000f04047715ad6851748941.png
+- attachment: after-instructions-open-task-thread-dark-390.cb5f24dbdbc0e59421c691e4a7b82887.png
+- attachment: after-instructions-open-task-thread-light-1440.5349b55f318642edc5e4384687ab7e49.png
+- attachment: after-instructions-open-task-thread-light-1920.6413124ee0e8b56ae91123c1ff4557d6.png
+- attachment: after-instructions-open-task-thread-light-390.19ce38ba4ae31db850f8f81c066f2bed.png
+releases:
+- 12
+description: |-
+  The job log viewer (`view/components/AgentJobLog.vue`, used by `view/pages/AgentJobs.vue` and the task panel thread in `view/components/task-panel/TaskPanelTimelineTab.vue`) is one flat list with no filter or search. The owner asked on 2026-11-21 to "look at some of the project logs to see what else could maybe be done to make it easier to understand what's going [on], how to filter down to the data you need, and be smart about the UI and UX".
+
+  ## What the logs show (sampled 651 logs, 2026-11-17 to 2026-11-21)
+
+  - Every job repeats the same setup notes: the session and `harnessmux attach` line, `Cloned target/ … (copy-on-write)`, `Wrote .claude/settings.local.json …`, continuing a session, check commands, long T3 links.
+  - Runs of up to 14 `Tool: Terminal` lines in a row between two replies.
+  - Check failures paste 3 KB of output with ANSI codes.
+  - The final reply appears twice (last message and summary), and so does the failure text.
+  - A permission question is the raw command plus options, with no tool or reason.
+  - The jobs list can only be filtered by status. There is no search and no profile or ticket filter.
+
+  ## Plan
+
+  - [ ] Filter chips with counts: **Conversation** (agent, you, questions), **Tools**, **Thinking** (off by default; owner 2026-11-21: "Collapsed, off by default"), **lotar** (setup and status notes), **Problems** (failed, denied, warnings, failed tools). Plus a text search that highlights matches. Remember the chips per viewer (`localStorage`, guarded).
+  - [ ] Tool calls between two messages fold into one summary row ("9 commands · 2 reads · 1 edit", with a failed count in red). Expanding it lists each call: kind glyph, command or path, status, duration. A call expands to its input and output (monospace, ANSI removed, long output clipped with "Show all"). Failed calls start expanded. Uses the `agent_job_tool` entries from DEV-766 and still reads old "Tool: …" lines.
+  - [ ] Setup notes before the first turn fold into one "Setup" row.
+  - [ ] While running: a live line on top or bottom, "Running `npm test` · 42 s" or "Thinking…", the context window used (from the job's usage), and a "Jump to latest" button when the reader has scrolled up.
+  - [ ] The summary is shown once, as the result card. The duplicate last message or failure text is hidden.
+  - [ ] A question shows the tool and its input, then the options.
+  - [ ] Place the Instructions button (from DEV-767) in the log header.
+  - [ ] A link for each job (`/agents?job=<id>`, opens its log), and an expand-to-full-height view. Today it is capped at 420 px.
+  - [ ] Jobs list: a text search (ticket, title, summary), profile and runner filter, ticket filter, next to the status tabs.
+  - [ ] Vitest for grouping and filters. Smoke tests for filters, the folded tools and the live line. Skill ui-review: themes, dark mode, phone width, before and after screenshots attached.
+
+  ## Done when
+
+  - [ ] On a real Claude review log you can jump to just the conversation or just the failures in one click, and see which commands ran without reading 40 rows.
+tags:
+- ui
+- web-ui
+history:
+- at: 2026-11-21T20:47:26.221887+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["harnessmux:HARN-15"]}'
+- at: 2026-11-21T20:47:26.918055+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-768"]}'
+- at: 2026-11-24T19:37:13.392849+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-24T19:41:50.642837+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-11-24T19:41:51.736169+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A38f9ce1840c3a937b227e02e5e61ea330a8e130718e29d27dbd9c6b926e42655
+- at: 2026-11-24T19:41:54.299230+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, web-ui
+    new: ui, web-ui, job-paused
+- at: 2026-11-24T20:41:58.198289+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7d3f6b399f3becc20e4ff6d9bb4e12692a038b41b3a2e1268b73b12b1ba22392
+- at: 2026-11-24T21:08:02.706176+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-832","DEV-836"]}'
+- at: 2026-11-24T21:53:36.627065+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-849"]}'
+- at: 2026-11-24T22:00:54.567044+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-24T22:36:27.750275+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-11-24T22:36:27.972859+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review'
+- at: 2026-11-24T22:36:28.662885+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    new: '@review'
+- at: 2026-11-24T22:50:59.553811+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-859"]}'
+- at: 2026-11-24T22:51:20.551099+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-774"]}'
+- at: 2026-11-24T22:51:20.874124+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, web-ui, job-paused
+    new: ui, web-ui, job-paused, review-blocked
+- at: 2026-11-24T22:51:31.046260+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: ui, web-ui, job-paused, review-blocked
+    new: ui, web-ui, job-paused, review-returned
+- at: 2026-11-25T02:10:16.751655+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-11-25T02:10:17.296880+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa3782d973becd57a97aa257e515afcecccd9e0478079cf346f1915e85e07bdb1
+- at: 2026-11-25T02:22:13.249296+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-agents-all-light-1440.fedec56a83ece043bda5d6155a6ec4c7.png
+- at: 2026-11-25T02:22:17.184822+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-agents-all-dark-1440.055170431e3a81a9f6aaa96699b20125.png
+- at: 2026-11-25T02:22:17.232573+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-agents-all-dark-1920.b76ad65c76aa024c73ef5b19271b0154.png
+- at: 2026-11-25T02:22:17.276488+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-agents-all-dark-390.b2d312ad02b7a860937ffa57be07c724.png
+- at: 2026-11-25T02:22:17.319481+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-agents-all-light-1440.a10efed42a463fee8743153e3717dfc2.png
+- at: 2026-11-25T02:22:17.360204+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-agents-all-light-1920.bde304cd91cabfa29b465758d84d6bc8.png
+- at: 2026-11-25T02:22:17.404037+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-agents-all-light-390.5e81f2fc4574c42cad8d4ca1a52bca0d.png
+- at: 2026-11-25T02:22:17.446462+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-agents-list-dark-1440.f4cbea35d30eff8076ca1ecf5ef2ce99.png
+- at: 2026-11-25T02:22:17.489317+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-agents-list-dark-1920.27dc44e19774a27f74ae0a2f552a7d2e.png
+- at: 2026-11-25T02:22:17.532916+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-agents-list-dark-390.e5c39807a510cf952672d78bbadf3f09.png
+- at: 2026-11-25T02:22:17.575876+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-agents-list-light-1440.7b482efce890bf96af011036b0edfc4e.png
+- at: 2026-11-25T02:22:17.615738+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-agents-list-light-1920.ea6fdc104f77699d0905ced87125c0de.png
+- at: 2026-11-25T02:22:17.656681+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-agents-list-light-390.8a8a4b6d580c2f32012b4629c1fa866c.png
+- at: 2026-11-25T02:22:17.694853+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-agents-problems-dark-1440.15b38aa2e145238c040460667ed1385c.png
+- at: 2026-11-25T02:22:17.735775+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-agents-problems-dark-1920.82c0cd62938d6f4f2d1c7a1ebcb7e442.png
+- at: 2026-11-25T02:22:17.776385+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-agents-problems-dark-390.233de86af7bba9260dc4f0200c954f72.png
+- at: 2026-11-25T02:22:17.816409+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-agents-problems-light-1440.ab2665cd0d2ed1e5038df938f5af7aac.png
+- at: 2026-11-25T02:22:17.857748+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-agents-problems-light-1920.541ac71704f484881524574771984cf6.png
+- at: 2026-11-25T02:22:17.898982+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-agents-problems-light-390.ca1a057633d8fd38a10b75611b6d5026.png
+- at: 2026-11-25T02:22:17.941020+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-agents-tools-open-dark-1440.61f7d24304a62e880dae647d541b4ea9.png
+- at: 2026-11-25T02:22:17.980968+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-agents-tools-open-dark-1920.87155ec44a48d7e466c900a69977bfc4.png
+- at: 2026-11-25T02:22:18.024588+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-agents-tools-open-dark-390.b5dabeb6373ee16331bae52c4733ed39.png
+- at: 2026-11-25T02:22:18.065937+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-agents-tools-open-light-1440.3ba16c75846ca071607ac7ecf68db61f.png
+- at: 2026-11-25T02:22:18.105919+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-agents-tools-open-light-1920.448ad4a13ec8ee21ed0f06cbd2a46c0a.png
+- at: 2026-11-25T02:22:18.146033+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-agents-tools-open-light-390.c3fac2f1dacac7267798eb885fb7c39a.png
+- at: 2026-11-25T02:22:18.187408+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-task-thread-dark-1440.49a6a1a5f150da475b29aa52f226b087.png
+- at: 2026-11-25T02:22:18.227963+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-task-thread-dark-1920.c0fefed4fd1747ec3a1b03f702d317d4.png
+- at: 2026-11-25T02:22:18.268219+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-task-thread-dark-390.f439efe3c35a084f6959583c0ed84411.png
+- at: 2026-11-25T02:22:18.308311+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-task-thread-light-1440.45dc687890708635dd257bed090c3e2f.png
+- at: 2026-11-25T02:22:18.349308+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-task-thread-light-1920.d2b329b2d7c580121021517ae7191d60.png
+- at: 2026-11-25T02:22:18.389246+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-task-thread-light-390.b2242ad31ce3808f94577275158ce2ff.png
+- at: 2026-11-25T02:22:18.430117+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-agents-all-dark-1440.168e63fb773124b4050ef1cac8c4f9a9.png
+- at: 2026-11-25T02:22:18.473365+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-agents-all-dark-1920.ecd3eee67269de4997177850909c479e.png
+- at: 2026-11-25T02:22:18.514472+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-agents-all-dark-390.bb7de10b98b46c314523d961907664ae.png
+- at: 2026-11-25T02:22:18.555333+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-agents-all-light-1920.92829b01d6fa6570b236243ee4024039.png
+- at: 2026-11-25T02:22:18.595024+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-agents-all-light-390.a31f005bf8fa58ec5d13d62ce24eaaee.png
+- at: 2026-11-25T02:22:18.636314+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-task-thread-dark-1440.e56003f1c9405016d213dfd4b3cfbb43.png
+- at: 2026-11-25T02:22:18.676118+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-task-thread-dark-1920.63c60f63f6a5f43063d2217d80650a65.png
+- at: 2026-11-25T02:22:18.716345+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-task-thread-dark-390.c824cec78f75054f817eeacd84c39dd7.png
+- at: 2026-11-25T02:22:18.756206+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-task-thread-light-1440.030b58b432e931a02dadab9c8b8cd3e0.png
+- at: 2026-11-25T02:22:18.796434+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-task-thread-light-1920.ed555052d04da73d6df0e501ac631db1.png
+- at: 2026-11-25T02:22:18.835078+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-task-thread-light-390.0106ba3fd48ff038292e49959b220c59.png
+- at: 2026-11-25T02:22:56.606359+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-805"]}'
+- at: 2026-11-25T02:23:07.617481+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-25T05:09:40.095538+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:review-instructions-open-light-1440.f72e9e910cbddbdb6470c3b3a21975ce.png
+- at: 2026-11-25T05:09:40.148082+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:review-instructions-open-dark-390.d2e318db1296fdad6f5e0539adb94351.png
+- at: 2026-11-25T05:09:53.354054+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, web-ui, job-paused, review-returned
+    new: ui, web-ui, job-paused, review-returned, review-blocked
+- at: 2026-11-25T05:10:01.052905+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: ui, web-ui, job-paused, review-returned, review-blocked
+    new: ui, web-ui, job-paused, review-returned, review-returned-twice
+- at: 2026-11-25T05:11:18.787767+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-11-25T05:11:20.190383+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6d11be24d32c117939fedc9635f75f16c9c5731347d65a23766d3f46348be219
+- at: 2026-11-25T05:19:34.343204+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-instructions-open-agents-dark-1440.34bd405543695157ca23cfc86893f24f.png
+- at: 2026-11-25T05:19:34.398154+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-instructions-open-agents-dark-1920.3a4a875d08a8e0180f6fa7f68c0d56bc.png
+- at: 2026-11-25T05:19:34.446840+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-instructions-open-agents-dark-390.13542393e02da883c0703f4424c84a4f.png
+- at: 2026-11-25T05:19:34.491636+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-instructions-open-agents-light-1440.81098822b53f02f82c32fa9db557e9bd.png
+- at: 2026-11-25T05:19:34.536166+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-instructions-open-agents-light-1920.578d568bfdfb420401ed1aa8ba4bd399.png
+- at: 2026-11-25T05:19:34.581055+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-instructions-open-agents-light-390.83c66343134f84688d44cc937f120fc5.png
+- at: 2026-11-25T05:19:34.625032+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-instructions-open-task-thread-dark-1440.129d2f0c61b9092316fb1ada9681e164.png
+- at: 2026-11-25T05:19:34.669020+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-instructions-open-task-thread-dark-1920.6e3d9210000f04047715ad6851748941.png
+- at: 2026-11-25T05:19:34.713400+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-instructions-open-task-thread-dark-390.cb5f24dbdbc0e59421c691e4a7b82887.png
+- at: 2026-11-25T05:19:34.757396+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-instructions-open-task-thread-light-1440.5349b55f318642edc5e4384687ab7e49.png
+- at: 2026-11-25T05:19:34.804453+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-instructions-open-task-thread-light-1920.6413124ee0e8b56ae91123c1ff4557d6.png
+- at: 2026-11-25T05:19:34.851375+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-instructions-open-task-thread-light-390.19ce38ba4ae31db850f8f81c066f2bed.png
+- at: 2026-11-25T05:19:56.490614+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-25T05:34:14.731221+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-25T12:42:24.101895+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-859"]}'
+- at: 2026-11-25T13:24:36.698029+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-11-25T13:24:37.434282+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@merge'
+- at: 2026-11-25T19:53:56.401059+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-875"]}'
+- at: 2026-11-25T19:54:07.277573+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-789","DEV-803","DEV-807","DEV-811","DEV-823"]}'
+- at: 2026-11-25T19:54:16.477950+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+  - field: tags
+    old: ui, web-ui, job-paused, review-returned, review-returned-twice
+    new: ui, web-ui
+- at: 2026-11-26T00:03:42.460756+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-777"]}'
+- at: 2026-11-26T00:48:59.540845+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Done
+    new: Merging
+- at: 2026-11-26T00:49:18.639678+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-11-26T00:58:33.285983+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-798"]}'
+- at: 2026-11-26T17:48:47.211917+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#12'
+- at: 2026-12-26T18:21:01.789692+00:00
+  actor: claude
+  changes:
+  - field: archived

@@ -1,10 +1,11 @@
 title: Check on GitHub that green main commits get a next build within about an hour (DEV-1763 live proof)
-status: Blocked
+status: InProgress
 priority: Medium
 type: Chore
 reporter: claude
+assignee: '@fix'
 created: 2026-12-24T19:24:19.406797+00:00
-modified: 2026-12-24T20:30:29.615620+00:00
+modified: 2026-12-26T18:20:37.349023+00:00
 due_date: 2026-12-26
 relationships:
   depends_on:
@@ -33,5 +34,19 @@ description: |-
   - [ ] New tags came at most about one an hour (a tag after a failed build, or by hand, may come sooner), and no two next builds ran at once.
   - [ ] The share of macOS jobs without a runner is not clearly worse than before (14 of 26, DEV-1684). If it is, file a finding with the numbers.
 tags:
-- waits
 - health
+history:
+- at: 2026-12-26T18:20:37.211019+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: waits, health
+    new: health
+- at: 2026-12-26T18:20:37.349023+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

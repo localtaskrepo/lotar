@@ -1,0 +1,227 @@
+title: Agents page shows ∞ Max parallel when max_parallel_jobs is 0
+status: Done
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@merge'
+created: 2026-11-24T21:51:57.586081+00:00
+modified: 2026-11-26T17:48:49.984814+00:00
+relationships:
+  related:
+  - DEV-786
+  - DEV-832
+comments:
+- date: 2026-11-25T12:29:13.106780+00:00
+  author: claude
+  text: |-
+    Agents page now shows **0 · Max parallel (paused)** when `max_parallel_jobs: 0`; ∞ only without a limit.
+
+    - Cause: `view/pages/AgentJobs.vue` used `max_parallel || '∞'`; now `?? '∞'` plus a "(paused)" label at 0.
+    - Backend already sends `max_parallel: 0` (checked `GET /api/jobs` on a scratch workspace with this branch's build).
+    - Test: `view/__tests__/AgentJobs.spec.ts` "Max parallel stat (DEV-856)" covers 0, null, 3.
+    - Side finding, not changed: in my first try the home config `~/.lotar` hid the workspace's limit (API sent no `max_parallel`); with a clean `HOME` it was 0. Home overriding is by design, so no ticket.
+    - Screenshots (light/dark at 1920, 1440, 390), before → after at 1440: [before light](https://lotar.pyxzl.net/api/attachments/get?project=DEV&path=before-light-1440.138e34621a73d702ae5737c688806e3b.png) → [after light](https://lotar.pyxzl.net/api/attachments/get?project=DEV&path=after-light-1440.8fdcee9b2e4e0ad827af50331e2dd39e.png); [before dark 390](https://lotar.pyxzl.net/api/attachments/get?project=DEV&path=before-dark-390.0fa00f956175e1c4ecf2684658d270b2.png) → [after dark 390](https://lotar.pyxzl.net/api/attachments/get?project=DEV&path=after-dark-390.59220118598a304f7c140db1748358d0.png). All 12 are attached to the ticket.
+  report:
+    commits:
+    - hash: e0acc2e12
+      what: Max parallel shows 0 (paused) for a limit of 0, ∞ only without a limit
+    checks:
+    - command: npx vitest run --config view/vitest.config.ts view/__tests__/AgentJobs.spec.ts
+      result: passed
+      reason: 35 tests, new DEV-856 cases failed before the fix
+    - command: npx vue-tsc --project view/tsconfig.json --noEmit
+      result: passed
+    - command: npx oxlint view/pages/AgentJobs.vue
+      result: passed
+    - command: npx prettier --check (changed files)
+      result: passed
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: the merge runs them (owner 2026-11-22, DEV-797)
+    next: Review, then merge
+- date: 2026-11-25T23:56:02.836747+00:00
+  author: claude
+  text: |-
+    Review: passed. `e0acc2e12` shows **0 · Max parallel (paused)** at limit 0, and ∞ only without a limit, as "Done" asks.
+
+    - Read: the diff (`view/pages/AgentJobs.vue:33-34`, `view/__tests__/AgentJobs.spec.ts`), the ticket, DEV-786, and `docs/help/agent.md` / `config-reference.md`, which say `0` pauses new jobs, so "(paused)" matches them. On main, nothing since the branch point touches these lines.
+    - `?? '∞'` also covers a missing `max_parallel`, since `types.ts:1845` makes it optional.
+    - `npm ci` passed. `vitest --config view/vitest.config.ts AgentJobs.spec`: all 35 tests pass.
+    - Test failed before the fix: with the old `AgentJobs.vue` in a detached scratch worktree (since removed), the case "shows max_parallel 0 as 0" fails.
+    - Backend: built this branch (`cargo build`), served a scratch workspace with `max_parallel_jobs: 0` and a clean `HOME`. `GET /api/jobs` returns `max_parallel: 0`. The installed 0.15.6 binary leaves it out, as the fix agent said.
+    - UI: I read the fix agent's 12 screenshots (before and after). My own after shots, light and dark at 1920, 1440 and 390, all show "0 Max parallel (paused)" with no layout problems.
+    - No stray files and no second branch. No findings, no tickets filed.
+- date: 2026-11-26T03:01:14.083781+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-856` is in `main`.
+
+    - Rebased `agent/DEV-856` onto `main` (`2e49a88db5dc`): `c3f5b5c541e6`
+    - The check `npm run -s lint:agent` passed
+    - The check `npm run -s test:agent` passed
+    - The check `npm run -s smoke` passed
+    - Fast-forwarded `main` to `c3f5b5c541e6`
+    - Amended the pending `.tasks` changes into the merged commit: `4c1360b17f1b`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[ui-check:agents-max-parallel]`
+  report:
+    commits:
+    - hash: 4c1360b17
+      what: DEV-856 Agents page shows ∞ Max parallel when max_parallel_jobs is 0
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adf60b30ed4a67281a3f39110a272f893c81c4283b2171edf2435a5653374a502
+- attachment: after-dark-1440.d1dec48293928efef4b00a4826c616d0.png
+- attachment: after-dark-1920.d1a10b65fda623b6fc6d326cf93d1e97.png
+- attachment: after-dark-390.59220118598a304f7c140db1748358d0.png
+- attachment: after-light-1440.8fdcee9b2e4e0ad827af50331e2dd39e.png
+- attachment: after-light-1920.8c63ee29a8fc9c28e5978775088c7a51.png
+- attachment: after-light-390.5a2b2f8bb1bb1f1c61ace12eaa80d4a1.png
+- attachment: before-dark-1440.fd1a777037b8b9d2bd4609b0c6d383dd.png
+- attachment: before-dark-1920.a1346d7a32a18cf2bc0f705caac708f5.png
+- attachment: before-dark-390.0fa00f956175e1c4ecf2684658d270b2.png
+- attachment: before-light-1440.138e34621a73d702ae5737c688806e3b.png
+- attachment: before-light-1920.ad0753945bac448d022f5eef67a562c1.png
+- attachment: before-light-390.621a4496c868705eef333ced428385dd.png
+releases:
+- 12
+description: 'Found while taking DEV-786 screenshots: with agent.worktree.max_parallel_jobs: 0 (new jobs paused) the Agents page header shows ''∞ Max parallel'', because AgentJobs.vue renders `queueStats.max_parallel || ''∞''`. Check: set the limit to 0, open /agents. Done: the header shows 0 (paused), and ∞ only when no limit is set.'
+tags:
+- health
+- ui
+custom_fields:
+  finding: ui-check:agents-max-parallel
+history:
+- at: 2026-11-24T21:51:57.928297+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-786"]}'
+- at: 2026-11-24T21:51:58.244041+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-25T12:22:21.728554+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-25T12:22:22.548211+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adf60b30ed4a67281a3f39110a272f893c81c4283b2171edf2435a5653374a502
+- at: 2026-11-25T12:28:55.382506+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, ui
+- at: 2026-11-25T12:28:55.440813+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-dark-1440.d1dec48293928efef4b00a4826c616d0.png
+- at: 2026-11-25T12:28:55.478949+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-dark-1920.d1a10b65fda623b6fc6d326cf93d1e97.png
+- at: 2026-11-25T12:28:55.516915+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-dark-390.59220118598a304f7c140db1748358d0.png
+- at: 2026-11-25T12:28:55.557387+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-light-1440.8fdcee9b2e4e0ad827af50331e2dd39e.png
+- at: 2026-11-25T12:28:55.598042+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-light-1920.8c63ee29a8fc9c28e5978775088c7a51.png
+- at: 2026-11-25T12:28:55.641504+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-light-390.5a2b2f8bb1bb1f1c61ace12eaa80d4a1.png
+- at: 2026-11-25T12:28:55.680406+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-dark-1440.fd1a777037b8b9d2bd4609b0c6d383dd.png
+- at: 2026-11-25T12:28:55.719663+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-dark-1920.a1346d7a32a18cf2bc0f705caac708f5.png
+- at: 2026-11-25T12:28:55.762862+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-dark-390.0fa00f956175e1c4ecf2684658d270b2.png
+- at: 2026-11-25T12:28:55.801944+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-light-1440.138e34621a73d702ae5737c688806e3b.png
+- at: 2026-11-25T12:28:55.840143+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-light-1920.ad0753945bac448d022f5eef67a562c1.png
+- at: 2026-11-25T12:28:55.878579+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-light-390.621a4496c868705eef333ced428385dd.png
+- at: 2026-11-25T12:29:20.853494+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-25T23:56:09.215911+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-26T03:01:14.284371+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-11-26T03:23:14.031549+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-832"]}'
+- at: 2026-11-26T17:48:49.984814+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#12'
+- at: 2026-12-26T18:21:03.108176+00:00
+  actor: claude
+  changes:
+  - field: archived

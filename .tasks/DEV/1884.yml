@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-26T14:05:11.465809+00:00
-modified: 2026-12-26T18:02:24.193010+00:00
+modified: 2026-12-26T18:27:14.019447+00:00
 effort: 2.25pt
 relationships:
   blocks:
@@ -81,6 +81,34 @@ comments:
     - UI: read the fix agent's 12 before/after shots. Took my own after shots (light 1440, dark 390) after a save in a scratch workspace. They match: the warning box shows, and nothing overlaps or overflows.
     - No stray files, no second branch. Worktree left clean. No minor findings filed.
   job: job-20261226T174235.248Z-36
+- date: 2026-12-26T18:27:11.657753+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1884` is in `main`.
+
+    - Rebased `agent/DEV-1884` onto `main` (`ddaa4c50bdb1`): `64c64c292d27`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 19 min on `64c64c292d27`: https://github.com/localtaskrepo/lotar/actions/runs/51986467081
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1884` onto `main` (`810b699db620`): `c72336d75f7e`
+    - The CI run passed on `64c64c292d27`, and the rebase onto `main` was clean: `c72336d75f7e` landed without a new run
+    - Fast-forwarded `main` to `c72336d75f7e`
+    - Amended the pending `.tasks` changes into the merged commit: `a879d614f62d`
+    - The merge changed rules, agent profiles or `agent.merge`: ran `lotar trust`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: a879d614f
+      what: 'DEV-1884 Automation: a misspelled field in a rule''s when: passes config validate, and under not: the rule acts on the tickets it should skip'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51986467081, on `64c64c292d27` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51986467081, on `64c64c292d27` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51986467081, on `64c64c292d27` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5123953449bc1f955b47800f4c073340ca07a2b09a45c30b7f5f2d36a871c61e
 - attachment: automations-before-light-1920.1e0975461265a7b4f536a12841d1d205.png
@@ -142,6 +170,7 @@ description: |-
 tags:
 - spare
 - ui
+- live-pending
 history:
 - at: 2026-12-26T14:05:32.452276+00:00
   actor: claude
@@ -236,4 +265,10 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1895"]}'
+- at: 2026-12-26T18:27:14.019447+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, ui
+    new: spare, ui, live-pending
 fix_provider: claude

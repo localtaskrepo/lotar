@@ -1,0 +1,302 @@
+title: 'Proposal: finding bundles: a health bundle starts its fix agent when created, so later findings of the day start new bundles'
+status: Done
+priority: Medium
+type: Feature
+reporter: claude
+created: 2026-11-25T05:05:15.164063+00:00
+modified: 2026-11-26T17:48:50.191282+00:00
+relationships:
+  blocks:
+  - DEV-891
+  related:
+  - DEV-800
+  - standards:STD-299
+  - DEV-384
+  - DEV-891
+  - DEV-835
+  - DEV-862
+  - DEV-871
+comments:
+- date: 2026-11-25T05:05:31.886292+00:00
+  author: claude
+  text: |-
+    A health bundle starts its fix agent as soon as it is created, so later findings that day start new bundles. How should agent findings be bundled?
+
+    Options:
+    - later: The bundle's fix agent starts later (daily run or a set delay) (recommended)
+    - job: New findings reach the running job
+    - single: Agent findings stay one ticket each; only the daily run bundles
+  question:
+    options:
+    - key: later
+      label: The bundle's fix agent starts later (daily run or a set delay)
+    - key: job
+      label: New findings reach the running job
+    - key: single
+      label: Agent findings stay one ticket each; only the daily run bundles
+    recommended: later
+- date: 2026-11-25T05:33:42.121870+00:00
+  author: mallox
+  text: 'Answer: message (A new finding is sent to the running job; the merge check covers every key) (answered in INBOX-715)'
+- date: 2026-11-25T17:06:45.008407+00:00
+  author: automation
+  text: The fix agent's job job-20261125T170139.505Z-160 failed (lotar agent logs job-20261125T170139.505Z-160); @fix-retry retries it on branch agent/DEV-864.
+- date: 2026-11-25T17:07:36.562079+00:00
+  author: claude
+  text: |-
+    Done: a finding joins the day's bundle while its fix job runs, and the job gets it as a message (owner's answer "message").
+
+    - `FindingService::open_bundle` (`crates/lotar-lib/src/services/finding_service.rs`) now takes an `InProgress` bundle when a fix job runs on it that can take a message (session runner, not a merge job, not the job filing the report).
+    - `lotar add --bundle` tells that job first (`tell_running_job`, the finding's section as its next turn), then adds the finding. Job can't take it: a new bundle, as before, so no job closes a finding it didn't see.
+    - `Reviewing` and `Merging` bundles still take none. The merge's `finding_check` already runs on every key.
+    - Decision recorded in the description; `docs/help/add.md` Bundles updated.
+    - New tests in `crates/lotar-lib/tests/dev800_finding_bundle_test.rs`. The path where the message actually arrives isn't tested end to end (it needs a live agent session); it reuses DEV-384's `tell_running_job`.
+  report:
+    commits:
+    - hash: 78263b6a8
+      what: a running fix job's bundle takes the day's new findings, told by message
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration dev800
+      result: passed
+    - command: cargo nextest run -p lotar-lib finding
+      result: passed
+    - command: cargo clippy --workspace --all-targets
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: rustfmt, clippy and prettier on the changed files ran; the merge runs the suite
+    - command: npm test
+      result: not_run
+      reason: the merge runs it
+    - command: npm run smoke
+      result: not_run
+      reason: no UI change; the merge runs it
+    next: 'After release: check that one day of agent findings gives about one health bundle per repo (Done when, item 2)'
+- date: 2026-11-26T01:01:53.839310+00:00
+  author: claude
+  text: |-
+    Retry checked: the failed job's commit is complete and its checks pass, so nothing new to change.
+
+    - The earlier job ended because T3 couldn't read its thread (`t3 thread show`). That happened after its work was committed in `78263b6a8`.
+    - `FindingService::open_bundle` in `crates/lotar-lib/src/services/finding_service.rs` now accepts an `InProgress` bundle when its fix job can take a message. `lotar add --bundle` tells that job about the finding first, through `tell_running_job`.
+    - If the job can't take the message, the finding starts a new bundle, as before. Bundles in `Reviewing` or `Merging` take no new findings.
+    - Not tested end to end: a message actually reaching a live agent session.
+  report:
+    commits:
+    - hash: 78263b6a8
+      what: a finding joins the InProgress bundle whose fix job takes it as a message
+    checks:
+    - command: cargo nextest run -p lotar-lib -E 'test(/finding|bundle/)'
+      result: passed
+      reason: 18 tests, incl. 3 new DEV-864 cases
+    - command: cargo clippy -p lotar-lib --all-targets
+      result: passed
+    - command: rustfmt --edition 2024 --check (changed files)
+      result: passed
+    - command: npm run lint / npm test / npm run smoke
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    next: Review, then merge. The second Done-when box (about one bundle per repo per day) can only be checked on real agent findings after this ships
+- date: 2026-11-26T04:56:24.777524+00:00
+  author: claude
+  text: |-
+    Review: passed. `78263b6a8` does what the owner chose ("A new finding is sent to the running job; the merge check covers every key").
+
+    - Read the diff (`finding_service.rs`, `cli/handlers/mod.rs`, `add.md`, test), DEV-800, DEV-384's `tell_running_job` and `drive_session`, the merge's `finding_check`, and the standards `configs/lotar/automation.yml` health rules.
+    - `open_bundle` now accepts an `InProgress` bundle only when its job can take a message. A merge job doesn't count, and neither does the job filing the finding or a job without a session. `lotar add` tells the job first and joins only on `true`. Otherwise it starts a new bundle, as before.
+    - "Merge check covers every key" holds already: `merge.rs:410` runs `finding_check` once per `finding` key. So a message that arrives after the job's last turn still can't merge with an unfixed finding.
+    - Standards rules match: "Health: fix agent lifecycle" sets `InProgress` on `job_started`, which is the status the code checks.
+    - Messages queued during a turn run as the job's next turns (`drive_session`, DEV-384).
+    - Done when, item 2 (about one bundle per repo per day) can only be checked on real findings after release. That's the fix agent's next step, not unfinished code.
+    - Minor, filed: [DEV-891](https://lotar.pyxzl.net/task/DEV-891). No test covers the path where the job takes the message and the finding joins (`state: bundled`). Only the refusals are tested.
+    - No stray files, one commit, no second copy of the fix.
+  report:
+    checks:
+    - command: npm ci
+      result: passed
+    - command: cargo nextest run -p lotar-lib -E 'test(/finding|bundle/)'
+      result: passed
+      reason: 18 of 18, after cargo build -p lotar
+    - command: cargo clippy -p lotar-lib --all-targets
+      result: passed
+    - command: rustfmt --edition 2024 --check (3 changed .rs files)
+      result: passed
+    - command: git merge-tree main HEAD
+      result: passed
+      reason: no conflict with the 23 newer main commits
+    - command: npm run lint / npm test / npm run smoke
+      result: not_run
+      reason: the merge runs them (DEV-797)
+- date: 2026-11-26T14:23:08.344608+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `eeb1ad55d` is on `main` and on origin.
+
+    - Rebased onto `main` `09c9ae6a0` with no conflicts. The hash changed, so all checks ran again.
+    - `npm ci`, `lint:agent`, `test:agent` and `smoke` all passed. The first `test:agent` run was stopped after 30 min: its Rust part had passed (2579/2579), but the UI part was still waiting for the machine's check lock, held by DEV-871. I reran the UI, release, hooks and seed parts on their own, and they passed.
+    - Fast-forwarded `main` and amended the main checkout's pending `.tasks` changes into the commit (`3e3a950f1` → `eeb1ad55d`).
+    - Pushed `1b03039b7..eeb1ad55d`, which also carried DEV-835 and DEV-862 (both already merged).
+    - No trust needed: no rules or config changed. Not a health ticket, so there were no finding checks.
+  report:
+    commits:
+    - hash: eeb1ad55d
+      what: open_bundle accepts an InProgress bundle whose fix job takes the finding as a message
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+      reason: Rust 2579/2579; UI 1623/1623, release, hooks and seed rerun on their own after the first run was stopped waiting for the machine check lock
+    - command: npm run -s smoke
+      result: passed
+      reason: 411/411
+    - command: lotar trust
+      result: not_run
+      reason: no rules or config changed
+    next: 'Check on real findings after release: about one health bundle per repo per day (Done when, item 2)'
+- date: 2026-11-26T15:09:56.677954+00:00
+  author: claude
+  text: |-
+    Closed: the merge agent's job finished after pushing, but left the ticket in Merging.
+
+    - `eeb1ad55d` is on `main` and `origin/main` (comment of 2026-11-26T14:23Z); job `job-20261126T120936.650Z-295` is `completed`.
+    - Nothing left to merge, so status Done and assignee cleared (LOCA-647, `stalled:DEV-864`).
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad1b755a5ab91c95e3b823fcce51ab6579ef57c31453ec859b3d0d1fbc4d71942
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8ddcd2dcc4c43f0e3b898aa2d3ff0ab186958018063caaf2bfdf445b3fae9f9c
+releases:
+- 12
+description: |-
+  `lotar add --finding <key> --bundle health` (DEV-800) puts a new finding into the day's open bundle only while no agent job holds it. With the shared rules, a health bundle starts its fix agent as soon as it is created, so a bundle will rarely collect more than one finding. STD-299's goal, one health ticket per repo per day, then isn't met for findings agents file.
+
+  ## Cause
+
+  - `.tasks/DEV/automation.yml` "Health: start the fix agent" runs `on: created` for tag `health`. "Health: fix agent lifecycle" sets `InProgress` on `job_started`.
+  - `FindingService::open_bundle` (`crates/lotar-lib/src/services/finding_service.rs`) skips a bundle in `InProgress`, `Reviewing` or `Merging`. The next report of the day starts a new bundle, and that one starts its own fix agent.
+  - Agents file their findings spread over the day (about 55 in 72 h, STD-299). So only reports that come in while the job waits in the queue are bundled.
+  - DEV-800's tests pass because they run without automation rules.
+
+  ## Options (owner decides)
+
+  - A bundle's fix agent starts later, like the flaky list (STD-301): for example the daily `repos.ts --report` run, or a set time after the bundle was created.
+  - A new finding reaches the running job: the job gets it as a message, and the merge's `finding_check` runs on every key.
+  - Keep one ticket per finding for agent-filed findings, and bundle only the daily run (that is how it works today).
+
+  ## Decision
+
+  - 2026-11-25, owner (via INBOX-715): "A new finding is sent to the running job; the merge check covers every key".
+
+  ## Done when
+
+  - [x] The owner picked one option, and it is recorded here in his words.
+  - [ ] Agent findings of one day give about one bundle per repo with the standards rules in place.
+tags:
+- proposal
+- fix-retried
+history:
+- at: 2026-11-25T05:05:15.494355+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-800"]}'
+- at: 2026-11-25T05:05:44.437289+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["standards:STD-299"]}'
+- at: 2026-11-25T05:33:42.893388+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-11-25T17:01:42.779515+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-11-25T17:01:43.344560+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad1b755a5ab91c95e3b823fcce51ab6579ef57c31453ec859b3d0d1fbc4d71942
+- at: 2026-11-25T17:06:44.241527+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@fix-retry'
+  - field: tags
+    old: proposal
+    new: proposal, fix-retried
+- at: 2026-11-25T17:07:28.070495+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -1 lines
+- at: 2026-11-25T17:07:36.884481+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-384"]}'
+- at: 2026-11-26T01:00:55.595764+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8ddcd2dcc4c43f0e3b898aa2d3ff0ab186958018063caaf2bfdf445b3fae9f9c
+- at: 2026-11-26T01:02:03.364844+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix-retry'
+    new: '@review-claude'
+- at: 2026-11-26T04:56:14.782836+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-891"]}'
+- at: 2026-11-26T04:56:34.826779+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-claude'
+    new: '@merge'
+- at: 2026-11-26T12:09:20.811890+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-891"]}'
+- at: 2026-11-26T14:23:08.766641+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-835","DEV-862","DEV-871"]}'
+- at: 2026-11-26T15:09:54.396666+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-11-26T15:09:56.632110+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-11-26T17:48:50.191282+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#12'
+- at: 2026-12-26T18:21:03.224263+00:00
+  actor: claude
+  changes:
+  - field: archived
