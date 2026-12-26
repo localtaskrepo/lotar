@@ -212,6 +212,7 @@ A push compares each mapped field with the issue and sends only what differs. In
   - Formatting the text doesn't carry: bold, colors, mention links, images, tables and panels made in Jira.
   - Markdown that Jira gets as you typed it: `**bold**`, `` `code` ``, tables, images, `[ ]` checkboxes, headings underlined with `---` or `===`, bullets with `+` and numbers like `1)`.
   - Headings, quotes and rules inside a list item or a quote. Jira doesn't allow them there, so they stay text.
+  - The split between two lists of the same kind right after each other: they become one list, and a second numbered list continues the first one's numbers. Text between them keeps them apart.
 - A push changes the Jira status through a workflow transition. The mapped status value must match the name of a transition that is available for the issue.
 - New issues get the `Task` issue type unless you map `type`. If the mapped type does not exist in the Jira project, LoTaR uses `Task` and warns.
 - A push sends `fixVersions` and `versions` by name, spelled as in the Jira project and ignoring a leading `v`: `0.15.0` is sent as `v0.15.0` when the project has that version. An issue whose versions differ only by that `v` is not changed. Jira rejects a version that does not exist in the project, and the report shows its error.

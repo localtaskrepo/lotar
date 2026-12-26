@@ -1,11 +1,10 @@
 title: 'T3 Code down: every t3 job fails into the retry ladder instead of pausing'
-status: Merging
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-26T10:31:04.606808+00:00
-modified: 2026-12-26T17:59:20.345906+00:00
+modified: 2026-12-26T18:02:01.329179+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -19,6 +18,8 @@ relationships:
   - DEV-1870
   - DEV-1892
   - DEV-1875
+  - DEV-1523
+  - DEV-1868
 comments:
 - date: 2026-12-26T12:28:37.797655+00:00
   author: claude
@@ -228,6 +229,16 @@ comments:
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51981326088, on `3b99ae3f1f41` before a clean rebase'
     - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
       result: passed
+- date: 2026-12-26T18:01:39.437633+00:00
+  author: automation
+  text: DEV-1871 is on main (`@localtaskrepo/lotar` at `3fc668829`, `step lotar` at `ddaa4c50b`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 3fc6688299f7743612a977b59f3e8e8369899f62
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac6d143ffd7dcd5dcae1a8e72e389cb886dd80c434f89da659466443d8274c3e8
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A951573f5da2136973ecd9a4e8f7a0f4950dbbe1ddf3a71564df0d1a551132a60
@@ -235,6 +246,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae48647d8a5b73460aeb3a65f905ec9449f7ac78ae4a3f27677abafb7437614bc
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aab4ebd374d6455e0e6e094cbcd3cbf919de9381fe3eb9d3b33e0014dc1f5b38c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A599c39045febfe0d8831ea3ffbb002816a29f6bba2ef47e9af81046e9b075248
+releases:
+- 34
 description: |-
   While T3 Code's server is down, every `t3` job fails at once, and its fix, retry and triage steps fail with it.
 
@@ -251,7 +264,6 @@ description: |-
 tags:
 - health
 - agents
-- live-pending
 custom_fields:
   finding: t3:server-down
 history:
@@ -441,4 +453,42 @@ history:
   - field: tags
     old: health, agents, live-pending, review-passed
     new: health, agents, live-pending
+- at: 2026-12-26T18:01:38.339370+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-26T18:01:40.984320+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-26T18:01:41.891424+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, agents, live-pending
+    new: health, agents, live-closing
+- at: 2026-12-26T18:01:44.304182+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-26T18:01:58.846404+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1868"]}'
+- at: 2026-12-26T18:02:00.778615+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-26T18:02:01.329179+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, agents, live-closing
+    new: health, agents
 fix_provider: claude

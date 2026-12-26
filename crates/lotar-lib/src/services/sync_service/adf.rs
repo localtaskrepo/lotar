@@ -326,7 +326,8 @@ fn list_marker(line: &str) -> Option<ListMarker<'_>> {
     };
     let after = &rest[width..];
     let text = after.trim();
-    if !after.starts_with([' ', '\t']) && (order.is_some() || !after.is_empty() || !rest.starts_with('-')) {
+    // A pull writes an empty item as a bare "-" or "2."; a bare "*" stays text.
+    if !after.starts_with([' ', '\t']) && (!after.is_empty() || rest.starts_with('*')) {
         return None;
     }
     let indent = indent_width(line);
@@ -682,6 +683,23 @@ mod tests {
     }
 
     #[test]
+    fn empty_list_items_round_trip() {
+        // DEV-1893: "2." became a line of the item above it.
+        let empty = || json!([{"type": "paragraph", "content": []}]);
+        for (kind, text) in [("orderedList", "1. a\n2.\n3. c\n4."), ("bulletList", "- a\n-\n- c\n-")] {
+            let adf = doc(&json!([list(kind, &[json!([para("a")]), empty(), json!([para("c")]), empty()])]));
+            assert_eq!(adf_to_text(&adf), text);
+            assert_eq!(text_to_adf(text), adf);
+        }
+        let first = doc(&json!([list("orderedList", &[empty(), json!([para("a"), list("orderedList", &[empty(), json!([para("b")])])])])]));
+        assert_eq!(text_to_adf(&adf_to_text(&first)), first);
+        // As in Markdown, an empty item doesn't start a list in a text.
+        round_trip("It was in\n1986.");
+        round_trip("- in\n  1986.");
+        round_trip("Version\n\n1.5");
+    }
+
+    #[test]
     fn list_items_and_quotes_hold_only_what_jira_allows() {
         // Its schema has no headings, quotes or rules in them.
         assert_eq!(text_to_adf("- # a\n- > b"), doc(&json!([list("bulletList", &[json!([para("# a")]), json!([para("> b")])])])));
@@ -716,8 +734,8 @@ mod tests {
         // A push compares texts after a pass through ADF, so any drift would
         // send an unchanged description again. All combinations of awkward lines.
         let lines = [
-            "", "a", "- b", "-", "  - c", "    - d", "   e", "      f", "1. g", "3. h", "   3. i", "# j", "> k", "> - l", "```", "  ```", "~~~", "---", "\tm",
-            "\t- n",
+            "", "a", "- b", "-", "  - c", "    - d", "   e", "      f", "1. g", "2.", "3. h", "   3. i", "# j", "> k", "> - l", "```", "  ```", "~~~", "---",
+            "\tm", "\t- n",
         ];
         let pass = |text: &str| adf_to_text(&text_to_adf(text));
         for n in 0..lines.len().pow(3) {
