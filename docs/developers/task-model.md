@@ -98,7 +98,7 @@ memberships remain a compatibility input, not a backlog ordering mechanism.
 Backlog order is a separate ordered task-ID list in
 `.tasks/@sprints/backlog.yml`, with user extensions preserved. It is not a fake
 sprint or a typed field on task YAML. Stored active backlog IDs are projected
-in sequence, followed by unlisted active IDs in canonical lexical order;
+in sequence, followed by unlisted active IDs by project, then number;
 inactive IDs may remain stored to preserve their place on return. Filters and
 pagination project this global sequence rather than replacing it.
 

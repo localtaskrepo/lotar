@@ -117,8 +117,8 @@ tasks:
   - APP-3
 ```
 
-Stored tasks appear in that sequence; tasks not yet listed follow by canonical
-ID. Inactive entries are retained so a task can regain its place when it returns
+Stored tasks appear in that sequence; tasks not yet listed follow by project,
+then number (`AUTH-2` before `AUTH-10`). Inactive entries are retained so a task can regain its place when it returns
 from a sprint. The backlog file is not a sprint and never assigns membership.
 
 ```bash

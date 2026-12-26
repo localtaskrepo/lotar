@@ -4093,7 +4093,7 @@
     "/api/sprints/backlog/order": {
       "get": {
         "summary": "Read the global active backlog order",
-        "description": "Projects .tasks/@sprints/backlog.yml onto currently eligible tasks and appends unlisted IDs in canonical order. Missing metadata is an implicit default, not a write. Does not return a filtered/page replacement list or change task files.",
+        "description": "Projects .tasks/@sprints/backlog.yml onto currently eligible tasks and appends unlisted IDs by project, then number. Missing metadata is an implicit default, not a write. Does not return a filtered/page replacement list or change task files.",
         "parameters": [
           { "$ref": "#/components/parameters/HubReadFolder" }
         ],
@@ -4121,7 +4121,7 @@
     "/api/sprints/backlog": {
       "get": {
         "summary": "List backlog tasks (not assigned to any sprint)",
-        "description": "Tasks in no sprint, selected with the shared task query: every /api/tasks/list filter is accepted, including `query` in the web search syntax (`tag` is an alias of `tags`). Ordered by .tasks/@sprints/backlog.yml, followed by unlisted canonical IDs, unless `sort_by` is given; then the limit applies. Invalid filter values return 400. Does not change task files or sprint membership.",
+        "description": "Tasks in no sprint, selected with the shared task query: every /api/tasks/list filter is accepted, including `query` in the web search syntax (`tag` is an alias of `tags`). Ordered by .tasks/@sprints/backlog.yml, followed by unlisted IDs by project, then number, unless `sort_by` is given; then the limit applies. Invalid filter values return 400. Does not change task files or sprint membership.",
         "responses": {
           "200": {
             "description": "Backlog tasks",

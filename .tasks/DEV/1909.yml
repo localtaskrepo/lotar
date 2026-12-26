@@ -5,11 +5,13 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-26T20:46:09.733972+00:00
-modified: 2026-12-26T21:55:43.232425+00:00
+modified: 2026-12-26T22:42:41.988017+00:00
 effort: 3.65pt
 relationships:
   related:
   - DEV-876
+  - DEV-1905
+  - DEV-1907
 comments:
 - date: 2026-12-26T20:53:33.151156+00:00
   author: claude
@@ -76,6 +78,32 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1909` onto `main` conflicts in `docs/help/config.md`; lotar aborted the rebase, `agent/DEV-1909` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-26T22:42:22.193705+00:00
+  author: claude
+  text: |-
+    Merged into main and pushed as `55dc0f920`.
+
+    - **Conflict:** `docs/help/config.md`, separate edits to adjacent lines: main (DEV-1905) added the `has:on_hold` sentence, the branch rewrote the T3 thread line. Kept both.
+    - **Main moved** during the checks (DEV-1907, release code only): rebased again, checks rerun.
+    - **Flaky smoke:** `ui.board-agent-filter.smoke.spec.ts` (card still on the board 15 s after its job ended) failed in CI run `52016449378`, passed in the run before on the same code and 5/5 alone here. It joins the `wall-clock` group in `smoke/vitest.config.ts`, in this commit (AGENTS.md).
+    - **Checks:** CI run https://github.com/localtaskrepo/lotar/actions/runs/52018188563 passed on `8b9ee7415`, the commit merged. Its `.tasks` amend made it `55dc0f920`.
+    - `.tasks` changes amended into the merge commit. No rule or profile files changed, so no `lotar trust`. Pushed `943c14597..55dc0f920`.
+    - **Follow-ups:** none. It takes effect once a lotar build with it is installed (delivery).
+  report:
+    commits:
+    - hash: 55dc0f920
+      what: settle a finished job's T3 thread while its ticket waits; ui.board-agent-filter smoke joins wall-clock
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/52018188563
+    - command: npm run -s test:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/52018188563
+    - command: npm run -s smoke
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/52018188563
+  job: job-20261226T215435.445Z-2
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A974fec0e18d9df829f9d38e024d19814fe0f6dea5929f1274461a3b47f2d1a1b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afa8ef3e364c240536df981bbd8885632496d2c62e9a09ce1d4598c049e49bc3b
@@ -83,6 +111,7 @@ references:
 description: 'Found: settle_t3_thread (crates/lotar-agent-t3/src/lib.rs) returns early when ticket_waits_for_a_person, so each completed job whose ticket waits for the owner keeps its thread in T3''s sidebar (DEV-710). The questions now live on the ticket and the board, so these threads are only a record, and the daily re-triage adds one per waiting ticket: the owner settled 49 by hand on 2026-12-26 at 08:11 and the communication review settled 23 more at 19:50 (GLIT, MGP, FND, G, LOCA, QIS, STAF, STD triage threads on HelpNeeded tickets). Owner 2026-12-26, asked whether lotar should settle a finished job''s thread once its question is on the ticket: "Yes, settle them". This replaces the keep part of his 2026-11-17 wish. Check: a test where a completed job leaves its ticket HelpNeeded on the owner and its thread is settled; the kept-thread rules in kept.rs (DEV-747, DEV-876) agree. Done: the rule and its doc comment changed, test passing, the lotar docs that describe the keep rule updated.'
 tags:
 - health
+- live-pending
 custom_fields:
   finding: comms:kept-waiting-threads
 history:
@@ -149,4 +178,15 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A17461bf43f8ee95f2438c4f64d17c2ceb0be62813cd2dfc35b43830e088efddf
+- at: 2026-12-26T22:42:23.906990+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1905","DEV-1907"]}'
+- at: 2026-12-26T22:42:41.988017+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending
 fix_provider: claude

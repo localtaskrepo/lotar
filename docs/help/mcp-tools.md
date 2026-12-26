@@ -203,7 +203,7 @@ or journal data. Unavailable locks and pending recovery are reported explicitly.
 
 ### `sprint_backlog`
 - **Params:** `project`, `status` list, `tag` filter, `assignee`, `query` (the web search-box syntax, same as `task_list`), `limit` (default 20, max 100), `cursor` (<= 5000), and `cleanup_missing`. Tasks are selected with the shared task query, so invalid values are `-32602` errors with enum hints, as in `task_list`.
-- **Ordering:** Unless `query` sets `sort_by`, uses `.tasks/@sprints/backlog.yml` task-ID sequence, followed by unlisted IDs in canonical order. Filtering precedes ordering and cursor slicing follows it. Task files are not ranked or rewritten. See [manual backlog ordering](./sprints.md#manual-backlog-ordering).
+- **Ordering:** Unless `query` sets `sort_by`, uses `.tasks/@sprints/backlog.yml` task-ID sequence, followed by unlisted IDs by project, then number. Filtering precedes ordering and cursor slicing follows it. Task files are not ranked or rewritten. See [manual backlog ordering](./sprints.md#manual-backlog-ordering).
 
 ### `sprint_reorder`
 - **Params:** `task`, exactly one of `before`/`after`, optional positive `sprint` (omitted/null selects backlog), and `allow_closed`.

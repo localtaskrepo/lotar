@@ -1,5 +1,5 @@
 use crate::utils::time;
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{HashMap, HashSet};
 
 use crate::api_types::{TaskOrderRequest, TaskOrderResponse};
 use crate::errors::{LoTaRError, LoTaRResult};
@@ -10,7 +10,7 @@ use crate::storage::manager::Storage;
 use crate::storage::moves::MoveResolver;
 use crate::storage::sprint::{BacklogOrder, Sprint, SprintHistoryEntry, SprintTaskEntry};
 use crate::storage::transaction::MultiFileTransaction;
-use crate::storage::{TaskFilter, TaskId};
+use crate::storage::{TaskFilter, TaskId, compare_task_ids};
 use crate::types::TaskChange;
 
 fn canonical_id(raw: &str) -> LoTaRResult<String> {
@@ -42,15 +42,18 @@ fn canonical_sequence(moves: &MoveResolver, ids: impl IntoIterator<Item = String
     Ok(result)
 }
 
+/// The eligible tasks: stored ones in their sequence, then the rest in task ID order.
 fn project_order(stored: &[String], eligible: impl IntoIterator<Item = String>) -> Vec<String> {
-    let mut remaining: BTreeSet<String> = eligible.into_iter().collect();
+    let mut remaining: HashSet<String> = eligible.into_iter().collect();
     let mut ordered = Vec::new();
     for id in stored {
         if remaining.remove(id) {
             ordered.push(id.clone());
         }
     }
-    ordered.extend(remaining);
+    let mut unlisted: Vec<String> = remaining.into_iter().collect();
+    unlisted.sort_by(|a, b| compare_task_ids(a, b));
+    ordered.extend(unlisted);
     ordered
 }
 

@@ -121,6 +121,36 @@ fn inactive_stored_ids_return_to_their_positions_and_unlisted_ids_append() {
     assert_eq!(get_order(&storage, None).unwrap().tasks.last().unwrap(), "TEST-10");
 }
 
+/// DEV-1906: unlisted tasks follow the stored ones by number, not as text.
+#[test]
+fn unlisted_tasks_are_listed_and_saved_in_number_order() {
+    let (_temp, storage) = workspace();
+    for number in 1..=12 {
+        task(&storage.root_path, "TEST", number, "");
+    }
+    let ids = |numbers: &[u32]| numbers.iter().map(|number| format!("TEST-{number}")).collect::<Vec<_>>();
+    let backlog = |limit| {
+        let config = lotar::config::resolution::load_and_merge_configs(Some(&storage.root_path)).unwrap();
+        let query = lotar::services::task_list::TaskQueryInput::default().resolve(&config, &storage.root_path).unwrap();
+        let options = SprintBacklogOptions { query, manual_order: true, limit };
+        fetch_backlog(&storage, &options).unwrap().entries.into_iter().map(|entry| entry.id).collect::<Vec<_>>()
+    };
+    assert_eq!(get_order(&storage, None).unwrap().tasks, ids(&[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]));
+    assert_eq!(backlog(3), ids(&[1, 2, 3]));
+
+    let moved = ids(&[1, 2, 3, 9, 4, 5, 6, 7, 8, 10, 11, 12]);
+    assert_eq!(reorder(&storage, &before("TEST-9", "TEST-4", None)).unwrap().tasks, moved);
+    assert_eq!(BacklogOrder::load(&storage.root_path).unwrap().tasks, moved);
+
+    // Saved positions stay, also those an earlier version saved in text order.
+    let path = metadata(&storage.root_path, "tasks: [TEST-1, TEST-10, TEST-2]\n");
+    let saved = state(&path);
+    let expected = ids(&[1, 10, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12]);
+    assert_eq!(get_order(&storage, None).unwrap().tasks, expected);
+    assert_eq!(backlog(0), expected);
+    assert_eq!(state(&path), saved);
+}
+
 #[test]
 fn backlog_filters_and_limits_project_the_central_order_without_replacing_it() {
     let (_temp, storage) = workspace();
@@ -523,4 +553,28 @@ fn cli_relative_order_supports_backlog_sprint_noop_and_flag_validation() {
     command().args(["sprint", "order", "TEST-2", "--before", "TEST-1", "--sprint", "#1"]).assert().success();
     assert_eq!(get_order(&storage, Some(1)).unwrap().tasks, ["TEST-2", "TEST-1"]);
     assert_eq!(state(&path), original);
+}
+
+#[test]
+fn rest_backlog_endpoints_place_unlisted_tasks_in_number_order() {
+    let (_temp, storage) = workspace();
+    let _guard = common::env_mutex::EnvVarGuard::set("LOTAR_TASKS_DIR", &storage.root_path.to_string_lossy());
+    for number in 1..=12 {
+        task(&storage.root_path, "TEST", number, "");
+    }
+    let mut api = ApiServer::new();
+    lotar::routes::initialize(&mut api);
+    let call = |method: &str, path: &str, body: Value| -> Value {
+        let response = api.handle_request(&request(method, path, body));
+        assert_eq!(response.status, 200, "{method} {path}");
+        serde_json::from_slice(&response.body).unwrap()
+    };
+    let ids = |numbers: &[u32]| json!(numbers.iter().map(|number| format!("TEST-{number}")).collect::<Vec<_>>());
+    let initial = ids(&[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+    assert_eq!(call("GET", "/api/sprints/backlog/order", Value::Null)["data"]["tasks"], initial);
+    let listed = call("GET", "/api/sprints/backlog", Value::Null);
+    let listed: Vec<_> = listed["data"]["tasks"].as_array().unwrap().iter().map(|task| task["id"].clone()).collect();
+    assert_eq!(json!(listed), initial);
+    let moved = call("POST", "/api/sprints/order", json!({"task":"TEST-9","before":"TEST-4"}));
+    assert_eq!(moved["data"]["tasks"], ids(&[1, 2, 3, 9, 4, 5, 6, 7, 8, 10, 11, 12]));
 }
