@@ -3,8 +3,9 @@ status: Todo
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-26T18:49:03.702510+00:00
-modified: 2026-12-26T18:49:22.079592+00:00
+modified: 2026-12-26T19:08:35.868672+00:00
 effort: 2.28pt
 relationships:
   depends_on:
@@ -22,6 +23,7 @@ description: |-
   - [ ] That line names only the flags that accept those values, and `--threshold` is described as `Nd`/`Nw`.
 tags:
 - docs
+- spare
 history:
 - at: 2026-12-26T18:49:21.068211+00:00
   actor: claude
@@ -33,3 +35,14 @@ history:
   changes:
   - field: effort
     new: 2.28pt
+- at: 2026-12-26T19:08:34.430260+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: docs
+    new: docs, spare
+- at: 2026-12-26T19:08:35.868672+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

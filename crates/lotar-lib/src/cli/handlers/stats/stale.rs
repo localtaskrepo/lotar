@@ -20,12 +20,10 @@ pub(crate) fn run(
     // Same grammar as `recent:` (Nd or Nw), so `stats stale --threshold 30d`
     // lists exactly what `lotar list -recent:30d` does.
     // A zero threshold lists every task.
-    let exclude_recent = if matches!(threshold.trim(), "0" | "0d" | "0w") {
-        String::new()
-    } else {
-        let recent =
-            crate::services::task_query::parse_recent(threshold).map_err(|_| format!("Invalid threshold '{threshold}'. Use Nd or Nw, e.g., 21d, 8w"))?;
-        format!("-recent:{}d", recent.days)
+    let exclude_recent = match crate::services::task_query::parse_age_days(threshold) {
+        Some(0) => String::new(),
+        Some(days) => format!("-recent:{days}d"),
+        None => return Err(format!("Invalid threshold '{threshold}'. Use Nd or Nw, e.g., 21d, 8w").into()),
     };
     let query = format!("{filter} {exclude_recent} sort_by=modified order=asc");
     let tasks = super::common::list_tasks(scope_project.as_deref(), resolver, &query)?;

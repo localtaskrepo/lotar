@@ -1,11 +1,11 @@
 title: lotar scan --reanchor removes the anchor of a TODO that is still there, when the scanner stopped reading the file above it
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-26T18:51:10.944693+00:00
-modified: 2026-12-26T18:53:10.189718+00:00
+modified: 2026-12-26T19:12:31.308103+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -57,3 +57,9 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-26T19:12:31.308103+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress

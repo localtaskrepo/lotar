@@ -141,8 +141,8 @@ pub enum StatsAction {
         /// Show only overdue items with optional threshold (e.g., 0d, 7d)
         #[arg(long)]
         overdue: bool,
-        /// Minimum overdue age; used only with --overdue (default: 0d)
-        #[arg(long, default_value = "0d")]
+        /// Minimum overdue age in days or weeks (e.g., 7d, 2w); needs --overdue
+        #[arg(long, default_value = "0d", requires = "overdue", allow_hyphen_values = true)]
         threshold: String,
         /// Span all projects (default: current project only)
         #[arg(long)]

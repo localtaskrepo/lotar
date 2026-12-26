@@ -154,6 +154,31 @@ fn stats_due_overdue_threshold_snapshot() {
         .stdout(predicate::str::contains("\"overdue_only\":true"));
 }
 
+/// DEV-1889: `--threshold` takes a whole number of days or weeks. A negative
+/// or overflowing age is an error, not a wrong count, and so is a threshold
+/// without `--overdue`.
+#[test]
+fn stats_due_threshold_refuses_what_it_cannot_count() {
+    let temp = crate::common::temp_dir();
+    let overdue_10 = (time::local_today() - time::days(10)).strftime("%Y-%m-%d").to_string();
+    silent_in(&temp).args(["task", "add", "A", "--due", &overdue_10]).assert().success();
+
+    for (threshold, count) in [("0", 1), ("0d", 1), ("0w", 1), ("7d", 1), ("10D", 1), ("1w", 1), ("11d", 0), ("2w", 0)] {
+        let out = silent_in(&temp).args(["--format", "json", "stats", "due", "--overdue", "--threshold", threshold, "--global"]).assert().success();
+        let v: serde_json::Value = serde_json::from_slice(&out.get_output().stdout).unwrap();
+        assert_eq!(v["items"][0]["count"], count, "{threshold}: {v}");
+    }
+
+    for bad in ["-5d", "-1w", "9223372036854775807w", "4294967295w", "99999999999d", "7", "7h", ""] {
+        let message = format!("Invalid threshold '{bad}'. Use Nd or Nw, e.g., 0d, 7d, 2w");
+        let joined = format!("--threshold={bad}");
+        silent_in(&temp).args(["stats", "due", "--overdue", &joined]).assert().failure().stderr(predicate::str::contains(&message));
+        silent_in(&temp).args(["stats", "due", "--overdue", "--threshold", bad]).assert().failure().stderr(predicate::str::contains(&message));
+    }
+
+    silent_in(&temp).args(["stats", "due", "--threshold", "7d", "--global"]).assert().failure().stderr(predicate::str::contains("--overdue"));
+}
+
 // =============================================================================
 // Effort-related snapshots (consolidated)
 // =============================================================================

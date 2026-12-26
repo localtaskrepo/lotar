@@ -337,20 +337,22 @@ pub fn parse_due(raw: &str) -> Result<DueFilter, String> {
     }
 }
 
+/// An age in days or weeks (`14d`, `2w`, also a bare `0`), as days. `None` for
+/// anything else, a negative or overflowing number included.
+pub fn parse_age_days(raw: &str) -> Option<u32> {
+    let value = raw.trim().to_ascii_lowercase();
+    if value == "0" {
+        return Some(0);
+    }
+    let (number, unit_days) = value.strip_suffix('d').map(|n| (n, 1)).or_else(|| value.strip_suffix('w').map(|n| (n, 7)))?;
+    number.parse::<u32>().ok()?.checked_mul(unit_days)
+}
+
 /// `recent`: a positive number of days or weeks, `14d` or `2w`.
 pub fn parse_recent(raw: &str) -> Result<RecentFilter, String> {
-    let value = raw.trim().to_ascii_lowercase();
-    let invalid = || format!("Invalid recent: '{value}' (expected days or weeks, e.g. 7d, 30d, 2w)");
-    let (number, unit_days) = if let Some(n) = value.strip_suffix('d') {
-        (n, 1)
-    } else if let Some(n) = value.strip_suffix('w') {
-        (n, 7)
-    } else {
-        return Err(invalid());
-    };
-    match number.parse::<u32>() {
-        Ok(n) if n > 0 => n.checked_mul(unit_days).map(|days| RecentFilter { days }).ok_or_else(invalid),
-        _ => Err(invalid()),
+    match parse_age_days(raw) {
+        Some(days) if days > 0 => Ok(RecentFilter { days }),
+        _ => Err(format!("Invalid recent: '{}' (expected days or weeks, e.g. 7d, 30d, 2w)", raw.trim().to_ascii_lowercase())),
     }
 }
 
@@ -1016,6 +1018,9 @@ mod tests {
         assert_eq!(parse_recent("2w"), Ok(RecentFilter { days: 14 }));
         for bad in ["0d", "7", "7h", "-1d", "d"] {
             assert!(parse_recent(bad).is_err(), "{bad}");
+        }
+        for (raw, days) in [("0", Some(0)), ("0w", Some(0)), (" 2W ", Some(14)), ("-1d", None), ("4294967295w", None), ("7", None)] {
+            assert_eq!(parse_age_days(raw), days, "{raw}");
         }
         let needs = parse_needs("effort,due").unwrap();
         assert!(needs.contains(&NeedsFlag::Effort) && needs.contains(&NeedsFlag::Due));

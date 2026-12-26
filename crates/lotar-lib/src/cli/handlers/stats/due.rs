@@ -42,22 +42,10 @@ pub(crate) fn run(
     // executor.
     let now = Timestamp::now();
     let today = crate::services::task_query::today_local(now);
-    // Parse threshold for overdue mode (Nd or Nw)
-    let overdue_cutoff_days: i64 = if overdue {
-        let t = threshold.trim().to_lowercase();
-        if let Some(num) = t.strip_suffix('d') {
-            num.parse::<i64>().map_err(|_| format!("Invalid threshold: {}", threshold))?
-        } else if let Some(num) = t.strip_suffix('w') {
-            let n = num.parse::<i64>().map_err(|_| format!("Invalid threshold: {}", threshold))?;
-            n * 7
-        } else if t.is_empty() || t == "0" || t == "0d" {
-            0
-        } else {
-            return Err(format!("Invalid threshold '{}'. Use Nd or Nw, e.g., 0d, 7d, 2w", threshold).into());
-        }
-    } else {
-        0
-    };
+    // The CLI refuses a threshold without --overdue; its 0d default counts every overdue task.
+    let overdue_cutoff_days = crate::services::task_query::parse_age_days(&threshold)
+        .map(i64::from)
+        .ok_or_else(|| format!("Invalid threshold '{threshold}'. Use Nd or Nw, e.g., 0d, 7d, 2w"))?;
     let mut counts = std::collections::BTreeMap::new();
     for k in &enabled {
         counts.insert(k.clone(), 0usize);

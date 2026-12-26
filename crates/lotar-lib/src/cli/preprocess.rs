@@ -448,7 +448,8 @@ pub fn removed_flag_hint(args: &[String]) -> Option<String> {
             "--epic" => "`--type epic`",
             "--mine" | "-m" => "`mine:true` (or `--assignee @me`)",
             "--unassigned" => "`assignee:__none__`",
-            "--overdue" => "`due:overdue`",
+            // `stats due` still takes it.
+            "--overdue" if !args.iter().any(|arg| arg == "stats") => "`due:overdue`",
             "--due-soon" => "`due_within:<days>` (or `--due-within <days>`)",
             "--where" => "`key=value` or `field:name=value` in the search syntax: the `lotar list` query, `--filter` in `stats effort`",
             "--select-where" | "--select-query" => "`--select '<query>'` in the search syntax",
@@ -624,6 +625,8 @@ mod tests {
         let hint = crate::cli::preprocess::removed_flag_hint(&to_vec(&["lotar", "list", "--due-soon=3"])).unwrap();
         assert!(hint.contains("due_within"), "{hint}");
         assert!(crate::cli::preprocess::removed_flag_hint(&to_vec(&["lotar", "list", "--status", "todo"])).is_none());
+        assert!(crate::cli::preprocess::removed_flag_hint(&to_vec(&["lotar", "list", "--overdue"])).is_some());
+        assert!(crate::cli::preprocess::removed_flag_hint(&to_vec(&["lotar", "stats", "due", "--overdue", "--treshold=7d"])).is_none());
         let hint = crate::cli::preprocess::removed_flag_hint(&to_vec(&["lotar", "init", "--template=agile"])).unwrap();
         assert!(hint.contains("write `--workflow`"), "{hint}");
     }

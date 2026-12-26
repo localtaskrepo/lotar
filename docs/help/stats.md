@@ -149,11 +149,11 @@ Overdue excludes tasks finished under their own project's [Done States](./config
 
 ```bash
 lotar stats due [--buckets overdue,today,soon,later] [--filter '<query>'] [--global]
-lotar stats due --overdue [--threshold 0d|7d] [--global]
+lotar stats due --overdue [--threshold Nd|Nw] [--global]
 ```
 Defaults:
 - Buckets: `overdue,today,soon,later`, the same as `due:<bucket>` in `lotar list` and the Insights due outlook: `soon` is the 7 days after today, `later` anything after that
-- Overdue threshold: `0d` (include any overdue)
+- Overdue threshold: `0d` (include any overdue). `--threshold` takes whole days or weeks (`7d`, `2w`) and needs `--overdue`; anything else, such as a negative age, is an error
 
 Example JSON output:
 ```json
