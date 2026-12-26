@@ -120,7 +120,7 @@ A field condition can also test the value with a regular expression, e.g. `title
 
 ### Version conditions
 
-`version` tests a [version field](./config.md#version-fields) against a range, written as in [searches](./list.md#version-fields): `>=0.13 <0.14`, `0.13`, `^1.2`, `~0.13.2`. It matches when one of the field's versions is in the range. A declared custom field can stand at the top level or under `custom_fields`; both need the field to change in the update, unless the condition is under `current`:
+`version` tests a [version field](./config.md#version-fields) against a range, written as in [searches](./list.md#version-fields): `>=0.13 <0.14`, `0.13`, `^1.2`, `~0.13.2`. It matches when one of the field's versions is in the range. A declared custom field can stand at the top level or under `custom_fields`, in any letter case; both need the field to change in the update, unless the condition is under `current`:
 
 ```yaml
 when:
@@ -576,7 +576,7 @@ Available variables:
 
 | Prefix | Variables |
 |--------|-----------|
-| `ticket.*` | `id`, `title`, `status`, `priority`, `type`, `assignee`, `reporter`, `description`, `due_date`, `effort`, `tags`, `open_questions` (the count of open questions), `field:<name>` |
+| `ticket.*` | `id`, `title`, `status`, `priority`, `type`, `assignee`, `reporter`, `description`, `due_date`, `effort`, `tags`, `open_questions` (the count of open questions), `field:<name>` (a custom field, in any letter case) |
 | `previous.*` | Same as `ticket.*` but for the pre-change state (available on the update-derived hooks `updated`, `assigned`, `sprint_changed`, `release_changed`, `moved`, and the legacy `start`, which also covers task creation where no prior state exists; not available on `commented` or job hooks) |
 | `comment.*` | `text`, `author` (available on `commented` events; `author` is empty for a comment without one) |
 | `agent.*` | `job_id`, `runner`, `profile` (empty for a job started without `--agent`), `provider` (the provider the job runs on, also after a [usage fallback](agent.md#provider-usage-holds): `claude` for `claudeAgent`, `codex`, …; else its runner), `worktree_path`, `worktree_branch` (available on job events); after a job ends also `usage`, `cost_usd`, `input_tokens`, `output_tokens`, `turns` when the agent reported them |

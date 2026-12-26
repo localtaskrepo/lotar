@@ -1,11 +1,11 @@
 title: 'T3 Code down: every t3 job fails into the retry ladder instead of pausing'
-status: Merging
+status: Reviewing
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
+assignee: '@review'
 created: 2026-12-26T10:31:04.606808+00:00
-modified: 2026-12-26T15:45:39.466719+00:00
+modified: 2026-12-26T16:32:28.564404+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -18,6 +18,7 @@ relationships:
   - DEV-1863
   - DEV-1870
   - DEV-1892
+  - DEV-1875
 comments:
 - date: 2026-12-26T12:28:37.797655+00:00
   author: claude
@@ -96,10 +97,81 @@ comments:
     - **Minor, filed:** [DEV-1892](https://lotar.pyxzl.net/task/DEV-1892): queued `t3` jobs bound for an agent host also wait on this Mac's pause (disclosed by the fix agent); depends on DEV-1871.
     - **Not run:** full suites (the merge runs them); a real T3 Code shutdown.
   job: job-20261226T153941.379Z-62
+- date: 2026-12-26T16:20:01.674458+00:00
+  author: automation
+  text: "lotar's merge needs the merge agent: the CI run https://github.com/localtaskrepo/lotar/actions/runs/51971066218 failed on `697c89bc0563`, and again when its failed jobs reran. Failed: `Rust Quality Checks`. Its failed jobs' log (`gh run view 51971066218 --log-failed --attempt 2`):\n```\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:18:39.6259665Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:18:39.6260412Z     test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2602 filtered out; finished in 8.46s\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:18:39.6261553Z     ^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:18:39.6262147Z ^[[31;1m ^[[0m ^[[31;1mstderr^[[0m ^[[31;1m───^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:18:39.6262535Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:18:39.6264282Z     ^[[0m^[[31;1mthread 'dev510_t3_session_test::a_t3_job_taken_over_before_its_thread_id_was_saved_fails_when_t3_cant_list_its_threads' (116391) panicked at crates/lotar-lib/tests/dev510_t3_session_test.rs:286:5:^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:18:39.6279877Z     ^[[31;1massertion `left == right` failed: AgentJob { id: \"job-20261226T161831.171Z-1\", ticket_id: \"TEST-1\", project: Some(\"TEST\"), runner: \"t3\", agent: Some(\"fixer\"), status: \"paused\", created_at: \"2026-12-26T16:18:31.180180256+00:00\", orphaned_since: None, stalled_since: None, queued_at: None, started_at: Some(\"2026-12-26T16:18:31.180180256+00:00\"), finished_at: Some(\"2026-12-26T16:18:39.576788214+00:00\"), exit_code: Some(1), last_message: Some(\"Paused, not failed: the t3 runner's server doesn't run (the previous owner stopped during a turn before it saved the T3 Code thread's id, and T3 Code's thread list can't tell whether that turn made a thread (T3 Code refused t3_thread_list: thread list: Could not reach the T3 Code server); no thread is started, as it could be a second one. The next prompt). The queue holds the jobs on the t3 runner and tries one again at 2026-12-26T16:28:39.578682646+00:00; this job runs again first. The first of them that gets through ends the pause.\"), last_message_at: Some(\"2026-12-26T16:18:39.580377083+00:00\"), summary: Some(\"Paused, not failed: the t3 runner's server doesn't run (the previous owner stopped during a turn before it saved the T3 Code thread's id, and T3 Code's thread list can't tell whether that turn made a thread (T3 Code refused t3_thread_list: thread list: Could not reach the T3 Code server); no thread is started, as it could be a second one. The next prompt). The queue holds the jobs on the t3 runner and tries one again at 2026-12-26T16:28:39.578682646+00:00; this job runs again first. The first of them that gets through ends the pause.\"), session_id: Some(\"tmp8vQYPr-189040-TEST-1-fixer\"), worktree_path: None, worktree_branch: None, model: Some(\"m\"), effort: None, usage: None, question: None, host: None }^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:18:39.6288223Z       left: \"paused\"\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:18:39.6288474Z      right: \"failed\"\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:18:39.6288706Z     stack backtrace:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:18:39.6288981Z        0: __rustc::rust_begin_unwind\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:18:39.6289933Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std/src/panicking.rs:676:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:18:39.6290749Z        1: core::panicking::panic_fmt\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:18:39.6291516Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/panicking.rs:80:14\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:18:39.6292057Z        2: core::panicking::assert_failed_inner\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:18:39.6293002Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/panicking.rs:447:23\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:18:39.6293622Z        3: core::panicking::assert_failed::<alloc::string::String, &str>\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:18:39.6294565Z        4: <integration::dev510_t3_session_test::a_t3_job_taken_over_before_its_thread_id_was_saved_fails_when_t3_cant_list_its_threads::{closure#0} as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:18:39.6295556Z        5: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:18:39.6296273Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/ops/function.rs:250:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:18:39.6297086Z     note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:18:39.6297446Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:18:39.6297819Z ^[[31;1m  Cancelling^[[0m due to ^[[31;1mtest failure^[[0m: ^[[1m3^[[0m tests still running\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:19:26.3654737Z ────────────\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:19:26.3656800Z ^[[31;1m     Summary^[[0m [ 276.516s] ^[[1m3245^[[0m/^[[1m4315^[[0m tests run: ^[[1m3244^[[0m ^[[32;1mpassed^[[0m (^[[1m1^[[0m ^[[33;1mslow^[[0m, ^[[1m2^[[0m ^[[33;1mleaky^[[0m), ^[[1m1^[[0m ^[[31;1mfailed^[[0m, ^[[1m0^[[0m ^[[33;1mskipped^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:19:26.3659938Z ^[[31;1m        FAIL^[[0m [   8.474s] (3242/4315) ^[[35;1mlotar-lib::integration^[[0m ^[[36mdev510_t3_session_test^[[0m^[[36m::^[[0m^[[34;1ma_t3_job_taken_over_before_its_thread_id_was_saved_fails_when_t3_cant_list_its_threads^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:19:26.3661883Z ^[[31;1m ^[[0m ^[[31;1mstdout^[[0m ^[[31;1m───^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:19:26.3662267Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:19:26.3662450Z     running 1 test\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:19:26.3663498Z     test dev510_t3_session_test::a_t3_job_taken_over_before_its_thread_id_was_saved_fails_when_t3_cant_list_its_threads ... FAILED\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:19:26.3664336Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:19:26.3664493Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:19:26.3664716Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:19:26.3664877Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:19:26.3666083Z         dev510_t3_session_test::a_t3_job_taken_over_before_its_thread_id_was_saved_fails_when_t3_cant_list_its_threads\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:19:26.3666842Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:19:26.3667656Z     test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2602 filtered out; finished in 8.46s\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:19:26.3668536Z     ^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:19:26.3669105Z ^[[31;1m ^[[0m ^[[31;1mstderr^[[0m ^[[31;1m───^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:19:26.3669460Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:19:26.3671920Z     ^[[0m^[[31;1mthread 'dev510_t3_session_test::a_t3_job_taken_over_before_its_thread_id_was_saved_fails_when_t3_cant_list_its_threads' (116391) panicked at crates/lotar-lib/tests/dev510_t3_session_test.rs:286:5:^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:19:26.3686530Z     ^[[31;1massertion `left == right` failed: AgentJob { id: \"job-20261226T161831.171Z-1\", ticket_id: \"TEST-1\", project: Some(\"TEST\"), runner: \"t3\", agent: Some(\"fixer\"), status: \"paused\", created_at: \"2026-12-26T16:18:31.180180256+00:00\", orphaned_since: None, stalled_since: None, queued_at: None, started_at: Some(\"2026-12-26T16:18:31.180180256+00:00\"), finished_at: Some(\"2026-12-26T16:18:39.576788214+00:00\"), exit_code: Some(1), last_message: Some(\"Paused, not failed: the t3 runner's server doesn't run (the previous owner stopped during a turn before it saved the T3 Code thread's id, and T3 Code's thread list can't tell whether that turn made a thread (T3 Code refused t3_thread_list: thread list: Could not reach the T3 Code server); no thread is started, as it could be a second one. The next prompt). The queue holds the jobs on the t3 runner and tries one again at 2026-12-26T16:28:39.578682646+00:00; this job runs again first. The first of them that gets through ends the pause.\"), last_message_at: Some(\"2026-12-26T16:18:39.580377083+00:00\"), summary: Some(\"Paused, not failed: the t3 runner's server doesn't run (the previous owner stopped during a turn before it saved the T3 Code thread's id, and T3 Code's thread list can't tell whether that turn made a thread (T3 Code refused t3_thread_list: thread list: Could not reach the T3 Code server); no thread is started, as it could be a second one. The next prompt). The queue holds the jobs on the t3 runner and tries one again at 2026-12-26T16:28:39.578682646+00:00; this job runs again first. The first of them that gets through ends the pause.\"), session_id: Some(\"tmp8vQYPr-189040-TEST-1-fixer\"), worktree_path: None, worktree_branch: None, model: Some(\"m\"), effort: None, usage: None, question: None, host: None }^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:19:26.3697209Z       left: \"paused\"\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:19:26.3697621Z      right: \"failed\"\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:19:26.3698026Z     stack backtrace:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:19:26.3698500Z        0: __rustc::rust_begin_unwind\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:19:26.3699453Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std/src/panicking.rs:676:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:19:26.3700368Z        1: core::panicking::panic_fmt\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:19:26.3701454Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/panicking.rs:80:14\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:19:26.3702436Z        2: core::panicking::assert_failed_inner\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:19:26.3703481Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/panicking.rs:447:23\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:19:26.3704571Z        3: core::panicking::assert_failed::<alloc::string::String, &str>\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:19:26.3706260Z        4: <integration::dev510_t3_session_test::a_t3_job_taken_over_before_its_thread_id_was_saved_fails_when_t3_cant_list_its_threads::{closure#0} as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:19:26.3708066Z        5: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:19:26.3709385Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/ops/function.rs:250:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:19:26.3710792Z     note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:19:26.3711613Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:19:26.3713068Z ^[[33;1mwarning^[[0m: ^[[1m1070^[[0m/^[[1m4315^[[0m tests were not run due to ^[[33;1mtest failure^[[0m (run with ^[[1m--no-fail-fast^[[0m to run all tests, or run with ^[[1m--max-fail^[[0m)\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:19:26.3919437Z ^[[31;1merror^[[0m: test run failed\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T16:19:26.3956213Z ##[error]Process completed with exit code 100.\n```.\n\n- Rebased `agent/DEV-1871` onto `main` (`c95d0a68102b`): `697c89bc0563`"
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51971066218'
+    - command: npm run -s test:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51971066218'
+    - command: npm run -s smoke
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51971066218'
+    next: The merge agent takes over in a new session
+- date: 2026-12-26T16:20:40.925697+00:00
+  author: claude
+  text: |-
+    Not merged: the branch breaks one existing Rust test, back to the fix agent.
+
+    - **Failing:** `dev510_t3_session_test::a_t3_job_taken_over_before_its_thread_id_was_saved_fails_when_t3_cant_list_its_threads` (`crates/lotar-lib/tests/dev510_t3_session_test.rs:286`) expects `failed`, gets `paused`. Failed on both CI attempts of run https://github.com/localtaskrepo/lotar/actions/runs/51971066218 (`697c89bc0`).
+    - **Cause, the branch:** the test's fake `t3` prints `Could not reach the T3 Code server` when `thread list` fails (line 31). That's one of the three texts this fix treats as "server down", so the take-over job now opens the `runner` pause instead of failing. The test isn't in `main..HEAD`; on `main` it passes.
+    - **To decide in the fix:** either pausing is right here (T3 Code really can't be reached: update the test's name and assertion to `paused`, and check the message reads well, it currently nests "(… (T3 Code refused …); … The next prompt)" oddly), or a take-over's thread-list failure must keep failing (don't match the runner pause on that path).
+    - Other matches of the same text that may need a look: `crates/lotar-lib/tests/dev503_harness_jobs_test.rs:1262,1521,3750` (they passed or didn't run: nextest stopped after the first failure, 1070 tests not run).
+    - The merge branch `merge/DEV-1871` is already gone from origin. Nothing landed on `main`.
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: not_run
+      reason: CI run 51971066218 stopped at the Rust test failure first
+    - command: npm run -s test:agent
+      result: failed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/51971066218 on 697c89bc0 (both attempts)
+    - command: npm run -s smoke
+      result: not_run
+      reason: blocked by the test:agent failure
+    next: 'Fix agent: make dev510_t3_session_test::a_t3_job_taken_over_before_its_thread_id_was_saved_fails_when_t3_cant_list_its_threads agree with the runner pause, then back to review'
+  job: job-20261226T155159.107Z-66
+- date: 2026-12-26T16:32:16.779703+00:00
+  author: claude
+  text: |-
+    **Fixed what stopped the merge: the failing test showed a real gap, a paused job could have started a second thread.**
+
+    - **Cause:** when lotar takes over a job while T3 Code is down, it can't tell whether the job already has a thread. The job now pauses (before: failed), but its retry started a new session. With only the test changed, a second `thread start` showed up.
+    - **Fix:** that retry continues the same session, looks for the thread and goes on in it, also after an outage longer than `continue_within_minutes` (`pause.rs`, `run.rs`, `runner_backend.rs`, `lotar-agent-t3/src/lib.rs`).
+    - **Test changed:** the case in `dev510_t3_session_test.rs` expected `failed`. It now expects `paused`, no `job_failed` rule, and one thread after the retry.
+    - **The three `dev503` tests** with the same message pass unchanged.
+    - **Docs:** one sentence in `docs/help/agent.md`.
+    - **Overlap with `main`:** DEV-1870 (`d255958c4`) and DEV-1875 (`ef9a2e51b`) touch some of the same files; a trial merge has no conflicts.
+    - **Still open:** jobs for an agent host, in DEV-1892.
+  report:
+    commits:
+    - hash: 24a16b7c5
+      what: t3 jobs pause while T3 Code's server is down; a retry looks for a possible earlier thread first
+    checks:
+    - command: npm run lint (its steps run separately)
+      result: passed
+    - command: cargo nextest, t3/pause/session/orphan tests (538 in two runs)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    - command: real T3 Code shutdown
+      result: not_run
+      reason: tested with a fake server
+    next: Review the change since 697c89bc0, then merge
+  job: job-20261226T162327.781Z-37
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac6d143ffd7dcd5dcae1a8e72e389cb886dd80c434f89da659466443d8274c3e8
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A951573f5da2136973ecd9a4e8f7a0f4950dbbe1ddf3a71564df0d1a551132a60
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8fb84d56e62b565fed22fba27a4b1ec4f3846d1bf0d27a30a8762320d87137b0
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae48647d8a5b73460aeb3a65f905ec9449f7ac78ae4a3f27677abafb7437614bc
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aab4ebd374d6455e0e6e094cbcd3cbf919de9381fe3eb9d3b33e0014dc1f5b38c
 description: |-
   While T3 Code's server is down, every `t3` job fails at once, and its fix, retry and triage steps fail with it.
 
@@ -116,6 +188,7 @@ description: |-
 tags:
 - health
 - agents
+- live-pending
 custom_fields:
   finding: t3:server-down
 history:
@@ -243,4 +316,43 @@ history:
   - field: tags
     old: health, agents, review-passed
     new: health, agents
+- at: 2026-12-26T16:20:08.444920+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae48647d8a5b73460aeb3a65f905ec9449f7ac78ae4a3f27677abafb7437614bc
+- at: 2026-12-26T16:20:59.637832+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, agents
+    new: health, agents, live-pending
+- at: 2026-12-26T16:21:00.845026+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+- at: 2026-12-26T16:24:00.598244+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aab4ebd374d6455e0e6e094cbcd3cbf919de9381fe3eb9d3b33e0014dc1f5b38c
+- at: 2026-12-26T16:32:17.880168+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1875"]}'
+- at: 2026-12-26T16:32:28.564404+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
 fix_provider: claude

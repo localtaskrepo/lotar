@@ -1,0 +1,99 @@
+title: 'Insights drill-downs filter open work by status name: across projects with different done_states they can list tasks that count as done'
+status: Blocked
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-26T16:16:57.828060+00:00
+modified: 2026-12-26T16:23:17.936418+00:00
+effort: 2.28pt
+relationships:
+  depends_on:
+  - DEV-1891
+  related:
+  - DEV-1891
+comments:
+- date: 2026-12-26T16:23:01.922021+00:00
+  author: claude
+  text: |-
+    **Waits for DEV-1891 (in review): the fix changes the same lines.** No code changed yet.
+
+    - **Why wait:** DEV-1891 (`5558e1bba` on `agent/DEV-1891`) adds `has:bug`. This fix adds `has:open` beside it in `task_query.rs`, `useFilterGrammar.ts`, the filter help, `docs/openapi.json`, the MCP schema and `QualityLens.vue`. Building on that commit now could land it before its review ends.
+    - **Found while reading:** two more drill-downs have the same fault, Overview's status bars and Delivery's waiting tile. Both are now in "Done when".
+    - **Already right:** `due:overdue` leaves out done tasks by each project's own settings, so overdue links need no change.
+    - **Not reproduced yet:** the two-project test comes first when work resumes.
+  report:
+    next: 'after DEV-1891 is merged: rebase on main, add has:open beside has:bug, reproduce with two projects first'
+  job: job-20261226T161748.364Z-10
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9f6be220c518dcf52777a6bbdbf01863f0f546efd44ea1c8bb746d364d35a4d9
+description: |-
+  Found while working on DEV-1891, by reading the code; not reproduced.
+
+  `openTasks(..., true)` in `view/components/insights/insightsContext.ts` limits the opened list to open work with `openStatusFilter`: the status names that open tasks have in any project. If project A counts `Shipped` as done and project B has an open task in `Shipped`, the list also shows A's done tasks, so it holds more than the tile or bar counted. This affects every Insights drill-down for open work, including Open bugs.
+
+  Two drill-downs have the same fault outside `openStatusFilter`: a status bar in Overview (`OverviewLens.vue`, `openDimensionRow`) passes only the status name, and Delivery's waiting tile (`DeliveryLens.vue`, `openWaiting`) passes the names of the waiting statuses.
+
+  Proposal: a filter `has:open` that applies each project's own `issue.done_states` on the server, as `has:waiting` and `has:bug` (DEV-1891) do for their settings.
+
+  ## Done when
+  - [ ] `has:open` keeps tasks whose status their own project does not count as done (`issue.done_states`; unset: the inferred done states, as Insights uses). `-has:open` keeps the others. Same result in the web search, CLI, REST and MCP.
+  - [ ] Open-work drill-downs list the tasks the counts cover, across projects with different `issue.done_states`: the tiles and bars of Overview, Planning, Quality, Team and My work.
+  - [ ] Overview's status bars list only the open tasks in that status; Delivery's waiting tile lists only the tasks it counts (`has:waiting`, per project).
+  - [ ] Filters already set on the page stay: a `status` chosen there still applies together with `has:open`, and an existing `has` is extended, not replaced. A clicked status bar wins over the page's `status`.
+  - [ ] Overdue drill-downs stay as they are (`due:overdue` already leaves out done tasks per project).
+  - [ ] Help pages, `docs/openapi.json`, the MCP schema, completion and the filter help name `open`.
+  - [ ] A test with two projects that treat one status name differently.
+tags:
+- insights
+- ui
+- spare
+- waits
+history:
+- at: 2026-12-26T16:17:00.663860+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-26T16:17:45.812689+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: insights, ui
+    new: insights, ui, spare
+- at: 2026-12-26T16:17:46.871596+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-26T16:22:10.984762+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-26T16:22:22.922379+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9f6be220c518dcf52777a6bbdbf01863f0f546efd44ea1c8bb746d364d35a4d9
+- at: 2026-12-26T16:22:55.666154+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +9 -2 lines
+  - field: tags
+    old: insights, ui, spare
+    new: insights, ui, spare, waits
+- at: 2026-12-26T16:22:59.320217+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1891"]}'
+- at: 2026-12-26T16:23:17.936418+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+fix_provider: claude

@@ -1750,7 +1750,7 @@ fn simulate_action(
         }
         if let Some(map) = plan.custom_fields {
             for (key, value) in map {
-                simulated.custom_fields.insert(key.clone(), value.clone());
+                crate::utils::custom_fields::set_value(&mut simulated.custom_fields, key, value.clone());
             }
         }
     }
@@ -3654,7 +3654,7 @@ fn apply_set_action(
 
     if let Some(map) = plan.custom_fields {
         for (key, value) in map {
-            custom_fields.insert(key.clone(), value.clone());
+            crate::utils::custom_fields::set_value(custom_fields, key, value.clone());
         }
     }
 

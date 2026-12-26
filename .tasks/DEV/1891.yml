@@ -1,25 +1,100 @@
 title: 'Insights Open bugs link filters by type name: across projects it lists tasks their project doesn''t count as bugs'
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-26T15:40:12.298807+00:00
-modified: 2026-12-26T16:07:49.285480+00:00
+modified: 2026-12-26T16:32:00.729941+00:00
 effort: 2.25pt
 relationships:
   depends_on:
   - DEV-1875
+  blocks:
+  - DEV-1894
   related:
   - DEV-1875
+  - DEV-1894
+comments:
+- date: 2026-12-26T16:17:04.921551+00:00
+  author: claude
+  text: |-
+    **The Open bugs tile and priority bars now open the same tasks they count, also across projects with different `issue.bug_types`.**
+
+    - **Fix:** new filter `has:bug` (web search, CLI, REST, MCP). It checks each task's type against its own project's `issue.bug_types` (unset: `Bug`). The tile and bars link to it instead of type names. `-has:bug` works too.
+    - **Also changed:** filters already set on Insights (`type`, `has`) now stay when you open the list; before, `type` was overwritten.
+    - **Seen in the browser:** two projects, tile says 3. Before, the list had 5 tasks; now it has 3.
+    - **Tests:** `every_interface_filters_bugs_by_their_own_project` (Rust, two projects), a case in `ProjectInsights.spec.ts`, and a two-project smoke case in `ui.insights.smoke.spec.ts`. The first `test:changed` run failed on the old help text in `FilterBar.spec.ts`; I updated that assertion and the rerun passed.
+    - **Overlap with main:** none; `git merge-tree` is clean.
+    - **Follow-up:** DEV-1894 covers the same kind of mismatch for `issue.done_states` (read in the code, not reproduced).
+    - **Guidance corrections:** none.
+
+    **Screenshots** (invented data; the "before" shots use main's UI on this branch's server). The Quality page itself looks the same, so it has no shots.
+    - open-bugs-list, light, 1920: [before](attachment:open-bugs-list-before-light-1920.87734dc7f0aa177b5c40ff78f338dab7.png) [after](attachment:open-bugs-list-after-light-1920.ed0911aa21f4382c56e6731a076da56b.png)
+    - open-bugs-list, light, 1440: [before](attachment:open-bugs-list-before-light-1440.fae143e610956c2dbfe2dbf02fdf90c8.png) [after](attachment:open-bugs-list-after-light-1440.a17adf2f23b9c063cf307eb2732311d0.png)
+    - open-bugs-list, light, 390: [before](attachment:open-bugs-list-before-light-390.7eda02ef116e59c7df8b6a0193b833ae.png) [after](attachment:open-bugs-list-after-light-390.3be03073e2d6fd5698ce54af042162f4.png)
+    - open-bugs-list, dark, 1920: [before](attachment:open-bugs-list-before-dark-1920.1dc70933cc872c103029a7723b97a4c7.png) [after](attachment:open-bugs-list-after-dark-1920.82c6501c3af433dfdd1c189c6589abfc.png)
+    - open-bugs-list, dark, 1440: [before](attachment:open-bugs-list-before-dark-1440.34229d5cf932c7d6d23f4445935b4632.png) [after](attachment:open-bugs-list-after-dark-1440.4273c697cbd6e388828e85e5ccc63340.png)
+    - open-bugs-list, dark, 390: [before](attachment:open-bugs-list-before-dark-390.5f201b1893e260b42032a4c32b95ea37.png) [after](attachment:open-bugs-list-after-dark-390.a5d4ca962b3207c83d6ea5913d197b18.png)
+    - filter-help, light, 1920: [before](attachment:filter-help-before-light-1920.1d11cf5b3c8062b1f032661c1b3324ac.png) [after](attachment:filter-help-after-light-1920.fe8fa74faef04262b1f46ba0fded75ee.png)
+    - filter-help, light, 1440: [before](attachment:filter-help-before-light-1440.e243af3fe701f2bd1029cf0cb2bd4e6b.png) [after](attachment:filter-help-after-light-1440.6f764867b367328ff665de4ed1a5c4a7.png)
+    - filter-help, light, 390: [before](attachment:filter-help-before-light-390.6d5c34db914a2797ea28ee2032642d81.png) [after](attachment:filter-help-after-light-390.649ef60babf73bede5144c7a323927f4.png)
+    - filter-help, dark, 1920: [before](attachment:filter-help-before-dark-1920.ea859f2f6fa444f2dd1c336d1a6fcb72.png) [after](attachment:filter-help-after-dark-1920.cdedb8d359805ce1f5682fa8b02c0828.png)
+    - filter-help, dark, 1440: [before](attachment:filter-help-before-dark-1440.d470399ae1fa0c10edc282ef610f260c.png) [after](attachment:filter-help-after-dark-1440.95988417c94b150372b9899bfac1fc43.png)
+    - filter-help, dark, 390: [before](attachment:filter-help-before-dark-390.a630a16fc2e3c3c2444620c7ad76f585.png) [after](attachment:filter-help-after-dark-390.697e7db6af2c5d3540dc347880e424b3.png)
+  report:
+    commits:
+    - hash: 5558e1bba
+      what: has:bug filter, Insights Open bugs links use it
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: 'cargo nextest run --cargo-profile dev (dev230, dev21, insights, task_query, task_list, completion, openapi, mcp: 317 tests)'
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: review and merge agent/DEV-1891
+  job: job-20261226T160404.029Z-3
+- date: 2026-12-26T16:21:42.557693+00:00
+  author: automation
+  text: 'Screenshot check passed: 24 shots, 2 views; the review starts (STD-1041)'
+  job: job-20261226T161716.177Z-9
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5369105a6c6f16efba215c5340e9ff9fa7d277da026bc86f6291ef377c00d885
+- attachment: open-bugs-list-after-dark-1440.4273c697cbd6e388828e85e5ccc63340.png
+- attachment: open-bugs-list-after-dark-1920.82c6501c3af433dfdd1c189c6589abfc.png
+- attachment: open-bugs-list-after-dark-390.a5d4ca962b3207c83d6ea5913d197b18.png
+- attachment: open-bugs-list-after-light-1440.a17adf2f23b9c063cf307eb2732311d0.png
+- attachment: open-bugs-list-after-light-1920.ed0911aa21f4382c56e6731a076da56b.png
+- attachment: open-bugs-list-after-light-390.3be03073e2d6fd5698ce54af042162f4.png
+- attachment: open-bugs-list-before-dark-1440.34229d5cf932c7d6d23f4445935b4632.png
+- attachment: open-bugs-list-before-dark-1920.1dc70933cc872c103029a7723b97a4c7.png
+- attachment: open-bugs-list-before-dark-390.5f201b1893e260b42032a4c32b95ea37.png
+- attachment: open-bugs-list-before-light-1440.fae143e610956c2dbfe2dbf02fdf90c8.png
+- attachment: open-bugs-list-before-light-1920.87734dc7f0aa177b5c40ff78f338dab7.png
+- attachment: open-bugs-list-before-light-390.7eda02ef116e59c7df8b6a0193b833ae.png
+- attachment: filter-help-after-dark-1440.95988417c94b150372b9899bfac1fc43.png
+- attachment: filter-help-after-dark-1920.cdedb8d359805ce1f5682fa8b02c0828.png
+- attachment: filter-help-after-dark-390.697e7db6af2c5d3540dc347880e424b3.png
+- attachment: filter-help-after-light-1440.6f764867b367328ff665de4ed1a5c4a7.png
+- attachment: filter-help-after-light-1920.fe8fa74faef04262b1f46ba0fded75ee.png
+- attachment: filter-help-after-light-390.649ef60babf73bede5144c7a323927f4.png
+- attachment: filter-help-before-dark-1440.d470399ae1fa0c10edc282ef610f260c.png
+- attachment: filter-help-before-dark-1920.ea859f2f6fa444f2dd1c336d1a6fcb72.png
+- attachment: filter-help-before-dark-390.a630a16fc2e3c3c2444620c7ad76f585.png
+- attachment: filter-help-before-light-1440.e243af3fe701f2bd1029cf0cb2bd4e6b.png
+- attachment: filter-help-before-light-1920.1d11cf5b3c8062b1f032661c1b3324ac.png
+- attachment: filter-help-before-light-390.6d5c34db914a2797ea28ee2032642d81.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0449fb2c8ece1198853c19fdb97a8ebcc68e200c58297f6d1b105f9775ac3979
 description: |-
   In Insights' Quality view, the "Open bugs" tile and the "Open bugs by priority" bars open the task list filtered by `type: <bug_types joined>` (`view/components/insights/lenses/QualityLens.vue:13`, `:60`). Since DEV-1875 a type counts as a bug per project (`issue.bug_types`), so across projects the list can show tasks of a project that doesn't count that type: project A `bug_types: [Defect]`, project B with type `Defect` not listed; the tile counts only A's, the list shows both. Found reviewing DEV-1875 (the fix agent noted it as a known limit).
 
   ## Done when
-  - [ ] The list the tile and bars open holds the same tasks the counts cover, also across projects with different `issue.bug_types` (for example a filter per project, or the server's ids).
-  - [ ] A test with two projects that treat one type name differently.
+  - [x] The list the tile and bars open holds the same tasks the counts cover, also across projects with different `issue.bug_types` (for example a filter per project, or the server's ids).
+  - [x] A test with two projects that treat one type name differently.
 tags:
 - insights
 - ui
@@ -57,3 +132,159 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5369105a6c6f16efba215c5340e9ff9fa7d277da026bc86f6291ef377c00d885
+- at: 2026-12-26T16:14:43.151795+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:open-bugs-list-after-dark-1440.4273c697cbd6e388828e85e5ccc63340.png
+- at: 2026-12-26T16:14:43.313795+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:open-bugs-list-after-dark-1920.82c6501c3af433dfdd1c189c6589abfc.png
+- at: 2026-12-26T16:14:43.452401+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:open-bugs-list-after-dark-390.a5d4ca962b3207c83d6ea5913d197b18.png
+- at: 2026-12-26T16:14:43.611422+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:open-bugs-list-after-light-1440.a17adf2f23b9c063cf307eb2732311d0.png
+- at: 2026-12-26T16:14:43.848355+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:open-bugs-list-after-light-1920.ed0911aa21f4382c56e6731a076da56b.png
+- at: 2026-12-26T16:14:44.033444+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:open-bugs-list-after-light-390.3be03073e2d6fd5698ce54af042162f4.png
+- at: 2026-12-26T16:14:44.228619+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:open-bugs-list-before-dark-1440.34229d5cf932c7d6d23f4445935b4632.png
+- at: 2026-12-26T16:14:44.364475+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:open-bugs-list-before-dark-1920.1dc70933cc872c103029a7723b97a4c7.png
+- at: 2026-12-26T16:14:44.507816+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:open-bugs-list-before-dark-390.5f201b1893e260b42032a4c32b95ea37.png
+- at: 2026-12-26T16:14:44.644700+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:open-bugs-list-before-light-1440.fae143e610956c2dbfe2dbf02fdf90c8.png
+- at: 2026-12-26T16:14:44.796556+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:open-bugs-list-before-light-1920.87734dc7f0aa177b5c40ff78f338dab7.png
+- at: 2026-12-26T16:14:44.935315+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:open-bugs-list-before-light-390.7eda02ef116e59c7df8b6a0193b833ae.png
+- at: 2026-12-26T16:14:45.086363+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:filter-help-after-dark-1440.95988417c94b150372b9899bfac1fc43.png
+- at: 2026-12-26T16:14:45.219228+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:filter-help-after-dark-1920.cdedb8d359805ce1f5682fa8b02c0828.png
+- at: 2026-12-26T16:14:45.370241+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:filter-help-after-dark-390.697e7db6af2c5d3540dc347880e424b3.png
+- at: 2026-12-26T16:14:45.517764+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:filter-help-after-light-1440.6f764867b367328ff665de4ed1a5c4a7.png
+- at: 2026-12-26T16:14:45.661658+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:filter-help-after-light-1920.fe8fa74faef04262b1f46ba0fded75ee.png
+- at: 2026-12-26T16:14:45.801210+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:filter-help-after-light-390.649ef60babf73bede5144c7a323927f4.png
+- at: 2026-12-26T16:14:45.949973+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:filter-help-before-dark-1440.d470399ae1fa0c10edc282ef610f260c.png
+- at: 2026-12-26T16:14:46.090208+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:filter-help-before-dark-1920.ea859f2f6fa444f2dd1c336d1a6fcb72.png
+- at: 2026-12-26T16:14:46.233930+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:filter-help-before-dark-390.a630a16fc2e3c3c2444620c7ad76f585.png
+- at: 2026-12-26T16:14:46.386668+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:filter-help-before-light-1440.e243af3fe701f2bd1029cf0cb2bd4e6b.png
+- at: 2026-12-26T16:14:46.542250+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:filter-help-before-light-1920.1d11cf5b3c8062b1f032661c1b3324ac.png
+- at: 2026-12-26T16:14:46.686975+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:filter-help-before-light-390.6d5c34db914a2797ea28ee2032642d81.png
+- at: 2026-12-26T16:16:46.791519+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+- at: 2026-12-26T16:16:58.794255+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1894"]}'
+- at: 2026-12-26T16:17:15.135154+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-26T16:21:43.925470+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-26T16:22:59.319605+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1894"]}'
+- at: 2026-12-26T16:32:00.729941+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0449fb2c8ece1198853c19fdb97a8ebcc68e200c58297f6d1b105f9775ac3979
+fix_provider: claude

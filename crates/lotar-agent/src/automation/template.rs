@@ -1,6 +1,6 @@
 use crate::api_types::TaskDTO;
 use crate::services::automation_service::AutomationJobContext;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 /// Context for expanding `${{...}}` template variables in automation config strings.
 ///
@@ -12,6 +12,8 @@ use std::collections::HashMap;
 pub struct TemplateContext {
     vars: HashMap<String, String>,
     lists: HashMap<String, Vec<ListItem>>,
+    /// Custom fields per prefix (`ticket`, `previous`), looked up in any case.
+    custom_fields: HashMap<String, BTreeMap<String, String>>,
 }
 
 /// A prerequisite of an `unblocked` ticket: a local task or, as `repo:ID`,
@@ -95,10 +97,8 @@ impl TemplateContext {
             self.set(&format!("{prefix}.tags"), &task.tags.join(","));
         }
         self.set(&format!("{prefix}.open_questions"), &crate::types::open_questions(&task.comments).len().to_string());
-        for (key, value) in &task.custom_fields {
-            let stringified = custom_field_to_string(value);
-            self.set(&format!("{prefix}.field:{key}"), &stringified);
-        }
+        let custom_fields = task.custom_fields.iter().map(|(key, value)| (key.clone(), custom_field_to_string(value))).collect();
+        self.custom_fields.insert(prefix.to_string(), custom_fields);
 
         let plain = |values: &[String]| values.iter().cloned().map(ListItem::plain).collect();
         self.lists.insert(format!("{prefix}.tags"), plain(&task.tags));
@@ -163,6 +163,9 @@ impl TemplateContext {
     fn lookup(&self, key: &str) -> Option<String> {
         if let Some(value) = self.vars.get(key) {
             return Some(value.clone());
+        }
+        if let Some((prefix, name)) = key.split_once(".field:") {
+            return crate::utils::custom_fields::find_value(self.custom_fields.get(prefix)?, name).cloned();
         }
         let open = key.find('[')?;
         let close = open + key[open..].find(']')?;

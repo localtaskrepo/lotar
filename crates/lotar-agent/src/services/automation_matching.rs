@@ -2,6 +2,7 @@ use crate::api_types::TaskDTO;
 use crate::automation::types::{AutomationCommentCondition, AutomationConditionGroup, AutomationFieldCondition, AutomationJobCondition, AutomationRule};
 use crate::config::AgentConfigExt;
 use crate::config::types::ResolvedConfig;
+use crate::utils::custom_fields::find_value;
 use crate::utils::tags::normalize_tags;
 use crate::utils::time;
 use jiff::Timestamp;
@@ -20,7 +21,7 @@ pub(crate) enum MatchMode {
 #[derive(Debug, Clone)]
 pub(crate) struct ChangeSet {
     fields: HashMap<String, FieldChange>,
-    custom_fields: HashMap<String, FieldChange>,
+    custom_fields: BTreeMap<String, FieldChange>,
     /// The comment of a `commented` event (DEV-383).
     comment: Option<CommentFacts>,
     /// The agent job of a job event (DEV-617).
@@ -62,7 +63,7 @@ enum AutomationValue {
 impl ChangeSet {
     pub(crate) fn new(previous: Option<&TaskDTO>, current: &TaskDTO) -> Self {
         let mut fields = HashMap::new();
-        let mut custom_fields = HashMap::new();
+        let mut custom_fields = BTreeMap::new();
 
         let prev = previous;
         capture_change("status", prev.map(|t| t.status.to_string()), Some(current.status.to_string()), &mut fields);
@@ -89,10 +90,11 @@ impl ChangeSet {
 
         let prev_custom = prev.map(|t| t.custom_fields.clone()).unwrap_or_default();
         let next_custom = current.custom_fields.clone();
-        let mut keys: HashSet<String> = prev_custom.keys().cloned().collect();
+        // A field whose spelling changed is still the same field.
+        let mut keys: HashSet<String> = prev_custom.keys().filter(|key| find_value(&next_custom, key).is_none()).cloned().collect();
         keys.extend(next_custom.keys().cloned());
         for key in keys {
-            let before = prev_custom.get(&key).map(custom_value_to_value);
+            let before = find_value(&prev_custom, &key).map(custom_value_to_value);
             let after = next_custom.get(&key).map(custom_value_to_value);
             if prev.is_none() || before != after {
                 custom_fields.insert(key, FieldChange { before, after });
@@ -128,7 +130,7 @@ impl ChangeSet {
     }
 
     fn changed_custom_field(&self, field: &str) -> Option<&FieldChange> {
-        self.custom_fields.get(field)
+        find_value(&self.custom_fields, field)
     }
 }
 
@@ -162,7 +164,7 @@ impl ChangeSet {
     /// as `current`. The values before the update are unknown.
     fn only(current: &TaskDTO, fields: &[String]) -> Self {
         let mut all = Self::new(None, current);
-        let mut out = Self { fields: HashMap::new(), custom_fields: HashMap::new(), comment: None, job: None };
+        let mut out = Self { fields: HashMap::new(), custom_fields: BTreeMap::new(), comment: None, job: None };
         for field in fields {
             let key = change_key(field);
             if let Some(change) = all.fields.remove(&key) {
@@ -170,7 +172,7 @@ impl ChangeSet {
             } else if CHANGE_FIELDS.contains(&key.as_str()) {
                 out.fields.insert(key, FieldChange { before: None, after: None });
             }
-            let change = all.custom_fields.remove(field).unwrap_or(FieldChange { before: None, after: None });
+            let change = find_value(&all.custom_fields, field).cloned().unwrap_or(FieldChange { before: None, after: None });
             out.custom_fields.insert(field.clone(), change);
         }
         out
@@ -592,7 +594,7 @@ fn matches_custom_fields(fields: &BTreeMap<String, AutomationFieldCondition>, cu
 }
 
 fn matches_custom_field(key: &str, condition: &AutomationFieldCondition, current: &TaskDTO, changes: &ChangeSet, mode: MatchMode) -> bool {
-    let current_value = current.custom_fields.get(key).map(custom_value_to_value);
+    let current_value = find_value(&current.custom_fields, key).map(custom_value_to_value);
     let change_value = changes.changed_custom_field(key).and_then(|c| c.after.clone());
 
     let target = if matches!(mode, MatchMode::OnChange) {

@@ -1,5 +1,6 @@
 use crate::config::types::ResolvedConfig;
-use crate::types::{CustomFields, custom_value_items};
+use crate::types::{CustomFieldValue, CustomFields, custom_value_items};
+use std::collections::BTreeMap;
 
 /// The custom field that holds a ticket's finding key.
 pub const FINDING_FIELD: &str = "finding";
@@ -102,9 +103,16 @@ pub fn extract_value_strings(fields: &CustomFields, name: &str) -> Option<Vec<St
     fields.iter().find(|(key, _)| key.to_ascii_lowercase() == target).map(|(_, value)| custom_value_items(value))
 }
 
-/// A task's value for a custom field, by name ignoring case.
-pub fn find_value<'a>(fields: &'a CustomFields, name: &str) -> Option<&'a crate::types::CustomFieldValue> {
+/// The entry for a custom field, by name ignoring case; the exact spelling
+/// wins.
+pub fn find_value<'a, V>(fields: &'a BTreeMap<String, V>, name: &str) -> Option<&'a V> {
     fields.get(name).or_else(|| fields.iter().find(|(key, _)| key.eq_ignore_ascii_case(name)).map(|(_, value)| value))
+}
+
+/// Set a task's custom field, under the spelling the task already has for it.
+pub fn set_value(fields: &mut CustomFields, name: &str, value: CustomFieldValue) {
+    let key = if fields.contains_key(name) { None } else { fields.keys().find(|key| key.eq_ignore_ascii_case(name)).cloned() };
+    fields.insert(key.unwrap_or_else(|| name.to_string()), value);
 }
 
 /// The custom field name a filter or sort key names when that field holds
