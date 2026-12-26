@@ -1,0 +1,130 @@
+title: Release and sprint notes, goals, labels, comment questions and config set refuse a value that starts with a dash
+status: Reviewing
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@review'
+created: 2026-12-27T01:41:24.021688+00:00
+modified: 2026-12-27T01:50:17.140333+00:00
+effort: 2.25pt
+relationships:
+  related:
+  - DEV-1941
+  - DEV-1760
+  - DEV-1677
+  - DEV-1937
+  - DEV-1940
+  - DEV-1944
+comments:
+- date: 2026-12-27T01:49:49.738279+00:00
+  author: claude
+  text: |-
+    Release and sprint texts, comment questions and `config set` now take a value that starts with a dash.
+
+    - **Fix:** in `crates/lotar-lib/src/cli/dash_text.rs`, called from `preprocess.rs`. It rewrites `--notes "- first"` to the `=` form and `config set <field> -1` to the `--` form, which already worked.
+    - **Not `allow_hyphen_values`:** with it, `release create 3.0 --notes --label x` would save `--label` as the notes. That call is still refused, as are `--lable=x` and `config set … --globl`.
+    - **When a value looks like an option:** a real or nearly spelled option of that command wins (`--label`, `-v`, `-pAB`, `-fjson`); write `--notes=--label` to save it as text. Everything else is saved, so `--notes "--dry-run"` is text, because `release create` has no such option.
+    - **Stricter in `config set`:** a single `--word` is never the value; put it after `--`.
+    - **Added beyond the ticket:** `--set`, `--recommend`, `--finding` and `--blocker` of `lotar comment` work the same way, as an option key `-1` needs the first two. `--answer -1` is unchanged: write `--answer=-1`.
+    - **Tests:** `crates/lotar-lib/tests/dev1943_dash_value_test.rs`; its first version failed in all 8 tests before the fix.
+    - **Help:** updated `comment.md`, `config.md`, `releases.md`, `sprints.md`.
+    - **Overlap:** none with `main` or the running threads (DEV-1937, DEV-1940, DEV-1944).
+  report:
+    commits:
+    - hash: 4bc20379f
+      what: DEV-1943 values that start with a dash
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: run as its parts
+    - command: cargo nextest (CLI, release, sprint, comment, config, help, dash tests)
+      result: passed
+      reason: 614 tests
+    - command: npm run test:changed
+      result: passed
+      reason: docLinks; it maps no smoke spec to this change
+    - command: full test and smoke suites
+      result: not_run
+      reason: the merge runs them
+    next: review by another model
+  job: job-20261227T014231.496Z-95
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab3a156969a8baa8c1c70c17d3a0ce32970092d9e7850d538f5e5c39f46009aef
+description: |-
+  Some text options read a value that starts with `-` as an unknown option. Release notes are usually a bullet list, so `--notes "- first"` fails. Found in the spare pass DEV-1941.
+
+  ## What happens
+  With `0.18.0-next.50` in a scratch project, each of these exits 1 with `unexpected argument … found` and saves nothing:
+  - `lotar release create 3.0 --notes "- first"`, `lotar release update 1.0 --notes "- a"`
+  - `lotar sprint create --notes "- x"`, `--goal "- ship it"`, `--label "-x"`, `lotar sprint update 1 --goal "- ship"`
+  - `lotar comment 1 --question "-1 or 0?" --option "a: b" --option "c: d"`, and `--option "-1: unlimited"`
+  - `lotar config set --global attachments.max_upload_mb -1`, though `docs/help/config-reference.md` lists `-1` as unlimited
+
+  `--notes="- first"` and `config set … -- -1` work. `lotar add`, `lotar edit --title/-D/--append` and `lotar comment -m` accept such text already.
+
+  ## Cause
+  These arguments lack what the working ones have (`allow_hyphen_values`, plus the handling from DEV-1677 and DEV-1760): `crates/lotar-lib/src/cli/args/release.rs`, `sprint.rs`, `config.rs` (`value` of `set`) and `CommentAskArgs` in `task.rs`. Read in the code; check `crates/lotar-lib/src/cli/preprocess.rs` for the existing helper first.
+
+  ## Done when
+  - [x] `--notes` and `--label` of `release create` and `release update`, and `--notes`, `--goal` and `--label` of `sprint create` and `sprint update`, save a value that starts with `-` as typed, also one of several lines.
+  - [x] `lotar comment --question` and `--option` accept a text that starts with `-`.
+  - [x] `lotar config set attachments.max_upload_mb -1` works with `--global` before the field or after the value, and without it. `-2` is answered by the field's own check, not as an unknown option.
+  - [x] Real options stay options: `release create 3.0 --notes --label x` doesn't save `--label` as the notes, `config set <field> <value> --dry-run`, `--force` and `--global` keep working, and a misspelled `--globl` is still refused.
+  - [x] The `=` and `--` forms give the same result as before.
+  - [x] Tests that failed before the fix cover release, sprint, comment and config set.
+tags:
+- cli
+- spare
+history:
+- at: 2026-12-27T01:41:25.201407+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1677"]}'
+- at: 2026-12-27T01:41:26.859444+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt
+- at: 2026-12-27T01:42:31.113458+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-27T01:42:31.255381+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T01:43:01.135130+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T01:43:07.277268+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab3a156969a8baa8c1c70c17d3a0ce32970092d9e7850d538f5e5c39f46009aef
+- at: 2026-12-27T01:49:48.312239+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+- at: 2026-12-27T01:49:57.062807+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1937","DEV-1940","DEV-1944"]}'
+- at: 2026-12-27T01:50:17.140333+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

@@ -1,12 +1,70 @@
 title: 'Spare pass (2026-12-25T07, round 29): repo health and quality for @localtaskrepo/lotar'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-27T01:32:43.047709+00:00
-modified: 2026-12-27T01:32:44.151949+00:00
+modified: 2026-12-27T01:41:51.403806+00:00
 effort: 1.71pt
+relationships:
+  related:
+  - DEV-1943
+  - DEV-1944
+  - DEV-1945
+  - DEV-123
+  - DEV-1423
+  - DEV-1925
+  - DEV-1937
+comments:
+- date: 2026-12-27T01:41:38.769102+00:00
+  author: claude
+  text: |-
+    **Found three small command line bugs and filed a ticket for each. No code changed, so there is nothing to commit or merge.**
+
+    - **DEV-1943** (Low): release notes, sprint goals, comment questions and `config set` refuse a value that starts with a dash. `lotar release create 3.0 --notes "- first"` fails, and so does the documented `-1` for unlimited uploads.
+    - **DEV-1944** (Low): `lotar task relationships remove` with a mistyped ticket ID exits 0 and never names the unknown ticket; the real link stays. REST does the same.
+    - **DEV-1945** (Low): `lotar config set` prints warnings with the sign twice. DEV-1937 fixes this only for `lotar init`.
+    - **How tested:** the installed `lotar` `0.18.0-next.50` in scratch projects, which is older than the newest commits on `main`.
+
+    Looked at, nothing to file:
+    - **Security:** no open GitHub alerts, no known vulnerabilities.
+    - **Dependencies:** 10 small npm updates, plus `mermaid` 13 and TypeScript 7 (DEV-123), wait for your monthly pass. Outdated Cargo crates weren't listed.
+    - **`repos.ts`:** the same three lines as last time: `AGENTS.md` is at its 8 KB limit, `.tasks/DEV/automation.yml` is two commits behind the copy in standards, and DEV-1423 is past its due date of 2026-12-24.
+    - **Seen, not filed:** most commands answer `not found` for a lowercase ID such as `ab-1`, while `lotar list id:ab-1` finds it. DEV-1925 left that open.
+
+    **Not looked at:** the web UI in a browser, test coverage as a whole, a full comparison of docs and code, and the four named skills step by step.
+
+    Filed: DEV-1943, DEV-1944, DEV-1945
+  report:
+    checks:
+    - command: npm audit --omit=dev
+      result: passed
+    - command: cargo deny check advisories
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: GitHub alerts (Dependabot, code scanning, secret scanning)
+      result: passed
+      reason: 0 open
+    - command: npx knip
+      result: failed
+      reason: 8 unused exported types, known from earlier passes
+    - command: node scripts/repos.ts @localtaskrepo/lotar
+      result: failed
+      reason: 3 known lines, named in the comment
+    - command: CI on main
+      result: not_run
+      reason: Quality Assurance, Coverage and CodeQL for the newest commit were still running
+    - command: node scripts/scorecard.ts
+      result: not_run
+      reason: it measures agent work, not this repo
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+    next: None here; the three tickets wait for the planner
+  job: job-20261227T013244.369Z-82
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5b8afa8ca4d10b5c693ae0404802f7c0559b336b3aaa32d245c3bf018162c8d2
 description: |-
   Spare-work pass (repo) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -38,3 +96,43 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T01:38:13.091098+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T01:38:16.739764+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5b8afa8ca4d10b5c693ae0404802f7c0559b336b3aaa32d245c3bf018162c8d2
+- at: 2026-12-27T01:41:24.635893+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1943"]}'
+- at: 2026-12-27T01:41:26.646520+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1944"]}'
+- at: 2026-12-27T01:41:28.739094+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1945"]}'
+- at: 2026-12-27T01:41:39.268461+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-1423","DEV-1925","DEV-1937"]}'
+- at: 2026-12-27T01:41:51.403806+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

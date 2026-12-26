@@ -426,3 +426,130 @@ fn history_spans_the_move_and_hand_moves_can_be_recorded() {
     let out = ok(&ws, &["status", "DEV-3", "Done"]);
     assert!(out.contains("OPS-7"), "{out}");
 }
+
+/// Every file under the tasks folder with its content, lock files left out.
+fn files(ws: &Workspace) -> Vec<(PathBuf, String)> {
+    let mut found = Vec::new();
+    let mut folders = vec![ws.tasks.clone()];
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(folder).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                found.push((path.clone(), String::new()));
+                folders.push(path);
+            } else if path.extension().is_some_and(|ext| ext == "yml") {
+                found.push((path.clone(), std::fs::read_to_string(&path).unwrap()));
+            }
+        }
+    }
+    found.sort();
+    found
+}
+
+/// DEV-1921: macOS finds the folder `WEB` as `web` too, and the redirect was
+/// saved with the spelling typed.
+#[test]
+fn the_target_project_may_be_typed_in_any_case() {
+    let ws = workspace();
+    let preview = json_ok(&ws, &["task", "move", "DEV-1", "--to", "web", "--dry-run"]);
+    assert_eq!(preview["moved"][0]["to"], "WEB-2");
+
+    let out = ok(&ws, &["task", "move", "DEV-1", "--to", "web"]);
+    assert!(out.contains("Moved DEV-1 to WEB-2"), "{out}");
+    let (stub, moved) = (yaml(&ws, "DEV/1.yml"), yaml(&ws, "WEB/2.yml"));
+    assert_eq!(stub["moved_to"], "WEB-2");
+    for task in [&stub, &moved] {
+        let change = &task["history"].as_sequence().unwrap().last().unwrap()["changes"][0];
+        assert_eq!((change["field"].as_str(), change["new"].as_str()), (Some("moved"), Some("WEB-2")));
+    }
+    assert!(ok(&ws, &["show", "DEV-1"]).contains("WEB-2"));
+    // Back again, onto its own stub.
+    let out = ok(&ws, &["task", "move", "DEV-1", "--to", "dev"]);
+    assert!(out.contains("Moved WEB-2 to DEV-1"), "{out}");
+}
+
+#[test]
+fn a_move_to_the_same_or_an_unknown_project_writes_nothing() {
+    let ws = workspace();
+    let before = files(&ws);
+    // Waited for its own lock before.
+    let out = fails(&ws, &["task", "move", "DEV-3", "--to", "dev"]);
+    assert!(out.contains("already in project 'DEV'"), "{out}");
+    for unknown in ["nope", "../WEB", "WE"] {
+        let out = fails(&ws, &["task", "move", "DEV-3", "--to", unknown]);
+        assert!(out.contains(&format!("'{unknown}'")), "{out}");
+    }
+    assert_eq!(files(&ws), before);
+}
+
+#[test]
+fn rest_and_mcp_take_the_target_project_in_any_case() {
+    let ws = workspace();
+    let _env = [
+        EnvVarGuard::set("LOTAR_TASKS_DIR", ws.tasks.to_str().unwrap()),
+        EnvVarGuard::set("LOTAR_IGNORE_HOME_CONFIG", "1"),
+        EnvVarGuard::clear("LOTAR_PROJECT"),
+    ];
+    let mut api = ApiServer::new();
+    lotar::routes::initialize(&mut api);
+    for dry_run in [true, false] {
+        let (status, body) = request(&api, "/api/tasks/move", json!({"id": "DEV-1", "project": "web", "dry_run": dry_run}));
+        assert_eq!((status, &body["data"]["to"]), (200, &json!("WEB-2")), "{body}");
+        assert_eq!(body["data"]["task"]["id"], "WEB-2");
+    }
+    let (status, body) = request(&api, "/api/tasks/get?id=DEV-1", Value::Null);
+    assert_eq!((status, &body["data"]["id"]), (200, &json!("WEB-2")), "{body}");
+    let (status, body) = request(&api, "/api/tasks/move", json!({"id": "DEV-2", "project": "dev"}));
+    assert_eq!(status, 400, "{body}");
+    assert!(body.to_string().contains("already in project 'DEV'"), "{body}");
+
+    let line = json!({
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "tools/call",
+        "params": {"name": "task_move", "arguments": {"id": "DEV-2", "project": "ops"}}
+    });
+    let resp = lotar::mcp::server::handle_json_line(&line.to_string());
+    assert!(resp.contains("OPS-1") && !resp.contains("ops-1"), "{resp}");
+    assert_eq!(yaml(&ws, "DEV/2.yml")["moved_to"], "OPS-1");
+}
+
+#[test]
+fn record_takes_ids_in_any_case_and_repairs_a_redirect_to_a_missing_ticket() {
+    let ws = workspace();
+    std::fs::rename(ws.tasks.join("DEV/3.yml"), ws.tasks.join("OPS/7.yml")).unwrap();
+    let out = ok(&ws, &["task", "move", "dev-3", "--record", "ops-7"]);
+    assert!(out.contains("Recorded the move of DEV-3 to OPS-7"), "{out}");
+    assert_eq!(yaml(&ws, "DEV/3.yml")["moved_to"], "OPS-7");
+    assert_eq!(yaml(&ws, "OPS/7.yml")["moved_from"][0], "DEV-3");
+
+    // As the bug left it: the stub names an ID no ticket has. The rest of
+    // the stub, such as its remote issue, stays.
+    let path = ws.tasks.join("DEV/3.yml");
+    let broken = std::fs::read_to_string(&path).unwrap().replace("OPS-7", "ops-7") + "references:\n- github: acme/app#4\n";
+    std::fs::write(&path, broken).unwrap();
+    fails(&ws, &["show", "DEV-3"]);
+    let out = ok(&ws, &["task", "move", "DEV-3", "--record", "OPS-7"]);
+    assert!(out.contains("Recorded the move of DEV-3 to OPS-7"), "{out}");
+    let stub = yaml(&ws, "DEV/3.yml");
+    assert_eq!(stub["moved_to"], "OPS-7");
+    assert_eq!(stub["references"][0]["github"], "acme/app#4");
+    assert_eq!(stub["history"].as_sequence().unwrap().last().unwrap()["changes"][0]["new"], "OPS-7");
+    assert_eq!(yaml(&ws, "OPS/7.yml")["moved_from"].as_sequence().unwrap().len(), 1);
+    assert!(ok(&ws, &["show", "DEV-3"]).contains("OPS-7"));
+
+    // An empty `moved_to` is no redirect: the ticket is not overwritten.
+    let live = std::fs::read_to_string(ws.tasks.join("DEV/2.yml")).unwrap() + "moved_to: ''\n";
+    std::fs::write(ws.tasks.join("DEV/2.yml"), &live).unwrap();
+    let out = fails(&ws, &["task", "move", "DEV-2", "--record", "WEB-1"]);
+    assert!(out.contains("still exists"), "{out}");
+
+    // A redirect to a ticket that exists stays, and a missing target is refused.
+    let before = files(&ws);
+    let out = fails(&ws, &["task", "move", "DEV-3", "--record", "WEB-1"]);
+    assert!(out.contains("already redirects to 'OPS-7'"), "{out}");
+    for missing in ["ops-99", "nope-1"] {
+        fails(&ws, &["task", "move", "DEV-9", "--record", missing]);
+    }
+    assert_eq!(files(&ws), before);
+}

@@ -8452,7 +8452,7 @@ agents:
 
         // Moved by hand, as `task move` refuses a ticket with a queued job.
         std::fs::rename(tasks_dir.join("DONE").join("1.yml"), tasks_dir.join("DEST").join("1.yml")).unwrap();
-        assert!(crate::services::task_service::TaskService::record_move(&mut storage, &created.id, "DEST-1").unwrap());
+        assert!(crate::services::task_service::TaskService::record_move(&mut storage, &created.id, "DEST-1").unwrap().changed);
         let patch = crate::api_types::TaskUpdate { status: Some("Shipped".into()), ..Default::default() };
         crate::services::task_service::TaskService::update(&mut storage, "DEST-1", patch).unwrap();
 

@@ -25,16 +25,24 @@ use crate::storage::task::Task;
 use crate::storage::transaction::MultiFileTransaction;
 use crate::types::{ReferenceEntry, TaskChange, TaskChangeLogEntry};
 use crate::utils::identity::{resolve_current_user_for_project, resolve_me_alias_for_project};
+use crate::utils::project::{find_project, project_folder};
+
+/// What [`TaskService::record_move`] did, with both IDs as they are stored.
+#[derive(Debug)]
+pub struct RecordedMove {
+    pub from: String,
+    pub to: String,
+    /// False when the redirect was there already.
+    pub changed: bool,
+}
 
 impl TaskService {
     /// Move a task to another project; see the module documentation.
     pub fn move_task(storage: &mut Storage, request: &TaskMoveRequest) -> LoTaRResult<TaskMoveResponse> {
         let root = storage.root_path.clone();
-        let target = request.project.trim().to_string();
-        crate::storage::safety::validate_project_prefix(&target).map_err(|err| LoTaRError::ValidationError(format!("Invalid project: {err}")))?;
-        if !root.join(&target).is_dir() {
-            return Err(LoTaRError::ValidationError(format!("Project '{target}' does not exist; create it first, or check the prefix")));
-        }
+        let named = request.project.trim();
+        let target = find_project(named, &root)
+            .ok_or_else(|| LoTaRError::ValidationError(format!("Project '{named}' does not exist; create it first, or check the prefix")))?;
 
         // An old ID of an already moved task moves the task it became.
         let (current, _) = Self::follow_moves(storage, request.id.trim(), None)?;
@@ -159,11 +167,16 @@ impl TaskService {
     /// Record a move that was made by hand (DEV-183): the file of `old` was
     /// renamed or moved to `new` outside LoTaR. Writes the stub at the old
     /// ID and adds the old ID to the task's `moved_from`, exactly as a move
-    /// would have. Returns whether anything changed.
-    pub fn record_move(storage: &mut Storage, old: &str, new: &str) -> LoTaRResult<bool> {
+    /// would have. A stub that names an ID no task has is corrected.
+    pub fn record_move(storage: &mut Storage, old: &str, new: &str) -> LoTaRResult<RecordedMove> {
         let root = storage.root_path.clone();
         let parse = |raw: &str| TaskId::parse(raw.trim()).map_err(|err| LoTaRError::InvalidTaskId(format!("{raw}: {err}")));
-        let (old_id, new_id) = (parse(old)?, parse(new)?);
+        let (mut old_id, mut new_id) = (parse(old)?, parse(new)?);
+        // The old project may be gone; the new one holds the task.
+        if let Some(folder) = project_folder(&old_id.project, &root) {
+            old_id.project = folder;
+        }
+        new_id.project = project_folder(&new_id.project, &root).ok_or_else(|| LoTaRError::TaskNotFound(new_id.canonical()))?;
         let (from, to) = (old_id.canonical(), new_id.canonical());
         if from == to {
             return Err(LoTaRError::ValidationError("The old and new ID are the same".to_string()));
@@ -187,19 +200,28 @@ impl TaskService {
             .ok_or_else(|| LoTaRError::ValidationError(format!("Task '{to}' has malformed YAML; repair it first")))?;
 
         let old_files = layout::find(&root.join(&old_id.project), old_id.number);
-        match old_files.as_slice() {
-            [] => {}
+        let broken_stub = match old_files.as_slice() {
+            [] => None,
             [file] => {
-                return match crate::storage::moves::stub_target(&file.path) {
-                    Some(target) if TaskId::parse(&target).is_ok_and(|t| t.canonical() == to) => Ok(false),
-                    Some(target) => Err(LoTaRError::ValidationError(format!("'{from}' already redirects to '{target}'"))),
-                    None => Err(LoTaRError::ValidationError(format!("'{from}' still exists; move it with `lotar task move {from} --to <PROJECT>` instead"))),
+                let content = fs::read_to_string(&file.path)?;
+                let stub = crate::storage::task::parse_task_yaml_tolerant(&content);
+                let target = stub.as_ref().and_then(|stub| stub.moved_to.clone()).filter(|target| !target.trim().is_empty());
+                let (Some(stub), Some(target)) = (stub, target) else {
+                    return Err(LoTaRError::ValidationError(format!("'{from}' still exists; move it with `lotar task move {from} --to <PROJECT>` instead")));
                 };
+                let target_id = TaskId::parse(target.trim()).ok();
+                if target_id.as_ref().is_some_and(|id| id.canonical() == to) {
+                    return Ok(RecordedMove { from, to, changed: false });
+                }
+                if target_id.is_some_and(|id| !id.locate(&root).is_empty()) {
+                    return Err(LoTaRError::ValidationError(format!("'{from}' already redirects to '{target}'")));
+                }
+                Some((file.path.clone(), stub))
             }
             _ => {
                 return Err(LoTaRError::ValidationError(format!("'{from}' is stored in more than one file")));
             }
-        }
+        };
 
         let now = time::now_rfc3339();
         let actor = resolve_current_user_for_project(Some(root.as_path()), Some(&new_id.project));
@@ -208,20 +230,17 @@ impl TaskService {
             task.moved_from.push(from.clone());
         }
         task.history.push(TaskChangeLogEntry { extra: Default::default(), at: now.clone(), actor: actor.clone(), changes: vec![moved.clone()] });
-        let stub = Task {
-            title: task.title.clone(),
-            created: task.created.clone(),
-            deleted_at: Some(now.clone()),
-            moved_to: Some(to),
-            history: vec![TaskChangeLogEntry { extra: Default::default(), at: now, actor, changes: vec![moved] }],
-            ..Task::default()
-        };
+        let (stub_path, mut stub) = broken_stub.unwrap_or_else(|| {
+            let stub = Task { title: task.title.clone(), created: task.created.clone(), deleted_at: Some(now.clone()), ..Task::default() };
+            (root.join(&old_id.project).join(format!("{}.yml", old_id.number)), stub)
+        });
+        stub.moved_to = Some(to.clone());
+        stub.history.push(TaskChangeLogEntry { extra: Default::default(), at: now, actor, changes: vec![moved] });
         let serialize = |task: &Task| serde_yaml_ng::to_string(task).map_err(|err| LoTaRError::SerializationError(err.to_string()));
-        let stub_path = root.join(&old_id.project).join(format!("{}.yml", old_id.number));
         txn.stage(&new_file.path, serialize(&task)?)?;
         txn.stage(&stub_path, serialize(&stub)?)?;
         txn.commit()?;
-        Ok(true)
+        Ok(RecordedMove { from, to, changed: true })
     }
 
     /// Work running on the task, or waiting to, works on its old ID and

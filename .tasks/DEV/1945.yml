@@ -1,0 +1,47 @@
+title: lotar config set prints validation warnings with the sign twice (⚠️  ⚠️)
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T01:41:27.855672+00:00
+modified: 2026-12-27T01:42:34.550631+00:00
+effort: 2.25pt
+relationships:
+  related:
+  - DEV-1941
+  - DEV-1937
+description: |-
+  `lotar config set` prints each validation warning with its sign twice. DEV-1937 fixes the same in `lotar init`; its branch (`662391111`) doesn't touch `config set`. Found in the spare pass DEV-1941 with `0.18.0-next.50`.
+
+  ## Reproduce
+  In a scratch project, `lotar config set default.priority nope` prints `⚠️  ⚠️  default_priority: Resolved default priority not found in resolved issue priorities`. A later `config set` that changes nothing prints the doubled sign too.
+
+  ## Cause
+  `crates/lotar-lib/src/cli/handlers/config/set.rs` turns each warning into text with `to_string()`, which already starts with the sign, and passes it to `renderer.emit_warning`, which adds one. It does so in three places: `--dry-run`, nothing changed, and saved.
+
+  ## Done when
+  - [ ] `lotar config set` prints each validation warning with one sign, as `lotar config validate` does, in all three cases, for a project and with `--global`.
+  - [ ] It uses the same way of printing as DEV-1937, not a second one.
+  - [ ] The `💡 Suggestion` line stays.
+  - [ ] A test that failed before the fix checks the output of the three cases.
+tags:
+- cli
+- spare
+history:
+- at: 2026-12-27T01:41:30.817695+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt
+- at: 2026-12-27T01:42:34.383558+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-27T01:42:34.550631+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

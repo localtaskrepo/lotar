@@ -1,17 +1,55 @@
 title: 'REST and MCP create a ticket under the project exactly as typed: de gives de-2, which its sprint can''t find, and a project name starts a second project'
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T01:31:39.077996+00:00
-modified: 2026-12-27T01:32:06.239254+00:00
+modified: 2026-12-27T01:50:03.859747+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1921
   - DEV-1694
   - DEV-1939
+  - DEV-1944
+  - DEV-1943
+comments:
+- date: 2026-12-27T01:49:32.917027+00:00
+  author: claude
+  text: |-
+    REST and MCP now create the ticket in the existing project, whether `project` is `DE`, `de` or `Delta`.
+
+    - **IDs:** the answer, sprint and release files and links all say `DE-<n>`. Creating with a link no longer waits on its own lock.
+    - **New project:** a name no project has gets the same prefix and saved name as `lotar add -p`. `zz` starts `ZZ`.
+    - **Unchanged:** a create without `project` and one with an exact prefix.
+    - **Hub:** a project held by another served folder is found. A new project starts in the caller's folder; for that, `POST /api/tasks/add` now takes `?folder=` on a hub.
+    - **Forwarded creates:** when the CLI or MCP has already chosen the prefix, it says so in a new header (`x-lotar-project-prefix`), so the server doesn't look it up again as a name.
+    - **Docs:** MCP and API help, the OpenAPI file and the MCP tool description say what `project` takes.
+    - **Tests:** 5 new ones. Before the fix, 3 failed on this bug; the hub test failed on its own setup mistake, so it never showed the bug.
+    - **Still open:** the first Done-when box, because nothing ran on Linux. The lookup compares folder names from a listing, so it should not depend on the disk's letter case.
+    - **Overlap:** none with main or with other `agent/` branches' commits. DEV-1944 is editing other sections of the same docs.
+  report:
+    commits:
+    - hash: db646c438
+      what: REST and MCP look up the project of a create as lotar add -p does
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: 'cargo nextest run (DEV-1940 and neighbouring REST, MCP, hub, project, finding tests: 737)'
+      result: passed
+    - command: npm run test:changed (66 smoke tests)
+      result: passed
+    - command: tests on Linux
+      result: not_run
+      reason: this job ran on macOS; the merge checks on GitHub Actions run them
+    - command: full suites
+      result: not_run
+      reason: left to the merge
+    next: merge; tick the first Done-when box once the tests pass on Linux
+  job: job-20261227T013206.605Z-81
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab664347e2db8568d6203083d41fd67f43b41d9f87dbc7804dfcd77e0ed0b8f68
 description: |-
   REST `POST /api/tasks/add` and MCP `task_create` use the `project` value as the folder name, exactly as typed. `lotar add -p` looks the project up first, so `-p de` and `-p Delta` both find project `DE` (name `Delta`). Found in the spare pass DEV-1939 with 0.18.0-next.50 on macOS, in scratch projects.
 
@@ -33,12 +71,12 @@ description: |-
 
   ## Done when
   - [ ] REST `tasks/add` (in the body and as `?project=`) and MCP `task_create` with `de` or `Delta` create the ticket in `DE`. The answer, the sprint and release files and the links all say `DE-<n>`, on macOS and Linux.
-  - [ ] The same call with `relationships` succeeds, and the linked ticket gets its side of the link.
-  - [ ] The same holds with `finding` and `bundle`, and for a create sent through a hub.
-  - [ ] An explicit name that no project has starts a new project with the same prefix and saved name as `lotar add -p <name>`.
-  - [ ] A create without `project` picks the same project as today, and an exact prefix works as before.
-  - [ ] Failing tests first, for REST and MCP: lowercase prefix with a sprint, lowercase prefix with a link, and project name.
-  - [ ] `docs/help/mcp-tools.md` (`task_create`, Project) and `docs/help/api-quick-reference.md` say that `project` takes a prefix in any letter case or a project name.
+  - [x] The same call with `relationships` succeeds, and the linked ticket gets its side of the link.
+  - [x] The same holds with `finding` and `bundle`, and for a create sent through a hub.
+  - [x] An explicit name that no project has starts a new project with the same prefix and saved name as `lotar add -p <name>`.
+  - [x] A create without `project` picks the same project as today, and an exact prefix works as before.
+  - [x] Failing tests first, for REST and MCP: lowercase prefix with a sprint, lowercase prefix with a link, and project name.
+  - [x] `docs/help/mcp-tools.md` (`task_create`, Project) and `docs/help/api-quick-reference.md` say that `project` takes a prefix in any letter case or a project name.
 tags:
 - api
 - spare
@@ -59,3 +97,39 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T01:38:13.220985+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T01:38:16.429275+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab664347e2db8568d6203083d41fd67f43b41d9f87dbc7804dfcd77e0ed0b8f68
+- at: 2026-12-27T01:49:31.517330+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+- at: 2026-12-27T01:49:38.006042+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1944"]}'
+- at: 2026-12-27T01:49:57.062626+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1943"]}'
+- at: 2026-12-27T01:50:03.859747+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

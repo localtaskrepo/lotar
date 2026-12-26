@@ -3,6 +3,7 @@ use crate::cli::handlers::task::context::TaskCommandContext;
 use crate::cli::{TaskMoveArgs, TaskRenumberArgs};
 use crate::errors::LoTaRResult;
 use crate::output::{OutputFormat, OutputRenderer};
+use crate::services::task_move::RecordedMove;
 use crate::services::task_service::TaskService;
 use crate::workspace::TasksDirectoryResolver;
 
@@ -117,17 +118,17 @@ fn record(ctx: &mut TaskCommandContext, args: &TaskMoveArgs, new_id: &str, proje
     };
     let old = if crate::storage::identity::is_bare_number(old) { format!("{}-{}", ctx.project_prefix_for(project), old) } else { old.clone() };
     let new_id = ctx.resolve_full_task_id(new_id, project)?;
-    let changed = TaskService::record_move(&mut ctx.storage, &old, &new_id)?;
+    let RecordedMove { from, to, changed } = TaskService::record_move(&mut ctx.storage, &old, &new_id)?;
     match renderer.format {
         OutputFormat::Json => renderer.emit_json(&serde_json::json!({
             "status": "ok",
             "action": "task.move.record",
-            "from": old,
-            "to": new_id,
+            "from": from,
+            "to": to,
             "changed": changed,
         })),
-        _ if changed => renderer.emit_success(format_args!("Recorded the move of {old} to {new_id}")),
-        _ => renderer.emit_info(format_args!("{old} already redirects to {new_id}")),
+        _ if changed => renderer.emit_success(format_args!("Recorded the move of {from} to {to}")),
+        _ => renderer.emit_info(format_args!("{from} already redirects to {to}")),
     }
     Ok(())
 }

@@ -1,0 +1,34 @@
+title: 'Dependencies page: Sort by shows blank for malformed sort_by=custom: with empty field name'
+status: Todo
+priority: Low
+type: Bug
+reporter: antigravity
+created: 2026-12-27T01:41:12.586675+00:00
+modified: 2026-12-27T01:41:31.041411+00:00
+effort: 2.25pt
+relationships:
+  depends_on:
+  - DEV-1938
+  related:
+  - DEV-1938
+description: |-
+  In `view/pages/Dependencies.vue`, `sortOptions` checks `if (active.startsWith('custom:')) fields.add(active.slice('custom:'.length))`. When the URL has a malformed `sort_by=custom:` (or `sort_by=custom:   `), `normalizeSortBy` returns `null`, `activeSort` keeps `'custom:'`, and `sortOptions` adds an empty field name `''` to `fieldLabels`, producing a blank `<option>` label instead of showing `'custom:'` as written.
+
+  ## Done when
+
+  - [ ] `sort_by=custom:` (and whitespace-only `custom:   `) shows as written in "Sort by" instead of blank.
+  - [ ] Covered by a test in `view/__tests__/Dependencies.spec.ts`.
+tags:
+- web-ui
+- ui
+history:
+- at: 2026-12-27T01:41:15.328530+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt
+- at: 2026-12-27T01:41:31.041411+00:00
+  actor: antigravity
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1938"]}'
