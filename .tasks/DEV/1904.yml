@@ -1,11 +1,11 @@
 title: 'lotar scan still reads 142 of 873 Rust and 201 of 547 TypeScript files only in part: Rust strings, regexes and quotes in template fields'
-status: Blocked
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-26T19:35:48.216227+00:00
-modified: 2026-12-26T20:00:37.718572+00:00
+modified: 2026-12-26T21:01:02.889954+00:00
 effort: 2.25pt
 relationships:
   depends_on:
@@ -55,7 +55,6 @@ tags:
 - scan
 - spare
 - job-paused
-- waits
 history:
 - at: 2026-12-26T19:35:52.527562+00:00
   actor: claude
@@ -112,4 +111,13 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-26T21:01:02.889954+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: scan, spare, job-paused, waits
+    new: scan, spare, job-paused
 fix_provider: claude

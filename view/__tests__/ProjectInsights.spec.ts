@@ -349,6 +349,9 @@ describe('ProjectInsights', () => {
         expect(tile('Open')).toBe('3')
         expect(tile('Overdue')).toBe('2')
 
+        const openTile = wrapper!.findAll('.stat-tile').find((el) => el.text().startsWith('Open'))!
+        await openTile.trigger('click')
+        expect(routerPush).toHaveBeenLastCalledWith({ path: '/', query: { has: 'open' } })
         const overdueTile = wrapper!.findAll('.stat-tile').find((el) => el.text().includes('Overdue'))!
         await overdueTile.trigger('click')
         expect(routerPush).toHaveBeenCalledWith({ path: '/', query: { due: 'overdue' } })
@@ -429,7 +432,7 @@ describe('ProjectInsights', () => {
         expect(tile('Waiting')).toBe('2')
         const waitingTile = wrapper!.findAll('.stat-tile').find((el) => el.text().includes('Waiting'))!
         await waitingTile.trigger('click')
-        expect(routerPush).toHaveBeenCalledWith({ path: '/', query: { status: 'Blocked,HelpNeeded' } })
+        expect(routerPush).toHaveBeenCalledWith({ path: '/', query: { has: 'on_hold,open' } })
     })
 
     it("shows won't-do closures apart from completed work (DEV-1466)", async () => {
@@ -583,7 +586,7 @@ describe('ProjectInsights', () => {
         await mountInsights()
         await openLens('quality')
         // The page's own filters stay, since the counts cover only what they match.
-        const query = { type: 'Fehler,Bug', has: 'tag,bug', status: 'Todo' }
+        const query = { type: 'Fehler,Bug', has: 'tag,bug,open' }
         const bugTile = wrapper!.findAll('.stat-tile').find((el) => el.text().includes('Open bugs'))!
         await bugTile.trigger('click')
         expect(routerPush).toHaveBeenLastCalledWith({ path: '/', query })
@@ -593,6 +596,36 @@ describe('ProjectInsights', () => {
             .find((el) => el.find('.chart-card__title').text() === 'Open bugs by priority')!
         await card.get('button').trigger('click')
         expect(routerPush).toHaveBeenLastCalledWith({ path: '/', query: { ...query, priority: 'High' } })
+    })
+
+    it("opens open work by each project's own done states, not by status name (DEV-1894)", async () => {
+        filterBar.hydration = [{ status: 'Todo,Shipped', has: 'tag', needs: 'effort' }]
+        api.insights.mockResolvedValue(
+            answer({ open: [open('A-1', { status: 'Shipped' }), open('A-2', { status: 'Todo', assignee: 'ann' })] }),
+        )
+        await mountInsights()
+        const page = { status: 'Todo,Shipped', has: 'tag,open', needs: 'effort' }
+        const clickTile = async (label: string) => {
+            const found = wrapper!.findAll('.stat-tile').find((el) => el.text().startsWith(label))!
+            await found.trigger('click')
+        }
+
+        // The page's own status, has and needs stay beside has:open.
+        await clickTile('Open')
+        expect(routerPush).toHaveBeenLastCalledWith({ path: '/', query: page })
+
+        // A clicked status bar wins over the page's statuses.
+        const bar = wrapper!.findAll('.bar-list__item').find((el) => el.text().startsWith('Shipped'))!
+        await (bar.element.matches('button') ? bar : bar.get('button')).trigger('click')
+        expect(routerPush).toHaveBeenLastCalledWith({ path: '/', query: { ...page, status: 'Shipped' } })
+
+        await openLens('planning')
+        await clickTile('No due date')
+        expect(routerPush).toHaveBeenLastCalledWith({ path: '/', query: { ...page, needs: 'effort,due' } })
+
+        await openLens('delivery')
+        await clickTile('Waiting')
+        expect(routerPush).toHaveBeenLastCalledWith({ path: '/', query: { ...page, has: 'tag,on_hold,open' } })
     })
 
     it('names the setting when no task is a bug (DEV-1875)', async () => {
@@ -782,16 +815,6 @@ describe('ProjectInsights', () => {
         expect(bar.props('tagOptions')).toEqual(['ui'])
         expect(bar.props('assigneeOptions')).toEqual(['ana', 'ben'])
         expect(bar.props('customFieldValues')).toEqual({ area: ['api', 'web'] })
-    })
-
-    it('limits open-work drill-downs to open statuses so the list matches the count', async () => {
-        api.insights.mockResolvedValue(answer({ total: 3, open: [open('A-1'), open('A-2', { status: 'Doing' })] }))
-        await mountInsights()
-        expect(tile('Open')).toBe('2')
-        const openTile = wrapper!.findAll('.stat-tile').find((el) => el.text().startsWith('Open'))!
-        await openTile.trigger('click')
-        const query = routerPush.mock.calls[routerPush.mock.calls.length - 1]![0].query
-        expect(query.status.split(',').sort()).toEqual(['Doing', 'Todo'])
     })
 
     it('keeps a custom date range in the URL and asks the server for it', async () => {

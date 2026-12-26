@@ -166,6 +166,11 @@ pub struct TaskStateDTO {
     /// `Bug`), for the `has:bug` filter (DEV-1891). Not part of the answer.
     #[serde(skip)]
     pub is_bug: bool,
+    /// Whether the status is one its project's `issue.waiting_states` or
+    /// `issue.blocked_states` lists, for the `has:on_hold` filter (DEV-1894).
+    /// Not part of the answer.
+    #[serde(skip)]
+    pub is_on_hold: bool,
 }
 
 pub fn btreemap_u32_is_empty(map: &BTreeMap<u32, u32>) -> bool {

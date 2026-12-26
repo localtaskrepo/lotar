@@ -335,7 +335,7 @@ lotar config set issue.done_states '' --project=ENG
 
 The second command clears the project override rather than defining a workflow with no finished states. An explicit project choice remains an override even when it currently matches the inherited list. In the WebUI, **Done States** shows the effective values and whether they are automatic, inherited, or explicitly selected.
 
-Completion affects project and sprint metrics, cross-project dependency checks, workload counts, and worktree cleanup eligibility. Existing cleanup safeguards still apply. Overdue means a non-finished task with a due calendar date strictly before today; due-today tasks and finished tasks are not overdue. All listed states count as finished work; [`issue.wont_do_states`](#wont-do-states) tells which of them mean a ticket was closed without the work.
+Completion affects project and sprint metrics, cross-project dependency checks, workload counts, and worktree cleanup eligibility. Existing cleanup safeguards still apply. Overdue means a non-finished task with a due calendar date strictly before today; due-today tasks and finished tasks are not overdue. All listed states count as finished work; [`issue.wont_do_states`](#wont-do-states) tells which of them mean a ticket was closed without the work. `has:open` ([list](./list.md)) finds the tickets in no done state, each project by its own rule; the open-work figures of Insights link to it.
 
 Resolved configuration responses expose `effective_done_states`, `done_states_mode` (`explicit` or `inferred`), and the live server-local `task_calendar_day`. `config show` also lists `custom_fields_offered`, the field names the web UI offers per `ui.custom_fields_from` (it reads the scope's tasks unless the setting is `config`). These are computed metadata, not writable configuration keys. Changing completion policy reclassifies existing tasks and reports; it does not rewrite task YAML or snapshot the old policy for historical reports.
 
@@ -363,7 +363,7 @@ The last command clears the project override, so the project inherits the global
 
 - Waiting for you (`waiting_count`, the web UI button): `issue.waiting_states` only.
 - The blocked tickets in [`lotar sprint summary`](./sprints.md): `issue.blocked_states` only.
-- The status feed's `waiting` list, the insights' waiting time and the agent worktree's [`waiting_run`](./agent.md#build-output-while-a-ticket-waits): both lists.
+- The status feed's `waiting` list, the insights' waiting time and the agent worktree's [`waiting_run`](./agent.md#build-output-while-a-ticket-waits): both lists. `has:on_hold` ([list](./list.md)) finds the tickets in either.
 - An agent job's T3 Code thread stays active while its ticket is in a waiting state; a thread that waits for an answer hands the ticket back in the first waiting state.
 - A job held back for open prerequisites ([automation](./automation.md)) sets the first blocked state.
 

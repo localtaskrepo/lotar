@@ -183,8 +183,66 @@ describe.concurrent('UI Insights (DEV-91)', () => {
                     await expect.poll(() => tileValue(page, 'Open bugs')).toBe('1');
                     await page.locator('.stat-tile').filter({ hasText: 'Open bugs' }).click();
                     await page.getByText('Defect in CNT').first().waitFor();
-                    expect(new URL(page.url()).searchParams.get('has')).toBe('bug');
+                    expect(new URL(page.url()).searchParams.get('has')).toBe('bug,open');
                     expect(await page.getByText('Defect in NOT').count()).toBe(0);
+                });
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
+
+    it("opens open and waiting work by each project's own statuses (DEV-1894)", async ({ expect }) => {
+        const workspace = await SmokeWorkspace.create();
+        try {
+            const states = ['Todo', 'Shipped', 'Parked', 'Done'];
+            const roles = {
+                CNT: { states, done_states: ['Done'], blocked_states: ['Parked'] },
+                NOT: { states, done_states: ['Done', 'Shipped'] },
+            };
+            for (const [project, issue] of Object.entries(roles)) {
+                for (const status of ['Shipped', 'Parked']) {
+                    const { filePath } = await seedTask(workspace, {
+                        project,
+                        title: `${status} in ${project}`,
+                        status,
+                    });
+                    await fs.writeFile(path.join(path.dirname(filePath), 'config.yml'), stringify({ issue }));
+                }
+            }
+            const server = await startLotarServer(workspace);
+            try {
+                await withPage(`${server.url}/insights`, async (page) => {
+                    const seeded = ['Shipped in CNT', 'Parked in CNT', 'Shipped in NOT', 'Parked in NOT'];
+                    // The link first: Insights itself also shows some of these titles.
+                    const opened = async (has: string, titles: string[]) => {
+                        await expect.poll(() => new URL(page.url()).searchParams.get('has')).toBe(has);
+                        const listed = async () => {
+                            const counts = await Promise.all(seeded.map((title) => page.getByText(title).count()));
+                            return seeded.filter((_, index) => counts[index]);
+                        };
+                        await expect.poll(listed).toEqual(titles);
+                        await page.goBack();
+                    };
+                    await expect.poll(() => tileValue(page, 'Open')).toBe('3');
+                    await page
+                        .locator('.stat-tile')
+                        .filter({ hasText: /^\s*Open/ })
+                        .click();
+                    await opened('open', ['Shipped in CNT', 'Parked in CNT', 'Parked in NOT']);
+
+                    await page.locator('.bar-list__item').filter({ hasText: 'Shipped' }).first().click();
+                    await opened('open', ['Shipped in CNT']);
+
+                    await page.getByTestId('insights-tab-delivery').click();
+                    await expect.poll(() => tileValue(page, 'Waiting')).toBe('1');
+                    await page
+                        .locator('.stat-tile')
+                        .filter({ hasText: /^\s*Waiting/ })
+                        .click();
+                    await opened('on_hold,open', ['Parked in CNT']);
                 });
             } finally {
                 await server.stop();

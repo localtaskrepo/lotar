@@ -130,7 +130,7 @@ export const GRAMMAR_FIXED_VALUES: Partial<Record<string, string[]>> = {
     due: ['today', 'soon', 'later', 'overdue'],
     recent: ['7d', '30d', '90d'],
     needs: ['effort', 'due'],
-    has: ['attachment', 'image', 'link', 'tag', 'question', 'sprint', 'waiting', 'bug'],
+    has: ['attachment', 'image', 'link', 'tag', 'question', 'sprint', 'waiting', 'bug', 'open', 'on_hold'],
     agent: ['running', 'queued', 'waiting', 'paused'],
 }
 

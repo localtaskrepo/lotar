@@ -151,6 +151,7 @@ pub fn compute_task_state(status: &TaskStatus, task_type: &TaskType, due_raw: Op
         calendar_day: today.strftime("%Y-%m-%d").to_string(),
         is_waiting: config.waiting_states().iter().any(|state| state.eq_ignore_case(status.as_str())),
         is_bug: config.bug_types().iter().any(|bug| bug.eq_ignore_case(task_type.as_str())),
+        is_on_hold: config.waiting_states().iter().chain(config.blocked_states()).any(|state| state.eq_ignore_case(status.as_str())),
     }
 }
 

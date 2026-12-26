@@ -86,6 +86,12 @@ export function rows(entries: CountEntry[], mutedKey = '(none)', clickable = tru
     }))
 }
 
+/** Tasks must carry every `has` and `needs` kind, so a drill-down extends the page's own list; it replaces other filters. */
+function addFilter(target: Record<string, string>, key: string, value: string) {
+    const extend = (key === 'has' || key === 'needs') && target[key]
+    target[key] = extend ? [...new Set(`${target[key]},${value}`.split(','))].join(',') : value
+}
+
 // -- Shared state for the lenses -------------------------------------------------
 export type PeriodChoice = PeriodKey | 'custom'
 /** An open task as `GET /api/insights` returns it: no history, comments or description. */
@@ -161,7 +167,7 @@ export interface InsightsContext extends InsightsInput {
     delta(current: number, previous: number, goodWhen: 'up' | 'down' | null, digits?: number): StatDelta | null
     /** Change in a duration vs the previous period (shorter is better). */
     durationDelta(current: number | null, previous: number | null): StatDelta | null
-    /** Open the Tasks list with the current filters plus `extra`; `openOnly` adds the open statuses. */
+    /** Open the Tasks list with the current filters plus `extra`; `openOnly` adds `has:open`. */
     openTasks(extra: Record<string, string>, openOnly?: boolean): void
     openTask(id: string): void
 }
@@ -291,13 +297,6 @@ export function provideInsights(input: InsightsInput): InsightsContext {
             partsOf: (list) => entryRows(byPriority(list), list.length),
         }),
     )
-    /** Status filter that limits a Tasks-list drill-down to open work. */
-    const openStatusFilter = computed(() =>
-        openByStatus.value
-            .map((row) => row.key)
-            .filter((key) => key !== '(none)')
-            .join(','),
-    )
     const openByTag = computed(() => openRows((task) => (task.tags?.length ? task.tags : null), { blank: 'No tag' }))
     function priorityRows(list: OpenTask[]): BarRow[] {
         return openRows((task) => task.priority, { list, order: [...priorities.value].reverse() })
@@ -340,8 +339,9 @@ export function provideInsights(input: InsightsInput): InsightsContext {
     function openTasks(extra: Record<string, string>, openOnly = false) {
         const target: Record<string, string> = { ...filter.value }
         if (project.value) target.project = project.value
-        if (openOnly && openStatusFilter.value && !target.status) target.status = openStatusFilter.value
-        for (const [key, value] of Object.entries(extra)) if (value) target[key] = value
+        for (const [key, value] of Object.entries(extra)) if (value) addFilter(target, key, value)
+        // By each project's own `issue.done_states`, as the counts: a status name can be done in one project only (DEV-1894).
+        if (openOnly) addFilter(target, 'has', 'open')
         void router.push({ path: '/', query: target })
     }
     function openTask(id: string) {

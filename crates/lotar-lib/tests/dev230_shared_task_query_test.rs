@@ -415,3 +415,73 @@ fn every_interface_filters_bugs_by_their_own_project() {
     counted.sort_unstable();
     assert_eq!(counted, ["QP-1", "TWO-4"], "Insights counts the tasks the filter lists");
 }
+
+/// DEV-1894: `has:open` applies each task's own project's `issue.done_states`
+/// (unset, the inferred ones) and `has:on_hold` its `issue.waiting_states` and
+/// `issue.blocked_states`, so a status name that means something else in
+/// another project doesn't match. Insights counts the same tasks.
+#[test]
+fn every_interface_filters_open_and_held_tasks_by_their_own_project() {
+    let fx = Fixture::new();
+    std::fs::write(
+        fx.tasks_dir.join("config.yml"),
+        "default:\n  project: QP\nissue:\n  states: [Todo, Shipped, Asked, Parked, Done]\n  waiting_states: [Asked]\n  blocked_states: [Parked]\n",
+    )
+    .unwrap();
+    std::fs::create_dir_all(fx.tasks_dir.join("TWO")).unwrap();
+    std::fs::write(fx.tasks_dir.join("TWO").join("config.yml"), "issue:\n  done_states: [Shipped, Asked]\n  blocked_states: []\n").unwrap();
+    let tasks = [
+        ("QP-1", "Shipped"),
+        ("QP-2", "Asked"),
+        ("QP-3", "Parked"),
+        ("QP-4", "Done"),
+        ("TWO-5", "Shipped"),
+        ("TWO-6", "Asked"),
+        ("TWO-7", "Parked"),
+        ("TWO-8", "Done"),
+    ];
+    for (id, status) in tasks {
+        let (project, num) = id.split_once('-').unwrap();
+        let yaml =
+            format!("title: {id}\nstatus: {status}\npriority: Medium\ntype: Feature\ncreated: 2026-01-01T00:00:00Z\nmodified: 2026-01-0{num}T00:00:00Z\n");
+        std::fs::write(fx.tasks_dir.join(project).join(format!("{num}.yml")), yaml).unwrap();
+    }
+    let _guard = EnvVarGuard::set("LOTAR_TASKS_DIR", fx.tasks_dir.to_string_lossy().as_ref());
+    let api = api();
+
+    let cases = [
+        Case { name: "open", cli: &["has:open"], rest: &[("has", "open")], mcp: json!({"has": ["open"]}), expected: &[] },
+        Case { name: "not open", cli: &["-has:open"], rest: &[("query", "-has:open")], mcp: json!({"query": "-has:open"}), expected: &[] },
+        Case { name: "on hold", cli: &["has:on_hold"], rest: &[("has", "on_hold")], mcp: json!({"has": ["on_hold"]}), expected: &[] },
+        Case {
+            name: "open and on hold",
+            cli: &["has:on_hold,open"],
+            rest: &[("has", "on_hold,open")],
+            mcp: json!({"has": ["on_hold", "open"]}),
+            expected: &[],
+        },
+    ];
+    let expected = [
+        ["TWO-8", "TWO-7", "QP-3", "QP-2", "QP-1"].as_slice(),
+        ["TWO-6", "TWO-5", "QP-4"].as_slice(),
+        ["TWO-6", "QP-3", "QP-2"].as_slice(),
+        ["QP-3", "QP-2"].as_slice(),
+    ];
+    // Two projects: the ids don't fit `Case::expected`, so they sit beside the cases.
+    for (case, expected) in cases.into_iter().zip(expected) {
+        let name = case.name;
+        let expected: Vec<String> = expected.iter().map(ToString::to_string).collect();
+        assert_eq!(cli_ids(&fx.tasks_dir, case.cli).unwrap_or_else(|e| panic!("{name}: cli {e}")), expected, "{name}: cli");
+        assert_eq!(rest_ids(&api, case.rest).unwrap_or_else(|e| panic!("{name}: rest {e}")), expected, "{name}: rest");
+        assert_eq!(mcp_ids(case.mcp).unwrap_or_else(|e| panic!("{name}: mcp {e}")), expected, "{name}: mcp");
+    }
+    let insights: Value = serde_json::from_slice(&api.handle_request(&request("/api/insights", &[])).body).unwrap();
+    let counted = |waiting_only: bool| {
+        let open = insights["data"]["open"].as_array().unwrap().iter();
+        let mut ids: Vec<&str> = open.filter(|task| !waiting_only || task["waiting"] == true).filter_map(|task| task["id"].as_str()).collect();
+        ids.sort_unstable();
+        ids
+    };
+    assert_eq!(counted(false), ["QP-1", "QP-2", "QP-3", "TWO-7", "TWO-8"], "Insights counts the open tasks the filter lists");
+    assert_eq!(counted(true), ["QP-2", "QP-3"], "Insights counts the waiting tasks the filters list");
+}

@@ -1,15 +1,44 @@
 title: Sprint backlog lists tickets without a saved position as AB-1, AB-10, AB-2, and saves that order
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-26T19:50:44.443148+00:00
-modified: 2026-12-26T20:53:19.947395+00:00
+modified: 2026-12-26T20:57:40.284256+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1903
+  - DEV-1899
+comments:
+- date: 2026-12-26T20:57:04.049058+00:00
+  author: claude
+  text: |-
+    Tickets without a saved backlog position now come in number order: AB-2 before AB-10.
+
+    - **Fix:** `project_order` in `crates/lotar-tasks/src/services/task_order.rs` sorts them with `compare_task_ids`, as `lotar list` does. The CLI, REST, MCP and the web Manual order all use it.
+    - **Tests:** two new ones in `task_order_test.rs` with 12 tickets, one for the service and one for the REST endpoints. The REST one was seen failing before the fix.
+    - **Real CLI, scratch workspace:** `lotar sprint backlog` lists AB-1 to AB-12 in number order; `lotar sprint order AB-9 --before AB-4` saves 1, 2, 3, 9, 4 … 12.
+    - **Saved positions stay:** also those an earlier version saved in text order. Such a list keeps 1, 10, 2 until someone moves the tickets.
+    - **Docs:** `docs/help/sprints.md`, `docs/help/mcp-tools.md`, `docs/openapi.json` and `docs/developers/task-model.md` (it still said "lexical order") now say project, then number.
+    - **Overlap:** `b8eb7f335` (DEV-1899) on main touches a file changed here; `git merge-tree` finds no conflict.
+  report:
+    commits:
+    - hash: d6f56faa7
+      what: unlisted backlog tickets sort by number
+    checks:
+    - command: cargo nextest run (task_order_test, backlog, openapi, docs tests)
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review on another model, then merge
+  job: job-20261226T195707.229Z-6
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab94dab84da8a9a59f066c48754019ed157a13b0498f5dfa3b8021b58fe9dc0ef
 description: |-
@@ -25,10 +54,10 @@ description: |-
   Cause: `project_order` in `crates/lotar-tasks/src/services/task_order.rs` collects unlisted IDs in a `BTreeSet<String>`. `task_query.rs` and `changelog.rs` sort with `compare_task_ids` (`crates/lotar-core/src/storage/identity.rs`). The backlog REST endpoints and the web Manual order probably share this code; that was not tested.
 
   ## Done when
-  - [ ] A test that fails before the fix covers a project with more than 10 unlisted tickets: AB-2 comes before AB-10.
-  - [ ] `lotar sprint backlog`, `lotar sprint order` and the backlog REST endpoints place unlisted tickets in number order.
-  - [ ] Positions already saved in `@sprints/backlog.yml` stay as they are.
-  - [ ] `docs/help/sprints.md` ("Manual backlog ordering") agrees with the behaviour.
+  - [x] A test that fails before the fix covers a project with more than 10 unlisted tickets: AB-2 comes before AB-10.
+  - [x] `lotar sprint backlog`, `lotar sprint order` and the backlog REST endpoints place unlisted tickets in number order.
+  - [x] Positions already saved in `@sprints/backlog.yml` stay as they are.
+  - [x] `docs/help/sprints.md` ("Manual backlog ordering") agrees with the behaviour.
 tags:
 - backend
 - spare
@@ -60,3 +89,23 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab94dab84da8a9a59f066c48754019ed157a13b0498f5dfa3b8021b58fe9dc0ef
+- at: 2026-12-26T20:57:03.303252+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +4 -4 lines
+- at: 2026-12-26T20:57:08.517677+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1899"]}'
+- at: 2026-12-26T20:57:40.284256+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

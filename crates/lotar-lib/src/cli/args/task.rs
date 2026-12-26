@@ -1071,7 +1071,7 @@ pub struct TaskSearchArgs {
     #[serde(default)]
     pub needs: Vec<String>,
 
-    /// Carries every listed kind, repeatable or comma-separated: attachment, image, link, tag, question (an open question), sprint (in any sprint), waiting (a status its project lists in issue.waiting_states), bug (a type its project lists in issue.bug_types)
+    /// Carries every listed kind, repeatable or comma-separated: attachment, image, link, tag, question (an open question), sprint (in any sprint), waiting (a status its project lists in issue.waiting_states), bug (a type its project lists in issue.bug_types), open (a status its project does not count as done), on_hold (a status its project lists in issue.waiting_states or issue.blocked_states)
     #[arg(long, value_name = "KINDS")]
     #[serde(default)]
     pub has: Vec<String>,

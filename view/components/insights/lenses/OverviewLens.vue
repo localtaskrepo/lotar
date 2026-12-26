@@ -259,7 +259,6 @@ const openByDimension = computed<BarRow[]>(() => {
   }
 })
 function openDimensionRow(key: string) {
-  // A status drill-down is already open-only; the others add the open statuses.
-  openTasks({ [DIMENSION_FILTER[openDimension.value]]: key }, openDimension.value !== 'status')
+  openTasks({ [DIMENSION_FILTER[openDimension.value]]: key }, true)
 }
 </script>

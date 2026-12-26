@@ -822,7 +822,7 @@ describe('FilterBar unified search and panel cleanup (DEV-98)', () => {
         expect(help.text()).toContain('today, soon (the next 7 days), later, or overdue')
         expect(help.text()).toContain('7d')
         expect(help.text()).toContain(
-            'waiting (a status its project lists in issue.waiting_states) or bug (a type it lists in issue.bug_types)',
+            'waiting (a status its project lists in issue.waiting_states), on_hold (one in issue.waiting_states or issue.blocked_states), open (not in a done status of its project) or bug (a type it lists in issue.bug_types)',
         )
         expect((wrapper.emitted('update:value') || []).length).toBe(before)
         await toggle.trigger('keydown', { key: 'Escape' })

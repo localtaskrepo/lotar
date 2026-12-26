@@ -1,11 +1,11 @@
 title: lotar init --copy-from drops custom field types and tag colours
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-26T19:49:12.827654+00:00
-modified: 2026-12-26T20:55:08.021728+00:00
+modified: 2026-12-26T20:55:36.272244+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -101,3 +101,13 @@ history:
   changes:
   - field: description
     new: +4 -4 lines
+- at: 2026-12-26T20:55:36.272244+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

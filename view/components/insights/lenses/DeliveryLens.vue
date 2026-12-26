@@ -18,7 +18,7 @@
       hint="Open tasks in a waiting status (Blocked, HelpNeeded); the wait runs from the last move into one"
       :breakdown="statusParts(waiting)"
       clickable
-      @select="openWaiting"
+      @select="openTasks({ has: 'on_hold' }, true)"
     />
     <StatTile
       label="Cycle time (median)"
@@ -232,12 +232,6 @@ const waitingRows = computed<TaskTableRow[]>(() =>
       cells: { status: task.status, assignee: task.assignee || '—', age: formatDays(age) },
     })),
 )
-
-/** The Tasks list with the waiting statuses among the open ones. */
-function openWaiting() {
-  const statuses = [...new Set(waiting.value.map((task) => task.status))]
-  openTasks(statuses.length ? { status: statuses.join(',') } : {}, true)
-}
 
 // -- Where time goes -----------------------------------------------------------------
 const statusTimes = computed<BarRow[]>(() =>
