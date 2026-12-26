@@ -1,0 +1,33 @@
+title: lotar task history, diff and at with a lowercase ID say a committed ticket has no history on macOS
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-26T23:31:20.738406+00:00
+relationships:
+  related:
+  - DEV-1923
+  - DEV-1921
+description: |-
+  On macOS, the git history commands accept a ticket ID in lowercase, find the file, and then wrongly report that it has no history. Found in the spare pass DEV-1923, with 0.18.0-next.49 in a scratch project whose ticket `ALPH-1` has one commit.
+
+  ## What happens
+  - `lotar task history ALPH-1` lists the commit. `lotar task history alph-1` prints `No history for this task.` and exits 0; `--format json` answers `"count":0` with `"project":"alph"`.
+  - `lotar task history-field status alph-1` prints `No changes detected for the selected field.` and exits 0.
+  - `lotar task diff alph-1` says `No commits for this task file`. `lotar task at alph-1 HEAD` says the ticket was added later or on another branch.
+  - `lotar show`, `status`, `comment` and `task timeline` answer `not found` for `alph-1`.
+
+  ## Cause
+  `resolve_task_file` in `crates/lotar-lib/src/cli/handlers/task/history.rs` builds the path from the ID as typed. The macOS disk ignores case, so the file is found, but git compares paths with case and finds no commits. On a case-sensitive disk (Linux) the lookup should fail with `not found`; that was read in the code, not run.
+
+  DEV-1921 fixes the same kind of mistake in `lotar task move`; `crates/lotar-core/src/utils/project.rs` has the lookup for a project's real spelling (`project_in`, `find_project`).
+
+  ## Done when
+  - [ ] `lotar task history`, `history-field`, `diff` (also `--fields`) and `at` give the same result for `alph-1` as for `ALPH-1`, on macOS and Linux. JSON output names the real ID and project (`ALPH-1`, `ALPH`).
+  - [ ] An ID that matches no ticket in any case still answers `not found` and exits 1.
+  - [ ] A ticket that exists but was never committed keeps today's messages.
+  - [ ] Failing tests first, for `history` and `diff` with a lowercase ID.
+
+  Whether `lotar show alph-1` and the other commands should accept lowercase IDs too is not part of this ticket.
+tags:
+- cli

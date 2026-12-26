@@ -171,4 +171,24 @@ mod git_required {
         let error = String::from_utf8_lossy(&out.stderr);
         assert!(error.contains("is not in the history of TEST-2") && error.contains("lotar task history TEST-2"), "{error}");
     }
+
+    /// DEV-1916.
+    #[test]
+    fn task_diff_fields_lists_acceptance_criteria() {
+        crate::common::require_git();
+        let temp = crate::common::temp_dir();
+        let root = temp.path();
+        init_repo(&temp);
+        write_file(root, ".tasks/TEST/config.yml", "project_name: TEST\n");
+        for (day, criteria) in [(1, "[A works]"), (2, "[A works, B works]")] {
+            let task = format!("title: Two\nstatus: Todo\ncreated: 2025-08-01T10:00:00Z\nacceptance_criteria: {criteria}\n");
+            write_file(root, ".tasks/TEST/2.yml", &task);
+            add_and_commit(root, ".tasks/TEST/2.yml", ("A", "a@example.com"), &format!("2025-08-0{day}T10:00:00Z"), "change");
+        }
+
+        let expected = serde_json::json!({"acceptance_criteria": {"old": ["A works"], "new": ["A works", "B works"]}});
+        assert_eq!(diff_json(root, "HEAD"), expected);
+        let text = String::from_utf8(diff_fields(root, "text", "HEAD").stdout).unwrap();
+        assert!(text.contains("acceptance_criteria:\n  - old: [A works]\n  + new: [A works, B works]"), "{text}");
+    }
 }

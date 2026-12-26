@@ -1,0 +1,47 @@
+title: 'A default priority or status in another letter case (high for High) passes validation: REST and MCP save tickets that priority filters miss, lotar add picks another value'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+created: 2026-12-26T23:31:01.605948+00:00
+modified: 2026-12-26T23:31:12.961097+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-1923
+description: |-
+  A default priority or status written in another letter case (`high` instead of `High`) passes every config check, but no way of creating a ticket handles it properly. The web server and MCP save a priority that priority filters don't find; the command line picks another value. Found in the spare pass DEV-1923, with 0.18.0-next.49 in a scratch project with the default lists.
+
+  ## What happens
+  After `lotar config set default.priority high` and `lotar config set default.status inprogress`, `config set`, `lotar config validate --project ALPH` and `lotar verify` report nothing. Then, for a new ticket without a priority or status:
+
+  | Created with | Priority | Status |
+  | --- | --- | --- |
+  | `lotar add` | `Low` (first in the list), with a warning | `Todo` (first in the list), with a warning |
+  | REST `POST /api/tasks/add` | `high`, saved as is | `Todo`, no warning |
+  | MCP `task_create` | `high`, saved as is | `Todo`, no warning |
+
+  - `lotar list priority:high` and `lotar list --priority High` leave out the tickets saved as `high`; `lotar stats distribution --field priority` counts `high` and `High` apart. `lotar verify` doesn't report those tickets.
+  - An explicit `--priority high` is saved as `High`, so only the default is affected. `LOTAR_DEFAULT_PRIORITY=high` with `lotar add` also gives `Low`.
+
+  ## Cause
+  - `effective_default_priority` in `crates/lotar-core/src/config/types.rs` compares without case, but returns the configured text instead of the list's value. `effective_default_status` next to it compares with case.
+  - `lotar add` has its own copy: `get_smart_default`, `get_default_priority` and `get_default_status` in `crates/lotar-lib/src/cli/handlers/mod.rs`, all comparing with case.
+  - `validate_resolved_config` in `crates/lotar-core/src/config/validation/validator.rs` ignores case, so nothing is reported.
+  - Read in the code, not run: `task_move.rs`, `external_tasks.rs` and `agent_queue_service.rs` use the same two functions.
+
+  ## Done when
+  - [ ] With `default.priority: high` and `default.status: inprogress`, a new ticket without either gets `High` and `InProgress` from `lotar add`, REST and MCP, without a warning. The list's spelling wins over the default's.
+  - [ ] The same holds for defaults from the global config, the project config, `LOTAR_DEFAULT_PRIORITY` / `LOTAR_DEFAULT_STATUS` and `--config`.
+  - [ ] A default that isn't in the list in any case still falls back to the first value; `lotar add` keeps its warning.
+  - [ ] `lotar add` and the services use one shared lookup instead of two.
+  - [ ] Tickets already saved as `high` are found by `lotar list priority:high` and `--priority High`. Their files aren't rewritten by reading them.
+  - [ ] Failing tests first, for the command line, REST and MCP.
+tags:
+- config
+history:
+- at: 2026-12-26T23:31:12.961097+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt

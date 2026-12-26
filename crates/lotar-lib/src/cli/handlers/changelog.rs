@@ -318,7 +318,7 @@ fn change_text(change: &FieldChange) -> String {
     match (*field, old, new) {
         ("comments" | "references", Value::Array(old), Value::Array(new)) if new.len() > old.len() => format!("{field}: +{}", new.len() - old.len()),
         ("comments" | "references", Value::Array(old), Value::Array(new)) if new.len() < old.len() => format!("{field}: -{}", old.len() - new.len()),
-        ("description" | "comments" | "references", _, _) => format!("{field}: changed"),
+        ("description" | "acceptance_criteria" | "comments" | "references", _, _) => format!("{field}: changed"),
         _ if too_long(old) || too_long(new) => format!("{field}: changed"),
         (_, Value::Null, new) => format!("{field}: ∅ → {new}"),
         (_, old, Value::Null) => format!("{field}: {old} → ∅"),

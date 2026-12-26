@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-26T22:50:55.457073+00:00
-modified: 2026-12-26T23:15:55.490572+00:00
+modified: 2026-12-26T23:31:30.986593+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -68,6 +68,33 @@ comments:
       reason: merge runs them
     next: Merge agent/DEV-1918
   job: job-20261226T231041.178Z-15
+- date: 2026-12-26T23:31:26.397911+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1918` is in `main`.
+
+    - Rebased `agent/DEV-1918` onto `main` (`b28a78a469d7`): `08c805187841`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `08c805187841`: https://github.com/localtaskrepo/lotar/actions/runs/52023613115
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1918` onto `main` (`2dbbcd2423df`): `6649ecb26b10`
+    - The CI run passed on `08c805187841`, and the rebase onto `main` was clean: `6649ecb26b10` landed without a new run
+    - Fast-forwarded `main` to `6649ecb26b10`
+    - Amended the pending `.tasks` changes into the merged commit: `278b90e530e0`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 278b90e53
+      what: DEV-1918 lotar git hooks install --dry-run promises a change that the real command refuses
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52023613115, on `08c805187841` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52023613115, on `08c805187841` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52023613115, on `08c805187841` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae689102aa66644ba3be1de887cfb2594a2f2f54150dbfb23487f460bd29ab832
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0a964dd6ae700f4f681b66a3ad72875e229d575f9f0f11af64fce97400382ed1
@@ -91,6 +118,7 @@ description: |-
   - [x] `docs/help/git.md` says a dry run fails where the real run would.
 tags:
 - spare
+- live-pending
 history:
 - at: 2026-12-26T22:51:05.364456+00:00
   actor: claude
@@ -156,4 +184,10 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-26T23:31:30.986593+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
 fix_provider: claude

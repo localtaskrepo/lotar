@@ -3,6 +3,7 @@
 
 use crate::storage::task::Task;
 use serde_json::{Value, json};
+use std::collections::BTreeMap;
 
 /// One field whose value differs.
 #[derive(Clone, Debug)]
@@ -22,6 +23,40 @@ impl FieldChange {
 /// The changed fields from `prev` to `cur`, in the order both commands list
 /// them. A soft deletion or its undoing comes first (DEV-1666).
 pub fn field_changes(prev: &Task, cur: &Task) -> Vec<FieldChange> {
+    // Every field is named, so a new one doesn't compile until someone decides
+    // here whether it is compared (DEV-1916).
+    let Task {
+        title: _,
+        status: _,
+        priority: _,
+        task_type: _,
+        assignee: _,
+        reporter: _,
+        due_date: _,
+        effort: _,
+        tags: _,
+        subtitle: _,
+        description: _,
+        acceptance_criteria: _,
+        relationships: _,
+        custom_fields: _,
+        sprints: _,
+        releases: _,
+        extra_fields: _,
+        deleted_at: _,
+        // Listed by `attached_changes`.
+        comments: _,
+        references: _,
+        // The changelog lists moves and archiving itself.
+        moved_to: _,
+        moved_from: _,
+        archived: _,
+        // Left out: lotar's own bookkeeping, not a change to the ticket.
+        created: _,
+        modified: _,
+        history: _,
+        fix_provider: _,
+    } = cur;
     let deletion = match (&prev.deleted_at, &cur.deleted_at) {
         (None, Some(_)) => Some(FieldChange::deleted()),
         (Some(_), None) => Some(FieldChange { field: "restored", old: Value::Null, new: Value::Bool(true) }),
@@ -37,11 +72,14 @@ pub fn field_changes(prev: &Task, cur: &Task) -> Vec<FieldChange> {
         ("due_date", json!(prev.due_date), json!(cur.due_date)),
         ("effort", json!(prev.effort), json!(cur.effort)),
         ("tags", json!(prev.tags), json!(cur.tags)),
+        ("subtitle", json!(prev.subtitle), json!(cur.subtitle)),
         ("description", json!(prev.description), json!(cur.description)),
+        ("acceptance_criteria", json!(prev.acceptance_criteria), json!(cur.acceptance_criteria)),
         ("relationships", json!(prev.relationships), json!(cur.relationships)),
-        ("custom_fields", json!(prev.custom_fields), json!(cur.custom_fields)),
+        ("custom_fields", yaml_map(&prev.custom_fields), yaml_map(&cur.custom_fields)),
         ("sprints", json!(prev.sprints), json!(cur.sprints)),
         ("releases", json!(prev.releases), json!(cur.releases)),
+        ("extra_fields", yaml_map(&prev.extra_fields), yaml_map(&cur.extra_fields)),
     ]);
     deletion.into_iter().chain(fields).collect()
 }
@@ -49,6 +87,13 @@ pub fn field_changes(prev: &Task, cur: &Task) -> Vec<FieldChange> {
 /// The changed comments and references, which only the changelog lists.
 pub fn attached_changes(prev: &Task, cur: &Task) -> Vec<FieldChange> {
     changes([("comments", json!(prev.comments), json!(cur.comments)), ("references", json!(prev.references), json!(cur.references))])
+}
+
+/// The map as JSON. A value JSON can't hold, such as a map with a list as a
+/// key, becomes its YAML text.
+fn yaml_map(map: &BTreeMap<String, serde_yaml_ng::Value>) -> Value {
+    let value = |value| serde_json::to_value(value).unwrap_or_else(|_| Value::String(serde_yaml_ng::to_string(value).unwrap_or_default()));
+    map.iter().map(|(key, item)| (key.clone(), value(item))).collect()
 }
 
 fn changes<const N: usize>(fields: [(&'static str, Value, Value); N]) -> Vec<FieldChange> {

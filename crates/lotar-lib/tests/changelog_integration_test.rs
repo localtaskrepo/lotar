@@ -309,7 +309,10 @@ mod git_required {
 
         #[test]
         fn a_file_with_only_other_changes_is_left_out() {
-            let temp = repo_with_edit("", "modified: 2024-02-02T00:00:00Z\nhistory:\n- at: 2024-02-02T00:00:00Z\n  actor: alice\n  changes: []\n");
+            let temp = repo_with_edit(
+                "",
+                "modified: 2024-02-02T00:00:00Z\nfix_provider: codex\nhistory:\n- at: 2024-02-02T00:00:00Z\n  actor: alice\n  changes: []\n",
+            );
             assert_eq!(items(temp.path(), None), Vec::<Value>::new());
         }
 
@@ -330,6 +333,27 @@ mod git_required {
                 args.extend(since);
                 assert_eq!(stdout(root, &args).trim(), text, "{since:?}");
             }
+        }
+
+        /// DEV-1916.
+        #[test]
+        fn changed_acceptance_criteria_are_a_change() {
+            let temp = repo_with_edit("acceptance_criteria: [A works]\n", "acceptance_criteria: [A works, B works]\n");
+            let changes = json!([{"field": "acceptance_criteria", "old": ["A works"], "new": ["A works", "B works"]}]);
+            assert_changes(&temp, &changes, "TEST-1  acceptance_criteria: changed");
+        }
+
+        /// A subtitle, and keys lotar doesn't know, also one JSON can't hold
+        /// (DEV-1916).
+        #[test]
+        fn hand_written_fields_are_a_change() {
+            let temp = repo_with_edit("", "subtitle: Sub\nteam_note: hi\n");
+            let changes = json!([{"field": "subtitle", "old": null, "new": "Sub"}, {"field": "extra_fields", "old": {}, "new": {"team_note": "hi"}}]);
+            assert_changes(&temp, &changes, r#"TEST-1  subtitle: ∅ → "Sub"; extra_fields: {} → {"team_note":"hi"}"#);
+
+            let temp = repo_with_edit("", "team_note:\n  ? [a, b]\n  : pair\n");
+            let found = items(temp.path(), None);
+            assert_eq!(found[0]["changes"][0]["field"], "extra_fields", "{found:?}");
         }
 
         #[test]
