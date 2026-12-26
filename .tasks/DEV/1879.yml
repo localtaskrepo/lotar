@@ -1,15 +1,45 @@
 title: CI on main can fail on a check-limit test that sees a killed process as alive
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-26T13:19:08.163518+00:00
-modified: 2026-12-26T16:02:47.311624+00:00
+modified: 2026-12-26T16:12:00.049290+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1877
+  - DEV-1870
+comments:
+- date: 2026-12-26T16:11:31.215492+00:00
+  author: claude
+  text: |-
+    The check-limit test no longer fails on a killed process that isn't reaped yet; only test code changed.
+
+    - New test helper `stops_running` in `agent_active_jobs.rs`: waits up to 10 s and counts a zombie as gone, through the existing `process_alive`. A test with a real zombie covers it.
+    - **Same check-once race:** also in `merge.rs` (`a_merge_check_past_the_lock_limit…`), fixed.
+    - **Waited, but saw a zombie as alive:** the other tests in `merge.rs`, `hosted/tests.rs`, `agent_runner.rs`, and also `process_runner.rs` and `agent_job_service/tests/mod.rs`. All use the helper now, their own copies are gone.
+    - **Still fails when the child survives:** with the kill of the child processes turned off for one run, the ticket's test failed with "the check's child was killed too". So did 3 tests in `merge.rs`, 1 in `process_runner.rs` and 1 in `tests/mod.rs`. Not tried for `hosted/tests.rs`, `agent_runner.rs`, the leftover-server test in `merge.rs` and the leftover sweep in `tests/mod.rs`.
+    - **Left alone:** `a_started_worker_is_reaped_when_it_exits` (`agent_queue_service.rs`) must see zombies. The `kill -0` checks in `lotar-lib` tests that I read already wait 5 s or more.
+    - The CI failure itself was not reproduced; the cause is still read from the code.
+    - **Overlap:** the branch started from an older copy of the DEV-1870 commit (`b6d99db8b`, same code as `d255958c4` on main). Rebased onto main, no conflict in `merge.rs`.
+  report:
+    commits:
+    - hash: c6dafbe84
+      what: tests wait for a killed process and count a zombie as gone
+    checks:
+    - command: npm run lint (each part run on its own)
+      result: passed
+    - command: cargo nextest, the 12 tests that use the changed check
+      result: passed
+    - command: npm run test:changed (9 smoke files, 76 tests)
+      result: passed
+    - command: npm test and npm run smoke in full
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261226T160105.180Z-18
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A849bb193ea9895c2916ee40297de93d2e31e661c789178f7b9ffa1602e208fca
 description: |-
@@ -20,9 +50,9 @@ description: |-
   `process_alive` in `crates/lotar-agent/src/services/agent_active_jobs.rs` already treats a zombie as gone.
 
   ## Done when
-  - [ ] The test counts a killed, unreaped process as gone, and waits a bounded time for it instead of checking once
-  - [ ] It still fails when the check's child really survives (shown by turning the tree kill off for one run)
-  - [ ] The other `kill -0` checks in `lotar-agent` tests (`agent_runner.rs`, `merge.rs`, `hosted/tests.rs`) are looked at, and those with the same race are fixed
+  - [x] The test counts a killed, unreaped process as gone, and waits a bounded time for it instead of checking once
+  - [x] It still fails when the check's child really survives (shown by turning the tree kill off for one run)
+  - [x] The other `kill -0` checks in `lotar-agent` tests (`agent_runner.rs`, `merge.rs`, `hosted/tests.rs`) are looked at, and those with the same race are fixed
 tags:
 - spare
 history:
@@ -53,3 +83,33 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A849bb193ea9895c2916ee40297de93d2e31e661c789178f7b9ffa1602e208fca
+- at: 2026-12-26T16:11:25.619844+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T16:11:27.235972+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T16:11:29.443676+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T16:11:34.867261+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1870"]}'
+- at: 2026-12-26T16:12:00.049290+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

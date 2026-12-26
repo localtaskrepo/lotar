@@ -1,16 +1,17 @@
 title: A sync pull imports an issue again when its ticket is archived
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-26T13:13:03.243819+00:00
-modified: 2026-12-26T15:34:56.825245+00:00
+modified: 2026-12-26T16:13:27.794993+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1874
   - DEV-1850
+  - DEV-1870
+  - DEV-1523
 comments:
 - date: 2026-12-26T13:22:57.270826+00:00
   author: claude
@@ -49,9 +50,38 @@ comments:
     - **Reran:** `cargo nextest run --cargo-profile dev -E 'test(/sync_service/) | test(/archive/) | test(/sync/)'`: 160 passed. `npm run lint` passed, and `rustfmt --check` on the changed files is clean.
     - **Findings:** none.
   job: job-20261226T153203.276Z-46
+- date: 2026-12-26T16:09:40.376455+00:00
+  author: automation
+  text: "Merged without an agent: `agent/DEV-1878` is in `main`.\n\n- Rebased `agent/DEV-1878` onto `main` (`c95d0a68102b`): `e9945668e209`\n- Waited 3 min after CI for the merge of DEV-1870 to land or hand off\n- The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 32 min on `e9945668e209`: https://github.com/localtaskrepo/lotar/actions/runs/51969086058\nIts first attempt failed, then its failed jobs passed when rerun. The first attempt: Failed: `Rust Quality Checks`. Its failed jobs' log (`gh run view 51969086058 --log-failed --attempt 1`):\n```\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:17.9678993Z ^[[31;1m        FAIL^[[0m [   1.048s] ( 104/4312) ^[[35;1mlotar-agent^[[0m ^[[36mservices::agent_job_service::check_lock::tests^[[0m^[[36m::^[[0m^[[34;1ma_check_past_its_limit_is_ended_with_its_processes_and_frees_the_lock^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:17.9680414Z ^[[31;1m ^[[0m ^[[31;1mstdout^[[0m ^[[31;1m───^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:17.9681179Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:17.9681471Z     running 1 test\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:17.9682398Z     test services::agent_job_service::check_lock::tests::a_check_past_its_limit_is_ended_with_its_processes_and_frees_the_lock ... FAILED\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:17.9683168Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:17.9683418Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:17.9683713Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:17.9683959Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:17.9684787Z         services::agent_job_service::check_lock::tests::a_check_past_its_limit_is_ended_with_its_processes_and_frees_the_lock\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:17.9685484Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:17.9686058Z     test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 797 filtered out; finished in 1.04s\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:17.9686985Z     ^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:17.9687719Z ^[[31;1m ^[[0m ^[[31;1mstderr^[[0m ^[[31;1m───^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:17.9688147Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:17.9689621Z     ^[[0m^[[31;1mthread 'services::agent_job_service::check_lock::tests::a_check_past_its_limit_is_ended_with_its_processes_and_frees_the_lock' (19574) panicked at crates/lotar-agent/src/services/agent_job_service/check_lock.rs:1225:9:^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:17.9691107Z     ^[[31;1mthe check's child was killed too^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:17.9691627Z     stack backtrace:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:17.9692112Z        0: __rustc::rust_begin_unwind\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:17.9692886Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std/src/panicking.rs:676:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:17.9694244Z        1: core::panicking::panic_fmt\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:17.9695042Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/panicking.rs:80:14\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:17.9696514Z        2: <lotar_agent::services::agent_job_service::check_lock::tests::a_check_past_its_limit_is_ended_with_its_processes_and_frees_the_lock::{closure#0} as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:17.9698374Z        3: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:17.9699695Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/ops/function.rs:250:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:17.9700848Z     note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:17.9701429Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:17.9702030Z ^[[31;1m  Cancelling^[[0m due to ^[[31;1mtest failure^[[0m: ^[[1m3^[[0m tests still running\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:20.0039604Z ────────────\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:20.0040821Z ^[[31;1m     Summary^[[0m [   3.449s] ^[[1m107^[[0m/^[[1m4312^[[0m tests run: ^[[1m106^[[0m ^[[32;1mpassed^[[0m, ^[[1m1^[[0m ^[[31;1mfailed^[[0m, ^[[1m0^[[0m ^[[33;1mskipped^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:20.0042796Z ^[[31;1m        FAIL^[[0m [   1.048s] ( 104/4312) ^[[35;1mlotar-agent^[[0m ^[[36mservices::agent_job_service::check_lock::tests^[[0m^[[36m::^[[0m^[[34;1ma_check_past_its_limit_is_ended_with_its_processes_and_frees_the_lock^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:20.0043872Z ^[[31;1m ^[[0m ^[[31;1mstdout^[[0m ^[[31;1m───^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:20.0044154Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:20.0044283Z     running 1 test\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:20.0045036Z     test services::agent_job_service::check_lock::tests::a_check_past_its_limit_is_ended_with_its_processes_and_frees_the_lock ... FAILED\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:20.0045636Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:20.0045753Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:20.0045908Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:20.0046023Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:20.0046677Z         services::agent_job_service::check_lock::tests::a_check_past_its_limit_is_ended_with_its_processes_and_frees_the_lock\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:20.0047387Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:20.0047810Z     test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 797 filtered out; finished in 1.04s\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:20.0048410Z     ^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:20.0048800Z ^[[31;1m ^[[0m ^[[31;1mstderr^[[0m ^[[31;1m───^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:20.0049033Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:20.0050269Z     ^[[0m^[[31;1mthread 'services::agent_job_service::check_lock::tests::a_check_past_its_limit_is_ended_with_its_processes_and_frees_the_lock' (19574) panicked at crates/lotar-agent/src/services/agent_job_service/check_lock.rs:1225:9:^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:20.0051525Z     ^[[31;1mthe check's child was killed too^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:20.0051906Z     stack backtrace:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:20.0052229Z        0: __rustc::rust_begin_unwind\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:20.0052822Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std/src/panicking.rs:676:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:20.0053421Z        1: core::panicking::panic_fmt\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:20.0054024Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/panicking.rs:80:14\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:20.0055303Z        2: <lotar_agent::services::agent_job_service::check_lock::tests::a_check_past_its_limit_is_ended_with_its_processes_and_frees_the_lock::{closure#0} as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:20.0056465Z        3: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:20.0057451Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/ops/function.rs:250:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:20.0058331Z     note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:20.0058742Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:20.0059734Z ^[[33;1mwarning^[[0m: ^[[1m4205^[[0m/^[[1m4312^[[0m tests were not run due to ^[[33;1mtest failure^[[0m (run with ^[[1m--no-fail-fast^[[0m to run all tests, or run with ^[[1m--max-fail^[[0m)\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:20.0076028Z ^[[31;1merror^[[0m: test run failed\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-26T15:47:20.0100673Z ##[error]Process completed with exit code 100.\n```\n- `main` moved on during the checks: rebasing again\n- Rebased `agent/DEV-1878` onto `main` (`d255958c40f1`): `a27897e79e8c`\n- The CI run passed on `e9945668e209`, and the rebase onto `main` was clean: `a27897e79e8c` landed without a new run\n- Fast-forwarded `main` to `a27897e79e8c`\n- Amended the pending `.tasks` changes into the merged commit: `547e9d242a06`\n- Pushed 1 commit to `origin/main`"
+  report:
+    commits:
+    - hash: 547e9d242
+      what: DEV-1878 A sync pull imports an issue again when its ticket is archived
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51969086058, on `e9945668e209` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51969086058, on `e9945668e209` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51969086058, on `e9945668e209` before a clean rebase'
+- date: 2026-12-26T16:13:12.252904+00:00
+  author: automation
+  text: DEV-1878 is on main (`@localtaskrepo/lotar` at `547e9d242`, `step lotar` at `547e9d242`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 547e9d242a067571d88e2a049a7000c717e7932d
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af8c6ccb0a4f4668efbfeb18d27aeb89c9c473a4e0aafa5c4604fd20d8ef3a23c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac74e828fb1a184ca780a68316f27a926622599e097af5bf9dc70e5b70b6a2616
+releases:
+- 34
 description: |-
   A sync pull creates a second ticket for a Jira or GitHub issue whose ticket is archived. The pull compares issues with the project's tickets, deleted ones included, but archived ones are left out, so the issue looks new.
 
@@ -138,5 +168,49 @@ history:
     new: '@merge'
   - field: tags
     old: sync, spare, review-passed
+    new: sync, spare
+- at: 2026-12-26T16:09:40.867277+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1870"]}'
+- at: 2026-12-26T16:09:43.150162+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: sync, spare
+    new: sync, spare, live-pending
+- at: 2026-12-26T16:13:11.119555+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-26T16:13:14.311713+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-26T16:13:17.817846+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: sync, spare, live-pending
+    new: sync, spare, live-closing
+- at: 2026-12-26T16:13:21.798342+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-26T16:13:26.721852+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-26T16:13:27.794993+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: sync, spare, live-closing
     new: sync, spare
 fix_provider: claude

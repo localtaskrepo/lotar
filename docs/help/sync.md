@@ -207,7 +207,11 @@ A push compares each mapped field with the issue and sends only what differs. In
 **Jira**
 
 - Pulls never turn task IDs mentioned in remote text into `related` links: `ENG-2` in a Jira description is a Jira key, not your local task `ENG-2`.
-- Descriptions become Markdown-style text on pull: blank lines between paragraphs, `- ` and `1. ` lists, `#` headings, fenced code, `> ` quotes and `[text](url)` links. Mentions, emoji, dates and status labels become plain text. A push turns the text back into Jira's format. Bold, colors and mention links are lost when you edit a description locally and push it.
+- Descriptions become Markdown-style text on pull: blank lines between paragraphs, `- ` and `1. ` lists, `#` headings, fenced code, `> ` quotes and `[text](url)` links. Mentions, emoji, dates and status labels become plain text. A push turns the text back into Jira's format. Lists, headings, quotes and code blocks (fenced with three backticks or `~~~`, or indented by 4 spaces) need no blank line before them, except where Markdown needs one too. A list item can hold more paragraphs, lists and code blocks, indented below its marker.
+- When you edit a description locally and push it, these are lost in Jira:
+  - Formatting the text doesn't carry: bold, colors, mention links, images, tables and panels made in Jira.
+  - Markdown that Jira gets as you typed it: `**bold**`, `` `code` ``, tables, images, `[ ]` checkboxes, headings underlined with `---` or `===`, bullets with `+` and numbers like `1)`.
+  - Headings, quotes and rules inside a list item or a quote. Jira doesn't allow them there, so they stay text.
 - A push changes the Jira status through a workflow transition. The mapped status value must match the name of a transition that is available for the issue.
 - New issues get the `Task` issue type unless you map `type`. If the mapped type does not exist in the Jira project, LoTaR uses `Task` and warns.
 - A push sends `fixVersions` and `versions` by name, spelled as in the Jira project and ignoring a leading `v`: `0.15.0` is sent as `v0.15.0` when the project has that version. An issue whose versions differ only by that `v` is not changed. Jira rejects a version that does not exist in the project, and the report shows its error.
