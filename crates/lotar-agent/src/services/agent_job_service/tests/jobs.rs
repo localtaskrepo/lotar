@@ -1303,11 +1303,81 @@ fn the_queue_watch_backs_off_while_nothing_starts_and_returns_once_the_queue_mov
     let mut interval = QUEUE_WATCH_INTERVAL;
     let mut seen = Vec::new();
     for _ in 0..6 {
-        interval = next_queue_watch_interval(interval, false);
+        interval = next_queue_watch_interval(interval, false, Duration::ZERO);
         seen.push(interval.as_millis());
     }
     assert_eq!(seen, [1000, 2000, 4000, 5000, 5000, 5000]);
-    assert_eq!(next_queue_watch_interval(interval, true), QUEUE_WATCH_INTERVAL);
+    assert_eq!(next_queue_watch_interval(interval, true, Duration::ZERO), QUEUE_WATCH_INTERVAL);
+}
+
+/// DEV-1867: on a busy machine a pass took longer than the 5 s between two,
+/// and the watch was busy 54 to 89 % of the time.
+#[test]
+fn the_queue_watch_waits_longer_after_a_long_pass() {
+    for (pass, moved) in [(2, false), (5, false), (5, true)] {
+        let pass = Duration::from_secs(pass);
+        let busy = pass.as_secs_f64() / (pass + next_queue_watch_interval(QUEUE_WATCH_MAX_INTERVAL, moved, pass)).as_secs_f64();
+        assert!(busy < 0.2, "a pass of {pass:?} keeps the watch busy {busy}");
+    }
+    assert_eq!(
+        next_queue_watch_interval(QUEUE_WATCH_MAX_INTERVAL, false, Duration::from_secs(60)),
+        Duration::from_secs(30),
+        "but a freed slot is seen in time"
+    );
+}
+
+/// DEV-1867: a pass read the machine's job records several times for each
+/// waiting job, and the summary of every ticket for each check of a job's.
+#[test]
+fn a_pass_over_the_pending_queue_reads_the_job_records_once_and_only_its_own_tickets() {
+    let tmp = tempfile::tempdir().unwrap();
+    let tasks_dir = tmp.path().join("main").join(".tasks");
+    std::fs::create_dir_all(tasks_dir.join("AJB")).unwrap();
+    std::fs::write(
+        crate::utils::paths::global_config_path(&tasks_dir),
+        "default:\n  project: AJB\nagent:\n  worktree:\n    enabled: false\n  provider_gate:\n    max_parallel_jobs: 1\nagents:\n  fix:\n    runner: claude\n    model: opus\n",
+    )
+    .unwrap();
+    let write = |id: usize, title: &str| {
+        std::fs::write(
+            tasks_dir.join(format!("AJB/{id}.yml")),
+            format!("title: {title}\nstatus: InProgress\npriority: Medium\ntype: Feature\ncreated: 2026-01-01T00:00:00Z\nmodified: 2026-01-01T00:00:00Z\n"),
+        )
+        .unwrap();
+    };
+    (1..=40).for_each(|id| write(id, "t"));
+    // SAFETY: test-local overrides (nextest runs each test in its own
+    // process): the queue directory, normal memory, trusted profiles.
+    unsafe {
+        std::env::set_var("LOTAR_AGENT_QUEUE_DIR", tmp.path().join("queue"));
+        std::env::set_var("LOTAR_MEMORY_READING", "normal");
+        std::env::set_var(crate::trust::TRUST_ALL_ENV, "1");
+    }
+    // Another repository's job fills claude's one slot.
+    let other = tmp.path().join("other").join(".tasks");
+    std::fs::create_dir_all(&other).unwrap();
+    let record: crate::services::agent_active_jobs::ActiveJob = serde_json::from_value(serde_json::json!({
+        "job_id": "job-claude", "ticket_id": "OTH-1", "runner": "claude", "provider": "claude",
+        "owner_pid": std::process::id(), "child_pid": 0, "started_at": time::now_rfc3339(),
+    }))
+    .unwrap();
+    crate::services::agent_active_jobs::register(&other, &record);
+    // No watch starts, whose own passes would count too.
+    QUEUE_WATCHED.store(true, Ordering::SeqCst);
+    for id in 1..=5 {
+        let request = AgentJobCreateRequest { agent: Some("fix".to_string()), runner: None, ..dev56_job_request(&format!("AJB-{id}")) };
+        assert_eq!(AgentJobService::start_job_with_tasks_dir(request, &tasks_dir).unwrap().status, "queued");
+    }
+    // A summary of every ticket would read these changed files again.
+    (11..=40).for_each(|id| write(id, "changed meanwhile"));
+
+    let folders = || crate::services::agent_active_jobs::FOLDER_READS.load(Ordering::Relaxed);
+    let (folders_before, files_before) = (folders(), crate::storage::search::task_file_read_count());
+    process_pending_queue();
+    let (folders_read, files_read) = (folders() - folders_before, crate::storage::search::task_file_read_count() - files_before);
+    assert_eq!(AgentJobService::queue_stats().queued, 5, "claude is full");
+    assert!(folders_read <= 4, "5 waiting jobs read the record folders {folders_read} times");
+    assert!(files_read < 30, "a pass read {files_read} ticket files for 5 waiting jobs");
 }
 
 /// DEV-1438: a job waiting in this process's queue, held here by the
