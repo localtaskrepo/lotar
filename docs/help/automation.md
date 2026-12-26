@@ -288,6 +288,21 @@ It can't match `sprint`, `release`, [relationships](#relationship-conditions), `
       comment: "The ${{agent.provider}} login fails: its jobs wait. Sign in again (claude auth login, codex login); the next try resumes them."
 ```
 
+`job: { status: ... }` matches the status someone, the job's agent included, set on the ticket while the job ran: it is [recorded and applied after the end rules](agent.md#status-and-assignee-during-a-job), so a plain `status` condition still sees the old one. It works on `job_completed`, `job_failed` and `job_cancelled`, also for a job end that waited for its ticket or config to read again, and takes any field condition. A job without a recorded status matches only `exists: false`, as do `job_started` and `job_paused` (a paused job's retry carries the status to its own end). A recorded status replaces only the rule's `set.status`: without this condition, the rule's assignee still applies and starts its agent. This rule sends finished work to review, unless the ticket was set Blocked meanwhile:
+
+```yaml
+- name: Review finished work
+  when:
+    all:
+      - assignee: "@fix"
+      - not: { job: { status: Blocked } }
+  on:
+    job_completed:
+      set: { status: Reviewing, assignee: "@review" }
+```
+
+The ticket then ends Blocked, still assigned to `@fix`, and no agent starts. A LoTaR version that doesn't know `job: { status: ... }` skips the rule and warns, so update every LoTaR that reads the rules first.
+
 `lotar automation simulate` has no job to check, so a `job` condition doesn't match there.
 
 ### Work conditions

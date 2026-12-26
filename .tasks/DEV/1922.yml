@@ -1,0 +1,68 @@
+title: lotar task edit --dry-run leaves out the title, effort, reporter and custom fields it would change
+status: InProgress
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-26T23:16:23.354562+00:00
+modified: 2026-12-26T23:18:12.161381+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-1920
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1bf5ef42e2006b01378453cd2f8e3340587c552b7175ffb1dd44fac3f7256010
+description: |-
+  `lotar task edit --dry-run` (and `lotar edit --dry-run`) doesn't show what the edit would change. Found in the spare pass DEV-1920, with 0.18.0-next.49 in a scratch project.
+
+  ## What happens
+  - `lotar task edit AB-3 --title New --dry-run` prints
+    `Would update 'AB-3' with: type=TaskType("Feature"), priority=Medium, assignee=None, due=None, tags=-`.
+    The new title is missing, and the five fields listed aren't changing.
+  - `--effort 3h`, `--reporter al` and `--field a=b` are missing in the same way. With `--format json` they and the title are missing too.
+  - The text shows Rust's internal notation: `TaskType("Feature")`, `Some("bob")`, `None`.
+
+  An agent or person who previews an edit can't tell whether the title, effort, reporter or custom field was understood.
+
+  ## Cause
+  `render_edit_preview` in `crates/lotar-lib/src/cli/handlers/task/mutation.rs` prints a fixed list of fields from the edited ticket and never compares it with the saved one. The only caller is `crates/lotar-lib/src/cli/handlers/task/edit.rs`. The existing tests (`cli_task_dryrun_test.rs`, `cli_commands_integration_test.rs`) check only for the words `DRY RUN: Would update`.
+
+  ## Done when
+  - [ ] The text preview names each field the edit changes, with its old and new value, and no other field. This covers every field `task edit` can set: title, type, priority, reporter, assignee, effort, due date, tags, custom fields and description.
+  - [ ] Values read as in `lotar show`: no `TaskType(...)`, `Some(...)` or `None`; an empty value reads as empty, also when the edit clears a field.
+  - [ ] An edit that changes nothing (`--untag` of a tag the ticket doesn't have) says so.
+  - [ ] With `--format json` the present keys keep their names and values, and the changed fields with old and new values are added.
+  - [ ] A changed description is still shown in full, as `docs/help/task.md` says.
+  - [ ] A dry run still writes nothing, and an invalid value is still refused as in the real edit.
+  - [ ] Failing tests first: one per field in text, one for JSON, one for an edit that changes nothing.
+  - [ ] `docs/help/task.md` (edit) describes the preview.
+tags:
+- spare
+history:
+- at: 2026-12-26T23:16:27.258513+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-26T23:17:23.872210+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-26T23:17:24.798490+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-26T23:18:09.396672+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-26T23:18:12.161381+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1bf5ef42e2006b01378453cd2f8e3340587c552b7175ffb1dd44fac3f7256010

@@ -120,6 +120,9 @@ fn validate_condition_group(group: &AutomationConditionGroup, config: &ResolvedC
     if let Some(error) = group.job.as_ref().and_then(|job| job.error.as_ref()) {
         validate_condition_value("job.error", error, config, result);
     }
+    if let Some(status) = group.job.as_ref().and_then(|job| job.status.as_ref()) {
+        validate_condition_value("status", status, config, result);
+    }
     for (field, condition) in group.fields.iter() {
         validate_condition_value(field, condition, config, result);
     }
@@ -315,6 +318,20 @@ mod tests {
             "automation:\n  rules:\n    - when:\n        current: { changes: { status: { to: Done } } }\n      on:\n        updated:\n          comment: x\n",
         );
         assert!(result.warnings.iter().any(|error| error.to_string().contains("changes inside current")), "{:?}", result.warnings);
+    }
+
+    /// DEV-1914: `job.status` names a status of the project, as `status` does.
+    #[test]
+    fn checks_job_status_conditions() {
+        let rule = |status: &str| {
+            format!(
+                "automation:\n  rules:\n    - when:\n        not: {{ job: {{ status: {status} }} }}\n      on:\n        job_completed:\n          comment: x\n"
+            )
+        };
+        let result = validate(&rule("Nowhere"));
+        assert!(result.warnings.iter().any(|error| error.to_string().contains("unknown status 'Nowhere'")), "{:?}", result.warnings);
+        let result = validate(&rule("Done"));
+        assert!(result.warnings.is_empty() && result.errors.is_empty(), "{:?} {:?}", result.warnings, result.errors);
     }
 
     #[test]

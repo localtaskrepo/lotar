@@ -1,0 +1,67 @@
+title: 'lotar task move --to with a lowercase prefix breaks the old ID on macOS: the redirect points to cd-1 instead of CD-1'
+status: InProgress
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-26T23:16:20.917566+00:00
+modified: 2026-12-26T23:18:20.086183+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-1920
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad1a6080ac64e470548fd20abb528d61a5b1bbf573734f61339c5efbd64437d78
+description: |-
+  On macOS, `lotar task move` takes the project prefix exactly as typed. With a lowercase prefix the ticket lands in the right folder, but the redirect it leaves behind points to an ID that doesn't exist, so the old ID stops working. Found in the spare pass DEV-1920, with 0.18.0-next.49 in scratch projects `AB` and `CD`.
+
+  ## What happens
+  - `lotar task move AB-1 --to cd` prints `Moved AB-1 to cd-1` and writes `.tasks/CD/1.yml`. The stub `.tasks/AB/1.yml` says `moved_to: cd-1`.
+  - Then `lotar show AB-1` and `lotar show cd-1` both say "not found"; only `CD-1` works. `lotar verify` and `lotar task relationships check` report nothing.
+  - REST does the same: `POST /api/tasks/move` with `"project":"cd"` answers `to: cd-1`, and `GET /api/tasks/get?id=AB-1` is then a 404.
+  - `lotar task move AB-4 --record cd-1` saves the same broken redirect. Running it again with `CD-1` is refused: `'AB-4' already redirects to 'cd-1'`.
+  - `lotar task move AB-3 --to ab` (its own project) waits 30 seconds, then fails with "Storage lock … is still busy": it waits for a lock it holds itself.
+
+  Other commands turn `-p cd` into `CD` (DEV-269). On a case-sensitive disk (Linux) the code should instead refuse `cd` as a project that doesn't exist; that was read in the code, not run.
+
+  ## Cause
+  `TaskService::move_task` in `crates/lotar-tasks/src/services/task_move.rs` uses `request.project.trim()` as the folder name and checks it with `is_dir()`, which ignores case on macOS and Windows. `crates/lotar-core/src/utils/project.rs` already has the lookup the other commands use (`project_in`, `find_project`).
+
+  ## Done when
+  - [ ] `lotar task move AB-1 --to cd` moves the ticket to `CD-1`: the output, the stub's `moved_to` and both history entries say `CD-1`, and `lotar show AB-1` opens it. The same on macOS and Linux.
+  - [ ] `--dry-run`, REST `POST /api/tasks/move` and MCP `task_move` give the same new ID.
+  - [ ] `--to ab` for a ticket in `AB` is refused at once with "already in project 'AB'".
+  - [ ] A name that matches no project is still refused, and nothing is written or created.
+  - [ ] `--record cd-1` saves `CD-1`. `--record` also corrects a redirect whose saved target doesn't exist, so stubs broken by this bug can be repaired; a redirect to an existing ticket is still refused.
+  - [ ] Failing tests first, for the CLI, REST and the same-project case.
+  - [ ] `docs/help/task.md` (move) says that upper and lower case in the project prefix don't matter.
+tags:
+- spare
+history:
+- at: 2026-12-26T23:16:24.731584+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-26T23:17:17.246307+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-26T23:17:18.239799+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-26T23:18:17.968160+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-26T23:18:20.086183+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad1a6080ac64e470548fd20abb528d61a5b1bbf573734f61339c5efbd64437d78

@@ -129,6 +129,56 @@ fn hand_back_during_a_job(add: &[&str], commands: &[&[&str]], rule: &str) {
     assert!(stored.contains(&format!("Job {job_id} finished")), "{stored}");
 }
 
+/// DEV-1914: an end rule that excludes the status recorded while the job ran
+/// starts no agent and leaves the assignee; any other status still hands over.
+#[test]
+fn an_end_rule_that_excludes_the_recorded_status_starts_no_agent() {
+    for (status, handed_over) in [("Blocked", false), ("InProgress", true)] {
+        let fixtures = TestFixtures::new();
+        let root = fixtures.get_temp_path().to_path_buf();
+        std::fs::write(
+            fixtures.tasks_root.join("config.yml"),
+            format!(
+                "default:\n  project: OUTX\nissue:\n  states: [Todo, InProgress, Blocked, Done]\nagents:\n  review:\n    runner: command\n    command: sh\n    args: ['-c', '\"{}\" status OUTX-1 {status}']\n  next:\n    runner: command\n    command: 'true'\n",
+                crate::common::lotar_bin().display()
+            ),
+        )
+        .unwrap();
+        std::fs::write(
+            fixtures.tasks_root.join("automation.yml"),
+            "automation:\n  rules:\n    - name: Hand over\n      when:\n        all:\n          - assignee: reviewer\n          - not: { job: { status: Blocked } }\n      on:\n        job_completed:\n          set:\n            assignee: \"@next\"\n",
+        )
+        .unwrap();
+        let run = |args: &[&str]| {
+            let out = std::process::Command::new(crate::common::lotar_bin())
+                .current_dir(&root)
+                .env_remove("RUST_TEST_THREADS")
+                .env_remove("LOTAR_AGENT_JOB_ID")
+                .env_remove("LOTAR_TICKET_ID")
+                .env("LOTAR_IGNORE_HOME_CONFIG", "1")
+                .env("LOTAR_AGENT_QUEUE_DIR", root.join("queue"))
+                .env("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1")
+                .env("LOTAR_TEST_SILENT", "1")
+                .args(args)
+                .output()
+                .unwrap();
+            assert!(out.status.success(), "{args:?}: {}", String::from_utf8_lossy(&out.stderr));
+            String::from_utf8_lossy(&out.stdout).to_string()
+        };
+        run(&["add", "review it", "--assignee", "reviewer"]);
+        run(&["agent", "run", "OUTX-1", "go", "--agent", "review", "--wait"]);
+
+        let json: serde_json::Value = serde_json::from_str(&run(&["--format", "json", "list", "OUTX-1"])).unwrap();
+        assert_eq!(json["tasks"][0]["status"], status);
+        assert_eq!(json["tasks"][0]["assignee"], if handed_over { "@next" } else { "reviewer" }, "recorded {status}");
+        // No queue worker runs here, so a started agent stays in the queue.
+        // SAFETY: nextest runs each test in a process of its own.
+        unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", root.join("queue")) };
+        let queued = lotar::services::agent_queue_service::AgentQueueService::list_pending(&fixtures.tasks_root).unwrap();
+        assert_eq!(queued.len(), usize::from(handed_over), "recorded {status}");
+    }
+}
+
 /// DEV-360: the job's record exists before its runner starts. Other
 /// processes see the runner's wrapper process at once; without the record
 /// they refused the agent's status and assignee changes.

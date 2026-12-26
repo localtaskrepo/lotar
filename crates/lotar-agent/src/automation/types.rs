@@ -346,6 +346,11 @@ pub struct AutomationJobCondition {
     /// has no value (`exists: false`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pause: Option<AutomationFieldCondition>,
+    /// The status recorded while the job ran, which its end applies after
+    /// the rules (DEV-1914). A job end with none recorded, and any other job
+    /// event, has no value (`exists: false`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status: Option<AutomationFieldCondition>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]

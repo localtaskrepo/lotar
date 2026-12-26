@@ -1,17 +1,18 @@
 title: lotar push counts a ticket as updated and exits 0 when Jira refused its status change
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-26T21:51:58.494100+00:00
-modified: 2026-12-26T23:05:28.871312+00:00
+modified: 2026-12-26T23:17:34.541595+00:00
 effort: 2.28pt
 relationships:
   depends_on:
   - DEV-1910
   related:
   - DEV-1908
+  - DEV-1915
 comments:
 - date: 2026-12-26T22:26:21.669657+00:00
   author: claude
@@ -20,8 +21,67 @@ comments:
 
     - On `agent/DEV-1910` (`2f8cdb469`, not merged yet) it reads `No Jira transition leads to status 'In Progress'; available from here: Done`.
     - A push now finds the transition by the status it leads to. To reproduce the failure, use a status that no transition leads to and that is no transition's name.
+- date: 2026-12-26T23:10:54.698925+00:00
+  author: claude
+  text: |-
+    **A push whose status change is refused now counts the ticket as failed, ends `partial` and exits 1.**
+
+    - Message: `ENG-9 created, status not set: <why>`; for updates `ENG-7 updated, status not set` or `ENG-7 not changed, status not set`. A new GitHub issue that can't be closed: `org/repo#9 created, state not set`.
+    - The report entry lists only the fields that were sent.
+    - A created issue stays linked, with no pending entry. A test pushes a second time and sees an update, not a second issue.
+    - **Added, so new issues don't fail wrongly:** Jira may offer no transition to the status an issue already has, such as a new issue's first status. When none matches, the push reads the issue's status and counts it as set if it is the wanted one. That costs one extra request, only then.
+    - **Small flaw fixed on the way:** closing a new GitHub issue left out a mapped `state_reason` (such as `not_planned`); it is now sent.
+    - Tests: the CLI test in `dev300_cli_sync_followups_test.rs` failed before (exit 0) and passes now; characterization cases updated and four added.
+    - Docs: `docs/help/sync.md`, `docs/developers/sync.md`.
+    - No overlap with `main` (`b28a78a46`, DEV-1915, touches other files).
+  report:
+    commits:
+    - hash: d9fc72d20
+      what: failed status changes fail the ticket
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/sync/)'
+      result: passed
+      reason: 138 tests
+    - command: npm run test:changed
+      result: passed
+      reason: docLinks.spec.ts only
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    - command: push against a real Jira or GitHub
+      result: not_run
+      reason: fake servers only
+    next: Review
+  job: job-20261226T230457.565Z-6
+- date: 2026-12-26T23:17:13.579570+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Reviewed `d9fc72d20` on `agent/DEV-1912` against `main` (`b28a78a46`), `DEV-1912` and related tickets (`DEV-1910`, `DEV-1908`, `DEV-1915`), and all six changed files (`push.rs`, `jira.rs`, `sync_push_characterization.rs`, `dev300_cli_sync_followups_test.rs`, `docs/help/sync.md`, `docs/developers/sync.md`).
+    - All "Done when" criteria are met: failed Jira transitions (create and update) and failed GitHub close-on-create record `Failed` with only applied fields, emit the expected message, end `partial` with exit 1, and keep the attached reference with no pending journal entry so the next push updates instead of recreating.
+    - The extra check in `jira_transition_issue` for an issue already in the wanted status and forwarding `state_reason` when closing a new GitHub issue are sound and covered by characterization tests; the CLI test in `dev300_cli_sync_followups_test.rs` would have failed before the fix.
+    - Reruns after `worktree.ts create` passed: `npm run lint`, `cargo nextest run --cargo-profile dev -E 'test(/sync/)'` (138 passed), and `npm run test:changed` (`view/__tests__/docLinks.spec.ts`, 4 passed). No files modified, no follow-up tickets filed.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/sync/)'
+      result: passed
+      reason: 138/138
+    - command: npm run test:changed
+      result: passed
+      reason: docLinks.spec.ts 4/4
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: merge runs full suites
+    next: Merge
+  job: job-20261226T231133.710Z-18
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adfb35fa766dbb8e8bab2db8c8db86c5871e290757ac7c9a61d17f08ff3412699
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae933bad6cd7152e5b9c73c9e199759fc09b333a34aaef88ccba21ff258158e48
 description: |-
   Found in DEV-1908, reproduced with lotar 0.18.0-next.47 against a local fake Jira (not a real site).
 
@@ -38,12 +98,12 @@ description: |-
   **Cause:** `apply_remote_state` in `crates/lotar-lib/src/services/sync_service/push.rs` turns a failed follow-up request into a warning only. Its comment says so on purpose ("Failures are warnings, never entry failures"), and `crates/lotar-lib/tests/common/sync_push_characterization.rs` pins it. By reading the code, the same holds for closing a newly created GitHub issue; that case was not run.
 
   ## Done when
-  - [ ] A failed Jira transition, on update or create, records the ticket as failed; the message says what was done (`ENG-9 created, status not set`) and why the rest failed
-  - [ ] The same for a new GitHub issue that could not be closed
-  - [ ] The run then ends `partial` and the command exits 1, with a CLI or service test that failed before
-  - [ ] A created issue keeps its reference on the ticket and no pending journal entry, so the next push updates it instead of creating a second one
-  - [ ] The report entry lists only the fields that were really changed
-  - [ ] The characterization cases and `docs/help/sync.md` say the new result
+  - [x] A failed Jira transition, on update or create, records the ticket as failed; the message says what was done (`ENG-9 created, status not set`) and why the rest failed
+  - [x] The same for a new GitHub issue that could not be closed
+  - [x] The run then ends `partial` and the command exits 1, with a CLI or service test that failed before
+  - [x] A created issue keeps its reference on the ticket and no pending journal entry, so the next push updates it instead of creating a second one
+  - [x] The report entry lists only the fields that were really changed
+  - [x] The characterization cases and `docs/help/sync.md` say the new result
 tags:
 - sync
 - spare
@@ -75,3 +135,46 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adfb35fa766dbb8e8bab2db8c8db86c5871e290757ac7c9a61d17f08ff3412699
+- at: 2026-12-26T23:10:52.524813+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+- at: 2026-12-26T23:10:59.458753+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1915"]}'
+- at: 2026-12-26T23:11:29.079465+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-26T23:15:04.854916+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae933bad6cd7152e5b9c73c9e199759fc09b333a34aaef88ccba21ff258158e48
+- at: 2026-12-26T23:17:14.918061+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: sync, spare
+    new: sync, spare, review-passed
+- at: 2026-12-26T23:17:34.541595+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: sync, spare, review-passed
+    new: sync, spare
+fix_provider: claude

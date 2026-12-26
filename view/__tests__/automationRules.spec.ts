@@ -141,6 +141,16 @@ describe('automationRules utilities', () => {
         expect(describeConditions(rule.when).items).toEqual(['queue pause the job opened is auth'])
     })
 
+    it('describes the status set during a job', () => {
+        const rule = {
+            name: 'Next',
+            when: { job: { status: { in: ['Blocked', 'Done'] } } },
+            on: { job_completed: { comment: 'next' } },
+        }
+
+        expect(describeConditions(rule.when).items).toEqual(['status set during the job is Blocked or Done'])
+    })
+
     it('keeps comment maps without a question yaml-only without calling them questions', () => {
         const rule = { name: 'Note', on: { created: { comment: { text: 'Hi ${{ticket.id}}' } } } }
         const state = getEditableRuleState(rule)

@@ -829,7 +829,8 @@ impl AutomationService {
         let rules = if moved { &[][..] } else { automation.automation.rules() };
 
         let active_sprints = compute_active_sprint_ids(&storage);
-        let changes = ChangeSet::job_event(&task, action_context.job.as_ref());
+        let outcome = ending_job.as_deref().and_then(|job_id| crate::services::agent_active_jobs::peek_outcome(tasks_dir, job_id));
+        let changes = ChangeSet::job_event(&task, action_context.job.as_ref(), outcome.as_ref());
         let mut actions = Vec::new();
         for (rule_idx, rule) in rules.iter().enumerate() {
             if !matches_rule(rule, &task, &changes, MatchMode::Current, &config, &active_sprints) {
@@ -844,10 +845,7 @@ impl AutomationService {
             }
         }
         let rule_assigns = actions.iter().any(|(_, _, action)| action.set.as_ref().is_some_and(|set| set.assignee.is_some()));
-        let recorded = ending_job
-            .as_deref()
-            .and_then(|job_id| crate::services::agent_active_jobs::peek_outcome(tasks_dir, job_id))
-            .and_then(|outcome| without_agent_reporter_hand_back(outcome, &task, rule_assigns));
+        let recorded = outcome.and_then(|outcome| without_agent_reporter_hand_back(outcome, &task, rule_assigns));
 
         let mut end_actions = Vec::new();
         for (rule, rk, action) in actions {
@@ -981,11 +979,13 @@ impl AutomationService {
             return false;
         };
         let active_sprints = compute_active_sprint_ids(&storage);
+        // A job that completes with no status recorded (DEV-1914).
+        let changes = ChangeSet::job_event(&task, None, None);
         automation
             .automation
             .rules()
             .iter()
-            .any(|rule| rule.on.job_completed.is_some() && matches_rule(rule, &task, &ChangeSet::empty(&task), MatchMode::Current, &config, &active_sprints))
+            .any(|rule| rule.on.job_completed.is_some() && matches_rule(rule, &task, &changes, MatchMode::Current, &config, &active_sprints))
     }
 
     /// Simulate automation rules without applying changes
@@ -5791,6 +5791,89 @@ mod pending_outcome_tests {
             !std::fs::read_dir(kept_job_ends_dir(&tasks_dir)).unwrap().any(|entry| entry.unwrap().path().extension().is_some_and(|ext| ext == "json")),
             "the kept end is gone"
         );
+    }
+
+    /// DEV-1914: `job: { status: ... }` sees the status recorded while the
+    /// job ran at each kind of job end, also one kept for a later look; a
+    /// job with none recorded, or only an assignee, has no value.
+    #[test]
+    fn end_rules_match_the_status_recorded_during_the_job() {
+        let _queue = tempfile::tempdir().unwrap();
+        // SAFETY: test-local override of the queue directory.
+        unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", _queue.path()) };
+        let temp = tempfile::tempdir().unwrap();
+        let tasks_dir = temp.path().join(".tasks");
+        std::fs::create_dir_all(tasks_dir.join("PX")).unwrap();
+        let config = "issue:\n  states: [Todo, Parked, Done]\nauto:\n  assign_on_status: false\n";
+        let hooks = |tag: &str| {
+            ["job_completed", "job_failed", "job_cancelled"].map(|hook| format!("        {hook}:\n          add:\n            tags: [{tag}]\n")).concat()
+        };
+        let rule = |when: &str, tag: &str| format!("    - name: {tag}\n      when:\n        {when}\n      on:\n{}", hooks(tag));
+        std::fs::write(
+            tasks_dir.join("automation.yml"),
+            format!(
+                "automation:\n  rules:\n{}{}{}",
+                rule("job: { status: parked }", "is-parked"),
+                rule("not: { job: { status: Parked } }", "not-parked"),
+                rule("job: { status: { exists: false } }", "none-recorded")
+            ),
+        )
+        .unwrap();
+        let mut number = 0;
+        for event in [AutomationEvent::JobCompleted, AutomationEvent::JobFailed, AutomationEvent::JobCancelled] {
+            for kept in [false, true] {
+                for (status, assignee, tags) in [
+                    (Some("Parked"), None, vec!["is-parked"]),
+                    (Some("Done"), None, vec!["not-parked"]),
+                    (None, Some("bob"), vec!["none-recorded", "not-parked"]),
+                    (None, None, vec!["none-recorded", "not-parked"]),
+                ] {
+                    number += 1;
+                    let (id, job_id) = (format!("PX-{number}"), format!("job-{number}"));
+                    std::fs::write(tasks_dir.join("config.yml"), config).unwrap();
+                    std::fs::write(
+                        tasks_dir.join(format!("PX/{number}.yml")),
+                        "title: t\nstatus: Todo\npriority: medium\ntype: task\ncreated: 2026-01-01T00:00:00Z\nmodified: 2026-01-01T00:00:00Z\ntags: []\n",
+                    )
+                    .unwrap();
+                    let outcome = crate::api_types::JobOutcome {
+                        holder: job_id.clone(),
+                        status: status.map(Into::into),
+                        assignee: assignee.map(Into::into),
+                        ..Default::default()
+                    };
+                    if !outcome.is_empty() {
+                        crate::services::agent_active_jobs::record_outcome(&tasks_dir, &outcome).unwrap();
+                    }
+                    let job = AutomationJobContext {
+                        job_id,
+                        runner: "t3".into(),
+                        agent: None,
+                        worktree_path: None,
+                        worktree_branch: None,
+                        usage: None,
+                        assignee_at_start: None,
+                        error: None,
+                        provider: None,
+                        pause: None,
+                    };
+                    if kept {
+                        std::fs::write(tasks_dir.join("config.yml"), "issue: [\n").unwrap();
+                        assert!(AutomationService::apply_job_event(&tasks_dir, &id, event, Some(job)).is_err());
+                        std::fs::write(tasks_dir.join("config.yml"), config).unwrap();
+                        AutomationService::apply_pending_outcomes(&tasks_dir);
+                    } else {
+                        AutomationService::apply_job_event(&tasks_dir, &id, event, Some(job)).unwrap();
+                    }
+                    let mut task = TaskService::get(&Storage::new(&tasks_dir), &id, None).unwrap();
+                    task.tags.sort();
+                    let case = format!("{event:?}, kept: {kept}, recorded: {status:?} {assignee:?}");
+                    assert_eq!(task.tags, tags, "{case}");
+                    assert_eq!(task.status.as_str(), status.unwrap_or("Todo"), "{case}");
+                    assert_eq!(task.assignee.as_deref(), assignee, "{case}");
+                }
+            }
+        }
     }
 
     /// DEV-1375: a review's job end kept while its ticket couldn't be read

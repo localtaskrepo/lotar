@@ -34,6 +34,8 @@ struct JobFacts {
     error: Option<String>,
     /// The queue pause it opened; `None` when it opened none.
     pause: Option<String>,
+    /// The status recorded while it ran; `None` without one.
+    status: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -119,9 +121,18 @@ impl ChangeSet {
     }
 
     /// No field changes: an agent job of `current` started or ended; a
-    /// failed one says why, a paused one which queue pause it opened.
-    pub(crate) fn job_event(current: &TaskDTO, job: Option<&crate::services::automation_service::AutomationJobContext>) -> Self {
-        let facts = JobFacts { error: job.and_then(|job| job.error.clone()), pause: job.and_then(|job| job.pause.clone()) };
+    /// failed one says why, a paused one which queue pause it opened, an
+    /// ended one the status in its recorded `outcome`.
+    pub(crate) fn job_event(
+        current: &TaskDTO,
+        job: Option<&crate::services::automation_service::AutomationJobContext>,
+        outcome: Option<&crate::api_types::JobOutcome>,
+    ) -> Self {
+        let facts = JobFacts {
+            error: job.and_then(|job| job.error.clone()),
+            pause: job.and_then(|job| job.pause.clone()),
+            status: outcome.and_then(|outcome| outcome.status.clone()),
+        };
         Self { job: Some(facts), ..Self::empty(current) }
     }
 
@@ -481,7 +492,7 @@ fn matches_job(condition: &AutomationJobCondition, changes: &ChangeSet) -> bool 
     let matches = |condition: Option<&AutomationFieldCondition>, value: &Option<String>| {
         condition.is_none_or(|condition| matches_value_condition(condition, value.clone().map(AutomationValue::String).as_ref()))
     };
-    matches(condition.error.as_ref(), &job.error) && matches(condition.pause.as_ref(), &job.pause)
+    matches(condition.error.as_ref(), &job.error) && matches(condition.pause.as_ref(), &job.pause) && matches(condition.status.as_ref(), &job.status)
 }
 
 fn matches_field_map(

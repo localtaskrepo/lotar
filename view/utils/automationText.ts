@@ -59,6 +59,7 @@ const FIELD_NAMES: Record<string, string> = {
     'comment.author': 'comment author',
     'job.error': 'job error',
     'job.pause': 'queue pause the job opened',
+    'job.status': 'status set during the job',
 }
 
 export function triggerText(event: AutomationEventKey): string {
@@ -160,6 +161,7 @@ export function describeConditions(when: unknown): { join: 'all' | 'any'; items:
                 const job = inner as AutomationRecord
                 if (job.error != null) items.push(describeCondition('job.error', job.error))
                 if (job.pause != null) items.push(describeCondition('job.pause', job.pause))
+                if (job.status != null) items.push(describeCondition('job.status', job.status))
                 continue
             }
             items.push(describeCondition(key, inner))

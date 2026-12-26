@@ -1,17 +1,76 @@
 title: lotar git hooks install --dry-run promises a change that the real command refuses
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-26T22:50:55.457073+00:00
-modified: 2026-12-26T23:06:35.655551+00:00
+modified: 2026-12-26T23:15:55.490572+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1917
+comments:
+- date: 2026-12-26T23:10:11.376732+00:00
+  author: claude
+  text: |-
+    `lotar git hooks install --dry-run` now fails where the real command would, with the same message and exit code.
+
+    - **Refusals:** another `core.hooksPath`, or active hooks in `.git/hooks`, stop the dry run in text and `--format json`.
+    - **With `--force`:** the dry run succeeds and names the path it would replace, or the hooks that would stop running.
+    - **Already set up:** it says "already configured" instead of "Would set". In JSON, `state` is then `unchanged`, as in the real run.
+    - **New JSON field:** `disabled_hooks` lists the hooks in `.git/hooks` that stop running, in real runs too. It is empty when another path was set, because git ignored those hooks already.
+    - **Tests:** 4 new ones in `git_hooks_install_test.rs`. The 3 for the faulty cases failed on the old code; the fourth covers the plain preview, which already worked. Each checks that a dry run leaves the git config and file permissions alone.
+    - **Docs:** `docs/help/git.md` and `docs/developers/cli.md` updated.
+    - **Overlap with main:** none.
+  report:
+    commits:
+    - hash: b7bee35a1
+      what: dry run makes the same checks as the real command
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^git_hooks_install_test::/) or test(/^dev287/)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: smoke/tests/cli.git-hooks.smoke.spec.ts
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261226T230503.168Z-8
+- date: 2026-12-26T23:15:36.441358+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed:** commit `b7bee35a1` on `agent/DEV-1918` (`crates/lotar-lib/src/cli/handlers/git.rs`, `crates/lotar-lib/tests/git_hooks_install_test.rs`, `docs/help/git.md`, `docs/developers/cli.md`), `DEV-1918`, related `DEV-1917`, and recent `main` history on the touched files (no overlap).
+    - **Done when:** all 6 criteria hold. `--dry-run` now shares the `core.hooksPath` and active `.git/hooks` refusal checks (identical error and exit code in text and `--format json`), names replaced path or disabled hooks under `--force`, reports already configured (`state: "unchanged"`) without "Would set", and never mutates `.git/config` or script permissions.
+    - **Checks rerun:** `npm run lint`, targeted Rust nextest (`9/9`), `npm run test:changed` (`4/4`), and `smoke/tests/cli.git-hooks.smoke.spec.ts` (`1/1`) all passed with a clean working tree.
+    - **Findings / tickets filed:** none.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^git_hooks_install_test::/) or test(/^dev287/)'
+      result: passed
+      reason: 9/9
+    - command: npm run test:changed
+      result: passed
+      reason: 4/4 in view/__tests__/docLinks.spec.ts
+    - command: npm run test:smoke:quick -- smoke/tests/cli.git-hooks.smoke.spec.ts
+      result: passed
+      reason: 1/1
+    - command: full suites
+      result: not_run
+      reason: merge runs them
+    next: Merge agent/DEV-1918
+  job: job-20261226T231041.178Z-15
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae689102aa66644ba3be1de887cfb2594a2f2f54150dbfb23487f460bd29ab832
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0a964dd6ae700f4f681b66a3ad72875e229d575f9f0f11af64fce97400382ed1
 description: |-
   `lotar git hooks install --dry-run` says "Would set git core.hooksPath to '.githooks'" and exits 0, also where the same command without `--dry-run` refuses and changes nothing.
 
@@ -24,12 +83,12 @@ description: |-
 
   ## Done when
 
-  - [ ] Without `--force`, `--dry-run` fails with the same message and exit code as the real run when another `core.hooksPath` is set, and when `.git/hooks` holds active hooks. Text and `--format json` both.
-  - [ ] With `--force`, the dry run succeeds in both cases and names what is lost: the previous path, or the hooks that would stop running.
-  - [ ] When `core.hooksPath` is `.githooks` already, the dry run says it is configured and doesn't say "Would set".
-  - [ ] A dry run never changes the git config or file permissions, whatever its outcome.
-  - [ ] Tests cover each case, written first and failing on the present code.
-  - [ ] `docs/help/git.md` says a dry run fails where the real run would.
+  - [x] Without `--force`, `--dry-run` fails with the same message and exit code as the real run when another `core.hooksPath` is set, and when `.git/hooks` holds active hooks. Text and `--format json` both.
+  - [x] With `--force`, the dry run succeeds in both cases and names what is lost: the previous path, or the hooks that would stop running.
+  - [x] When `core.hooksPath` is `.githooks` already, the dry run says it is configured and doesn't say "Would set".
+  - [x] A dry run never changes the git config or file permissions, whatever its outcome.
+  - [x] Tests cover each case, written first and failing on the present code.
+  - [x] `docs/help/git.md` says a dry run fails where the real run would.
 tags:
 - spare
 history:
@@ -60,3 +119,41 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae689102aa66644ba3be1de887cfb2594a2f2f54150dbfb23487f460bd29ab832
+- at: 2026-12-26T23:10:09.771405+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+- at: 2026-12-26T23:10:35.476660+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-26T23:13:24.282028+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0a964dd6ae700f4f681b66a3ad72875e229d575f9f0f11af64fce97400382ed1
+- at: 2026-12-26T23:15:37.532452+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-26T23:15:55.490572+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude
