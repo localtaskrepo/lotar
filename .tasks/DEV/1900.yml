@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-26T18:51:40.752968+00:00
-modified: 2026-12-26T20:00:21.977719+00:00
+modified: 2026-12-26T20:15:10.217820+00:00
 effort: 2.28pt
 relationships:
   blocks:
@@ -88,6 +88,32 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1900` onto `main` conflicts in `crates/lotar-core/src/scanner.rs`; lotar aborted the rebase, `agent/DEV-1900` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-26T20:14:50.301213+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `a5d6cdc44` on `main`.
+
+    - **Conflict:** `crates/lotar-core/src/scanner.rs`, `key_mentions`. DEV-1898 added `lexer.lost()` (unread key lines), DEV-1900 switched it to `SourceLexer`. Kept both: `SourceLexer::lost()` asks the lexer of the part being read (the block's inside a `<script>`/`<style>`, else the markup one).
+    - **Local:** `cargo nextest` on scanner, verify, reanchor and mention tests: 124 passed.
+    - **CI:** run `52000934826` passed on `966de9acb` (lint, Rust, UI unit, smoke, Windows). `merge/DEV-1900` deleted.
+    - `.tasks` changes amended into the merge commit; pushed `adea3dd47..a5d6cdc44`. No rule or config files changed: no `lotar trust` needed.
+    - No new follow-up: the open point (TODO after a division) is DEV-1899.
+  report:
+    commits:
+    - hash: a5d6cdc44
+      what: script and style blocks of Vue, Svelte and HTML read with their own comment rules (rebased onto DEV-1898)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/52000934826 on 966de9acb (Rust Quality Checks, UI Unit Tests)
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/52000934826 on 966de9acb
+    - command: npm run -s smoke
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/52000934826 on 966de9acb (Smoke Tests)
+    next: 'None: DEV-1899 covers the TODO after a division'
+  job: job-20261226T195847.484Z-10
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aed715ecd98aae8294d7dfc960ba8d048659cf52664536e2451f2b184bf32ca48
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9db10d71602b0902e6db55835bd97668fac86051d24d482f9112221b23962f11
@@ -125,6 +151,7 @@ description: |-
 tags:
 - scan
 - spare
+- live-pending
 history:
 - at: 2026-12-26T18:51:54.366695+00:00
   actor: claude
@@ -240,4 +267,10 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1904"]}'
+- at: 2026-12-26T20:15:10.217820+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: scan, spare
+    new: scan, spare, live-pending
 fix_provider: claude
