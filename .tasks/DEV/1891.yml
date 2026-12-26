@@ -1,11 +1,10 @@
 title: 'Insights Open bugs link filters by type name: across projects it lists tasks their project doesn''t count as bugs'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-26T15:40:12.298807+00:00
-modified: 2026-12-26T16:37:54.241514+00:00
+modified: 2026-12-26T17:52:11.371673+00:00
 effort: 2.25pt
 relationships:
   depends_on:
@@ -15,6 +14,7 @@ relationships:
   related:
   - DEV-1875
   - DEV-1894
+  - DEV-1523
 comments:
 - date: 2026-12-26T16:17:04.921551+00:00
   author: claude
@@ -93,6 +93,43 @@ comments:
       result: not_run
       reason: the merge runs them
   job: job-20261226T162144.362Z-16
+- date: 2026-12-26T17:45:57.587772+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1891` is in `main`.
+
+    - Rebased `agent/DEV-1891` onto `main` (`5acd79e04d8c`): `7f357adcedcc`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 16 min on `7f357adcedcc`: https://github.com/localtaskrepo/lotar/actions/runs/51982780991
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1891` onto `main` (`a26e3b3d5aca`): `e29d1f9877f0`
+    - The CI run passed on `7f357adcedcc`, and the rebase onto `main` was clean: `e29d1f9877f0` landed without a new run
+    - Fast-forwarded `main` to `e29d1f9877f0`
+    - Amended the pending `.tasks` changes into the merged commit: `cd86b50bd91f`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: cd86b50bd
+      what: 'DEV-1891 Insights Open bugs link filters by type name: across projects it lists tasks their project doesn''t count as bugs'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51982780991, on `7f357adcedcc` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51982780991, on `7f357adcedcc` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51982780991, on `7f357adcedcc` before a clean rebase'
+- date: 2026-12-26T17:51:51.210170+00:00
+  author: automation
+  text: DEV-1891 is on main (`@localtaskrepo/lotar` at `cd86b50bd`, `step lotar` at `cd86b50bd`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: cd86b50bd91f22cf8a9206c8cd56699a666d9e28
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5369105a6c6f16efba215c5340e9ff9fa7d277da026bc86f6291ef377c00d885
 - attachment: open-bugs-list-after-dark-1440.4273c697cbd6e388828e85e5ccc63340.png
@@ -120,6 +157,8 @@ references:
 - attachment: filter-help-before-light-1920.1d11cf5b3c8062b1f032661c1b3324ac.png
 - attachment: filter-help-before-light-390.6d5c34db914a2797ea28ee2032642d81.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0449fb2c8ece1198853c19fdb97a8ebcc68e200c58297f6d1b105f9775ac3979
+releases:
+- 34
 description: |-
   In Insights' Quality view, the "Open bugs" tile and the "Open bugs by priority" bars open the task list filtered by `type: <bug_types joined>` (`view/components/insights/lenses/QualityLens.vue:13`, `:60`). Since DEV-1875 a type counts as a bug per project (`issue.bug_types`), so across projects the list can show tasks of a project that doesn't count that type: project A `bug_types: [Defect]`, project B with type `Defect` not listed; the tile counts only A's, the list shows both. Found reviewing DEV-1875 (the fix agent noted it as a known limit).
 
@@ -335,5 +374,44 @@ history:
     new: '@merge'
   - field: tags
     old: insights, ui, spare, review-passed
+    new: insights, ui, spare
+- at: 2026-12-26T17:45:58.552127+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: insights, ui, spare
+    new: insights, ui, spare, live-pending
+- at: 2026-12-26T17:51:50.451943+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-26T17:51:52.948737+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-26T17:51:54.504372+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: insights, ui, spare, live-pending
+    new: insights, ui, spare, live-closing
+- at: 2026-12-26T17:51:56.808533+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-26T17:52:10.869594+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-26T17:52:11.371673+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: insights, ui, spare, live-closing
     new: insights, ui, spare
 fix_provider: claude

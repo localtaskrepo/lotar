@@ -127,6 +127,20 @@ pub trait RunnerBackend: Sync {
         false
     }
 
+    /// Whether `error`, a line of a failure harnessmux reports, says the
+    /// server the runner's jobs need doesn't run: its jobs wait for it
+    /// rather than fail (DEV-1871).
+    fn server_down(&self, _error: &str) -> bool {
+        false
+    }
+
+    /// Whether a [`Self::server_down`] error also leaves open whether an
+    /// earlier launch made a thread: the job's retry continues that session,
+    /// which looks for the thread, as a new one could run beside it (DEV-1871).
+    fn thread_undecided(&self, _error: &str) -> bool {
+        false
+    }
+
     /// A continued session stays on the provider it started on: a job routed
     /// to another provider (a review, a usage fallback or hold) starts a new
     /// session with a handoff.

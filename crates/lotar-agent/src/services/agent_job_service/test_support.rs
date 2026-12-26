@@ -57,7 +57,7 @@ pub fn unit_job_state(id: &str) -> AgentJobState {
         commit_retry: None,
         carried_outcome: None,
         after_limit: false,
-        scope: JobScope { commits: true, provider: String::new(), function: None },
+        scope: JobScope { commits: true, ..JobScope::default() },
         #[cfg(feature = "machine")]
         antigravity_usage: None,
         handed_back: false,

@@ -91,6 +91,9 @@ pub enum PauseReason {
     /// A provider's API can't be reached (no network, no DNS): the jobs on
     /// that provider wait (DEV-1862).
     Network,
+    /// The server a runner's jobs need doesn't run (T3 Code's): the jobs on
+    /// that runner wait (DEV-1871).
+    Runner,
     /// An operator set a deadline for this provider's usage hold.
     Usage,
 }
@@ -102,6 +105,7 @@ impl PauseReason {
             Self::Disk => "disk",
             Self::Auth => "auth",
             Self::Network => "network",
+            Self::Runner => "runner",
             Self::Usage => "usage",
         }
     }
@@ -112,20 +116,31 @@ impl PauseReason {
         matches!(self, Self::Auth | Self::Network | Self::Usage)
     }
 
-    /// Whether a pause for this reason (and `provider`) joins the `open` one:
-    /// signing and disk share one pause, a provider's joins its own kind.
-    fn joins(self, provider: Option<&str>, open: &QueuePause) -> bool {
-        if self.of_provider() || open.reason.of_provider() { self == open.reason && open.provider.as_deref() == provider } else { true }
+    /// Whether the pause is the queue's: neither its provider's nor its
+    /// runner's.
+    pub fn of_queue(self) -> bool {
+        matches!(self, Self::Signing | Self::Disk)
+    }
+
+    /// Whether a pause for this reason (and `of`, its provider or runner)
+    /// joins the `open` one: signing and disk share one pause, a provider's
+    /// or runner's joins its own kind.
+    fn joins(self, of: Option<&str>, open: &QueuePause) -> bool {
+        (self.of_queue() && open.reason.of_queue()) || (self == open.reason && open.runner.as_deref().or(open.provider.as_deref()) == of)
     }
 }
 
-/// What decides whether a pause holds a job: whether it commits (signing)
-/// and its provider (a login or network pause), DEV-835.
+/// What decides whether a pause holds a job: whether it commits (signing),
+/// its provider (a login or network pause, DEV-835) and its runner (one
+/// whose server doesn't run, DEV-1871).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct JobScope {
     pub commits: bool,
     /// The profile's provider, else its runner.
     pub provider: String,
+    /// The profile's runner; empty for a job on an agent host, which has its
+    /// own server.
+    pub runner: String,
     /// The quota function the job spends its provider's limit for
     /// (DEV-1010): only a hold for it, or its provider's, holds the job.
     pub function: Option<String>,
@@ -140,6 +155,9 @@ pub struct QueuePause {
     /// The provider of an `auth`, `network` or `usage` pause.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub provider: Option<String>,
+    /// The runner of a `runner` pause.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub runner: Option<String>,
     /// The output line that showed it.
     pub message: String,
     pub since: String,
@@ -242,6 +260,7 @@ impl QueuePause {
         crate::api_types::AgentQueuePause {
             reason: self.reason.as_str().to_string(),
             provider: self.provider.clone(),
+            runner: self.runner.clone(),
             function: self.function.clone(),
             message: self.message.clone(),
             since: self.since.clone(),
@@ -293,6 +312,7 @@ impl QueuePause {
             PauseReason::Disk => "the disk is full".to_string(),
             PauseReason::Auth => format!("the {} login fails", self.provider.as_deref().unwrap_or("provider")),
             PauseReason::Network => format!("the {} API can't be reached", self.provider.as_deref().unwrap_or("provider's")),
+            PauseReason::Runner => format!("the {} runner's server doesn't run", self.runner.as_deref().unwrap_or("job's")),
         }
     }
 
@@ -304,6 +324,7 @@ impl QueuePause {
             PauseReason::Usage if self.function.is_some() => {
                 format!("the {} jobs on {}", self.function.as_deref().unwrap_or_default(), self.provider.as_deref().unwrap_or("its provider"))
             }
+            PauseReason::Runner => format!("the jobs on the {} runner", self.runner.as_deref().unwrap_or("job's")),
             PauseReason::Auth | PauseReason::Network | PauseReason::Usage => format!("the jobs on {}", self.provider.as_deref().unwrap_or("its provider")),
         }
     }
@@ -314,6 +335,7 @@ impl QueuePause {
             PauseReason::Disk => true,
             PauseReason::Signing => scope.commits,
             PauseReason::Auth | PauseReason::Network => self.provider.as_deref() == Some(scope.provider.as_str()),
+            PauseReason::Runner => self.runner.as_deref() == Some(scope.runner.as_str()),
             PauseReason::Usage => {
                 !self.expired()
                     && (self.provider.as_deref() == Some(scope.provider.as_str()) || scope.provider == "t3")
@@ -1272,18 +1294,18 @@ impl AgentQueueService {
         Ok(slots.wait_reason(project.as_deref(), light))
     }
 
-    /// Pause the queue because a job failed on `reason` (a login on
-    /// `provider`'s), and put that job's retry first in the queue (DEV-604,
+    /// Pause the queue because a job failed on `reason` (of the provider or
+    /// runner `of`), and put that job's retry first in the queue (DEV-604,
     /// DEV-835). An open disk pause stays one: it holds every job, a
     /// signing pause only those that commit. A login or network pause is its
-    /// provider's, beside the others. An open pause keeps its start; its
+    /// provider's, a runner pause its runner's, beside the others. An open pause keeps its start; its
     /// next try moves to an interval from now, and waits for the job to end.
     /// Also whether the job opened the pause: none was open for `reason`
     /// (DEV-835), so the owner hears of it once, not from every job it holds.
     pub fn pause(
         tasks_dir: &Path,
         reason: PauseReason,
-        provider: Option<&str>,
+        of: Option<&str>,
         message: &str,
         job_id: &str,
         retry: &AgentQueueEntry,
@@ -1294,7 +1316,7 @@ impl AgentQueueService {
         let mut paused = None;
         let retry = &with_ticket_created(tasks_dir, retry);
         with_locked_queue(tasks_dir, |state| {
-            let open = state.pauses.iter().position(|open| reason.joins(provider, open)).map(|index| state.pauses.remove(index));
+            let open = state.pauses.iter().position(|open| reason.joins(of, open)).map(|index| state.pauses.remove(index));
             let opened = open.as_ref().is_none_or(|open| open.reason != reason && open.reason != PauseReason::Disk);
             let pause = match open {
                 Some(mut open) if open.reason == PauseReason::Disk && reason == PauseReason::Signing => {
@@ -1304,7 +1326,8 @@ impl AgentQueueService {
                 }
                 open => QueuePause {
                     reason,
-                    provider: provider.map(str::to_string),
+                    provider: of.filter(|_| reason != PauseReason::Runner).map(str::to_string),
+                    runner: of.filter(|_| reason == PauseReason::Runner).map(str::to_string),
                     message: message.to_string(),
                     since: open.map_or_else(|| now.to_rfc3339(), |open| open.since),
                     next_try_at: next_try_at.clone(),
@@ -1401,6 +1424,7 @@ impl AgentQueueService {
                     state.pauses.push(QueuePause {
                         reason: PauseReason::Usage,
                         provider: Some(provider.clone()),
+                        runner: None,
                         message,
                         since,
                         next_try_at: until.to_rfc3339(),
@@ -1627,14 +1651,16 @@ impl AgentQueueService {
         Self::end_pauses(tasks_dir, |pause| pause.reason != PauseReason::Usage && pause.holds(scope))
     }
 
-    /// End the network pause of `scope`'s provider: a job started at
-    /// `started_at` does agent work, so the API answers. A job that ran
+    /// End the network pause of `scope`'s provider and its runner's pause: a
+    /// job started at `started_at` does agent work, so both answer. A job that ran
     /// before the pause proves nothing: its work may be from before the
     /// outage (DEV-1862).
     pub fn provider_reached(tasks_dir: &Path, scope: &JobScope, started_at: &str) -> Vec<QueuePause> {
         let Ok(started) = time::parse_rfc3339(started_at) else { return Vec::new() };
         let over = |pause: &QueuePause| {
-            pause.reason == PauseReason::Network && pause.holds(scope) && time::parse_rfc3339(&pause.since).is_ok_and(|since| since < started)
+            matches!(pause.reason, PauseReason::Network | PauseReason::Runner)
+                && pause.holds(scope)
+                && time::parse_rfc3339(&pause.since).is_ok_and(|since| since < started)
         };
         // Every job asks at its first tool call: only an open pause takes the lock.
         if !Self::pauses(tasks_dir).iter().any(over) {
@@ -4914,7 +4940,7 @@ mod tests {
     }
 
     fn scope(commits: bool, provider: &str) -> JobScope {
-        JobScope { commits, provider: provider.to_string(), function: None }
+        JobScope { commits, provider: provider.to_string(), ..JobScope::default() }
     }
 
     fn set_due(tasks_dir: &Path) {
@@ -6724,6 +6750,34 @@ agents:
         assert_eq!(ended, [PauseReason::Network]);
         let open: Vec<PauseReason> = AgentQueueService::pauses(&tasks_dir).iter().map(|pause| pause.reason).collect();
         assert_eq!(open, [PauseReason::Auth]);
+    }
+
+    /// DEV-1871: a runner pause holds the jobs on its runner, whatever their
+    /// provider, and no other; it is one per runner, beside the queue's own
+    /// pause. A job on another runner doesn't end it.
+    #[test]
+    fn a_runner_pause_holds_only_its_runners_jobs() {
+        let dir = tempdir().unwrap();
+        let _guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker_guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let _interval = EnvGuard::set("LOTAR_AGENT_PAUSE_RETRY_SECONDS", "3600");
+        let tasks_dir = dir.path().join("tasks");
+        std::fs::create_dir_all(&tasks_dir).unwrap();
+        let on = |runner: &str, provider: &str| JobScope { runner: runner.into(), ..scope(true, provider) };
+        let pause = |reason, of: Option<&str>, ticket: &str| {
+            AgentQueueService::pause(&tasks_dir, reason, of, "no server", "job-1", &runner_entry(ticket, "t3")).unwrap()
+        };
+        let (open, opened) = pause(PauseReason::Runner, Some("t3"), "TEST-1");
+        assert_eq!((open.describe().as_str(), open.scope().as_str(), opened), ("the t3 runner's server doesn't run", "the jobs on the t3 runner", true));
+        assert_eq!((open.runner.as_deref(), open.provider.as_deref()), (Some("t3"), None));
+        assert!(!pause(PauseReason::Runner, Some("t3"), "TEST-2").1, "one pause per runner");
+        assert!(open.holds(&on("t3", "claude")) && open.holds(&on("t3", "codex")));
+        assert!(!open.holds(&on("claude", "claude")) && !open.holds(&on("", "claude")), "other runners' and agent hosts' jobs run");
+
+        assert!(pause(PauseReason::Signing, None, "TEST-3").1, "a signing pause is its own");
+        let ended = |scope: &JobScope| AgentQueueService::end_pause(&tasks_dir, scope).into_iter().map(|pause| pause.reason).collect::<Vec<_>>();
+        assert_eq!(ended(&on("claude", "claude")), [PauseReason::Signing]);
+        assert_eq!(ended(&on("t3", "codex")), [PauseReason::Runner]);
     }
 
     /// An older build's one `pause` reads as the first of `pauses`.

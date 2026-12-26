@@ -87,7 +87,7 @@ function pauseIssues(queue: AgentQueueOverview): AgentIssue[] {
             const why = pauseCause(pause)
             const cause = pause.ticket_id ? `${pause.ticket_id}: ${pause.message}` : pause.message
             return {
-                key: `pause:${pause.reason}:${pause.provider ?? ''}`,
+                key: `pause:${pause.reason}:${pause.runner ?? pause.provider ?? ''}`,
                 kind: 'paused' as const,
                 word: 'Paused',
                 severe: true,

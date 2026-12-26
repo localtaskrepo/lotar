@@ -190,6 +190,7 @@ fn holds_from(readings: &[UsageReading], threshold: Reserve, now: Timestamp) -> 
         .map(|(resets, reading, used)| QueuePause {
             reason: PauseReason::Usage,
             provider: Some(reading.provider.clone()),
+            runner: None,
             message: format!(
                 "{} used {used}% of its {} window (agent.provider_gate.max_used_percent {})",
                 reading.provider,
@@ -238,6 +239,7 @@ mod tests {
         QueuePause {
             reason: PauseReason::Usage,
             provider: Some(provider.into()),
+            runner: None,
             message: format!("{provider} usage hold"),
             since: since.into(),
             next_try_at: "2026-12-08T21:15:00Z".into(),

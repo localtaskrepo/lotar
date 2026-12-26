@@ -137,7 +137,11 @@ impl AgentJobService {
             let provider = non_blank(req.provider.as_deref()).or_else(|| non_blank(req.runner.as_deref())).unwrap_or_default();
             let function = crate::services::agent_queue_service::quota_function_of(req.quota_function.as_deref());
             let providers = ProviderRegistry::for_tasks_dir(Some(tasks_dir));
-            return QueueRoute { scope: JobScope { commits: true, provider: providers.canonical(&provider).to_string(), function }, ..QueueRoute::default() };
+            let runner = non_blank(req.runner.as_deref()).unwrap_or_default();
+            return QueueRoute {
+                scope: JobScope { commits: true, provider: providers.canonical(&provider).to_string(), runner, function },
+                ..QueueRoute::default()
+            };
         };
         let providers = ProviderRegistry::of(config);
         let ticket_id = crate::storage::TaskId::parse(req.ticket_id.trim()).map_or_else(|_| req.ticket_id.trim().to_string(), |id| id.canonical());
@@ -154,7 +158,8 @@ impl AgentJobService {
             profile.usage_fallback = None;
         }
         let commits = profile.runner.parse::<AgentRunnerKind>().is_err() || job_commits_with(config, &profile);
-        let scope = JobScope { commits, provider: job_provider(&providers, &profile), function: job_function(Some(req), &profile) };
+        let scope =
+            JobScope { commits, provider: job_provider(&providers, &profile), runner: profile.runner.clone(), function: job_function(Some(req), &profile) };
         let resumes_thread = not_before.is_some() && req.session != Some(AgentSession::Fresh) && headless_runner(&profile.runner).is_none();
         let own_wait = not_before.and_then(|at| time::parse_rfc3339(at).ok()).filter(|at| *at > Timestamp::now());
         let choice = if allow_fallback && !resumes_thread {
@@ -310,6 +315,7 @@ impl AgentJobService {
         let scope = JobScope {
             commits: job_commits_with(&config, &profile),
             provider: job_provider(&ProviderRegistry::of(&config), &profile),
+            runner: profile.runner.clone(),
             function: req.quota_function.clone(),
         };
         // A paused queue holds the job back until it resumes or the job takes

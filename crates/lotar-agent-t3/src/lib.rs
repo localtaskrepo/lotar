@@ -582,6 +582,18 @@ impl RunnerBackend for T3 {
         true
     }
 
+    /// harnessmux's words when T3 Code's server isn't started, when nothing
+    /// answers at the address it left behind, and when it stopped answering
+    /// during a turn.
+    fn server_down(&self, error: &str) -> bool {
+        let error = error.to_lowercase();
+        ["t3 code server doesn't run", "could not reach the t3 code server", "t3 code server didn't answer for"].iter().any(|text| error.contains(text))
+    }
+
+    fn thread_undecided(&self, error: &str) -> bool {
+        error.contains("can't tell whether that turn made a thread")
+    }
+
     fn keeps_provider(&self) -> bool {
         true
     }

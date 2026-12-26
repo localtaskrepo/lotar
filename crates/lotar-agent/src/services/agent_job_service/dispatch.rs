@@ -60,7 +60,12 @@ pub(super) fn process_pending_queue() {
                     selection.apply(&mut profile);
                 }
                 let providers = ProviderRegistry::of(&config);
-                let scope = JobScope { commits: job_commits_with(&config, &profile), provider: job_provider(&providers, &profile), ..pending.scope.clone() };
+                let scope = JobScope {
+                    commits: job_commits_with(&config, &profile),
+                    provider: job_provider(&providers, &profile),
+                    runner: profile.runner.clone(),
+                    ..pending.scope.clone()
+                };
                 // A merge that would wait for the machine's check lock
                 // waits; one placed on an agent host below takes the
                 // host's lock instead, unless lotar's own merge runs

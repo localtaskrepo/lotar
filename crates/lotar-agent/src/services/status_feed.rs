@@ -215,7 +215,7 @@ fn queue_holds(folder: &Path, overview: &QueueOverview) -> Vec<String> {
     if let Some(hold) = &overview.disk {
         reasons.push(format!("waiting for disk space: {}", hold.describe()));
     }
-    let whole_queue = overview.pauses.iter().filter(|pause| !pause.reason.of_provider());
+    let whole_queue = overview.pauses.iter().filter(|pause| pause.reason.of_queue());
     reasons.extend(whole_queue.map(|pause| format!("the queue is {}", pause.summary())));
     reasons
 }

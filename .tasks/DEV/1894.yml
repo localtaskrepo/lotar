@@ -1,11 +1,11 @@
 title: 'Insights drill-downs filter open work by status name: across projects with different done_states they can list tasks that count as done'
-status: Blocked
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-26T16:16:57.828060+00:00
-modified: 2026-12-26T16:23:17.936418+00:00
+modified: 2026-12-26T17:52:00.578485+00:00
 effort: 2.28pt
 relationships:
   depends_on:
@@ -48,7 +48,6 @@ tags:
 - insights
 - ui
 - spare
-- waits
 history:
 - at: 2026-12-26T16:17:00.663860+00:00
   actor: claude
@@ -96,4 +95,13 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-26T17:52:00.578485+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: insights, ui, spare, waits
+    new: insights, ui, spare
 fix_provider: claude

@@ -748,11 +748,14 @@ pub struct AgentQueueOverview {
 /// An open pause of the agent queue (DEV-604): a job failed on something every job like it would fail on.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AgentQueuePause {
-    /// `signing`, `disk`, `auth`, `network` or `usage`
+    /// `signing`, `disk`, `auth`, `network`, `runner` or `usage`
     pub reason: String,
     /// The provider of an `auth`, `network` or `usage` pause.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub provider: Option<String>,
+    /// The runner of a `runner` pause (DEV-1871).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub runner: Option<String>,
     /// The quota function of a `usage` hold (DEV-1010).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub function: Option<String>,

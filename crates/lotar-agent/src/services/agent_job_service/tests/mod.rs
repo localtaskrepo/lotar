@@ -628,7 +628,7 @@ fn a_hold_set_before_the_runner_launches_puts_the_entry_back() {
         let mut state = unit_job_state(id);
         state.record.ticket_id = "HLD-1".into();
         state.record.status = AgentJobStatus::Queued;
-        state.scope = JobScope { commits: true, provider: "codex".into(), function: None };
+        state.scope = JobScope { commits: true, provider: "codex".into(), ..JobScope::default() };
         state.queue_entry = Some(queue_entry);
         JOB_REGISTRY.lock().unwrap().jobs.insert(id.to_string(), state);
     };

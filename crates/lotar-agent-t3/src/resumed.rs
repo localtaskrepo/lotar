@@ -607,6 +607,7 @@ fn adopt(
                 scope: super::JobScope {
                     commits: super::job_commits_with(&config, &profile),
                     provider: super::job_provider(&crate::services::provider_registry::ProviderRegistry::of(&config), &profile),
+                    runner: profile.runner.clone(),
                     function,
                 },
                 #[cfg(feature = "machine")]

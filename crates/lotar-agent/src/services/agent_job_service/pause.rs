@@ -92,6 +92,29 @@ pub(super) fn network_failure_in(errors: &[harnessmux::Failure]) -> Option<Strin
     })
 }
 
+/// The line of the runner's failure report that says its server on this
+/// machine doesn't run (DEV-1871), trimmed. A job on an agent host uses the
+/// host's server, so it has none.
+pub(super) fn server_failure(job_id: &str) -> Option<String> {
+    let (runner, errors) = JOB_REGISTRY.lock().ok().and_then(|registry| {
+        let state = registry.jobs.get(job_id)?;
+        Some((pause_scope(state).runner, state.runner_errors.clone()))
+    })?;
+    let backend = runner_backend_named(&runner);
+    let line = errors.iter().flat_map(|failure| failure.error.lines()).find(|line| backend.server_down(line))?;
+    Some(line.trim().chars().take(300).collect())
+}
+
+/// The job's scope as a pause reads it once it runs: no runner on an agent
+/// host, whose server says nothing of this machine's.
+pub(super) fn pause_scope(state: &AgentJobState) -> JobScope {
+    let mut scope = state.scope.clone();
+    if job_host(&state.record.id).is_some() {
+        scope.runner.clear();
+    }
+    scope
+}
+
 /// The pause a failed job's output calls for ([`failure_texts`]).
 pub(super) fn pause_cause(job_id: &str, note: Option<&str>) -> Option<(PauseReason, String)> {
     pause_cause_in(failure_texts(job_id, note).iter().map(String::as_str))
@@ -302,12 +325,15 @@ pub(super) fn save_retry<T, E>(
 /// for the job; `None` when it fails as before: it can't be retried (taken
 /// over from another process), the queue can't be paused, or signing
 /// failed a job that doesn't commit, which such a pause wouldn't hold. A
-/// login or network pause holds the jobs on the job's provider. Also whether this job
-/// opened the pause, rather than joined an open one.
+/// login or network pause holds the jobs on the job's provider, a runner
+/// pause those on its runner. Also whether this job opened the pause, rather than joined an open one.
 pub(super) fn pause_queue(job_id: &str, tasks_dir: &std::path::Path, reason: PauseReason, line: &str, retry_commit: bool) -> Option<(String, bool)> {
-    let (mut request, fallback_kept_off, ticket_id, worktree, branch, provider, since, main_head) = JOB_REGISTRY.lock().ok().and_then(|registry| {
+    let (mut request, fallback_kept_off, ticket_id, worktree, branch, of, since, main_head) = JOB_REGISTRY.lock().ok().and_then(|registry| {
         let state = registry.jobs.get(job_id).filter(|state| reason != PauseReason::Signing || state.scope.commits || state.commit_retry.is_some())?;
-        let provider = reason.of_provider().then(|| state.scope.provider.clone());
+        let of = match reason {
+            PauseReason::Runner => Some(state.scope.runner.clone()),
+            _ => reason.of_provider().then(|| state.scope.provider.clone()),
+        };
         // A job on its usage fallback retries on the profile's usual route,
         // in a fresh thread rather than the fallback's (DEV-963).
         let unrouted = state.unrouted_request.clone().map(|request| AgentJobCreateRequest { session: Some(AgentSession::Fresh), ..request });
@@ -317,7 +343,7 @@ pub(super) fn pause_queue(job_id: &str, tasks_dir: &std::path::Path, reason: Pau
             state.record.ticket_id.clone(),
             state.record.worktree_path.clone(),
             state.record.worktree_branch.clone(),
-            provider,
+            of,
             checks_since(state),
             state.main_head_at_start.clone(),
         ))
@@ -333,12 +359,15 @@ pub(super) fn pause_queue(job_id: &str, tasks_dir: &std::path::Path, reason: Pau
     // A status or assignee the agent set during the job (a hand-back) goes
     // with the retry, which applies it when it ends.
     request.ticket_id = ticket_id;
+    if reason == PauseReason::Runner && of.as_deref().is_some_and(|runner| runner_backend_named(runner).thread_undecided(line)) {
+        request.session = Some(AgentSession::Continue);
+    }
     let (pause, opened) = save_retry(tasks_dir, job_id, &request.ticket_id, |carried| {
         let mut retry = AgentQueueEntry::retry_of(&request, commit_retry, carried);
         (retry.fallback_not_before, retry.fallback_limited) = fallback_kept_off.clone();
-        AgentQueueService::pause(tasks_dir, reason, provider.as_deref(), line, job_id, &retry)
+        AgentQueueService::pause(tasks_dir, reason, of.as_deref(), line, job_id, &retry)
     })?;
-    let ends = if reason == PauseReason::Network { "gets through" } else { "completes" };
+    let ends = if matches!(reason, PauseReason::Network | PauseReason::Runner) { "gets through" } else { "completes" };
     let note = format!(
         "Paused, not failed: {} ({line}). The queue holds {} and tries one again at {}; this job {retry} first. The first of them that {ends} ends the pause.",
         pause.describe(),

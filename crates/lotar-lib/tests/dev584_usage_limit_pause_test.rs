@@ -789,3 +789,61 @@ fn a_network_pause_ends_at_the_first_tool_call_of_a_try() {
     wait_for("the try to complete", || !jobs(&ws, "completed").is_empty());
     assert!(jobs(&ws, "failed").is_empty());
 }
+
+/// T3 Code's server doesn't run (DEV-1871): a t3 job pauses instead of
+/// failing, no failure rule runs, and its ticket keeps its status, assignee
+/// and tags. Later t3 jobs wait, while a job on another runner, with the same
+/// provider, runs and leaves the pause open. Once the server runs again, the
+/// t3 jobs run.
+#[test]
+fn a_stopped_t3_code_server_pauses_the_t3_jobs_until_it_runs_again() {
+    let provider = "    provider: claude\n    model: opus\n";
+    let ws = workspace_on(FAKE_T3, "[agents.t3]\nkind = \"t3\"\n", &format!("    runner: t3\n{provider}  headless:\n    runner: claude\n    model: opus\n"));
+    std::fs::write(ws.t3.join("limited"), "0").unwrap();
+    // An agent that calls a tool and completes.
+    let acp = ws.root.join("acp");
+    std::fs::create_dir_all(&acp).unwrap();
+    let completes = FAKE_ACP.replace(
+        FAKE_ACP.lines().find(|line| line.contains("rateLimit")).unwrap(),
+        r#"      printf '{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"fake-1","update":{"sessionUpdate":"tool_call","toolCallId":"t1","title":"Read notes.md","kind":"read","status":"pending"}}}\n'
+      respond "$id" '{"stopReason":"end_turn"}' ;;"#,
+    );
+    std::fs::write(acp.join("claude"), completes).unwrap();
+    std::fs::set_permissions(acp.join("claude"), std::fs::Permissions::from_mode(0o755)).unwrap();
+    let agents = ws.root.join("harnessmux/config/agents.toml");
+    let t3 = std::fs::read_to_string(&agents).unwrap();
+    std::fs::write(&agents, format!("{t3}\n[agents.claude]\ncommand = [\"{}\"]\n", acp.join("claude").display())).unwrap();
+    lotar(&ws).succeeds(&["add", "Later job", "--assignee", "fixer", "--tag", "question"]);
+    lotar(&ws).succeeds(&["add", "Headless job", "--assignee", "headless"]);
+
+    // T3 Code removes this file when it quits.
+    let runtime = ws.root.join("t3home/userdata/server-runtime.json");
+    let running = std::fs::read(&runtime).unwrap();
+    std::fs::remove_file(&runtime).unwrap();
+    start_job(&ws);
+    wait_for("the t3 job to end", || !jobs(&ws, "paused").is_empty() || !jobs(&ws, "failed").is_empty());
+    assert!(jobs(&ws, "failed").is_empty(), "it doesn't fail: {:?}", jobs(&ws, "failed"));
+    let summary = jobs(&ws, "paused")[0]["summary"].as_str().unwrap_or_default().to_string();
+    assert!(summary.starts_with("Paused, not failed: the t3 runner's server doesn't run ("), "{summary}");
+    lotar(&ws).succeeds(&["agent", "run", "TEST-2", "Fix it", "--agent", "fixer"]);
+    lotar(&ws).succeeds(&["agent", "run", "TEST-3", "Fix it", "--agent", "headless"]);
+    wait_for("the other runner's job to complete", || jobs(&ws, "completed").iter().any(|job| job["ticket_id"] == "TEST-3"));
+
+    let queue = json(&ws, &["agent", "queue"]);
+    let pause = &queue["pauses"][0];
+    assert_eq!((&pause["reason"], &pause["runner"], &pause["provider"]), (&"runner".into(), &"t3".into(), &serde_json::Value::Null), "{queue}");
+    let tried = jobs(&ws, "paused").len();
+    wait_for("another try", || jobs(&ws, "paused").len() > tried);
+    assert!(jobs(&ws, "failed").is_empty(), "no job failed");
+    for ticket in ["TEST-1", "TEST-2"] {
+        let show = json(&ws, &["show", ticket]);
+        assert_eq!((&show["status"], &show["assignee"]), (&"Todo".into(), &"fixer".into()), "the ticket keeps its status and assignee: {show}");
+    }
+    assert_eq!(json(&ws, &["show", "TEST-2"])["tags"], serde_json::json!(["question"]));
+    assert!(!comments(&ws).iter().any(|text| text == "failed"), "no failure rule ran: {:?}", comments(&ws));
+
+    std::fs::write(&runtime, running).unwrap();
+    wait_for("the t3 jobs to complete", || jobs(&ws, "completed").len() == 3);
+    assert!(jobs(&ws, "failed").is_empty());
+    wait_for("the pause to end", || json(&ws, &["agent", "queue"])["pauses"] == serde_json::json!([]));
+}

@@ -476,6 +476,7 @@ pub(super) fn adopt_orphaned_job(tasks_dir: &std::path::Path, orphan: &crate::se
                 scope: JobScope {
                     commits: true,
                     provider: crate::services::provider_gate::record_provider(Some(tasks_dir), &job),
+                    runner: job.runner.clone(),
                     function: job_function(job.request.as_ref(), &profile),
                 },
                 #[cfg(feature = "machine")]

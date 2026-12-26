@@ -241,12 +241,18 @@ pub(super) fn run_job(
     {
         let limit = profile.continue_within_minutes.unwrap_or(DEFAULT_CONTINUE_WITHIN_MINUTES);
         let minutes = idle.as_mins();
-        if idle >= SignedDuration::from_mins(i64::try_from(limit).unwrap_or(i64::MAX)) {
+        // A session whose last launch may have made a thread is looked up
+        // first, however long T3 Code was away: a new one could start a
+        // second thread beside it (DEV-1871).
+        let looks = crate::services::agent_runner::t3_session_without_thread(record) && record.agent_session_asked.is_some();
+        if !looks && idle >= SignedDuration::from_mins(i64::try_from(limit).unwrap_or(i64::MAX)) {
             session_reason = Some(format!(
                 "The session {} was last used {minutes} minutes ago, not within continue_within_minutes ({limit}); this job starts a new one with a handoff.",
                 record.name
             ));
             handoff_from = continued.take();
+        } else if looks {
+            session_reason = Some(format!("Continuing the session {}, last used {minutes} minutes ago.", record.name));
         } else {
             session_reason =
                 Some(format!("Continuing the session {}, last used {minutes} minutes ago (within continue_within_minutes, {limit}).", record.name));

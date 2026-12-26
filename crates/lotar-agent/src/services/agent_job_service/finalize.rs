@@ -457,9 +457,10 @@ pub(super) fn finalize_job(
     // A failure every job like this one would hit pauses the queue instead
     // of failing (DEV-604); a job that completes ends a pause it would have hit.
     // A login the runner reports failing pauses that provider's jobs
-    // (DEV-835), and so does an API it can't reach (DEV-1862), unless the
-    // runner did its work and only LoTaR's own step after it failed. A full
-    // disk or signing failure pauses the others.
+    // (DEV-835), and so does an API it can't reach (DEV-1862); a runner
+    // whose server doesn't run pauses its own jobs (DEV-1871). The last two
+    // not when the runner did its work and only LoTaR's own step after it
+    // failed. A full disk or signing failure pauses the others.
     // The pause this job opened, for `job: { pause: ... }` rules: the
     // owner's one notice of it (DEV-835).
     let mut opened_pause = None;
@@ -468,16 +469,17 @@ pub(super) fn finalize_job(
         None if success || handed_back => None,
         None => {
             let network = || network_failure(job_id).filter(|_| failure_note.is_none()).map(|line| (PauseReason::Network, line));
-            let cause = auth_failure(job_id).map(|line| (PauseReason::Auth, line)).or_else(network);
+            let server = || server_failure(job_id).filter(|_| failure_note.is_none()).map(|line| (PauseReason::Runner, line));
+            let cause = auth_failure(job_id).map(|line| (PauseReason::Auth, line)).or_else(server).or_else(network);
             cause.or_else(|| pause_cause(job_id, failure_reason.as_deref())).and_then(|(reason, line)| {
-                let (note, opened) = pause_queue(job_id, tasks_dir, reason, &line, commit_failed && !reason.of_provider())?;
+                let (note, opened) = pause_queue(job_id, tasks_dir, reason, &line, commit_failed && reason.of_queue())?;
                 opened_pause = opened.then_some(reason);
                 Some((Some(reason), note))
             })
         }
     };
-    let scope = JOB_REGISTRY.lock().ok().and_then(|registry| registry.jobs.get(job_id).map(|state| state.scope.clone()));
-    let scope = scope.unwrap_or(JobScope { commits: true, provider: String::new(), function: None });
+    let scope = JOB_REGISTRY.lock().ok().and_then(|registry| registry.jobs.get(job_id).map(pause_scope));
+    let scope = scope.unwrap_or(JobScope { commits: true, ..JobScope::default() });
     if success {
         for pause in AgentQueueService::end_pause(tasks_dir, &scope) {
             let note = format!("This job completed, so the queue's pause ({}, since {}) ended: the jobs it held start.", pause.describe(), pause.since);

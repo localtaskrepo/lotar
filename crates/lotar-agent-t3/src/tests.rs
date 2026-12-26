@@ -18,6 +18,22 @@ fn a_t3_job_reporter_is_its_providers_agent() {
     assert_eq!(reporter(None), None);
 }
 
+/// DEV-1871: what harnessmux says when T3 Code's server is away, and not
+/// what the server or the provider refuses.
+#[test]
+fn a_stopped_t3_code_server_is_told_from_other_failures() {
+    for down in [
+        "the T3 Code server doesn't run (/h/.t3/userdata/server-runtime.json: No such file or directory (os error 2))",
+        "Could not reach the T3 Code server at http://127.0.0.1:3773: Connection refused (os error 61)",
+        "the T3 Code server didn't answer for 60 minutes; the thread t1 may still run",
+    ] {
+        assert!(T3.server_down(down), "{down}");
+    }
+    for other in ["T3 Code refused t3_thread_launch: no such project", "API Error: Can't reach the API server (ENOTFOUND)"] {
+        assert!(!T3.server_down(other), "{other}");
+    }
+}
+
 /// DEV-966: T3 Code knows Claude only as `claudeAgent`.
 #[test]
 fn a_t3_jobs_claude_provider_is_t3s_claude_agent() {

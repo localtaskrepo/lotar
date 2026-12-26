@@ -1,15 +1,17 @@
 title: 'Automation: changes: on a custom field, sprint, release or relationship never matches, and nothing says so'
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-26T17:41:26.092701+00:00
-modified: 2026-12-26T17:42:06.378317+00:00
+modified: 2026-12-26T17:49:07.942341+00:00
 effort: 2.24pt
 relationships:
   related:
   - DEV-1884
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1952022ca702c7a29608dd1479d5284e1da8a597f4f3d0755a1803cecaadaab6
 description: |-
   Found in DEV-1884 by reading the code (not run). `matches_changes` in crates/lotar-agent/src/services/automation_matching.rs looks a name up only among the built-in fields of CHANGE_FIELDS, so `changes: { area: { to: x } }` with a declared custom field, or `sprint`, `release`, `depends_on`, `created`, never matches; under `not:` the rule always acts. DEV-1884's name check accepts these names there, as its ticket asked.
 
@@ -46,3 +48,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-26T17:48:58.791581+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-26T17:49:07.942341+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1952022ca702c7a29608dd1479d5284e1da8a597f4f3d0755a1803cecaadaab6

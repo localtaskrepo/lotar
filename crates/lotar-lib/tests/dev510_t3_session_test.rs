@@ -104,6 +104,16 @@ impl Harness {
         }
     }
 
+    /// Date the sessions' last use two hours back, past `continue_within_minutes`.
+    fn age_sessions(&self) {
+        let sessions = self.fixtures.get_temp_path().join("harnessmux/state/sessions");
+        for entry in std::fs::read_dir(sessions).unwrap().flatten().filter(|entry| entry.path().extension().is_some_and(|ext| ext == "json")) {
+            let mut record: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(entry.path()).unwrap()).unwrap();
+            record["last_used"] = (Timestamp::now() - SignedDuration::from_hours(2)).to_string().into();
+            std::fs::write(entry.path(), record.to_string()).unwrap();
+        }
+    }
+
     fn args(&self) -> String {
         std::fs::read_to_string(self.dir.join("args")).unwrap_or_default()
     }
@@ -278,14 +288,31 @@ fn a_t3_job_taken_over_before_its_thread_id_was_saved_ends_with_that_thread() {
     assert!(harness.linked());
 }
 
+/// DEV-1871: T3 Code's server is away at the takeover, so nobody can tell whether the job has a thread: the job pauses,
+/// and once the server answers its retry looks for that thread and goes on there, also after a long outage. No second
+/// thread starts.
 #[test]
-fn a_t3_job_taken_over_before_its_thread_id_was_saved_fails_when_t3_cant_list_its_threads() {
+fn a_t3_job_taken_over_before_its_thread_id_was_saved_waits_for_t3_and_goes_on_in_that_thread() {
     // lotar's wait for harnessmux's lookup of the thread, 30s, ends undecided either way while T3 can't list threads.
     let _lookup = EnvVarGuard::set("LOTAR_TEST_T3_THREAD_LOOKUP_MS", "300");
-    let (_harness, job) = take_over(true, true, false);
-    assert_eq!(job.status, "failed", "{job:?}");
+    let _retry = EnvVarGuard::set("LOTAR_AGENT_PAUSE_RETRY_SECONDS", "1");
+    let _ttl = EnvVarGuard::set("LOTAR_TEST_SESSION_IDLE_TTL_MS", "1000");
+    let no_worker = EnvVarGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+    let (harness, job) = take_over(true, true, false);
+    assert_eq!(job.status, "paused", "{job:?}");
     let reason = job.summary.or(job.last_message).unwrap_or_default();
-    assert!(reason.contains("can't tell whether that turn made a thread"), "{reason}");
+    assert!(reason.contains("the t3 runner's server doesn't run") && reason.contains("can't tell whether that turn made a thread"), "{reason}");
+    assert!(!harness.dir.join("rule-failed").exists(), "no job_failed rule ran");
+
+    harness.age_sessions();
+    std::fs::remove_file(harness.dir.join("list-fail")).unwrap();
+    drop(no_worker);
+    crate::common::lotar_cmd().unwrap().current_dir(harness.fixtures.get_temp_path()).args(["agent", "worker"]).assert().success();
+    let starts = || harness.calls().matches("thread start").count();
+    wait_for("the retry to send its prompt", || harness.calls().contains("thread send") || starts() > 1);
+    wait_for("the retry to end", || lotar::services::agent_active_jobs::for_ticket(&harness.fixtures.tasks_root, "TEST-1").is_none());
+    assert_eq!(starts(), 1, "{}", harness.calls());
+    assert!(!harness.dir.join("rule-failed").exists(), "no job_failed rule ran");
 }
 
 /// DEV-738: a taken-over t3 job whose session can't be resumed (harnessmux's record is gone) fails instead of

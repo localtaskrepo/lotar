@@ -300,6 +300,7 @@ fn health_holds(dir: &Path, folder: &str, now: Timestamp) -> Vec<QueuePause> {
             Some(QueuePause {
                 reason: PauseReason::Usage,
                 provider: Some(health.provider.clone()),
+                runner: None,
                 message: format!("failing: {}", health.message),
                 since: hold.since,
                 next_try_at: hold.until,

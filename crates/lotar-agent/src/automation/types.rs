@@ -342,7 +342,7 @@ pub struct AutomationJobCondition {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<AutomationFieldCondition>,
     /// The queue pause the job opened (DEV-835): `signing`, `disk`,
-    /// `auth` or `network`. A job that opened none, also one that joined an open pause,
+    /// `auth`, `network` or `runner`. A job that opened none, also one that joined an open pause,
     /// has no value (`exists: false`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pause: Option<AutomationFieldCondition>,

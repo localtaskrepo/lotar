@@ -1,11 +1,11 @@
 title: 'Automation: a misspelled field in a rule''s when: passes config validate, and under not: the rule acts on the tickets it should skip'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-26T14:05:11.465809+00:00
-modified: 2026-12-26T17:42:40.730818+00:00
+modified: 2026-12-26T17:48:30.874316+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -65,6 +65,20 @@ comments:
   author: automation
   text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
   job: job-20261226T174226.992Z-35
+- date: 2026-12-26T17:48:16.640205+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read: `01f4a896c` against `main` (2 unrelated commits ahead), the ticket, fix comment, DEV-1895, DEV-1887 (already in the branch), AGENTS.md.
+    - Every "Done when" holds: `validate_scope` feeds `config validate`, `verify` and `POST /api/automation/set`; the walk covers `all`/`any`/`not`/`current`/`changes`/`custom_fields`; warnings only; any case; global rules know every project's fields; with a wildcard only an unused near miss warns (wildcard is the default, as the doc says).
+    - Names it accepts match what `matches_field_map` handles (`condition_fields()` is built from the same constants).
+    - Reran: `cargo nextest run -E 'test(/dev1884/) | test(/automation/)'` 290 passed; `vitest AutomationView.spec.ts` 4 passed; `npm run test:changed` 16 passed; `oxlint` clean.
+    - Ticket example with the branch binary: `config validate` and `verify` give both warnings (`tag` → `tags`, `asignee` → `assignee`), exit 0.
+    - This repo: `config validate`, `--project DEV` and `verify` on the main checkout's `.tasks` give no new warning.
+    - UI: read the fix agent's 12 before/after shots. Took my own after shots (light 1440, dark 390) after a save in a scratch workspace. They match: the warning box shows, and nothing overlaps or overflows.
+    - No stray files, no second branch. Worktree left clean. No minor findings filed.
+  job: job-20261226T174235.248Z-36
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5123953449bc1f955b47800f4c073340ca07a2b09a45c30b7f5f2d36a871c61e
 - attachment: automations-before-light-1920.1e0975461265a7b4f536a12841d1d205.png
@@ -197,4 +211,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6e10576793c376e32efc63c30463602358e1c4a841185eb4ce9f14953f436f83
+- at: 2026-12-26T17:48:29.958726+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, ui
+    new: spare, ui, review-passed
+- at: 2026-12-26T17:48:30.874316+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, ui, review-passed
+    new: spare, ui
 fix_provider: claude

@@ -101,6 +101,7 @@ export function pauseCause(pause: AgentQueuePause) {
         disk: 'the disk is full',
         auth: `the ${provider} login fails`,
         network: `the ${provider} API can't be reached`,
+        runner: `the ${pause.runner ?? 'runner'} runner's server doesn't run`,
         usage: `the ${provider} usage limit is reached`,
     }
     return causes[pause.reason]
@@ -205,7 +206,7 @@ function itemsOf(folder: QueueFolder, machine?: StatusMachine | null): QueueItem
               ? ` (${pause.message})`
               : ''
         list.push({
-            key: `pause:${pause.reason}:${pause.provider ?? ''}`,
+            key: `pause:${pause.reason}:${pause.runner ?? pause.provider ?? ''}`,
             kind: 'pause',
             label: holdLabel('pause'),
             text: `${what}${job}; one held job tries again ${formatRelativeTime(pause.next_try_at)}`,

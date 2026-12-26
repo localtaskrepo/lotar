@@ -510,12 +510,13 @@ pub(super) fn end_session(job_id: &str, session: &harnessmux::Session) {
     }
 }
 
-/// End the network pause of the job's provider, which just answered it.
-fn end_network_pause(job_id: &str, tasks_dir: &std::path::Path) {
-    let job = JOB_REGISTRY.lock().ok().and_then(|registry| registry.jobs.get(job_id).map(|state| (state.scope.clone(), state.record.started_at.clone())));
+/// End the pauses of the job's provider and runner, which just answered it.
+fn end_reached_pauses(job_id: &str, tasks_dir: &std::path::Path) {
+    let job = JOB_REGISTRY.lock().ok().and_then(|registry| registry.jobs.get(job_id).map(|state| (pause_scope(state), state.record.started_at.clone())));
     let Some((scope, Some(started_at))) = job else { return };
     for pause in AgentQueueService::provider_reached(tasks_dir, &scope, &started_at) {
-        let note = format!("The {} API answers again, so the queue's pause (since {}) ended: the jobs it held start.", scope.provider, pause.since);
+        let answers = pause.runner.as_ref().map_or_else(|| format!("{} API", scope.provider), |runner| format!("{runner} runner's server"));
+        let note = format!("The {answers} answers again, so the queue's pause (since {}) ended: the jobs it held start.", pause.since);
         update_job(job_id, |state| {
             record_and_emit(state, "agent_job_progress", Some(note.clone()));
         });
@@ -795,7 +796,7 @@ pub(super) fn drive_turns(
             EventBody::ToolStarted { id, title, kind, input, locations } => {
                 tool_called = true;
                 if !std::mem::replace(&mut reached, true) {
-                    end_network_pause(job_id, tasks_dir);
+                    end_reached_pauses(job_id, tasks_dir);
                 }
                 tool_entry(tools.started(id, tools::ToolFields { title: Some(title), kind, input, locations }, at, prefixes));
             }

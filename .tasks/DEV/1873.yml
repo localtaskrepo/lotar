@@ -1,11 +1,11 @@
 title: 'Search keeps accents on letters beyond Latin Extended-A: frati doesn''t find frați, viet doesn''t find việt'
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-26T11:11:13.029097+00:00
-modified: 2026-12-26T13:13:33.389280+00:00
+modified: 2026-12-26T17:47:22.863608+00:00
 relationships:
   related:
   - DEV-1865
@@ -40,8 +40,22 @@ comments:
       reason: the merge runs the full suites
     next: Review, then merge after DEV-1865
   job: job-20261226T111652.027Z-132
+- date: 2026-12-26T17:47:10.527841+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `5f8db522c`, which adds 169 letters to `fold_accent` and a test in `crates/lotar-core/src/utils/text_search.rs`. `b8d0f1c10` (DEV-1865) is already on main as `7b1638622`, and its `text_search.rs` is identical there.
+    - **Table checked against Python's `unicodedata`:** every lowercase letter in U+0080 to U+1FFF that splits into an ASCII letter plus marks in U+0300 to U+036F is in the table, none are missing, and each maps to its base letter. `ǣ` `ǽ` `ǿ` map to `ae`/`o` on purpose, the same as `æ`/`ø`.
+    - **Failing test first:** `ignores_accents_beyond_latin_extended_a` with the old table fails at line 758. With the fix, the 18 `text_search` tests pass (`cargo nextest run -p lotar-core -E 'test(text_search)'`).
+    - **Done when:** all three forms match each other, also with `-word` and in uppercase. `/viet/` still doesn't match, and the Cyrillic test `keeps_marks_on_letters_outside_latin` passes unchanged.
+    - **Lint:** `cargo clippy -p lotar-core --all-targets -D warnings` and `rustfmt --check` are clean.
+    - **Merge:** rebasing onto main drops `b8d0f1c10` and applies cleanly (`git merge-tree --merge-base b8d0f1c10 main HEAD`). A plain merge against the old merge base would conflict.
+    - **Findings:** none. No stray files.
+  job: job-20261226T174559.926Z-37
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8e707776df8c6c0d601f048006fc700d9c91adbf29b6d23da96b83e7da1a48d2
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4b3e7a2a56c7ce184835db58c9e42525f0ceb2190c37775822e8a458608da631
 description: |-
   `docs/help/list.md` says accents don't matter, but `fold_accent` in `crates/lotar-core/src/utils/text_search.rs` lists only Latin-1 and Latin Extended-A letters. Single-character letters outside it keep their accent: Romanian `ș` `ț` (U+0219, U+021B), Vietnamese `ệ` (U+1EC7), `ǎ`.
 
@@ -95,4 +109,27 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-26T17:46:05.179772+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4b3e7a2a56c7ce184835db58c9e42525f0ceb2190c37775822e8a458608da631
+- at: 2026-12-26T17:47:10.908357+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-passed
+- at: 2026-12-26T17:47:22.863608+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-passed
+    new: health, spare
 fix_provider: claude
