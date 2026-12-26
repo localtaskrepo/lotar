@@ -48,7 +48,6 @@ pub(super) fn render_operation_response(
     applied_defaults: Vec<String>,
     renderer: &OutputRenderer,
     warnings_enabled: bool,
-    _resolved_config: &ResolvedConfig,
 ) {
     let lifecycle = sprint_status::derive_status(&record.sprint, Timestamp::now());
     let summary = SprintSummary::from_record(&record, &lifecycle);

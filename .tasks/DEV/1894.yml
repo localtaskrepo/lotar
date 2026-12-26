@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-26T16:16:57.828060+00:00
-modified: 2026-12-26T19:53:47.709147+00:00
+modified: 2026-12-26T21:10:55.516495+00:00
 effort: 2.28pt
 relationships:
   depends_on:
@@ -83,6 +83,37 @@ comments:
     - **Screenshots:** read the fix agent's before/after shots (open list, waiting list, filter help). Took my own after shots with two projects that treat `Shipped` differently: Open tile → 7 tasks with OPS's done `Shipped` left out, Waiting tile → 1 task (light 1440, dark 390). No visual problems.
     - **Findings:** none blocking, no tickets filed.
   job: job-20261226T193437.288Z-25
+- date: 2026-12-26T21:10:48.467431+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1894` is in `main`.
+
+    - Rebased `agent/DEV-1894` onto `main` (`e3159ec97dd2`): `308d61f38ef2`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 15 min on `308d61f38ef2`: https://github.com/localtaskrepo/lotar/actions/runs/52006456182
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1894` onto `main` (`b8eb7f3355b8`): `1110e4892132`
+    - The CI run passed on `308d61f38ef2`, and the rebase onto `main` was clean: `1110e4892132` landed without a new run
+    - Fast-forwarded `main` to `1110e4892132`
+    - Amended the pending `.tasks` changes into the merged commit: `eba402260b83`
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/1899.yml
+    ```
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: eba402260
+      what: 'DEV-1894 Insights drill-downs filter open work by status name: across projects with different done_states they can list tasks that count as done'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52006456182, on `308d61f38ef2` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52006456182, on `308d61f38ef2` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52006456182, on `308d61f38ef2` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9f6be220c518dcf52777a6bbdbf01863f0f546efd44ea1c8bb746d364d35a4d9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8c7abed44fbb1c734328f16d0e6353cbeb84a1728dde37f80eda02a2b2102b08
@@ -144,6 +175,7 @@ tags:
 - insights
 - ui
 - spare
+- live-pending
 history:
 - at: 2026-12-26T16:17:00.663860+00:00
   actor: claude
@@ -258,4 +290,10 @@ history:
   - field: tags
     old: insights, ui, spare, review-passed
     new: insights, ui, spare
+- at: 2026-12-26T21:10:55.516495+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: insights, ui, spare
+    new: insights, ui, spare, live-pending
 fix_provider: claude

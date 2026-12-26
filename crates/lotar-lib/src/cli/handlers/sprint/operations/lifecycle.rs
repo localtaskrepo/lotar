@@ -50,15 +50,7 @@ pub(crate) fn handle_start(start_args: &SprintStartArgs, tasks_root: &Path, rend
     let request = SprintUpdateRequest { actual_started_at: Some(Some(start_instant.to_rfc3339())), ..update_request(target_id) };
     let outcome = write(&mut context.storage, &request, renderer).map_err(|err| format!("Failed to start sprint: {}", err))?;
 
-    render_operation_response(
-        SprintOperationKind::Start,
-        outcome.record,
-        outcome.warnings,
-        outcome.applied_defaults,
-        renderer,
-        warnings_enabled,
-        &context.resolved_config,
-    );
+    render_operation_response(SprintOperationKind::Start, outcome.record, outcome.warnings, outcome.applied_defaults, renderer, warnings_enabled);
 
     Ok(())
 }
@@ -99,15 +91,7 @@ pub(crate) fn handle_close(close_args: &SprintCloseArgs, tasks_root: &Path, rend
 
     let review_record = if close_args.review { Some(outcome.record.clone()) } else { None };
 
-    render_operation_response(
-        SprintOperationKind::Close,
-        outcome.record,
-        outcome.warnings,
-        outcome.applied_defaults,
-        renderer,
-        warnings_enabled,
-        &context.resolved_config,
-    );
+    render_operation_response(SprintOperationKind::Close, outcome.record, outcome.warnings, outcome.applied_defaults, renderer, warnings_enabled);
 
     if let Some(record) = review_record.as_ref() {
         super::super::reporting::render_sprint_review(&context.storage, record, renderer);

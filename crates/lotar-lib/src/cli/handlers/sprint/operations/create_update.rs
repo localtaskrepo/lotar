@@ -34,7 +34,7 @@ pub(crate) fn handle_create(create_args: &SprintCreateArgs, tasks_root: &Path, r
         }
     };
 
-    render_operation_response(SprintOperationKind::Create, record, warnings, applied_defaults, renderer, warnings_enabled, &resolved_config);
+    render_operation_response(SprintOperationKind::Create, record, warnings, applied_defaults, renderer, warnings_enabled);
 
     Ok(())
 }
@@ -82,7 +82,7 @@ pub(crate) fn handle_update(update_args: &SprintUpdateArgs, tasks_root: &Path, r
         }
     };
 
-    render_operation_response(SprintOperationKind::Update, record, warnings, applied_defaults, renderer, warnings_enabled, &resolved_config);
+    render_operation_response(SprintOperationKind::Update, record, warnings, applied_defaults, renderer, warnings_enabled);
 
     Ok(())
 }
