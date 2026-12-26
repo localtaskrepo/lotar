@@ -319,6 +319,25 @@ pub(super) fn run_job(
     } else {
         prepare_worktree(&tasks_dir, &ticket_id, &config)
     };
+    let ticket_branch = build_worktree_branch(&config.agent().agent_worktree.branch_prefix, &sanitize_worktree_token(&ticket_id));
+    // Changes from before this job aren't its work (DEV-1854). A detached
+    // worktree may be in the middle of a rebase: it stays as it is.
+    let mut kept_changes = None;
+    let prepared = prepared.and_then(|mut context| {
+        if let Some(path) = context.worktree_path.as_ref().filter(|_| commit_retry.is_none() && context.worktree_branch.is_some()) {
+            let continued = continued.as_ref().map(|record| record.name.as_str());
+            let note = match settle_left_changes(&job_id, &tasks_dir, &ticket_id, path, &ticket_branch, continued)? {
+                LeftChanges::None => None,
+                LeftChanges::Moved(note) => Some(note),
+                LeftChanges::Kept(note) => {
+                    kept_changes = Some(note.clone());
+                    Some(note)
+                }
+            };
+            context.note = join_notes(context.note.take(), note);
+        }
+        Ok(context)
+    });
     let worktree_context = match prepared {
         Ok(context) => {
             update_job(&job_id, |state| {
@@ -371,7 +390,7 @@ pub(super) fn run_job(
             record_and_emit(state, "agent_job_progress", Some(note.clone()));
         });
     }
-    let ticket_ref = format!("refs/heads/{}", build_worktree_branch(&config.agent().agent_worktree.branch_prefix, &sanitize_worktree_token(&ticket_id)));
+    let ticket_ref = format!("refs/heads/{ticket_branch}");
 
     // Other processes see the job, and can ask to cancel it or send it a
     // message (DEV-279). The record names the session before the runner
@@ -405,6 +424,9 @@ pub(super) fn run_job(
     };
     if let Some((record, events)) = handoff_from.as_ref() {
         prompt.append("Handoff", &handoff_text(&tasks_dir, &ticket_id, &ticket_ref, record, events, handoff_why));
+    }
+    if let Some(path) = worktree_context.worktree_path.as_ref() {
+        prompt.append("Uncommitted changes from before this job", &left_changes_text(path, &ticket_branch, kept_changes.as_deref()));
     }
     let env = job_env(&job_id, &tasks_dir, &ticket_id, &config, &profile, runner_kind);
     #[cfg(feature = "machine")]

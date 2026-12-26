@@ -1,14 +1,135 @@
 title: 'A killed job''s uncommitted changes are committed as the next job''s work: a review''s test revert undid the fix'
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-26T02:13:18.452983+00:00
-modified: 2026-12-26T02:14:18.044593+00:00
+modified: 2026-12-26T08:00:15.106735+00:00
 effort: 2.24pt
+relationships:
+  related:
+  - DEV-1860
+comments:
+- date: 2026-12-26T02:26:59.705098+00:00
+  author: claude
+  text: |-
+    A killed job's uncommitted changes are no longer committed as the next job's work; they are kept, and later jobs are told.
+
+    - **At job start:** lotar moves changes it finds in the ticket's worktree to a commit on no branch, `refs/lotar/left/<branch>/<commit>`. The job starts on the branch as committed.
+    - **Told:** the job log names the commit and the last job. The prompt of this and every later job on the ticket names it, with how to bring back what is still needed.
+    - **Exceptions:** changes stay in place for a paused job's retry and for a job that continues the same session (its prompt says so), for a commit-only retry and in a worktree without a branch.
+    - **Also affected:** your own uncommitted edits in a ticket's worktree move to such a commit too. lotar never deletes these refs.
+    - **Test:** `a_killed_jobs_changes_are_kept_and_told_but_not_committed_as_the_next_jobs_work` in `crates/lotar-lib/tests/agent_safety_test.rs`. Without the fix it failed on the commit `SAFE-1: changes from the safety agent`.
+    - **Code:** `crates/lotar-agent/src/services/agent_job_service/left_changes.rs`, called from `run.rs`; `hosted.rs` also pushes the refs to an agent host. Docs: `docs/help/agent.md`.
+    - No overlap with main; no guidance corrections.
+  report:
+    commits:
+    - hash: c0b1207d75c3854fb87d55b826d56cf3b8789928
+      what: the fix, its tests and docs
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: its parts run separately, in parallel
+    - command: cargo nextest run (agent_safety, dev503, dev605, agent_automation, lotar-agent job tests)
+      result: passed
+      reason: 626 of 627 at first; the new test read the prompt from the wrong place, fixed and rerun alone
+    - command: npm run test:changed
+      result: passed
+    - command: push of the saved changes to a real agent host
+      result: not_run
+      reason: no test covers it with such a ref
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    next: review
+  job: job-20261226T021351.521Z-78
+- date: 2026-12-26T03:04:55.554093+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `c0b1207d7` (only commit on `agent/DEV-1854` beyond main; branch and HEAD agree). Main is 1 commit ahead (`4c1605fe2`, web sort), no overlap.
+    - Done when 1: `a_killed_jobs_changes_are_kept_and_told_but_not_committed_as_the_next_jobs_work` in `crates/lotar-lib/tests/agent_safety_test.rs` kills a job with a tracked edit and a new file, runs an idle job, and asserts `main..agent/<ticket>` is empty. Without `settle_left_changes` the end-of-job commit would make it fail, as the fix comment says.
+    - Done when 2: the changes go to `refs/lotar/left/<branch>/<commit>` (test checks both files are in it), the job log names the commit and the killed job, and the prompt of the next and a later job names it.
+    - Paused retry, continued session, commit-only retry and detached worktree keep changes in place; `goes_on_from` has a unit test. Documented in `docs/help/agent.md`, including the changed line on ≤100 missing files.
+    - `hosted.rs` push adds a glob refspec; checked in a scratch repo that `git push` with a glob that matches no ref exits 0.
+    - Reran: `cargo nextest run --cargo-profile dev -E 'test(/^agent_safety_test::/)'` 58 passed; `left_changes` unit test passed; `npm run lint` passed. Worktree left clean.
+    - Not rerun: `npm run test:changed`, full suites (merge runs them). No new tickets filed.
+  job: job-20261226T030012.950Z-6
+- date: 2026-12-26T03:26:30.483587+00:00
+  author: automation
+  text: "lotar's merge needs the merge agent: the check `npm run -s lint:agent` failed, and again when rerun on its own:\n```\nerror: Request failed after 3 retries in 12.1s\n  cause: Failed to fetch: https://pypi.org/simple/zizmor/\n  cause: error sending request for url (https://pypi.org/simple/zizmor/)\n  cause: client error (Connect)\n  cause: dns error\n  cause: error resolving DNS\n  cause: failed to lookup address information: nodename nor servname provided, or not known\n```.\n\n- Rebased `agent/DEV-1854` onto `main` (`4c1605fe2462`): `ad0956700d63`\n- Deleting `merge/DEV-1854` on `origin` failed: \nPlease make sure you have the correct access rights\nand the repository exists.\n- Ran the checks here, under the machine's check lock: lost GitHub while the CI run https://github.com/localtaskrepo/lotar/actions/runs/51888775025 ran\n- Waited 2 min for the machine's check lock, held by lotar's merge checks of HARN-280 in /Volumes/Builds/worktrees/harnessmux/HARN-280 (pid 5340), since 03:23 UTC, with 6 of 14 cores"
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: failed
+      reason: first run
+    - command: npm run -s lint:agent
+      result: failed
+      reason: rerun
+    next: The merge agent takes over in a new session
+- date: 2026-12-26T03:29:51.427774+00:00
+  author: automation
+  text: The merge agent's job job-20261226T031238.012Z-13 failed (lotar agent logs job-20261226T031238.012Z-13); the fix agent retries it on branch agent/DEV-1854.
+- date: 2026-12-26T03:35:08.998803+00:00
+  author: automation
+  text: The fix agent's job job-20261226T033135.424Z-48 failed (lotar agent logs job-20261226T033135.424Z-48); @fix-retry retries it on branch agent/DEV-1854.
+- date: 2026-12-26T03:38:27.077750+00:00
+  author: automation
+  text: 'The fix agent''s job job-20261226T033510.225Z-59 failed again (lotar agent logs job-20261226T033510.225Z-59). @fix-fable takes it in a new thread: it researches the failure and may split the ticket (owner 2026-12-19, STD-1179). A failure after that goes to the stuck list.'
+- date: 2026-12-26T03:41:53.680811+00:00
+  author: automation
+  text: 'Stuck: the fix job failed on its fix profile, on @fix-retry and on @fix-fable after research; last job job-20261226T033828.360Z-70 (lotar agent logs job-20261226T033828.360Z-70). It waits Blocked and unassigned on the stuck list (owner 2026-12-19, STD-1179, STD-1181): an agent that removes tag stuck and assigns @fix continues it.'
+- date: 2026-12-26T07:29:35.247004+00:00
+  author: claude
+  text: |-
+    The fix is ready to merge as it is: the failed merge and fix jobs were a network outage, not a fault in the work.
+
+    - **Cause:** from about 03:26 to 03:41 UTC this Mac couldn't resolve names. The merge's lint couldn't reach `pypi.org`; the merge, fix, fix-retry and fix-fable agents couldn't reach the Claude API (`ENOTFOUND`).
+    - **Now:** the lint that failed passes, and CI run https://github.com/localtaskrepo/lotar/actions/runs/51888775025 finished green on `ad0956700` after the merge had lost contact with it.
+    - **For the reviewer:** `git range-diff` shows `ad0956700` is the same patch as the reviewed `c0b1207d7`, only rebased. I changed no files.
+    - **Overlap:** none, main has nothing beyond the branch's base.
+    - **Left over:** `merge/DEV-1854` is still on `origin`, at this same commit; the merge can reuse or delete it.
+    - **Why the outage used every retry:** lotar's harnessmux 0.6.3 calls this error not retryable. HARN-204 fixed that but isn't in a release yet; filed as a related ticket.
+  report:
+    commits:
+    - hash: ad0956700
+      what: the fix, its tests and docs (unchanged, c0b1207d7 rebased onto main)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^agent_safety_test::/) or test(/left_changes/)'
+      result: passed
+      reason: 59 tests
+    - command: GitHub Actions run 51888775025 on ad0956700
+      result: passed
+    - command: npm run test:changed
+      result: not_run
+      reason: passed before the rebase, and CI ran the full suites on this commit
+    next: review, then merge
+  job: job-20261226T072546.009Z-30
+- date: 2026-12-26T08:00:05.119457+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `ad0956700`, the only commit on `agent/DEV-1854` beyond main (`4c1605fe2`); branch and HEAD agree. `git range-diff` shows it is the same patch as `c0b1207d7`, which passed review before the rebase.
+    - Done when 1: `a_killed_jobs_changes_are_kept_and_told_but_not_committed_as_the_next_jobs_work` (`crates/lotar-lib/tests/agent_safety_test.rs`). I turned off the `settle_left_changes` call in `run.rs` and it failed ("nothing is committed as the next job's work"), then I put the file back.
+    - Done when 2: the changes go to `refs/lotar/left/<branch>/<commit>`. The job log names that commit and the killed job, and the prompts of the next and later jobs name it (`left_changes.rs`). `docs/help/agent.md` describes this.
+    - Main has had no new commits to `run.rs`, `hosted.rs` or `agent.md` since the branch's base.
+    - Reran: `cargo nextest run --cargo-profile dev -E 'test(/^agent_safety_test::/) | test(/left_changes/)'`: 59 passed. `npm run lint` passed. The `worktree.ts create` setup passed. The worktree is clean.
+    - Not run: `npm run test:changed` and the full suites (the merge runs them).
+    - Not UI work. No new findings, no tickets filed.
+  job: job-20261226T075731.479Z-7
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5fe683612aabffbf9f54a24a70a434989e548dbe043112f72d72f25de595f645
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7b51f318ad216be33e7b5e96f2597e5ad179d38ade484f337e4207e5233d4af0
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A78c735e351f5d37ea77c71d772acf60ac038e083c58f022cefdbfc05dbd9ca0a
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A07638a306f8bfe2a9f692e4b1beb54217198d6012dde2c941f0c43e14e746389
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5104f69d64d5f01d721edd522c76baba448488d1dd99f87a0fafad84b95c4f1a
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab0e63e286b5a12030acc82a9d8a8c9b281a5a6f4c0392cf3d0904c97b6d8840f
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A50b0bd822a12a1ff492047eba6eee22ba9f987cbdba40f15200376917990d82f
 description: |-
   A job killed mid-run leaves its uncommitted changes in the ticket's worktree. The next job that succeeds there commits them as its own work, even if it changed nothing.
 
@@ -25,11 +146,12 @@ description: |-
   In a test repo: end a worktree job by a signal with a tracked file changed, run a second job on the ticket that changes nothing, then look at `git log` on the ticket branch.
 
   ## Done when
-  - [ ] A test that failed before the fix shows that changes left by a killed job aren't committed under a later job that didn't make them
-  - [ ] The changes aren't lost, and the next job is told about them
+  - [x] A test that failed before the fix shows that changes left by a killed job aren't committed under a later job that didn't make them
+  - [x] The changes aren't lost, and the next job is told about them
 tags:
 - health
 - spare
+- merge-retried
 custom_fields:
   finding: agent:killed-job-leftovers-committed
 history:
@@ -60,3 +182,159 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5fe683612aabffbf9f54a24a70a434989e548dbe043112f72d72f25de595f645
+- at: 2026-12-26T02:26:59.564064+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+- at: 2026-12-26T02:27:12.892187+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-26T03:00:17.973961+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7b51f318ad216be33e7b5e96f2597e5ad179d38ade484f337e4207e5233d4af0
+- at: 2026-12-26T03:05:25.547953+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-passed
+- at: 2026-12-26T03:05:27.431120+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-passed
+    new: health, spare
+- at: 2026-12-26T03:26:31.684732+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A78c735e351f5d37ea77c71d772acf60ac038e083c58f022cefdbfc05dbd9ca0a
+- at: 2026-12-26T03:29:51.117862+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+  - field: tags
+    old: health, spare
+    new: health, spare, merge-retried
+- at: 2026-12-26T03:31:40.662046+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+- at: 2026-12-26T03:31:41.892055+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A07638a306f8bfe2a9f692e4b1beb54217198d6012dde2c941f0c43e14e746389
+- at: 2026-12-26T03:35:08.322818+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@fix-retry'
+  - field: tags
+    old: health, spare, merge-retried
+    new: health, spare, merge-retried, fix-retried
+- at: 2026-12-26T03:38:26.518067+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix-retry'
+    new: '@fix-fable'
+  - field: tags
+    old: health, spare, merge-retried, fix-retried
+    new: health, spare, merge-retried, fix-retried, retry-fable
+- at: 2026-12-26T03:38:35.242811+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5104f69d64d5f01d721edd522c76baba448488d1dd99f87a0fafad84b95c4f1a
+- at: 2026-12-26T03:41:53.345941+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+  - field: assignee
+    old: '@fix-fable'
+  - field: tags
+    old: health, spare, merge-retried, fix-retried, retry-fable
+    new: health, spare, merge-retried, fix-retried, retry-fable, stuck
+- at: 2026-12-26T07:25:44.841538+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare, merge-retried, fix-retried, retry-fable, stuck
+    new: health, spare, merge-retried
+- at: 2026-12-26T07:25:45.764265+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-26T07:26:21.623209+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-26T07:26:22.971019+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab0e63e286b5a12030acc82a9d8a8c9b281a5a6f4c0392cf3d0904c97b6d8840f
+- at: 2026-12-26T07:29:34.591754+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1860"]}'
+- at: 2026-12-26T07:29:45.933166+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-26T07:57:42.175945+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A50b0bd822a12a1ff492047eba6eee22ba9f987cbdba40f15200376917990d82f
+- at: 2026-12-26T08:00:14.262401+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare, merge-retried
+    new: health, spare, merge-retried, review-passed
+- at: 2026-12-26T08:00:15.106735+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, merge-retried, review-passed
+    new: health, spare, merge-retried
+fix_provider: claude

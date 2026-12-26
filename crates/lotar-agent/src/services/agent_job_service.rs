@@ -71,6 +71,7 @@ mod dispatch;
 mod events;
 mod finalize;
 mod landing;
+mod left_changes;
 mod orphans;
 mod pause;
 mod placement;
@@ -92,6 +93,7 @@ use finalize::*;
 #[cfg(feature = "machine")]
 pub(crate) use host_placement::*;
 pub(crate) use landing::*;
+use left_changes::*;
 pub use orphans::*;
 use pause::*;
 pub(crate) use placement::*;

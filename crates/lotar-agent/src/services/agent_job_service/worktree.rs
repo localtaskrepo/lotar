@@ -132,7 +132,7 @@ pub(super) fn ticket_worktree_path(repo_root: &std::path::Path, config: &Resolve
     Some(branch_worktree(repo_root, &branch).ok().flatten().unwrap_or(configured))
 }
 
-fn join_notes(first: Option<String>, second: Option<String>) -> Option<String> {
+pub(super) fn join_notes(first: Option<String>, second: Option<String>) -> Option<String> {
     match (first, second) {
         (Some(first), Some(second)) => Some(format!("{first} {second}")),
         (first, second) => first.or(second),

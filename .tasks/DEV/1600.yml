@@ -1,11 +1,10 @@
 title: GET /api/status often takes 5 to 33 s on the standards server, while other requests take under 2 s
-status: HelpNeeded
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: mallox
 created: 2026-12-22T23:08:41.030542+00:00
-modified: 2026-12-25T18:17:33.844819+00:00
+modified: 2026-12-26T08:29:35.793752+00:00
 effort: 2.22pt
 relationships:
   blocks:
@@ -617,6 +616,23 @@ comments:
 - date: 2026-12-25T18:17:26.122244+00:00
   author: claude
   text: DEV-1835 (`de29e4f46`, branch `agent/DEV-1835`) also changes `crates/lotar-agent/src/services/agent_active_jobs.rs`. A trial merge with `agent/DEV-1600` has no conflict, so nothing to do here.
+- date: 2026-12-26T08:01:07.743246+00:00
+  author: mallox
+  text: 'Answer: accept (Yes, drop the 95 % within 1 s goal and close the ticket)'
+  answer:
+    to: 2026-12-25T04:32:45.302472+00:00
+    choice:
+    - accept
+- date: 2026-12-26T08:29:07.308211+00:00
+  author: claude
+  text: |-
+    Closed: you accepted the current speed, so the 95 % within 1 s goal is dropped.
+
+    - **Where it stands**: median 0.46 s, as fast as other requests; 36 of 50 within 1 s and 1 over 5 s (2026-12-24, `0.18.0-next.19`). Before the fixes, 8 of 16 took over 5 s.
+    - **Nothing left to merge**: all fixes are on `main` and live, the last as `ad392bc01`. No code changed in this job.
+    - **Done when**: the 95 % line now says it was dropped, with your answer.
+    - **Next**: DEV-1778 (two busy background threads of this server) waited for this ticket and can go on.
+  job: job-20261226T080120.052Z-8
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A20675fd6adfff723cf008a3fd9a27f7e6bd865831b5eb60b740ab3960aa678b0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A761327f562477bd72627b3aed9935600a2fb82f7ee547e22cd046f3b917d6cdc
@@ -634,6 +650,7 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adecb44a52530bff0e4de322a9509d1415e2a0d32e1b41558e95a00a5860067c4
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4e296cff2ba9ce61a2ff6c23026ab7405a6c7f3240dbc8d1c067cca54cca905c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7b10b63e62c84cd69c836625c672d590c599dbb02d96e97e0985313973fde85f
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5f2c5b64fd636295e74c007aa562ed66e0c069129b7d8bf030c669ac58ee06d7
 description: |-
   `GET /api/status` on the standards server often takes 5 to 33 s while other requests to the same process answer in under 2 s. staff's stall alarm (STAF-191) gave a feed 5 s and so missed 52 looks at the queues; it now waits 45 s, but the status page still gives up after 5 s and shows no feed.
 
@@ -656,13 +673,12 @@ description: |-
 
   ## Done when
   - [x] The part that takes the time is named here, with timings from a build with symbols on a copy of the served folders, or from the live server.
-  - [ ] `/api/status` answers within 1 s in 95 % of requests, also while agent jobs write tickets, measured before and after.
+  - Dropped (owner 2026-12-26: "Yes, drop the 95 % within 1 s goal and close the ticket"): `/api/status` answers within 1 s in 95 % of requests. Last measured 2026-12-24 on `0.18.0-next.19`: 36 of 50 within 1 s, median 0.46 s, 1 over 5 s.
   - [x] A test covers the cause.
   - [x] After the release, 50 requests to the live standards server over 10 minutes with agent jobs running: how many took over 5 s, noted here. 2026-12-24 on `0.18.0-next.11`, 12 to 13 jobs running: 0 of 50 over 5 s (slowest 4.86 s, median 0.78 s), 31 of 50 within 1 s.
 tags:
 - backend
 - spare
-- triaged
 history:
 - at: 2026-12-22T23:08:43.703217+00:00
   actor: claude
@@ -1166,4 +1182,40 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1835"]}'
+- at: 2026-12-26T08:01:16.311727+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-26T08:28:24.963899+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-26T08:28:33.309681+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, spare, triaged
+    new: backend, spare
+- at: 2026-12-26T08:28:46.486643+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5f2c5b64fd636295e74c007aa562ed66e0c069129b7d8bf030c669ac58ee06d7
+- at: 2026-12-26T08:29:02.486107+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T08:29:35.793752+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
 fix_provider: claude

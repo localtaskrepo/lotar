@@ -1,0 +1,158 @@
+title: lotar stats effort --unit points sorts by hours, so --limit drops the largest groups
+status: Merging
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-26T07:29:23.063955+00:00
+modified: 2026-12-26T08:00:36.841892+00:00
+effort: 2.24pt
+relationships:
+  related:
+  - DEV-1857
+comments:
+- date: 2026-12-26T07:57:09.418854+00:00
+  author: claude
+  text: |-
+    `lotar stats effort` now lists the largest groups of the chosen unit first, so `--limit` keeps those.
+
+    - **`--unit points`**: most points first, equal groups by key.
+    - **`--unit auto`**: groups in hours first, then groups in points, each largest first. Hours and points can't be compared; this keeps the hour rows where they were. `docs/help/stats.md` says so.
+    - **`hours`, `days`, `weeks`**: order unchanged, now covered by a test.
+    - **Test**: `dev1858_effort_order_test.rs` checks text and JSON; its points and auto cases failed before the fix.
+    - **Help corrected**: `auto` picks hours or points per group, not for the whole list.
+    - No overlap with `main`, no other running threads in this project.
+  report:
+    commits:
+    - hash: e113b6713
+      what: sort stats effort by the chosen unit, tests, help
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run (effort, stats and help tests, 134)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261226T072954.580Z-88
+- date: 2026-12-26T08:00:23.763375+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `e113b6713` (only commit on `main..HEAD`, no newer ticket branch): `effort.rs` sort, new `dev1858_effort_order_test.rs`, `docs/help/stats.md`.
+    - Done when: points sorts by points then key (stable sort over the key-ordered `BTreeMap`); auto puts hour rows before point rows, each largest first, as the help now says; hours/days/weeks unchanged and tested; text and JSON both checked.
+    - Failed before: with main's `effort.rs` the points and auto tests fail, the time-units test passes; with the fix all 3 pass.
+    - Reran: `cargo nextest ... -E 'test(/effort|stats|help/)'` 134 passed; `cargo clippy --all-targets --all-features -D warnings` clean; `rustfmt --check` and `prettier --check` on the changed files clean. `worktree.ts create` ran fine.
+    - Nothing outside scope, no stray files, not UI work. No minor findings, no tickets filed.
+  job: job-20261226T075720.897Z-3
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A478f769a2ceda230b5419bdf6140a1d8e243a41b3c94b294ccba0dfee1ca7bd3
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abde0b49a6e0e80fee04cdb2d391880f52ea88c7a0db94162e9e12c3e1785ce53
+description: |-
+  `lotar stats effort` always sorts its rows by hours, whatever `--unit` says. With points every group has 0 hours, so the rows come out by name, and `--limit` (default 20) cuts groups by name instead of size.
+
+  Reproduced with `0.18.0-next.38` in a scratch project (amy 1pt, ben 2pt, zoe 40pt, dan 1h):
+
+  ```
+  $ lotar stats effort --by assignee --unit points --limit 2
+         0pt  dan
+         1pt  amy
+  ```
+
+  zoe's 40pt, the largest, is missing. `--unit auto` has the same problem.
+
+  Cause: `crates/lotar-lib/src/cli/handlers/stats/effort.rs`, "Sort by hours desc", before `take(limit)`.
+
+  ## Done when
+
+  - [x] `--unit points` lists the groups with the most points first, then by key, and `--limit` keeps those.
+  - [x] `--unit auto` has a defined order for rows in hours and rows in points; `docs/help/stats.md` says which.
+  - [x] `hours`, `days` and `weeks` keep their order.
+  - [x] A test that failed before the fix covers `--unit points --limit`, in text and JSON.
+tags:
+- spare
+history:
+- at: 2026-12-26T07:29:25.978762+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.24pt
+- at: 2026-12-26T07:29:54.175282+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-26T07:29:54.353099+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-26T07:53:12.023270+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-26T07:53:13.169396+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A478f769a2ceda230b5419bdf6140a1d8e243a41b3c94b294ccba0dfee1ca7bd3
+- at: 2026-12-26T07:57:08.643865+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T07:57:08.860491+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T07:57:09.081411+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T07:57:09.258224+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T07:57:20.300033+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-26T07:58:08.037613+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abde0b49a6e0e80fee04cdb2d391880f52ea88c7a0db94162e9e12c3e1785ce53
+- at: 2026-12-26T08:00:36.448509+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-26T08:00:36.841892+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude

@@ -1,0 +1,62 @@
+title: Sprint summary guesses blocked tickets from the status name instead of reading issue.blocked_states
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-26T07:32:41.399603+00:00
+modified: 2026-12-26T07:34:00.186487+00:00
+effort: 2.24pt
+relationships:
+  related:
+  - DEV-1480
+  - DEV-1781
+  - DEV-1856
+  - DEV-1861
+description: |-
+  `lotar sprint summary` (and the REST and MCP summary, which share the code) calls a ticket blocked when its status name contains "block". AGENTS.md (owner 2026-12-19, DEV-1480) forbids guessing a status role from its name. DEV-1781 fixed the same guess in the web's Blocked chip; DEV-1856 covers only won't-do names.
+
+  **Where:** `determine_blocked_statuses_from_config` in `crates/lotar-tasks/src/services/sprint_metrics.rs` (also reads branch aliases) and the `contains("block")` in `summarize_sprint_tasks`, `crates/lotar-tasks/src/services/sprint_reports.rs`.
+
+  **Reproduced** with `0.18.0-next.38` in a scratch project with `states: [Todo, InProgress, Unblocked, OnHold, Done]` and `blocked_states: [OnHold]`, one sprint ticket in Unblocked and one in OnHold:
+
+  ```
+  ⚠️  1 blocked task(s) require attention:
+    - ABC-1: one [Unblocked]
+  ```
+
+  The OnHold ticket, the one that is blocked, is missing.
+
+  ## Done when
+  - [ ] In that setup the summary lists only the OnHold ticket, as text and in JSON (`metrics.blocked`, `blocked_tasks`), over CLI, REST and MCP.
+  - [ ] Each ticket is judged by its own project's `issue.blocked_states`, as done states are, so a sprint across projects is right.
+  - [ ] `issue.blocked_states` unset or `[]`: no ticket counts as blocked, whatever its status is called (as DEV-1781 does).
+  - [ ] A ticket in a done status never counts as blocked, as today.
+  - [ ] No code in the sprint services looks for "block" in a status name or branch alias.
+  - [ ] A test that fails before the fix covers other status names, the unset key and two projects.
+  - [ ] `docs/help/sprints.md` says which config key decides it.
+tags:
+- health
+- spare
+history:
+- at: 2026-12-26T07:32:47.336573+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.24pt
+- at: 2026-12-26T07:33:03.532751+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1861"]}'
+- at: 2026-12-26T07:33:59.781700+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-26T07:34:00.186487+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

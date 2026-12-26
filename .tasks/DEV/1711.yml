@@ -1,11 +1,11 @@
 title: New worktrees lack npm workspace folders' own node_modules, so agents run npm ci and lose the shared clone
-status: Blocked
+status: Todo
 priority: High
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-24T10:41:04.177841+00:00
-modified: 2026-12-24T13:50:26.925521+00:00
+modified: 2026-12-26T08:36:56.859772+00:00
 due_date: 2026-12-25
 effort: 2.36pt
 relationships:
@@ -131,6 +131,14 @@ comments:
       reason: v0.18.0-next.11 lacks 7befebaee
     next: 'On 2026-12-25: confirm `git merge-base --is-ancestor 7befebaee v<installed version>`, then run the ticket''s check on a gairola job worktree made after that upgrade'
   job: job-20261224T134839.410Z-69
+- date: 2026-12-26T08:36:56.859772+00:00
+  author: claude
+  text: |-
+    Wait over: the installed lotar has the fix, so the last check can run.
+
+    - `lotar --version` prints `0.18.0-next.39`; `git merge-base --is-ancestor 7befebaee v0.18.0-next.39` passes.
+    - Due 2026-12-25 passed with no `depends_on`: set Todo, assigned @fix (LOCA-1623).
+    next: Make a gairola job worktree and run the ticket's check (`infra/cloudflare/node_modules` present, `npm run -s typecheck` passes without `npm ci`).
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad5e5fb73ad3768486b43d84a81e5505020554b8f0a6e6d7d79583a8c2ba1b1a9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad420bf0b4b771b82de471c8c140a9f545e7f63fe3f652b81f612b4ae3414df76
@@ -304,4 +312,10 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-26T08:36:56.132544+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: Todo
 fix_provider: claude

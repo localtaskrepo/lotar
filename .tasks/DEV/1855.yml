@@ -1,14 +1,127 @@
 title: Web calendar draws a sprint planned by length one day too long, so back-to-back sprints overlap
-status: Todo
+status: HelpNeeded
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-26T02:13:28.077158+00:00
-modified: 2026-12-26T02:13:34.481273+00:00
+modified: 2026-12-26T07:51:31.988831+00:00
 effort: 2.24pt
 relationships:
   related:
   - DEV-1853
+comments:
+- date: 2026-12-26T02:42:02.921861+00:00
+  author: claude
+  text: |-
+    A sprint planned as `2w` now covers 14 days in the web calendar, and the next sprint starts on the day after. Ready for review.
+
+    - **Fix** (`view/utils/sprintCalendar.ts`): without a planned end, the last day is counted from the length in calendar days. `computed_end` is no longer drawn as a day.
+    - **Planned end:** a sprint with an end date still shows that date as its last day.
+    - **Started late or early:** the length counts from the actual start, as on the server.
+    - **Clock changes:** spring and autumn both give 14 days, also when the server is in a zone without clock changes.
+    - **Also fixed:** the calendar now reads lengths such as `2 wks`, which the server already accepted.
+    - **Old test:** the first case in `sprintCalendar.spec.ts` had a `computed_end` with neither a length nor a planned end, which the server never sends. It now has a planned end.
+    - **Tests:** new unit cases failed before the fix. New smoke spec `ui.calendar-sprint-length` fails on the old page and passes on the new one.
+    - **Overlap:** none; no new commits on `main`, no other lotar job running.
+
+    Screenshots: look at 17 and 18 January and 1 February.
+
+    - [calendar-after-dark-1440](attachment:calendar-after-dark-1440.b0c7f1ad55cf64810c7bd2cecfeb6490.png)
+    - [calendar-after-dark-1920](attachment:calendar-after-dark-1920.943daeec5a95b63e4806588ac1048ac9.png)
+    - [calendar-after-dark-390](attachment:calendar-after-dark-390.0015b49fd7241328bb431a5a1c977684.png)
+    - [calendar-after-light-1440](attachment:calendar-after-light-1440.0d3a443126b77eb92e0bff2855f51cfe.png)
+    - [calendar-after-light-1920](attachment:calendar-after-light-1920.5ff8c01ed98a2141bce996b453a25d8d.png)
+    - [calendar-after-light-390](attachment:calendar-after-light-390.e71de0ac3fb76a758ca78d9c61e4f5a6.png)
+    - [calendar-before-dark-1440](attachment:calendar-before-dark-1440.0212e2b3c3c5a9e209844291e13d8375.png)
+    - [calendar-before-dark-1920](attachment:calendar-before-dark-1920.3e4defa4bc4606c0fcfe8d0876e864e8.png)
+    - [calendar-before-dark-390](attachment:calendar-before-dark-390.b2a6f3cdb50196471924ed5aeb510f42.png)
+    - [calendar-before-light-1440](attachment:calendar-before-light-1440.f660f68ba1c36cbdf05e831b4b495844.png)
+    - [calendar-before-light-1920](attachment:calendar-before-light-1920.26f80986149d4f6b5d1c00b03812a3a4.png)
+    - [calendar-before-light-390](attachment:calendar-before-light-390.07e86ed6715d288ee429db627eef5320.png)
+  report:
+    commits:
+    - hash: b014c0e5d
+      what: the fix, unit cases and smoke spec
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:ui:agent -- sprintCalendar sprintDates
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: ran before a last edit that only changed syntax in the unit spec, which was rerun
+    - command: ui.calendar-sprint-length smoke
+      result: passed
+    - command: full npm test and npm run smoke
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261226T022052.576Z-82
+- date: 2026-12-26T03:21:44.972597+00:00
+  author: automation
+  text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
+  job: job-20261226T032141.819Z-21
+- date: 2026-12-26T03:28:54.372179+00:00
+  author: automation
+  text: |-
+    The review job job-20261226T032529.374Z-29 failed (lotar agent logs job-20261226T032529.374Z-29), so the work on branch agent/DEV-1855 isn't merged without a review. Review again, merge it yourself, or WontDo?
+
+    Options:
+    - fix: An agent checks the branch and sends it to review again (recommended)
+    - self: I merge it myself
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: An agent checks the branch and sends it to review again
+      set:
+        assignee: '@fix'
+    - key: self
+      label: I merge it myself
+      set:
+        status: InProgress
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix
+- date: 2026-12-26T03:32:23.226803+00:00
+  author: automation
+  text: The triage job job-20261226T032857.541Z-38 failed (lotar agent logs job-20261226T032857.541Z-38); @triage-codex runs it again.
+- date: 2026-12-26T03:35:47.122463+00:00
+  author: automation
+  text: The triage job job-20261226T033224.047Z-50 failed again (lotar agent logs job-20261226T033224.047Z-50), so the question stands as it is.
+- date: 2026-12-26T07:51:25.347275+00:00
+  author: triage
+  text: |-
+    Answer: fix (An agent checks the branch and sends it to review again)
+
+    Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): the review job failed with 'API Error: Can't reach the API server (ENOTFOUND)', a network outage at 03:28 to 03:35 UTC (the two triage jobs hit it too); the API answers again, so review again.
+  answer:
+    to: 2026-12-26T03:28:54.372179+00:00
+    choice:
+    - fix
+    note: 'Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): the review job failed with ''API Error: Can''t reach the API server (ENOTFOUND)'', a network outage at 03:28 to 03:35 UTC (the two triage jobs hit it too); the API answers again, so review again.'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9c4595cab22349262c096793f8c2e050ffa80545f67519ba995ea06a6892e2d4
+- attachment: calendar-after-dark-1440.b0c7f1ad55cf64810c7bd2cecfeb6490.png
+- attachment: calendar-after-dark-1920.943daeec5a95b63e4806588ac1048ac9.png
+- attachment: calendar-after-dark-390.0015b49fd7241328bb431a5a1c977684.png
+- attachment: calendar-after-light-1440.0d3a443126b77eb92e0bff2855f51cfe.png
+- attachment: calendar-after-light-1920.5ff8c01ed98a2141bce996b453a25d8d.png
+- attachment: calendar-after-light-390.e71de0ac3fb76a758ca78d9c61e4f5a6.png
+- attachment: calendar-before-dark-1440.0212e2b3c3c5a9e209844291e13d8375.png
+- attachment: calendar-before-dark-1920.3e4defa4bc4606c0fcfe8d0876e864e8.png
+- attachment: calendar-before-dark-390.b2a6f3cdb50196471924ed5aeb510f42.png
+- attachment: calendar-before-light-1440.f660f68ba1c36cbdf05e831b4b495844.png
+- attachment: calendar-before-light-1920.26f80986149d4f6b5d1c00b03812a3a4.png
+- attachment: calendar-before-light-390.07e86ed6715d288ee429db627eef5320.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2fe998d2e274f3d875050800a2daa7cf50e7c9857e6d6f861124f6a49776ff58
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6e0c6dbba689a39cb4b290c0c83b7afd86aa0a186b733665f508fb0b6550523c
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab8dfa2f558aeb71f8f2016f3a3a42f5c84d0dc28e6d0a506f662dc3ab3c703a6
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A31afd049836d9c76656dea0ee5510427688b1c05beb9d4a544a522303effcd04
 description: |-
   The web calendar draws a sprint planned by length one day too long. Back-to-back sprints both appear on the changeover day.
 
@@ -23,15 +136,240 @@ description: |-
   **Scope:** only ends that come from the length. A sprint with an explicit planned end date keeps showing that date as its last day. `computed_end` equals the planned end there, so tell the two apart. The first case in `view/__tests__/sprintCalendar.spec.ts` expects a `computed_end` to be drawn as the end day; check whether it has to change.
 
   ## Done when
-  - [ ] A failing test first: two back-to-back `2w` sprints with server-shaped data (`planned_start`, `plan_length`, `computed_end`, `dates`) cover 14 days each and share no day.
-  - [ ] A sprint with an explicit planned end still shows that day as its last.
-  - [ ] Sprints whose length runs across a clock change also show the right number of days.
-  - [ ] The calendar is checked in a browser or by a smoke spec.
+  - [x] A failing test first: two back-to-back `2w` sprints with server-shaped data (`planned_start`, `plan_length`, `computed_end`, `dates`) cover 14 days each and share no day.
+  - [x] A sprint with an explicit planned end still shows that day as its last.
+  - [x] Sprints whose length runs across a clock change also show the right number of days.
+  - [x] The calendar is checked in a browser or by a smoke spec.
 tags:
 - ui
+- spare
+- triaged
+- retry-fix
 history:
 - at: 2026-12-26T02:13:34.481273+00:00
   actor: claude
   changes:
   - field: effort
     new: 2.24pt
+- at: 2026-12-26T02:20:50.862132+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-26T02:20:51.481543+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-26T02:35:53.268135+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-26T02:36:00.209006+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9c4595cab22349262c096793f8c2e050ffa80545f67519ba995ea06a6892e2d4
+- at: 2026-12-26T02:41:36.778739+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-after-dark-1440.b0c7f1ad55cf64810c7bd2cecfeb6490.png
+- at: 2026-12-26T02:41:36.965502+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-after-dark-1920.943daeec5a95b63e4806588ac1048ac9.png
+- at: 2026-12-26T02:41:37.132916+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-after-dark-390.0015b49fd7241328bb431a5a1c977684.png
+- at: 2026-12-26T02:41:37.305193+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-after-light-1440.0d3a443126b77eb92e0bff2855f51cfe.png
+- at: 2026-12-26T02:41:37.471316+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-after-light-1920.5ff8c01ed98a2141bce996b453a25d8d.png
+- at: 2026-12-26T02:41:37.649275+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-after-light-390.e71de0ac3fb76a758ca78d9c61e4f5a6.png
+- at: 2026-12-26T02:41:37.816360+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-before-dark-1440.0212e2b3c3c5a9e209844291e13d8375.png
+- at: 2026-12-26T02:41:37.985542+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-before-dark-1920.3e4defa4bc4606c0fcfe8d0876e864e8.png
+- at: 2026-12-26T02:41:38.152149+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-before-dark-390.b2a6f3cdb50196471924ed5aeb510f42.png
+- at: 2026-12-26T02:41:38.331054+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-before-light-1440.f660f68ba1c36cbdf05e831b4b495844.png
+- at: 2026-12-26T02:41:38.515594+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-before-light-1920.26f80986149d4f6b5d1c00b03812a3a4.png
+- at: 2026-12-26T02:41:38.678162+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-before-light-390.07e86ed6715d288ee429db627eef5320.png
+- at: 2026-12-26T02:41:39.230642+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T02:41:40.463014+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T02:41:42.107204+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T02:41:42.810263+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T02:42:14.650141+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-26T03:21:46.384566+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-26T03:25:33.100256+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2fe998d2e274f3d875050800a2daa7cf50e7c9857e6d6f861124f6a49776ff58
+- at: 2026-12-26T03:28:54.046169+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review'
+    new: mallox
+- at: 2026-12-26T03:28:55.108817+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, triage-start
+- at: 2026-12-26T03:28:55.297764+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: ui, spare, triage-start
+    new: ui, spare
+- at: 2026-12-26T03:29:02.806840+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, triaged
+- at: 2026-12-26T03:29:03.582135+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6e0c6dbba689a39cb4b290c0c83b7afd86aa0a186b733665f508fb0b6550523c
+- at: 2026-12-26T03:32:22.900094+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@triage'
+    new: '@triage-codex'
+  - field: tags
+    old: ui, spare, triaged
+    new: ui, spare, triaged, triage-retried
+- at: 2026-12-26T03:32:27.521088+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab8dfa2f558aeb71f8f2016f3a3a42f5c84d0dc28e6d0a506f662dc3ab3c703a6
+- at: 2026-12-26T03:35:47.030166+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@triage-codex'
+    new: mallox
+- at: 2026-12-26T07:50:06.052917+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, spare, triaged, triage-retried
+    new: ui, spare
+- at: 2026-12-26T07:50:06.593257+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, triage-start
+- at: 2026-12-26T07:50:06.846412+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: ui, spare, triage-start
+    new: ui, spare
+- at: 2026-12-26T07:51:10.580699+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, triaged
+- at: 2026-12-26T07:51:11.531274+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A31afd049836d9c76656dea0ee5510427688b1c05beb9d4a544a522303effcd04
+- at: 2026-12-26T07:51:25.978784+00:00
+  actor: triage
+  changes:
+  - field: tags
+    old: ui, spare, triaged
+    new: ui, spare, triaged, retry-fix
+- at: 2026-12-26T07:51:31.988831+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@triage'
+    new: '@fix'
+fix_provider: claude

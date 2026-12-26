@@ -331,7 +331,9 @@ impl Hosted {
 
     fn push(&self) -> AgentResult<()> {
         let refspec = format!("HEAD:refs/heads/{}", self.branch);
-        self.transfer(&["push", "--force", "--quiet", &self.ssh.git_url(&self.repo_root), &refspec])
+        // The prompt names the changes earlier jobs left (DEV-1854).
+        let left = format!("{0}*:{0}*", super::left_changes::left_refs(&self.branch));
+        self.transfer(&["push", "--force", "--quiet", &self.ssh.git_url(&self.repo_root), &refspec, &left])
             .map_err(|err| format!("pushing {} to {} failed: {err}", self.branch, self.name).into())
     }
 

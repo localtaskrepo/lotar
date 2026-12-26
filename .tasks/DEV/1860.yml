@@ -1,0 +1,50 @@
+title: 'Offline Mac: jobs burn all fix retries, as lotar''s harnessmux 0.6.3 calls ''Can''t reach the API server'' not retryable'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-26T07:29:34.297354+00:00
+modified: 2026-12-26T07:29:52.738871+00:00
+effort: 2.24pt
+relationships:
+  related:
+  - DEV-1854
+description: |-
+  A network outage uses up a ticket's whole retry chain, because lotar's harnessmux doesn't recognise the error as a connection failure.
+
+  ## Found
+  On DEV-1854, 2026-12-26 03:26 to 03:41 UTC, the merge, fix, fix-retry and fix-fable jobs each failed after about 3 minutes with `API Error: Can't reach the API server — check your internet or DNS (ENOTFOUND)`. The ticket ended on the stuck list, though its work was fine.
+
+  - The session logs (`~/.local/state/harnessmux/sessions/lotar-95e687-DEV-1854-*.events.jsonl`) have `turn.failed` with `"kind":"other","retryable":false`.
+  - `provider_failure_in` in `crates/lotar-agent/src/services/agent_job_service/session.rs` counts only `overloaded` and `transport` for the provider health hold, so no hold came from these failures.
+  - HARN-204 (`b8341d5`) gives this text the kind `transport`. No harnessmux tag contains it; `Cargo.lock` has 0.6.3, the latest tag.
+
+  ## Check
+  `git -C ~/Development/@localtaskrepo/harnessmux tag --contains b8341d5` names a release, and `grep -A1 'name = "harnessmux"' Cargo.lock` is at least that version.
+
+  ## Done when
+  - [ ] lotar uses a harnessmux release that contains HARN-204
+  - [ ] A test shows that a job failing with this text counts for the provider health hold
+tags:
+- health
+- spare
+custom_fields:
+  finding: harnessmux:transport-kind
+history:
+- at: 2026-12-26T07:29:35.449810+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.24pt
+- at: 2026-12-26T07:29:52.593447+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-26T07:29:52.738871+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

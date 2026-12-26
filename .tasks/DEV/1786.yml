@@ -3,9 +3,9 @@ status: HelpNeeded
 priority: Low
 type: Bug
 reporter: claude
-assignee: mallox
+assignee: '@fix'
 created: 2026-12-25T02:59:48.506843+00:00
-modified: 2026-12-25T09:59:18.592754+00:00
+modified: 2026-12-26T08:03:25.840694+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -147,6 +147,13 @@ comments:
       label: Leave them, close the ticket
     recommended: delete
   job: job-20261225T062618.426Z-38
+- date: 2026-12-26T08:03:23.246193+00:00
+  author: mallox
+  text: 'Answer: delete (Delete all that are dead)'
+  answer:
+    to: 2026-12-25T06:28:51.628754+00:00
+    choice:
+    - delete
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1e359fe9c9c98eb70eb9f6bf0a1f37760918c6484bcf910e09fcab3f90fbe238
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0e231c2e32793de752017a76b5ed03965f0998021232789a13148f4890877584
@@ -346,4 +353,10 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1805"]}'
+- at: 2026-12-26T08:03:25.840694+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
 fix_provider: claude

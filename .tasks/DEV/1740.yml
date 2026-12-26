@@ -1,11 +1,11 @@
 title: Check that landed tickets' worktrees go once the installed lotar has DEV-1712
-status: Blocked
+status: Todo
 priority: Low
 type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-24T15:02:10.808422+00:00
-modified: 2026-12-24T15:54:33.823201+00:00
+modified: 2026-12-26T08:38:35.543696+00:00
 due_date: 2026-12-25
 effort: 1.71pt
 relationships:
@@ -30,6 +30,13 @@ comments:
       reason: installed lotar lacks b0b99f1a3
     next: 'From 2026-12-25: run the check once the installed lotar holds b0b99f1a3 and a few gairola and foundera jobs have ended'
   job: job-20261224T150534.204Z-157
+- date: 2026-12-26T08:38:35.543696+00:00
+  author: claude
+  text: |-
+    Wait is over: restarting the check.
+
+    - Due 2026-12-25 passed; installed `lotar 0.18.0-next.39` and DEV-1712 (`b0b99f1a3`) is on main and Done.
+    - Ticket had no depends_on, so nothing continued it (LOCA-1622).
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7700cc3c75e3fedaf9b91cb49b272c9f5f70da0b49218e2c012294e09878d9bb
 description: |-
@@ -89,4 +96,10 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-26T08:38:34.697923+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: Todo
 fix_provider: claude

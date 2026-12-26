@@ -1,17 +1,94 @@
 title: 'Won''t-do statuses are guessed from their names: epics close early and dropped findings are filed again'
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-shots'
 created: 2026-12-26T02:13:29.787445+00:00
-modified: 2026-12-26T02:16:31.387230+00:00
+modified: 2026-12-26T07:44:14.737519+00:00
 effort: 2.24pt
 relationships:
   related:
   - DEV-1853
   - DEV-1480
   - DEV-1780
+  - DEV-1862
+  - DEV-1863
+comments:
+- date: 2026-12-26T03:26:37.527318+00:00
+  author: automation
+  text: The fix agent's job job-20261226T032301.064Z-26 failed (lotar agent logs job-20261226T032301.064Z-26); @fix-retry retries it on branch agent/DEV-1856.
+- date: 2026-12-26T03:29:36.617407+00:00
+  author: automation
+  text: 'The fix agent''s job job-20261226T032638.495Z-36 failed again (lotar agent logs job-20261226T032638.495Z-36). @fix-fable takes it in a new thread: it researches the failure and may split the ticket (owner 2026-12-19, STD-1179). A failure after that goes to the stuck list.'
+- date: 2026-12-26T03:32:50.451704+00:00
+  author: automation
+  text: 'Stuck: the fix job failed on its fix profile, on @fix-retry and on @fix-fable after research; last job job-20261226T032937.838Z-43 (lotar agent logs job-20261226T032937.838Z-43). It waits Blocked and unassigned on the stuck list (owner 2026-12-19, STD-1179, STD-1181): an agent that removes tag stuck and assigns @fix continues it.'
+- date: 2026-12-26T07:44:04.306955+00:00
+  author: claude
+  text: |-
+    Won't-do statuses now come from the config key `issue.wont_do_states`; lotar no longer guesses them from their names.
+
+    **A project without the key**
+    - No status means won't do. Every done status counts as completed work, and a finding closed in one is filed again.
+    - `lotar config validate` prints a hint when the key is unset and the project has two or more done statuses. Setting the key, also to `[]`, ends it.
+    - The key name is the ticket's proposal, not an owner decision.
+
+    **What changed**
+    - Epics (`crates/lotar-tasks/src/services/epic.rs`), findings and insights read the key. A child in another repo uses that repo's config.
+    - The key follows the rules of `issue.waiting_states`. The `agent-team` template sets it, `--copy-from` copies it, and `.tasks/DEV/config.yml` sets `WontDo`.
+    - Help, `docs/openapi.json`, API types and the Insights hint describe the key.
+
+    **Tests**
+    - The two reproduced cases failed before the change and pass now, with statuses `Rejected` and `Dropped`. The upgrade without the key has a test too.
+    - The golden config fixtures were regenerated for the new field.
+
+    **Left as it is**
+    - `view/utils/statusKind.ts` still knows names such as `wontdo`, only to choose the done mark in the UI.
+
+    **Follow-up**
+    - STD-1458: set the key in 16 other repos before they get this lotar. The current version ignores the key and keeps it.
+
+    **Overlap**
+    - main has no newer commits. `agent/DEV-1600` shares one file and merges cleanly.
+
+    **Screenshots:** the same demo project, two of six closed tickets in `Dropped`. Before: 0 won't do; after: 2. The changed hint is a tooltip, so the images don't show it; I read its text in the page.
+    - Before, light: [1920](attachment:insights-before-light-1920.87846a2fe2c377b4c36c9845a6db0528.png), [1440](attachment:insights-before-light-1440.939c41a5000e81951a6e3e20f22b4c1f.png), [390](attachment:insights-before-light-390.690c030aedd92c2ced3e8ebcecad9490.png)
+    - Before, dark: [1920](attachment:insights-before-dark-1920.f88cbd2705fde43491317897f0e0f5ca.png), [1440](attachment:insights-before-dark-1440.c3f0f3c11256b91c3ef0fed3befaffff.png), [390](attachment:insights-before-dark-390.aea0b6d734509568865973e283d045b4.png)
+    - After, light: [1920](attachment:insights-after-light-1920.b4da6b838c62f57306946dcf6dfc4060.png), [1440](attachment:insights-after-light-1440.2e68ffb482f8efb888cae54e33b8523c.png), [390](attachment:insights-after-light-390.7945a9bd6dbc433f6d43eab3697fd380.png)
+    - After, dark: [1920](attachment:insights-after-dark-1920.f5820d76e871d5d6a38ab796e90d54a8.png), [1440](attachment:insights-after-dark-1440.9f844f4b7b4d0010d31e8d7b2cde768e.png), [390](attachment:insights-after-dark-390.b659db6e8398c0b06e102095b211bf26.png)
+  report:
+    commits:
+    - hash: 63dd83f96a7b43f9a6ce3a9b4ae846237f2477f4
+      what: the whole change
+    checks:
+    - command: npm run lint (its parts, run side by side)
+      result: passed
+    - command: cargo nextest run, targeted (885 tests)
+      result: passed
+    - command: npm run test:changed (31 tests)
+      result: passed
+    - command: full suites (test:agent, smoke)
+      result: not_run
+      reason: the merge runs them
+    next: review
+  job: job-20261226T072549.378Z-31
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A92483a23e7562ee8f07139c6a7216d3250f792e27a778985827e5b18cc8bf19c
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A50a5059cd513e65d6e8d1b3515a50e3c91a22aac0446c0af7bd648fb7260ea0b
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A458f55d514459cf7a07eeb596dd685724349d10812b1263e697add18b240e3bf
+- attachment: insights-after-dark-1440.9f844f4b7b4d0010d31e8d7b2cde768e.png
+- attachment: insights-after-dark-1920.f5820d76e871d5d6a38ab796e90d54a8.png
+- attachment: insights-after-dark-390.b659db6e8398c0b06e102095b211bf26.png
+- attachment: insights-after-light-1440.2e68ffb482f8efb888cae54e33b8523c.png
+- attachment: insights-after-light-1920.b4da6b838c62f57306946dcf6dfc4060.png
+- attachment: insights-after-light-390.7945a9bd6dbc433f6d43eab3697fd380.png
+- attachment: insights-before-dark-1440.c3f0f3c11256b91c3ef0fed3befaffff.png
+- attachment: insights-before-dark-1920.f88cbd2705fde43491317897f0e0f5ca.png
+- attachment: insights-before-dark-390.aea0b6d734509568865973e283d045b4.png
+- attachment: insights-before-light-1440.939c41a5000e81951a6e3e20f22b4c1f.png
+- attachment: insights-before-light-1920.87846a2fe2c377b4c36c9845a6db0528.png
+- attachment: insights-before-light-390.690c030aedd92c2ced3e8ebcecad9490.png
 description: |-
   lotar decides whether a finished ticket was done or dropped by its status name. A project with other names gets wrong results. The owner's rule (2026-12-19, DEV-1480, `AGENTS.md`): status roles come from a config key, never from status names.
 
@@ -28,14 +105,15 @@ description: |-
   **Existing projects:** unset means off for the other roles. Here that would silently change projects that rely on the names today, because their dropped findings would be filed again. Handle this in the change, for example with a `config validate` hint, and say in the hand-off what happens to a project without the key.
 
   ## Done when
-  - [ ] No code reads the won't-do role from a status name; epics, findings and insights read the config key.
-  - [ ] Failing tests first for the two reproduced cases, with status names of their own.
-  - [ ] The `lotar init` templates with a won't-do status set the key, `--copy-from` copies it, and this repo's config sets it for `WontDo`.
-  - [ ] Upgrading a project without the key is covered by a test and described in the help.
-  - [ ] The help (`config.md`, `config-reference.md`, `add.md`, `task.md`, `serve.md`), `docs/openapi.json`, the API types and the text in `OverviewLens.vue` describe the key instead of the names.
+  - [x] No code reads the won't-do role from a status name; epics, findings and insights read the config key.
+  - [x] Failing tests first for the two reproduced cases, with status names of their own.
+  - [x] The `lotar init` templates with a won't-do status set the key, `--copy-from` copies it, and this repo's config sets it for `WontDo`.
+  - [x] Upgrading a project without the key is covered by a test and described in the help.
+  - [x] The help (`config.md`, `config-reference.md`, `add.md`, `task.md`, `serve.md`), `docs/openapi.json`, the API types and the text in `OverviewLens.vue` describe the key instead of the names.
 tags:
 - config
 - spare
+- ui
 history:
 - at: 2026-12-26T02:13:34.320295+00:00
   actor: claude
@@ -53,3 +131,103 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-26T03:23:10.933195+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-26T03:23:12.187692+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A92483a23e7562ee8f07139c6a7216d3250f792e27a778985827e5b18cc8bf19c
+- at: 2026-12-26T03:26:36.919078+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@fix-retry'
+  - field: tags
+    old: config, spare
+    new: config, spare, fix-retried
+- at: 2026-12-26T03:29:35.919606+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix-retry'
+    new: '@fix-fable'
+  - field: tags
+    old: config, spare, fix-retried
+    new: config, spare, fix-retried, retry-fable
+- at: 2026-12-26T03:29:41.463242+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A50a5059cd513e65d6e8d1b3515a50e3c91a22aac0446c0af7bd648fb7260ea0b
+- at: 2026-12-26T03:32:50.100261+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+  - field: assignee
+    old: '@fix-fable'
+  - field: tags
+    old: config, spare, fix-retried, retry-fable
+    new: config, spare, fix-retried, retry-fable, stuck
+- at: 2026-12-26T07:25:48.746509+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: config, spare, fix-retried, retry-fable, stuck
+    new: config, spare
+- at: 2026-12-26T07:25:49.176150+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-26T07:26:53.820098+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-26T07:26:55.590176+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A458f55d514459cf7a07eeb596dd685724349d10812b1263e697add18b240e3bf
+- at: 2026-12-26T07:32:08.487229+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1862"]}'
+- at: 2026-12-26T07:32:42.709575+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1863"]}'
+- at: 2026-12-26T07:43:52.769991+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-after-dark-1440.9f844f4b7b4d0010d31e8d7b2cde768e.png, attachment:insights-after-dark-1920.f5820d76e871d5d6a38ab796e90d54a8.png, attachment:insights-after-dark-390.b659db6e8398c0b06e102095b211bf26.png, attachment:insights-after-light-1440.2e68ffb482f8efb888cae54e33b8523c.png, attachment:insights-after-light-1920.b4da6b838c62f57306946dcf6dfc4060.png, attachment:insights-after-light-390.7945a9bd6dbc433f6d43eab3697fd380.png, attachment:insights-before-dark-1440.c3f0f3c11256b91c3ef0fed3befaffff.png, attachment:insights-before-dark-1920.f88cbd2705fde43491317897f0e0f5ca.png, attachment:insights-before-dark-390.aea0b6d734509568865973e283d045b4.png, attachment:insights-before-light-1440.939c41a5000e81951a6e3e20f22b4c1f.png, attachment:insights-before-light-1920.87846a2fe2c377b4c36c9845a6db0528.png, attachment:insights-before-light-390.690c030aedd92c2ced3e8ebcecad9490.png
+- at: 2026-12-26T07:44:04.147036+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -5 lines
+  - field: tags
+    old: config, spare
+    new: config, spare, ui
+- at: 2026-12-26T07:44:14.737519+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+fix_provider: claude

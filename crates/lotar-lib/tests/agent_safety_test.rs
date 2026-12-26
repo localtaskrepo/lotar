@@ -2304,3 +2304,52 @@ fn ending_a_job_deletes_the_tickets_parked_builds_in_the_build_root() {
     assert!(!parked.exists(), "the leftover parked build goes");
     assert!(other.exists(), "another ticket's cleanup isn't this job's");
 }
+
+/// DEV-1854: the first job edits a tracked file, adds one and is killed; the
+/// later ones change nothing and save their prompt.
+const KILLED_THEN_IDLE: &str = r#"root=$(dirname "$0")
+if [ ! -e "$root/first" ]; then
+  touch "$root/first"
+  echo reverted > notes.txt
+  echo new > added.txt
+  kill -KILL $$
+fi
+printf '%s' "$LOTAR_AGENT_PROMPT" > "$root/prompt""#;
+
+/// DEV-1854: a killed job's uncommitted changes aren't the next job's work:
+/// they move to a commit off the branch, which later jobs' prompts name.
+#[test]
+fn a_killed_jobs_changes_are_kept_and_told_but_not_committed_as_the_next_jobs_work() {
+    common::require_git();
+    let (fixture, ticket) = setup(KILLED_THEN_IDLE, true);
+    let root = fixture.get_temp_path();
+    fs::write(root.join("notes.txt"), "fixed\n").unwrap();
+    git(root, &["add", "notes.txt"]);
+    git(root, &["commit", "-qm", "The fix"]);
+
+    let killed = run_build_output_job(&fixture, &ticket);
+    assert_eq!(killed.status, "failed", "{:?}", killed.last_message);
+    let worktree = Path::new(killed.worktree_path.as_deref().unwrap()).to_path_buf();
+    assert_eq!(fs::read_to_string(worktree.join("notes.txt")).unwrap(), "reverted\n");
+
+    let next = run_build_output_job(&fixture, &ticket);
+    assert_eq!(next.status, "completed", "{:?}", next.last_message);
+    let branch = format!("agent/{ticket}");
+    assert_eq!(git(root, &["log", "--format=%s", &format!("main..{branch}")]).trim(), "", "nothing is committed as the next job's work");
+    assert_eq!(fs::read_to_string(worktree.join("notes.txt")).unwrap(), "fixed\n");
+    assert!(!worktree.join("added.txt").exists());
+
+    let refs = git(root, &["for-each-ref", "--format=%(objectname)", &format!("refs/lotar/left/{branch}/")]);
+    let commit = refs.trim();
+    assert_eq!(commit.lines().count(), 1, "one commit holds the changes: {refs:?}");
+    assert_eq!(git(root, &["show", &format!("{commit}:notes.txt")]).trim(), "reverted");
+    assert_eq!(git(root, &["show", &format!("{commit}:added.txt")]).trim(), "new");
+    assert!(job_note(&next, commit).is_some_and(|note| note.contains(&killed.id)), "the job log names the commit and the killed job");
+    let told = |when: &str| {
+        let prompt = fs::read_to_string(root.join("prompt")).unwrap();
+        assert!(prompt.contains(&commit[..12]) && prompt.contains(&killed.id), "{when}: {prompt}");
+    };
+    told("the next job");
+    run_build_output_job(&fixture, &ticket);
+    told("a later job, as the next one may not have been the one to take the work over");
+}

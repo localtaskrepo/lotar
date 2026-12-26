@@ -1,0 +1,63 @@
+title: A network outage fails every running job into the retry ladder, which parks all of them as stuck
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-26T07:31:59.205407+00:00
+modified: 2026-12-26T08:29:28.328665+00:00
+effort: 2.24pt
+relationships:
+  related:
+  - DEV-1856
+  - DEV-835
+  - DEV-998
+comments:
+- date: 2026-12-26T08:29:28.328665+00:00
+  author: claude
+  text: |-
+    The outage also hit triage jobs, so a test should cover them too (found in STD-1460)
+
+    - G-196: `job-20261226T032741.032Z-37` (`@triage`) and `job-20261226T033107.895Z-47` (`@triage-codex`) failed on `ENOTFOUND`. Its question went to the owner and waited there until 07:42Z, and the two failed runs set off the budget alarm STD-1460.
+    - Before the outage, a different failure had the same effect. At 01:35:54Z to 01:36:08Z five t3 jobs in three repos (gairola, foundera, quarter-inch-studio) ended together with exit code 143, such as `job-20261226T013232.713Z-41`. Something stopped them all at once; I didn't find what. It isn't a connection error, so this ticket's "Done when" doesn't cover it.
+description: |-
+  A network outage on the job host fails every job in flight, and each failure counts as a real attempt. The retry ladder (fix, @fix-retry, @fix-fable) runs out within minutes, and every ticket ends up on the stuck list.
+
+  ## Found
+
+  - 2026-12-25, 19:26 to 20:37 Pacific (2026-12-26 03:26 to 04:37Z): the Mac could not resolve api.anthropic.com ("No network route" in the macOS network log; the router's WAN dropped at 19:18 and dnsmasq restarted about 12 times by 19:37).
+  - Every t3 job in that window failed after about 3 minutes with `API Error: Can't reach the API server — check your internet or DNS (ENOTFOUND)`, then `[agent_job_failed] The t3 runner exited with code 1.`
+  - 56 tickets in 8 repos went through the whole ladder and landed Blocked with tag stuck, for example STAF-297 (jobs job-20261226T043024.457Z-234 and job-20261226T043341.874Z-239), G-306 (job-20261226T042420.955Z-223), STD-1449 (job-20261226T034955.908Z-113) and DEV-1856 (job-20261226T032937.838Z-43).
+  - On 2026-12-26 at 07:27Z an agent re-queued them by hand: it removed the tags stuck, fix-retried and retry-fable and assigned @fix.
+  - A usage limit, an expired login and a host that powers off already pause a job instead of failing it (DEV-584, DEV-835, DEV-998). A provider error caused by the network does not.
+
+  ## Done when
+
+  - [ ] A job whose provider fails with a connection error (ENOTFOUND, ECONNREFUSED, a timeout reaching the API) pauses like a usage-limit job: no job_failed rule runs, and the ticket keeps its status, assignee and tags.
+  - [ ] The queue holds new starts on that provider until a probe reaches it again, then reruns the paused jobs on the same profile.
+  - [ ] A test covers a t3 job that fails with the ENOTFOUND message above.
+tags:
+- agents
+- spare
+history:
+- at: 2026-12-26T07:32:08.487490+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1856","DEV-835","DEV-998"]}'
+- at: 2026-12-26T07:32:12.912097+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.24pt
+- at: 2026-12-26T07:33:56.482401+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agents
+    new: agents, spare
+- at: 2026-12-26T07:33:56.752397+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

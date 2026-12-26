@@ -1,0 +1,135 @@
+title: Insights counts a reopened ticket as open for the days it was done
+status: Reviewing
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@review'
+created: 2026-12-26T07:32:45.563193+00:00
+modified: 2026-12-26T07:46:22.142134+00:00
+effort: 2.24pt
+relationships:
+  related:
+  - DEV-1364
+  - DEV-1467
+  - DEV-1861
+comments:
+- date: 2026-12-26T07:46:09.923977+00:00
+  author: claude
+  text: |-
+    Insights now draws a reopened ticket as closed for the days it was done.
+
+    - **Fix:** the open work and open bugs charts replay the status history (`closed_before` in `crates/lotar-lib/src/services/insights.rs`). Completed, lead time, cycle time and reopened use the same code as before.
+    - **Checked on the built binary** with this ticket's example: `series.open` and `series.open_bugs` are 1 through 14 Dec, 0 from 15 to 22 Dec, 1 from 23 Dec.
+    - **Test:** `open_work_over_time_replays_reopened_tickets` failed before the fix. It covers every case in "Done when", plus a status edited by hand after the last recorded move (the current status counts, as before).
+    - **Help:** one clause added in `docs/help/serve.md`.
+    - **Overlap with main:** none.
+  report:
+    commits:
+    - hash: 5d00db6de
+      what: Insights open charts replay the status history
+    checks:
+    - command: npm run lint (its parts, run separately)
+      result: passed
+    - command: cargo nextest insights unit tests (25)
+      result: passed
+    - command: cargo nextest insights route, GET conformance, burndown, completion policy (12)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run smoke
+      result: not_run
+      reason: test:changed picked no smoke spec; the merge runs the suite
+    next: Review, then merge
+  job: job-20261226T073407.133Z-98
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7042399b2a8554557d712735b829efecdd80a97e0a9f53266ff0399d8a069847
+description: |-
+  The Insights charts "open work over time" and open bugs over time read only a ticket's last completion. A ticket that was done and then reopened is drawn as open for the whole time in between, so past values rise when a ticket is reopened.
+
+  **Where:** `open_at_bucket_ends` in `crates/lotar-lib/src/services/insights.rs` compares each bucket's end with `done_at` only. The sprint burndown already replays the status history (`task_done_at_cut` in `crates/lotar-tasks/src/services/completion.rs`).
+
+  **Reproduced** with `0.18.0-next.38`: a Bug created on 10 Dec, Done on 15 Dec, back to Todo on 23 Dec. `GET /api/insights?period=custom&from=2026-12-13&to=2026-12-25&tz=UTC` returns `series.open` and `series.open_bugs` 1 for every day. Expected: 0 at the end of 15 to 22 Dec.
+
+  ## Done when
+  - [x] For that ticket `series.open` and `series.open_bugs` are 1 through 14 Dec, 0 from 15 to 22 Dec and 1 from 23 Dec.
+  - [x] A ticket done, reopened and done again is open only between the reopening and the second completion, and before the first.
+  - [x] A move between two done statuses keeps it closed; a ticket created in a done status is closed from its creation.
+  - [x] A ticket without status history counts as today.
+  - [x] The other numbers (completed, lead and cycle time, reopened) do not change.
+  - [x] A test in `insights_tests.rs` that fails before the fix covers these cases.
+tags:
+- health
+- spare
+history:
+- at: 2026-12-26T07:32:49.116031+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.24pt
+- at: 2026-12-26T07:33:03.532850+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1861"]}'
+- at: 2026-12-26T07:34:06.069083+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-26T07:34:06.524093+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-26T07:36:08.165293+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-26T07:36:12.673314+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7042399b2a8554557d712735b829efecdd80a97e0a9f53266ff0399d8a069847
+- at: 2026-12-26T07:46:08.582497+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T07:46:08.799970+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T07:46:09.054908+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T07:46:09.306116+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T07:46:09.591703+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T07:46:09.780503+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T07:46:22.142134+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

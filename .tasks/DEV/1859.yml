@@ -1,0 +1,51 @@
+title: The owner of root files in CODEOWNERS (/* @bob) is auto-assigned to tickets instead of the catch-all owner
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-26T07:29:23.796865+00:00
+modified: 2026-12-26T07:29:55.645303+00:00
+effort: 2.24pt
+relationships:
+  related:
+  - DEV-1857
+description: |-
+  On a ticket's first status change, `lotar status` assigns the default owner from CODEOWNERS. A rule for the files in the repository root only, `/*`, wins over the catch-all `*` when it comes later.
+
+  Reproduced with `0.18.0-next.38` in a scratch repository with this `CODEOWNERS`:
+
+  ```
+  * @alice
+  /* @bob
+  ```
+
+  `lotar status 1 InProgress` on an unassigned ticket assigns `bob`. Without the second line it assigns `alice`. In GitHub's syntax `/*` covers only files directly in the root, so alice owns everything else.
+
+  Cause: `CodeOwners::default_owner` in `crates/lotar-core/src/utils/codeowners.rs` first asks for the owner of the path `/`, which the pattern `/*` matches, and only then for `any/path.ext`.
+
+  ## Done when
+
+  - [ ] With the file above, the first status change assigns `alice`.
+  - [ ] A file with only `/* @bob` gives no default owner, so the identity chain decides.
+  - [ ] `*`, `**` and `/**` still count as catch-all rules; teams and owners that can't be assigned are still skipped.
+  - [ ] A test that failed before the fix covers the first two cases.
+tags:
+- spare
+history:
+- at: 2026-12-26T07:29:26.094991+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.24pt
+- at: 2026-12-26T07:29:55.490318+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-26T07:29:55.645303+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

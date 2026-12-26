@@ -1,15 +1,17 @@
 title: Web task sort puts dates with different UTC offsets around 1 March in the wrong order
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-26T00:41:03.922895+00:00
-modified: 2026-12-26T01:46:33.728996+00:00
+modified: 2026-12-26T07:33:03.531740+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1849
+  - DEV-1523
+  - DEV-1857
+  - DEV-1861
 comments:
 - date: 2026-12-26T01:36:21.528725+00:00
   author: claude
@@ -62,6 +64,40 @@ comments:
     - No stray files, nothing outside the ticket's scope. Worktree left unchanged.
     - Findings: none.
   job: job-20261226T014226.632Z-58
+- date: 2026-12-26T02:22:36.168639+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1852` is in `main`.
+
+    - Rebased `agent/DEV-1852` onto `main` (`448db1a70d63`): `a2e2eebd4ff7`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `a2e2eebd4ff7`: https://github.com/localtaskrepo/lotar/actions/runs/51881652220
+    - Fast-forwarded `main` to `a2e2eebd4ff7`
+    - Amended the pending `.tasks` changes into the merged commit: `4c1605fe2462`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 4c1605fe2
+      what: DEV-1852 Web task sort puts dates with different UTC offsets around 1 March in the wrong order
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51881652220'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51881652220'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51881652220'
+- date: 2026-12-26T02:25:52.284592+00:00
+  author: automation
+  text: DEV-1852 is on main (`@localtaskrepo/lotar` at `4c1605fe2`, `step lotar` at `4c1605fe2`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 4c1605fe2462739468e08826920a266a63550fde
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7b5939624e350ed3b4cf63b6db5f2e0c394c78bf8b09414686742621f561bc79
 - attachment: board-after-dark-1440.9b1cb1292d4ff4716ff75e956b82961b.png
@@ -101,6 +137,8 @@ references:
 - attachment: sprints-before-light-1920.3a8a8c6c9c29ea4fb980eef11a4b3dee.png
 - attachment: sprints-before-light-390.5bc8ea8e953a7ddc09913f57b01fb441.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9be2d8c2e3bb717291fba62f34d7cf934da014bb11b9c5cf0adab5da8bd9033d
+releases:
+- 34
 description: |-
   The web UI's sort turns dates into numbers with a wrong day count. Two times with different UTC offsets around 1 March can therefore sort in the wrong order. Small impact: dates that share one offset still sort correctly.
 
@@ -376,4 +414,53 @@ history:
   - field: tags
     old: ui, spare, review-passed
     new: ui, spare
+- at: 2026-12-26T02:22:40.123835+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, live-pending
+- at: 2026-12-26T02:25:51.867645+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-26T02:25:52.539503+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-26T02:25:54.519508+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-pending
+    new: ui, spare, live-closing
+- at: 2026-12-26T02:25:55.769729+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-26T02:26:07.323187+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-26T02:26:07.606475+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-closing
+    new: ui, spare
+- at: 2026-12-26T07:29:32.568662+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1857"]}'
+- at: 2026-12-26T07:33:03.531740+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1861"]}'
 fix_provider: claude

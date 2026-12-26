@@ -1,0 +1,50 @@
+title: 'Search misses words whose accents are stored as separate characters: fur or für doesn''t find a decomposed für'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-26T07:32:48.437518+00:00
+modified: 2026-12-26T07:34:10.320385+00:00
+effort: 2.24pt
+relationships:
+  related:
+  - DEV-1861
+description: |-
+  An accented letter can be stored as one character (`ü`, U+00FC) or as the letter plus a combining mark (`u` + U+0308). Text copied from macOS file names often has the second form. Both look the same, but the search treats them as different, although `docs/help/list.md` says accents don't matter.
+
+  **Where:** `fold` / `fold_accent` in `crates/lotar-core/src/utils/text_search.rs` maps only single characters and keeps combining marks.
+
+  **Reproduced** with `0.18.0-next.38`: two tickets, "drei für alle" (title with `u` + U+0308) and "vier für alle" (U+00FC). `lotar list fur`, `lotar list für`, `lotar list '"fur alle"'` and `lotar list '"für alle"'` each find only the second. Words of four or more letters can still match through typo tolerance, but phrases, exclusions (`-für`) and short words never do.
+
+  ## Done when
+  - [ ] Each of the four searches finds both tickets, whichever form the query itself uses.
+  - [ ] `-für` excludes both.
+  - [ ] Letters outside Latin (such as Cyrillic й) match as they do today when query and text use the same form.
+  - [ ] Regular expressions still match the original text, as the help says.
+  - [ ] A test in the search module that fails before the fix covers both forms in the text and in the query.
+tags:
+- health
+- spare
+history:
+- at: 2026-12-26T07:32:50.199053+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.24pt
+- at: 2026-12-26T07:33:03.532939+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1861"]}'
+- at: 2026-12-26T07:34:09.881673+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-26T07:34:10.320385+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
