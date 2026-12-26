@@ -138,8 +138,8 @@ pub struct JobScope {
     pub commits: bool,
     /// The profile's provider, else its runner.
     pub provider: String,
-    /// The profile's runner; empty for a job on an agent host, which has its
-    /// own server.
+    /// The profile's runner, also for a job on an agent host: it goes
+    /// through this machine's server (DEV-1892).
     pub runner: String,
     /// The quota function the job spends its provider's limit for
     /// (DEV-1010): only a hold for it, or its provider's, holds the job.
@@ -6772,7 +6772,7 @@ agents:
         assert_eq!((open.runner.as_deref(), open.provider.as_deref()), (Some("t3"), None));
         assert!(!pause(PauseReason::Runner, Some("t3"), "TEST-2").1, "one pause per runner");
         assert!(open.holds(&on("t3", "claude")) && open.holds(&on("t3", "codex")));
-        assert!(!open.holds(&on("claude", "claude")) && !open.holds(&on("", "claude")), "other runners' and agent hosts' jobs run");
+        assert!(!open.holds(&on("claude", "claude")), "other runners' jobs run");
 
         assert!(pause(PauseReason::Signing, None, "TEST-3").1, "a signing pause is its own");
         let ended = |scope: &JobScope| AgentQueueService::end_pause(&tasks_dir, scope).into_iter().map(|pause| pause.reason).collect::<Vec<_>>();

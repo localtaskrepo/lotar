@@ -1,11 +1,11 @@
 title: 'stats help: the intro says --threshold accepts timestamps and day names, it takes only Nd or Nw'
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-26T18:49:03.702510+00:00
-modified: 2026-12-26T19:08:35.868672+00:00
+modified: 2026-12-26T19:14:10.605352+00:00
 effort: 2.28pt
 relationships:
   depends_on:
@@ -13,6 +13,8 @@ relationships:
   related:
   - DEV-1889
   - DEV-1881
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A046c121225340f0867ca12d1d5eec337e27dd349131307e45fe142afa4fecc16
 description: |-
   `docs/help/stats.md`, "Time windows (`--since`, `--until`, `--threshold`, etc.)", says `--threshold` accepts RFC3339 timestamps, ISO dates and names such as `yesterday`. `stats stale` and `stats due` take only whole days or weeks (`7d`, `2w`, or `0`).
 
@@ -46,3 +48,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-26T19:14:02.213220+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-26T19:14:10.605352+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A046c121225340f0867ca12d1d5eec337e27dd349131307e45fe142afa4fecc16

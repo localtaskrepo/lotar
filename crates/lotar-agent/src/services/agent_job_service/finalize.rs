@@ -478,7 +478,7 @@ pub(super) fn finalize_job(
             })
         }
     };
-    let scope = JOB_REGISTRY.lock().ok().and_then(|registry| registry.jobs.get(job_id).map(pause_scope));
+    let scope = JOB_REGISTRY.lock().ok().and_then(|registry| registry.jobs.get(job_id).map(|state| state.scope.clone()));
     let scope = scope.unwrap_or(JobScope { commits: true, ..JobScope::default() });
     if success {
         for pause in AgentQueueService::end_pause(tasks_dir, &scope) {

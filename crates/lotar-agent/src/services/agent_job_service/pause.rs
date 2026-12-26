@@ -93,26 +93,16 @@ pub(super) fn network_failure_in(errors: &[harnessmux::Failure]) -> Option<Strin
 }
 
 /// The line of the runner's failure report that says its server on this
-/// machine doesn't run (DEV-1871), trimmed. A job on an agent host uses the
-/// host's server, so it has none.
+/// machine doesn't run (DEV-1871), trimmed. A job on an agent host starts and
+/// is followed through this server too (DEV-1892).
 pub(super) fn server_failure(job_id: &str) -> Option<String> {
     let (runner, errors) = JOB_REGISTRY.lock().ok().and_then(|registry| {
         let state = registry.jobs.get(job_id)?;
-        Some((pause_scope(state).runner, state.runner_errors.clone()))
+        Some((state.scope.runner.clone(), state.runner_errors.clone()))
     })?;
     let backend = runner_backend_named(&runner);
     let line = errors.iter().flat_map(|failure| failure.error.lines()).find(|line| backend.server_down(line))?;
     Some(line.trim().chars().take(300).collect())
-}
-
-/// The job's scope as a pause reads it once it runs: no runner on an agent
-/// host, whose server says nothing of this machine's.
-pub(super) fn pause_scope(state: &AgentJobState) -> JobScope {
-    let mut scope = state.scope.clone();
-    if job_host(&state.record.id).is_some() {
-        scope.runner.clear();
-    }
-    scope
 }
 
 /// The pause a failed job's output calls for ([`failure_texts`]).

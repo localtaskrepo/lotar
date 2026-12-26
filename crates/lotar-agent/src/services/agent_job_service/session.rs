@@ -512,7 +512,7 @@ pub(super) fn end_session(job_id: &str, session: &harnessmux::Session) {
 
 /// End the pauses of the job's provider and runner, which just answered it.
 fn end_reached_pauses(job_id: &str, tasks_dir: &std::path::Path) {
-    let job = JOB_REGISTRY.lock().ok().and_then(|registry| registry.jobs.get(job_id).map(|state| (pause_scope(state), state.record.started_at.clone())));
+    let job = JOB_REGISTRY.lock().ok().and_then(|registry| registry.jobs.get(job_id).map(|state| (state.scope.clone(), state.record.started_at.clone())));
     let Some((scope, Some(started_at))) = job else { return };
     for pause in AgentQueueService::provider_reached(tasks_dir, &scope, &started_at) {
         let answers = pause.runner.as_ref().map_or_else(|| format!("{} API", scope.provider), |runner| format!("{runner} runner's server"));

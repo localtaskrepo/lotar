@@ -48,6 +48,10 @@ impl RunnerBackend for HostThreads {
         true
     }
 
+    fn server_down(&self, error: &str) -> bool {
+        error.contains("the T3 Code server doesn't run")
+    }
+
     fn route_thread(&self, thread: &str, ssh: &agent_hosts::Ssh) {
         THREAD_ROUTES.lock().expect("routes").insert(thread.to_string(), ssh.clone());
     }
@@ -1490,6 +1494,41 @@ fn t3_job_cut_off_until_the_next_day(fixture: &Fixture, job_id: &'static str, ni
     assert_eq!(agent_hosts::job_host(job_id), None, "its slot on dyson is free");
     assert!(!agent_hosts::was_cut_off(job_id), "its cut-off mark went with the resume");
     tasks_dir
+}
+
+/// DEV-1892: a t3 job on dyson starts and is followed through this
+/// machine's T3 Code server, so it pauses the t3 jobs when that server
+/// doesn't run, and one that completes on dyson ends the pause. A failure
+/// of dyson's own T3 Code pauses nothing.
+#[test]
+fn a_t3_job_on_a_host_pauses_and_resumes_the_queue_with_this_machines_server() {
+    use crate::services::agent_job_service::{AgentJobService, finalize_job, update_job};
+    use crate::services::agent_queue_service::{AgentQueueService, JobScope, PauseReason};
+    let fixture = fixture();
+    // SAFETY: nextest runs each test in its own process.
+    unsafe {
+        std::env::set_var("LOTAR_AGENT_QUEUE_DIR", fixture.root.join("queue"));
+        std::env::set_var("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+    }
+    let config = config_with_dyson();
+    let scope = JobScope { commits: true, provider: "claude".to_string(), runner: "t3".to_string(), function: None };
+    let end = |job_id: &str, error: Option<&str>| {
+        let tasks_dir = job_in_registry(&fixture, job_id, "t3");
+        agent_hosts::assign_resumed(job_id, "dyson");
+        update_job(job_id, |state| {
+            state.scope = scope.clone();
+            state.runner_failed = error.is_some();
+            state.runner_errors.extend(error.map(|error| harnessmux::Failure::new(error, harnessmux::FailureKind::Other)));
+        });
+        finalize_job(job_id, "DEV-1", Some(i32::from(error.is_some())), &[], &tasks_dir, &config);
+        let open: Vec<_> = AgentQueueService::pauses(&tasks_dir).into_iter().map(|pause| (pause.reason, pause.runner)).collect();
+        (AgentJobService::get_job(job_id).expect("job").status, open)
+    };
+
+    assert_eq!(end("job-dev1892-host", Some("the T3 Code environment dyson didn't answer for 60 minutes")), ("failed".to_string(), vec![]));
+    let down = "the T3 Code server doesn't run (/h/.t3/userdata/server-runtime.json: No such file or directory (os error 2))";
+    assert_eq!(end("job-dev1892-down", Some(down)), ("paused".to_string(), vec![(PauseReason::Runner, Some("t3".to_string()))]));
+    assert_eq!(end("job-dev1892-back", None), ("completed".to_string(), vec![]));
 }
 
 /// DEV-936: a headless job on dyson cancelled while the takeover resumes
