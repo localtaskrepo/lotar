@@ -1,15 +1,92 @@
 title: Web task sort puts dates with different UTC offsets around 1 March in the wrong order
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-26T00:41:03.922895+00:00
-modified: 2026-12-26T00:42:03.635936+00:00
+modified: 2026-12-26T01:37:26.641449+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1849
+comments:
+- date: 2026-12-26T01:36:21.528725+00:00
+  author: claude
+  text: |-
+    Fixed: times with different UTC offsets around 1 March now sort in the right order in the web UI.
+
+    - `view/utils/taskSort.ts`: the own day count is gone; the built-in `setUTCFullYear` replaces it. Not `Date.UTC`, because that reads the years 0 to 99 as 1900 to 1999. The comparison below a millisecond is unchanged.
+    - Tests in `view/__tests__/taskSort.spec.ts`: the ticket's two times by due, created and modified date, both directions, plus exact seconds for six timestamps. All 4 new tests failed before the fix.
+    - Seen in the browser: Boards, Sprints and Dependencies sorted by due date had the two tasks swapped before, and right after. The Tasks page uses the server's order, so it was never affected.
+    - How likely it was: `lotar add --due` saves times in UTC, so this needs a ticket file edited or written by something else. I edited the sample files by hand for the screenshots.
+    - Overlap with main: none.
+
+    Screenshots (DEMO-3 is due first):
+    - board before: [light 1920](attachment:board-before-light-1920.03a003faba2d88c89bec1434f3d2fbb0.png), [light 1440](attachment:board-before-light-1440.b55244142a661540279986d0dca42340.png), [light 390](attachment:board-before-light-390.523985967d178e62599b3657e2b7b212.png), [dark 1920](attachment:board-before-dark-1920.7d59f1bb09185accaf3484b780f5054c.png), [dark 1440](attachment:board-before-dark-1440.5eea8a71f8819a12220cf6dba8964060.png), [dark 390](attachment:board-before-dark-390.15c6be9f590bd941fe3aba8698da5475.png)
+    - board after: [light 1920](attachment:board-after-light-1920.b1434fb19b518eb7983cc21a390252a9.png), [light 1440](attachment:board-after-light-1440.ea81e52c6c0a75d9012bc4692da9c183.png), [light 390](attachment:board-after-light-390.246ea5ca52f21625b23d4de882299be4.png), [dark 1920](attachment:board-after-dark-1920.c9295d794ecfc96720fe6fc55fb59502.png), [dark 1440](attachment:board-after-dark-1440.9b1cb1292d4ff4716ff75e956b82961b.png), [dark 390](attachment:board-after-dark-390.b9de01ef14810f3154254f303cfc13d7.png)
+    - sprints before: [light 1920](attachment:sprints-before-light-1920.3a8a8c6c9c29ea4fb980eef11a4b3dee.png), [light 1440](attachment:sprints-before-light-1440.557f30677f64e357a50dd7809eea85ae.png), [light 390](attachment:sprints-before-light-390.5bc8ea8e953a7ddc09913f57b01fb441.png), [dark 1920](attachment:sprints-before-dark-1920.6f324ede06125abedfdcda45a05ee454.png), [dark 1440](attachment:sprints-before-dark-1440.96322ddee4381c42373f95c628a29d09.png), [dark 390](attachment:sprints-before-dark-390.b6bc1738e584332c0e96961825e23081.png)
+    - sprints after: [light 1920](attachment:sprints-after-light-1920.5f87e5c632d3b062d337a83b38d0b2c3.png), [light 1440](attachment:sprints-after-light-1440.0b003e47af2e0ec39ba74445c5795ff5.png), [light 390](attachment:sprints-after-light-390.6fdb96e8fffe1f0e9918f0e6671b4565.png), [dark 1920](attachment:sprints-after-dark-1920.8a6a290f9d54a4ced1ff13b590d89d69.png), [dark 1440](attachment:sprints-after-dark-1440.d9c1165aedc880cfe147583ab112be52.png), [dark 390](attachment:sprints-after-dark-390.ce8c9b55c800b6828e17c02464e7458d.png)
+    - dependencies before: [light 1920](attachment:dependencies-before-light-1920.686c6c18fe885553d1e028f2fa68a101.png), [light 1440](attachment:dependencies-before-light-1440.f7dab544150a04cce9adc259dfe9a035.png), [light 390](attachment:dependencies-before-light-390.fa557b79cd3cfe87523714730a35b931.png), [dark 1920](attachment:dependencies-before-dark-1920.01a375fe854bd6488de637e79cbf200f.png), [dark 1440](attachment:dependencies-before-dark-1440.9fe7d45900ab8ce688369ed17cef7bfe.png), [dark 390](attachment:dependencies-before-dark-390.2ade13e5cf2e1ce227760332572efa98.png)
+    - dependencies after: [light 1920](attachment:dependencies-after-light-1920.b2d8f80c8cec4f5f8cf97aa0e030f318.png), [light 1440](attachment:dependencies-after-light-1440.76df5eb22d105dab43ccfa1656e78290.png), [light 390](attachment:dependencies-after-light-390.9eb1e28e1e53beee21c5c394f5d2700d.png), [dark 1920](attachment:dependencies-after-dark-1920.65f94b903d47cf9c91c4dbba6051fd90.png), [dark 1440](attachment:dependencies-after-dark-1440.ebcafd9081a248bb372dba5dda569664.png), [dark 390](attachment:dependencies-after-dark-390.ef5ffc80d49b0d396eda78271010a88f.png)
+  report:
+    commits:
+    - hash: c35b8f3f4
+      what: the fix and its tests
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: taskSort.spec.ts
+      result: passed
+    - command: 'npm run test:changed picks, run as two parts: 131 UI unit specs and perf.budgets smoke'
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261226T013000.725Z-36
+- date: 2026-12-26T01:37:23.553825+00:00
+  author: automation
+  text: 'Screenshot check passed: 36 shots, 3 views; the review starts (STD-1041)'
+  job: job-20261226T013712.887Z-51
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7b5939624e350ed3b4cf63b6db5f2e0c394c78bf8b09414686742621f561bc79
+- attachment: board-after-dark-1440.9b1cb1292d4ff4716ff75e956b82961b.png
+- attachment: board-after-dark-1920.c9295d794ecfc96720fe6fc55fb59502.png
+- attachment: board-after-dark-390.b9de01ef14810f3154254f303cfc13d7.png
+- attachment: board-after-light-1440.ea81e52c6c0a75d9012bc4692da9c183.png
+- attachment: board-after-light-1920.b1434fb19b518eb7983cc21a390252a9.png
+- attachment: board-after-light-390.246ea5ca52f21625b23d4de882299be4.png
+- attachment: board-before-dark-1440.5eea8a71f8819a12220cf6dba8964060.png
+- attachment: board-before-dark-1920.7d59f1bb09185accaf3484b780f5054c.png
+- attachment: board-before-dark-390.15c6be9f590bd941fe3aba8698da5475.png
+- attachment: board-before-light-1440.b55244142a661540279986d0dca42340.png
+- attachment: board-before-light-1920.03a003faba2d88c89bec1434f3d2fbb0.png
+- attachment: board-before-light-390.523985967d178e62599b3657e2b7b212.png
+- attachment: dependencies-after-dark-1440.ebcafd9081a248bb372dba5dda569664.png
+- attachment: dependencies-after-dark-1920.65f94b903d47cf9c91c4dbba6051fd90.png
+- attachment: dependencies-after-dark-390.ef5ffc80d49b0d396eda78271010a88f.png
+- attachment: dependencies-after-light-1440.76df5eb22d105dab43ccfa1656e78290.png
+- attachment: dependencies-after-light-1920.b2d8f80c8cec4f5f8cf97aa0e030f318.png
+- attachment: dependencies-after-light-390.9eb1e28e1e53beee21c5c394f5d2700d.png
+- attachment: dependencies-before-dark-1440.9fe7d45900ab8ce688369ed17cef7bfe.png
+- attachment: dependencies-before-dark-1920.01a375fe854bd6488de637e79cbf200f.png
+- attachment: dependencies-before-dark-390.2ade13e5cf2e1ce227760332572efa98.png
+- attachment: dependencies-before-light-1440.f7dab544150a04cce9adc259dfe9a035.png
+- attachment: dependencies-before-light-1920.686c6c18fe885553d1e028f2fa68a101.png
+- attachment: dependencies-before-light-390.fa557b79cd3cfe87523714730a35b931.png
+- attachment: sprints-after-dark-1440.d9c1165aedc880cfe147583ab112be52.png
+- attachment: sprints-after-dark-1920.8a6a290f9d54a4ced1ff13b590d89d69.png
+- attachment: sprints-after-dark-390.ce8c9b55c800b6828e17c02464e7458d.png
+- attachment: sprints-after-light-1440.0b003e47af2e0ec39ba74445c5795ff5.png
+- attachment: sprints-after-light-1920.5f87e5c632d3b062d337a83b38d0b2c3.png
+- attachment: sprints-after-light-390.6fdb96e8fffe1f0e9918f0e6671b4565.png
+- attachment: sprints-before-dark-1440.96322ddee4381c42373f95c628a29d09.png
+- attachment: sprints-before-dark-1920.6f324ede06125abedfdcda45a05ee454.png
+- attachment: sprints-before-dark-390.b6bc1738e584332c0e96961825e23081.png
+- attachment: sprints-before-light-1440.557f30677f64e357a50dd7809eea85ae.png
+- attachment: sprints-before-light-1920.3a8a8c6c9c29ea4fb980eef11a4b3dee.png
+- attachment: sprints-before-light-390.5bc8ea8e953a7ddc09913f57b01fb441.png
 description: |-
   The web UI's sort turns dates into numbers with a wrong day count. Two times with different UTC offsets around 1 March can therefore sort in the wrong order. Small impact: dates that share one offset still sort correctly.
 
@@ -24,8 +101,8 @@ description: |-
 
   ## Done when
 
-  - [ ] A test that fails first: the two times above sort in the right order, by due date and by created date
-  - [ ] The day count is right; prefer the built-in `Date.UTC` over own calendar arithmetic, and keep the sub-millisecond comparison
+  - [x] A test that fails first: the two times above sort in the right order, by due date and by created date
+  - [x] The day count is right; prefer the built-in `Date.UTC` over own calendar arithmetic, and keep the sub-millisecond comparison
 tags:
 - ui
 - spare
@@ -46,3 +123,220 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-26T01:30:59.571231+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-26T01:31:04.135725+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7b5939624e350ed3b4cf63b6db5f2e0c394c78bf8b09414686742621f561bc79
+- at: 2026-12-26T01:36:07.903943+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-dark-1440.9b1cb1292d4ff4716ff75e956b82961b.png
+- at: 2026-12-26T01:36:08.072862+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-dark-1920.c9295d794ecfc96720fe6fc55fb59502.png
+- at: 2026-12-26T01:36:08.230257+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-dark-390.b9de01ef14810f3154254f303cfc13d7.png
+- at: 2026-12-26T01:36:08.384122+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-light-1440.ea81e52c6c0a75d9012bc4692da9c183.png
+- at: 2026-12-26T01:36:08.529018+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-light-1920.b1434fb19b518eb7983cc21a390252a9.png
+- at: 2026-12-26T01:36:08.677155+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-light-390.246ea5ca52f21625b23d4de882299be4.png
+- at: 2026-12-26T01:36:08.831318+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-dark-1440.5eea8a71f8819a12220cf6dba8964060.png
+- at: 2026-12-26T01:36:08.974642+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-dark-1920.7d59f1bb09185accaf3484b780f5054c.png
+- at: 2026-12-26T01:36:09.141864+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-dark-390.15c6be9f590bd941fe3aba8698da5475.png
+- at: 2026-12-26T01:36:09.285220+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-light-1440.b55244142a661540279986d0dca42340.png
+- at: 2026-12-26T01:36:09.420660+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-light-1920.03a003faba2d88c89bec1434f3d2fbb0.png
+- at: 2026-12-26T01:36:09.579839+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-light-390.523985967d178e62599b3657e2b7b212.png
+- at: 2026-12-26T01:36:09.732292+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-after-dark-1440.ebcafd9081a248bb372dba5dda569664.png
+- at: 2026-12-26T01:36:09.885742+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-after-dark-1920.65f94b903d47cf9c91c4dbba6051fd90.png
+- at: 2026-12-26T01:36:10.024283+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-after-dark-390.ef5ffc80d49b0d396eda78271010a88f.png
+- at: 2026-12-26T01:36:10.178026+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-after-light-1440.76df5eb22d105dab43ccfa1656e78290.png
+- at: 2026-12-26T01:36:10.326164+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-after-light-1920.b2d8f80c8cec4f5f8cf97aa0e030f318.png
+- at: 2026-12-26T01:36:10.487870+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-after-light-390.9eb1e28e1e53beee21c5c394f5d2700d.png
+- at: 2026-12-26T01:36:10.627346+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-before-dark-1440.9fe7d45900ab8ce688369ed17cef7bfe.png
+- at: 2026-12-26T01:36:10.773956+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-before-dark-1920.01a375fe854bd6488de637e79cbf200f.png
+- at: 2026-12-26T01:36:10.902192+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-before-dark-390.2ade13e5cf2e1ce227760332572efa98.png
+- at: 2026-12-26T01:36:11.041744+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-before-light-1440.f7dab544150a04cce9adc259dfe9a035.png
+- at: 2026-12-26T01:36:11.175312+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-before-light-1920.686c6c18fe885553d1e028f2fa68a101.png
+- at: 2026-12-26T01:36:11.315127+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-before-light-390.fa557b79cd3cfe87523714730a35b931.png
+- at: 2026-12-26T01:36:11.446824+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-dark-1440.d9c1165aedc880cfe147583ab112be52.png
+- at: 2026-12-26T01:36:11.596420+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-dark-1920.8a6a290f9d54a4ced1ff13b590d89d69.png
+- at: 2026-12-26T01:36:11.742546+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-dark-390.ce8c9b55c800b6828e17c02464e7458d.png
+- at: 2026-12-26T01:36:11.895909+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-light-1440.0b003e47af2e0ec39ba74445c5795ff5.png
+- at: 2026-12-26T01:36:12.040646+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-light-1920.5f87e5c632d3b062d337a83b38d0b2c3.png
+- at: 2026-12-26T01:36:12.195473+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-light-390.6fdb96e8fffe1f0e9918f0e6671b4565.png
+- at: 2026-12-26T01:36:12.351960+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-dark-1440.96322ddee4381c42373f95c628a29d09.png
+- at: 2026-12-26T01:36:12.515861+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-dark-1920.6f324ede06125abedfdcda45a05ee454.png
+- at: 2026-12-26T01:36:12.669207+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-dark-390.b6bc1738e584332c0e96961825e23081.png
+- at: 2026-12-26T01:36:12.821015+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-light-1440.557f30677f64e357a50dd7809eea85ae.png
+- at: 2026-12-26T01:36:12.980583+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-light-1920.3a8a8c6c9c29ea4fb980eef11a4b3dee.png
+- at: 2026-12-26T01:36:13.122595+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-light-390.5bc8ea8e953a7ddc09913f57b01fb441.png
+- at: 2026-12-26T01:36:19.687828+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T01:36:20.699554+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T01:36:37.512878+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-26T01:37:26.641449+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+fix_provider: claude

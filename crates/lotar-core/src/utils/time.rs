@@ -100,7 +100,8 @@ pub fn local_date(ts: Timestamp) -> Date {
 }
 
 /// The first instant of `date` in the system time zone: midnight, or the
-/// first time that exists when a DST change skips midnight.
+/// first time that exists when a DST change skips midnight, and the first of
+/// the two when it repeats midnight.
 pub fn local_day_start(date: Date) -> Result<ZonedDateTime, jiff::Error> {
     date.to_zoned_datetime(local_tz())
 }
@@ -108,12 +109,6 @@ pub fn local_day_start(date: Date) -> Result<ZonedDateTime, jiff::Error> {
 /// The UTC instant at `date` and the given wall-clock time, for fixtures and fixed boundaries.
 pub fn utc(date: Date, hour: i8, minute: i8, second: i8) -> Timestamp {
     Offset::UTC.to_timestamp(date.at(hour, minute, second, 0)).unwrap_or(Timestamp::MIN)
-}
-
-/// Local midnight of `date`, or `None` when that local time is skipped or
-/// repeated by a DST change.
-pub fn local_midnight(date: Date) -> Option<Timestamp> {
-    local_tz().to_ambiguous_timestamp(date.to_datetime(jiff::civil::Time::midnight())).unambiguous().ok()
 }
 
 /// `start` plus `span`: days and weeks are calendar days in the system time
@@ -127,10 +122,12 @@ pub fn add_local_span(start: Timestamp, span: Span) -> Option<Timestamp> {
 ///
 /// Supported examples:
 /// - RFC3339: 2025-12-31T15:04:05Z, with or without zone (local naive -> local tz)
-/// - Date only: 2025-12-31 (interpreted as local midnight)
+/// - Date only: 2025-12-31
 /// - Keywords: now, today, tomorrow, yesterday, next week
 /// - Weekday phrases: "next monday", "this friday", "by fri", "fri"
 /// - Offsets: "+3d", "+2w", "-1d", "in 3 days", "3 days ago", "+1bd", "next business day"
+///
+/// Whatever names a day means its start ([`local_day_start`]).
 pub fn parse_human_datetime_to_utc(s: &str) -> Result<Timestamp, String> {
     let raw = s.trim();
     let lower = raw.to_lowercase();
@@ -145,58 +142,38 @@ pub fn parse_human_datetime_to_utc(s: &str) -> Result<Timestamp, String> {
         return Ok(dt);
     }
 
-    // Date only YYYY-MM-DD (local midnight)
-    if let Ok(d) = Date::strptime("%Y-%m-%d", &lower)
-        && let Some(dt) = earliest_local_instant(d)
-    {
-        return Ok(dt);
+    if lower == "now" {
+        return Ok(Timestamp::now());
     }
 
-    // Keywords
-    let keyword_date = match lower.as_str() {
-        "now" => return Ok(Timestamp::now()),
-        "today" => Some(local_today()),
-        "tomorrow" => Some(local_today() + days(1)),
-        "yesterday" => Some(local_today() - days(1)),
-        "next week" | "nextweek" => Some(local_today() + weeks(1)),
-        _ => None,
-    };
-    if let Some(dt) = keyword_date.and_then(local_midnight) {
-        return Ok(dt);
-    }
-
-    // Weekday phrases
-    if let Some(dt) = parse_weekday_phrases(&lower, local_today()).and_then(local_midnight) {
-        return Ok(dt);
-    }
-    if let Some(dt) = parse_next_week_named(&lower).and_then(local_midnight) {
-        return Ok(dt);
-    }
-
-    // Relative offsets from now. Whole-day/week offsets use local date
-    // arithmetic (snapped to local midnight) so results stay on the same
-    // calendar date across DST transitions instead of drifting ±1 day.
-    let offset = parse_signed_simple_offset(&lower).or_else(|| parse_in_offset(&lower)).or_else(|| parse_ago_offset(&lower).map(|off| -off));
-    if let Some(dt) = offset.and_then(|off| offset_from_local_today(whole_days(off))) {
-        return Ok(dt);
-    }
-    if let Some(n) = parse_business_days_offset(&lower)
-        && let Some(dt) = add_business_days(local_today(), n).and_then(local_midnight)
-    {
-        return Ok(dt);
+    if let Some(start) = parse_human_date(&lower, local_today()).and_then(|date| local_day_start(date).ok()) {
+        return Ok(start.timestamp());
     }
 
     Err(format!("Invalid date/time: '{}'. Try YYYY-MM-DD, RFC3339, 'now', 'today', 'in 3 days', '3 days ago', '+2w', '-1d', 'next monday'.", s))
 }
 
-/// Whole-day offset from today, computed in local date arithmetic and snapped
-/// to local midnight (DST-safe). Falls back to instant arithmetic if the
-/// resulting local midnight is ambiguous or nonexistent. `None` when the
-/// date is out of range.
-fn offset_from_local_today(n: i64) -> Option<Timestamp> {
-    let offset = try_days(n)?;
-    let date = local_today().checked_add(offset).ok()?;
-    local_midnight(date).or_else(|| Timestamp::now().checked_add(offset).ok())
+/// The calendar date that `s` (lower case) names on `today`: a plain date, a
+/// keyword, a weekday phrase, or an offset in days, weeks or business days.
+/// `None` when it names no date or one out of range.
+fn parse_human_date(s: &str, today: Date) -> Option<Date> {
+    if let Ok(date) = Date::strptime("%Y-%m-%d", s) {
+        return Some(date);
+    }
+    match s {
+        "today" => return Some(today),
+        "tomorrow" => return Some(today + days(1)),
+        "yesterday" => return Some(today - days(1)),
+        "next week" | "nextweek" => return Some(today + weeks(1)),
+        _ => {}
+    }
+    if let Some(date) = parse_weekday_phrases(s, today).or_else(|| parse_next_week_named(s, today)) {
+        return Some(date);
+    }
+    if let Some(offset) = parse_signed_simple_offset(s).or_else(|| parse_in_offset(s)).or_else(|| parse_ago_offset(s).map(|off| -off)) {
+        return today.checked_add(offset).ok();
+    }
+    add_business_days(today, parse_business_days_offset(s)?)
 }
 
 /// Parse since/until window. Defaults: since=now-30d, until=now.
@@ -388,12 +365,11 @@ fn parse_weekday_phrases(s: &str, today: Date) -> Option<Date> {
     Some(next_occurrence(today, wd))
 }
 
-fn parse_next_week_named(s: &str) -> Option<Date> {
+fn parse_next_week_named(s: &str, today: Date) -> Option<Date> {
     let t = s.trim();
     if let Some(rest) = t.strip_prefix("next week ")
         && let Some(wd) = parse_weekday_name(rest.trim())
     {
-        let today = local_today();
         let mon_this = today - days(i64::from(today.weekday().to_monday_zero_offset()));
         let mon_next = mon_this + weeks(1);
         return Some(mon_next + days(i64::from(wd.to_monday_zero_offset())));
@@ -556,30 +532,14 @@ pub fn parse_stored_due(raw: &str) -> Option<StoredDue> {
 }
 
 /// Parse a stored value into a sortable instant: RFC3339 (any offset), naive
-/// local datetime, or date-only mapped to the earliest valid local instant
-/// of that calendar date (DST-gap safe: if local midnight does not exist,
-/// the first resolvable minute of the date is used).
+/// local datetime, or date-only mapped to the start of that day
+/// ([`local_day_start`]).
 pub fn parse_stored_datetime_to_utc(raw: &str) -> Option<Timestamp> {
     match parse_stored_due(raw) {
         Some(StoredDue::Instant(instant)) => Some(instant),
-        Some(StoredDue::Date(date)) => earliest_local_instant(date),
+        Some(StoredDue::Date(date)) => local_day_start(date).ok().map(|start| start.timestamp()),
         None => None,
     }
-}
-
-/// Earliest valid local instant of a calendar date. Probes midnight first,
-/// then successive minutes (up to 4h) so dates whose midnight falls in a DST
-/// gap still resolve; falls back to naive-UTC midnight only if the whole
-/// window is unresolvable.
-fn earliest_local_instant(date: Date) -> Option<Timestamp> {
-    let midnight = date.to_datetime(jiff::civil::Time::midnight());
-    let tz = local_tz();
-    for minute in 0..=240 {
-        if let Ok(dt) = tz.to_ambiguous_timestamp(midnight + Duration::from_mins(minute)).unambiguous() {
-            return Some(dt);
-        }
-    }
-    jiff::tz::Offset::UTC.to_timestamp(midnight).ok()
 }
 
 /// A non-blank `raw` read as [`parse_human_datetime_to_utc`] does; blank or

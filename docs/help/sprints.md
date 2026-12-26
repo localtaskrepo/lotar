@@ -49,7 +49,7 @@ Use an empty string (`""`) for either timestamp when you need to clear it entire
 
 Dates (`--starts-at`, `--ends-at`, `--actual-started-at`, `--actual-closed-at` and `--at`) take:
 
-- a date, `2026-12-20` (local midnight), or a timestamp, `2026-12-20T09:00:00Z` or `2026-12-20 09:00` (local time);
+- a date, `2026-12-20` (the start of that day: local midnight, or the first time that exists where a clock change skips it), or a timestamp, `2026-12-20T09:00:00Z` or `2026-12-20 09:00` (local time);
 - a keyword: `now`, `today`, `tomorrow`, `yesterday`, `next week`, `next monday`, `friday`;
 - an offset in days or weeks: `+2w`, `-1d`, `in 3 days`, `3 days ago`, `+1bd` (business days).
 
