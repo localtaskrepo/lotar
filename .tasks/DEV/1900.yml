@@ -1,16 +1,18 @@
 title: lotar scan finds no TODO in the script and style blocks of Vue, Svelte and HTML files
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-26T18:51:40.752968+00:00
-modified: 2026-12-26T18:56:30.885098+00:00
+modified: 2026-12-26T19:06:30.576880+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1890
   - DEV-1899
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aed715ecd98aae8294d7dfc960ba8d048659cf52664536e2451f2b184bf32ca48
 description: |-
   Found in spare pass DEV-1890, reproduced with the installed lotar in a scratch project.
 
@@ -66,3 +68,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-26T19:06:12.242203+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-26T19:06:30.576880+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aed715ecd98aae8294d7dfc960ba8d048659cf52664536e2451f2b184bf32ca48

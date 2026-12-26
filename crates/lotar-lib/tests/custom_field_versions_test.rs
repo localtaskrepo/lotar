@@ -166,6 +166,32 @@ fn stats_count_each_item_of_a_list_value() {
     assert!(body.contains("\"0.13.1\""), "{body}");
 }
 
+/// The field name counts in any case, also when tickets spell it differently;
+/// a ticket holding two spellings counts once, by the exact one (DEV-1888).
+#[test]
+fn stats_custom_field_ignores_the_case_of_the_name() {
+    let temp = workspace();
+    add(&temp, "lower", &["product=web"]);
+    let respell = |title: &str, from: &str, to: &str| {
+        let id = add(&temp, title, &["product=web"]);
+        let path = temp.path().join(format!(".tasks/DEMO/{}.yml", id.rsplit('-').next().unwrap()));
+        let yaml = std::fs::read_to_string(&path).unwrap();
+        assert!(yaml.contains(from), "{yaml}");
+        std::fs::write(&path, yaml.replace(from, to)).unwrap();
+    };
+    let count = |name: &str| stats_json(&temp, &["custom-field", "--field", name, "--global"]);
+    assert_eq!(count("Product"), [("web".to_string(), 1)]);
+
+    respell("upper", "product: web", "Product: web");
+    for name in ["product", "Product", "PRODUCT"] {
+        assert_eq!(count(name), [("web".to_string(), 2)], "{name}");
+    }
+
+    respell("both", "  product: web", "  Product: api\n  product: web");
+    assert_eq!(count("product"), [("web".to_string(), 3)]);
+    assert_eq!(count("Product"), [("web".to_string(), 2), ("api".to_string(), 1)]);
+}
+
 fn mk_req(method: &str, path: &str, query: &[(&str, &str)], body: Value) -> HttpRequest {
     let query: HashMap<String, String> = query.iter().map(|(k, v)| ((*k).to_string(), (*v).to_string())).collect();
     HttpRequest { method: method.to_string(), path: path.to_string(), query, headers: HashMap::new(), body: serde_json::to_vec(&body).unwrap() }

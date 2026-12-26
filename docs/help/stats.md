@@ -322,6 +322,8 @@ lotar stats custom-field --field <name> [--limit N] [--global]
 
 Notes:
 - `--limit` defaults to 20 on both custom field commands.
+- `--field` ignores the case of the name: `Product` also counts tickets that spell it
+  `product`. A ticket holding both spellings counts by the exact one.
 - A list value counts once for each item: a ticket with `affects: [0.13.1, 0.14.0]`
   counts toward `0.13.1` and toward `0.14.0`. The same holds when grouping by
   `field:<name>`, as in `lotar stats effort --by field:affects`.

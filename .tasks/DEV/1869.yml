@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-26T09:39:14.438657+00:00
-modified: 2026-12-26T18:48:38.706568+00:00
+modified: 2026-12-26T19:08:26.197634+00:00
 effort: 1.71pt
 relationships:
   depends_on:
@@ -59,6 +59,33 @@ comments:
     - No UI change; no stray files.
     - Minor, filed: [DEV-1896](https://lotar.pyxzl.net/task/DEV-1896). `render_operation_response` (`operations/support.rs:51`) has the same unread `_resolved_config`. DEV-1896 depends on this ticket.
   job: job-20261226T184419.572Z-50
+- date: 2026-12-26T19:08:22.722745+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1869` is in `main`.
+
+    - Rebased `agent/DEV-1869` onto `main` (`6a1121012362`): `2b7017fa802d`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 17 min on `2b7017fa802d`: https://github.com/localtaskrepo/lotar/actions/runs/51992388092
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1869` onto `main` (`fbb87b047ff3`): `6ee6df5f0a8f`
+    - The CI run passed on `2b7017fa802d`, and the rebase onto `main` was clean: `6ee6df5f0a8f` landed without a new run
+    - Fast-forwarded `main` to `6ee6df5f0a8f`
+    - Amended the pending `.tasks` changes into the merged commit: `7875cc3bd94b`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 7875cc3bd
+      what: DEV-1869 Sprint review, stats and summary keep a config parameter they no longer read
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51992388092, on `2b7017fa802d` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51992388092, on `2b7017fa802d` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51992388092, on `2b7017fa802d` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0c8b5038fdf6b216133f3d96e963c6a9c906c66862f53637149139d9ace1feb0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3d9fa182eeb35a203b0e9285d81fb746fe80a53a7eba241baebfbce713a480ef
@@ -72,6 +99,7 @@ description: |-
 tags:
 - cleanup
 - spare
+- live-pending
 history:
 - at: 2026-12-26T09:40:20.957806+00:00
   actor: claude
@@ -172,4 +200,10 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1888"]}'
+- at: 2026-12-26T19:08:26.197634+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cleanup, spare
+    new: cleanup, spare, live-pending
 fix_provider: claude

@@ -1,6 +1,7 @@
 use super::common::{emit_items, header, list_tasks, ranked_counts, scope_project, tally};
 use crate::errors::LoTaRResult;
 use crate::output::OutputRenderer;
+use crate::utils::custom_fields::{find_value, version_field_name};
 use crate::utils::version::Version;
 use crate::workspace::TasksDirectoryResolver;
 
@@ -39,13 +40,9 @@ pub(crate) fn run_field(
     let scope = scope_project(global, project, resolver)?;
     let tasks = list_tasks(scope.as_deref(), resolver, filter)?;
     // A list value counts once for each item (DEV-391).
-    let counts = tally(tasks.iter().filter_map(|(_, task)| task.custom_fields.get(name)).flat_map(crate::types::custom_value_items));
+    let counts = tally(tasks.iter().filter_map(|(_, task)| find_value(&task.custom_fields, name)).flat_map(crate::types::custom_value_items));
     let config = crate::config::resolution::load_and_merge_configs(Some(resolver.path.as_path())).map_err(|e| format!("Failed to load config: {e}"))?;
-    let rows = if crate::utils::custom_fields::version_field_name(name, &config).is_some() {
-        newest_versions_first(counts, limit)
-    } else {
-        ranked_counts(counts, limit)
-    };
+    let rows = if version_field_name(name, &config).is_some() { newest_versions_first(counts, limit) } else { ranked_counts(counts, limit) };
     let mut head = header("stats.custom.field", global, scope.as_deref());
     head.insert("field".into(), serde_json::json!(name));
     emit_items(

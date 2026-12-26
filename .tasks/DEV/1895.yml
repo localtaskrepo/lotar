@@ -1,11 +1,10 @@
 title: 'Automation: changes: on a custom field, sprint, release or relationship never matches, and nothing says so'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-26T17:41:26.092701+00:00
-modified: 2026-12-26T19:02:57.235828+00:00
+modified: 2026-12-26T19:08:22.407748+00:00
 effort: 2.24pt
 relationships:
   depends_on:
@@ -13,6 +12,7 @@ relationships:
   related:
   - DEV-1884
   - DEV-1881
+  - DEV-1523
 comments:
 - date: 2026-12-26T18:02:25.523839+00:00
   author: claude
@@ -91,9 +91,21 @@ comments:
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51991907012'
     - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
       result: passed
+- date: 2026-12-26T19:08:07.706220+00:00
+  author: automation
+  text: DEV-1895 is on main (`@localtaskrepo/lotar` at `eb4eac7ad`, `step lotar` at `7875cc3bd`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: eb4eac7adad3cd72edcba3388d712277e69c401d
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1952022ca702c7a29608dd1479d5284e1da8a597f4f3d0755a1803cecaadaab6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab5d849e40629906f51bed80aa04d1f4e9c0a4c4d16b02cd569abcb59baa769b3
+releases:
+- 34
 description: |-
   Found in DEV-1884 by reading the code (not run). `matches_changes` in crates/lotar-agent/src/services/automation_matching.rs looks a name up only among the built-in fields of CHANGE_FIELDS, so `changes: { area: { to: x } }` with a declared custom field, or `sprint`, `release`, `depends_on`, `created`, never matches; under `not:` the rule always acts. DEV-1884's name check accepts these names there, as its ticket asked.
 
@@ -106,7 +118,6 @@ description: |-
 tags:
 - health
 - spare
-- live-pending
 custom_fields:
   finding: automation:changes-unmatched-fields
 history:
@@ -207,4 +218,37 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1881"]}'
+- at: 2026-12-26T19:08:06.614369+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-26T19:08:09.818853+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-26T19:08:12.304775+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-closing
+- at: 2026-12-26T19:08:14.809227+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-26T19:08:21.009918+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-26T19:08:22.407748+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-closing
+    new: health, spare
 fix_provider: claude
