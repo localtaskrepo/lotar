@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-26T17:41:26.092701+00:00
-modified: 2026-12-26T18:44:39.546678+00:00
+modified: 2026-12-26T19:02:09.157202+00:00
 effort: 2.24pt
 relationships:
   depends_on:
@@ -62,6 +62,34 @@ comments:
     - **Narrowed DEV-1884 test:** it now checks the top-level case only. The `changes:` cases moved to the new test, so nothing is lost.
     - **No findings:** no minor tickets filed.
   job: job-20261226T183751.467Z-44
+- date: 2026-12-26T19:02:06.719938+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1895` is in `main`.
+
+    - Left `44bd22b89c65` out of the rebase: an old copy of a commit that `main` has amended
+    - Rebased `agent/DEV-1895` onto `main` (`6a1121012362`): `0ce6ae0d7630`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 15 min on `0ce6ae0d7630`: https://github.com/localtaskrepo/lotar/actions/runs/51991907012
+    - Fast-forwarded `main` to `0ce6ae0d7630`
+    - Amended the pending `.tasks` changes into the merged commit: `eb4eac7adad3`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[automation:changes-unmatched-fields]`
+  report:
+    commits:
+    - hash: eb4eac7ad
+      what: 'DEV-1895 Automation: changes: on a custom field, sprint, release or relationship never matches, and nothing says so'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51991907012'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51991907012'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51991907012'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1952022ca702c7a29608dd1479d5284e1da8a597f4f3d0755a1803cecaadaab6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab5d849e40629906f51bed80aa04d1f4e9c0a4c4d16b02cd569abcb59baa769b3
@@ -77,6 +105,7 @@ description: |-
 tags:
 - health
 - spare
+- live-pending
 custom_fields:
   finding: automation:changes-unmatched-fields
 history:
@@ -166,4 +195,10 @@ history:
   - field: tags
     old: health, spare, review-passed
     new: health, spare
+- at: 2026-12-26T19:02:09.157202+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, live-pending
 fix_provider: claude

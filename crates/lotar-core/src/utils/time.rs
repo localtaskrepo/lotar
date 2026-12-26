@@ -176,7 +176,13 @@ fn parse_human_date(s: &str, today: Date) -> Option<Date> {
     add_business_days(today, parse_business_days_offset(s)?)
 }
 
-/// Parse since/until window. Defaults: since=now-30d, until=now.
+/// The last instant of `date` in the system time zone.
+fn local_day_end(date: Date) -> Result<Timestamp, jiff::Error> {
+    local_day_start(date.tomorrow()?)?.timestamp().checked_sub(Duration::from_nanos(1))
+}
+
+/// Parse since/until window, both ends included. Defaults: since=now-30d, until=now.
+/// An `until` that names a day counts that day in full.
 /// For since, a bare like "14d" is interpreted as "14 days ago".
 pub fn parse_since_until(since: Option<&str>, until: Option<&str>) -> Result<(Timestamp, Timestamp), String> {
     let now = Timestamp::now();
@@ -205,7 +211,10 @@ pub fn parse_since_until(since: Option<&str>, until: Option<&str>) -> Result<(Ti
 
     let end = match until {
         None => now,
-        Some(u) => parse_human_datetime_to_utc(u)?,
+        Some(u) => match parse_human_date(&u.trim().to_lowercase(), local_date(now)) {
+            Some(date) => local_day_end(date).map_err(|_| format!("Invalid --until value: '{u}' is out of range"))?,
+            None => parse_human_datetime_to_utc(u)?,
+        },
     };
 
     if start > end {
@@ -570,6 +579,23 @@ mod human_datetime_tests {
         assert_eq!(parse_human_datetime_to_utc("3 days ago").map(local_date), Ok(local_today() - days(3)));
         assert_eq!(parse_human_datetime_to_utc("+2w").map(local_date), Ok(local_today() + weeks(2)));
         assert_eq!(parse_human_datetime_to_utc("-1d").map(local_date), Ok(local_today() - days(1)));
+    }
+
+    /// DEV-1881: whatever names a day includes all of it as `until`.
+    #[test]
+    fn until_a_day_ends_with_that_day() {
+        let until = |text: &str| parse_since_until(Some("2020-01-01"), Some(text)).map(|(_, end)| end);
+        let last_instant = |date: Date| local_day_start(date + days(1)).map(|next| next.timestamp() - Duration::from_nanos(1)).map_err(|err| err.to_string());
+        let today = local_today();
+        for (text, date) in
+            [("2025-12-10", jiff::civil::date(2025, 12, 10)), (" Today ", today), ("yesterday", today - days(1)), ("3 days ago", today - days(3))]
+        {
+            assert_eq!(until(text), last_instant(date), "{text:?}");
+        }
+        assert_eq!(until("2025-12-10T00:00:00Z"), Ok(utc(jiff::civil::date(2025, 12, 10), 0, 0, 0)));
+        assert_eq!(until("2025-12-10 00:00"), local_day_start(jiff::civil::date(2025, 12, 10)).map(|start| start.timestamp()).map_err(|err| err.to_string()));
+        assert!(until("now").is_ok_and(|end| end <= Timestamp::now()));
+        assert!(until("2 hours ago").is_err(), "offsets in hours are not read");
     }
 
     #[test]

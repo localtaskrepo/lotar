@@ -19,6 +19,7 @@ Global flags available on all subcommands:
 - Unless otherwise noted, `--global` is the stats-scoped flag that spans every project under `.tasks`. Without it the project named at the top of this page scopes the query.
 - `--filter '<query>'` (every command that counts or lists tasks: changed, churn, stale, tags, distribution, due, time-in-status, age, effort, comments, custom fields) keeps only tasks matching a query in the [web search syntax](./list.md#filters-in-the-query), e.g. `lotar stats tags --filter 'status:todo prio:high'`. It runs the same query as `lotar list`, so a stat and a list with the same filter always describe the same tasks. `authors` and `activity` count commits rather than tasks and take no filter.
 - Time windows (`--since`, `--until`, `--threshold`, etc.) accept RFC3339 timestamps (`2025-08-01T10:00Z`), ISO dates, or relative tokens like `14d`, `yesterday`, and weekday names. When both flags are omitted the commands default to `since = now - 30d` and `until = now`.
+- A day as `--until` (`2025-08-12`, `today`, `yesterday`, `3 days ago`, a weekday name) counts in full, in your time zone: `--since 2025-08-12 --until 2025-08-12` is that one day. An `--until` with a clock time (`2025-08-12 14:00`, RFC3339) ends exactly then.
 - `--limit N` (every command that has it) takes 1 or more; `--limit 0` is an error with exit code 1.
 
 ## Subcommands
@@ -193,7 +194,7 @@ Defaults: `--limit 20`.
 
 Notes:
 - Window defaults to `--since now-30d` / `--until now` when omitted.
-- Uses commit timestamps and YAML snapshots at each commit to infer status durations.
+- Uses commit timestamps and YAML snapshots at each commit to infer status durations. Time still to come is not counted, so `--until today` counts up to now.
 - Tolerates individual snapshot parse failures; durations are accumulated only when status is known.
 - Results are sorted by total seconds descending and limited by `--limit`.
 
@@ -271,7 +272,7 @@ lotar stats effort --by sprint --filter 'field:"sprint"=2025-W35'
 lotar stats effort --by field:sprint --transitions Done --since 14d
 ```
 
-Tip: Use an RFC3339 window like `--since 2025-08-11T00:00:00Z --until 2025-08-13T00:00:00Z` to precisely target a day when testing transitions.
+Tip: `--since 2025-08-12 --until 2025-08-12` targets one day in your time zone; for exact limits, use RFC3339 times like `--since 2025-08-11T00:00:00Z --until 2025-08-13T00:00:00Z`.
 
 JSON output example:
 ```json

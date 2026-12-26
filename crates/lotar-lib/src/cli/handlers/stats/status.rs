@@ -211,8 +211,8 @@ pub(crate) fn run_time_in_status(
 
 type StatusSnapshot = (Timestamp, Option<crate::types::TaskStatus>);
 
-/// Seconds a task file spent in each status within `since..=until`, replayed
-/// from its git history. `None` when the file has no commits up to `until`.
+/// Seconds a task file spent in each status within `since..=until`, up to now
+/// at most, replayed from its git history. `None` when the file has no commits up to `until`.
 fn status_durations(
     repo_root: &std::path::Path,
     tasks_root: &std::path::Path,
@@ -242,7 +242,8 @@ fn status_durations(
     let mut durations = std::collections::BTreeMap::new();
     let mut add = |status: &Option<crate::types::TaskStatus>, from, to: Timestamp| {
         if let Some(status) = status {
-            let secs = to.duration_since(from).as_secs().max(0);
+            // Rounded: a window over a day ends a nanosecond before midnight.
+            let secs = (to.duration_since(from).as_secs_f64().round() as i64).max(0);
             *durations.entry(status.to_string()).or_insert(0) += secs;
         }
     };
@@ -260,8 +261,9 @@ fn status_durations(
         }
         cursor = dt;
     }
-    if cursor < until_dt {
-        add(&current_status, cursor, until_dt);
+    let end = until_dt.min(Timestamp::now());
+    if cursor < end {
+        add(&current_status, cursor, end);
     }
     Ok(Some(durations))
 }

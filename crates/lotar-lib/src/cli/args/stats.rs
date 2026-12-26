@@ -14,7 +14,7 @@ pub enum StatsAction {
         /// Since (e.g., 14d, 2025-01-01, "2025-01-01T10:00Z")
         #[arg(long)]
         since: Option<String>,
-        /// Until (defaults to now)
+        /// Until this time, or to the end of this day (defaults to now)
         #[arg(long)]
         until: Option<String>,
         /// Filter commits by author substring (case-insensitive)
@@ -36,7 +36,7 @@ pub enum StatsAction {
         /// Since (e.g., 14d, 2025-01-01, "2025-01-01T10:00Z")
         #[arg(long)]
         since: Option<String>,
-        /// Until (defaults to now)
+        /// Until this time, or to the end of this day (defaults to now)
         #[arg(long)]
         until: Option<String>,
         /// Filter commits by author substring (case-insensitive)
@@ -58,7 +58,7 @@ pub enum StatsAction {
         /// Since (e.g., 14d, 2025-01-01, "2025-01-01T10:00Z")
         #[arg(long)]
         since: Option<String>,
-        /// Until (defaults to now)
+        /// Until this time, or to the end of this day (defaults to now)
         #[arg(long)]
         until: Option<String>,
         /// Limit number of authors in output (default 20)
@@ -74,7 +74,7 @@ pub enum StatsAction {
         /// Since (e.g., 14d)
         #[arg(long)]
         since: Option<String>,
-        /// Until (defaults to now)
+        /// Until this time, or to the end of this day (defaults to now)
         #[arg(long)]
         until: Option<String>,
         /// Grouping key: author|day|week|project
@@ -188,7 +188,7 @@ pub enum StatsAction {
         /// Start of the --transitions window (e.g., 14d, 2025-01-01, "2025-01-01T10:00Z"; default 30 days ago)
         #[arg(long)]
         since: Option<String>,
-        /// End of the --transitions window (defaults to now)
+        /// End of the --transitions window: a time, or a day counted in full (defaults to now)
         #[arg(long)]
         until: Option<String>,
         /// Transitions: only include tasks that changed into this status within the window
@@ -256,7 +256,7 @@ pub enum StatsAction {
         /// Since (e.g., 14d, 2025-01-01, "2025-01-01T10:00Z")
         #[arg(long)]
         since: Option<String>,
-        /// Until (defaults to now)
+        /// Until this time, or to the end of this day (defaults to now)
         #[arg(long)]
         until: Option<String>,
         /// Limit number of tasks in output (default 20)
@@ -281,7 +281,7 @@ pub enum StatsAction {
         /// Since (e.g., 14d, 2025-01-01, "2025-01-01T10:00Z")
         #[arg(long)]
         since: Option<String>,
-        /// Until (defaults to now)
+        /// Until this time, or to the end of this day (defaults to now)
         #[arg(long)]
         until: Option<String>,
     },

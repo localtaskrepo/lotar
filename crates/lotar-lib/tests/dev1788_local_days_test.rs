@@ -174,13 +174,17 @@ mod git_required {
     use super::*;
     use crate::common::git::{git, git_with, init_repo};
 
+    fn commit_all(tmp: &TempDir, date: &str) {
+        git(tmp, &["add", "."]);
+        git_with(tmp, &["commit", "-qm", "add"], &[("GIT_AUTHOR_DATE", date), ("GIT_COMMITTER_DATE", date)]);
+    }
+
     fn committed_at(date: &str) -> TempDir {
         crate::common::require_git();
         let tmp = workspace(&[]);
         init_repo(&tmp);
         done_ticket(&tmp, 1, "2026-01-02T00:00:00Z");
-        git(&tmp, &["add", "."]);
-        git_with(&tmp, &["commit", "-qm", "add"], &[("GIT_AUTHOR_DATE", date), ("GIT_COMMITTER_DATE", date)]);
+        commit_all(&tmp, date);
         tmp
     }
 
@@ -218,5 +222,58 @@ mod git_required {
     #[test]
     fn rest_activity_groups_by_local_day_and_week_east_of_utc() {
         rest_activity_groups(CASES[1]);
+    }
+
+    /// DEV-1881: DEMO-1 is committed the day before, DEMO-2 in the last second
+    /// of 10 December and DEMO-3 at the midnight that ends it.
+    #[test]
+    fn stats_until_a_day_counts_that_day_in_full() {
+        const DAY: [&str; 4] = ["--since", "2025-12-10", "--until", "2025-12-10"];
+        for (tz, offset) in [(EAST, "+01:00"), (WEST, "-08:00")] {
+            let tmp = committed_at(&format!("2025-12-09T12:00:00{offset}"));
+            for (id, at) in [(2, "2025-12-10T23:59:59"), (3, "2025-12-11T00:00:00")] {
+                done_ticket(&tmp, id, "2025-12-10T00:00:00Z");
+                commit_all(&tmp, &format!("{at}{offset}"));
+            }
+            let stats = |command: &[&str], window: &[&str]| lotar(&tmp, tz).json_ok(&[&["--format", "json", "stats"], command, window].concat());
+
+            for command in ["changed", "churn"] {
+                let found = stats(&[command], &DAY);
+                assert_eq!(found["count"], 1, "{tz} {command}: {found}");
+                assert_eq!(found["items"][0]["id"], "DEMO-2", "{tz} {command}: {found}");
+            }
+            for command in ["authors", "activity"] {
+                let found = stats(&[command], &DAY);
+                assert_eq!(found["items"][0]["commits"].as_u64().or(found["items"][0]["count"].as_u64()), Some(1), "{tz} {command}: {found}");
+            }
+            let effort = stats(&["effort", "--transitions", "Done"], &DAY);
+            assert_eq!(effort["items"][0]["tasks"], 1, "{tz}: {effort}");
+            for command in [["time-in-status"].as_slice(), &["status", "DEMO-1", "--time-in-status"]] {
+                let found = stats(command, &DAY);
+                assert_eq!(found["items"][0]["id"], "DEMO-1", "{tz}: {found}");
+                assert_eq!(found["items"][0]["total_seconds"], 86_400, "{tz}: {found}");
+            }
+
+            // A clock time stays exact.
+            let found = stats(&["changed"], &["--since", "2025-12-10", "--until", "2025-12-10 23:59:58"]);
+            assert_eq!(found["count"], 0, "{tz}: {found}");
+        }
+    }
+
+    #[test]
+    fn stats_until_today_counts_commits_but_no_time_still_to_come() {
+        let hour_ago = (jiff::Timestamp::now() - jiff::SignedDuration::from_hours(1)).to_string();
+        let tmp = committed_at(&hour_ago);
+        done_ticket(&tmp, 2, "2026-01-02T00:00:00Z");
+        commit_all(&tmp, &jiff::Timestamp::now().to_string());
+
+        for until in ["today", "tomorrow"] {
+            let window = ["--since", "2 days ago", "--until", until];
+            let changed = lotar(&tmp, EAST).json_ok(&[&["--format", "json", "stats", "changed"], window.as_slice()].concat());
+            assert_eq!(changed["count"], 2, "{until}: {changed}");
+            let spent = lotar(&tmp, EAST).json_ok(&[&["--format", "json", "stats", "status", "DEMO-1", "--time-in-status"], window.as_slice()].concat());
+            let seconds = spent["items"][0]["total_seconds"].as_i64().unwrap();
+            assert!((3600..3900).contains(&seconds), "{until}: {spent}");
+        }
     }
 }
