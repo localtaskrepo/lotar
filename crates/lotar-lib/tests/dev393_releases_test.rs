@@ -314,6 +314,35 @@ fn add_and_remove_drop_the_id_of_a_release_that_is_gone() {
     assert!(task_releases(&ws.tasks_dir, &tasks[3]).is_empty());
 }
 
+/// DEV-1907: a query without matches says nothing about the other open tickets.
+#[test]
+fn an_empty_backlog_says_whether_the_query_or_the_releases_emptied_it() {
+    const NO_MATCH: &str = "No open ticket without a release matched the query.";
+    const ALL_RELEASED: &str = "Every open ticket is in a release.";
+    let ws = workspace();
+    let id = create_task(&mut Storage::new(&ws.tasks_dir), "First");
+    let text = |args: &[&str]| -> String {
+        let output = common::lotar_cmd().unwrap().args(["release", "backlog"]).args(args).current_dir(ws.tmp.path()).output().unwrap();
+        assert!(output.status.success(), "{args:?}: {}", String::from_utf8_lossy(&output.stderr));
+        String::from_utf8_lossy(&output.stdout).into_owned()
+    };
+
+    assert!(text(&[]).contains(&id));
+    for query in ["zzzz", "status:done", "-status:Todo"] {
+        let out = text(&[query]);
+        assert!(out.contains(NO_MATCH) && !out.contains(ALL_RELEASED), "{query}: {out}");
+        let json = cli(&ws, &["release", "backlog", query]);
+        assert_eq!((&json["total"], &json["tasks"]), (&json!(0), &json!([])), "{query}");
+    }
+
+    create_release(&ws.tasks_dir, "1.0.0");
+    cli(&ws, &["release", "add", "1.0.0", &id]);
+    for args in [&[][..], &[""]] {
+        let out = text(args);
+        assert!(out.contains(ALL_RELEASED) && !out.contains(NO_MATCH), "{args:?}: {out}");
+    }
+}
+
 #[test]
 fn cli_creates_fills_releases_and_finds_a_release() {
     let ws = workspace();

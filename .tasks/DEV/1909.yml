@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-26T20:46:09.733972+00:00
-modified: 2026-12-26T21:22:07.725079+00:00
+modified: 2026-12-26T21:55:43.232425+00:00
 effort: 3.65pt
 relationships:
   related:
@@ -70,9 +70,16 @@ comments:
       reason: docLinks and 8/9 smoke specs passed; wall-clock test in ui.agent-jobs.smoke.spec.ts timed out under load and passed 23/23 alone
     next: Merge
   job: job-20261226T205447.038Z-1
+- date: 2026-12-26T21:55:33.885292+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1909` onto `main` conflicts in `docs/help/config.md`; lotar aborted the rebase, `agent/DEV-1909` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A974fec0e18d9df829f9d38e024d19814fe0f6dea5929f1274461a3b47f2d1a1b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afa8ef3e364c240536df981bbd8885632496d2c62e9a09ce1d4598c049e49bc3b
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A17461bf43f8ee95f2438c4f64d17c2ceb0be62813cd2dfc35b43830e088efddf
 description: 'Found: settle_t3_thread (crates/lotar-agent-t3/src/lib.rs) returns early when ticket_waits_for_a_person, so each completed job whose ticket waits for the owner keeps its thread in T3''s sidebar (DEV-710). The questions now live on the ticket and the board, so these threads are only a record, and the daily re-triage adds one per waiting ticket: the owner settled 49 by hand on 2026-12-26 at 08:11 and the communication review settled 23 more at 19:50 (GLIT, MGP, FND, G, LOCA, QIS, STAF, STD triage threads on HelpNeeded tickets). Owner 2026-12-26, asked whether lotar should settle a finished job''s thread once its question is on the ticket: "Yes, settle them". This replaces the keep part of his 2026-11-17 wish. Check: a test where a completed job leaves its ticket HelpNeeded on the owner and its thread is settled; the kept-thread rules in kept.rs (DEV-747, DEV-876) agree. Done: the rule and its doc comment changed, test passing, the lotar docs that describe the keep rule updated.'
 tags:
 - health
@@ -137,4 +144,9 @@ history:
   - field: tags
     old: health, review-passed
     new: health
+- at: 2026-12-26T21:55:43.232425+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A17461bf43f8ee95f2438c4f64d17c2ceb0be62813cd2dfc35b43830e088efddf
 fix_provider: claude

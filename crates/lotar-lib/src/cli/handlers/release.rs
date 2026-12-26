@@ -233,7 +233,8 @@ fn backlog(args: &ReleaseBacklogArgs, root: &Path, renderer: &OutputRenderer) ->
         project: args.project.as_deref().map(|project| existing_project(project, root)).transpose()?,
         ..Default::default()
     };
-    input.add_search(&crate::utils::search_syntax::parse(&[args.query.join(" "), args.query_terms.join(" ")].join(" "))).map_err(|e| e.cli_message())?;
+    let query = [args.query.join(" "), args.query_terms.join(" ")].join(" ");
+    input.add_search(&crate::utils::search_syntax::parse(&query)).map_err(|e| e.cli_message())?;
     input.require_project(root)?;
     let config = crate::config::resolution::load_and_merge_configs(Some(root)).map_err(|e| format!("Failed to load config: {e}"))?;
     let tasks = ReleaseService::backlog(&storage, input, &config).map_err(|e| e.cli_message())?;
@@ -253,7 +254,11 @@ fn backlog(args: &ReleaseBacklogArgs, root: &Path, renderer: &OutputRenderer) ->
         return Ok(());
     }
     if shown.is_empty() {
-        renderer.emit_success("Every open ticket is in a release.");
+        renderer.emit_success(if query.trim().is_empty() {
+            "Every open ticket is in a release."
+        } else {
+            "No open ticket without a release matched the query."
+        });
         return Ok(());
     }
     for task in &shown {

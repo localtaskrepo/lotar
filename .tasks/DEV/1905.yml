@@ -1,17 +1,17 @@
 title: lotar init --copy-from drops custom field types and tag colours
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-26T19:49:12.827654+00:00
-modified: 2026-12-26T21:30:53.787188+00:00
+modified: 2026-12-26T21:57:20.867081+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1903
   - DEV-1747
   - DEV-1856
+  - DEV-1523
 comments:
 - date: 2026-12-26T20:55:08.021728+00:00
   author: claude
@@ -62,9 +62,48 @@ comments:
       reason: the merge runs them
     next: Merge
   job: job-20261226T212653.748Z-17
+- date: 2026-12-26T21:51:56.936991+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1905` is in `main`.
+
+    - Rebased `agent/DEV-1905` onto `main` (`492def8d9409`): `65ee288f1a41`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `65ee288f1a41`: https://github.com/localtaskrepo/lotar/actions/runs/52012166509
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1905` onto `main` (`665557b97937`): `87037ee6f598`
+    - The CI run passed on `65ee288f1a41`, and the rebase onto `main` was clean: `87037ee6f598` landed without a new run
+    - Fast-forwarded `main` to `87037ee6f598`
+    - Amended the pending `.tasks` changes into the merged commit: `bcb2d81adfc6`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: bcb2d81ad
+      what: DEV-1905 lotar init --copy-from drops custom field types and tag colours
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52012166509, on `65ee288f1a41` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52012166509, on `65ee288f1a41` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52012166509, on `65ee288f1a41` before a clean rebase'
+- date: 2026-12-26T21:57:07.157291+00:00
+  author: automation
+  text: DEV-1905 is on main (`@localtaskrepo/lotar` at `bcb2d81ad`, `step lotar` at `bcb2d81ad`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: bcb2d81adfc63bd153d3c8d0cff87456a72158ff
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa05702da34cef2241817863a148d5a553b0f7a5390177cdbf40f4029479068ee
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1bf48f99009647d12b8a1a9dac1a091c92d8a8bcc0ec5e8ea8b749f747679ac5
+releases:
+- 34
 description: |-
   `lotar init --copy-from <PROJECT>` copies the names of custom fields and tags, but not their properties. A `version` field becomes a plain field, and a coloured tag loses its colour.
 
@@ -155,5 +194,44 @@ history:
     new: '@merge'
   - field: tags
     old: cli, spare, review-passed
+    new: cli, spare
+- at: 2026-12-26T21:52:03.704357+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, live-pending
+- at: 2026-12-26T21:57:06.463889+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-26T21:57:09.414623+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-26T21:57:11.812485+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-pending
+    new: cli, spare, live-closing
+- at: 2026-12-26T21:57:15.253089+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-26T21:57:19.653405+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-26T21:57:20.867081+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-closing
     new: cli, spare
 fix_provider: claude

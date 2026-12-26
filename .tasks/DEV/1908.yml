@@ -1,12 +1,66 @@
 title: 'Spare pass (2026-12-25T07, round 20): repo health and quality for @localtaskrepo/lotar'
-status: InProgress
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-26T20:35:28.754681+00:00
-modified: 2026-12-26T21:47:49.066409+00:00
+modified: 2026-12-26T21:52:28.215549+00:00
 effort: 1.71pt
+relationships:
+  related:
+  - DEV-1910
+  - DEV-1911
+  - DEV-1912
+  - DEV-123
+  - DEV-1423
+  - DEV-1896
+  - DEV-1902
+comments:
+- date: 2026-12-26T21:52:09.535322+00:00
+  author: claude
+  text: |-
+    **The repo is healthy; I filed three bugs in `lotar push` to Jira. No code changed, nothing to merge.**
+
+    - **DEV-1910** (Medium): a push looks for a workflow step with the status's name (`Start Progress`) instead of the status it leads to (`In Progress`). Where the two differ, no single mapping works for both push and pull.
+    - **DEV-1911** (Medium): a one-word name of 8 or more letters, such as `Jonathan`, is sent as an account ID instead of being looked up. Jira then refuses the ticket's whole update.
+    - **DEV-1912** (Medium, after DEV-1910): when Jira refuses the status change, the push still counts the ticket as updated and exits 0.
+    - **How tested:** the real `lotar` against a small fake Jira on this Mac, not a real Jira site. Atlassian's API description confirms that a step and its target status have separate names.
+
+    Looked at, nothing to file:
+    - **Security:** no open GitHub alerts; `npm audit` and `cargo deny` (advisories) are clean.
+    - **Dependencies:** 10 small npm updates, plus `mermaid` 13 and TypeScript 7 (DEV-123), wait for your monthly pass. Outdated Cargo crates weren't listed.
+    - **`repos.ts`:** `AGENTS.md` is at its 8 KB limit, and DEV-1423 is past its due date of 2026-12-24.
+    - **CI on `main`:** green for DEV-1896; DEV-1902 was still running at the last look.
+    - **Read without finding a bug:** `CODEOWNERS`, effort, version, repository file and checkbox code, chart blocks and board sorting.
+
+    Not covered: a full comparison of docs with code, test coverage, the web UI in a browser, and the four named skills step by step.
+
+    Filed: DEV-1910, DEV-1911, DEV-1912
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check advisories
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: npx knip
+      result: failed
+      reason: 8 unused exported types, known from earlier passes
+    - command: node scripts/repos.ts lotar
+      result: failed
+      reason: 2 known lines, named in the comment
+    - command: GitHub alerts (Dependabot, code scanning, secret scanning)
+      result: passed
+      reason: 0 open
+    - command: node scripts/scorecard.ts
+      result: not_run
+      reason: it measures agent work, not this repo
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+    next: None here; the planner picks up the three filed tickets
+  job: job-20261226T214631.264Z-38
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aae483ed6def7100c6bb5c221114cf5af0b6981f954ef752cecdd2285f139c160
 description: |-
@@ -51,3 +105,32 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aae483ed6def7100c6bb5c221114cf5af0b6981f954ef752cecdd2285f139c160
+- at: 2026-12-26T21:51:24.522239+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1910"]}'
+- at: 2026-12-26T21:51:34.487727+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1911"]}'
+- at: 2026-12-26T21:52:03.292380+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1912"]}'
+- at: 2026-12-26T21:52:12.127431+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-1423","DEV-1896","DEV-1902"]}'
+- at: 2026-12-26T21:52:28.215549+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

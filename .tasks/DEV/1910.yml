@@ -1,0 +1,60 @@
+title: lotar push to Jira finds a status change by the transition's name, not the status it leads to, so one mapping can't serve push and pull
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-26T21:51:19.490863+00:00
+modified: 2026-12-26T21:52:52.693340+00:00
+effort: 2.28pt
+relationships:
+  blocks:
+  - DEV-1912
+  related:
+  - DEV-1908
+description: |-
+  Found in DEV-1908, reproduced with lotar 0.18.0-next.47 against a local fake Jira (not a real site).
+
+  `jira_transition_issue` (`crates/lotar-lib/src/services/sync_service/jira.rs`) compares the mapped status with the transition's `name`. A pull and the push's own diff compare the same mapping with the issue's status name. In Jira these are two names: Atlassian's own example has a transition `QA Review` that leads `to` the status `Closed` (https://developer.atlassian.com/cloud/jira/platform/swagger-v3.v3.json).
+
+  Fake issue in `To Do`, transition `Start Progress` with `to.name` `In Progress`:
+
+  | `values:` for InProgress | Push | Pull |
+  | --- | --- | --- |
+  | `In Progress` (as in the example in `docs/help/sync.md`) | `No Jira transition named 'In Progress'`, status unchanged | would match |
+  | `Start Progress` | works | the issue's status is `In Progress`, which this mapping doesn't list |
+
+  So no single mapping works both ways in such a workflow. `docs/help/sync.md` describes the transition-name rule; change it with the code.
+
+  ## Done when
+  - [ ] A push picks the available transition whose `to.name` is the mapped status, ignoring case, with a test that failed before (transition `Start Progress` to `In Progress`)
+  - [ ] When no `to.name` matches, a transition with that `name` is still used, so existing mappings keep working. When both exist on different transitions, `to.name` wins; a test covers it
+  - [ ] When several transitions lead to the status, the one whose `name` also matches wins, else the first Jira lists
+  - [ ] When none matches, the warning names the wanted status and lists the statuses available from here
+  - [ ] `docs/help/sync.md` says the mapped value is the Jira status name
+  - [ ] The existing sync tests pass
+tags:
+- sync
+- spare
+history:
+- at: 2026-12-26T21:51:34.825461+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-26T21:52:03.292555+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1912"]}'
+- at: 2026-12-26T21:52:51.586828+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: sync
+    new: sync, spare
+- at: 2026-12-26T21:52:52.693340+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

@@ -1,0 +1,43 @@
+title: lotar push counts a ticket as updated and exits 0 when Jira refused its status change
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+created: 2026-12-26T21:51:58.494100+00:00
+modified: 2026-12-26T21:52:12.727246+00:00
+effort: 2.28pt
+relationships:
+  depends_on:
+  - DEV-1910
+  related:
+  - DEV-1908
+description: |-
+  Found in DEV-1908, reproduced with lotar 0.18.0-next.47 against a local fake Jira (not a real site).
+
+  A push whose only difference is the status, and whose Jira transition fails, changes nothing on the issue. It still reports:
+
+  ```
+  Created: 0, Updated: 1, Skipped: 0, Failed: 0
+  Jira status transition for ENG-1 failed: Validation error: No Jira transition named 'In Progress'
+  exit=0, "status":"ok"
+  ```
+
+  `docs/help/sync.md` ("Results and reports") says the exit status is 1 and `status` is `partial` when an item failed, so scripts and cron jobs notice. Here they don't.
+
+  **Cause:** `apply_remote_state` in `crates/lotar-lib/src/services/sync_service/push.rs` turns a failed follow-up request into a warning only. Its comment says so on purpose ("Failures are warnings, never entry failures"), and `crates/lotar-lib/tests/common/sync_push_characterization.rs` pins it. By reading the code, the same holds for closing a newly created GitHub issue; that case was not run.
+
+  ## Done when
+  - [ ] A failed Jira transition, on update or create, records the ticket as failed; the message says what was done (`ENG-9 created, status not set`) and why the rest failed
+  - [ ] The same for a new GitHub issue that could not be closed
+  - [ ] The run then ends `partial` and the command exits 1, with a CLI or service test that failed before
+  - [ ] A created issue keeps its reference on the ticket and no pending journal entry, so the next push updates it instead of creating a second one
+  - [ ] The report entry lists only the fields that were really changed
+  - [ ] The characterization cases and `docs/help/sync.md` say the new result
+tags:
+- sync
+history:
+- at: 2026-12-26T21:52:12.727246+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt

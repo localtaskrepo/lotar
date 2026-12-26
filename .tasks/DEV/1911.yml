@@ -1,0 +1,52 @@
+title: lotar push sends a one-word name of 8 or more letters to Jira as an account ID instead of looking it up
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-26T21:51:30.589028+00:00
+modified: 2026-12-26T21:52:58.601340+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-1908
+description: |-
+  Found in DEV-1908, reproduced with lotar 0.18.0-next.47 against a local fake Jira (not a real site).
+
+  `normalize_jira_account_id` (`crates/lotar-lib/src/services/sync_service/jira.rs`) takes any value of 8 or more letters, digits, `-` or `:` as an account ID. A one-word name of that length is therefore never looked up:
+
+  | Assignee | Sent | Result |
+  | --- | --- | --- |
+  | `Ada` | looked up by name, then her account ID | updated |
+  | `Jonathan` | `{"accountId": "Jonathan"}`, no lookup | the fake answers HTTP 400 for an unknown ID, and the ticket's whole update fails |
+
+  `docs/help/sync.md` promises that a push looks up the name or email a pull stored, and skips the field with a warning when nobody matches.
+
+  Atlassian documents no character rule for account IDs, only a length limit of 128; its samples are `5b10ac8d82e05b22cc7d4ef5` and `5b10a2844c20165700ede21g`. The repo's tests also use the `712020:...` form.
+
+  ## Done when
+  - [ ] A one-word name such as `Jonathan` or `jonathan-smith` is looked up, for assignee and reporter, with a test that failed before
+  - [ ] When the lookup finds nobody, the field is skipped with the existing warning and the other fields are still pushed
+  - [ ] `accountId:<id>` is always sent as an ID without a lookup, and so are bare IDs in the two forms above (24 letters and digits with digits among them, and `<digits>:<rest>`)
+  - [ ] `docs/help/sync.md` says which bare values count as account IDs and that the `accountId:` prefix forces it
+  - [ ] The existing sync tests pass
+tags:
+- sync
+- spare
+history:
+- at: 2026-12-26T21:51:44.521998+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-26T21:52:57.696837+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: sync
+    new: sync, spare
+- at: 2026-12-26T21:52:58.601340+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
