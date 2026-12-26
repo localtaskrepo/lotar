@@ -3,8 +3,9 @@ status: Todo
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-26T13:19:17.965059+00:00
-modified: 2026-12-26T13:19:39.536062+00:00
+modified: 2026-12-26T13:45:26.666396+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -25,9 +26,22 @@ description: |-
   - [ ] `--since <day> --until <day>` gives that one day
   - [ ] An `--until` with a clock time, and relative ones such as `2 hours ago`, stay exact
   - [ ] `docs/help/stats.md` and the `--until` help text say so
+tags:
+- spare
 history:
 - at: 2026-12-26T13:19:39.536062+00:00
   actor: claude
   changes:
   - field: effort
     new: 2.25pt
+- at: 2026-12-26T13:45:26.415168+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-26T13:45:26.666396+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

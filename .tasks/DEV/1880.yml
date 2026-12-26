@@ -3,8 +3,9 @@ status: Todo
 priority: Medium
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-26T13:19:15.427758+00:00
-modified: 2026-12-26T13:19:40.017666+00:00
+modified: 2026-12-26T13:29:12.046463+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -33,6 +34,8 @@ description: |-
   - [ ] A code block in a list item, including one with a blank line, is unchanged after ADF to Markdown to ADF
   - [ ] Existing `adf.rs` tests pass
   - [ ] `docs/help/sync.md` names whatever is still lost
+tags:
+- spare
 history:
 - at: 2026-12-26T13:19:16.535237+00:00
   actor: claude
@@ -44,3 +47,14 @@ history:
   changes:
   - field: effort
     new: 2.25pt
+- at: 2026-12-26T13:29:07.723429+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-26T13:29:12.046463+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

@@ -9,11 +9,13 @@
 //! accident. Job logs are kept by age and size ([`prune_job_logs`], DEV-693).
 //! Tickets' event logs live in the same folder (`ticket_event_log`, DEV-1027),
 //! and so does the usage history, which job log cleanup keeps
-//! (`agent_usage_history`, DEV-1293).
+//! (`agent_usage_history`, DEV-1293), and the full output of a merge job's
+//! failed checks, which goes with its job's log (DEV-1872).
 
 use crate::errors::{LoTaRError, LoTaRResult};
 use crate::services::jsonl;
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::{BufReader, Write};
 use std::path::{Component, Path, PathBuf};
@@ -143,7 +145,10 @@ pub(crate) fn prepare_logs_dir(dir: &Path) {
     let only_logs = fs::read_dir(dir).is_ok_and(|entries| {
         entries.filter_map(Result::ok).all(|entry| {
             let path = entry.path();
-            is_job_log(&path) || crate::services::ticket_event_log::is_ticket_event_log(&path) || crate::services::agent_usage_history::is_usage_history(&path)
+            is_job_log(&path)
+                || log_of_check_output(&path).is_some()
+                || crate::services::ticket_event_log::is_ticket_event_log(&path)
+                || crate::services::agent_usage_history::is_usage_history(&path)
         })
     });
     if !ignore.exists() && only_logs {
@@ -156,7 +161,8 @@ pub(crate) fn prepare_logs_dir(dir: &Path) {
 /// MiB the oldest go first, also younger ones. `keep` is asked once per log
 /// that would go, with its header (`None`: the log has none); a log it keeps
 /// (an open ticket's or a running job's) stays whatever its age and size.
-/// Unreadable files and failed deletes are skipped. Returns the removed paths.
+/// A job's check outputs count to its log's size and go with it (DEV-1872).
+/// Unreadable files and failed deletes are skipped. Returns the removed logs.
 pub fn prune_job_logs(
     dir: &Path,
     history: &crate::config::types::AgentJobHistoryConfig,
@@ -166,14 +172,24 @@ pub fn prune_job_logs(
     let Ok(entries) = fs::read_dir(dir) else {
         return Vec::new();
     };
-    let mut logs: Vec<(std::time::SystemTime, u64, PathBuf)> = entries
-        .filter_map(Result::ok)
-        .filter(|entry| is_job_log(&entry.path()))
-        .filter_map(|entry| {
-            let metadata = entry.metadata().ok()?;
-            Some((metadata.modified().ok()?, metadata.len(), entry.path()))
-        })
-        .collect();
+    let mut logs: Vec<(std::time::SystemTime, u64, PathBuf)> = Vec::new();
+    let mut outputs: HashMap<PathBuf, Vec<(u64, PathBuf)>> = HashMap::new();
+    for entry in entries.filter_map(Result::ok) {
+        let path = entry.path();
+        let log = log_of_check_output(&path);
+        if log.is_none() && !is_job_log(&path) {
+            continue;
+        }
+        let Ok(metadata) = entry.metadata() else { continue };
+        if let Some(log) = log {
+            outputs.entry(log).or_default().push((metadata.len(), path));
+        } else if let Ok(modified) = metadata.modified() {
+            logs.push((modified, metadata.len(), path));
+        }
+    }
+    for (_, len, path) in &mut logs {
+        *len += outputs.get(path).into_iter().flatten().map(|(len, _)| len).sum::<u64>();
+    }
     logs.sort();
     let cutoff = now.checked_sub(std::time::Duration::from_secs(u64::from(history.keep_days) * 86_400));
     let limit = (history.max_mb > 0).then(|| history.max_mb.saturating_mul(1024 * 1024));
@@ -186,7 +202,12 @@ pub fn prune_job_logs(
             // Sorted oldest first: the rest are younger and the folder fits.
             break;
         }
-        if keep(read_header(&path).as_ref()) || fs::remove_file(&path).is_err() {
+        if keep(read_header(&path).as_ref()) {
+            continue;
+        }
+        // The outputs first: one left without its log would never go.
+        let outputs_gone = outputs.get(&path).into_iter().flatten().all(|(_, output)| fs::remove_file(output).is_ok());
+        if !outputs_gone || fs::remove_file(&path).is_err() {
             continue;
         }
         total = total.saturating_sub(len);
@@ -331,6 +352,21 @@ impl AgentLogService {
             eprintln!("lotar: could not add job {job_id} to the agent usage history: {err}");
         }
         Ok(())
+    }
+
+    /// A new file for the full output of a check the job runs, next to its log:
+    /// `<JOB_ID>.check-<n>.log` (DEV-1872). `None` when the job has no log.
+    pub fn create_check_output(workspace_root: &Path, logs_dir: Option<&str>, job_id: &str) -> Option<(PathBuf, File)> {
+        let log = resolve_log_path(workspace_root, logs_dir?, job_id).ok().filter(|log| log.exists())?;
+        for n in 1u32.. {
+            let path = log.with_file_name(format!("{}{CHECK_OUTPUT_INFIX}{n}.log", job_id.trim()));
+            match File::create_new(&path) {
+                Ok(file) => return Some((path, file)),
+                Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => {}
+                Err(_) => return None,
+            }
+        }
+        None
     }
 
     /// Append the job's `run_inputs` line (DEV-767). Only writes if logs_dir is provided and the log exists.
@@ -676,6 +712,16 @@ pub fn is_job_log(path: &Path) -> bool {
     path.extension().is_some_and(|ext| ext == "jsonl") && path.file_name().and_then(|name| name.to_str()).is_some_and(|name| name.starts_with("job-"))
 }
 
+/// Between the job's ID and the number in a check output's name.
+const CHECK_OUTPUT_INFIX: &str = ".check-";
+
+/// The job log that `path`, a check output (`job-<id>.check-<n>.log`),
+/// belongs to; `None` for any other file.
+fn log_of_check_output(path: &Path) -> Option<PathBuf> {
+    let (job_id, n) = path.file_name()?.to_str()?.strip_suffix(".log")?.rsplit_once(CHECK_OUTPUT_INFIX)?;
+    (job_id.starts_with("job-") && n.parse::<u32>().is_ok()).then(|| path.with_file_name(format!("{job_id}.jsonl")))
+}
+
 fn resolve_log_path(workspace_root: &Path, logs_dir: &str, job_id: &str) -> LoTaRResult<PathBuf> {
     let trimmed = job_id.trim();
     if trimmed.is_empty() {
@@ -855,6 +901,32 @@ mod tests {
         let unlimited = crate::config::types::AgentJobHistoryConfig { keep_days: 14, max_mb: 0 };
         old_log(dir.path(), "job-e-done", "T-1", 3 * mib, now, 1);
         assert!(prune_job_logs(dir.path(), &unlimited, now, &mut keep).is_empty(), "max_mb 0: no size guard");
+    }
+
+    /// DEV-1872: a check's output counts to its job log's size and goes with it.
+    #[test]
+    fn check_outputs_go_with_their_job_log() {
+        let dir = tempdir().unwrap();
+        let logs = dir.path().join("logs");
+        fs::create_dir(&logs).unwrap();
+        let now = std::time::SystemTime::now();
+        let mib = 1024 * 1024;
+        old_log(&logs, "job-1.2Z-a", "T-1", 100, now, 3);
+        old_log(&logs, "job-1.2Z-b", "T-1", 100, now, 2);
+        let output = |job: &str| {
+            let (path, _) = AgentLogService::create_check_output(dir.path(), Some("logs"), job).unwrap();
+            fs::write(&path, vec![b'x'; mib]).unwrap();
+            path
+        };
+        let (first, second, other) = (output("job-1.2Z-a"), output("job-1.2Z-a"), output("job-1.2Z-b"));
+        assert_ne!(first, second, "each check has a file of its own");
+        assert!(AgentLogService::create_check_output(dir.path(), Some("logs"), "job-none").is_none(), "no log, no output");
+
+        let history = crate::config::types::AgentJobHistoryConfig { keep_days: 14, max_mb: 2 };
+        assert!(prune_job_logs(&logs, &history, now, &mut |_| true).is_empty());
+        assert!(first.exists(), "a kept log keeps its outputs");
+        assert_eq!(prune_job_logs(&logs, &history, now, &mut |_| false), vec![logs.join("job-1.2Z-a.jsonl")]);
+        assert!(!first.exists() && !second.exists() && other.exists());
     }
 
     #[test]

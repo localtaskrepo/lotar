@@ -19,6 +19,7 @@ use super::{
 use crate::config::AgentConfigExt;
 use crate::config::types::{AgentMergeCiConfig, AgentMergeConfig, ResolvedConfig};
 use crate::errors::AgentResult;
+use crate::services::agent_log_service::AgentLogService;
 use crate::services::check_gate::{CheckHold, ForJob};
 use crate::trust::{TrustService, TrustState};
 use crate::types::{CommentReport, ReportCheck, ReportCommit, TaskComment};
@@ -108,6 +109,12 @@ fn hand_off(why: impl std::fmt::Display) -> Stop {
     Stop::HandOff(why.to_string())
 }
 
+/// `why` with its full stop; none after a closing code fence, which only
+/// closes the quote on a line of its own (DEV-1872).
+fn sentence(why: &str) -> String {
+    if why.ends_with("```") { why.to_string() } else { format!("{why}.") }
+}
+
 /// Merge `ticket_id`'s branch as the merge agent would, for a merge job of
 /// a repository with `agent.merge`.
 pub(super) fn run(job_id: &str, tasks_dir: &Path, ticket_id: &str, config: &ResolvedConfig, settings: &AgentMergeConfig) -> Outcome {
@@ -143,7 +150,7 @@ pub(super) fn run(job_id: &str, tasks_dir: &Path, ticket_id: &str, config: &Reso
         }
         Err(Stop::Nothing(why)) => Outcome::Completed(Summary { text: format!("Nothing to merge: {why}.\n{steps}"), report, ci_note: None }),
         Err(Stop::HandOff(why)) => Outcome::HandOff(Summary {
-            text: format!("lotar's merge needs the merge agent: {why}.\n{steps}"),
+            text: format!("lotar's merge needs the merge agent: {}\n{steps}", sentence(&why)),
             report: CommentReport { next: Some("The merge agent takes over in a new session".to_string()), ..report },
             ci_note: settings.ci.as_ref().map(|ci| ci_rerun_note(ci, &ci_remote(&merge.repo_root, &merge.main), ticket_id)),
         }),
@@ -211,10 +218,10 @@ pub(super) fn after_fast_forward(
     };
     merge.landed = landed_commits(&root, main_before);
     let steps = merge.done.iter().map(|step| format!("\n- {step}")).collect::<String>();
-    let unpushed = not_pushed.map(|why| format!("\n\n`{}` stays unpushed: {why}.", merge.main)).unwrap_or_default();
+    let unpushed = not_pushed.map(|why| format!("\n\n`{}` stays unpushed: {}", merge.main, sentence(&why))).unwrap_or_default();
     let head = format!("The merge agent left the fast-forward to lotar: `{}` is in `{}`.", merge.branch, merge.main);
     let text = match &unfixed {
-        Some(why) => format!("{head} The merge isn't done: {why}.\n{steps}{unpushed}"),
+        Some(why) => format!("{head} The merge isn't done: {}\n{steps}{unpushed}", sentence(why)),
         None => format!("{head}\n{steps}{unpushed}"),
     };
     let report = CommentReport { commits: merge.landed.clone(), checks: merge.checks.clone(), ..CommentReport::default() };
@@ -737,9 +744,12 @@ impl Merge<'_> {
     /// Run a check; one that fails runs once more right away, before the
     /// next check starts, and the merge goes on when that run passes: most
     /// failures of lotar's own merge were tests that pass alone (DEV-783).
+    /// The comment quotes a failed run's last lines and names the file with
+    /// all of its output: the failure can come first (DEV-1872).
     fn check(&mut self, command: &str, dir: &Path, env: &[(&str, &str)]) -> Result<(), Stop> {
         self.progress(&format!("Running the check `{command}` in {}", dir.display()));
-        let output = match run_shell(self.job_id, command, dir, env, self.watch.as_mut())? {
+        let (ran, first_file) = run_check(self.job_id, command, dir, env, self.watch.as_mut())?;
+        let output = match ran {
             Ok((true, _)) => {
                 self.checks.push(ReportCheck { command: command.to_string(), result: "passed".to_string(), ..ReportCheck::default() });
                 self.done.push(format!("The check `{command}` passed"));
@@ -748,12 +758,12 @@ impl Merge<'_> {
             Ok((false, output)) => output,
             Err(err) => {
                 self.checks.push(ReportCheck { command: command.to_string(), result: "failed".to_string(), ..ReportCheck::default() });
-                return Err(hand_off(format!("the check `{command}` could not run or finish: {err}")));
+                return Err(hand_off(format!("the check `{command}` could not run or finish: {err}{}", output_note(&[("its output", &first_file)]))));
             }
         };
         let first = last_lines(&output, OUTPUT_TAIL_LINES);
         self.progress(&format!("Rerunning the check `{command}` once on its own: its first run failed"));
-        let rerun = run_shell(self.job_id, command, dir, env, self.watch.as_mut())?;
+        let (rerun, rerun_file) = run_check(self.job_id, command, dir, env, self.watch.as_mut())?;
         let passed = matches!(rerun, Ok((true, _)));
         self.checks.push(ReportCheck {
             command: command.to_string(),
@@ -769,13 +779,21 @@ impl Merge<'_> {
         });
         match rerun {
             Ok((true, _)) => {
-                self.done.push(format!("The check `{command}` failed, then passed when rerun on its own. Its first run's output:\n```\n{first}\n```"));
+                self.done.push(format!(
+                    "The check `{command}` failed, then passed when rerun on its own. Its first run's output{}:\n```\n{first}\n```",
+                    output_note(&[("all of it", &first_file)])
+                ));
                 Ok(())
             }
-            Ok((false, output)) => {
-                Err(hand_off(format!("the check `{command}` failed, and again when rerun on its own:\n```\n{}\n```", last_lines(&output, OUTPUT_TAIL_LINES))))
-            }
-            Err(err) => Err(hand_off(format!("the check `{command}` failed, and its rerun could not run or finish: {err}"))),
+            Ok((false, output)) => Err(hand_off(format!(
+                "the check `{command}` failed, and again when rerun on its own{}:\n```\n{}\n```",
+                output_note(&[("full output", &rerun_file), ("first run", &first_file)]),
+                last_lines(&output, OUTPUT_TAIL_LINES)
+            ))),
+            Err(err) => Err(hand_off(format!(
+                "the check `{command}` failed, and its rerun could not run or finish: {err}{}",
+                output_note(&[("its output", &rerun_file), ("first run", &first_file)])
+            ))),
         }
     }
 
@@ -1325,7 +1343,7 @@ impl Merge<'_> {
         for key in keys.iter().map(|key| key.trim()).filter(|key| !key.is_empty()) {
             self.progress(&format!("Running the finding check `{command}` for `[{key}]`"));
             let mut watch = Watch::without_lock(Limits::from_env());
-            let ran = run_process_status(Some(self.job_id), shell_command(command, &root, &[("LOTAR_FINDING", key)]), None, Some(&mut watch))?;
+            let ran = run_process_status(Some(self.job_id), shell_command(command, &root, &[("LOTAR_FINDING", key)]), None, Some(&mut watch), None)?;
             let listed = format!("[{key}]");
             // A health check exits 0 or 1 (findings left) and prints its
             // findings; any other exit, or no output, is a check that didn't
@@ -1567,7 +1585,7 @@ fn push_once(job_id: Option<&str>, root: &Path, limit: Duration, waits: &dyn Fn(
     let not_run = |err: String| Some(FailedPush { why: format!("could not run ({err})"), output: String::new() });
     let mut push = git_command(root);
     push.args(["push", "--quiet"]).env("GIT_TERMINAL_PROMPT", "0");
-    let running = match start_step(push.into_command()) {
+    let running = match start_step(push.into_command(), None) {
         Ok(running) => running,
         Err(err) => return Ok(not_run(err.to_string())),
     };
@@ -1810,6 +1828,36 @@ fn run_shell(job_id: &str, command: &str, dir: &Path, env: &[(&str, &str)], watc
     run_process(Some(job_id), shell_command(command, dir, env), None, watch)
 }
 
+/// What a merge step ended with: whether it succeeded and its output's tail,
+/// or why it couldn't start or finish.
+type Ran = Result<(bool, String), String>;
+
+/// [`run_shell`] for a check, with the file that holds all of its output
+/// (DEV-1872): `None` when it passed or printed nothing, or job logs are off.
+fn run_check(job_id: &str, command: &str, dir: &Path, env: &[(&str, &str)], watch: Option<&mut Watch>) -> Result<(Ran, Option<PathBuf>), Stop> {
+    let target = JOB_REGISTRY.lock().ok().and_then(|registry| {
+        let record = &registry.jobs.get(job_id)?.record;
+        Some((record.workspace_root.clone(), record.agent_logs_dir.clone()))
+    });
+    let (path, file) = target.and_then(|(root, logs_dir)| AgentLogService::create_check_output(&root, logs_dir.as_deref(), job_id)).unzip();
+    let ran = run_process_status(Some(job_id), shell_command(command, dir, env), None, watch, file);
+    let failed = matches!(&ran, Ok(Err(_))) || matches!(&ran, Ok(Ok((status, _))) if !status.success());
+    let path = path.filter(|path| {
+        let kept = failed && std::fs::metadata(path).is_ok_and(|file| file.len() > 0);
+        if !kept {
+            let _ = std::fs::remove_file(path);
+        }
+        kept
+    });
+    Ok((ran?.map(|(status, output)| (status.success(), output)), path))
+}
+
+/// Where the outputs a failed check left are, in brackets; empty without any.
+fn output_note(files: &[(&str, &Option<PathBuf>)]) -> String {
+    let named: Vec<_> = files.iter().filter_map(|(what, path)| Some(format!("{what}: `{}`", path.as_ref()?.display()))).collect();
+    if named.is_empty() { String::new() } else { format!(" ({})", named.join(", ")) }
+}
+
 /// `command` for [`run_shell`]: through the shell in `dir`, without LoTaR's own environment.
 fn shell_command(command: &str, dir: &Path, env: &[(&str, &str)]) -> Command {
     crate::storage::safety::check_no_storage_lock("a merge check");
@@ -1829,18 +1877,20 @@ fn shell_command(command: &str, dir: &Path, env: &[(&str, &str)]) -> Command {
 /// passes or `watch` ends it (DEV-1161): `Ok((success, output))` with its
 /// stdout and stderr's tail, or why it couldn't start or finish.
 fn run_process(job_id: Option<&str>, cmd: Command, limit: Option<Duration>, watch: Option<&mut Watch>) -> Result<Result<(bool, String), String>, Stop> {
-    Ok(run_process_status(job_id, cmd, limit, watch)?.map(|(status, output)| (status.success(), output)))
+    Ok(run_process_status(job_id, cmd, limit, watch, None)?.map(|(status, output)| (status.success(), output)))
 }
 
-/// [`run_process`] with the exit status, for a step that tells exit codes apart.
+/// [`run_process`] with the exit status, for a step that tells exit codes
+/// apart; all of its output also goes to `copy`.
 fn run_process_status(
     job_id: Option<&str>,
     cmd: Command,
     limit: Option<Duration>,
     mut watch: Option<&mut Watch>,
+    copy: Option<std::fs::File>,
 ) -> Result<Result<(std::process::ExitStatus, String), String>, Stop> {
     use crate::services::process_runner::Ended;
-    let running = match start_step(cmd) {
+    let running = match start_step(cmd, copy) {
         Ok(running) => running,
         Err(err) => return Ok(Err(err.to_string())),
     };
@@ -1868,9 +1918,14 @@ fn run_process_status(
     }
 }
 
-/// Start a merge step, keeping its output's tail.
-fn start_step(cmd: Command) -> std::io::Result<crate::services::process_runner::Running> {
-    crate::services::process_runner::ProcessRunner::new(cmd)
+/// Start a merge step, keeping its output's tail, and all of it in `copy`.
+fn start_step(cmd: Command, copy: Option<std::fs::File>) -> std::io::Result<crate::services::process_runner::Running> {
+    let runner = crate::services::process_runner::ProcessRunner::new(cmd);
+    let runner = match copy {
+        Some(file) => runner.copy_to(file),
+        None => runner,
+    };
+    runner
         .tail(OUTPUT_TAIL_BYTES)
         .merged_output()
         .grace(super::process::TERMINATE_GRACE)

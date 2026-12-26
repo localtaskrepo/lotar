@@ -551,6 +551,34 @@ fn a_failed_check_hands_off_with_its_output() {
     assert!(report.commits.is_empty(), "lotar landed nothing: {report:?}");
 }
 
+/// The files between backticks in `text` that hold a check's full output.
+fn check_outputs(text: &str) -> Vec<String> {
+    text.split('`').filter(|part| part.contains(".check-") && part.ends_with(".log")).map(|path| fs::read_to_string(path).expect(path)).collect()
+}
+
+/// DEV-1872: `go test` names the failing test first and prints the package's
+/// log after it, so the quoted tail alone doesn't say which test failed.
+#[test]
+fn a_failed_checks_full_output_is_kept_and_named_in_the_hand_off() {
+    // More after the failure than the merge keeps in memory for the tail.
+    let check = "echo \"--- FAIL TestFirst\"; seq 1 9000; exit 1";
+    let repo = Repo::new(&format!("  merge:\n    checks: ['test -f feature.txt', '{check}']\n"));
+    repo.commit_fix("feature.txt", "feature\n");
+
+    let (_, prompt) = repo.merge();
+
+    let comments = repo.comments();
+    let hand_off = &comments.iter().find(|comment| comment.text.starts_with("lotar's merge needs the merge agent")).expect("the hand-off comment").text;
+    assert!(!hand_off.lines().any(|line| line == "--- FAIL TestFirst"), "the tail doesn't reach the failure: {hand_off}");
+    let full = format!("--- FAIL TestFirst\n{}", (1..=9000).map(|line| format!("{line}\n")).collect::<String>());
+    assert_eq!(check_outputs(hand_off), vec![full.clone(), full], "the rerun's and the first run's output: {hand_off}");
+    assert!(hand_off.contains("9000\n```\n"), "the quote is closed before the steps: {hand_off}");
+    assert_eq!(check_outputs(&prompt.expect("the merge agent ran")).len(), 2, "the merge agent reads where they are");
+    let logs = fs::read_dir(repo.fixtures.tasks_root.join("@agent-logs")).expect("the log folder");
+    let kept = logs.flatten().filter(|entry| entry.path().extension().is_some_and(|ext| ext == "log")).count();
+    assert_eq!(kept, 2, "a passed check leaves no file");
+}
+
 /// DEV-783: most merge-agent jobs came from a check that fails under load
 /// and passes alone. lotar reruns a failed check once and lands when that
 /// run passes.
@@ -574,6 +602,7 @@ fn a_check_that_fails_once_then_passes_lands_without_an_agent() {
     let comments = repo.comments();
     let merged = comments.iter().find(|comment| comment.text.starts_with("Merged without an agent")).expect("the outcome comment");
     assert!(merged.text.contains("failed, then passed when rerun on its own") && merged.text.contains("flaky boom"), "{}", merged.text);
+    assert_eq!(check_outputs(&merged.text), vec!["flaky boom\n"], "only the failed run's output is kept: {}", merged.text);
     let report = merged.report.as_ref().expect("a report");
     let runs: Vec<_> = report.checks.iter().map(|check| (check.result.as_str(), check.reason.as_deref())).collect();
     assert_eq!(runs, vec![("failed", Some("first run; the rerun passed")), ("passed", Some("rerun")), ("passed", None)]);

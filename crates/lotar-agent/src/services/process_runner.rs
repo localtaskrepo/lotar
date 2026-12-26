@@ -3,7 +3,8 @@
 //! caller passes can stop it, and stopping it stops everything it started.
 //! The merge job's steps and automation's waited-for `run` commands use it.
 
-use std::io::Read;
+use std::fs::File;
+use std::io::{Read, Write};
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
@@ -76,6 +77,7 @@ pub(crate) struct ProcessRunner {
     cmd: Command,
     tail: usize,
     merged: bool,
+    copy: Option<Arc<File>>,
     poll: Duration,
     grace: Duration,
     drain_wait: Duration,
@@ -103,6 +105,7 @@ impl ProcessRunner {
             cmd,
             tail: 16 * 1024,
             merged: false,
+            copy: None,
             poll: Duration::from_millis(100),
             grace: Duration::ZERO,
             drain_wait: Duration::from_millis(500),
@@ -119,6 +122,12 @@ impl ProcessRunner {
     /// Keep stdout and stderr in one tail, in the order they came.
     pub(crate) fn merged_output(mut self) -> Self {
         self.merged = true;
+        self
+    }
+
+    /// Write all output to `file` too, as it comes (DEV-1872).
+    pub(crate) fn copy_to(mut self, file: File) -> Self {
+        self.copy = Some(Arc::new(file));
         self
     }
 
@@ -156,7 +165,7 @@ impl ProcessRunner {
         let mut child = crate::utils::git::spawn_in_process_group(&mut self.cmd)?;
         let stdout = Arc::new(Mutex::new(BoundedTail::new(self.tail)));
         let stderr = if self.merged { Arc::clone(&stdout) } else { Arc::new(Mutex::new(BoundedTail::new(self.tail))) };
-        let drains = vec![drain(child.stdout.take(), Arc::clone(&stdout)), drain(child.stderr.take(), Arc::clone(&stderr))];
+        let drains = vec![drain(child.stdout.take(), Arc::clone(&stdout), self.copy.clone()), drain(child.stderr.take(), Arc::clone(&stderr), self.copy)];
         Ok(Running {
             child,
             stdout,
@@ -242,8 +251,8 @@ impl Running {
     }
 }
 
-/// Reads `pipe` into `tail` on a thread of its own until its end.
-fn drain(pipe: Option<impl Read + Send + 'static>, tail: Arc<Mutex<BoundedTail>>) -> JoinHandle<()> {
+/// Reads `pipe` into `tail`, and into `copy` when given, on a thread of its own until its end.
+fn drain(pipe: Option<impl Read + Send + 'static>, tail: Arc<Mutex<BoundedTail>>, copy: Option<Arc<File>>) -> JoinHandle<()> {
     std::thread::spawn(move || {
         let Some(mut pipe) = pipe else { return };
         let mut buf = [0u8; 4096];
@@ -251,7 +260,13 @@ fn drain(pipe: Option<impl Read + Send + 'static>, tail: Arc<Mutex<BoundedTail>>
             if n == 0 {
                 break;
             }
-            tail.lock().unwrap_or_else(|err| err.into_inner()).push(&buf[..n]);
+            let mut tail = tail.lock().unwrap_or_else(|err| err.into_inner());
+            tail.push(&buf[..n]);
+            // Under the tail's lock, so merged output has one order in both.
+            // A full disk must not stop the command.
+            if let Some(mut copy) = copy.as_deref() {
+                let _ = copy.write_all(&buf[..n]);
+            }
         }
     })
 }
