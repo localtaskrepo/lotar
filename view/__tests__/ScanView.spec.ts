@@ -540,6 +540,49 @@ describe('ScanView targeted apply (DEV-264)', () => {
         }
     }
 
+    it('counts and lists the files read only in part, also after applying a finding', async () => {
+        const response = {
+            status: 'ok',
+            dry_run: true,
+            project: 'TEST',
+            summary: { created: 1, updated: 0, skipped: 0, failed: 0 },
+            warnings: [],
+            info: [],
+            entries: [entry(1)],
+        }
+        ;(api.scanRun as any)
+            .mockResolvedValueOnce(response)
+            .mockResolvedValueOnce({
+                ...response,
+                partial_files: [
+                    { file: 'src/a.ts', lines: [12] },
+                    { file: 'src/App.vue', lines: [3, 40] },
+                ],
+            })
+            .mockResolvedValueOnce({ ...response, dry_run: false, partial_files: [{ file: 'src/a.ts', lines: [13] }] })
+        const router = createRouter({
+            history: createMemoryHistory(),
+            routes: [{ path: '/scan', component: ScanView }],
+        })
+        await router.push('/scan')
+        await router.isReady()
+        const wrapper = mount(ScanView, { global: { plugins: [router], stubs } })
+        await flushPromises()
+        const button = (text: string) => wrapper.findAll('button').find((node) => node.text() === text)!
+        await button('Dry run').trigger('click')
+        await flushPromises()
+        expect(wrapper.find('[data-testid="scan-partial"]').exists()).toBe(false)
+
+        await button('Dry run').trigger('click')
+        await flushPromises()
+        const listed = () => wrapper.findAll('[data-testid="scan-partial"] li').map((node) => node.text())
+        expect(wrapper.get('[data-testid="scan-partial"] summary').text()).toContain('2 files read only in part')
+        expect(listed()).toEqual(['src/a.ts:12', 'src/App.vue:3, 40'])
+        await button('Apply').trigger('click')
+        await flushPromises()
+        expect(listed()).toEqual(['src/a.ts:12', 'src/App.vue:3, 40'])
+    })
+
     it('keeps the other findings and their Apply buttons after applying one', async () => {
         ;(api.scanRun as any).mockResolvedValueOnce({
             status: 'ok',

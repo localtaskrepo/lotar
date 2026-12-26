@@ -1,11 +1,10 @@
 title: 'stats help: the intro says --threshold accepts timestamps and day names, it takes only Nd or Nw'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-26T18:49:03.702510+00:00
-modified: 2026-12-26T19:41:36.048282+00:00
+modified: 2026-12-26T20:21:51.294397+00:00
 effort: 2.28pt
 relationships:
   depends_on:
@@ -48,6 +47,36 @@ comments:
     - Reran `lotar stats stale --threshold 7d` / `0` (work) and `yesterday` (refused: "Use Nd or Nw").
     - No stray files, no tickets filed. Docs-only, so no new test needed.
   job: job-20261226T191959.886Z-17
+- date: 2026-12-26T20:17:40.433877+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1897` is in `main`.
+
+    - Rebased `agent/DEV-1897` onto `main` (`adea3dd471ba`): `4a526e29edf3`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 17 min on `4a526e29edf3`: https://github.com/localtaskrepo/lotar/actions/runs/52000898776
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1897` onto `main` (`a5d6cdc44e55`): `8b9afba20f2f`
+    - The CI run passed on `4a526e29edf3`, and the rebase onto `main` was clean: `8b9afba20f2f` landed without a new run
+    - Fast-forwarded `main` to `8b9afba20f2f`
+    - Amended the pending `.tasks` changes into the merged commit: `e3159ec97dd2`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: e3159ec97
+      what: 'DEV-1897 stats help: the intro says --threshold accepts timestamps and day names, it takes only Nd or Nw'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52000898776, on `4a526e29edf3` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52000898776, on `4a526e29edf3` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52000898776, on `4a526e29edf3` before a clean rebase'
+- date: 2026-12-26T20:21:39.200233+00:00
+  author: automation
+  text: DEV-1897 is on main (`@localtaskrepo/lotar` at `e3159ec97`) and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A046c121225340f0867ca12d1d5eec337e27dd349131307e45fe142afa4fecc16
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A94e7f6e7b4663f1b5df6e85afa78d0674903007d60fadcc72d301100533ef0b0
@@ -135,5 +164,34 @@ history:
     new: '@merge'
   - field: tags
     old: docs, spare, small-diff, review-passed
+    new: docs, spare, small-diff
+- at: 2026-12-26T20:17:44.047700+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: docs, spare, small-diff
+    new: docs, spare, small-diff, live-pending
+- at: 2026-12-26T20:21:40.396860+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: docs, spare, small-diff, live-pending
+    new: docs, spare, small-diff, live-closing
+- at: 2026-12-26T20:21:41.651225+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-26T20:21:51.076668+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-26T20:21:51.294397+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: docs, spare, small-diff, live-closing
     new: docs, spare, small-diff
 fix_provider: claude

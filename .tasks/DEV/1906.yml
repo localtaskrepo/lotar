@@ -1,15 +1,17 @@
 title: Sprint backlog lists tickets without a saved position as AB-1, AB-10, AB-2, and saves that order
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-26T19:50:44.443148+00:00
-modified: 2026-12-26T19:57:06.876600+00:00
+modified: 2026-12-26T20:53:19.947395+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1903
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab94dab84da8a9a59f066c48754019ed157a13b0498f5dfa3b8021b58fe9dc0ef
 description: |-
   Tickets without a saved backlog position are listed in text order: AB-1, AB-10, AB-11, AB-12, AB-2. Moving one ticket then saves that wrong order.
 
@@ -47,3 +49,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-26T20:53:16.918911+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-26T20:53:19.947395+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab94dab84da8a9a59f066c48754019ed157a13b0498f5dfa3b8021b58fe9dc0ef

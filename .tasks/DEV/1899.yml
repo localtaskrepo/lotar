@@ -1,11 +1,11 @@
 title: lotar scan and verify skip the rest of a file after a division, a regex or an f-string, and don't say so
-status: Blocked
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review-shots'
+assignee: '@merge'
 created: 2026-12-26T18:51:28.061640+00:00
-modified: 2026-12-26T20:00:05.084269+00:00
+modified: 2026-12-26T20:38:24.524784+00:00
 effort: 2.28pt
 relationships:
   depends_on:
@@ -89,6 +89,39 @@ comments:
       reason: the merge runs them
     next: review; land DEV-1900 first, then rebase onto main so its copy drops out
   job: job-20261226T191701.492Z-16
+- date: 2026-12-26T20:23:48.115624+00:00
+  author: automation
+  text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
+  job: job-20261226T202342.806Z-21
+- date: 2026-12-26T20:29:42.971478+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Reviewed `a45d67d29` on `agent/DEV-1899` against `DEV-1899`, `DEV-1900` (`a5d6cdc44`, now on `main`), `DEV-1898` (`adea3dd47`, now on `main`), and follow-up `DEV-1904`.
+    - Lexer & scanner (`crates/lotar-core/src/scanner.rs`): reads past JS/TS divisions, plain `${...}` template fields, and Python f-strings while keeping comments inside strings/regexes ignored and recording unread line starts per section/block.
+    - CLI, REST, OpenAPI & docs (`scan_handler.rs`, `scan_service.rs`, `verify_service.rs`, `api_types/scan.rs`, `view/api/types.ts`, `docs/openapi.json`, `docs/help/{scan,verify,api-quick-reference}.md`): all agree on `partial_files` and non-blocking `scan/partly_read` warnings (including `--strict` and `--staged`).
+    - UI (`view/pages/ScanView.vue`, `view/styles.css`): inspected all 12 attached before/after shots and captured 6 fresh after shots (light/dark at 1920, 1440, 390 px) with a long path; `<details data-testid="scan-partial">` expands cleanly and wraps with `scrollWidth == 390` at 390 px.
+    - Merge note: `DEV-1900` and `DEV-1898` are already on `main`; rebasing drops `784d5382b` and will need the expected `scanner.rs` resolution with `DEV-1898`'s `KeyMentions`/`lost()` noted in comment #2.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run (scanner/scan/verify/openapi/output_format/dev1899, 177)
+      result: passed
+    - command: npm run test:changed (160 UI files / 2068 tests, 8 smoke files / 12 tests)
+      result: passed
+    - command: smoke/tests/ui.scan-partial.smoke.spec.ts
+      result: passed
+    - command: UI review (12 attached shots + 6 fresh after shots at 1920/1440/390 light & dark)
+      result: passed
+  job: job-20261226T202351.384Z-22
+- date: 2026-12-26T20:38:21.631998+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1899` onto `main` conflicts in `crates/lotar-core/src/scanner.rs`; lotar aborted the rebase, `agent/DEV-1899` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aebfea8f32731bed9ecf54e4695e820ab2c071c9038ae331ccd4ea6271145a19f
 - attachment: scan-after-dark-1440.cf234ddbdedad8ea319f0511e089a669.png
@@ -103,6 +136,8 @@ references:
 - attachment: scan-before-light-1440.139502e495658179e644203ea6db09b9.png
 - attachment: scan-before-light-1920.1193e67ebc8cf501d55ef7dfdac53ab9.png
 - attachment: scan-before-light-390.450d067133aa15ee8cc62a0700aeb3e3.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acf347e1ffb2a0aeeb068f3de9f5b4b9a552f1b6e0cbd7c02288310e89b0bad1c
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac95d4b3905dba5d19e18719093c89ea6546f7d823e684bbece3db7d0cff24d34
 description: |-
   Found in spare pass DEV-1890, reproduced with the installed lotar in a scratch project.
 
@@ -266,4 +301,44 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1904"]}'
+- at: 2026-12-26T20:21:56.650308+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: Reviewing
+- at: 2026-12-26T20:23:49.573299+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-26T20:23:57.988310+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acf347e1ffb2a0aeeb068f3de9f5b4b9a552f1b6e0cbd7c02288310e89b0bad1c
+- at: 2026-12-26T20:29:46.515632+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: scan, spare, ui
+    new: scan, spare, ui, review-passed
+- at: 2026-12-26T20:30:25.591611+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: scan, spare, ui, review-passed
+    new: scan, spare, ui
+- at: 2026-12-26T20:38:24.524784+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac95d4b3905dba5d19e18719093c89ea6546f7d823e684bbece3db7d0cff24d34
 fix_provider: claude

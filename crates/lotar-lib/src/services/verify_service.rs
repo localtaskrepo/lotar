@@ -19,6 +19,10 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
+/// The code of a file the scanner read only in part: valid source it can't
+/// tell from a literal, so not something a commit has to fix.
+const PARTLY_READ: &str = "partly_read";
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum VerifyMode {
@@ -52,7 +56,8 @@ pub struct VerifyFinding {
     pub message: String,
     /// Staged mode: HEAD has the same finding, so this commit didn't cause it.
     pub pre_existing: bool,
-    /// Fails the run: an error, or a warning with `--strict`, that isn't pre-existing.
+    /// Fails the run: an error, or a warning with `--strict`, that isn't
+    /// pre-existing. A partly read file never does.
     pub blocking: bool,
 }
 
@@ -83,7 +88,7 @@ pub fn verify(tasks_dir: &Path, mode: VerifyMode, strict: bool) -> Result<Verify
         VerifyMode::Staged => staged_findings(tasks_dir)?,
     };
     for finding in &mut findings {
-        finding.blocking = !finding.pre_existing && (finding.severity == VerifySeverity::Error || strict);
+        finding.blocking = !finding.pre_existing && (finding.severity == VerifySeverity::Error || (strict && finding.code != PARTLY_READ));
     }
     findings.sort_by(|a, b| (a.check, a.severity, &a.location, &a.code, &a.message).cmp(&(b.check, b.severity, &b.location, &b.code, &b.message)));
     let errors = findings.iter().filter(|f| f.severity == VerifySeverity::Error).count();
@@ -255,7 +260,8 @@ fn relationship_findings(tasks_dir: &Path) -> Result<Vec<VerifyFinding>, String>
 /// TODO comments in the source files under `scan_root` (or only `files`,
 /// relative to it): one without a task key would become a new task in
 /// `lotar scan`, and a key of a local project should name an existing task.
-/// Both are warnings; `--strict` makes them block.
+/// Both are warnings; `--strict` makes them block. A file read only in part
+/// is a warning that never blocks.
 fn scan_findings(tasks_dir: &Path, scan_root: &Path, display_root: &Path, files: Option<&[String]>) -> Result<Vec<VerifyFinding>, String> {
     if files.is_some_and(<[String]>::is_empty) {
         return Ok(Vec::new());
@@ -279,14 +285,16 @@ fn scan_findings(tasks_dir: &Path, scan_root: &Path, display_root: &Path, files:
     let storage = crate::storage::manager::Storage::try_open(tasks_dir).ok_or("Tasks directory does not exist")?;
     let wanted: Option<HashSet<&str>> = files.map(|files| files.iter().map(String::as_str).collect());
     let mut findings = Vec::new();
+    // The path shown for a source file, or `None` for one that isn't checked.
+    let checked = |path: &Path| -> Option<String> {
+        if path.canonicalize().is_ok_and(|path| path.starts_with(&canonical_tasks)) {
+            return None;
+        }
+        let relative = path.strip_prefix(display_root).unwrap_or(path).to_string_lossy().replace('\\', "/");
+        wanted.as_ref().is_none_or(|wanted| wanted.contains(relative.as_str())).then_some(relative)
+    };
     for entry in scanner.scan() {
-        if entry.file_path.canonicalize().is_ok_and(|path| path.starts_with(&canonical_tasks)) {
-            continue;
-        }
-        let relative = entry.file_path.strip_prefix(display_root).unwrap_or(&entry.file_path).to_string_lossy().replace('\\', "/");
-        if wanted.as_ref().is_some_and(|wanted| !wanted.contains(relative.as_str())) {
-            continue;
-        }
+        let Some(relative) = checked(&entry.file_path) else { continue };
         let location = format!("{relative}:{}", entry.line_number);
         if entry.uuid.is_empty() {
             findings.push(finding(
@@ -305,6 +313,16 @@ fn scan_findings(tasks_dir: &Path, scan_root: &Path, display_root: &Path, files:
         if let Err(TaskLookupError::NotFound(_)) = storage.resolve_task_location(&id.canonical()) {
             findings.push(finding(VerifyCheck::Scan, VerifySeverity::Warning, "unknown_task", location, format!("{} names no existing task", id.canonical())));
         }
+    }
+    for partial in scanner.partial_files() {
+        let (Some(relative), Some(line)) = (checked(&partial.file_path), partial.lines.first()) else { continue };
+        findings.push(finding(
+            VerifyCheck::Scan,
+            VerifySeverity::Warning,
+            PARTLY_READ,
+            format!("{relative}:{line}"),
+            format!("Read only in part, a TODO in the rest may be missing; reading stopped at line {}", partial.stops()),
+        ));
     }
     Ok(findings)
 }

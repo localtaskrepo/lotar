@@ -1,11 +1,10 @@
 title: lotar scan finds no TODO in the script and style blocks of Vue, Svelte and HTML files
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-26T18:51:40.752968+00:00
-modified: 2026-12-26T20:15:10.217820+00:00
+modified: 2026-12-26T20:21:57.427021+00:00
 effort: 2.28pt
 relationships:
   blocks:
@@ -15,6 +14,7 @@ relationships:
   - DEV-1899
   - DEV-1898
   - DEV-1904
+  - DEV-1523
 comments:
 - date: 2026-12-26T19:15:29.202070+00:00
   author: claude
@@ -114,10 +114,22 @@ comments:
       reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/52000934826 on 966de9acb (Smoke Tests)
     next: 'None: DEV-1899 covers the TODO after a division'
   job: job-20261226T195847.484Z-10
+- date: 2026-12-26T20:21:52.629243+00:00
+  author: automation
+  text: DEV-1900 is on main (`@localtaskrepo/lotar` at `a5d6cdc44`, `step lotar` at `a5d6cdc44`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: a5d6cdc44e55f184b200e83b299e95472e299a32
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aed715ecd98aae8294d7dfc960ba8d048659cf52664536e2451f2b184bf32ca48
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9db10d71602b0902e6db55835bd97668fac86051d24d482f9112221b23962f11
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3b4be8a9ad8b68ed56474a7daac76b3befaa727f3dc8043d356daaceea69a63c
+releases:
+- 34
 description: |-
   Found in spare pass DEV-1890, reproduced with the installed lotar in a scratch project.
 
@@ -151,7 +163,6 @@ description: |-
 tags:
 - scan
 - spare
-- live-pending
 history:
 - at: 2026-12-26T18:51:54.366695+00:00
   actor: claude
@@ -273,4 +284,37 @@ history:
   - field: tags
     old: scan, spare
     new: scan, spare, live-pending
+- at: 2026-12-26T20:21:52.369550+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-26T20:21:52.879051+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-26T20:21:53.321499+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: scan, spare, live-pending
+    new: scan, spare, live-closing
+- at: 2026-12-26T20:21:54.929622+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-26T20:21:57.153956+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-26T20:21:57.427021+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: scan, spare, live-closing
+    new: scan, spare
 fix_provider: claude

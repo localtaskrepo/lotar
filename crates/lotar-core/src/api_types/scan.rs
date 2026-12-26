@@ -61,6 +61,14 @@ pub struct ScanEntry {
     pub message: Option<String>,
 }
 
+/// A file the scan read only in part: a TODO in the rest may be missing.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ScanPartialFile {
+    pub file: String,
+    /// Where reading stopped, one line number per unread part.
+    pub lines: Vec<usize>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ScanResponse {
     pub status: String,
@@ -72,5 +80,7 @@ pub struct ScanResponse {
     pub warnings: Vec<String>,
     #[serde(skip_serializing_if = "Vec::is_empty", default)]
     pub info: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty", default)]
+    pub partial_files: Vec<ScanPartialFile>,
     pub entries: Vec<ScanEntry>,
 }

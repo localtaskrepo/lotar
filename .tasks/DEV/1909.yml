@@ -1,0 +1,89 @@
+title: A finished job's T3 thread stays active while its ticket waits for the owner, though the question is on the ticket
+status: Reviewing
+priority: High
+type: Feature
+reporter: claude
+assignee: '@review'
+created: 2026-12-26T20:46:09.733972+00:00
+modified: 2026-12-26T20:53:47.080178+00:00
+effort: 3.65pt
+relationships:
+  related:
+  - DEV-876
+comments:
+- date: 2026-12-26T20:53:33.151156+00:00
+  author: claude
+  text: |-
+    A finished job now settles its T3 thread even when its ticket waits for you.
+
+    - **Changed:** `settle_t3_thread` in `crates/lotar-agent-t3/src/lib.rs` no longer stops for a ticket that is HelpNeeded or assigned to a person. The helper only it used, `ticket_waits_for_a_person`, and its test are gone.
+    - **Still stays active:** threads of failed or cancelled jobs, and threads that still run or wait for an answer in T3 Code. The later clean-up in `kept.rs` works as before; its description is updated.
+    - **Test:** a completed job leaves its ticket HelpNeeded (or InProgress) on `mallox` and its thread is settled. It failed before the fix.
+    - **Docs:** `docs/help/agent.md`, `docs/help/config.md`.
+    - **Overlap with main:** none.
+    - **Takes effect** once a lotar build with this commit is installed. Threads already left open are settled when their ticket is done or a later job starts on it.
+  report:
+    commits:
+    - hash: fe54f4a2d
+      what: a completed job's T3 thread is settled also while its ticket waits for a person
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: nextest dev503, dev626, dev510 and lotar-agent-t3 (195 tests)
+      result: passed
+    - command: nextest -p lotar-agent (865 tests)
+      result: passed
+    - command: test:changed picks, run as separate vitest commands (9 smoke specs, docLinks)
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    - command: live settle in T3 Code
+      result: not_run
+      reason: needs a lotar build with this commit installed
+    next: Review, then merge
+  job: job-20261226T204615.345Z-28
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A974fec0e18d9df829f9d38e024d19814fe0f6dea5929f1274461a3b47f2d1a1b
+description: 'Found: settle_t3_thread (crates/lotar-agent-t3/src/lib.rs) returns early when ticket_waits_for_a_person, so each completed job whose ticket waits for the owner keeps its thread in T3''s sidebar (DEV-710). The questions now live on the ticket and the board, so these threads are only a record, and the daily re-triage adds one per waiting ticket: the owner settled 49 by hand on 2026-12-26 at 08:11 and the communication review settled 23 more at 19:50 (GLIT, MGP, FND, G, LOCA, QIS, STAF, STD triage threads on HelpNeeded tickets). Owner 2026-12-26, asked whether lotar should settle a finished job''s thread once its question is on the ticket: "Yes, settle them". This replaces the keep part of his 2026-11-17 wish. Check: a test where a completed job leaves its ticket HelpNeeded on the owner and its thread is settled; the kept-thread rules in kept.rs (DEV-747, DEV-876) agree. Done: the rule and its doc comment changed, test passing, the lotar docs that describe the keep rule updated.'
+tags:
+- health
+custom_fields:
+  finding: comms:kept-waiting-threads
+history:
+- at: 2026-12-26T20:46:13.858641+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-876"]}'
+- at: 2026-12-26T20:46:14.482490+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-26T20:46:15.198402+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.65pt
+- at: 2026-12-26T20:46:48.830432+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-26T20:46:52.489913+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A974fec0e18d9df829f9d38e024d19814fe0f6dea5929f1274461a3b47f2d1a1b
+- at: 2026-12-26T20:53:47.080178+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

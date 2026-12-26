@@ -75,6 +75,16 @@ A TODO comment scan can't process (an attribute the project doesn't allow, a rea
 
 At the end `lotar scan` exits with code 1 if any line or reference update failed, with `--dry-run` too, and 0 otherwise. Fix the reported comments and run it again: finished comments already carry their key. The REST scan judges each line by the same rules and answers with `status: "partial"`.
 
+### Files read only in part
+
+Where scan can't tell code from a string or a regex, it stops reading that file (in Vue, Svelte and HTML that block), so a TODO further down may be missing. One line at the end says how many files that concerns:
+
+```
+ℹ️  3 file(s) read only in part, a TODO in the rest may be missing (--detailed lists them).
+```
+
+`--detailed` lists each of them with the line where reading stopped (`src/parse.ts:12`), and with several lines when several parts were not read (`src/App.vue:3, 40`). For a string that never closes it is the line where the string opens. The exit code and `status` don't change. The Scan page shows the same count and list, and `lotar verify` reports each file as a [warning that never blocks](./verify.md#what-it-checks).
+
 ### JSON output
 
 `lotar --format json scan` prints one object, also when lines failed:
@@ -87,6 +97,7 @@ At the end `lotar scan` exits with code 1 if any line or reference update failed
 | `summary` | Findings `created`, `updated`, `skipped` and `failed` |
 | `findings` | One entry per TODO comment: `file`, `line`, `title`, `key` (the ticket key already on the line, or `null`), `annotation`, `status` (`created`, `updated`, `skipped` or `failed`), `task_id` (the created or refreshed task, or `null`) and `message` (why it failed or was skipped, or `null`) |
 | `warnings` | Reference updates that failed after the findings were processed |
+| `partial_files` | One entry per [file read only in part](#files-read-only-in-part): `file` and `lines`, the line numbers where reading stopped. The REST scan leaves the field out when there are none |
 
 ## Inline metadata and anchor hygiene
 
@@ -131,7 +142,7 @@ A block ends at its end tag, so one that scan can't read to its end (see below) 
 
 A comment is a finding when its text starts with a signal word, after doc-comment markers (`///`, `//!`, `/**`), `*` and list dashes: `/// TODO: x` and `// - FIXME: y` are findings, while prose such as `// This is not a bug` is not. If one finding cannot be edited safely, `lotar scan` reports it as failed and goes on with the others. Inserting a key changes only that line; every line keeps its own ending (`\r\n` or `\n`).
 
-Discovery and edits share a conservative, quote-aware lexical recognizer, not a full language parser. Comment delimiters inside single/double-quoted strings, escaped quotes, triple-quoted strings, simple backtick literals, and Rust raw strings are not scan comments. In Rust, a `'` only opens a char literal (`'x'`, `'\n'`); lifetimes such as `<'a>` and `&'static` do not. Metadata and existing ticket IDs come only from the established comment segment. Unsupported or ambiguous literal forms (including interpolation, JavaScript regex/division syntax, heredocs, and unterminated ordinary quotes) stop further discovery in that source (in Vue, Svelte and HTML: in that block) rather than risk changing executable literals. This can intentionally miss later real comments; resolve the ambiguity or use a simpler source file instead of relying on scan to parse every language construct.
+Discovery and edits share a conservative, quote-aware lexical recognizer, not a full language parser. Comment delimiters inside single/double-quoted strings, escaped quotes, triple-quoted strings, simple backtick literals, and Rust raw strings are not scan comments. In Rust, a `'` only opens a char literal (`'x'`, `'\n'`); lifetimes such as `<'a>` and `&'static` do not. Metadata and existing ticket IDs come only from the established comment segment. In JS/TS, a `/` after a name, a number, `)` or `]` is a division; after a keyword such as `return` or the head of an `if (...)` it may start a regex. JS/TS template literals and Python f-strings are read as strings when each of their fields (`${count}`, `{count}`) ends on its line and holds no quote or backslash. Other or ambiguous literal forms (including JavaScript regexes, other interpolation, heredocs, and unterminated ordinary quotes) stop further discovery in that source (in Vue, Svelte and HTML: in that block) rather than risk changing executable literals. This can miss later real comments; scan [reports those files](#files-read-only-in-part).
 
 Tweak the vocabulary via:
 
@@ -173,7 +184,7 @@ scan:
 
 | Symptom | Fix |
 | --- | --- |
-| Comments are ignored | Confirm the file type is supported: `--include` only narrows the scan to supported types, it can't add new ones. Module variants (`.mjs`, `.cjs`, `.mts`, `.cts`), `.zsh`, `.fish`, `.mk`, Makefile, Dockerfile and Justfile are supported. |
+| Comments are ignored | See whether the file was [read only in part](#files-read-only-in-part) with `--detailed`. Confirm the file type is supported: `--include` only narrows the scan to supported types, it can't add new ones. Module variants (`.mjs`, `.cjs`, `.mts`, `.cts`), `.zsh`, `.fish`, `.mk`, Makefile, Dockerfile and Justfile are supported. |
 | Anchors stay stale after refactors | Run `lotar scan --reanchor` from the repo root so LoTaR can locate renamed files and drop anchors that no longer point at a mention. |
 | Inline attributes remain in code | Set `--strip-attributes=true` or enable `scan.strip_attributes` in config. |
 | Scan feels slow on huge monorepos | Provide explicit paths (e.g., `lotar scan packages/auth`) and keep the default limit of languages by pairing `--include` filters with `.lotarignore`. |

@@ -1966,6 +1966,12 @@ export interface ScanEntry {
     message?: string | null
 }
 
+/** A file the scan read only in part; `lines`: where reading stopped, one per unread part. */
+export interface ScanPartialFile {
+    file: string
+    lines: number[]
+}
+
 export interface ScanResponse {
     status: string
     dry_run: boolean
@@ -1973,6 +1979,8 @@ export interface ScanResponse {
     summary: ScanSummary
     warnings: string[]
     info: string[]
+    /** Absent when every file was read to its end. */
+    partial_files?: ScanPartialFile[]
     entries: ScanEntry[]
 }
 

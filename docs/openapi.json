@@ -10173,6 +10173,27 @@
           "code_reference"
         ]
       },
+      "ScanPartialFile": {
+        "type": "object",
+        "description": "A file the scan read only in part: a TODO in the rest may be missing.",
+        "properties": {
+          "file": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "description": "Where reading stopped, one line number per unread part.",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        },
+        "required": [
+          "file",
+          "lines"
+        ]
+      },
       "ScanResponse": {
         "type": "object",
         "properties": {
@@ -10198,6 +10219,13 @@
             "type": "array",
             "items": {
               "type": "string"
+            }
+          },
+          "partial_files": {
+            "type": "array",
+            "description": "Files read only in part, by path; absent when there are none. They don't change status, and targets doesn't narrow them.",
+            "items": {
+              "$ref": "#/components/schemas/ScanPartialFile"
             }
           },
           "entries": {

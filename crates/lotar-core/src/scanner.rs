@@ -94,17 +94,109 @@ fn first_char_len(rest: &str) -> usize {
     rest.chars().next().expect("the rest of the line is not empty").len_utf8()
 }
 
+/// Length of an interpolated field after its opener, with its closing `}`.
+/// `None` when it isn't plain: it goes on after the line, or it holds a quote,
+/// an escape or, in a script (JS/TS), a `/` that doesn't divide.
+fn plain_field_len(field: &str, script: bool) -> Option<usize> {
+    let mut depth = 1;
+    for (index, ch) in field.char_indices() {
+        match ch {
+            '{' => depth += 1,
+            '}' if depth == 1 => return Some(index + 1),
+            '}' => depth -= 1,
+            '\'' | '"' | '`' | '\\' => return None,
+            '/' if script => {
+                let divides = field[..index].trim_end().ends_with(|before: char| before.is_alphanumeric() || matches!(before, '_' | '$' | ')' | ']'));
+                if !divides || field[index..].starts_with("/*") {
+                    return None;
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// An open string literal.
+struct Quote {
+    terminator: String,
+    escapes: bool,
+    multiline: bool,
+    /// What starts an interpolated field in it.
+    fields: &'static [&'static str],
+    /// The line it opened on.
+    line: usize,
+}
+
 #[derive(Default)]
 struct CommentLexer {
     block: Option<(&'static str, &'static str, usize)>,
-    quote: Option<(String, bool, bool)>, // terminator, escapes, multiline
-    ambiguous: bool,
+    quote: Option<Quote>,
+    /// The line where reading stopped: what follows can't be told from a literal.
+    stopped: Option<usize>,
+    /// JS/TS: the last token ends an operand, so a `/` after it divides.
+    operand: bool,
+    /// JS/TS: the word being read, or the last one when only a `(` may follow.
+    word: String,
+    /// JS/TS: per open `(`, whether it is the head of a statement such as
+    /// `if (...)`, which a regex may follow.
+    parens: Vec<bool>,
 }
 
 impl CommentLexer {
     /// Whether reading stopped, or is in a literal that may never close.
     fn lost(&self) -> bool {
-        self.ambiguous || self.quote.is_some()
+        self.unread_from().is_some()
+    }
+
+    /// The line from which the source is unread: reading stopped there, or a
+    /// literal that opened there is still open.
+    fn unread_from(&self) -> Option<usize> {
+        self.stopped.or(self.quote.as_ref().map(|quote| quote.line))
+    }
+
+    /// JS/TS: note a character outside literals and comments, to tell a
+    /// division from a regex.
+    fn track_operand(&mut self, ch: char, starts_word: bool) {
+        if ch.is_whitespace() {
+            return;
+        }
+        if ch.is_alphanumeric() || matches!(ch, '_' | '$') {
+            if starts_word {
+                self.word.clear();
+            }
+            self.word.push(ch);
+            // After these words an expression starts.
+            self.operand = !matches!(
+                self.word.as_str(),
+                "await"
+                    | "case"
+                    | "default"
+                    | "delete"
+                    | "do"
+                    | "else"
+                    | "extends"
+                    | "in"
+                    | "instanceof"
+                    | "new"
+                    | "of"
+                    | "return"
+                    | "throw"
+                    | "typeof"
+                    | "void"
+                    | "yield"
+            );
+            return;
+        }
+        self.operand = match ch {
+            '(' => {
+                self.parens.push(matches!(self.word.as_str(), "if" | "while" | "for" | "with" | "await"));
+                false
+            }
+            ')' => !self.parens.pop().unwrap_or(false),
+            _ => ch == ']',
+        };
+        self.word.clear();
     }
 
     // Conservative lexical subset, not a language parser. Unsupported literal
@@ -112,10 +204,12 @@ impl CommentLexer {
     /// Read `line` from byte `index` on, adding its comments to `ranges`.
     /// Returns where reading ended: the line's end, or in a file that embeds
     /// other languages the start of a script or style tag.
-    fn read(&mut self, line: &str, mut index: usize, extension: &str, ranges: &mut Vec<std::ops::Range<usize>>) -> usize {
+    fn read(&mut self, line: &str, line_number: usize, mut index: usize, extension: &str, ranges: &mut Vec<std::ops::Range<usize>>) -> usize {
         let single = Scanner::get_comment_token(extension);
         let (open, close) = Scanner::block_tokens_for(extension);
-        while index < line.len() && !self.ambiguous {
+        let script = matches!(extension, "js" | "ts" | "jsx" | "tsx");
+        let mut word_end = None;
+        while index < line.len() && self.stopped.is_none() {
             if let Some((open, close, mut depth)) = self.block {
                 let start = index;
                 while index < line.len() {
@@ -127,7 +221,7 @@ impl CommentLexer {
                         index += close.len();
                     } else if line[index..].starts_with(open) {
                         if !matches!(extension, "rs" | "rust" | "swift" | "scala" | "kotlin") {
-                            self.ambiguous = true;
+                            self.stopped = Some(line_number);
                             return line.len();
                         }
                         depth += 1;
@@ -144,10 +238,18 @@ impl CommentLexer {
                 continue;
             }
             let tail = &line[index..];
-            if let Some((terminator, escapes, _)) = self.quote.as_ref() {
-                if *escapes && ["${", "#{", "$(", "\\("].iter().any(|prefix| tail.starts_with(prefix)) {
-                    self.ambiguous = true;
-                    break;
+            if let Some(Quote { terminator, escapes, fields, .. }) = self.quote.as_ref() {
+                if let Some(opener) = fields.iter().find(|opener| tail.starts_with(**opener)) {
+                    if *opener == "{" && tail.starts_with("{{") {
+                        index += 2;
+                        continue;
+                    }
+                    let readable = script || extension == "py";
+                    let Some(length) = readable.then(|| plain_field_len(&tail[opener.len()..], script)).flatten() else {
+                        self.stopped = Some(line_number);
+                        break;
+                    };
+                    index += opener.len() + length;
                 } else if *escapes && tail.starts_with(if matches!(extension, "ps1" | "powershell") { '`' } else { '\\' }) {
                     index += 1;
                     if index < line.len() {
@@ -193,20 +295,22 @@ impl CommentLexer {
             if matches!(extension, "rs" | "rust") && tail.starts_with('r') {
                 let hashes = tail[1..].bytes().take_while(|b| *b == b'#').count();
                 if tail[1 + hashes..].starts_with('"') {
-                    self.quote = Some((format!("\"{}", "#".repeat(hashes)), false, true));
+                    let terminator = format!("\"{}", "#".repeat(hashes));
+                    self.quote = Some(Quote { terminator, escapes: false, multiline: true, fields: &[], line: line_number });
                     index += hashes + 2;
                     continue;
                 }
             }
-            if ["R\"", "@\"", "@'", "$\"", "f\"", "f'", "F\"", "F'", "<<"].iter().any(|prefix| tail.starts_with(prefix))
-                || (matches!(extension, "js" | "ts" | "jsx" | "tsx") && tail.starts_with('/'))
+            if ["R\"", "@\"", "@'", "$\"", "<<"].iter().any(|prefix| tail.starts_with(prefix))
+                || (extension != "py" && ["f\"", "f'", "F\"", "F'"].iter().any(|prefix| tail.starts_with(prefix)))
+                || (script && tail.starts_with('/') && !self.operand)
                 || (extension == "lua" && (tail.starts_with("[[") || tail.starts_with("[=")))
                 || (extension == "sql" && (tail.starts_with('$') || tail.starts_with("E'") || tail.starts_with("e'")))
                 || (matches!(extension, "yaml" | "yml") && tail.starts_with(['|', '>']))
                 || (matches!(extension, "rb" | "perl") && tail.starts_with(['/', '%']))
                 || (extension == "r" && tail.starts_with("r\""))
             {
-                self.ambiguous = true;
+                self.stopped = Some(line_number);
                 break;
             }
             let Some(ch) = tail.chars().next() else {
@@ -222,19 +326,51 @@ impl CommentLexer {
             if matches!(ch, '\'' | '"' | '`') {
                 let triple = ch != '`' && tail.starts_with(&ch.to_string().repeat(3));
                 let terminator = ch.to_string().repeat(if triple { 3 } else { 1 });
+                let start = index;
                 index += terminator.len();
                 let escapes = !matches!(extension, "html" | "htm" | "xml" | "vue" | "svelte" | "md" | "markdown" | "sql")
                     && !(ch == '\'' && matches!(extension, "sh" | "bash" | "toml" | "yaml" | "yml" | "ps1" | "powershell"));
-                self.quote = Some((terminator, escapes, triple || ch == '`'));
+                let fields: &[&str] = match extension {
+                    _ if !escapes => &[],
+                    "js" | "ts" | "jsx" | "tsx" => {
+                        if ch == '`' {
+                            &["${"]
+                        } else {
+                            &[]
+                        }
+                    }
+                    "py" => {
+                        if formats_fields(&line[..start]) {
+                            &["{"]
+                        } else {
+                            &[]
+                        }
+                    }
+                    _ => &["${", "#{", "$(", "\\("],
+                };
+                self.quote = Some(Quote { terminator, escapes, multiline: triple || ch == '`', fields, line: line_number });
+                (self.operand, word_end) = (false, None);
+                self.word.clear();
             } else {
+                if script {
+                    self.track_operand(ch, word_end != Some(index));
+                    word_end = Some(index + ch.len_utf8());
+                }
                 index += ch.len_utf8();
             }
         }
-        if self.quote.as_ref().is_some_and(|(_, _, multiline)| !multiline) {
-            self.ambiguous = true;
+        if self.quote.as_ref().is_some_and(|quote| !quote.multiline) {
+            self.stopped.get_or_insert(line_number);
         }
         line.len()
     }
+}
+
+/// Python: whether the prefix of the string that starts after `before` makes it
+/// an f-string (`f`, `rf`, `fr`, in any case).
+fn formats_fields(before: &str) -> bool {
+    let start = before.trim_end_matches(|ch: char| ch.is_alphanumeric() || ch == '_').len();
+    matches!(before[start..].to_ascii_lowercase().as_str(), "f" | "rf" | "fr")
 }
 
 /// File types whose `<script>` and `<style>` blocks hold another language.
@@ -280,7 +416,7 @@ enum Section {
     #[default]
     Markup,
     /// Inside the start tag of a block, up to its closing `>`.
-    Tag { element: &'static str, attributes: String, quote: Option<char> },
+    Tag { element: &'static str, attributes: String, quote: Option<char>, line: usize },
     /// Inside a block, up to its end tag.
     Block { element: &'static str, language: &'static str, lexer: CommentLexer },
 }
@@ -291,6 +427,10 @@ enum Section {
 struct SourceLexer {
     lexer: CommentLexer,
     section: Section,
+    /// The line being read, one-based.
+    line: usize,
+    /// Where each unread part starts that ended before the current section.
+    unread: Vec<usize>,
 }
 
 impl SourceLexer {
@@ -303,18 +443,34 @@ impl SourceLexer {
         }
     }
 
+    /// The lines from which a part of the source was not read, once every
+    /// line went through `ranges`.
+    fn into_unread(mut self) -> Vec<usize> {
+        self.unread.extend(match &self.section {
+            Section::Markup => self.lexer.unread_from(),
+            Section::Tag { line, .. } => Some(*line),
+            Section::Block { lexer, .. } => lexer.unread_from(),
+        });
+        self.unread.dedup();
+        self.unread
+    }
+
     fn ranges(&mut self, line: &str, extension: &str) -> Vec<std::ops::Range<usize>> {
+        self.line += 1;
         let mut ranges = Vec::new();
         if !embeds_blocks(extension) {
-            self.lexer.read(line, 0, extension, &mut ranges);
+            self.lexer.read(line, self.line, 0, extension, &mut ranges);
             return ranges;
         }
         let mut index = 0;
         // Markup the lexer lost track of (an apostrophe in text, an attribute
         // over several lines) ends at a block whose tag starts a line.
-        if matches!(self.section, Section::Markup) && self.lexer.lost() {
+        if matches!(self.section, Section::Markup)
+            && let Some(unread) = self.lexer.unread_from()
+        {
             let indent = line.len() - line.trim_start().len();
             if embedded_element(&line[indent..]).is_some() {
+                self.unread.push(unread);
                 self.lexer = CommentLexer::default();
                 index = indent;
             }
@@ -322,14 +478,14 @@ impl SourceLexer {
         loop {
             match &mut self.section {
                 Section::Markup => {
-                    index = self.lexer.read(line, index, extension, &mut ranges);
+                    index = self.lexer.read(line, self.line, index, extension, &mut ranges);
                     let Some(element) = embedded_element(&line[index..]) else {
                         return ranges;
                     };
                     index += 1 + element.len();
-                    self.section = Section::Tag { element, attributes: String::new(), quote: None };
+                    self.section = Section::Tag { element, attributes: String::new(), quote: None, line: self.line };
                 }
-                Section::Tag { element, attributes, quote } => {
+                Section::Tag { element, attributes, quote, .. } => {
                     let start = index;
                     let end = line[start..].char_indices().find(|(_, ch)| {
                         match *quote {
@@ -356,11 +512,12 @@ impl SourceLexer {
                 Section::Block { element, language, lexer } => {
                     // As in HTML, the first end tag ends the block, also inside a string or comment.
                     let end = line[index..].match_indices("</").map(|(at, _)| index + at).find(|at| tagged_element(&line[*at..], "</") == Some(*element));
-                    lexer.read(&line[..end.unwrap_or(line.len())], index, language, &mut ranges);
+                    lexer.read(&line[..end.unwrap_or(line.len())], self.line, index, language, &mut ranges);
                     let Some(end) = end else {
                         return ranges;
                     };
                     index = end + 2 + element.len();
+                    self.unread.extend(lexer.unread_from());
                     self.section = Section::Markup;
                 }
             }
@@ -433,8 +590,32 @@ pub struct Reference {
     pub comment_block: String,
 }
 
+/// A file the scanner read only in part.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PartialFile {
+    pub file_path: PathBuf,
+    /// One-based line numbers, one per unread part, where its reading stopped.
+    pub lines: Vec<usize>,
+}
+
+impl PartialFile {
+    /// Its line numbers as text: `3, 14`.
+    pub fn stops(&self) -> String {
+        self.lines.iter().map(usize::to_string).collect::<Vec<_>>().join(", ")
+    }
+}
+
+/// What one file holds.
+#[derive(Default)]
+struct FileScan {
+    references: Vec<Reference>,
+    mentions: Vec<Reference>,
+    unread: Vec<usize>,
+}
+
 pub struct Scanner {
     path: PathBuf,
+    partial_files: Vec<PartialFile>,
     last_scan: Vec<Reference>,
     signal_regex: Regex,
     ticket_attr_regex: Regex,                      // [ticket=KEY]
@@ -458,6 +639,7 @@ impl Scanner {
 
         Self {
             path,
+            partial_files: Vec::new(),
             last_scan: Vec::new(),
             signal_regex,
             include_ext: None,
@@ -579,24 +761,34 @@ impl Scanner {
         let files = self.collect_candidate_files(self.path.as_path());
 
         #[cfg(feature = "parallel")]
-        let per_file: Vec<(Vec<Reference>, Vec<Reference>)> = files.par_iter().map(|path| self.scan_file_collect(path.as_path())).collect();
+        let per_file: Vec<FileScan> = files.par_iter().map(|path| self.scan_file(path.as_path())).collect();
 
         #[cfg(not(feature = "parallel"))]
-        let per_file: Vec<(Vec<Reference>, Vec<Reference>)> = files.iter().map(|path| self.scan_file_collect(path.as_path())).collect();
+        let per_file: Vec<FileScan> = files.iter().map(|path| self.scan_file(path.as_path())).collect();
 
-        let (mut references, mut mentions) =
-            per_file.into_iter().fold((Vec::new(), Vec::new()), |(mut references, mut mentions), (file_references, file_mentions)| {
-                references.extend(file_references);
-                mentions.extend(file_mentions);
-                (references, mentions)
-            });
+        let (mut references, mut mentions) = (Vec::new(), Vec::new());
+        self.partial_files.clear();
+        for (file_path, file) in files.into_iter().zip(per_file) {
+            references.extend(file.references);
+            mentions.extend(file.mentions);
+            if !file.unread.is_empty() {
+                self.partial_files.push(PartialFile { file_path, lines: file.unread });
+            }
+        }
 
         // Deterministic ordering by file then line
         references.sort_by(|a, b| a.file_path.cmp(&b.file_path).then(a.line_number.cmp(&b.line_number)));
         mentions.sort_by(|a, b| a.file_path.cmp(&b.file_path).then(a.line_number.cmp(&b.line_number)));
 
+        self.partial_files.sort_by(|a, b| a.file_path.cmp(&b.file_path));
+
         self.last_scan = references.clone();
         (references, mentions)
+    }
+
+    /// The files the last scan read only in part, by path.
+    pub fn partial_files(&self) -> &[PartialFile] {
+        &self.partial_files
     }
 
     fn is_supported_ext(ext: &str) -> bool {
@@ -711,17 +903,20 @@ impl Scanner {
         FILE_TYPES.iter().find(|(file_type, _)| file_type == &extension).map(|(_, token)| *token)
     }
 
-    fn scan_file(&self, file_path: &Path, references: &mut Vec<Reference>, mentions: &mut Vec<Reference>) {
+    fn scan_file(&self, file_path: &Path) -> FileScan {
+        let mut scan = FileScan::default();
         if let Ok(file_contents) = fs::read_to_string(file_path)
             && let Some(ext_str) = scan_language(file_path)
         {
             let mut lexer = SourceLexer::default();
             for (line_number, raw_line) in file_contents.lines().enumerate() {
                 for range in lexer.ranges(raw_line, &ext_str) {
-                    self.process_comment_line(file_path, references, mentions, line_number + 1, &raw_line[range]);
+                    self.process_comment_line(file_path, &mut scan.references, &mut scan.mentions, line_number + 1, &raw_line[range]);
                 }
             }
+            scan.unread = lexer.into_unread();
         }
+        scan
     }
 
     fn is_issue_type_word(&self, word: &str) -> bool {
@@ -991,13 +1186,6 @@ impl Scanner {
             }
         }
         mentions
-    }
-
-    fn scan_file_collect(&self, file_path: &Path) -> (Vec<Reference>, Vec<Reference>) {
-        let mut refs = Vec::new();
-        let mut mentions = Vec::new();
-        self.scan_file(file_path, &mut refs, &mut mentions);
-        (refs, mentions)
     }
 }
 
@@ -1269,5 +1457,69 @@ mod tests {
         assert_eq!(titles("a.scss", source), ["don't", "after url"]);
         assert_eq!(titles("a.less", source), ["don't", "after url"]);
         assert_eq!(titles("a.css", "a { background: url(//x.example/*.png); }\n/* TODO: css */\n"), ["css"]);
+    }
+
+    #[test]
+    fn divisions_and_simple_interpolations_are_read_on() {
+        let cases = [
+            ("a.js", "const half = total / 2;"),
+            ("a.js", "const x = 10 / f(a) / b[0] / this.c;"),
+            ("a.js", "const x = total /* all */\n  / 2;"),
+            ("a.ts", "const t = `${count} of ${rows[0].size / 2} in ${f({ a: 1 })}`;"),
+            ("a.ts", "const t = `a\n${b}\nc`, price = '${x} $(y)';"),
+            ("a.py", "t = f\"{count} of {rows[0]:>{width}} {{x}}\""),
+            ("a.py", "t = f\"{a // 2} {b!r}\""),
+            ("a.py", "t = rf'{a}\\d' + F\"\"\"{b}\nc\"\"\""),
+        ];
+        for (name, code) in cases {
+            let comment = if name.ends_with("py") { "#" } else { "//" };
+            assert_eq!(titles(name, &format!("{code}\n{comment} TODO: after\n")), ["after"], "{code}");
+        }
+    }
+
+    #[test]
+    fn text_in_strings_and_regexes_is_never_a_finding() {
+        let cases = [
+            ("a.js", "const u = a / b, s = '// TODO: string';"),
+            ("a.js", "const r = /['\"`]/;\nconst s = `\n// TODO: template\n`;"),
+            ("a.js", "if (x) /`/.test(y);\nconst s = `\n// TODO: template\n`;"),
+            ("a.js", "return /`/.test(y);\nconst s = `\n// TODO: template\n`;"),
+            ("a.ts", "const t = `${a}\n// TODO: template\n${b}`;"),
+            ("a.ts", "const t = `${a ? `x` : y}\n// TODO: template\n`;"),
+            ("a.ts", "const t = `${/}`/.test(a)}`;\nconst u = `\n// TODO: template\n`;"),
+            ("a.py", "t = f\"{a} # TODO: string\""),
+            ("a.py", "t = f\"{d[\"a\"]} # TODO: string\""),
+            ("a.py", "t = f\"\"\"{a}\n# TODO: string\n\"\"\""),
+        ];
+        for (name, code) in cases {
+            assert!(titles(name, &format!("{code}\n")).is_empty(), "{code}");
+        }
+    }
+
+    #[test]
+    fn unread_parts_are_reported_with_the_line_they_start_on() {
+        let cases: [(&str, &str, &[usize]); 11] = [
+            ("a.js", "const half = a / 2;\n// done\n", &[]),
+            ("a.js", "let a;\nconst r = /x/;\nlet b;\n", &[2]),
+            ("a.ts", "let a;\nconst t = `${a ? 'b' : 'c'}`;\n", &[2]),
+            ("a.py", "a = 1\nt = f\"{d['a']}\"\n", &[2]),
+            // A literal that never closes hides what follows its opening.
+            ("a.ts", "let a;\nconst t = `open\nlet b;\n", &[2]),
+            ("a.py", "\"\"\"open\nx = 1\n", &[1]),
+            ("a.ts", "const t = `closed\n`;\n", &[]),
+            ("a.vue", "<p>don't</p>\n<script>\nconst r = /x/\n</script>\n<style>\na { b: c }\n</style>\n", &[1, 3]),
+            ("a.vue", "<script>\nconst r = /x/\n</script>\n<p>don't</p>\n", &[2, 4]),
+            ("a.html", "<p></p>\n<script\n  type=\"module\n", &[2]),
+            ("a.md", "It's text\n", &[1]),
+        ];
+        for (name, source, lines) in cases {
+            let dir = tempfile::tempdir().unwrap();
+            let file_path = dir.path().join(name);
+            std::fs::write(&file_path, source).unwrap();
+            let mut scanner = Scanner::new(dir.path().to_path_buf());
+            scanner.scan();
+            let expected: Vec<PartialFile> = if lines.is_empty() { Vec::new() } else { vec![PartialFile { file_path, lines: lines.to_vec() }] };
+            assert_eq!(scanner.partial_files(), expected, "{source}");
+        }
     }
 }

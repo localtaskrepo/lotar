@@ -23,10 +23,10 @@ lotar --format json verify     # the findings for scripts
 | --- | --- | --- |
 | `config` | What `lotar config validate` reports as errors, for the global scope and every project, automation rules included; a config file that can't be read or parsed | Its warnings |
 | `relationships` | What `lotar task relationships check` reports as errors (links to missing or deleted tasks, conflicting links), an incomplete check: a linked task that is missing, or an unreadable or ambiguous task file; and `unavailable`: a check that could not run, such as on an unreadable config | Missing other sides of links that `lotar task relationships repair` can add |
-| `scan` | none | `untracked_todo`: a TODO comment without a task key, which `lotar scan` would turn into a task; `unknown_task`: a comment key of a project in this tasks directory that names no task |
+| `scan` | none | `untracked_todo`: a TODO comment without a task key, which `lotar scan` would turn into a task; `unknown_task`: a comment key of a project in this tasks directory that names no task; `partly_read`: a file that `lotar scan` [reads only in part](./scan.md#files-read-only-in-part), so a TODO in the rest may be missing |
 | `git` (`--staged`) | `unmerged`: a path with an unresolved merge conflict | none |
 
-`--strict` makes warnings block as well. The working tree scan covers the folder that holds the tasks directory, as `lotar scan` does; files in the tasks directory are not scanned.
+`--strict` makes warnings block as well, except `partly_read`: the file is valid source, so a commit doesn't have to change it. The working tree scan covers the folder that holds the tasks directory, as `lotar scan` does; files in the tasks directory are not scanned.
 
 ## Working tree and staged
 

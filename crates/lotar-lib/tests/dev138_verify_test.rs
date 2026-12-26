@@ -122,6 +122,27 @@ fn corrupt_global_config_blocks() {
     assert!(codes(&report).iter().any(|(code, blocking)| code.starts_with("config/") && *blocking), "{out}");
 }
 
+/// A file the scanner read only in part is one warning, also when several
+/// parts are unread, and never blocks (DEV-1899).
+#[test]
+fn a_partly_read_file_warns_and_never_blocks() {
+    let temp = crate::common::temp_dir();
+    let root = temp.path();
+    clean_workspace(root);
+    fs::write(root.join("a.js"), "const half = total / 2;\n").unwrap();
+    fs::write(root.join("b.js"), "let a;\nconst r = /x/;\n").unwrap();
+    fs::write(root.join("c.vue"), "<p>don't</p>\n<script>\nconst r = /x/;\n</script>\n").unwrap();
+    for args in [&[][..], &["--strict"]] {
+        let (code, report, out) = verify(root, args);
+        assert_eq!(code, 0, "{out}");
+        assert_eq!((&report["passed"], &report["warnings"], &report["blocking"]), (&true.into(), &2.into(), &0.into()), "{out}");
+        assert_eq!(codes(&report), vec![("scan/partly_read".to_string(), false); 2], "{out}");
+        let locations: Vec<_> = report["findings"].as_array().unwrap().iter().map(|f| f["location"].as_str().unwrap()).collect();
+        assert_eq!(locations, ["b.js:2", "c.vue:1"], "{out}");
+        assert!(report["findings"][1]["message"].as_str().unwrap().contains("line 1, 3"), "{out}");
+    }
+}
+
 #[test]
 fn todo_comments_warn_and_block_only_when_strict() {
     let temp = crate::common::temp_dir();
@@ -424,6 +445,24 @@ mod git_required {
         let (code, report, out) = verify(root, &["--strict"]);
         assert_eq!(code, 1, "{out}");
         assert_eq!(scanned(&report), todo, "{out}");
+    }
+
+    /// `--staged` reports only the staged files it read in part.
+    #[test]
+    fn staged_partly_read_files_never_block() {
+        let temp = crate::common::temp_dir();
+        let root = temp.path();
+        repo(root);
+        clean_workspace(root);
+        fs::write(root.join("old.js"), "const r = /x/;\n").unwrap();
+        git(root, &["add", "."]);
+        git(root, &["commit", "-q", "-m", "init"]);
+        fs::write(root.join("new.js"), "const r = /x/;\n").unwrap();
+        git(root, &["add", "new.js"]);
+        let (code, report, out) = verify(root, &["--staged", "--strict"]);
+        assert_eq!(code, 0, "{out}");
+        assert_eq!(codes(&report), [("scan/partly_read".to_string(), false)], "{out}");
+        assert_eq!(report["findings"][0]["location"], "new.js:1", "{out}");
     }
 
     #[test]
