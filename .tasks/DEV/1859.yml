@@ -5,11 +5,12 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-26T07:29:23.796865+00:00
-modified: 2026-12-26T14:54:28.042525+00:00
+modified: 2026-12-26T15:29:39.891500+00:00
 effort: 2.24pt
 relationships:
   related:
   - DEV-1857
+  - DEV-1860
 comments:
 - date: 2026-12-26T10:01:44.205493+00:00
   author: automation
@@ -61,6 +62,37 @@ comments:
     - **Behaviour change (documented in the fix comment):** a last catch-all rule with only teams no longer falls back to an earlier one. That follows GitHub's last-match rule; not blocking.
     - **UI:** none (no tag `ui`, no view changes). No findings to file.
   job: job-20261226T110853.005Z-123
+- date: 2026-12-26T15:29:35.523704+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1859` is in `main`.
+
+    - Rebased `agent/DEV-1859` onto `main` (`6822c381bec6`): `0aad5249bd14`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 16 min on `0aad5249bd14`: https://github.com/localtaskrepo/lotar/actions/runs/51966229732
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1859` onto `main` (`8a496ad54981`): `4c0828326191`
+    - The CI run passed on `0aad5249bd14`, and the rebase onto `main` was clean: `4c0828326191` landed without a new run
+    - Fast-forwarded `main` to `4c0828326191`
+    - Waited 3 min for the merge of DEV-1860 to push
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/1888.yml
+    ```
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 4c0828326
+      what: DEV-1859 The owner of root files in CODEOWNERS (/* @bob) is auto-assigned to tickets instead of the catch-all owner
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51966229732, on `0aad5249bd14` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51966229732, on `0aad5249bd14` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51966229732, on `0aad5249bd14` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8f1aa17c9a7e48b279349d9fd1102c6405545e413314bc570dbc2ef26c7f4271
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afb12c749a4d398aff9628c76c1ca9665805195fcbb048c2cfe312aeb9c688eee
@@ -86,7 +118,7 @@ description: |-
   - [x] A test that failed before the fix covers the first two cases.
 tags:
 - spare
-- job-paused
+- live-pending
 history:
 - at: 2026-12-26T07:29:26.094991+00:00
   actor: claude
@@ -204,4 +236,15 @@ history:
   - field: tags
     old: spare
     new: spare, job-paused
+- at: 2026-12-26T15:29:37.146430+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1860"]}'
+- at: 2026-12-26T15:29:39.891500+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, job-paused
+    new: spare, live-pending
 fix_provider: claude

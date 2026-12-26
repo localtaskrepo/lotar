@@ -2349,7 +2349,8 @@ pub(crate) fn held_job_refusal(tasks_dir: &Path, entry: &AgentQueueEntry, req: &
     if entry.job_id.is_some() {
         return None;
     }
-    let task = crate::services::task_service::TaskService::get(&crate::storage::manager::Storage::new(tasks_dir), &entry.ticket_id, None).ok()?;
+    let task =
+        crate::services::task_service::TaskService::get_without_progress(&crate::storage::manager::Storage::new(tasks_dir), &entry.ticket_id, None).ok()?;
     // A job someone started for another profile than the ticket's starts as
     // asked, unless the ticket moved since or a review blocks its merge.
     if task.assignee.as_deref() == assignee_at_queue
@@ -2390,7 +2391,7 @@ pub(crate) fn unwanted_text(tasks_dir: &Path, entry: &AgentQueueEntry) -> Option
         return left(&reason);
     }
     let storage = crate::storage::manager::Storage::new(tasks_dir);
-    let task = crate::services::task_service::TaskService::get(&storage, &entry.ticket_id, None).ok()?;
+    let task = crate::services::task_service::TaskService::get_without_progress(&storage, &entry.ticket_id, None).ok()?;
     match task.assignee.as_deref().map(str::trim).filter(|assignee| !assignee.is_empty()) {
         None => left(&format!("{} was unassigned while it waited", task.id)),
         Some(assignee) if is_agents(assignee, &entry.agent) => None,
@@ -2402,7 +2403,7 @@ pub(crate) fn unwanted_text(tasks_dir: &Path, entry: &AgentQueueEntry) -> Option
 /// as the start check of `queued_stage_refusal`.
 fn other_agent_text(tasks_dir: &Path, entry: &AgentQueueEntry) -> Option<String> {
     let storage = crate::storage::manager::Storage::new(tasks_dir);
-    let task = crate::services::task_service::TaskService::get(&storage, &entry.ticket_id, None).ok()?;
+    let task = crate::services::task_service::TaskService::get_without_progress(&storage, &entry.ticket_id, None).ok()?;
     let config = crate::config::resolution::config_for_project(tasks_dir, task.id.rsplit_once('-').map(|(project, _)| project)).ok()?;
     let now = task.assignee.as_deref()?.strip_prefix('@').filter(|name| config.is_agent(name) && !is_agents(name, &entry.agent))?;
     Some(format!("The queued {} job didn't start: {} is assigned to @{now} now.", entry_label(entry), task.id))
@@ -2523,7 +2524,7 @@ fn ticket_created(tasks_dir: &Path, ticket_id: &str) -> Option<String> {
 
 fn read_ticket_created(tasks_dir: &Path, ticket_id: &str) -> LoTaRResult<String> {
     let storage = crate::storage::manager::Storage::new(tasks_dir);
-    crate::services::task_service::TaskService::get(&storage, ticket_id, None).map(|task| task.created)
+    crate::services::task_service::TaskService::get_without_progress(&storage, ticket_id, None).map(|task| task.created)
 }
 
 /// `entry` with its ticket's created time, read now when it has none.
@@ -2566,7 +2567,7 @@ struct TicketDone {
 /// counts with the project and tasks root it moved to.
 fn ticket_done(tasks_dir: &Path, ticket_id: &str) -> Option<TicketDone> {
     let storage = crate::storage::manager::Storage::new(tasks_dir);
-    let task = crate::services::task_service::TaskService::get(&storage, ticket_id, None).ok()?;
+    let task = crate::services::task_service::TaskService::get_without_progress(&storage, ticket_id, None).ok()?;
     let root = storage.resolve_task_location(&task.id).map_or_else(|_| tasks_dir.to_path_buf(), |location| location.root);
     let prefix = task.id.rsplit_once('-').map(|(prefix, _)| prefix);
     let config = crate::config::resolution::config_for_project(&root, prefix).ok()?;
@@ -2608,7 +2609,7 @@ fn entry_ticket_epic(tasks_dir: &Path, entry: &AgentQueueEntry) -> Option<String
         return None;
     }
     let storage = crate::storage::manager::Storage::new(tasks_dir);
-    let task = crate::services::task_service::TaskService::get(&storage, &entry.ticket_id, None).ok()?;
+    let task = crate::services::task_service::TaskService::get_without_progress(&storage, &entry.ticket_id, None).ok()?;
     crate::services::agent_job_service::epic_refuses_job(&task).map(|reason| reason.trim_end_matches('.').to_string())
 }
 

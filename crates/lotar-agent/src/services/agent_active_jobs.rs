@@ -691,8 +691,9 @@ thread_local! {
 
 /// While it lives, this thread reads each record directory of the machine
 /// once and answers from that reading: a queue overview counts the slots of
-/// all folders for each waiting folder (DEV-1611). For showing the queue
-/// only; what starts or ends jobs reads the directories as they are.
+/// all folders for each waiting folder (DEV-1611). For showing the queue,
+/// and for one look for a free slot under [`lock_mac_slots`] (DEV-1867);
+/// what else starts or ends jobs reads the directories as they are.
 /// Scopes nest: the outermost one ends the reading. The config files are
 /// checked for a change once in it too, and so is what `lotar trust` covers
 /// (DEV-1600).

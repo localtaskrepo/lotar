@@ -24,6 +24,11 @@ pub(super) fn process_pending_queue() {
         };
         let mut started = Vec::new();
         loop {
+            // One reading of the machine's job records and configs decides
+            // for all waiting jobs (DEV-1867): under the slot lock no other
+            // start adds a record, and one that ends meanwhile frees its
+            // slot for the next pass. Each started job begins a new reading.
+            let _reads = crate::services::agent_active_jobs::read_once();
             // A config that can't be read keeps the job waiting.
             // Short of memory or disk, the job waits too (a merge job passes
             // the disk gate); the queue watch reads them again every 30 s
@@ -238,11 +243,16 @@ pub(super) const QUEUE_WATCH_INTERVAL: Duration = Duration::from_millis(500);
 /// ledger), so a queue that stays blocked, say by the memory gate, is looked
 /// at less often, up to this (DEV-1386).
 pub(super) const QUEUE_WATCH_MAX_INTERVAL: Duration = Duration::from_secs(5);
+/// The longest wait after a slow pass.
+const QUEUE_WATCH_MAX_REST: Duration = Duration::from_secs(30);
 
 /// The wait before the next pass: back to the shortest once the queue moved,
-/// else twice as long, up to the longest.
-pub(super) fn next_queue_watch_interval(interval: Duration, moved: bool) -> Duration {
-    if moved { QUEUE_WATCH_INTERVAL } else { (interval * 2).min(QUEUE_WATCH_MAX_INTERVAL) }
+/// else twice as long, up to the longest. After a slow `pass`, as on a busy
+/// machine, five times as long as it took, so the watch stays under 20 % busy
+/// (DEV-1867).
+pub(super) fn next_queue_watch_interval(interval: Duration, moved: bool, pass: Duration) -> Duration {
+    let next = if moved { QUEUE_WATCH_INTERVAL } else { (interval * 2).min(QUEUE_WATCH_MAX_INTERVAL) };
+    next.max((pass * 5).min(QUEUE_WATCH_MAX_REST))
 }
 
 /// A job of another process frees a slot without telling this one: while
@@ -266,6 +276,7 @@ pub(super) fn watch_pending_queue() {
             }
             waited = Duration::ZERO;
             let before = queued();
+            let pass = std::time::Instant::now();
             // Idle builds go before the disk gate holds, outside the lock (DEV-837):
             // the launch gates free what they can (DEV-1212).
             let disk_gated: HashSet<std::path::PathBuf> = JOB_REGISTRY
@@ -276,7 +287,7 @@ pub(super) fn watch_pending_queue() {
                 crate::services::launch_gate::relieve(&tasks_dir);
             }
             process_pending_queue();
-            interval = next_queue_watch_interval(interval, nudged || queued() != before);
+            interval = next_queue_watch_interval(interval, nudged || queued() != before, pass.elapsed());
             if queued() > 0 {
                 continue;
             }

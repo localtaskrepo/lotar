@@ -3,8 +3,9 @@ status: Todo
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-26T15:13:25.696123+00:00
-modified: 2026-12-26T15:13:35.645480+00:00
+modified: 2026-12-26T15:29:18.067634+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -34,9 +35,21 @@ description: |-
   - [ ] A test that fails before the fix covers a name in another case, and tickets that hold two spellings.
 tags:
 - cli
+- spare
 history:
 - at: 2026-12-26T15:13:35.645480+00:00
   actor: claude
   changes:
   - field: effort
     new: 2.28pt
+- at: 2026-12-26T15:29:17.887888+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-26T15:29:18.067634+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
