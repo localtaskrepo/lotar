@@ -1,15 +1,16 @@
 title: 'T3 job takeovers break with harnessmux after 2b266de: a followed thread gets an extra prompt'
-status: InProgress
+status: Blocked
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-26T09:20:23.197298+00:00
-modified: 2026-12-26T14:07:52.783298+00:00
+modified: 2026-12-26T14:19:33.564532+00:00
 effort: 2.24pt
 relationships:
   depends_on:
   - harnessmux:HARN-288
+  - DEV-1860
   related:
   - DEV-1860
   - DEV-1523
@@ -106,6 +107,28 @@ comments:
     - command: live:lotar
       result: not_run
       reason: ships in v0.18.0 (DEV-1523)
+- date: 2026-12-26T14:18:40.721895+00:00
+  author: claude
+  text: |-
+    **All four tests pass with harnessmux main. Only the pin is left, and it waits for [DEV-1860](https://lotar.pyxzl.net/task/DEV-1860).**
+
+    - **`dev966`:** fixed by HARN-288, now on harnessmux main (`109d44d`). First "Done when" ticked.
+    - **Trial:** I put DEV-1860's branch (`ab0e48886`) and the pin `109d44d` on this worktree, ran the tests, then undid it. No commit from this job.
+    - **Why wait:** DEV-1860 adds the harnessmux git pin, the `deny.toml` entry and two test fixtures. It isn't merged: its smoke test failed and its fix job is queued. Pinning here first would duplicate its work and conflict with it.
+    - **Then:** the new pin is a small change to `Cargo.toml` and `Cargo.lock`.
+  report:
+    checks:
+    - command: the four tests with harnessmux main 109d44d plus DEV-1860's branch (trial, not committed)
+      result: passed
+    - command: cargo nextest dev503_, dev510_, dev626_, dev966_ and lotar-agent-t3, same trial (200)
+      result: passed
+    - command: cargo deny check, same trial
+      result: passed
+    - command: npm run lint, npm run test:changed, smoke
+      result: not_run
+      reason: no change to commit
+    next: 'Once DEV-1860 is in main: set the harnessmux rev in the root Cargo.toml to 109d44d or later, run cargo update -p harnessmux and cargo update -p libc, rerun the four tests and the agent-jobs smoke spec, tick the last box, remove the tags waits and continues'
+  job: job-20261226T140724.196Z-1
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab68d6e2118a54d4f7f2a6ed8f5dadf67f2a7c8e4d49c784533a4787d8147642d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A116b3f193b367512594491d3242579bacaa94db882cb46f1b1e90585817004ce
@@ -133,12 +156,14 @@ description: |-
   Give harnessmux an explicit way to follow a thread's current run without a prompt, and use it in `adopt`; or have `adopt` leave the record as harnessmux expects for an interrupted turn. HARN-268's own fix (a new prompt is never dropped) has to stay.
 
   ## Done when
-  - [ ] The cause of the `dev966` failure is known, and fixed in lotar or harnessmux.
+  - [x] The cause of the `dev966` failure is known, and fixed in lotar or harnessmux.
   - [ ] The four tests pass unchanged in what they check with harnessmux main in the root `Cargo.toml`.
 tags:
 - health
 - spare
 - small-diff
+- waits
+- continues
 custom_fields:
   finding: harnessmux:t3-follow-after-harn-268
 history:
@@ -320,4 +345,23 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aab4e8b1b78b630415a68af3c0ed6f392fc067d03b35a87f41df0dad9b15bc8e7
+- at: 2026-12-26T14:14:51.356195+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1860"]}'
+- at: 2026-12-26T14:18:40.578624+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+  - field: tags
+    old: health, spare, small-diff
+    new: health, spare, small-diff, waits, continues
+- at: 2026-12-26T14:19:33.564532+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
 fix_provider: claude

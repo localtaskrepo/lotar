@@ -3,8 +3,9 @@ status: Todo
 priority: Medium
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-26T14:05:03.524400+00:00
-modified: 2026-12-26T14:05:33.029192+00:00
+modified: 2026-12-26T14:19:56.707671+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -50,9 +51,22 @@ description: |-
   - [ ] CLI, REST, MCP and the web sprint insights show the same numbers.
   - [ ] `docs/help/sprints.md` says so for all of these reports, not only the burndown.
   - [ ] Tests for each report fail on the old code first.
+tags:
+- spare
 history:
 - at: 2026-12-26T14:05:33.029192+00:00
   actor: claude
   changes:
   - field: effort
     new: 2.25pt
+- at: 2026-12-26T14:19:56.465951+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-26T14:19:56.707671+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

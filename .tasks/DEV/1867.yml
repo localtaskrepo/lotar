@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-26T08:42:14.147800+00:00
-modified: 2026-12-26T12:53:02.553694+00:00
+modified: 2026-12-26T14:54:27.978063+00:00
 effort: 2.24pt
 relationships:
   related:
@@ -88,6 +88,7 @@ tags:
 - health
 - spare
 - continues
+- job-paused
 custom_fields:
   finding: cpu-sample:serve-unnamed-thread
 history:
@@ -204,4 +205,10 @@ history:
   - field: tags
     old: health, spare, continues, review-passed
     new: health, spare, continues
+- at: 2026-12-26T14:54:27.978063+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare, continues
+    new: health, spare, continues, job-paused
 fix_provider: claude

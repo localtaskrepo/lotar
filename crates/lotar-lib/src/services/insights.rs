@@ -452,13 +452,25 @@ fn count_per_bucket(times: impl Iterator<Item = Option<i64>>, buckets: &[Insight
     counts
 }
 
-/// Open at the end of each bucket (or now): created before it and not done by then.
+/// Whether the ticket was closed just before `at`, replayed from its status history (DEV-1864). From its last recorded
+/// move on, the current status counts.
+fn closed_before(timeline: &Timeline, at: i64) -> bool {
+    let is_done = |status: Option<&str>| timeline.done_keys.contains(&status_key(status.unwrap_or("")));
+    let changes = &timeline.changes;
+    match changes.partition_point(|change| change.at < at) {
+        moved if moved == changes.len() => timeline.done_at.is_some_and(|done| done < at),
+        0 => is_done(changes[0].old.as_deref()),
+        moved => is_done(changes[moved - 1].next.as_deref()),
+    }
+}
+
+/// Open at the end of each bucket (or now): created before it and not closed then.
 fn open_at_bucket_ends(timelines: &[Timeline], buckets: &[InsightsBucket], now: i64, keep: impl Fn(&Timeline) -> bool) -> Vec<usize> {
     buckets
         .iter()
         .map(|bucket| {
             let at = bucket.end.min(now);
-            timelines.iter().filter(|t| keep(t) && t.created.is_some_and(|created| created < at) && t.done_at.is_none_or(|done| done >= at)).count()
+            timelines.iter().filter(|t| keep(t) && t.created.is_some_and(|created| created < at) && !closed_before(t, at)).count()
         })
         .collect()
 }

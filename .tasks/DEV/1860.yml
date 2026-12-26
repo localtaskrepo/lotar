@@ -5,9 +5,11 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-26T07:29:34.297354+00:00
-modified: 2026-12-26T13:05:36.835143+00:00
+modified: 2026-12-26T14:52:39.883652+00:00
 effort: 2.24pt
 relationships:
+  blocks:
+  - DEV-1868
   related:
   - DEV-1854
   - DEV-1862
@@ -186,6 +188,7 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae7c2fa4524527480e1d727fd94b89c31527bd51dce24559cd39f9fa4bf795373
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afaba26641ffc39ecf4a6e383486d3eb5da0c7ede00a43a59fdbc1151d74854d1
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abe4918c0c16226237aac95ad1ce65ddd6cc5b9b0ba7bc257affe8186739f948a
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad4ced8e993793e2ca3f286b3e24fb975e7c317c5846d52e9dcd6300dc76ed81d
 description: |-
   A network outage uses up a ticket's whole retry chain, because lotar's harnessmux doesn't recognise the error as a connection failure.
 
@@ -400,4 +403,14 @@ history:
   - field: assignee
     old: '@merge'
     new: '@fix'
+- at: 2026-12-26T14:14:51.355559+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1868"]}'
+- at: 2026-12-26T14:52:39.883652+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad4ced8e993793e2ca3f286b3e24fb975e7c317c5846d52e9dcd6300dc76ed81d
 fix_provider: claude

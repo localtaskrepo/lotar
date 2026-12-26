@@ -218,6 +218,47 @@ fn open_work_counts_at_each_bucket_end() {
     assert_eq!(open_at_bucket_ends(&timelines, &buckets, t0 + 10 * day, |_| true), vec![2, 2]);
 }
 
+/// DEV-1864: past days show whether the ticket was closed then, not whether it is now.
+#[test]
+fn open_work_over_time_replays_reopened_tickets() {
+    let now = ms("2026-12-25T12:00:00Z");
+    let period = InsightsPeriod::Custom { from: "2026-12-13".parse().unwrap(), to: "2026-12-25".parse().unwrap() };
+    let answer = |status: &str, done: bool, list: &[(&str, &str, &str)]| {
+        let bug = task(&json!({"status": status, "task_type": "Bug", "created": "2026-12-10T00:00:00Z", "history": moves(list)}), done);
+        compute(&[bug], &period, &UTC, now, &todo_first(&["P"]), &agents())
+    };
+    // One value per day from 13 to 25 December.
+    let check = |case: &str, answer: &InsightsResponse, expected: [usize; 13]| {
+        assert_eq!(answer.series.open, expected, "open: {case}");
+        assert_eq!(answer.series.open_bugs, expected, "open bugs: {case}");
+    };
+
+    let reopened = answer("Todo", false, &[("2026-12-15T10:00:00Z", "Todo", "Done"), ("2026-12-23T10:00:00Z", "Done", "Todo")]);
+    check("reopened", &reopened, [1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1]);
+    assert_eq!((reopened.current.completed, reopened.current.lead_p50, reopened.current.cycle_p50), (0, None, None));
+    assert_eq!(reopened.current.reopened, 1);
+
+    let done_again = answer(
+        "Done",
+        true,
+        &[("2026-12-15T10:00:00Z", "Todo", "Done"), ("2026-12-18T10:00:00Z", "Done", "InProgress"), ("2026-12-21T00:00:00Z", "InProgress", "Done")],
+    );
+    check("done again", &done_again, [1, 1, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0]);
+    assert_eq!((done_again.current.completed, done_again.current.lead_p50, done_again.current.cycle_p50), (1, Some(11.0), Some(2.0 + 14.0 / 24.0)));
+    assert_eq!(done_again.series.completed, [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0]);
+
+    let done_to_done = answer("WontDo", true, &[("2026-12-15T10:00:00Z", "Todo", "Done"), ("2026-12-20T10:00:00Z", "Done", "WontDo")]);
+    check("between done statuses", &done_to_done, [1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+
+    let created_done = answer("Todo", false, &[("2026-12-23T10:00:00Z", "Done", "Todo")]);
+    check("created done, then reopened", &created_done, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1]);
+
+    check("no history, done", &answer("Done", true, &[]), [0; 13]);
+    check("no history, open", &answer("Todo", false, &[]), [1; 13]);
+    // A status edited by hand after the last recorded move: the current one counts from that move on.
+    check("edited by hand", &answer("Todo", false, &[("2026-12-15T10:00:00Z", "Todo", "Done")]), [1; 13]);
+}
+
 #[test]
 fn activity_counts_history_and_comments_once_per_actor() {
     let range = InsightsRange { start: ms("2026-01-01T00:00:00Z"), end: ms("2026-01-11T00:00:00Z") };
