@@ -247,4 +247,13 @@ mod git_required {
             assert_eq!(first_status_change(codeowners, extra), (Some(assignee.to_string()), "InProgress".to_string()), "{codeowners:?} {extra:?}");
         }
     }
+
+    /// DEV-1859: `/*` covers only the files in the repository root, so its
+    /// owner is not the default one.
+    #[test]
+    fn codeowners_owner_of_the_root_files_is_not_the_default() {
+        for (codeowners, assignee) in [("* @alice\n/* @carol\n", "alice"), ("/* @carol\n", "bob")] {
+            assert_eq!(first_status_change(codeowners, ""), (Some(assignee.to_string()), "InProgress".to_string()), "{codeowners:?}");
+        }
+    }
 }
