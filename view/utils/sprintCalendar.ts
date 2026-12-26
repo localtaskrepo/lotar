@@ -26,8 +26,6 @@ interface SprintWindow {
     actualEnd: Date | null
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000
-
 function parseDate(value?: string | null): Date | null {
     const parsed = value ? parseTaskDate(value) : null
     return parsed ? startOfLocalDay(parsed) : null
@@ -50,8 +48,8 @@ function parsePlanLengthDays(value?: string | null): number | null {
         const numeric = Number(parts[0])
         if (!Number.isFinite(numeric) || numeric <= 0) return null
         const unit = parts[1] ?? ''
-        if (unit.startsWith('day')) return numeric
-        if (unit.startsWith('week')) return numeric * 7
+        if (unit.startsWith('d')) return numeric
+        if (unit.startsWith('w')) return numeric * 7
     }
     return null
 }
@@ -59,28 +57,22 @@ function parsePlanLengthDays(value?: string | null): number | null {
 function normalizeSprintWindow(sprint: SprintListItem): SprintWindow | null {
     const times = shownSprintTimes(sprint)
     const plannedStart = parseDate(times.planned_start) || parseDate(times.actual_start)
-    let plannedEnd =
-        parseDate(times.planned_end) || parseDate(times.computed_end) || parseDate(times.actual_end) || null
-
     if (!plannedStart) {
         return null
     }
 
-    if ((!plannedEnd || plannedEnd.getTime() < plannedStart.getTime()) && sprint.plan_length) {
-        const days = parsePlanLengthDays(sprint.plan_length)
-        if (days) {
-            const durationDays = Math.max(1, Math.floor(days))
-            const offsetDays = durationDays - 1
-            plannedEnd = new Date(plannedStart.getTime() + offsetDays * DAY_MS)
-        }
-    }
-
-    if (!plannedEnd || plannedEnd.getTime() < plannedStart.getTime()) {
-        plannedEnd = new Date(plannedStart)
-    }
-
     const actualStart = parseDate(times.actual_start)
     const actualEnd = parseDate(times.actual_end)
+
+    // `computed_end` is the moment after the last day a length covers, so count the days instead.
+    // Like the server, count from the actual start, unless that ends before the planned one.
+    const days = parsePlanLengthDays(sprint.plan_length)
+    const lastDayFrom = (start: Date) => (days ? addDays(start, Math.max(1, Math.floor(days)) - 1) : null)
+    const plannedEnd =
+        [
+            parseDate(times.planned_end) || lastDayFrom(actualStart ?? plannedStart) || actualEnd,
+            lastDayFrom(plannedStart),
+        ].find((end) => end && end >= plannedStart) ?? plannedStart
 
     return { plannedStart, plannedEnd, actualStart, actualEnd }
 }
@@ -89,8 +81,8 @@ function labelForSprint(sprint: SprintListItem): string {
     return sprint.display_name || sprint.label || `Sprint ${recordId(sprint.id)}`
 }
 
-function addDay(date: Date): Date {
-    return new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1)
+function addDays(date: Date, days: number): Date {
+    return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days)
 }
 
 export function buildSprintSchedule(
@@ -122,7 +114,7 @@ export function buildSprintSchedule(
             continue
         }
 
-        for (let cursor = new Date(clampStart); cursor.getTime() <= clampEnd.getTime(); cursor = addDay(cursor)) {
+        for (let cursor = new Date(clampStart); cursor.getTime() <= clampEnd.getTime(); cursor = addDays(cursor, 1)) {
             const key = toDateKey(cursor)
             const cursorEpoch = cursor.getTime()
             const entry: SprintCalendarDayEntry = {

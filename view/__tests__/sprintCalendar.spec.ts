@@ -21,6 +21,7 @@ describe('sprint calendar helpers', () => {
             id: 10,
             state: 'pending',
             planned_start: '2024-01-02T00:00:00Z',
+            planned_end: '2024-01-10T00:00:00Z',
             computed_end: '2024-01-10T00:00:00Z',
         })
         const window = __test_only_normalizeSprintWindow(sprint)
@@ -116,11 +117,73 @@ describe('sprint calendar helpers', () => {
         expect(toDateKey(lastDay!.endDate)).toBe('2024-05-14')
     })
 
+    // The end the server computes from a length is the moment after the last day.
+    describe('sprints planned by length (DEV-1855)', () => {
+        const daysOf = (sprint: SprintListItem) =>
+            Object.keys(buildSprintSchedule([sprint], new Date(2026, 9, 1), new Date(2027, 11, 31))).sort()
+        const planned = (start: string, end: string, overrides: Partial<SprintListItem> = {}) =>
+            baseSprint({
+                state: 'pending',
+                planned_start: `${start}T08:00:00+00:00`,
+                computed_end: `${end}T08:00:00+00:00`,
+                plan_length: '2w',
+                dates: { planned_start: start, computed_end: end },
+                ...overrides,
+            })
+
+        it('back-to-back sprints cover 14 days each and share none', () => {
+            const first = daysOf(planned('2027-01-04', '2027-01-18'))
+            const second = daysOf(planned('2027-01-18', '2027-02-01'))
+            expect([first.length, first[0], first[first.length - 1]]).toEqual([14, '2027-01-04', '2027-01-17'])
+            expect([second.length, second[0], second[second.length - 1]]).toEqual([14, '2027-01-18', '2027-01-31'])
+        })
+
+        it('an explicit planned end stays the last day', () => {
+            const days = daysOf(
+                planned('2027-01-04', '2027-01-18', {
+                    planned_end: '2027-01-18T08:00:00+00:00',
+                    dates: { planned_start: '2027-01-04', planned_end: '2027-01-18', computed_end: '2027-01-18' },
+                }),
+            )
+            expect([days.length, days[days.length - 1]]).toEqual([15, '2027-01-18'])
+        })
+
+        it('counts from the actual start, as the server does', () => {
+            const days = daysOf(
+                planned('2027-01-04', '2027-01-20', {
+                    actual_start: '2027-01-06T08:00:00+00:00',
+                    dates: { planned_start: '2027-01-04', actual_start: '2027-01-06', computed_end: '2027-01-20' },
+                }),
+            )
+            expect([days[0], days[days.length - 1]]).toEqual(['2027-01-04', '2027-01-19'])
+        })
+
+        it.each([
+            ['spring', planned('2027-03-08', '2027-03-22'), '2027-03-21'],
+            ['autumn', planned('2026-10-26', '2026-11-09'), '2026-11-08'],
+            ['autumn, from the change', planned('2026-11-01', '2026-11-15'), '2026-11-14'],
+            // From 23:30 here; the clock change moves the end the UTC server gives to 00:30.
+            [
+                'spring, with times from a server without clock changes',
+                planned('2027-03-08', '2027-03-22', {
+                    planned_start: '2027-03-08T07:30:00+00:00',
+                    computed_end: '2027-03-22T07:30:00+00:00',
+                    dates: undefined,
+                }),
+                '2027-03-20',
+            ],
+        ])('covers 14 days across a clock change: %s', (_name, sprint, last) => {
+            const days = daysOf(sprint)
+            expect([days.length, days[days.length - 1]]).toEqual([14, last])
+        })
+    })
+
     it('parses duration expressions used in plan_length', () => {
         expect(__test_only_parsePlanLengthDays('14d')).toBe(14)
         expect(__test_only_parsePlanLengthDays('2w')).toBe(14)
         expect(__test_only_parsePlanLengthDays('3 weeks')).toBe(21)
         expect(__test_only_parsePlanLengthDays('10 days')).toBe(10)
+        expect(__test_only_parsePlanLengthDays('2 wks')).toBe(14)
         expect(__test_only_parsePlanLengthDays('  0d ')).toBeNull()
     })
 

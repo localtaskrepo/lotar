@@ -1,11 +1,11 @@
 title: 'T3 job takeovers break with harnessmux after 2b266de: a followed thread gets an extra prompt'
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-26T09:20:23.197298+00:00
-modified: 2026-12-26T15:36:58.562154+00:00
+modified: 2026-12-26T17:35:04.478653+00:00
 effort: 2.24pt
 relationships:
   depends_on:
@@ -129,11 +129,55 @@ comments:
       reason: no change to commit
     next: 'Once DEV-1860 is in main: set the harnessmux rev in the root Cargo.toml to 109d44d or later, run cargo update -p harnessmux and cargo update -p libc, rerun the four tests and the agent-jobs smoke spec, tick the last box, remove the tags waits and continues'
   job: job-20261226T140724.196Z-1
+- date: 2026-12-26T17:31:10.228052+00:00
+  author: claude
+  text: |-
+    **lotar now runs on harnessmux main, and the ticket's four tests pass.** Both "Done when" boxes are ticked.
+
+    - **Change:** the pin in `Cargo.toml` moves from `b8341d5` to `f702c7a` (harnessmux main today, its CI is green). It has HARN-268 and HARN-288. The takeover fix itself is already on main (`5a93f094a`).
+    - **`Cargo.lock`:** harnessmux drops 13 or so packages it no longer needs, and `libc` goes from 0.2.191 to 0.2.192. The commit hook notes that `libc`'s build script changed; it didn't block.
+    - **Branch:** it was behind main, so I copied main's 13 newer commits (`8a496ad54` DEV-1860 among them) onto it unchanged. Only `1437dcae4` is new to review; the merge should leave the copies out.
+    - **Not tested:** a takeover in the live T3 Code app. The tests use a fake one; DEV-1523 has the live check.
+  report:
+    commits:
+    - hash: 1437dcae4
+      what: harnessmux pin moved to its main f702c7a
+    checks:
+    - command: cargo nextest run dev503_, dev510_, dev584_, dev626_, dev966_ and lotar-agent-t3 (210)
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: compared with the commit before the pin; it maps no spec to Cargo.toml and Cargo.lock
+    - command: agent smoke specs, the 9 that use agent-fixtures (76 tests)
+      result: passed
+    - command: full test suites
+      result: not_run
+      reason: the merge runs them
+    next: Review and merge
+  job: job-20261226T172329.660Z-21
+- date: 2026-12-26T17:34:54.508516+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read `1437dcae4`: only `Cargo.toml` (harnessmux pin `b8341d5` → `f702c7a`, comment updated) and `Cargo.lock`; matches the fix comment. The takeover fix `5a93f094a` is already in the branch.
+    - Reran at the new pin: 24 takeover tests (`dev626_resumed_t3_threads_test`, `dev503_harness_jobs_test::a_taken_over*`) and both `dev966` tests pass.
+    - Both "Done when" boxes hold: `dev966` cause is HARN-288, now on the pinned harnessmux.
+    - The branch still holds copies of main's 13 commits; the merge should leave them out, as the fix comment says.
+    - Not rerun: lint, `cargo deny`, smoke (the merge runs the full suites); the live T3 Code takeover (DEV-1523).
+    - No stray files; no minor findings.
+  job: job-20261226T173359.729Z-30
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab68d6e2118a54d4f7f2a6ed8f5dadf67f2a7c8e4d49c784533a4787d8147642d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A116b3f193b367512594491d3242579bacaa94db882cb46f1b1e90585817004ce
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ada9daa7f1ba3c07b02e59ca39bca4598a6fbc97c9e00ff9753800d8f04acd34c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aab4e8b1b78b630415a68af3c0ed6f392fc067d03b35a87f41df0dad9b15bc8e7
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afa68b3d53f597c766df38577821dc652d4dc3f7c7e0773aa08bce377a344ec46
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0c06c2a9884c971520a89bc4a2dc1778040c74ebae3eedddf39d62479b85ab04
 releases:
 - 34
 description: |-
@@ -157,12 +201,11 @@ description: |-
 
   ## Done when
   - [x] The cause of the `dev966` failure is known, and fixed in lotar or harnessmux.
-  - [ ] The four tests pass unchanged in what they check with harnessmux main in the root `Cargo.toml`.
+  - [x] The four tests pass unchanged in what they check with harnessmux main in the root `Cargo.toml`.
 tags:
 - health
 - spare
 - small-diff
-- continues
 custom_fields:
   finding: harnessmux:t3-follow-after-harn-268
 history:
@@ -372,4 +415,52 @@ history:
   - field: tags
     old: health, spare, small-diff, waits, continues
     new: health, spare, small-diff, continues
+- at: 2026-12-26T17:24:19.274993+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afa68b3d53f597c766df38577821dc652d4dc3f7c7e0773aa08bce377a344ec46
+- at: 2026-12-26T17:31:08.852843+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T17:31:21.334537+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare, small-diff, continues
+    new: health, spare, small-diff
+- at: 2026-12-26T17:31:43.556467+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light'
+- at: 2026-12-26T17:34:31.785496+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0c06c2a9884c971520a89bc4a2dc1778040c74ebae3eedddf39d62479b85ab04
+- at: 2026-12-26T17:34:57.930877+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare, small-diff
+    new: health, spare, small-diff, review-passed
+- at: 2026-12-26T17:35:04.478653+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light'
+    new: '@merge'
+  - field: tags
+    old: health, spare, small-diff, review-passed
+    new: health, spare, small-diff
 fix_provider: claude

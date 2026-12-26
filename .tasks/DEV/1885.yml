@@ -1,12 +1,39 @@
 title: A triage job fails when the ticket's worktree holds a fix job's uncommitted test code, so the question stays with the owner
-status: Todo
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
 created: 2026-12-26T14:06:57.872387+00:00
-modified: 2026-12-26T14:20:13.491874+00:00
+modified: 2026-12-26T17:27:56.554833+00:00
 effort: 3.77pt
+relationships:
+  related:
+  - DEV-1854
+comments:
+- date: 2026-12-26T17:27:04.682141+00:00
+  author: claude
+  text: |-
+    Already fixed by DEV-1854 (`f6f9c2041`), so no new code. MGP-182's triage is started again and waits in the queue.
+
+    - **Why it failed then:** the triage jobs ran 2026-12-25 16:48Z. The fix landed about 10 hours later (2026-12-26 02:26Z). It is in the installed `0.18.0-next.43`.
+    - **What happens now:** before a job starts, lotar moves changes left in the worktree to a commit on no branch (`refs/lotar/left/<branch>/<commit>`). It makes that commit without the repo's hooks, so swiftlint can't refuse it, and the triage job has nothing left to commit.
+    - **Exceptions:** the changes stay for a paused job's retry and for a job that continues the same session. MGP-182's triage is neither.
+    - **Test:** `a_killed_jobs_changes_are_kept_and_told_but_not_committed_as_the_next_jobs_work` in `crates/lotar-lib/tests/agent_safety_test.rs`. A failed job leaves changes, and the next job, which changes nothing like a triage, completes without committing them. It uses a generic agent profile and no refusing commit hook.
+    - **MGP-182:** I removed the tags `triaged` and `triage-retried` and ran `repos.ts --triage MGP-182`. It is on `@triage`, waiting for a free slot (12 of 12 in use). Its test code is still in the worktree; the job start should move it to such a commit, not delete it.
+    - **Not seen yet:** that triage running to its end. I found no `refs/lotar/left` commits in the repos I looked at, so the fix is shown by its test, not by a live job.
+  report:
+    checks:
+    - command: cargo nextest run (DEV-1854's test and its unit test)
+      result: passed
+    - command: MGP-182 triage run to its end
+      result: not_run
+      reason: queued, no free agent slot yet
+    - command: npm run lint
+      result: not_run
+      reason: no files changed
+  job: job-20261226T172102.370Z-19
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7712a1df5be7acb87257d8bc2ae2fcaee9f831b4a203bbd769c5d326ef0a71d6
 description: |-
   Found (communication review 2026-12-26): MGP-182's fix job (job-20261225T164024.737Z-23) left measurement-only test code uncommitted in /Volumes/Builds/worktrees/mailgpg/MGP-182 on purpose and said on the ticket it must not be committed. Both triage jobs on its question (job-20261225T164840.653Z-26 on @triage, job-20261225T164902.610Z-27 on @triage-codex) then failed with 'The agent left uncommitted changes and LoTaR could not commit them: gate blocked: swiftlint lint --quiet failed'. Triage changes no files, but lotar tried to commit the worktree's leftovers at its end, and the gate refused. With both tries failed the question stayed on mallox (HelpNeeded since 2026-12-25 16:49Z).
 
@@ -35,3 +62,28 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-26T17:22:32.821506+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-26T17:23:01.783358+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7712a1df5be7acb87257d8bc2ae2fcaee9f831b4a203bbd769c5d326ef0a71d6
+- at: 2026-12-26T17:27:12.765607+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1854"]}'
+- at: 2026-12-26T17:27:56.554833+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

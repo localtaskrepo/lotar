@@ -1,11 +1,12 @@
 title: 'Standards server: one unnamed background thread is busy 54 to 76 % of the time on next.39'
-status: InProgress
+status: Blocked
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-26T08:42:14.147800+00:00
-modified: 2026-12-26T15:36:48.611766+00:00
+modified: 2026-12-26T17:24:40.209016+00:00
+due_date: 2026-12-26T20:00:00+00:00
 effort: 2.24pt
 relationships:
   related:
@@ -111,9 +112,26 @@ comments:
     - command: live:lotar
       result: not_run
       reason: ships in v0.18.0 (DEV-1523)
+- date: 2026-12-26T17:24:32.419833+00:00
+  author: claude
+  text: |-
+    **Waits for the next lotar build: the fix is on `main`, but not on this Mac yet.**
+
+    - This Mac and the standards server run `0.18.0-next.43`; the fix (`7dbfbf3bc`) is first in `v0.18.0-next.44`.
+    - At 09:24 PST that release had its builds done and the macOS signing still queued: `gh run view 51977691899`.
+    - The hourly `lotar-next` upgrade (at :53) installs it and restarts the server.
+    - Blocked until 12:00 PST today, then an agent runs the live measurement. No file changed in this job.
+  report:
+    checks:
+    - command: sample <pid of the standards server> 60 5
+      result: not_run
+      reason: this Mac still runs next.43, the fix ships first in next.44
+    next: 'From 2026-12-26 12:00 PST: check that lotar --version prints 0.18.0-next.44 or later and the server was restarted on it, then run sample <pid of the standards server> 60 5 while jobs wait in its memory; under 20 % busy closes the second box'
+  job: job-20261226T172320.690Z-20
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7c61bb1fa61fbf77ebcad9998456bbe35c1131af58b6df3317bd2a8fe2c48992
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac44488035b7861fc85149b039e0fb120da64cce5e5b7576fb11580a2e7a8d88f
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af602c191a9caffcf9b318dfcaa65838b1214a0ebe8c996736c09148d64e6be46
 releases:
 - 34
 description: |-
@@ -132,6 +150,7 @@ description: |-
 tags:
 - health
 - spare
+- waits
 custom_fields:
   finding: cpu-sample:serve-unnamed-thread
 history:
@@ -299,4 +318,23 @@ history:
   - field: tags
     old: health, spare, continues
     new: health, spare
+- at: 2026-12-26T17:23:44.633606+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af602c191a9caffcf9b318dfcaa65838b1214a0ebe8c996736c09148d64e6be46
+- at: 2026-12-26T17:24:32.983830+00:00
+  actor: claude
+  changes:
+  - field: due_date
+    new: 2026-12-26T20:00:00+00:00
+  - field: tags
+    old: health, spare
+    new: health, spare, waits
+- at: 2026-12-26T17:24:40.209016+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
 fix_provider: claude

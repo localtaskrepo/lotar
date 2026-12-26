@@ -1,18 +1,100 @@
 title: 'Closed sprints: velocity, review, stats and summary change when a ticket is finished after the close, the burndown doesn''t'
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-26T14:05:03.524400+00:00
-modified: 2026-12-26T17:11:14.166131+00:00
+modified: 2026-12-26T17:40:26.508975+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1882
   - DEV-1720
+  - DEV-1636
+  - DEV-1788
+  - DEV-1863
+comments:
+- date: 2026-12-26T17:24:36.488870+00:00
+  author: claude
+  text: |-
+    Closed sprints now keep their numbers: velocity, review, stats and summary count tickets as they were at the close and agree with the burndown.
+
+    - **What changed:** status, effort and assignee are read as of the close. Finishing, reopening or re-estimating a ticket later changes nothing; a ticket finished in a later sprint counts only there. Open, overdue and reopened sprints count the current state.
+    - **Figures you will see move:** closed sprints whose tickets were finished after the close now show less done than before.
+    - **Same numbers everywhere:** checked one sample sprint over CLI review, REST and MCP: 1 of 4 tasks (REST and MCP also 3 of 11 points). Web insights show the REST numbers.
+    - **Web:** the Health tab says "2 tasks blocked." instead of "currently blocked", as the number can be the one at the close.
+    - **Tests:** 8 new ones; on the old code 7 failed and the open-sprint control passed. Four older tests finished tickets today in sprints closed long ago; I dated their tickets into the sprint and left the assertions as they were.
+    - **Overlap with main:** none in the changed files, and it merges cleanly.
+
+    Screenshots of sprint insights, Health tab (same data; "before" is the installed `0.18.0-next.43`; the 390 px ones are scrolled to the changed line):
+
+    ![sprint-health-before-light-1920](attachment:sprint-health-before-light-1920.fbbd11cb844d506118c8ba72379ec1ff.png)
+    ![sprint-health-after-light-1920](attachment:sprint-health-after-light-1920.64aa89d7a196f6d690c5f671f8d5eb60.png)
+    ![sprint-health-before-light-1440](attachment:sprint-health-before-light-1440.f5de6371bdfb803dd44ebff1c5a19ae1.png)
+    ![sprint-health-after-light-1440](attachment:sprint-health-after-light-1440.bdaba7c1ac735315cd69145bed00f4af.png)
+    ![sprint-health-before-light-390](attachment:sprint-health-before-light-390.b5c231e13a809096ad1a439e6e50b10c.png)
+    ![sprint-health-after-light-390](attachment:sprint-health-after-light-390.761710e0b8a1e51bbebb3a6f441df36d.png)
+    ![sprint-health-before-dark-1920](attachment:sprint-health-before-dark-1920.8bc26984e038fe122a1c7b2ad983c470.png)
+    ![sprint-health-after-dark-1920](attachment:sprint-health-after-dark-1920.0f2e042281b31d217525cd6b14a9102e.png)
+    ![sprint-health-before-dark-1440](attachment:sprint-health-before-dark-1440.53cb74af38a846313fd818b713b5e4da.png)
+    ![sprint-health-after-dark-1440](attachment:sprint-health-after-dark-1440.ac1b243e309fd924d6fd2c4c608fef16.png)
+    ![sprint-health-before-dark-390](attachment:sprint-health-before-dark-390.17fc7f4d14cf1826bb20498da85d92a0.png)
+    ![sprint-health-after-dark-390](attachment:sprint-health-after-dark-390.6547b83ca6cb831b400aaf27a6329618.png)
+  report:
+    commits:
+    - hash: a9966b3ce151279fec3d3988e85465a3982c8b3e
+      what: count closed sprints as of the close, with tests and docs
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed -- --no-build
+      result: passed
+      reason: 99 UI unit and 64 smoke tests, on a fresh build:smoke
+    - command: cargo nextest run, sprint, completion, velocity, burndown and related groups
+      result: passed
+      reason: 348 tests
+    - command: npm test (full)
+      result: not_run
+      reason: the merge runs it
+    - command: npm run smoke (full)
+      result: not_run
+      reason: the merge runs it
+    next: Review
+  job: job-20261226T170915.582Z-15
+- date: 2026-12-26T17:26:33.956467+00:00
+  author: automation
+  text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
+  job: job-20261226T172613.428Z-25
+- date: 2026-12-26T17:40:05.130715+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `a9966b3ce` (only commit on `main..HEAD`, merges cleanly with main), ticket, DEV-1720, the main commits to the touched files (DEV-1863, DEV-1788, DEV-1636: base already has them).
+    - **Done when:** all eight points hold. `sprint_task_view` / `counts_as_done` in `sprint_metrics.rs` are used by velocity and by `summarize_sprint_tasks` (review, stats, summary). They reuse the burndown's `task_as_of_close` and the new `status_at_cut`. Status, effort and assignee are read as of the close. Open, overdue and reopened sprints (`actual_end` None) count the current state.
+    - **Failing test first:** with `crates/lotar-tasks/src` reverted to main, 7 of 8 tests in `dev1883_closed_sprint_reports_test` fail and only the open-sprint control passes, as claimed. I put the source back afterwards.
+    - **Reran:** nextest on the dev1883, sprint basic and velocity, dev1636, completion and sprint_* tests: 209 passed. `npm run lint` passed. `npm run test:changed`: 64 passed.
+    - **Same numbers everywhere:** in a scratch sprint, ticket 2 was Stuck at the close and done later, ticket 3 is still Stuck. CLI `sprint stats` shows 1/3 tasks and 3/10 points. The web Health tab shows 1/3, 3/10 and "2 tasks blocked."
+    - **UI:** I read the fix agent's 12 before/after shots. I took my own after shots of the Health tab: light and dark, 1920, 1440 and 390 px. No visual problems. agent-browser's Chrome timed out at launch, so I used Playwright's headless shell.
+    - **Older tests:** the fix agent re-dated tickets in four of them. They still check what they checked before; only the ticket dates moved into the sprint.
+    - No stray files and no minor findings, so I filed no tickets.
+  job: job-20261226T172853.082Z-27
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A15336d5076ae373bbc606f75ea7beb9ade19217de922849cc805d497b7c68148
+- attachment: sprint-health-after-dark-1440.ac1b243e309fd924d6fd2c4c608fef16.png
+- attachment: sprint-health-after-dark-1920.0f2e042281b31d217525cd6b14a9102e.png
+- attachment: sprint-health-after-dark-390.6547b83ca6cb831b400aaf27a6329618.png
+- attachment: sprint-health-after-light-1440.bdaba7c1ac735315cd69145bed00f4af.png
+- attachment: sprint-health-after-light-1920.64aa89d7a196f6d690c5f671f8d5eb60.png
+- attachment: sprint-health-after-light-390.761710e0b8a1e51bbebb3a6f441df36d.png
+- attachment: sprint-health-before-dark-1440.53cb74af38a846313fd818b713b5e4da.png
+- attachment: sprint-health-before-dark-1920.8bc26984e038fe122a1c7b2ad983c470.png
+- attachment: sprint-health-before-dark-390.17fc7f4d14cf1826bb20498da85d92a0.png
+- attachment: sprint-health-before-light-1440.f5de6371bdfb803dd44ebff1c5a19ae1.png
+- attachment: sprint-health-before-light-1920.fbbd11cb844d506118c8ba72379ec1ff.png
+- attachment: sprint-health-before-light-390.b5c231e13a809096ad1a439e6e50b10c.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8709f5c4503559f281daa4479eb46317f87e0bb3d181c1206ffe68f66cf59b39
 description: |-
   A closed sprint's velocity, review, stats and summary change when one of its tickets is finished after the close. A sprint that ended with 6 of 9 points later reads 9 of 9, 100%, and the velocity average rises with it. The burndown doesn't change (DEV-1720), so the reports contradict each other. Found in the spare pass DEV-1882 (2026-12-26, lotar 0.18.0-next.40).
 
@@ -45,16 +127,17 @@ description: |-
 
   ## Done when
 
-  - [ ] For a closed sprint, velocity, review, stats and summary count what was done at the close, and agree with the last day of its burndown in tasks, points and hours. Finishing, reopening or re-estimating a ticket later changes none of them.
-  - [ ] The status breakdown and the remaining list of a closed sprint show the statuses at the close.
-  - [ ] A ticket finished in a later sprint counts as completed only there.
-  - [ ] Open and overdue sprints still count the current status; a reopened sprint does so again.
-  - [ ] Tickets without history keep the burndown's best-effort rule.
-  - [ ] CLI, REST, MCP and the web sprint insights show the same numbers.
-  - [ ] `docs/help/sprints.md` says so for all of these reports, not only the burndown.
-  - [ ] Tests for each report fail on the old code first.
+  - [x] For a closed sprint, velocity, review, stats and summary count what was done at the close, and agree with the last day of its burndown in tasks, points and hours. Finishing, reopening or re-estimating a ticket later changes none of them.
+  - [x] The status breakdown and the remaining list of a closed sprint show the statuses at the close.
+  - [x] A ticket finished in a later sprint counts as completed only there.
+  - [x] Open and overdue sprints still count the current status; a reopened sprint does so again.
+  - [x] Tickets without history keep the burndown's best-effort rule.
+  - [x] CLI, REST, MCP and the web sprint insights show the same numbers.
+  - [x] `docs/help/sprints.md` says so for all of these reports, not only the burndown.
+  - [x] Tests for each report fail on the old code first.
 tags:
 - spare
+- ui
 history:
 - at: 2026-12-26T14:05:33.029192+00:00
   actor: claude
@@ -83,3 +166,60 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A15336d5076ae373bbc606f75ea7beb9ade19217de922849cc805d497b7c68148
+- at: 2026-12-26T17:24:26.339232+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprint-health-after-dark-1440.ac1b243e309fd924d6fd2c4c608fef16.png, attachment:sprint-health-after-dark-1920.0f2e042281b31d217525cd6b14a9102e.png, attachment:sprint-health-after-dark-390.6547b83ca6cb831b400aaf27a6329618.png, attachment:sprint-health-after-light-1440.bdaba7c1ac735315cd69145bed00f4af.png, attachment:sprint-health-after-light-1920.64aa89d7a196f6d690c5f671f8d5eb60.png, attachment:sprint-health-after-light-390.761710e0b8a1e51bbebb3a6f441df36d.png, attachment:sprint-health-before-dark-1440.53cb74af38a846313fd818b713b5e4da.png, attachment:sprint-health-before-dark-1920.8bc26984e038fe122a1c7b2ad983c470.png, attachment:sprint-health-before-dark-390.17fc7f4d14cf1826bb20498da85d92a0.png, attachment:sprint-health-before-light-1440.f5de6371bdfb803dd44ebff1c5a19ae1.png, attachment:sprint-health-before-light-1920.fbbd11cb844d506118c8ba72379ec1ff.png, attachment:sprint-health-before-light-390.b5c231e13a809096ad1a439e6e50b10c.png
+- at: 2026-12-26T17:24:26.654529+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +8 -8 lines
+  - field: tags
+    old: spare
+    new: spare, ui
+- at: 2026-12-26T17:24:51.597170+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-26T17:26:44.697734+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-26T17:29:16.552957+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8709f5c4503559f281daa4479eb46317f87e0bb3d181c1206ffe68f66cf59b39
+- at: 2026-12-26T17:40:08.462557+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1636","DEV-1788","DEV-1863"]}'
+- at: 2026-12-26T17:40:24.144034+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, ui
+    new: spare, ui, review-passed
+- at: 2026-12-26T17:40:26.508975+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, ui, review-passed
+    new: spare, ui
+fix_provider: claude
