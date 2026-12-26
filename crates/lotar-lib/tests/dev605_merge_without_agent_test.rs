@@ -993,6 +993,80 @@ fn a_refused_push_hands_off() {
     assert!(repo.on_main("feature.txt"));
 }
 
+/// The merge agent runs `script` in the main checkout instead of its work.
+fn replace_agent(repo: &Repo, script: &str) {
+    let agent = repo.outside.path().join("merge-agent.sh");
+    fs::write(&agent, format!("#!/bin/sh\ncd \"{}\" || exit 3\n{script}\n", repo.root().display())).expect("write agent");
+}
+
+/// The remote refuses pushes while the file `refuse` is in it.
+fn refuse_pushes(repo: &Repo) {
+    let hook = repo.remote().join("hooks/pre-receive");
+    fs::write(&hook, "#!/bin/sh\n[ -e refuse ] || exit 0\necho 'the remote says no' >&2\nexit 1\n").expect("write hook");
+    fs::set_permissions(&hook, fs::Permissions::from_mode(0o755)).expect("chmod");
+    fs::write(repo.remote().join("refuse"), "").expect("write refuse");
+}
+
+/// DEV-1870: the push was refused and the merge agent that took over failed
+/// at its start: the job fails and names the unpushed main, and the next
+/// merge job pushes it.
+#[test]
+fn a_refused_push_whose_merge_agent_fails_is_not_merged() {
+    let repo = Repo::new(CHECKS);
+    repo.commit_fix("feature.txt", "feature\n");
+    refuse_pushes(&repo);
+    replace_agent(&repo, "exit 1");
+    let pushed = repo.remote_head();
+
+    let id = repo.start("merge");
+    let (progress, status, _) = repo.wait(&id);
+
+    assert_eq!(status, "failed", "{progress:?}");
+    assert!(repo.on_main("feature.txt"));
+    assert_eq!(repo.remote_head(), pushed, "main is unpushed");
+    let why = AgentJobService::get_job(&id).and_then(|job| job.last_message).expect("why it failed");
+    assert!(why.contains("exited with code 1") && why.contains(&format!("`{}` is unpushed", repo.main)), "{why}");
+
+    fs::remove_file(repo.remote().join("refuse")).expect("the remote takes pushes again");
+    let (progress, status, _) = repo.merge_job();
+
+    assert_eq!(status, "completed", "{progress:?}");
+    assert_eq!(repo.remote_head(), git(repo.root(), &["rev-parse", "HEAD"]), "the retry pushed main");
+}
+
+/// DEV-1870: a merge agent that fails after it pushed main did its work.
+#[test]
+fn a_merge_agent_that_fails_after_its_push_completes() {
+    let repo = Repo::new(CHECKS);
+    repo.commit_fix("feature.txt", "feature\n");
+    refuse_pushes(&repo);
+    replace_agent(&repo, &format!("rm \"{}\"\ngit push -q || exit 4\nexit 1", repo.remote().join("refuse").display()));
+
+    let (progress, status, _) = repo.merge_job();
+
+    assert_eq!(status, "completed", "{progress:?}");
+    assert!(progress.iter().any(|line| line.contains("exited with code 1") && line.contains("the merge job completed")), "{progress:?}");
+    assert_eq!(repo.remote_head(), git(repo.root(), &["rev-parse", "HEAD"]), "main is pushed");
+}
+
+/// DEV-1870: a repository that lotar doesn't push stays unpushed after a
+/// merge, so a merge agent that fails once the branch landed completes.
+#[test]
+fn a_merge_agent_that_fails_after_landing_completes_without_push() {
+    for merge_config in ["", "  merge:\n    checks: ['false']\n"] {
+        let repo = Repo::new(merge_config);
+        repo.commit_fix("feature.txt", "feature\n");
+        replace_agent(&repo, &format!("git merge -q --ff-only {BRANCH} || exit 4\nexit 1"));
+        let pushed = repo.remote_head();
+
+        let (progress, status, _) = repo.merge_job();
+
+        assert_eq!(status, "completed", "{merge_config:?}: {progress:?}");
+        assert!(progress.iter().any(|line| line.contains("exited with code 1") && line.contains("the merge job completed")), "{progress:?}");
+        assert_eq!(repo.remote_head(), pushed, "nothing was pushed");
+    }
+}
+
 #[test]
 fn without_agent_merge_the_merge_agent_merges() {
     let repo = Repo::new("");

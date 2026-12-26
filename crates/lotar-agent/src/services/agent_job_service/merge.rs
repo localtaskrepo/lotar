@@ -461,7 +461,7 @@ impl Merge<'_> {
             )));
         }
         if landed {
-            if let Some(landed_on) = self.unpushed_landing() {
+            if let Some(landed_on) = unpushed_landing(self.settings, &root, self.ticket_id) {
                 return self.finish_landing(&landed_on);
             }
             return Err(Stop::Nothing(format!("`{branch}` is in `{}` already", self.main)));
@@ -620,18 +620,6 @@ impl Merge<'_> {
         // The amend rewrote the tip: the report names the commits on main.
         self.landed = landed_commits(&root, &landed_on);
         Ok(())
-    }
-
-    /// With `push`, the commit below the oldest of this ticket's unpushed
-    /// commits on main: an earlier merge landed them and ended before its
-    /// push, such as when lotar exited (DEV-1845). `None` when none is left.
-    fn unpushed_landing(&self) -> Option<String> {
-        if !self.settings.push {
-            return None;
-        }
-        let commits = git(&self.repo_root, &["log", "--format=%H %s", "@{u}..HEAD"]).ok()?;
-        let oldest = commits.lines().rfind(|line| names_ticket(subject_of(line), self.ticket_id))?;
-        rev_parse(&self.repo_root, &format!("{}^", oldest.split_once(' ')?.0))
     }
 
     /// The steps after the fast-forward that an earlier merge left out, for
@@ -1423,6 +1411,19 @@ fn wait_for_pushes(job_id: &str, limit: Duration, pushing: impl Fn() -> Result<O
         pause(job_id, OTHERS_PUSH_POLL.min(limit))?;
     }
     Ok(waited_for.map(|tickets| format!("Waited {} for the merge of {tickets} to push", crate::services::text::duration_text(since.elapsed()))))
+}
+
+/// With `push`, the commit below the oldest of `ticket_id`'s unpushed
+/// commits on main: a merge landed them and ended before its push, such as
+/// when lotar exited (DEV-1845) or the push was refused (DEV-1870). `None`
+/// when none is left, and without an upstream.
+pub(super) fn unpushed_landing(settings: &AgentMergeConfig, root: &Path, ticket_id: &str) -> Option<String> {
+    if !settings.push {
+        return None;
+    }
+    let commits = git(root, &["log", "--format=%H %s", "@{u}..HEAD"]).ok()?;
+    let oldest = commits.lines().rfind(|line| names_ticket(subject_of(line), ticket_id))?;
+    rev_parse(root, &format!("{}^", oldest.split_once(' ')?.0))
 }
 
 /// The subject in a `<hash> <subject>` line.

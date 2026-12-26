@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-26T11:13:32.552143+00:00
-modified: 2026-12-26T15:44:55.201210+00:00
+modified: 2026-12-26T16:00:54.497638+00:00
 relationships:
   blocks:
   - DEV-1891
@@ -94,6 +94,31 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1875` onto `main` conflicts in `docs/help/serve.md`; lotar aborted the rebase, `agent/DEV-1875` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-26T16:00:31.985044+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `ef9a2e51b`.
+
+    - **Conflict:** `docs/help/serve.md`, one Insights line. Main (DEV-1864) added the reopened-task note, the branch changed the Quality bug-types clause. These are separate edits, so the resolved line keeps both.
+    - **Checks:** CI run https://github.com/localtaskrepo/lotar/actions/runs/51970220524 passed on rebased `4c1049823` (lint, UI unit, Rust, smoke, Windows). Branch `merge/DEV-1875` deleted.
+    - **Fast-forward:** `c95d0a681..4c1049823`, then the main checkout's `.tasks` changes amended in, giving `ef9a2e51b`.
+    - **Trust:** `.tasks/DEV/config.yml` changed, `lotar trust` ran, and `--status` says Trusted.
+    - **Follow-up:** the "Open bugs" link limit is already tracked as DEV-1891.
+  report:
+    commits:
+    - hash: ef9a2e51b
+      what: Insights takes bug types from issue.bug_types (rebased onto main, lotar files amended in)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/51970220524 on 4c1049823
+    - command: npm run -s test:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/51970220524 on 4c1049823
+    - command: npm run -s smoke
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/51970220524 on 4c1049823
+  job: job-20261226T154301.914Z-65
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2eaefaab87584899fa7521e372b885ede3998daba08646ee60edd0e3f8984e63
 - attachment: quality-after-dark-1440.8ac8062ec6265354f6ab689d2b6e0881.png
@@ -143,6 +168,7 @@ tags:
 - insights
 - spare
 - ui
+- live-pending
 history:
 - at: 2026-12-26T11:14:13.535115+00:00
   actor: claude
@@ -380,4 +406,10 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af280f5be4f1780ab086ed0b86d2765e4519c28f6e221aea12e377a9c6c578abc
+- at: 2026-12-26T16:00:54.497638+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: insights, spare, ui
+    new: insights, spare, ui, live-pending
 fix_provider: claude

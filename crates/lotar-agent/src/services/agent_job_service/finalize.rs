@@ -296,8 +296,17 @@ pub(super) fn merged_landed(repo_root: &std::path::Path, tasks_dir: &std::path::
 /// and its worktree holds nothing uncommitted. `None` for other jobs, for
 /// a ticket whose work is in another repository, and for states git can't
 /// judge. The job then still passes `ensure_branch_merged`, which fails it
-/// when nothing was built for the ticket (DEV-680, DEV-685).
-pub(super) fn merged_despite_failure(job_id: &str, tasks_dir: &std::path::Path, exit_code: Option<i32>, runner_failed: bool) -> Option<String> {
+/// when nothing was built for the ticket (DEV-680, DEV-685). `Err` says why
+/// the job fails although its branch is on main: `agent.merge.push` is set
+/// and the ticket's commits there are unpushed, so a retry pushes them
+/// (DEV-1870).
+pub(super) fn merged_despite_failure(
+    job_id: &str,
+    tasks_dir: &std::path::Path,
+    config: &ResolvedConfig,
+    exit_code: Option<i32>,
+    runner_failed: bool,
+) -> Option<Result<String, String>> {
     let (runner, ticket_id, branch, worktree) = JOB_REGISTRY.lock().ok().and_then(|registry| {
         registry.jobs.get(job_id).filter(|state| state.record.is_merge_job).and_then(|state| {
             state
@@ -323,7 +332,13 @@ pub(super) fn merged_despite_failure(job_id: &str, tasks_dir: &std::path::Path, 
         return None;
     }
     let failure = if runner_failed { "reported a failure".to_string() } else { exit_description(exit_code) };
-    Some(format!("The {runner} runner {failure}, but {branch} is in the main checkout's current branch already: the merge job completed"))
+    if config.agent().agent_merge.as_ref().is_some_and(|settings| merge::unpushed_landing(settings, &repo_root, &ticket_id).is_some()) {
+        let main = crate::utils::git::read_current_branch(&repo_root).unwrap_or_else(|| "HEAD".to_string());
+        return Some(Err(format!(
+            "The {runner} runner {failure}. {branch} is in the main checkout's `{main}`, but `{main}` is unpushed: its upstream lacks {ticket_id}'s commits, so the merge isn't done"
+        )));
+    }
+    Some(Ok(format!("The {runner} runner {failure}, but {branch} is in the main checkout's current branch already: the merge job completed")))
 }
 
 /// The commit a job's worktree `branch` ended on, when the ticket's branch
@@ -349,11 +364,20 @@ pub(super) fn finalize_job(
     let mut success = exit_code.unwrap_or(1) == 0 && !runner_failed;
     // A merge job whose runner failed after its branch reached main did its
     // work (DEV-465): it completes, so automation doesn't retry a merged fix.
-    if !success && let Some(message) = merged_despite_failure(job_id, tasks_dir, exit_code, runner_failed) {
-        update_job(job_id, |state| {
-            record_and_emit(state, "agent_job_progress", Some(message.clone()));
-        });
-        success = true;
+    // Not while main is unpushed (DEV-1870). The runner still caused that
+    // failure, so it is no `failure_note` of LoTaR's own steps.
+    let mut unpushed = None;
+    if !success {
+        match merged_despite_failure(job_id, tasks_dir, config, exit_code, runner_failed) {
+            Some(Ok(message)) => {
+                update_job(job_id, |state| {
+                    record_and_emit(state, "agent_job_progress", Some(message.clone()));
+                });
+                success = true;
+            }
+            Some(Err(why)) => unpushed = Some(why),
+            None => {}
+        }
     }
     // Work an agent leaves uncommitted in its worktree (Codex's sandbox keeps
     // git metadata read-only, signing may be unreachable) is committed here,
@@ -406,7 +430,7 @@ pub(super) fn finalize_job(
     }
     // Every failure says why (DEV-401); the agent's own last words stay
     // the summary unless LoTaR's note explains the failure.
-    let failure_reason = failure_note.clone().or_else(|| {
+    let failure_reason = failure_note.clone().or_else(|| unpushed.clone()).or_else(|| {
         let runner = JOB_REGISTRY.lock().ok().and_then(|registry| registry.jobs.get(job_id).map(|state| state.record.runner.clone())).unwrap_or_default();
         (!success).then(|| {
             if runner_failed { format!("The {runner} runner reported a failure.") } else { format!("The {runner} runner {}.", exit_description(exit_code)) }
@@ -481,7 +505,9 @@ pub(super) fn finalize_job(
             (false, true) => AgentJobStatus::Paused,
             (false, false) => AgentJobStatus::Failed,
         };
-        if let Some(message) = pause_note.as_ref().or(failure_note.as_ref()).or(failure_reason.as_ref().filter(|_| state.record.last_message.is_none())) {
+        if let Some(message) =
+            pause_note.as_ref().or(failure_note.as_ref()).or(unpushed.as_ref()).or(failure_reason.as_ref().filter(|_| state.record.last_message.is_none()))
+        {
             state.record.last_message = Some(message.clone());
         }
         state.record.summary = state.record.last_message.clone();
