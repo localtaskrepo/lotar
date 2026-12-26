@@ -56,16 +56,20 @@ impl GitHandler {
         let desired_path = ".githooks";
         let script_count = scripts.len();
 
-        if args.dry_run {
-            Self::emit_summary(renderer, desired_path, script_count, current_path.as_deref(), InstallState::DryRun);
-            return Ok(());
-        }
-
         if let Some(ref current) = current_path {
             if current == desired_path {
                 // Ensure permissions for scripts even if already configured.
-                Self::ensure_executable(&scripts)?;
-                Self::emit_summary(renderer, desired_path, script_count, current_path.as_deref(), InstallState::AlreadyConfigured);
+                if !args.dry_run {
+                    Self::ensure_executable(&scripts)?;
+                }
+                Self::emit_summary(
+                    renderer,
+                    desired_path,
+                    script_count,
+                    current_path.as_deref(),
+                    &[],
+                    if args.dry_run { InstallState::DryRunConfigured } else { InstallState::AlreadyConfigured },
+                );
                 return Ok(());
             }
 
@@ -75,8 +79,9 @@ impl GitHandler {
         }
 
         // Setting core.hooksPath silences .git/hooks; say which hooks would
-        // stop running instead of disabling them quietly (DEV-287).
-        let active = Self::active_default_hooks(&repo_root);
+        // stop running instead of disabling them quietly (DEV-287). With
+        // another path set, git ignores them already.
+        let active = if current_path.is_none() { Self::active_default_hooks(&repo_root) } else { Vec::new() };
         if !active.is_empty() && !args.force {
             return Err(format!(
                 "These hooks in .git/hooks would stop running once core.hooksPath points at '{}': {}. Move them into '{}' or re-run with --force.",
@@ -87,9 +92,14 @@ impl GitHandler {
             .into());
         }
 
-        Self::ensure_executable(&scripts)?;
-        Self::write_hooks_path(&repo_root, desired_path)?;
-        Self::emit_summary(renderer, desired_path, script_count, current_path.as_deref(), InstallState::Updated);
+        let state = if args.dry_run {
+            InstallState::DryRun
+        } else {
+            Self::ensure_executable(&scripts)?;
+            Self::write_hooks_path(&repo_root, desired_path)?;
+            InstallState::Updated
+        };
+        Self::emit_summary(renderer, desired_path, script_count, current_path.as_deref(), &active, state);
         Ok(())
     }
 
@@ -166,7 +176,7 @@ impl GitHandler {
         if status.success() { Ok(()) } else { Err("git config returned a non-zero status".into()) }
     }
 
-    fn emit_summary(renderer: &OutputRenderer, path: &str, script_count: usize, previous: Option<&str>, state: InstallState) {
+    fn emit_summary(renderer: &OutputRenderer, path: &str, script_count: usize, previous: Option<&str>, disabled_hooks: &[String], state: InstallState) {
         match renderer.format {
             OutputFormat::Json => {
                 let payload = json!({
@@ -175,14 +185,31 @@ impl GitHandler {
                     "path": path,
                     "scripts": script_count,
                     "previous": previous,
+                    "disabled_hooks": disabled_hooks,
                     "state": state.label(),
                 });
                 renderer.emit_json(&payload);
             }
             _ => {
                 let base_message = match state {
-                    InstallState::DryRun => format!(
-                        "Would set git core.hooksPath to '{}' ({} hook script{} detected).",
+                    InstallState::DryRun => {
+                        let replaced = previous.map(|prev| format!(", replacing '{prev}'")).unwrap_or_default();
+                        let lost = if disabled_hooks.is_empty() {
+                            String::new()
+                        } else {
+                            format!(" These hooks in .git/hooks would stop running: {}.", disabled_hooks.join(", "))
+                        };
+                        format!(
+                            "Would set git core.hooksPath to '{}'{} ({} hook script{} detected).{}",
+                            path,
+                            replaced,
+                            script_count,
+                            if script_count == 1 { "" } else { "s" },
+                            lost
+                        )
+                    }
+                    InstallState::DryRunConfigured => format!(
+                        "Git hooks already configured for '{}' ({} hook script{} detected).",
                         path,
                         script_count,
                         if script_count == 1 { "" } else { "s" }
@@ -206,8 +233,7 @@ impl GitHandler {
                 };
 
                 match state {
-                    InstallState::DryRun => renderer.emit_notice(&base_message),
-                    InstallState::AlreadyConfigured => renderer.emit_notice(&base_message),
+                    InstallState::DryRun | InstallState::DryRunConfigured | InstallState::AlreadyConfigured => renderer.emit_notice(&base_message),
                     InstallState::Updated => renderer.emit_success(&base_message),
                 }
             }
@@ -244,6 +270,7 @@ impl GitHandler {
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 enum InstallState {
     DryRun,
+    DryRunConfigured,
     AlreadyConfigured,
     Updated,
 }
@@ -252,7 +279,7 @@ impl InstallState {
     fn label(self) -> &'static str {
         match self {
             InstallState::DryRun => "dry_run",
-            InstallState::AlreadyConfigured => "unchanged",
+            InstallState::DryRunConfigured | InstallState::AlreadyConfigured => "unchanged",
             InstallState::Updated => "updated",
         }
     }

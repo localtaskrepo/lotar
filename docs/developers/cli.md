@@ -136,7 +136,7 @@ Each section links to relevant source files and tests. Additions should follow t
 
 - **User help:** [../help/git.md](../help/git.md)
 - **Implementation:** Args in `crates/lotar-lib/src/cli/args/git.rs`; handler `crates/lotar-lib/src/cli/handlers/git.rs` points `core.hooksPath` at `.githooks` and makes the scripts executable; idempotent.
-- **Notes:** Validates repo roots, refuses when active hooks exist in `.git/hooks` unless `--force`, supports `--dry-run`.
+- **Notes:** Validates repo roots, refuses when active hooks exist in `.git/hooks` unless `--force`, supports `--dry-run` (same checks, no changes).
 - **Tests:** `crates/lotar-lib/tests/git_hooks_install_test.rs`, `smoke/tests/cli.git-hooks.smoke.spec.ts`.
 
 ### lotar completions

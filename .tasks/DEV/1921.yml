@@ -1,17 +1,54 @@
 title: 'lotar task move --to with a lowercase prefix breaks the old ID on macOS: the redirect points to cd-1 instead of CD-1'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-26T23:16:20.917566+00:00
-modified: 2026-12-26T23:18:20.086183+00:00
+modified: 2026-12-26T23:27:38.824834+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1920
+  - DEV-1914
+comments:
+- date: 2026-12-26T23:26:08.512629+00:00
+  author: claude
+  text: |-
+    `lotar task move AB-1 --to cd` now moves the ticket to `CD-1`, and the old ID keeps working.
+
+    - **Move**: CLI, `--dry-run`, REST and MCP all give the new ID in the project's own spelling. `--to` also accepts the project's configured name, as `-p` does.
+    - **Same project**: `--to ab` for a ticket in `AB` is refused at once instead of after 30 seconds.
+    - **Unknown project**: still refused, and nothing is written.
+    - **`--record cd-1`** saves `CD-1`. It also corrects a redirect whose target doesn't exist and keeps the rest of the old file, such as its remote issue. A redirect to an existing ticket is still refused.
+    - **Repair a broken one**: `lotar task move AB-1 --record CD-1`.
+    - **Tests**: four new ones in `crates/lotar-lib/tests/dev183_move_test.rs`; all failed before the fix.
+    - **Docs**: `docs/help/task.md` (move).
+    - **Overlap**: none; the one newer commit on main (`2dbbcd242`, DEV-1914) touches other files.
+    - No durable guidance finding.
+  report:
+    commits:
+    - hash: aab9a6890
+      what: move and --record use the project folder's own spelling; --record repairs broken redirects
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/project/) | test(/move/)'
+      result: passed
+      reason: 470 tests
+    - command: dev183_move_test on a case-sensitive APFS image
+      result: passed
+      reason: 14 tests, before a last small fix for an empty moved_to
+    - command: Linux run and full suites
+      result: not_run
+      reason: the merge runs them on GitHub Actions
+    next: Review
+  job: job-20261226T231719.647Z-25
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad1a6080ac64e470548fd20abb528d61a5b1bbf573734f61339c5efbd64437d78
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A158929333d83d48030051a6e241e7b24497e3033073d37dcfde06efac10a46fc
 description: |-
   On macOS, `lotar task move` takes the project prefix exactly as typed. With a lowercase prefix the ticket lands in the right folder, but the redirect it leaves behind points to an ID that doesn't exist, so the old ID stops working. Found in the spare pass DEV-1920, with 0.18.0-next.49 in scratch projects `AB` and `CD`.
 
@@ -28,15 +65,16 @@ description: |-
   `TaskService::move_task` in `crates/lotar-tasks/src/services/task_move.rs` uses `request.project.trim()` as the folder name and checks it with `is_dir()`, which ignores case on macOS and Windows. `crates/lotar-core/src/utils/project.rs` already has the lookup the other commands use (`project_in`, `find_project`).
 
   ## Done when
-  - [ ] `lotar task move AB-1 --to cd` moves the ticket to `CD-1`: the output, the stub's `moved_to` and both history entries say `CD-1`, and `lotar show AB-1` opens it. The same on macOS and Linux.
-  - [ ] `--dry-run`, REST `POST /api/tasks/move` and MCP `task_move` give the same new ID.
-  - [ ] `--to ab` for a ticket in `AB` is refused at once with "already in project 'AB'".
-  - [ ] A name that matches no project is still refused, and nothing is written or created.
-  - [ ] `--record cd-1` saves `CD-1`. `--record` also corrects a redirect whose saved target doesn't exist, so stubs broken by this bug can be repaired; a redirect to an existing ticket is still refused.
-  - [ ] Failing tests first, for the CLI, REST and the same-project case.
-  - [ ] `docs/help/task.md` (move) says that upper and lower case in the project prefix don't matter.
+  - [x] `lotar task move AB-1 --to cd` moves the ticket to `CD-1`: the output, the stub's `moved_to` and both history entries say `CD-1`, and `lotar show AB-1` opens it. The same on macOS and Linux.
+  - [x] `--dry-run`, REST `POST /api/tasks/move` and MCP `task_move` give the same new ID.
+  - [x] `--to ab` for a ticket in `AB` is refused at once with "already in project 'AB'".
+  - [x] A name that matches no project is still refused, and nothing is written or created.
+  - [x] `--record cd-1` saves `CD-1`. `--record` also corrects a redirect whose saved target doesn't exist, so stubs broken by this bug can be repaired; a redirect to an existing ticket is still refused.
+  - [x] Failing tests first, for the CLI, REST and the same-project case.
+  - [x] `docs/help/task.md` (move) says that upper and lower case in the project prefix don't matter.
 tags:
 - spare
+- job-paused
 history:
 - at: 2026-12-26T23:16:24.731584+00:00
   actor: claude
@@ -65,3 +103,34 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad1a6080ac64e470548fd20abb528d61a5b1bbf573734f61339c5efbd64437d78
+- at: 2026-12-26T23:26:07.503865+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -7 lines
+- at: 2026-12-26T23:26:16.543270+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1914"]}'
+- at: 2026-12-26T23:26:47.065814+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-26T23:27:13.768215+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A158929333d83d48030051a6e241e7b24497e3033073d37dcfde06efac10a46fc
+- at: 2026-12-26T23:27:38.824834+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, job-paused
+fix_provider: claude

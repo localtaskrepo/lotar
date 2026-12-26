@@ -1,17 +1,76 @@
 title: lotar task edit --dry-run leaves out the title, effort, reporter and custom fields it would change
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-26T23:16:23.354562+00:00
-modified: 2026-12-26T23:18:12.161381+00:00
+modified: 2026-12-26T23:29:42.811212+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1920
+  - DEV-1914
+  - DEV-1919
+comments:
+- date: 2026-12-26T23:26:50.644178+00:00
+  author: claude
+  text: |-
+    **`lotar task edit --dry-run` now names each field the edit would change, with its old and new value, and nothing else.**
+
+    - Text reads like `lotar show`: `Title: First title → New title`, `Effort: (empty) → 3.00h`. An edit without effect says `Would change nothing in 'AB-1'`. A changed description is shown in full, old and new.
+    - `--format json` keeps its keys and adds `changes`: a list of `field`, `old`, `new`.
+    - **Also fixed:** the old dry run accepted a blank title and invalid typed custom fields, which the real edit refuses. The preview now goes through the same checks (`TaskService::preview_update` in `crates/lotar-tasks/src/services/task_service.rs`).
+    - **For review:** two checks moved out of the real edit into functions both paths share (`settle_defaults`, `check_people_and_tags`). Its behaviour should be unchanged; the existing edit tests pass.
+    - **Limit, in `docs/help/task.md`:** a dry run doesn't tell whether an automation rule would refuse the edit, or whether a running job would hold a change back.
+    - Tests first: the 20 tests written before the fix failed. With one added later, all 21 in `crates/lotar-lib/tests/dev1922_edit_preview_test.rs` pass.
+    - Overlap: `main` is one commit ahead (DEV-1914), with no file in common, and merges without conflict. The running DEV-1919 review shares no files either.
+    - Agent guidance: no durable finding.
+  report:
+    commits:
+    - hash: 168169c67
+      what: dry run of task edit names every changed field, old and new
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: 'nextest: dev1922 plus the existing edit, dry-run and review tests (429)'
+      result: passed
+    - command: built lotar in a scratch project
+      result: passed
+    - command: npm test and npm run smoke, full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review and merge agent/DEV-1922
+  job: job-20261226T231725.425Z-27
+- date: 2026-12-26T23:29:32.747053+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - `crates/lotar-tasks/src/services/task_service.rs:1756` masks a real write. With `default.tags: [triage]` and no stored tags, `edit ABC-1 --tag triage -n` says “Would change nothing” and JSON gives `changes: []`. The real edit saves `tags: [triage]`, updates `modified` and records empty → triage in history. Keep the stored old value when substituting defaults would hide an explicit change. Test both formats against the write.
+    - `crates/lotar-lib/src/cli/handlers/task/mutation.rs:104-112` changes existing JSON values. Compared with the installed CLI, a title-only edit on that fixture changes `tags` from `[]` to `["triage"]`. With stored `bob`, `-a Bob` returns `bob` instead of `Bob`. Use the original CLI candidate for legacy keys and the service comparison for `changes`. Test both cases and align the help text.
+    - Reviewed `168169c67` against `main` at `2dbbcd242`, related tickets, file history, help, service and tests. Confirmed pre-fix failures. Setup, lint, 429 targeted Rust tests and 4 doc-link tests passed. No UI changes or separate minor findings.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest run (429 targeted)
+      result: passed
+    - command: scratch CLI preview vs write and installed JSON
+      result: failed
+      reason: default tags and legacy values
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: merge only
+    next: Fix both preview mismatches and add regression tests.
+  job: job-20261226T232711.833Z-43
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1bf5ef42e2006b01378453cd2f8e3340587c552b7175ffb1dd44fac3f7256010
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A60fb6502406e3b6f7cb02b7163ddd1fb3a00d238a1088ac5d7e2e36665e24148
 description: |-
   `lotar task edit --dry-run` (and `lotar edit --dry-run`) doesn't show what the edit would change. Found in the spare pass DEV-1920, with 0.18.0-next.49 in a scratch project.
 
@@ -28,16 +87,17 @@ description: |-
   `render_edit_preview` in `crates/lotar-lib/src/cli/handlers/task/mutation.rs` prints a fixed list of fields from the edited ticket and never compares it with the saved one. The only caller is `crates/lotar-lib/src/cli/handlers/task/edit.rs`. The existing tests (`cli_task_dryrun_test.rs`, `cli_commands_integration_test.rs`) check only for the words `DRY RUN: Would update`.
 
   ## Done when
-  - [ ] The text preview names each field the edit changes, with its old and new value, and no other field. This covers every field `task edit` can set: title, type, priority, reporter, assignee, effort, due date, tags, custom fields and description.
-  - [ ] Values read as in `lotar show`: no `TaskType(...)`, `Some(...)` or `None`; an empty value reads as empty, also when the edit clears a field.
-  - [ ] An edit that changes nothing (`--untag` of a tag the ticket doesn't have) says so.
-  - [ ] With `--format json` the present keys keep their names and values, and the changed fields with old and new values are added.
-  - [ ] A changed description is still shown in full, as `docs/help/task.md` says.
-  - [ ] A dry run still writes nothing, and an invalid value is still refused as in the real edit.
-  - [ ] Failing tests first: one per field in text, one for JSON, one for an edit that changes nothing.
-  - [ ] `docs/help/task.md` (edit) describes the preview.
+  - [x] The text preview names each field the edit changes, with its old and new value, and no other field. This covers every field `task edit` can set: title, type, priority, reporter, assignee, effort, due date, tags, custom fields and description.
+  - [x] Values read as in `lotar show`: no `TaskType(...)`, `Some(...)` or `None`; an empty value reads as empty, also when the edit clears a field.
+  - [x] An edit that changes nothing (`--untag` of a tag the ticket doesn't have) says so.
+  - [x] With `--format json` the present keys keep their names and values, and the changed fields with old and new values are added.
+  - [x] A changed description is still shown in full, as `docs/help/task.md` says.
+  - [x] A dry run still writes nothing, and an invalid value is still refused as in the real edit.
+  - [x] Failing tests first: one per field in text, one for JSON, one for an edit that changes nothing.
+  - [x] `docs/help/task.md` (edit) describes the preview.
 tags:
 - spare
+- review-returned
 history:
 - at: 2026-12-26T23:16:27.258513+00:00
   actor: claude
@@ -66,3 +126,43 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1bf5ef42e2006b01378453cd2f8e3340587c552b7175ffb1dd44fac3f7256010
+- at: 2026-12-26T23:26:49.815219+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +8 -8 lines
+- at: 2026-12-26T23:26:52.318328+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1914","DEV-1919"]}'
+- at: 2026-12-26T23:27:10.039243+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-26T23:27:54.925182+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A60fb6502406e3b6f7cb02b7163ddd1fb3a00d238a1088ac5d7e2e36665e24148
+- at: 2026-12-26T23:29:33.013540+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-blocked
+- at: 2026-12-26T23:29:42.811212+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: spare, review-blocked
+    new: spare, review-returned
+fix_provider: claude
