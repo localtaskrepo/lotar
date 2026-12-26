@@ -1,0 +1,114 @@
+title: Removing an attachment in the web UI deletes the file an archived ticket still uses
+status: Reviewing
+priority: High
+type: Bug
+reporter: claude
+assignee: '@review'
+created: 2026-12-26T11:12:55.482355+00:00
+modified: 2026-12-26T13:14:23.031263+00:00
+relationships:
+  related:
+  - DEV-1866
+  - DEV-1878
+comments:
+- date: 2026-12-26T13:13:33.984785+00:00
+  author: claude
+  text: |-
+    Removing an attachment now keeps the file while an archived ticket uses it, and a hard delete also warns about archived tickets that link to the deleted one.
+
+    - **Attachment check** (`is_hash_referenced`): includes archived tickets, also deleted and archived ones. The file still goes once no ticket uses it.
+    - **Hard delete** (`hard_delete_warnings`): same change, for the preview too.
+    - **Tests**: two new ones in `dev92_soft_deletion_test.rs`; both failed before the fix.
+
+    **The four scans in `sprint_integrity.rs`: leaving out archived tickets is right for each** (from reading the code, no new test)
+    - `detect_missing_sprints`: reports what a cleanup can fix. Archived tickets are read-only, so they would be reported forever.
+    - `cleanup_missing_sprint_refs`, project scan before locking: only needs the projects whose tickets the cleanup may write.
+    - The same function, snapshot under the locks: these tickets get edited. An archived one would be refused, and the whole cleanup would fail.
+    - `cleanup_under_transaction`, scan after the commit: must cover the same tickets as the first report.
+    - An unarchived ticket is scanned again. A comment in the code says why they are left out.
+
+    **Also found:** a sync pull imports an issue again when its ticket is archived, same cause. Reproduced for GitHub and filed as [DEV-1878](https://lotar.pyxzl.net/task/DEV-1878).
+
+    **Overlap:** none; `main` has no newer commits on these files and the trial merge is clean. No running thread works on them.
+  report:
+    commits:
+    - hash: 55def2ca2fbc7a04104946f3fb0bf0d7082145ce
+      what: archived tickets count in the attachment check and the hard-delete warnings
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run (396 attachment, deletion, archive, reference and relationship tests)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI unit or smoke spec reaches these files
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261226T111634.940Z-129
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaf14f34f3e78f5b41cabf7267a6f34625bbdc48b272963c06633bca4eff72df5
+description: |-
+  Removing an attachment from a ticket in the web UI also deletes the stored file when no other ticket uses it. That check doesn't look at archived tickets, so an archived ticket that shares the file loses it for good, unless the file is in git.
+
+  **Reproduced** with `0.18.0-next.40` in a scratch project:
+  - `a.txt` uploaded to ABC-1 and ABC-2 (same content, so one stored file), ABC-2 set to Done and archived.
+  - `POST /api/tasks/attachments/remove` for ABC-1 answers `"deleted":true,"still_referenced":false`. The file is gone from `.tasks/@attachments`, and ABC-2 still lists it.
+  - Control, same steps without archiving ABC-2: `"deleted":false,"still_referenced":true`, the file stays.
+
+  **Cause:** `is_hash_referenced` in `crates/lotar-tasks/src/services/attachment_service.rs` searches with `TaskFilter { deletion: All, ..Default::default() }`. The default for `archived` is `ArchiveFilter::Exclude`.
+
+  **Same cause, smaller effect:** `lotar task delete <ID> --hard` warns about tickets that still link to the deleted one, but says nothing about an archived one (`crates/lotar-tasks/src/services/task_service.rs`, the scan after the retained-attachment warnings). Reproduced: the warning appears for an active ticket and is missing for the same ticket once archived. `lotar task relationships check` then reports the link as missing.
+
+  ## Done when
+  - [x] Removing an attachment keeps the stored file while an archived ticket in the same attachment store uses it, and answers `still_referenced: true`; a test that failed before the fix covers it.
+  - [x] The file is still deleted when no ticket, active, deleted or archived, uses it.
+  - [x] A hard delete also warns about archived tickets that link to the deleted one, with a test.
+  - [x] The other `TaskFilter { deletion: All, ..Default::default() }` scans (`sprint_integrity.rs`) are checked, and the hand-off comment says for each whether leaving out archived tickets is right.
+tags:
+- attachments
+- spare
+history:
+- at: 2026-12-26T11:16:33.485694+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: attachments
+    new: attachments, spare
+- at: 2026-12-26T11:16:34.019824+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-26T13:07:25.575564+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-26T13:07:42.022806+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaf14f34f3e78f5b41cabf7267a6f34625bbdc48b272963c06633bca4eff72df5
+- at: 2026-12-26T13:13:08.458280+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1878"]}'
+- at: 2026-12-26T13:13:33.044299+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +4 -4 lines
+- at: 2026-12-26T13:14:23.031263+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

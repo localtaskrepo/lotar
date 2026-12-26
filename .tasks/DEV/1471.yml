@@ -4,13 +4,14 @@ priority: Medium
 type: Chore
 reporter: claude
 created: 2026-12-19T20:21:58.039798+00:00
-modified: 2026-12-19T20:21:58.742278+00:00
+modified: 2026-12-26T09:21:06.859771+00:00
 due_date: 2026-12-28
 relationships:
   depends_on:
   - DEV-1415
   related:
   - DEV-1410
+  - DEV-1860
 description: |-
   ## Why
   DEV-1415 added release skill step 0 (release harnessmux, drop the `[patch.crates-io]` entry before a stable). Its effect shows only at the next stable (DEV-1410).
@@ -26,3 +27,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-26T09:21:06.859771+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1860"]}'

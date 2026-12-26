@@ -1,18 +1,149 @@
 title: Sprint summary guesses blocked tickets from the status name instead of reading issue.blocked_states
-status: Todo
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-26T07:32:41.399603+00:00
-modified: 2026-12-26T07:34:00.186487+00:00
+modified: 2026-12-26T12:41:51.164926+00:00
 effort: 2.24pt
 relationships:
+  blocks:
+  - DEV-1869
   related:
   - DEV-1480
   - DEV-1781
   - DEV-1856
   - DEV-1861
+  - DEV-1869
+  - DEV-1862
+  - DEV-1871
+  - DEV-1720
+  - DEV-1788
+comments:
+- date: 2026-12-26T09:12:19.621029+00:00
+  author: claude
+  text: |-
+    The sprint summary now counts a ticket as blocked only when its own project's `issue.blocked_states` lists its status.
+
+    - **Your example:** only the OnHold ticket is listed, over CLI (text and JSON), REST and MCP.
+    - **Key unset or `[]`:** nothing counts as blocked, whatever the status is called. A project that relied on the name "Blocked" must now set the key.
+    - **Done tickets** never count as blocked.
+    - **Code:** the name and branch-alias guess is gone from `sprint_metrics.rs` and `sprint_reports.rs`; `completion.rs` reads the blocked states along with the done states, per project.
+    - **Tests:** three new ones in `cli_sprint_summary_test.rs`, covering other status names, the unset key and several projects. The name and unset-key tests failed on the old code for the reported reason; the several-projects one failed there too, as no ticket was found blocked. The existing summary test now sets the key.
+    - **Docs:** `docs/help/sprints.md` and `docs/help/config.md` name the key.
+    - **Overlap with main:** none; merges cleanly.
+  report:
+    commits:
+    - hash: 9bdeff41a
+      what: sprint summary reads each project's issue.blocked_states
+    checks:
+    - command: 'cargo nextest run (sprint, dev21_, completion: 249 tests)'
+      result: passed
+    - command: npm run lint (its steps run separately)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261226T090616.505Z-94
+- date: 2026-12-26T09:40:30.362262+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `9bdeff41a` diff, the ticket, DEV-1480/1781/1856 rules in AGENTS.md, recent main commits to `completion.rs`, `sprint_reports.rs`, `sprint_metrics.rs` (no conflict).
+    - **Done when:** all met. The name and branch-alias guess is gone; `TaskDoneSets::is_blocked` reads each ticket's own project's `issue.blocked_states` and skips done ones. CLI, REST and MCP all call `compute_sprint_summary`, and the new test checks all three.
+    - **Failing test first:** I copied the new `cli_sprint_summary_test.rs` onto main in a scratch worktree. All 3 new tests fail there and pass on the branch.
+    - **Reran:** `cargo nextest run -E 'test(/sprint/) | test(/completion/) | test(/dev21_review_fixes/)'` 220 passed; `npm run lint` passed.
+    - **Not rerun:** `npm run test:changed`. No UI changed.
+    - **Minor, filed:** [DEV-1869](https://lotar.pyxzl.net/task/DEV-1869): three sprint functions keep an unused `_config` parameter. It depends on this ticket.
+  job: job-20261226T093530.388Z-122
+- date: 2026-12-26T10:01:30.083040+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the check `npm run -s lint:agent` failed, and again when rerun on its own:
+    ```
+    error: Request failed after 3 retries in 6.6s
+      cause: Failed to fetch: https://pypi.org/simple/zizmor/
+      cause: error sending request for url (https://pypi.org/simple/zizmor/)
+      cause: client error (Connect)
+      cause: dns error
+      cause: error resolving DNS
+      cause: failed to lookup address information: nodename nor servname provided, or not known
+    ```.
+
+    - Rebase onto `main` changed nothing (`9bdeff41aabf`)
+    - Ran the checks here, under the machine's check lock: `gh auth status` failed:   - To re-authenticate, run: gh auth login -h github.com
+      - To forget about this account, run: gh auth logout -h github.com -u mallocator
+      - Error: Get "https://api.github.com/": tls: failed to verify certificate: x509: OSStatus -26276
+    - Waited 22 s for the machine's check lock, held by lotar's queued merge of OPGA-253 (it waits in the agent queue)
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: failed
+      reason: first run
+    - command: npm run -s lint:agent
+      result: failed
+      reason: rerun
+    next: The merge agent takes over in a new session
+- date: 2026-12-26T10:01:34.543923+00:00
+  author: automation
+  text: The merge agent's job job-20261226T095859.070Z-201 failed (lotar agent logs job-20261226T095859.070Z-201); the fix agent retries it on branch agent/DEV-1863.
+- date: 2026-12-26T10:01:53.083464+00:00
+  author: automation
+  text: The fix agent's job job-20261226T100139.794Z-261 failed (lotar agent logs job-20261226T100139.794Z-261); @fix-retry retries it on branch agent/DEV-1863.
+- date: 2026-12-26T10:02:55.818005+00:00
+  author: automation
+  text: 'The fix agent''s job job-20261226T100211.620Z-272 failed again (lotar agent logs job-20261226T100211.620Z-272). @fix-fable takes it in a new thread: it researches the failure and may split the ticket (owner 2026-12-19, STD-1179). A failure after that goes to the stuck list.'
+- date: 2026-12-26T10:03:10.324237+00:00
+  author: automation
+  text: 'Stuck: the fix job failed on its fix profile, on @fix-retry and on @fix-fable after research; last job job-20261226T100258.895Z-287 (lotar agent logs job-20261226T100258.895Z-287). It waits Blocked and unassigned on the stuck list (owner 2026-12-19, STD-1179, STD-1181): an agent that removes tag stuck and assigns @fix continues it.'
+- date: 2026-12-26T10:47:37.241830+00:00
+  author: claude
+  text: |-
+    The fix is ready to merge as it was: the failed jobs came from the Mac's outage, not from this work.
+
+    - **Merge failure:** `npm run -s lint:agent` could not resolve `pypi.org` to fetch `zizmor`, and `gh auth status` had a certificate error. Both work now, and the same lint command passes.
+    - **Three fix failures:** the T3 Code server was down, so no agent started. T3 Code was off from 09:48 to about 10:20Z, after the Mac's desktop session restarted ([STD-1469](https://standards.pyxzl.net/task/STD-1469)). That restart probably caused the DNS and certificate errors too; I did not prove it.
+    - **No code change this time:** `9bdeff41a` passed review at 09:40Z and is still one signed commit on top of `main`.
+    - **Overlap with main:** none; `main` has no newer commits.
+    - **Already filed, so no new ticket:** [DEV-1871](https://lotar.pyxzl.net/task/DEV-1871) (jobs wait while T3 Code is down), [DEV-1862](https://lotar.pyxzl.net/task/DEV-1862) (jobs wait during a network outage).
+  report:
+    commits:
+    - hash: 9bdeff41a
+      what: sprint summary reads issue.blocked_states per project (unchanged since the passed review)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: cargo nextest run -E 'test(/sprint/) | test(/completion/)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+  job: job-20261226T102752.108Z-25
+- date: 2026-12-26T12:41:30.219022+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `9bdeff41a` diff (one commit on `main` `3fad19e04`, nothing newer on `agent/DEV-1863` or `main`), the ticket, AGENTS.md's status-role rule (DEV-1480), recent `main` commits to `completion.rs` and `sprint_reports.rs` (DEV-1788, DEV-1720, no conflict).
+    - **Done when:** all met. `TaskDoneSets::is_blocked` (`crates/lotar-tasks/src/services/completion.rs`) reads each ticket's own project's `issue.blocked_states` and skips done ones. The name and branch-alias guess in `sprint_metrics.rs` and `sprint_reports.rs` is gone. `docs/help/sprints.md` and `config.md` name the key; the `#waiting-states` anchor exists.
+    - **Tests:** the 3 new tests in `cli_sprint_summary_test.rs` cover CLI text and JSON, REST and MCP, the unset key and `[]`, a branch alias, two projects and a done status. The last review showed they fail on `main`.
+    - **Reran:** `node ~/Development/standards/scripts/worktree.ts create` ok; `cargo nextest run --cargo-profile dev -E 'test(/sprint/) | test(/completion/)'`: 209 passed; `npm run -s lint` passed. Worktree left clean.
+    - **Not rerun:** `npm run test:changed`: no UI changed.
+    - **No new findings.** The unused `_config` parameters are already filed as [DEV-1869](https://lotar.pyxzl.net/task/DEV-1869).
+  job: job-20261226T104755.575Z-97
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acb7dc76b463bf275f7c979c1149a89349c0bfe2a82f7559054dc084d5eb2b24f
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1bf3bce87c6da8dc37e89a0e202aca7fbb83814ad2761a306ceb686c8df39c92
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6a535225cbceae11e61914c8d1ac94f2e2930785642b4f05219c4671603b0699
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0dcabbd33681bcefd18eed2a8a603bfc5b03c1a9efc2c1832977a4f2e02c2718
 description: |-
   `lotar sprint summary` (and the REST and MCP summary, which share the code) calls a ticket blocked when its status name contains "block". AGENTS.md (owner 2026-12-19, DEV-1480) forbids guessing a status role from its name. DEV-1781 fixed the same guess in the web's Blocked chip; DEV-1856 covers only won't-do names.
 
@@ -28,16 +159,17 @@ description: |-
   The OnHold ticket, the one that is blocked, is missing.
 
   ## Done when
-  - [ ] In that setup the summary lists only the OnHold ticket, as text and in JSON (`metrics.blocked`, `blocked_tasks`), over CLI, REST and MCP.
-  - [ ] Each ticket is judged by its own project's `issue.blocked_states`, as done states are, so a sprint across projects is right.
-  - [ ] `issue.blocked_states` unset or `[]`: no ticket counts as blocked, whatever its status is called (as DEV-1781 does).
-  - [ ] A ticket in a done status never counts as blocked, as today.
-  - [ ] No code in the sprint services looks for "block" in a status name or branch alias.
-  - [ ] A test that fails before the fix covers other status names, the unset key and two projects.
-  - [ ] `docs/help/sprints.md` says which config key decides it.
+  - [x] In that setup the summary lists only the OnHold ticket, as text and in JSON (`metrics.blocked`, `blocked_tasks`), over CLI, REST and MCP.
+  - [x] Each ticket is judged by its own project's `issue.blocked_states`, as done states are, so a sprint across projects is right.
+  - [x] `issue.blocked_states` unset or `[]`: no ticket counts as blocked, whatever its status is called (as DEV-1781 does).
+  - [x] A ticket in a done status never counts as blocked, as today.
+  - [x] No code in the sprint services looks for "block" in a status name or branch alias.
+  - [x] A test that fails before the fix covers other status names, the unset key and two projects.
+  - [x] `docs/help/sprints.md` says which config key decides it.
 tags:
 - health
 - spare
+- merge-retried
 history:
 - at: 2026-12-26T07:32:47.336573+00:00
   actor: claude
@@ -60,3 +192,170 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-26T09:07:26.071739+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-26T09:07:33.649386+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acb7dc76b463bf275f7c979c1149a89349c0bfe2a82f7559054dc084d5eb2b24f
+- at: 2026-12-26T09:12:18.218612+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -7 lines
+- at: 2026-12-26T09:12:39.563614+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-26T09:35:49.306455+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1bf3bce87c6da8dc37e89a0e202aca7fbb83814ad2761a306ceb686c8df39c92
+- at: 2026-12-26T09:39:50.580533+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1869"]}'
+- at: 2026-12-26T09:40:20.957166+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1869"]}'
+- at: 2026-12-26T09:40:48.333133+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-passed
+- at: 2026-12-26T09:40:58.626415+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-passed
+    new: health, spare
+- at: 2026-12-26T10:01:33.850823+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+  - field: tags
+    old: health, spare
+    new: health, spare, merge-retried
+- at: 2026-12-26T10:01:46.922449+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+- at: 2026-12-26T10:01:51.775826+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@fix-retry'
+  - field: tags
+    old: health, spare, merge-retried
+    new: health, spare, merge-retried, fix-retried
+- at: 2026-12-26T10:02:54.863500+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix-retry'
+    new: '@fix-fable'
+  - field: tags
+    old: health, spare, merge-retried, fix-retried
+    new: health, spare, merge-retried, fix-retried, retry-fable
+- at: 2026-12-26T10:03:09.796387+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+  - field: assignee
+    old: '@fix-fable'
+  - field: tags
+    old: health, spare, merge-retried, fix-retried, retry-fable
+    new: health, spare, merge-retried, fix-retried, retry-fable, stuck
+- at: 2026-12-26T10:27:49.997453+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare, merge-retried, fix-retried, retry-fable, stuck
+    new: health, spare, merge-retried
+- at: 2026-12-26T10:27:51.840244+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-26T10:44:03.697312+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-26T10:44:05.135249+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6a535225cbceae11e61914c8d1ac94f2e2930785642b4f05219c4671603b0699
+- at: 2026-12-26T10:47:38.456736+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1862","DEV-1871"]}'
+- at: 2026-12-26T10:47:54.617406+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-26T12:38:36.848236+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0dcabbd33681bcefd18eed2a8a603bfc5b03c1a9efc2c1832977a4f2e02c2718
+- at: 2026-12-26T12:41:32.630858+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1720","DEV-1788"]}'
+- at: 2026-12-26T12:41:49.626158+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare, merge-retried
+    new: health, spare, merge-retried, review-passed
+- at: 2026-12-26T12:41:51.164926+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, merge-retried, review-passed
+    new: health, spare, merge-retried
+fix_provider: claude

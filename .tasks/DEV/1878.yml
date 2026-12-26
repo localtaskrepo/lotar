@@ -1,0 +1,107 @@
+title: A sync pull imports an issue again when its ticket is archived
+status: Reviewing
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@review'
+created: 2026-12-26T13:13:03.243819+00:00
+modified: 2026-12-26T13:23:16.121929+00:00
+effort: 2.25pt
+relationships:
+  related:
+  - DEV-1874
+  - DEV-1850
+comments:
+- date: 2026-12-26T13:22:57.270826+00:00
+  author: claude
+  text: |-
+    A sync pull no longer imports an issue again when its ticket is archived; it skips the issue and says so.
+
+    - **Skip:** for GitHub and Jira the report entry reads `Local task is archived; skipped`, also in a dry run. A ticket both deleted and archived is reported as deleted.
+    - **Active ticket wins:** when an active ticket is linked to the same issue, the pull updates that one, whichever was created first.
+    - **Where:** `pull.rs` and `references.rs` in `crates/lotar-lib/src/services/sync_service/`; `docs/help/sync.md` names archived tickets.
+    - **Tests:** `shared_references` in `provider_tests.rs` covers both providers, both orders and the dry run. Before the fix the skip test failed with `created: 1`.
+    - **Overlap:** none with `main`; merges cleanly with `agent/DEV-1874` (same cause, other files). No running thread works on these files.
+  report:
+    commits:
+    - hash: 72568b84a
+      what: pull matches archived tickets and skips them; docs and tests
+    checks:
+    - command: npm run lint (its steps, run in parallel)
+      result: passed
+    - command: 'cargo nextest: sync_service unit tests (92) and sync, archive, deletion integration tests (38)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261226T131559.032Z-240
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af8c6ccb0a4f4668efbfeb18d27aeb89c9c473a4e0aafa5c4604fd20d8ef3a23c
+description: |-
+  A sync pull creates a second ticket for a Jira or GitHub issue whose ticket is archived. The pull compares issues with the project's tickets, deleted ones included, but archived ones are left out, so the issue looks new.
+
+  **Reproduced** on `main` (`3fad19e04`): in `shared_references::pull_with_tasks` (`crates/lotar-lib/src/services/sync_service/provider_tests.rs`), archiving the linked ticket instead of deleting it gives `created: 1, skipped: 0` for GitHub (the assertion stops there; Jira takes the same path).
+
+  **Cause:** the `TaskListFilter { deletion: All, ..Default::default() }` in `perform_pull`, `crates/lotar-lib/src/services/sync_service/pull.rs`. The default for `archived` is `ArchiveFilter::Exclude`. Found while working on DEV-1874, which has the same cause.
+
+  **Suggested:** include archived tickets in the match and skip them, as for deleted ones: they are read-only, so an update would be refused. A live ticket linked to the same issue still wins (DEV-1850).
+
+  ## Done when
+  - [x] A pull skips an issue linked only to an archived ticket, for GitHub and Jira, and the report entry says the ticket is archived; no ticket is created. A test that failed before the fix covers it.
+  - [x] When an active ticket is linked to the same issue, the pull updates that one, whichever was created first.
+  - [x] A dry run reports the same skip.
+  - [x] `docs/help/sync.md` names archived tickets where it describes skipped deleted ones.
+tags:
+- sync
+- spare
+history:
+- at: 2026-12-26T13:13:12.915416+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1850"]}'
+- at: 2026-12-26T13:13:19.329735+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt
+- at: 2026-12-26T13:15:53.020425+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: sync
+    new: sync, spare
+- at: 2026-12-26T13:15:55.129729+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-26T13:18:41.569852+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-26T13:18:48.800333+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af8c6ccb0a4f4668efbfeb18d27aeb89c9c473a4e0aafa5c4604fd20d8ef3a23c
+- at: 2026-12-26T13:22:56.289197+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +4 -4 lines
+- at: 2026-12-26T13:23:16.121929+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

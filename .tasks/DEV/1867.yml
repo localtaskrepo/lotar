@@ -1,16 +1,76 @@
 title: 'Standards server: one unnamed background thread is busy 54 to 76 % of the time on next.39'
-status: Todo
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-26T08:42:14.147800+00:00
-modified: 2026-12-26T08:42:45.938493+00:00
+modified: 2026-12-26T12:53:02.553694+00:00
 effort: 2.24pt
 relationships:
   related:
   - DEV-1778
   - DEV-1280
+comments:
+- date: 2026-12-26T10:00:40.624208+00:00
+  author: automation
+  text: The fix agent's job job-20261226T100020.670Z-234 failed (lotar agent logs job-20261226T100020.670Z-234); @fix-retry retries it on branch agent/DEV-1867.
+- date: 2026-12-26T10:02:04.439844+00:00
+  author: automation
+  text: 'The fix agent''s job job-20261226T100123.367Z-253 failed again (lotar agent logs job-20261226T100123.367Z-253). @fix-fable takes it in a new thread: it researches the failure and may split the ticket (owner 2026-12-19, STD-1179). A failure after that goes to the stuck list.'
+- date: 2026-12-26T10:02:19.164665+00:00
+  author: automation
+  text: 'Stuck: the fix job failed on its fix profile, on @fix-retry and on @fix-fable after research; last job job-20261226T100213.117Z-273 (lotar agent logs job-20261226T100213.117Z-273). It waits Blocked and unassigned on the stuck list (owner 2026-12-19, STD-1179, STD-1181): an agent that removes tag stuck and assigns @fix continues it.'
+- date: 2026-12-26T11:07:02.552992+00:00
+  author: claude
+  text: |-
+    **Thread found and fixed; the live server still has to be measured after a release.**
+
+    - **Thread:** the watch over jobs that wait in the server's own memory (`watch_pending_queue` in `agent_job_service/dispatch.rs`). It looks for a free slot at most every 5 s, but each look took far longer than that on the busy Mac.
+    - **Repeated work, for every waiting job:** about six reads of its ticket, each going through all tickets for epic progress; the job records of all repositories, several times.
+    - **Fix:** ticket checks skip the epic progress, one look reads the job records once, and after a slow look the watch rests five times as long as the look took (30 s at most).
+    - **Live before** (`0.18.0-next.40`, 60 s, 9 jobs waiting): 89.3 % busy.
+    - **Test servers before and after** (side by side for 45 s, 9400 made-up tickets, 1 job running, 9 waiting): 41.1 % before, 11.7 % after.
+    - **What you may notice:** when looks are slow, a slot freed by another lotar process can be taken up to 30 s later instead of 5 s. Newly queued jobs and the server's own ended jobs still trigger a look at once.
+    - **Limit:** a look that takes over 7.5 s would still pass 20 %, because the rest stops at 30 s.
+    - **Tests:** two new ones, both failed before the fix. No overlap with `main`. Checked our code and records only, no outside sources.
+  report:
+    commits:
+    - hash: cc19d7cdd
+      what: the watch over jobs waiting in the server's memory does less per pass and rests longer after a slow one
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-agent
+      result: passed
+    - command: cargo nextest run, queue and agent job tests of lotar-lib and lotar-agent-t3
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: sample of the live standards server with the fix
+      result: not_run
+      reason: needs a release with this commit
+    - command: full test:agent and smoke suites
+      result: not_run
+      reason: the merge runs them
+    next: 'After the release: sample <pid of the standards server> 60 5 while jobs wait in its memory; under 20 % busy closes the second box'
+  job: job-20261226T102811.520Z-29
+- date: 2026-12-26T12:52:24.746176+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read: `cc19d7cdd` (only commit on `main..HEAD`, no newer ticket branch), the ticket, its comments, DEV-1778/DEV-1280, recent `main` commits to the 3 touched files.
+    - `dispatch.rs`: `read_once()` per loop pass holds under `lock_mac_slots`; a stale cache only sees a slot busy longer (safe). Started jobs' records are registered after the loop, as before, so nothing new relies on fresh reads.
+    - `next_queue_watch_interval`: rest = max(backoff, 5 × pass, ≤ 30 s). Nudges (new jobs, own job ends) still bypass the wait.
+    - `get_without_progress` in queue checks: they use type, status, assignee, tags and created only; `epic_refuses_job` checks the type, not progress. No change in behaviour.
+    - Failed before: I put back `main`'s `agent_queue_service.rs` and took out the `read_once` line, and the new test failed ("read the record folders 15 times"). Then I restored the files. The interval test can't compile against the old signature.
+    - Reran: `cargo nextest run -p lotar-agent` 861/861 passed; `npm run lint` passed. `worktree.ts create` ran fine.
+    - The second Done-when box waits for a release and a live `sample`; tag `continues` is on the ticket. No minor findings filed.
+  job: job-20261226T110738.439Z-117
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7c61bb1fa61fbf77ebcad9998456bbe35c1131af58b6df3317bd2a8fe2c48992
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac44488035b7861fc85149b039e0fb120da64cce5e5b7576fb11580a2e7a8d88f
 description: |-
   Found while checking DEV-1778 (2026-12-26 00:40 PST, `0.18.0-next.39`, 1-minute load 52 to 73, 12 jobs running, 78 queued): in two 60 s samples of the live standards server, one long-lived thread was not sleeping in 53.5 % and 76.1 % of samples. The next busiest long-lived background threads that DEV-1778 names are at 6 to 10 %.
 
@@ -22,11 +82,12 @@ description: |-
   `sample <pid of the standards server> 60 5` while jobs run; share of samples in which the thread is not in `__semwait_signal`.
 
   ## Done when
-  - [ ] The thread and its repeated work are named.
+  - [x] The thread and its repeated work are named.
   - [ ] It is busy under 20 % of a 60 s sample while jobs run, measured before and after, or the reason it can't be is noted.
 tags:
 - health
 - spare
+- continues
 custom_fields:
   finding: cpu-sample:serve-unnamed-thread
 history:
@@ -46,3 +107,101 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-26T10:00:37.906970+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-26T10:00:39.864386+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@fix-retry'
+  - field: tags
+    old: health, spare
+    new: health, spare, fix-retried
+- at: 2026-12-26T10:02:03.301912+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix-retry'
+    new: '@fix-fable'
+  - field: tags
+    old: health, spare, fix-retried
+    new: health, spare, fix-retried, retry-fable
+- at: 2026-12-26T10:02:18.461892+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+  - field: assignee
+    old: '@fix-fable'
+  - field: tags
+    old: health, spare, fix-retried, retry-fable
+    new: health, spare, fix-retried, retry-fable, stuck
+- at: 2026-12-26T10:28:08.663837+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare, fix-retried, retry-fable, stuck
+    new: health, spare
+- at: 2026-12-26T10:28:10.490517+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-26T10:44:02.718283+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-26T10:44:04.031353+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7c61bb1fa61fbf77ebcad9998456bbe35c1131af58b6df3317bd2a8fe2c48992
+- at: 2026-12-26T11:07:03.124687+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+  - field: tags
+    old: health, spare
+    new: health, spare, continues
+- at: 2026-12-26T11:07:37.198237+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-26T12:49:26.087394+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac44488035b7861fc85149b039e0fb120da64cce5e5b7576fb11580a2e7a8d88f
+- at: 2026-12-26T12:52:49.051822+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare, continues
+    new: health, spare, continues, review-passed
+- at: 2026-12-26T12:53:02.553694+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, continues, review-passed
+    new: health, spare, continues
+fix_provider: claude

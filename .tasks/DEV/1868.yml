@@ -1,0 +1,194 @@
+title: 'T3 job takeovers break with harnessmux after 2b266de: a followed thread gets an extra prompt'
+status: Blocked
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@review-light'
+created: 2026-12-26T09:20:23.197298+00:00
+modified: 2026-12-26T10:48:04.655344+00:00
+effort: 2.24pt
+relationships:
+  depends_on:
+  - harnessmux:HARN-288
+  related:
+  - DEV-1860
+  - DEV-1523
+comments:
+- date: 2026-12-26T09:58:27.823166+00:00
+  author: automation
+  text: The fix agent's job job-20261226T092527.813Z-68 failed (lotar agent logs job-20261226T092527.813Z-68); @fix-retry retries it on branch agent/DEV-1868.
+- date: 2026-12-26T10:00:31.356579+00:00
+  author: automation
+  text: 'The fix agent''s job job-20261226T100022.329Z-235 failed again (lotar agent logs job-20261226T100022.329Z-235). @fix-fable takes it in a new thread: it researches the failure and may split the ticket (owner 2026-12-19, STD-1179). A failure after that goes to the stuck list.'
+- date: 2026-12-26T10:01:27.865582+00:00
+  author: automation
+  text: 'Stuck: the fix job failed on its fix profile, on @fix-retry and on @fix-fable after research; last job job-20261226T100121.875Z-252 (lotar agent logs job-20261226T100121.875Z-252). It waits Blocked and unassigned on the stuck list (owner 2026-12-19, STD-1179, STD-1181): an agent that removes tag stuck and assigns @fix continues it.'
+- date: 2026-12-26T10:22:50.436501+00:00
+  author: automation
+  text: 'T3 Code ran the thread https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab68d6e2118a54d4f7f2a6ed8f5dadf67f2a7c8e4d49c784533a4787d8147642d of the job job-20261226T100022.329Z-235 again, while DEV-1868 is Blocked. lotar stopped it: a ticket runs one thread at a time, none while it is blocked.'
+- date: 2026-12-26T10:47:38.617471+00:00
+  author: claude
+  text: |-
+    **The extra prompt is fixed in lotar. `dev966` needs a harnessmux fix, which is written and tested but not merged yet: HARN-288.**
+
+    - **Extra prompt (three tests):** `adopt` in `crates/lotar-agent-t3/src/resumed.rs` marked the session as running without counting T3 Code's own run as a turn. harnessmux then saw a new turn and sent its prompt.
+    - **`dev966`:** the cause is HARN-271 (`e77892e`), as suspected. After a launch T3 Code refused, harnessmux still says a thread may exist, so lotar waits 30 s for it and the retry fails.
+    - **harnessmux fix:** commit `21bed49` on harnessmux branch `agent/HARN-288`. All 404 harnessmux tests pass with it, and its new test fails without it.
+    - **Why this stays open:** the second "Done when" needs harnessmux main with HARN-288. This ticket now depends on it.
+    - **Overlap:** DEV-1860 (`fda95243c`, not merged) also changes the harnessmux pin in `Cargo.toml`. It also updates the fixtures of two `dev503` tests that fail with harnessmux main: `an_error_the_agent_sends_as_its_reply_fails_the_job` and `a_permission_request_is_a_question_in_the_job_until_it_is_answered`. Pin after it lands. This commit touches none of its files.
+  report:
+    commits:
+    - hash: 6c16f84e9
+      what: '`adopt` counts the followed run as a turn, so harnessmux follows it and sends no prompt'
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: takeover tests dev626_, dev510_ and a_taken_over_* on the current harnessmux pin (56)
+      result: passed
+    - command: dev626_, dev510_, dev503_ and lotar-agent-t3 with harnessmux main plus HARN-288's fix (190, without the two DEV-1860 fixture tests)
+      result: passed
+    - command: the four tests with harnessmux main as it is
+      result: failed
+      reason: dev966 needs HARN-288, the other three pass
+    next: 'When HARN-288 is on harnessmux main: pin that commit in the root Cargo.toml (cargo update -p libc is needed too), run the four tests, tick Done when'
+  job: job-20261226T102814.786Z-30
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab68d6e2118a54d4f7f2a6ed8f5dadf67f2a7c8e4d49c784533a4787d8147642d
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A116b3f193b367512594491d3242579bacaa94db882cb46f1b1e90585817004ce
+description: |-
+  lotar can't move to harnessmux newer than `2b266de`: a taken-over T3 thread then gets an extra prompt ("The process that ran this job stopped before your turn ended…") instead of only being followed.
+
+  ## Found
+  While moving lotar's harnessmux pin (DEV-1860, 2026-12-26). lotar's tests pass at `b8341d5` (the current pin) and `2b266de`, and fail from these harnessmux commits on:
+
+  - `124ded1` (HARN-268) fails three tests:
+    - `dev503_harness_jobs_test::a_taken_over_reviews_verdict_from_before_its_pause_counts`
+    - `dev503_harness_jobs_test::a_taken_over_t3_job_that_hits_a_usage_limit_pauses_and_its_retry_continues_the_thread`
+    - `dev626_resumed_t3_threads_test::a_thread_t3_code_runs_again_after_its_job_ended_is_taken_over_and_its_end_rules_run_once`
+  - `ed0f362` (main on 2026-12-26) also fails `dev966_t3_claude_provider_and_a_retry_after_a_refused_launch`: its `fix-retry` job fails after about 30 s. It passes at `124ded1`. HARN-271 (`e77892e`) is the likely cause, not confirmed.
+
+  ## Cause of the first three
+  - Since HARN-268, `src/backend/t3.rs` follows the thread only for the interrupted turn itself (`follow_interrupted && turn <= start.record.turns`); any other turn is sent as a new prompt.
+  - lotar also takes over threads whose last turn had already ended: `adopt` in `crates/lotar-agent-t3/src/resumed.rs` sets the session record to Running and opens it with `Open::Follow` (`Session::resume_following`). The turn then gets a new number, so its prompt is sent.
+
+  ## Possible fix (a proposal)
+  Give harnessmux an explicit way to follow a thread's current run without a prompt, and use it in `adopt`; or have `adopt` leave the record as harnessmux expects for an interrupted turn. HARN-268's own fix (a new prompt is never dropped) has to stay.
+
+  ## Done when
+  - [ ] The cause of the `dev966` failure is known, and fixed in lotar or harnessmux.
+  - [ ] The four tests pass unchanged in what they check with harnessmux main in the root `Cargo.toml`.
+tags:
+- health
+- spare
+- continues
+- small-diff
+custom_fields:
+  finding: harnessmux:t3-follow-after-harn-268
+history:
+- at: 2026-12-26T09:21:07.227843+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.24pt
+- at: 2026-12-26T09:24:59.464709+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-26T09:25:07.766475+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-26T09:38:39.059867+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-26T09:38:45.087989+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab68d6e2118a54d4f7f2a6ed8f5dadf67f2a7c8e4d49c784533a4787d8147642d
+- at: 2026-12-26T09:58:26.642976+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@fix-retry'
+  - field: tags
+    old: health, spare
+    new: health, spare, fix-retried
+- at: 2026-12-26T10:00:30.119282+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix-retry'
+    new: '@fix-fable'
+  - field: tags
+    old: health, spare, fix-retried
+    new: health, spare, fix-retried, retry-fable
+- at: 2026-12-26T10:01:27.196853+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+  - field: assignee
+    old: '@fix-fable'
+  - field: tags
+    old: health, spare, fix-retried, retry-fable
+    new: health, spare, fix-retried, retry-fable, stuck
+- at: 2026-12-26T10:28:14.076873+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare, fix-retried, retry-fable, stuck
+    new: health, spare
+- at: 2026-12-26T10:28:14.588937+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-26T10:34:33.434195+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-26T10:34:34.899938+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A116b3f193b367512594491d3242579bacaa94db882cb46f1b1e90585817004ce
+- at: 2026-12-26T10:47:36.276324+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["harnessmux:HARN-288"]}'
+- at: 2026-12-26T10:47:37.601553+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, continues, small-diff
+- at: 2026-12-26T10:48:03.689432+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light'
+- at: 2026-12-26T10:48:04.655344+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Blocked
+fix_provider: claude

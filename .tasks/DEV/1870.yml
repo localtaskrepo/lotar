@@ -1,0 +1,139 @@
+title: A merge job whose push was refused and whose merge agent never started counts as completed, so main stays unpushed
+status: Reviewing
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@review'
+created: 2026-12-26T10:30:24.844116+00:00
+modified: 2026-12-26T12:33:39.653868+00:00
+effort: 2.25pt
+relationships:
+  related:
+  - DEV-1871
+  - DEV-1862
+  - DEV-1845
+comments:
+- date: 2026-12-26T12:33:23.759191+00:00
+  author: claude
+  text: |-
+    A merge job whose push was refused and whose merge agent then fails no longer completes: it fails and says that `main` is unpushed. The next merge job pushes it.
+
+    - **Rule:** the runner failed, `agent.merge.push` is on, and main's upstream lacks commits named after the ticket. It looks at git, not at why the merge handed over, so an agent that crashes before the push for another reason counts too.
+    - **Message:** `The t3 runner exited with code 1. agent/QIS-686 is in the main checkout's main, but main is unpushed: ...`
+    - **Retry:** no new push code. lotar's merge already finishes a landed but unpushed ticket (DEV-1845); the job just has to be retried by the `job_failed` rules.
+    - **Unchanged:** a runner that fails after a successful push completes, as does a repository without `push: true` or without an upstream.
+    - **Tests:** `a_refused_push_whose_merge_agent_fails_is_not_merged` failed before the fix (`completed`), and also checks that the second merge job pushes. Two more tests cover the unchanged cases.
+    - **Limit:** commits whose subject doesn't start with the ticket ID aren't recognised, as in DEV-1845.
+    - **Overlap:** nothing new on `main` in these files. DEV-1862 and DEV-1871 also change `finalize.rs`; both branches' commits merge without conflicts (DEV-1871's uncommitted edits not checked). I told both threads. Their queue pauses apply to this failure too.
+    - **Docs:** `docs/help/agent.md`, the merge job paragraph.
+  report:
+    commits:
+    - hash: 109f3d74e
+      what: fail a merge job whose runner failed while the ticket's commits are unpushed
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: 'cargo nextest run (dev605_merge_without_agent_test, agent_job_service, merge: 462 tests)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test and npm run smoke (full suites)
+      result: not_run
+      reason: the merge runs them
+    next: Review on another model, then merge
+  job: job-20261226T103324.204Z-68
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A78d9b8ea22b54f32e5062616f4b8988fc8ad49095c93d84aded3a9f7b32c46ef
+description: |-
+  `merged_despite_failure` (`crates/lotar-agent/src/services/agent_job_service/finalize.rs`) completes a failed merge job when its branch is on the local `main`. It does not look at the push, although lotar's own merge had just handed over because of the refused push.
+
+  **Seen** 2026-12-26 on QIS-686, `job-20261226T093436.992Z-120`, lotar 0.18.0-next.40 installed now:
+
+  1. lotar's merge fast-forwarded `main` and amended the ticket files (`4958262b`).
+  2. `git push` was refused twice: `No user exists for uid 501`, a fault of the Mac at that time.
+  3. The merge agent that should take over never started: `the T3 Code server doesn't run`.
+  4. The job log says: `The t3 runner exited with code 1, but agent/QIS-686 is in the main checkout's current branch already: the merge job completed`.
+
+  **Effect:** the completion rules tagged QIS-686 `live-pending`. Nobody retries the push. The live step then failed with `Main must be pushed before delivery` on QIS-686 and QIS-683, and started a fix agent for each, although those agents may not push.
+
+  ## Suggested fix
+
+  When the merge handed over because of a refused push, and `main` still has commits its upstream lacks, don't complete the job: retry the push or fail, so the merge is retried.
+
+  ## Done when
+
+  - [x] A test that fails before the fix covers: push refused, runner fails to start, branch on local `main`, upstream behind.
+  - [x] That job does not end as completed; the push is tried again or the job fails and says that `main` is unpushed.
+  - [x] A runner that fails after a successful push still completes, as does a repository that lotar does not push.
+tags:
+- spare
+custom_fields:
+  finding: merge-unpushed:merged_despite_failure
+history:
+- at: 2026-12-26T10:30:35.072322+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt
+- at: 2026-12-26T10:33:23.441124+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-26T10:33:23.846392+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-26T12:27:27.563670+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-26T12:27:30.221633+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A78d9b8ea22b54f32e5062616f4b8988fc8ad49095c93d84aded3a9f7b32c46ef
+- at: 2026-12-26T12:28:38.284271+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1871"]}'
+- at: 2026-12-26T12:29:04.494191+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1862"]}'
+- at: 2026-12-26T12:33:14.424542+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T12:33:22.822836+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T12:33:23.372159+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T12:33:24.669212+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1845"]}'
+- at: 2026-12-26T12:33:39.653868+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

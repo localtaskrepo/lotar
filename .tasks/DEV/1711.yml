@@ -1,11 +1,10 @@
 title: New worktrees lack npm workspace folders' own node_modules, so agents run npm ci and lose the shared clone
-status: Todo
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix'
 created: 2026-12-24T10:41:04.177841+00:00
-modified: 2026-12-26T08:36:56.859772+00:00
+modified: 2026-12-26T10:43:46.496583+00:00
 due_date: 2026-12-25
 effort: 2.36pt
 relationships:
@@ -139,10 +138,42 @@ comments:
     - `lotar --version` prints `0.18.0-next.39`; `git merge-base --is-ancestor 7befebaee v0.18.0-next.39` passes.
     - Due 2026-12-25 passed with no `depends_on`: set Todo, assigned @fix (LOCA-1623).
     next: Make a gairola job worktree and run the ticket's check (`infra/cloudflare/node_modules` present, `npm run -s typecheck` passes without `npm ci`).
+- date: 2026-12-26T09:37:42.919886+00:00
+  author: claude
+  text: 'Stalled since 2026-12-26T08:36Z with no lotar job: the live check restarted @fix in a new thread, its job never started, with the fix prompt (lotar rule "Stalled: restart the fix agent"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-26T09:54:21.334117+00:00
+  author: automation
+  text: The fix agent's job job-20261226T095406.032Z-143 failed (lotar agent logs job-20261226T095406.032Z-143); @fix-retry retries it on branch agent/DEV-1711.
+- date: 2026-12-26T09:59:21.619298+00:00
+  author: automation
+  text: 'The fix agent''s job job-20261226T095841.389Z-191 failed again (lotar agent logs job-20261226T095841.389Z-191). @fix-fable takes it in a new thread: it researches the failure and may split the ticket (owner 2026-12-19, STD-1179). A failure after that goes to the stuck list.'
+- date: 2026-12-26T09:59:41.594388+00:00
+  author: automation
+  text: 'Stuck: the fix job failed on its fix profile, on @fix-retry and on @fix-fable after research; last job job-20261226T095935.161Z-217 (lotar agent logs job-20261226T095935.161Z-217). It waits Blocked and unassigned on the stuck list (owner 2026-12-19, STD-1179, STD-1181): an agent that removes tag stuck and assigns @fix continues it.'
+- date: 2026-12-26T10:43:34.752165+00:00
+  author: claude
+  text: |-
+    The installed lotar passes the last check: new gairola worktrees get `infra/cloudflare/node_modules`, and `typecheck` runs without `npm ci`.
+
+    - **Checked on**: `/Volumes/Builds/worktrees/gairola/G-382`, made today at 01:55 PST by a real job on a prerelease with the fix (`v0.18.0-next.39` was installed by 00:36 PST, `next.40` since 02:22). Its agent never started (T3 Code was down), so nothing had touched the worktree.
+    - **Cloned**: log of `job-20261226T095524.879Z-159`: ``Cloned node_modules (copy-on-write) in `.` (and its workspaces `infra/cloudflare`) from …/G-208``.
+    - **Typecheck**: `npm run -s typecheck` exits 0; no `npm ci` ran.
+    - **Disk**: the two folders hold 0 MB of their own (803 + 39 MB apparent), measured per file. I didn't use `df`: other sessions write to the volume at the same time.
+    - **Other worktrees**: all 34 gairola worktrees now have the nested folder.
+    - **Today's three failed jobs** were T3 Code being down, not this work.
+    - **Left behind**: the scratch folder `/Volumes/Builds/dev1711-check` from 2026-12-24 is still there; nothing in it is needed.
+    - No files changed, no commit.
+  report:
+    checks:
+    - command: ticket's check with the installed lotar
+      result: passed
+      reason: on gairola's G-382; disk use measured per file, not with df
+  job: job-20261226T104237.829Z-5
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad5e5fb73ad3768486b43d84a81e5505020554b8f0a6e6d7d79583a8c2ba1b1a9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad420bf0b4b771b82de471c8c140a9f545e7f63fe3f652b81f612b4ae3414df76
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad16023f20280da01f4476fcf6b54061e525b3573602267e6faf8864d6abcb301
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A59ae784cd0049629dad62d58ada6b15fd30231365937f8d152e67893d59e6845
 releases:
 - 34
 description: |-
@@ -165,10 +196,9 @@ description: |-
   - [x] A test with an npm workspace whose lockfile nests packages under a workspace folder fails before the fix and passes after: the new worktree has the nested `node_modules`, cloned from the same source as the root's
   - [x] A source that lacks a nested folder its lockfile needs isn't used as complete (an earlier worktree without it would pass the gap on)
   - [x] pnpm workspaces are checked too (their packages each have a `node_modules` of links)
-  - [ ] The check above passes with the installed lotar
+  - [x] The check above passes with the installed lotar
 tags:
 - health
-- waits
 custom_fields:
   finding: worktree-size:workspace-node-modules
 history:
@@ -318,4 +348,80 @@ history:
   - field: status
     old: Blocked
     new: Todo
+- at: 2026-12-26T09:37:33.773070+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-26T09:54:20.164362+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@fix-retry'
+  - field: tags
+    old: health, waits
+    new: health, waits, fix-retried
+- at: 2026-12-26T09:59:20.645824+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix-retry'
+    new: '@fix-fable'
+  - field: tags
+    old: health, waits, fix-retried
+    new: health, waits, fix-retried, retry-fable
+- at: 2026-12-26T09:59:41.036818+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+  - field: assignee
+    old: '@fix-fable'
+  - field: tags
+    old: health, waits, fix-retried, retry-fable
+    new: health, waits, fix-retried, retry-fable, stuck
+- at: 2026-12-26T10:27:33.585095+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, waits, fix-retried, retry-fable, stuck
+    new: health, waits
+- at: 2026-12-26T10:27:33.853651+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-26T10:42:33.401984+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-26T10:42:33.682039+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, waits
+    new: health
+- at: 2026-12-26T10:42:50.987401+00:00
+  actor: automation
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A59ae784cd0049629dad62d58ada6b15fd30231365937f8d152e67893d59e6845
+- at: 2026-12-26T10:43:34.534161+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T10:43:46.496583+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
 fix_provider: claude

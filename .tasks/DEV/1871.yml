@@ -1,0 +1,127 @@
+title: 'T3 Code down: every t3 job fails into the retry ladder instead of pausing'
+status: Blocked
+priority: High
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-26T10:31:04.606808+00:00
+modified: 2026-12-26T12:28:52.433519+00:00
+effort: 2.22pt
+relationships:
+  depends_on:
+  - DEV-1862
+  related:
+  - DEV-1862
+  - DEV-1860
+  - DEV-1863
+  - DEV-1870
+comments:
+- date: 2026-12-26T12:28:37.797655+00:00
+  author: claude
+  text: |-
+    **The fix is committed, but waits for [DEV-1862](https://lotar.pyxzl.net/task/DEV-1862).** It builds on that ticket's commit `56790bb63`, which is still in review; merging this branch now would bring it in unreviewed.
+
+    - **What changes:** when a `t3` job fails because T3 Code's server doesn't run, the queue pauses the jobs on the `t3` runner. No `job_failed` rule runs, and the ticket keeps its status, assignee and tags. Jobs on other runners keep running.
+    - **When it ends:** one held job tries every 10 minutes. The first one that gets through ends the pause and the rest start, so they can start up to 10 minutes after the server is back.
+    - **Where:** the new pause reason `runner` is in `agent_queue_service.rs` and `agent_job_service/pause.rs`; T3 Code's error texts stay in `lotar-agent-t3`. The API types, `docs/openapi.json`, help pages and queue wording in the web UI match.
+    - **Test:** `a_stopped_t3_code_server_pauses_the_t3_jobs_until_it_runs_again` failed before the fix and passes now.
+    - **Not covered:** a `t3` job on an agent host fails as before when that host's server is down. While this Mac's server is down, queued `t3` jobs wait even if they would have gone to a host.
+    - **Only unit-tested:** the "could not reach" and "didn't answer" errors.
+    - **Overlap:** no conflicts with `main` or `agent/DEV-1867` (`cc19d7cdd`). DEV-1870 also changes `finalize.rs`, but had no commit to compare; its agent says it leaves the pause block alone.
+  report:
+    commits:
+    - hash: e24cfa2c8
+      what: pause the jobs of a runner whose server doesn't run
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: 'nextest: queue, pause, status feed, provider gate, openapi and lotar-agent-t3 tests (531)'
+      result: passed
+    - command: 'nextest: dev584 with the new end-to-end test'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    - command: real T3 Code shutdown
+      result: not_run
+      reason: only simulated by removing server-runtime.json
+    next: 'Once DEV-1862 is in main: rebase onto main, rerun the checks, remove the waits tag and hand off for review'
+  job: job-20261226T103107.633Z-56
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac6d143ffd7dcd5dcae1a8e72e389cb886dd80c434f89da659466443d8274c3e8
+description: |-
+  While T3 Code's server is down, every `t3` job fails at once, and its fix, retry and triage steps fail with it.
+
+  ## Found
+  - 2026-12-26, 09:48 to 10:19Z: 258 job turns on 87 tickets failed with `the T3 Code server doesn't run (~/.t3/userdata/server-runtime.json: No such file or directory)`. Why T3 Code was down wasn't checked.
+  - DEV-1862 and DEV-1860 lost their review and both triage runs this way, so the owner got a question about each.
+  - harnessmux reports it as `turn.failed` with `"kind":"other","retryable":false` (`~/.local/state/harnessmux/sessions/*.events.jsonl`).
+  - The network pause of DEV-1862 doesn't cover it: that one is per provider and matches only the provider's API. This failure is the runner's, whatever the provider.
+
+  ## Done when
+  - [ ] A t3 job that fails because the T3 Code server doesn't run pauses instead of failing: no `job_failed` rule runs, and the ticket keeps its status, assignee and tags.
+  - [ ] Jobs on the `t3` runner wait until the server runs again, then start; jobs on other runners keep running.
+  - [ ] A test covers it.
+tags:
+- health
+- agents
+- waits
+custom_fields:
+  finding: t3:server-down
+history:
+- at: 2026-12-26T10:31:05.952677+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1860"]}'
+- at: 2026-12-26T10:31:07.040984+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-26T10:31:07.700845+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-26T10:47:38.457536+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1863"]}'
+- at: 2026-12-26T12:18:00.959799+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-26T12:18:02.668431+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac6d143ffd7dcd5dcae1a8e72e389cb886dd80c434f89da659466443d8274c3e8
+- at: 2026-12-26T12:28:37.380789+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1862"]}'
+- at: 2026-12-26T12:28:38.284413+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1870"]}'
+- at: 2026-12-26T12:28:39.166177+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, agents
+    new: health, agents, waits
+- at: 2026-12-26T12:28:52.433519+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+fix_provider: claude

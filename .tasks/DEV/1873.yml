@@ -1,0 +1,98 @@
+title: 'Search keeps accents on letters beyond Latin Extended-A: frati doesn''t find frați, viet doesn''t find việt'
+status: Reviewing
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@review'
+created: 2026-12-26T11:11:13.029097+00:00
+modified: 2026-12-26T13:13:33.389280+00:00
+relationships:
+  related:
+  - DEV-1865
+comments:
+- date: 2026-12-26T13:13:12.998329+00:00
+  author: claude
+  text: |-
+    Search now finds `frați` with `frati` and `việt` with `viet`, whichever way the accents are stored.
+
+    - **Fix:** `fold_accent` in `crates/lotar-core/src/utils/text_search.rs` gains the 169 missing lowercase letters, generated from Unicode's decomposition data (Romanian, Vietnamese, pinyin and others). No new dependency.
+    - **Ticket's searches, run with the built CLI on scratch tickets:** `"frati"`, `"viet"` and both accented forms of each find both titles. `/viet/` still finds nothing and `/việt/` only the form typed; a search for `мой` still doesn't find `мои`.
+    - **Test:** `ignores_accents_beyond_latin_extended_a` failed with the old table and passes now.
+    - **Builds on [DEV-1865](https://lotar.pyxzl.net/task/DEV-1865):** its commit `b8d0f1c10` (review passed, merging now) is below mine on this branch, because matching both forms needs it. Review only `5f8db522c`. Once DEV-1865 lands, a rebase onto main drops the copy.
+    - **Overlap with main:** none, `git merge-tree` is clean.
+  report:
+    commits:
+    - hash: 5f8db522c
+      what: search ignores accents on all Latin letters stored as one character
+    checks:
+    - command: cargo nextest run -p lotar-core --cargo-profile dev -E 'test(text_search) or test(search_syntax)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI unit or smoke spec reaches the change
+    - command: npm run test:agent
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge after DEV-1865
+  job: job-20261226T111652.027Z-132
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8e707776df8c6c0d601f048006fc700d9c91adbf29b6d23da96b83e7da1a48d2
+description: |-
+  `docs/help/list.md` says accents don't matter, but `fold_accent` in `crates/lotar-core/src/utils/text_search.rs` lists only Latin-1 and Latin Extended-A letters. Single-character letters outside it keep their accent: Romanian `ș` `ț` (U+0219, U+021B), Vietnamese `ệ` (U+1EC7), `ǎ`.
+
+  **Reproduced** with the DEV-1865 fix: titles "frați one" and "việt one" (single characters), "việt two" (combining marks).
+  - `lotar list '"frati"'` finds nothing.
+  - `lotar list '"viet"'` finds only "việt two"; `'"việt"'` typed with the single character finds only "việt one".
+
+  ## Done when
+  - [x] Each of these searches finds every matching title, whichever form the text and the query use.
+  - [x] Letters outside Latin (Cyrillic й) and regular expressions behave as before.
+  - [x] A test in the search module that fails before the fix covers it.
+tags:
+- health
+- spare
+custom_fields:
+  finding: search:accents-beyond-latin-extended-a
+history:
+- at: 2026-12-26T11:16:50.768515+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-26T11:16:51.238800+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-26T13:09:47.095585+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-26T13:09:50.466170+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8e707776df8c6c0d601f048006fc700d9c91adbf29b6d23da96b83e7da1a48d2
+- at: 2026-12-26T13:13:11.536131+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +3 -3 lines
+- at: 2026-12-26T13:13:33.389280+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

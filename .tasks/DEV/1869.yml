@@ -1,0 +1,32 @@
+title: Sprint review, stats and summary keep a config parameter they no longer read
+status: Todo
+priority: Low
+type: Chore
+reporter: claude
+created: 2026-12-26T09:39:14.438657+00:00
+modified: 2026-12-26T09:40:27.825520+00:00
+effort: 1.71pt
+relationships:
+  depends_on:
+  - DEV-1863
+  related:
+  - DEV-1863
+description: |-
+  DEV-1863 stopped reading the config in `compute_sprint_review`, `compute_sprint_stats` and `compute_sprint_summary` (`crates/lotar-tasks/src/services/sprint_reports.rs`) but left the parameter as `_config`. The callers in the CLI (`cli/handlers/sprint/reporting/details/handlers.rs`), REST (`routes/sprints.rs`, `routes/mod.rs`) and MCP (`mcp/server/handlers/sprints.rs`) still build and pass it.
+
+  ## Done when
+  - [ ] The three functions take no config parameter, and their callers stop passing one (and resolving it, where nothing else uses it).
+  - [ ] `npm run lint` and the sprint tests pass.
+tags:
+- cleanup
+history:
+- at: 2026-12-26T09:40:20.957806+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1863"]}'
+- at: 2026-12-26T09:40:27.825520+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.71pt

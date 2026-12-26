@@ -1,0 +1,154 @@
+title: 'Attachment links in Markdown: rewritten inside code, and empty when they have a title or angle brackets'
+status: Reviewing
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@review'
+created: 2026-12-26T11:14:30.924952+00:00
+modified: 2026-12-26T13:16:28.181216+00:00
+effort: 2.25pt
+relationships:
+  related:
+  - DEV-1866
+comments:
+- date: 2026-12-26T13:15:36.862878+00:00
+  author: claude
+  text: |-
+    Attachment links with a title or in `<...>` now open their file, and `attachment:` text inside code stays as written.
+
+    - **Fix:** `view/utils/markdown.ts` resolves the targets of parsed links and images instead of replacing text before parsing. Links by reference (`[a][x]`) work now too.
+    - **Safety:** every target, also a resolved one, still goes through the scheme check. Tests cover `javascript:`, `data:` images and an unknown scheme.
+    - **Also fixed:** when you create a ticket, a pasted picture whose link got a title or `<...>` kept its temporary `staged-1` name and stayed broken (`useTaskPanelStagedAttachments.ts`).
+    - **Tests:** the new cases for code, titles, `<...>` and the create form failed before the fix.
+    - **Overlap:** none; `main` has no newer commits.
+
+    **Before and after** (task description; the other widths are attached under the same names)
+
+    - Light: [1920 before](attachment:description-before-light-1920.9750cdb94b202832e18b4cada5453039.png), [after](attachment:description-after-light-1920.43e495c6fe812fc436fd3e39cfedbbaf.png); [1440 before](attachment:description-before-light-1440.9bdbfce0ec9dbfe680a095dd3c3392cf.png), [after](attachment:description-after-light-1440.d81fcbce90f07ce5691c5b2ab2b8d4b7.png); [390 before](attachment:description-before-light-390.300cf022433f4b26b38432e729838676.png), [after](attachment:description-after-light-390.7c7b4084c5b7eaf70e62b49ff9dad243.png)
+    - Dark: [1920 before](attachment:description-before-dark-1920.4a2c517d7e4b88314d40b2ffd93eab28.png), [after](attachment:description-after-dark-1920.ef32ad13235a50d51973a4e08007c1db.png); [1440 before](attachment:description-before-dark-1440.290068252cd246e61b45f12a6646e5ac.png), [after](attachment:description-after-dark-1440.84be940bf33f12f432009468aa724aed.png); [390 before](attachment:description-before-dark-390.3430e9abee17fbc43cec500cdb5db322.png), [after](attachment:description-after-dark-390.deceef5f20f45558ff64703f90a181eb.png)
+  report:
+    commits:
+    - hash: 032a81a6a
+      what: resolve attachment targets after parsing, with tests
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed -- --no-build
+      result: passed
+      reason: smoke perf.budgets on a fresh build:smoke
+    - command: npm run test:ui:agent (the 66 affected specs, 850 tests)
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261226T111732.836Z-133
+- date: 2026-12-26T13:16:19.684233+00:00
+  author: automation
+  text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
+  job: job-20261226T131557.937Z-239
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A52822325b436dd43155dbd67709d6a82463dacbb04da1b41811ae8a1613275fe
+- attachment: description-after-dark-1440.84be940bf33f12f432009468aa724aed.png
+- attachment: description-after-dark-1920.ef32ad13235a50d51973a4e08007c1db.png
+- attachment: description-after-dark-390.deceef5f20f45558ff64703f90a181eb.png
+- attachment: description-after-light-1440.d81fcbce90f07ce5691c5b2ab2b8d4b7.png
+- attachment: description-after-light-1920.43e495c6fe812fc436fd3e39cfedbbaf.png
+- attachment: description-after-light-390.7c7b4084c5b7eaf70e62b49ff9dad243.png
+- attachment: description-before-dark-1440.290068252cd246e61b45f12a6646e5ac.png
+- attachment: description-before-dark-1920.4a2c517d7e4b88314d40b2ffd93eab28.png
+- attachment: description-before-dark-390.3430e9abee17fbc43cec500cdb5db322.png
+- attachment: description-before-light-1440.9bdbfce0ec9dbfe680a095dd3c3392cf.png
+- attachment: description-before-light-1920.9750cdb94b202832e18b4cada5453039.png
+- attachment: description-before-light-390.300cf022433f4b26b38432e729838676.png
+description: |-
+  The web UI turns `attachment:` targets into URLs by a text replacement before the Markdown is parsed. The replacement also hits code, and misses two valid link forms.
+
+  **Reproduced** by calling `renderMarkdownToHtml` on `main` (`3fad19e04`) with a resolver that returns `/api/att/<name>`:
+
+  | Markdown | Result |
+  | --- | --- |
+  | `` `[a](attachment:a.png)` `` (inline code) | the code shows `[a](/api/att/a.png)` instead of what was written |
+  | `[a](attachment:a.png "title")` | link with an empty `href` |
+  | `[a](<attachment:a b.png>)` | link with an empty `href` |
+  | `![a](attachment:a.png)` | correct |
+
+  **Cause:** the `markdown.replace(/\]\(attachment:.../g, ...)` in `renderMarkdownToHtml`, `view/utils/markdown.ts`. Resolving the targets of parsed links and images instead would fix all three. The sanitizer must still drop other unknown schemes.
+
+  ## Done when
+  - [x] `attachment:` text inside inline code and code blocks is shown as written.
+  - [x] Attachment links and images with a title or in `<...>` resolve to their URL.
+  - [x] `javascript:` and other unknown schemes are still dropped.
+  - [x] Unit tests cover each case; the first two failed before the fix.
+tags:
+- ui
+- spare
+history:
+- at: 2026-12-26T11:15:48.342672+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt
+- at: 2026-12-26T11:17:22.821828+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-26T11:17:26.454642+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-26T13:09:46.967945+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-26T13:09:50.571401+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A52822325b436dd43155dbd67709d6a82463dacbb04da1b41811ae8a1613275fe
+- at: 2026-12-26T13:15:21.913814+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:description-after-dark-1440.84be940bf33f12f432009468aa724aed.png, attachment:description-after-dark-1920.ef32ad13235a50d51973a4e08007c1db.png, attachment:description-after-dark-390.deceef5f20f45558ff64703f90a181eb.png, attachment:description-after-light-1440.d81fcbce90f07ce5691c5b2ab2b8d4b7.png, attachment:description-after-light-1920.43e495c6fe812fc436fd3e39cfedbbaf.png, attachment:description-after-light-390.7c7b4084c5b7eaf70e62b49ff9dad243.png, attachment:description-before-dark-1440.290068252cd246e61b45f12a6646e5ac.png, attachment:description-before-dark-1920.4a2c517d7e4b88314d40b2ffd93eab28.png, attachment:description-before-dark-390.3430e9abee17fbc43cec500cdb5db322.png, attachment:description-before-light-1440.9bdbfce0ec9dbfe680a095dd3c3392cf.png, attachment:description-before-light-1920.9750cdb94b202832e18b4cada5453039.png, attachment:description-before-light-390.300cf022433f4b26b38432e729838676.png
+- at: 2026-12-26T13:15:22.453798+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T13:15:23.980664+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T13:15:24.954453+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T13:15:26.715712+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T13:15:53.804418+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-26T13:16:28.181216+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+fix_provider: claude

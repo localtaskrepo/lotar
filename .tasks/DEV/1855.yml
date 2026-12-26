@@ -1,11 +1,11 @@
 title: Web calendar draws a sprint planned by length one day too long, so back-to-back sprints overlap
-status: HelpNeeded
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-26T02:13:28.077158+00:00
-modified: 2026-12-26T07:51:31.988831+00:00
+modified: 2026-12-26T13:12:30.943612+00:00
 effort: 2.24pt
 relationships:
   related:
@@ -104,6 +104,60 @@ comments:
     choice:
     - fix
     note: 'Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): the review job failed with ''API Error: Can''t reach the API server (ENOTFOUND)'', a network outage at 03:28 to 03:35 UTC (the two triage jobs hit it too); the API answers again, so review again.'
+- date: 2026-12-26T10:02:30.106443+00:00
+  author: automation
+  text: The fix agent's job job-20261226T100215.250Z-275 failed (lotar agent logs job-20261226T100215.250Z-275); @fix-retry retries it on branch agent/DEV-1855.
+- date: 2026-12-26T10:04:38.591777+00:00
+  author: automation
+  text: 'The fix agent''s job job-20261226T100355.056Z-300 failed again (lotar agent logs job-20261226T100355.056Z-300). @fix-fable takes it in a new thread: it researches the failure and may split the ticket (owner 2026-12-19, STD-1179). A failure after that goes to the stuck list.'
+- date: 2026-12-26T10:05:42.747349+00:00
+  author: automation
+  text: 'Stuck: the fix job failed on its fix profile, on @fix-retry and on @fix-fable after research; last job job-20261226T100532.249Z-318 (lotar agent logs job-20261226T100532.249Z-318). It waits Blocked and unassigned on the stuck list (owner 2026-12-19, STD-1179, STD-1181): an agent that removes tag stuck and assigns @fix continues it.'
+- date: 2026-12-26T11:07:37.060564+00:00
+  author: claude
+  text: |-
+    The fix from the first job stands and is ready for review; no code changed in this job.
+
+    - **Why it got stuck:** the failures were not in the work. The review and triage jobs hit a network outage; the three fix jobs found the T3 Code server not running.
+    - **Checked again:** `b014c0e5d` against the server's length rules (`sprint_status.rs`, `time.rs`): both read days and weeks the same way and count from the actual start. A planned end wins over a length.
+    - **Overlap:** none. `main` has 3 newer commits (`f6f9c2041`, `e1e62ed2f`, `3fad19e04`), none in the files changed here; `git merge-tree` reports no conflict.
+    - **Screenshots:** the full set of 12, before and after, is in comment 1 and still matches the code.
+  report:
+    commits:
+    - hash: b014c0e5d
+      what: the fix, unit cases and smoke spec (unchanged by this job)
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run test:ui:agent -- sprintCalendar sprintDates
+      result: passed
+    - command: ui.calendar-sprint-length smoke
+      result: passed
+    - command: full npm test and npm run smoke
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261226T102739.745Z-23
+- date: 2026-12-26T12:51:20.002268+00:00
+  author: automation
+  text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
+  job: job-20261226T110800.314Z-119
+- date: 2026-12-26T13:12:09.568816+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `b014c0e5d` (the only commit on `main..HEAD`), the ticket and all comments, DEV-1853, AGENTS.md, the last 5 `main` commits to the touched files. `main` moved 3 commits since then (`f6f9c2041`, `e1e62ed2f`, `3fad19e04`), none touch these files.
+    - **Matches the server:** `sprint_status.rs:109` gives `computed_end` only for a planned end or for start + length, counted from `actual_start` first and then `planned_start`, in calendar days (`add_local_span`). `normalizeSprintWindow` now does the same: the planned end if set, else the last day from the length. Dropping `computed_end` loses no case.
+    - **Done when:** back-to-back `2w` sprints with server-shaped data get 14 days each. An explicit end stays the last day. Clock-change cases pass under the spec's `TZ=America/Los_Angeles`. New smoke spec `ui.calendar-sprint-length` covers all three.
+    - **Test failed first:** with `main`'s `sprintCalendar.ts` swapped in, 7 of the new cases fail. Restored afterwards, worktree clean.
+    - **Reran:** `npm run lint` passed. `npm run test:ui:agent -- sprintCalendar sprintDates` passed (21). `npm run test:changed` passed (16 files). `npm run test:smoke:quick:agent -- smoke/tests/ui.calendar-sprint-length.smoke.spec.ts` passed.
+    - **Screenshots:** read the fix agent's before and after shots (light 1440, dark 390). I took my own after shots with `lotar serve` on a scratch workspace: two `2w` sprints plus one with an end date, light and dark at 1920/1440/390. Days: 4 to 17 Jan, 18 to 31 Jan, and 11 to 20 Jan for the dated one. No overlap, no layout problems.
+    - `worktree.ts create` ran and printed nothing: no lockfile changed.
+    - No minor findings filed.
+  job: job-20261226T125124.476Z-220
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9c4595cab22349262c096793f8c2e050ffa80545f67519ba995ea06a6892e2d4
 - attachment: calendar-after-dark-1440.b0c7f1ad55cf64810c7bd2cecfeb6490.png
@@ -122,6 +176,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6e0c6dbba689a39cb4b290c0c83b7afd86aa0a186b733665f508fb0b6550523c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab8dfa2f558aeb71f8f2016f3a3a42f5c84d0dc28e6d0a506f662dc3ab3c703a6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A31afd049836d9c76656dea0ee5510427688b1c05beb9d4a544a522303effcd04
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A32534811587f11e52a905fcf1df836a1d8362f7b02aa7703e2860402d48511c9
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1aa65d3a3c8f6f3e928d1564ace0bed64bc04b42684f032ceb86134cdab42d20
 description: |-
   The web calendar draws a sprint planned by length one day too long. Back-to-back sprints both appear on the changeover day.
 
@@ -143,7 +199,6 @@ description: |-
 tags:
 - ui
 - spare
-- triaged
 - retry-fix
 history:
 - at: 2026-12-26T02:13:34.481273+00:00
@@ -372,4 +427,105 @@ history:
   - field: assignee
     old: '@triage'
     new: '@fix'
+- at: 2026-12-26T10:02:22.941423+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-26T10:02:23.700287+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, spare, triaged, retry-fix
+    new: ui, spare, retry-fix
+- at: 2026-12-26T10:02:29.317441+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@fix-retry'
+  - field: tags
+    old: ui, spare, retry-fix
+    new: ui, spare, retry-fix, fix-retried
+- at: 2026-12-26T10:04:38.038451+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix-retry'
+    new: '@fix-fable'
+  - field: tags
+    old: ui, spare, retry-fix, fix-retried
+    new: ui, spare, retry-fix, fix-retried, retry-fable
+- at: 2026-12-26T10:05:42.304052+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+  - field: assignee
+    old: '@fix-fable'
+  - field: tags
+    old: ui, spare, retry-fix, fix-retried, retry-fable
+    new: ui, spare, retry-fix, fix-retried, retry-fable, stuck
+- at: 2026-12-26T10:27:38.247700+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, spare, retry-fix, fix-retried, retry-fable, stuck
+    new: ui, spare, retry-fix
+- at: 2026-12-26T10:27:38.470365+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-26T11:03:34.155510+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-26T11:03:39.585472+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A32534811587f11e52a905fcf1df836a1d8362f7b02aa7703e2860402d48511c9
+- at: 2026-12-26T11:07:56.574793+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-26T12:51:23.610562+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-26T13:07:46.631769+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1aa65d3a3c8f6f3e928d1564ace0bed64bc04b42684f032ceb86134cdab42d20
+- at: 2026-12-26T13:12:28.502568+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare, retry-fix
+    new: ui, spare, retry-fix, review-passed
+- at: 2026-12-26T13:12:30.943612+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, spare, retry-fix, review-passed
+    new: ui, spare, retry-fix
 fix_provider: claude

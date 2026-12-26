@@ -1,18 +1,23 @@
 title: A network outage fails every running job into the retry ladder, which parks all of them as stuck
-status: Todo
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-26T07:31:59.205407+00:00
-modified: 2026-12-26T08:42:22.663765+00:00
+modified: 2026-12-26T12:29:21.021119+00:00
 effort: 2.24pt
 relationships:
+  blocks:
+  - DEV-1871
   related:
   - DEV-1856
   - DEV-835
   - DEV-998
   - DEV-1860
+  - DEV-1871
+  - DEV-1863
+  - DEV-1870
 comments:
 - date: 2026-12-26T08:29:28.328665+00:00
   author: claude
@@ -28,6 +33,125 @@ comments:
 
     - **Recognising the error:** harnessmux `b8341d5` (HARN-204) gives this `ENOTFOUND` text the kind `transport`. No harnessmux release contains it yet, and lotar uses `0.6.3`, where it is `other`. DEV-1860 owns the release and the update.
     - **That alone isn't enough:** `provider_failure_in` (`crates/lotar-agent/src/services/agent_job_service/session.rs`) would then count it for the provider health hold. By `docs/help/agent.md` ("Provider health") that hold starts at the third failure and only holds later starts, so the failed jobs themselves would still run their `job_failed` rules. The pause in this ticket is what stops the retries.
+- date: 2026-12-26T09:20:53.638304+00:00
+  author: claude
+  text: |-
+    **A network outage now pauses the running jobs instead of failing them.** Tickets keep their status, assignee and tags, and no `job_failed` rule runs.
+
+    - **What pauses:** a job whose runner reports that it can't reach the API (ENOTFOUND, ECONNREFUSED, a connect timeout). Only that provider's jobs wait; the others keep running.
+    - **How it ends:** one held job tries every 10 minutes. Its first tool call ends the pause, and the paused jobs rerun on the same profile.
+    - **Where you see it:** the queue, job list and Agents page say "the claude API can't be reached".
+    - **Tests:** a fix job and a triage job with the ENOTFOUND message from the ticket pause, then rerun. This test failed on the old code.
+    - **Possible delay:** provider health still counts these failures once DEV-1860 lands, and its hold gets longer with each failure. After a long outage, jobs can therefore start later than the 10-minute try.
+    - **With DEV-1860:** its new ENOTFOUND test must not expect the job to end `failed` once both are merged. I told that thread. No files overlap so far.
+  report:
+    commits:
+    - hash: 56790bb6
+      what: network pause for jobs whose provider can't be reached
+    checks:
+    - command: npm run lint (its parts, run in parallel)
+      result: passed
+    - command: 'nextest: pause, queue, status feed and provider tests'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites (npm test, npm run smoke)
+      result: not_run
+      reason: the merge runs them
+    - command: real outage on the job host
+      result: not_run
+      reason: only simulated with a fake runner
+    next: Review and merge; whichever of DEV-1862 and DEV-1860 lands second reruns the dev503 and dev584 tests
+  job: job-20261226T090137.702Z-83
+- date: 2026-12-26T10:00:00.690243+00:00
+  author: automation
+  text: |-
+    The review job job-20261226T095952.680Z-225 failed (lotar agent logs job-20261226T095952.680Z-225), so the work on branch agent/DEV-1862 isn't merged without a review. Review again, merge it yourself, or WontDo?
+
+    Options:
+    - fix: An agent checks the branch and sends it to review again (recommended)
+    - self: I merge it myself
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: An agent checks the branch and sends it to review again
+      set:
+        assignee: '@fix'
+    - key: self
+      label: I merge it myself
+      set:
+        status: InProgress
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix
+- date: 2026-12-26T10:00:22.612635+00:00
+  author: automation
+  text: The triage job job-20261226T100017.465Z-232 failed (lotar agent logs job-20261226T100017.465Z-232); @triage-codex runs it again.
+- date: 2026-12-26T10:00:48.554619+00:00
+  author: automation
+  text: The triage job job-20261226T100043.926Z-242 failed again (lotar agent logs job-20261226T100043.926Z-242), so the question stands as it is.
+- date: 2026-12-26T10:26:12.433774+00:00
+  author: mallox
+  text: 'Answer: fix (An agent checks the branch and sends it to review again)'
+  answer:
+    to: 2026-12-26T10:00:00.690243+00:00
+    choice:
+    - fix
+- date: 2026-12-26T10:32:27.764169+00:00
+  author: claude
+  text: |-
+    **The branch is fine and ready for review.** The review never started, so it found nothing wrong.
+
+    - **Why it failed:** T3 Code's server was down (`server-runtime.json: No such file or directory`). Both triage runs failed the same way. It runs again.
+    - **Checked:** I read the whole diff and reran the targeted checks; no change was needed. The branch is up to date with `main`.
+    - **Overlap:** `agent/DEV-1860` merges without conflicts, and its new test no longer expects the job to end `failed`. I didn't run the two branches together.
+    - **New ticket:** [DEV-1871](https://lotar.pyxzl.net/task/DEV-1871). While T3 Code was down, 258 job turns on 87 tickets failed. This ticket's pause doesn't cover that, because it only covers a provider's API that can't be reached.
+  report:
+    commits:
+    - hash: 56790bb6
+      what: network pause for jobs whose provider can't be reached (unchanged)
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: 'nextest: pause, queue and status feed tests in lotar-agent (175)'
+      result: passed
+    - command: 'nextest: dev584 (17) and dev503 (108)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    - command: real outage on the job host
+      result: not_run
+      reason: only simulated with a fake runner
+    next: Review and merge; whichever of DEV-1862 and DEV-1860 lands second reruns the dev503 and dev584 tests
+  job: job-20261226T102612.684Z-5
+- date: 2026-12-26T10:36:37.706506+00:00
+  author: automation
+  text: 'The queued @fix job didn''t start: DEV-1862 is assigned to @review now.'
+- date: 2026-12-26T12:29:04.097077+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `56790bb63` (the one commit on `main..HEAD`, none newer on `agent/DEV-1862`), the ticket's Done when and Cases, and the fix comments.
+    - **Done when 1:** `network_failure_in` (`pause.rs`) reads only `runner_errors`. It catches Claude Code's, Codex's and Copilot's unreachable-API texts, and connection codes only on a line that names the API. Certificate, overloaded, lost-process and `npm ECONNREFUSED` cases fail as before (unit test). In `finalize.rs` the order is usage, then login, then network, then disk/signing, and `failure_note` (LoTaR's own commit or merge failure) rules out the network pause. When the pause can't be saved, `pause_queue` returns `None` and the job fails as before.
+    - **Done when 2:** `PauseReason::Network` is per provider (`joins`, `holds`) and doesn't match `pause: auth`. The pause ends at the first tool call of a job that started after it (`provider_reached`, `session.rs` `drive_turns`) or at the first completed job. The 10-minute tries reuse the existing retry. Provider health is unchanged (`provider_failure` in `session.rs`).
+    - **Done when 3:** `a_network_outage_pauses_fix_and_triage_jobs_until_a_try_reaches_the_provider` runs a t3 fix job and a triage job on the ENOTFOUND message: no failure rule runs, status, assignee and tags stay, and all three jobs complete on their own profiles. `a_network_pause_ends_at_the_first_tool_call_of_a_try` covers the early end. Neither can pass on `main`: `main` has no network pause.
+    - **Contract:** `api_types.rs`, `agentTypes.ts`, `openapi.json`, `agent.md`, `automation.md` and `sse.md` agree. The Agents page text comes from `pauseCause` (`queueState.ts`), covered by `AgentQueueState.spec.ts`. There are no page, component or style changes, so I took no screenshots.
+    - **Reran:** `node ~/Development/standards/scripts/worktree.ts create` (ok), `cargo nextest run -E 'test(/network|connection_failure|dev584_usage_limit_pause_test::|login/)'` (25 passed), `-E 'test(/pause|dev503|provider_fallback|queue_holds/)'` (156 passed), `vitest AgentQueueState.spec.ts` (8 passed), `npm run lint` (passed), `npm run test:changed` (86 passed). The worktree is unchanged.
+    - **Overlap:** DEV-1870 is changing `finalize.rs` (`merged_despite_failure`) and leaves the pause block alone. Whichever lands second reruns the dev584 tests.
+    - **Findings:** none. I filed no tickets.
+  job: job-20261226T103252.928Z-61
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1349b5c72f346eaed392452543cd80d148a8865b4d14700d1b0659e965e82af9
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5acfbe110881d76eb9865ea430787964e729bb9ab7db9b6f6a42b176d99e6397
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A51fe064e4ca1a601e73d0b5c0aecb4e60b8465d0ccf23c571e09d5a0b8141869
 description: |-
   A network outage on the job host fails every job in flight, and each failure counts as a real attempt. The retry ladder (fix, @fix-retry, @fix-fable) runs out within minutes, and every ticket ends up on the stuck list.
 
@@ -41,9 +165,19 @@ description: |-
 
   ## Done when
 
-  - [ ] A job whose provider fails with a connection error (ENOTFOUND, ECONNREFUSED, a timeout reaching the API) pauses like a usage-limit job: no job_failed rule runs, and the ticket keeps its status, assignee and tags.
-  - [ ] The queue holds new starts on that provider until a probe reaches it again, then reruns the paused jobs on the same profile.
-  - [ ] A test covers a t3 job that fails with the ENOTFOUND message above.
+  - [x] A job whose provider fails with a connection error (ENOTFOUND, ECONNREFUSED, a timeout reaching the API) pauses like a usage-limit job: no job_failed rule runs, and the ticket keeps its status, assignee and tags.
+  - [x] The queue holds new starts on that provider until a probe reaches it again, then reruns the paused jobs on the same profile.
+  - [x] A test covers a t3 job that fails with the ENOTFOUND message above, and a triage job in the same outage (comment 1).
+
+  Cases:
+
+  - **What counts:** only the runner's own failure report, not what the agent wrote. A certificate error, an overloaded provider and a lost agent process don't count and fail as before.
+  - **Which wins:** a usage limit, then a failed login, then the network, then a full disk or signing. Work the runner finished but lotar could not commit or merge isn't a network failure.
+  - **What waits:** the jobs on that provider; other providers' jobs run. It is a pause of its own (`network`), so `job: { pause: auth }` rules don't match it.
+  - **What ends it:** one held job tries every 10 minutes. The first tool call of a job started since the pause ends it, else the first completed job. A try that fails to connect waits another interval; one that fails another way runs its `job_failed` rules, and the pause stays until a try gets through.
+  - **When the pause can't be saved,** or the job can't be retried, the job fails as before.
+  - **Provider health** still counts these failures by its own rules; a job starts only when both let it.
+  - **Shown** in `lotar agent queue`, `list-jobs`, `GET /api/jobs` and on the Agents page as "the <provider> API can't be reached".
 tags:
 - agents
 - spare
@@ -74,3 +208,159 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1860"]}'
+- at: 2026-12-26T09:01:49.226275+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-26T09:01:50.518524+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1349b5c72f346eaed392452543cd80d148a8865b4d14700d1b0659e965e82af9
+- at: 2026-12-26T09:08:24.333155+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +0 -15 lines
+- at: 2026-12-26T09:08:36.007696+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +25 -0 lines
+- at: 2026-12-26T09:20:52.267085+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +3 -3 lines
+- at: 2026-12-26T09:21:20.310138+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-26T09:59:59.638715+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review'
+    new: mallox
+- at: 2026-12-26T10:00:02.118720+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agents, spare
+    new: agents, spare, triage-start
+- at: 2026-12-26T10:00:02.674133+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: agents, spare, triage-start
+    new: agents, spare
+- at: 2026-12-26T10:00:20.427595+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agents, spare
+    new: agents, spare, triaged
+- at: 2026-12-26T10:00:22.037754+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@triage'
+    new: '@triage-codex'
+  - field: tags
+    old: agents, spare, triaged
+    new: agents, spare, triaged, triage-retried
+- at: 2026-12-26T10:00:48.321798+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@triage-codex'
+    new: mallox
+- at: 2026-12-26T10:26:12.450168+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-26T10:26:14.023460+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agents, spare, triaged, triage-retried
+    new: agents, spare
+- at: 2026-12-26T10:26:18.156120+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-26T10:26:21.094307+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5acfbe110881d76eb9865ea430787964e729bb9ab7db9b6f6a42b176d99e6397
+- at: 2026-12-26T10:31:05.243023+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1871"]}'
+- at: 2026-12-26T10:32:52.214719+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-26T10:47:38.455521+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1863"]}'
+- at: 2026-12-26T12:24:19.202545+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A51fe064e4ca1a601e73d0b5c0aecb4e60b8465d0ccf23c571e09d5a0b8141869
+- at: 2026-12-26T12:28:37.380336+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1871"]}'
+- at: 2026-12-26T12:29:04.493367+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1870"]}'
+- at: 2026-12-26T12:29:20.732417+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agents, spare
+    new: agents, spare, review-passed
+- at: 2026-12-26T12:29:21.021119+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: agents, spare, review-passed
+    new: agents, spare
+fix_provider: claude

@@ -1,15 +1,69 @@
 title: The owner of root files in CODEOWNERS (/* @bob) is auto-assigned to tickets instead of the catch-all owner
-status: Todo
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-26T07:29:23.796865+00:00
-modified: 2026-12-26T07:29:55.645303+00:00
+modified: 2026-12-26T12:55:37.677910+00:00
 effort: 2.24pt
 relationships:
   related:
   - DEV-1857
+comments:
+- date: 2026-12-26T10:01:44.205493+00:00
+  author: automation
+  text: The fix agent's job job-20261226T100125.971Z-255 failed (lotar agent logs job-20261226T100125.971Z-255); @fix-retry retries it on branch agent/DEV-1859.
+- date: 2026-12-26T10:03:53.748016+00:00
+  author: automation
+  text: 'The fix agent''s job job-20261226T100313.553Z-292 failed again (lotar agent logs job-20261226T100313.553Z-292). @fix-fable takes it in a new thread: it researches the failure and may split the ticket (owner 2026-12-19, STD-1179). A failure after that goes to the stuck list.'
+- date: 2026-12-26T10:04:47.897090+00:00
+  author: automation
+  text: 'Stuck: the fix job failed on its fix profile, on @fix-retry and on @fix-fable after research; last job job-20261226T100441.921Z-307 (lotar agent logs job-20261226T100441.921Z-307). It waits Blocked and unassigned on the stuck list (owner 2026-12-19, STD-1179, STD-1181): an agent that removes tag stuck and assigns @fix continues it.'
+- date: 2026-12-26T11:08:38.028699+00:00
+  author: claude
+  text: |-
+    Fixed: the owner of `/*` (root files only) is no longer assigned; the owner of the catch-all rule is.
+
+    - **Change:** `default_owner` in `crates/lotar-core/src/utils/codeowners.rs` now takes the last rule whose pattern covers every file: `*`, `**`, `/**`, `**/*`, `/**/*` or `/`. Teams and owners that can't be assigned are still skipped.
+    - **Removed:** the path matcher (`owners_for_path`, `pattern_matches`), which nothing else used.
+    - **Also changes:** `*.ext`, `/*/**` and similar partial rules never give the default owner. If the last catch-all rule names only teams, the current user is assigned; an earlier catch-all rule is not tried.
+    - **Test:** `codeowners_owner_of_the_root_files_is_not_the_default` runs `lotar status` for `* @alice` + `/* @carol` (alice) and for only `/* @carol` (current user). It failed before the fix.
+    - **Docs:** `docs/help/status.md` names which rules count.
+    - **Earlier job failures:** all three were the T3 Code server not running, not this work; the branch was empty.
+    - **Overlap with main:** none.
+  report:
+    commits:
+    - hash: 748600cec
+      what: default owner comes from the last catch-all rule only
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/codeowners/)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+  job: job-20261226T102747.540Z-24
+- date: 2026-12-26T12:54:15.867139+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `748600cec` (only commit on `agent/DEV-1859`, no newer branch copy), `codeowners.rs`, the new test, `docs/help/status.md`, DEV-1857, recent main commits to these files (DEV-1679 assignability check is kept).
+    - **Done when:** `* @alice` + `/* @carol` assigns alice; only `/* @carol` falls back to the identity chain; `*`, `**`, `/**` (plus `**/*`, `/**/*`, `/`) count as catch-all; teams and refused owners are still skipped (unit tests `default_owner_*`).
+    - **Failed before:** with main's `codeowners.rs` put back, `codeowners_owner_of_the_root_files_is_not_the_default` fails (`left: Some("carol")`, `right: Some("alice")`); restored afterwards, tree clean.
+    - **Reran:** `cargo nextest run --cargo-profile dev -E 'test(/codeowners/)'` 12 passed; `cargo clippy -p lotar-core --all-targets` clean; `rustfmt --check` and `prettier --check` on the changed files pass.
+    - **Removed code:** `owners_for_path`, `pattern_matches`, `Rule.anchored` have no other users in the workspace; `regex` stays used in `lotar-core` (`scanner.rs`, `project.rs`).
+    - **Behaviour change (documented in the fix comment):** a last catch-all rule with only teams no longer falls back to an earlier one. That follows GitHub's last-match rule; not blocking.
+    - **UI:** none (no tag `ui`, no view changes). No findings to file.
+  job: job-20261226T110853.005Z-123
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8f1aa17c9a7e48b279349d9fd1102c6405545e413314bc570dbc2ef26c7f4271
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afb12c749a4d398aff9628c76c1ca9665805195fcbb048c2cfe312aeb9c688eee
 description: |-
   On a ticket's first status change, `lotar status` assigns the default owner from CODEOWNERS. A rule for the files in the repository root only, `/*`, wins over the catch-all `*` when it comes later.
 
@@ -26,10 +80,10 @@ description: |-
 
   ## Done when
 
-  - [ ] With the file above, the first status change assigns `alice`.
-  - [ ] A file with only `/* @bob` gives no default owner, so the identity chain decides.
-  - [ ] `*`, `**` and `/**` still count as catch-all rules; teams and owners that can't be assigned are still skipped.
-  - [ ] A test that failed before the fix covers the first two cases.
+  - [x] With the file above, the first status change assigns `alice`.
+  - [x] A file with only `/* @bob` gives no default owner, so the identity chain decides.
+  - [x] `*`, `**` and `/**` still count as catch-all rules; teams and owners that can't be assigned are still skipped.
+  - [x] A test that failed before the fix covers the first two cases.
 tags:
 - spare
 history:
@@ -49,3 +103,98 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-26T10:01:40.188548+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-26T10:01:42.968247+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@fix-retry'
+  - field: tags
+    old: spare
+    new: spare, fix-retried
+- at: 2026-12-26T10:03:53.225731+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix-retry'
+    new: '@fix-fable'
+  - field: tags
+    old: spare, fix-retried
+    new: spare, fix-retried, retry-fable
+- at: 2026-12-26T10:04:47.156747+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+  - field: assignee
+    old: '@fix-fable'
+  - field: tags
+    old: spare, fix-retried, retry-fable
+    new: spare, fix-retried, retry-fable, stuck
+- at: 2026-12-26T10:27:44.007915+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare, fix-retried, retry-fable, stuck
+    new: spare
+- at: 2026-12-26T10:27:47.315361+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-26T11:04:02.688291+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-26T11:04:21.930184+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8f1aa17c9a7e48b279349d9fd1102c6405545e413314bc570dbc2ef26c7f4271
+- at: 2026-12-26T11:08:37.499652+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +4 -4 lines
+- at: 2026-12-26T11:08:52.077142+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-26T12:51:22.370203+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afb12c749a4d398aff9628c76c1ca9665805195fcbb048c2cfe312aeb9c688eee
+- at: 2026-12-26T12:55:32.693502+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-26T12:55:37.677910+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude

@@ -1,0 +1,42 @@
+title: CI on main can fail on a check-limit test that sees a killed process as alive
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-26T13:19:08.163518+00:00
+modified: 2026-12-26T13:24:24.649624+00:00
+effort: 2.25pt
+relationships:
+  related:
+  - DEV-1877
+description: |-
+  CI on main failed once on a test that checks too early. Run `51923053077` (commit `e1e62ed2f`): `a_check_past_its_limit_is_ended_with_its_processes_and_frees_the_lock` panicked at `crates/lotar-agent/src/services/agent_job_service/check_lock.rs:1225` with "the check's child was killed too". Fail-fast then skipped 4183 of 4290 tests. The next main run passed.
+
+  **Likely cause** (read from the code, not reproduced): the test asks `kill -0` once, right after the check ends. `kill -0` also succeeds for a killed process that init hasn't reaped yet, so the test can see a dead `sleep` as alive.
+
+  `process_alive` in `crates/lotar-agent/src/services/agent_active_jobs.rs` already treats a zombie as gone.
+
+  ## Done when
+  - [ ] The test counts a killed, unreaped process as gone, and waits a bounded time for it instead of checking once
+  - [ ] It still fails when the check's child really survives (shown by turning the tree kill off for one run)
+  - [ ] The other `kill -0` checks in `lotar-agent` tests (`agent_runner.rs`, `merge.rs`, `hosted/tests.rs`) are looked at, and those with the same race are fixed
+tags:
+- spare
+history:
+- at: 2026-12-26T13:19:16.137014+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt
+- at: 2026-12-26T13:24:24.054004+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-26T13:24:24.649624+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

@@ -1,17 +1,18 @@
 title: Insights counts a reopened ticket as open for the days it was done
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-26T07:32:45.563193+00:00
-modified: 2026-12-26T07:46:22.142134+00:00
+modified: 2026-12-26T12:52:46.887913+00:00
 effort: 2.24pt
 relationships:
   related:
   - DEV-1364
   - DEV-1467
   - DEV-1861
+  - DEV-1856
 comments:
 - date: 2026-12-26T07:46:09.923977+00:00
   author: claude
@@ -41,8 +42,79 @@ comments:
       reason: test:changed picked no smoke spec; the merge runs the suite
     next: Review, then merge
   job: job-20261226T073407.133Z-98
+- date: 2026-12-26T09:11:04.388736+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `5d00db6de` (main...HEAD: `insights.rs`, `insights_tests.rs`, `docs/help/serve.md`), the ticket, its fix comment, and DEV-1856 (`3fad19e04`), the newer change to `insights.rs` on main.
+    - **Logic:** `closed_before` in `crates/lotar-lib/src/services/insights.rs:457` replays the status changes, which `read_history` sorts by time, so `partition_point` holds. With no change before the bucket end it reads the first move's `old`. Otherwise it reads the last move's `next`. Once every recorded move is past, it falls back to `done_at`, so tickets without history behave as before. Completed, lead time, cycle time and reopened are untouched.
+    - **Test:** `open_work_over_time_replays_reopened_tickets` covers every "Done when" case. The old `done_at`-only check gives 1 for each day in the reopened case, so the test failed before the fix.
+    - **Reran:** `cargo nextest run --cargo-profile dev -E 'test(/insights/)'` passes 27/27 on HEAD. The same suite passes 27/27 in a scratch copy of main with the code diff applied: it merges cleanly with DEV-1856 and compiles. `cargo clippy --workspace --all-targets` gives no warnings.
+    - **For the merge:** rebasing onto main conflicts in `docs/help/serve.md`, because DEV-1856 rewrote the same Insights line (the won't-do wording). Keep main's wording and add this branch's clause after "reopening resets it". This is text only.
+    - Not UI work: no screenshots needed. No stray files and no second branch.
+  job: job-20261226T090754.521Z-97
+- date: 2026-12-26T10:01:30.454307+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1864` onto `main` conflicts in `docs/help/serve.md`; lotar aborted the rebase, `agent/DEV-1864` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
+- date: 2026-12-26T10:01:34.518022+00:00
+  author: automation
+  text: The merge agent's job job-20261226T100124.290Z-254 failed (lotar agent logs job-20261226T100124.290Z-254); the fix agent retries it on branch agent/DEV-1864.
+- date: 2026-12-26T10:02:59.604570+00:00
+  author: automation
+  text: The fix agent's job job-20261226T100249.066Z-284 failed (lotar agent logs job-20261226T100249.066Z-284); @fix-retry retries it on branch agent/DEV-1864.
+- date: 2026-12-26T10:05:23.762768+00:00
+  author: automation
+  text: 'The fix agent''s job job-20261226T100440.685Z-306 failed again (lotar agent logs job-20261226T100440.685Z-306). @fix-fable takes it in a new thread: it researches the failure and may split the ticket (owner 2026-12-19, STD-1179). A failure after that goes to the stuck list.'
+- date: 2026-12-26T10:05:58.993747+00:00
+  author: automation
+  text: 'Stuck: the fix job failed on its fix profile, on @fix-retry and on @fix-fable after research; last job job-20261226T100550.285Z-324 (lotar agent logs job-20261226T100550.285Z-324). It waits Blocked and unassigned on the stuck list (owner 2026-12-19, STD-1179, STD-1181): an agent that removes tag stuck and assigns @fix continues it.'
+- date: 2026-12-26T11:08:37.636294+00:00
+  author: claude
+  text: |-
+    The fix is rebased onto main and ready to merge; the merge conflict is gone.
+
+    - **Why the jobs failed:** the merge job and the three fix jobs after it stopped because the T3 Code server wasn't running (`server-runtime.json` missing). It runs again. None failed on the code.
+    - **Conflict:** only `docs/help/serve.md`. DEV-1856 (`3fad19e04`) had rewritten the same Insights line. I kept its `issue.wont_do_states` wording and added this ticket's clause.
+    - **Code:** same fix as the reviewed `5d00db6de`; `insights.rs` and `insights_tests.rs` merged without conflicts.
+    - **Rerun after the rebase:** 27 of 27 insights tests pass, lint is clean.
+    - **Overlap with main now:** none; the branch is one commit on top of `3fad19e04`.
+  report:
+    commits:
+    - hash: 1ad991e42
+      what: Insights open charts replay the status history (5d00db6de rebased onto main)
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/insights/)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run smoke
+      result: not_run
+      reason: test:changed picked no smoke spec; the merge runs the suite
+    next: Review, then merge
+  job: job-20261226T102754.850Z-26
+- date: 2026-12-26T12:52:19.547077+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `1ad991e42` (main `3fad19e04`...HEAD: `insights.rs`, `insights_tests.rs`, `docs/help/serve.md`), the ticket and its comments, and DEV-1856, the latest change on main to these files.
+    - **Same code as the reviewed `5d00db6de`:** `git range-diff` shows only the Insights line in `serve.md` differs. It keeps main's `issue.wont_do_states` wording and adds this ticket's clause.
+    - **Logic:** `closed_before` (`crates/lotar-lib/src/services/insights.rs:457`) replays the status moves through `done_keys`, which comes from the config's done states, not from status names. Once every recorded move is past, it falls back to `done_at`. Completed, lead time, cycle time and reopened are untouched.
+    - **Test:** `open_work_over_time_replays_reopened_tickets` covers every "Done when" case. The old `done_at`-only check would fail its reopened case.
+    - **Reran:** `cargo nextest run --cargo-profile dev -E 'test(/insights/)'` passes 27/27. `rustfmt --check` and `prettier --check` find nothing on the changed files. `worktree.ts create` ran.
+    - Not UI work, no stray files, one commit, no follow-ups to file.
+  job: job-20261226T110852.742Z-122
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7042399b2a8554557d712735b829efecdd80a97e0a9f53266ff0399d8a069847
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A24a7c35409b4457c419272e8695f4edda16a1e28fac8de49017316f20deef8d4
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A560fffbac63182f8a7b1b16b6493a1c7a0bedc937903c9e33d4567cda222e7dd
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A896b70fb5ed6a4bc8b6e74ba554fdf9107384b3624eadc0f9ac2324081ba6051
 description: |-
   The Insights charts "open work over time" and open bugs over time read only a ticket's last completion. A ticket that was done and then reopened is drawn as open for the whole time in between, so past values rise when a ticket is reopened.
 
@@ -60,6 +132,7 @@ description: |-
 tags:
 - health
 - spare
+- merge-retried
 history:
 - at: 2026-12-26T07:32:49.116031+00:00
   actor: claude
@@ -132,4 +205,130 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-26T09:08:08.680082+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A24a7c35409b4457c419272e8695f4edda16a1e28fac8de49017316f20deef8d4
+- at: 2026-12-26T09:11:05.383887+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1856"]}'
+- at: 2026-12-26T09:11:18.181055+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-passed
+- at: 2026-12-26T09:11:19.009921+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-passed
+    new: health, spare
+- at: 2026-12-26T10:01:33.775456+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+  - field: tags
+    old: health, spare
+    new: health, spare, merge-retried
+- at: 2026-12-26T10:02:54.188512+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+- at: 2026-12-26T10:02:58.433671+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@fix-retry'
+  - field: tags
+    old: health, spare, merge-retried
+    new: health, spare, merge-retried, fix-retried
+- at: 2026-12-26T10:05:23.165716+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix-retry'
+    new: '@fix-fable'
+  - field: tags
+    old: health, spare, merge-retried, fix-retried
+    new: health, spare, merge-retried, fix-retried, retry-fable
+- at: 2026-12-26T10:05:58.652576+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+  - field: assignee
+    old: '@fix-fable'
+  - field: tags
+    old: health, spare, merge-retried, fix-retried, retry-fable
+    new: health, spare, merge-retried, fix-retried, retry-fable, stuck
+- at: 2026-12-26T10:27:54.017388+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare, merge-retried, fix-retried, retry-fable, stuck
+    new: health, spare, merge-retried
+- at: 2026-12-26T10:27:54.565379+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-26T11:06:00.968806+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-26T11:06:06.444575+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A560fffbac63182f8a7b1b16b6493a1c7a0bedc937903c9e33d4567cda222e7dd
+- at: 2026-12-26T11:08:51.841518+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-26T12:51:22.606615+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A896b70fb5ed6a4bc8b6e74ba554fdf9107384b3624eadc0f9ac2324081ba6051
+- at: 2026-12-26T12:52:41.066482+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare, merge-retried
+    new: health, spare, merge-retried, review-passed
+- at: 2026-12-26T12:52:46.887913+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, merge-retried, review-passed
+    new: health, spare, merge-retried
 fix_provider: claude

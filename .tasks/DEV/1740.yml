@@ -1,11 +1,10 @@
 title: Check that landed tickets' worktrees go once the installed lotar has DEV-1712
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-24T15:02:10.808422+00:00
-modified: 2026-12-26T08:38:35.543696+00:00
+modified: 2026-12-26T11:04:17.278118+00:00
 due_date: 2026-12-25
 effort: 1.71pt
 relationships:
@@ -37,8 +36,41 @@ comments:
 
     - Due 2026-12-25 passed; installed `lotar 0.18.0-next.39` and DEV-1712 (`b0b99f1a3`) is on main and Done.
     - Ticket had no depends_on, so nothing continued it (LOCA-1622).
+- date: 2026-12-26T10:02:24.518651+00:00
+  author: automation
+  text: The fix agent's job job-20261226T100218.032Z-276 failed (lotar agent logs job-20261226T100218.032Z-276); @fix-retry retries it on branch agent/DEV-1740.
+- date: 2026-12-26T10:04:01.945697+00:00
+  author: automation
+  text: 'The fix agent''s job job-20261226T100322.961Z-296 failed again (lotar agent logs job-20261226T100322.961Z-296). @fix-fable takes it in a new thread: it researches the failure and may split the ticket (owner 2026-12-19, STD-1179). A failure after that goes to the stuck list.'
+- date: 2026-12-26T10:05:30.628296+00:00
+  author: automation
+  text: 'Stuck: the fix job failed on its fix profile, on @fix-retry and on @fix-fable after research; last job job-20261226T100525.785Z-316 (lotar agent logs job-20261226T100525.785Z-316). It waits Blocked and unassigned on the stuck list (owner 2026-12-19, STD-1179, STD-1181): an agent that removes tag stuck and assigns @fix continues it.'
+- date: 2026-12-26T11:03:33.600268+00:00
+  author: claude
+  text: |-
+    The cleanup works: landed tickets that wait for a deploy have no worktree any more. No files changed.
+
+    - **Installed:** `lotar 0.18.0-next.40`; `b0b99f1a3` is on `main`.
+    - **Count:** gairola 62 → 35, foundera 69 → 11 worktrees, main checkouts not counted.
+    - **Landed, still open, worktree gone (11):** `G-242`, `G-248`, `G-366`, `FND-377`, `FND-391` to `FND-395`, `FND-397`, `FND-398`.
+    - **Kept as intended:** every worktree with unlanded commits (such as `G-256`, still being merged). `FND-113` has landed but waits for your answer. `G-180` has landed too, but its branch moved on since and it is assigned to `@fix` again. None has uncommitted changes.
+    - **Two finished tickets still have theirs:** `G-80` and `G-200`. An old test server and a browser helper still run in them, and lotar doesn't remove a folder in use. I left both processes running and filed [STD-1471](https://standards.pyxzl.net/task/STD-1471), as no check reports this.
+    - **`STD-1436`:** its landed worktrees in both repos are in `~/.t3/worktrees`, outside lotar's cleanup.
+    - **Earlier failed jobs:** the T3 Code server wasn't running, not this work.
+  report:
+    checks:
+    - command: landing records of open tickets against their worktrees (gairola, foundera)
+      result: passed
+    - command: lotar agent worktree cleanup --dry-run (gairola, foundera)
+      result: passed
+    - command: lint and tests
+      result: not_run
+      reason: no files changed
+    next: None here; the leftover processes are STD-1471
+  job: job-20261226T102736.802Z-22
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7700cc3c75e3fedaf9b91cb49b272c9f5f70da0b49218e2c012294e09878d9bb
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8d5a070fa8cf9507d0f849d62afdcde5dd22e27139437f903ad160d108bd8d10
 description: |-
   Found: DEV-1712 (`b0b99f1a3`) removes a landed ticket's worktree before Done, but the installed `lotar 0.18.0-next.11` predates it. On 2026-12-24 after the merge: 62 gairola and 69 foundera worktrees.
 
@@ -47,8 +79,8 @@ description: |-
   Done: landed tickets waiting for a deploy have no worktree; ones with uncommitted or unlanded work keep theirs.
 tags:
 - health
-- spare
 - waits
+- spare
 history:
 - at: 2026-12-24T15:02:11.679364+00:00
   actor: claude
@@ -102,4 +134,115 @@ history:
   - field: status
     old: Blocked
     new: Todo
+- at: 2026-12-26T09:41:49.608910+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-26T09:41:52.038803+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare, waits
+    new: health, waits
+- at: 2026-12-26T09:41:59.670962+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, waits
+    new: health, waits, spare
+- at: 2026-12-26T09:42:07.046760+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-26T10:02:21.084747+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-26T10:02:23.127301+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@fix-retry'
+  - field: tags
+    old: health, waits, spare
+    new: health, waits, spare, fix-retried
+- at: 2026-12-26T10:04:01.293582+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix-retry'
+    new: '@fix-fable'
+  - field: tags
+    old: health, waits, spare, fix-retried
+    new: health, waits, spare, fix-retried, retry-fable
+- at: 2026-12-26T10:05:29.908060+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+  - field: assignee
+    old: '@fix-fable'
+  - field: tags
+    old: health, waits, spare, fix-retried, retry-fable
+    new: health, waits, spare, fix-retried, retry-fable, stuck
+- at: 2026-12-26T10:27:36.311758+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, waits, spare, fix-retried, retry-fable, stuck
+    new: health, waits, spare
+- at: 2026-12-26T10:27:36.575733+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-26T11:02:02.667846+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-26T11:02:05.838104+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8d5a070fa8cf9507d0f849d62afdcde5dd22e27139437f903ad160d108bd8d10
+- at: 2026-12-26T11:03:52.997334+00:00
+  actor: claude
+  changes:
+  - field: comment#6
+    old: |-
+      The cleanup works: landed tickets that wait for a deploy have no worktree any more. No files changed.
+
+      - **Installed:** `lotar 0.18.0-next.40`; `b0b99f1a3` is on `main`.
+      - **Count:** gairola 62 → 35, foundera 69 → 11 worktrees.
+      - **Landed, still open, worktree gone (10):** `G-242`, `G-248`, `G-366`, `FND-377`, `FND-391` to `FND-395`, `FND-397`, `FND-398`.
+      - **Kept as intended:** every worktree with unlanded commits (such as `G-256`, still being merged). `FND-113` has landed but waits for your answer. `G-180` has landed too, but its branch moved on since and its next job is due. None has uncommitted changes.
+      - **Two finished tickets still have theirs:** `G-80` and `G-200`. An old test server and a browser helper still run in them, and lotar doesn't remove a folder in use. I left both processes running and filed [STD-1471](https://standards.pyxzl.net/task/STD-1471), as no check reports this.
+      - **`STD-1436`:** its landed worktrees in both repos are in `~/.t3/worktrees`, outside lotar's cleanup; the health check covers them.
+      - **Earlier failed jobs:** the T3 Code server wasn't running, not this work.
+    new: |-
+      The cleanup works: landed tickets that wait for a deploy have no worktree any more. No files changed.
+
+      - **Installed:** `lotar 0.18.0-next.40`; `b0b99f1a3` is on `main`.
+      - **Count:** gairola 62 → 35, foundera 69 → 11 worktrees, main checkouts not counted.
+      - **Landed, still open, worktree gone (11):** `G-242`, `G-248`, `G-366`, `FND-377`, `FND-391` to `FND-395`, `FND-397`, `FND-398`.
+      - **Kept as intended:** every worktree with unlanded commits (such as `G-256`, still being merged). `FND-113` has landed but waits for your answer. `G-180` has landed too, but its branch moved on since and it is assigned to `@fix` again. None has uncommitted changes.
+      - **Two finished tickets still have theirs:** `G-80` and `G-200`. An old test server and a browser helper still run in them, and lotar doesn't remove a folder in use. I left both processes running and filed [STD-1471](https://standards.pyxzl.net/task/STD-1471), as no check reports this.
+      - **`STD-1436`:** its landed worktrees in both repos are in `~/.t3/worktrees`, outside lotar's cleanup.
+      - **Earlier failed jobs:** the T3 Code server wasn't running, not this work.
+- at: 2026-12-26T11:04:17.278118+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
 fix_provider: claude

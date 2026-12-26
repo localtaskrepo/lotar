@@ -1,0 +1,315 @@
+title: 'Insights guesses bug types from English words: a project whose bug type has another name gets no bug figures'
+status: Reviewing
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@review'
+created: 2026-12-26T11:13:32.552143+00:00
+modified: 2026-12-26T13:24:39.342047+00:00
+relationships:
+  related:
+  - DEV-1866
+  - DEV-1480
+comments:
+- date: 2026-12-26T13:23:55.154471+00:00
+  author: claude
+  text: |-
+    Insights now takes a project's bug types from the new setting `issue.bug_types`; the word lists in the server and the web UI are gone.
+
+    - **Setting:** a project list replaces the global one, `[]` means no bugs, and every entry must be in `issue.types` (case is ignored). A project with `bug_types: [Fehler]` gets reported, fixed and open bug figures.
+    - **Default, my choice:** without the setting, the type `Bug` counts. It keeps the figures of every project with the built-in types and needs no word list.
+    - **What it costs:** a project that relied on `Defect`, `Incident`, `Regression`, `Hotfix`, a plural or a name like `Production incident` loses those figures until it sets the key. `docs/help/config.md` says so under Upgrading, and `lotar config validate` points at the key while it is unset and the project has types beyond the built-in ones.
+    - **API:** open tasks in `/api/insights` have a new `bug` flag, set by each project's own setting. The Quality view counts that flag instead of matching `bug_types`, because two projects can treat the same type name differently.
+    - **Known limit:** the "Open bugs" tile's link filters by type name, so across projects its list can include tasks of a project that doesn't count that type.
+    - **Also changed:** the agent and agile templates set `bug_types: [Bug]`, copying a project or template carries the key, and this repo's `.tasks/DEV/config.yml` sets it.
+    - **Tests:** `dev1364_insights_route_test.rs` covers `Fehler`, an unset `Bug` project, other names and `[]`; its `Fehler` case failed before the fix. The web test is in `ProjectInsights.spec.ts`.
+    - **Overlap:** none; `main` had no newer commits when I committed.
+
+    Screenshots of the Quality view: a project with type `Fehler`, and one without bugs (`no-bugs`, new hint text). No two files are identical.
+
+    - [quality-after-dark-1440](https://lotar.pyxzl.net/api/attachments/h/8ac8062ec6265354f6ab689d2b6e0881/quality-after-dark-1440.png?project=DEV)
+    - [quality-after-dark-1920](https://lotar.pyxzl.net/api/attachments/h/1745de5b379f455a3d1600aee9b50a2f/quality-after-dark-1920.png?project=DEV)
+    - [quality-after-dark-390](https://lotar.pyxzl.net/api/attachments/h/e6918f091473305c4d1bc9130724d6a8/quality-after-dark-390.png?project=DEV)
+    - [quality-after-light-1440](https://lotar.pyxzl.net/api/attachments/h/6b38b2a659c89bd649f0867db0ff23c7/quality-after-light-1440.png?project=DEV)
+    - [quality-after-light-1920](https://lotar.pyxzl.net/api/attachments/h/7d0a089a82a1dd32e98b2c1459fec350/quality-after-light-1920.png?project=DEV)
+    - [quality-after-light-390](https://lotar.pyxzl.net/api/attachments/h/eb2ae89fe1774457427029182096f3d3/quality-after-light-390.png?project=DEV)
+    - [quality-before-dark-1440](https://lotar.pyxzl.net/api/attachments/h/15e219f3dd0211848ad859bd4d4b03c2/quality-before-dark-1440.png?project=DEV)
+    - [quality-before-dark-1920](https://lotar.pyxzl.net/api/attachments/h/bc78b6569c9580dbd1d5a5065aa84cd9/quality-before-dark-1920.png?project=DEV)
+    - [quality-before-dark-390](https://lotar.pyxzl.net/api/attachments/h/f70861b77cf4362ab860247f6c97e86a/quality-before-dark-390.png?project=DEV)
+    - [quality-before-light-1440](https://lotar.pyxzl.net/api/attachments/h/543706ace9c45c76ab4512f88670add7/quality-before-light-1440.png?project=DEV)
+    - [quality-before-light-1920](https://lotar.pyxzl.net/api/attachments/h/01bc76236c2b00a512fe95e86413c503/quality-before-light-1920.png?project=DEV)
+    - [quality-before-light-390](https://lotar.pyxzl.net/api/attachments/h/57f1bc4bbdb0f50165919ba6d819874f/quality-before-light-390.png?project=DEV)
+    - [quality-no-bugs-after-dark-1440](https://lotar.pyxzl.net/api/attachments/h/e139e672adea5d11471be8b2d22448c0/quality-no-bugs-after-dark-1440.png?project=DEV)
+    - [quality-no-bugs-after-dark-1920](https://lotar.pyxzl.net/api/attachments/h/d59b21b442eadfb1d679524789061fda/quality-no-bugs-after-dark-1920.png?project=DEV)
+    - [quality-no-bugs-after-dark-390](https://lotar.pyxzl.net/api/attachments/h/a2e130aa3dd7cd3e0910a815c3fab3ce/quality-no-bugs-after-dark-390.png?project=DEV)
+    - [quality-no-bugs-after-light-1440](https://lotar.pyxzl.net/api/attachments/h/2983c2b223215005ebda66968c03b501/quality-no-bugs-after-light-1440.png?project=DEV)
+    - [quality-no-bugs-after-light-1920](https://lotar.pyxzl.net/api/attachments/h/f26c76f1d071e2a00f87f12b0949bf95/quality-no-bugs-after-light-1920.png?project=DEV)
+    - [quality-no-bugs-after-light-390](https://lotar.pyxzl.net/api/attachments/h/90eac9b2cf029acefb73611c4a1ad3e7/quality-no-bugs-after-light-390.png?project=DEV)
+    - [quality-no-bugs-before-dark-1440](https://lotar.pyxzl.net/api/attachments/h/5a6ead34337df64c50eeab7dc6eda5b6/quality-no-bugs-before-dark-1440.png?project=DEV)
+    - [quality-no-bugs-before-dark-1920](https://lotar.pyxzl.net/api/attachments/h/86789ad6d789fbc145d565784a2c0655/quality-no-bugs-before-dark-1920.png?project=DEV)
+    - [quality-no-bugs-before-dark-390](https://lotar.pyxzl.net/api/attachments/h/4f99774f10dd06b89661b6ad16cf159f/quality-no-bugs-before-dark-390.png?project=DEV)
+    - [quality-no-bugs-before-light-1440](https://lotar.pyxzl.net/api/attachments/h/b418d02eab6e0dbb2b6bc92a0db62818/quality-no-bugs-before-light-1440.png?project=DEV)
+    - [quality-no-bugs-before-light-1920](https://lotar.pyxzl.net/api/attachments/h/400dde2eb8659c30ea76c172c892e918/quality-no-bugs-before-light-1920.png?project=DEV)
+    - [quality-no-bugs-before-light-390](https://lotar.pyxzl.net/api/attachments/h/71696a11b0d5e406521185759dadcdd2/quality-no-bugs-before-light-390.png?project=DEV)
+  report:
+    commits:
+    - hash: eea48d333
+      what: issue.bug_types replaces the guessed bug types
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest run (634 config, insights, init, template and golden tests)
+      result: passed
+    - command: npm test and npm run smoke in full
+      result: not_run
+      reason: the merge runs the full suites
+    next: review agent checks the change and the default
+  job: job-20261226T111647.795Z-130
+- date: 2026-12-26T13:24:36.270373+00:00
+  author: automation
+  text: 'Screenshot check passed: 24 shots, 2 views; the review starts (STD-1041)'
+  job: job-20261226T132427.817Z-254
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2eaefaab87584899fa7521e372b885ede3998daba08646ee60edd0e3f8984e63
+- attachment: quality-after-dark-1440.8ac8062ec6265354f6ab689d2b6e0881.png
+- attachment: quality-after-dark-1920.1745de5b379f455a3d1600aee9b50a2f.png
+- attachment: quality-after-dark-390.e6918f091473305c4d1bc9130724d6a8.png
+- attachment: quality-after-light-1440.6b38b2a659c89bd649f0867db0ff23c7.png
+- attachment: quality-after-light-1920.7d0a089a82a1dd32e98b2c1459fec350.png
+- attachment: quality-after-light-390.eb2ae89fe1774457427029182096f3d3.png
+- attachment: quality-before-dark-1440.15e219f3dd0211848ad859bd4d4b03c2.png
+- attachment: quality-before-dark-1920.bc78b6569c9580dbd1d5a5065aa84cd9.png
+- attachment: quality-before-dark-390.f70861b77cf4362ab860247f6c97e86a.png
+- attachment: quality-before-light-1440.543706ace9c45c76ab4512f88670add7.png
+- attachment: quality-before-light-1920.01bc76236c2b00a512fe95e86413c503.png
+- attachment: quality-before-light-390.57f1bc4bbdb0f50165919ba6d819874f.png
+- attachment: quality-no-bugs-after-dark-1440.e139e672adea5d11471be8b2d22448c0.png
+- attachment: quality-no-bugs-after-dark-1920.d59b21b442eadfb1d679524789061fda.png
+- attachment: quality-no-bugs-after-dark-390.a2e130aa3dd7cd3e0910a815c3fab3ce.png
+- attachment: quality-no-bugs-after-light-1440.2983c2b223215005ebda66968c03b501.png
+- attachment: quality-no-bugs-after-light-1920.f26c76f1d071e2a00f87f12b0949bf95.png
+- attachment: quality-no-bugs-after-light-390.90eac9b2cf029acefb73611c4a1ad3e7.png
+- attachment: quality-no-bugs-before-dark-1440.5a6ead34337df64c50eeab7dc6eda5b6.png
+- attachment: quality-no-bugs-before-dark-1920.86789ad6d789fbc145d565784a2c0655.png
+- attachment: quality-no-bugs-before-dark-390.4f99774f10dd06b89661b6ad16cf159f.png
+- attachment: quality-no-bugs-before-light-1440.b418d02eab6e0dbb2b6bc92a0db62818.png
+- attachment: quality-no-bugs-before-light-1920.400dde2eb8659c30ea76c172c892e918.png
+- attachment: quality-no-bugs-before-light-390.71696a11b0d5e406521185759dadcdd2.png
+description: |-
+  Insights decides which tickets are bugs by looking for the English words bug, defect, incident, regression or hotfix in the type name. A project that names its bug type differently, such as `Fehler` or `Problem`, gets no bug figures. `AGENTS.md` rules out reading roles from names (owner 2026-12-19, DEV-1480): they come from config.
+
+  **Reproduced** with `0.18.0-next.40`: a scratch project with `issue.types` `Feature,Fehler,Chore` and one `Fehler` ticket created and set to Done. `GET /api/insights?period=30d&tz=UTC` returns `bug_types: []`, `bugs_reported` 0, `bugs_fixed` 0, and `open_bugs` 0 for every day.
+
+  **Where:**
+  - `is_bug_type` in `crates/lotar-lib/src/services/insights.rs`
+  - the same word list again as `isBugType` in `view/utils/insightsMetrics.ts`, used by `view/components/insights/lenses/QualityLens.vue`
+
+  **Suggested:** a config key for bug types that works like `issue.waiting_states` (project list replaces the global one, an empty list switches it off). Projects without the key need a default that doesn't take away the bug figures they have today; say in the hand-off comment which default was chosen and why.
+
+  ## Done when
+  - [x] Which types count as bugs comes from a config key; no word list is left in the server or the web UI.
+  - [x] A test with a type such as `Fehler` set in that key gets reported, fixed and open bug figures from `/api/insights`.
+  - [x] A project with a `Bug` type and no new config keeps its bug figures, with a test.
+  - [x] The web UI uses the server's `bug_types` instead of its own check.
+  - [x] The key is in `docs/help/config-reference.md`, and `docs/openapi.json` and the API types agree if the response changes.
+tags:
+- insights
+- spare
+- ui
+history:
+- at: 2026-12-26T11:14:13.535115+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1480"]}'
+- at: 2026-12-26T11:16:45.954817+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: insights
+    new: insights, spare
+- at: 2026-12-26T11:16:46.832934+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-26T13:08:57.789017+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-26T13:08:59.920322+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2eaefaab87584899fa7521e372b885ede3998daba08646ee60edd0e3f8984e63
+- at: 2026-12-26T13:22:59.424440+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:quality-after-dark-1440.8ac8062ec6265354f6ab689d2b6e0881.png
+- at: 2026-12-26T13:22:59.555598+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:quality-after-dark-1920.1745de5b379f455a3d1600aee9b50a2f.png
+- at: 2026-12-26T13:22:59.681701+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:quality-after-dark-390.e6918f091473305c4d1bc9130724d6a8.png
+- at: 2026-12-26T13:22:59.834129+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:quality-after-light-1440.6b38b2a659c89bd649f0867db0ff23c7.png
+- at: 2026-12-26T13:22:59.977398+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:quality-after-light-1920.7d0a089a82a1dd32e98b2c1459fec350.png
+- at: 2026-12-26T13:23:00.122669+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:quality-after-light-390.eb2ae89fe1774457427029182096f3d3.png
+- at: 2026-12-26T13:23:00.247827+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:quality-before-dark-1440.15e219f3dd0211848ad859bd4d4b03c2.png
+- at: 2026-12-26T13:23:00.383082+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:quality-before-dark-1920.bc78b6569c9580dbd1d5a5065aa84cd9.png
+- at: 2026-12-26T13:23:00.504749+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:quality-before-dark-390.f70861b77cf4362ab860247f6c97e86a.png
+- at: 2026-12-26T13:23:00.628379+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:quality-before-light-1440.543706ace9c45c76ab4512f88670add7.png
+- at: 2026-12-26T13:23:00.774722+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:quality-before-light-1920.01bc76236c2b00a512fe95e86413c503.png
+- at: 2026-12-26T13:23:00.977386+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:quality-before-light-390.57f1bc4bbdb0f50165919ba6d819874f.png
+- at: 2026-12-26T13:23:01.137259+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:quality-no-bugs-after-dark-1440.e139e672adea5d11471be8b2d22448c0.png
+- at: 2026-12-26T13:23:01.281528+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:quality-no-bugs-after-dark-1920.d59b21b442eadfb1d679524789061fda.png
+- at: 2026-12-26T13:23:01.422627+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:quality-no-bugs-after-dark-390.a2e130aa3dd7cd3e0910a815c3fab3ce.png
+- at: 2026-12-26T13:23:01.556047+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:quality-no-bugs-after-light-1440.2983c2b223215005ebda66968c03b501.png
+- at: 2026-12-26T13:23:01.706107+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:quality-no-bugs-after-light-1920.f26c76f1d071e2a00f87f12b0949bf95.png
+- at: 2026-12-26T13:23:01.826303+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:quality-no-bugs-after-light-390.90eac9b2cf029acefb73611c4a1ad3e7.png
+- at: 2026-12-26T13:23:01.953850+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:quality-no-bugs-before-dark-1440.5a6ead34337df64c50eeab7dc6eda5b6.png
+- at: 2026-12-26T13:23:02.114790+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:quality-no-bugs-before-dark-1920.86789ad6d789fbc145d565784a2c0655.png
+- at: 2026-12-26T13:23:02.251009+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:quality-no-bugs-before-dark-390.4f99774f10dd06b89661b6ad16cf159f.png
+- at: 2026-12-26T13:23:02.418259+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:quality-no-bugs-before-light-1440.b418d02eab6e0dbb2b6bc92a0db62818.png
+- at: 2026-12-26T13:23:02.577310+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:quality-no-bugs-before-light-1920.400dde2eb8659c30ea76c172c892e918.png
+- at: 2026-12-26T13:23:02.713057+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:quality-no-bugs-before-light-390.71696a11b0d5e406521185759dadcdd2.png
+- at: 2026-12-26T13:23:03.663712+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T13:23:05.245003+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T13:23:06.677803+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T13:23:08.804233+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T13:23:10.528750+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T13:23:12.912027+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: insights, spare
+    new: insights, spare, ui
+- at: 2026-12-26T13:24:26.973528+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-26T13:24:39.342047+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+fix_provider: claude

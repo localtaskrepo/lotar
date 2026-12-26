@@ -1,0 +1,33 @@
+title: lotar stats --until <day> leaves out that day, while lotar agent usage counts it
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-26T13:19:17.965059+00:00
+modified: 2026-12-26T13:19:39.536062+00:00
+effort: 2.25pt
+relationships:
+  related:
+  - DEV-1877
+description: |-
+  `lotar stats ... --until <day>` leaves out the day it names. Seen with 0.18.0-next.40 on 2026-12-26, in a scratch project with a commit made that day:
+
+  - `lotar stats changed --since 2026-12-26 --until 2026-12-26`: "No tickets changed in the selected window"
+  - the same without `--until`: both tickets
+  - same result for `churn`, `authors` and `activity`, and with `--until today`
+
+  **Cause:** `parse_since_until` (`crates/lotar-core/src/utils/time.rs`) reads a day as its start, for `until` too. `lotar agent usage --until <day>` counts the day in full (`agent_usage_history.rs`, `time_bound`), so the two commands disagree. `docs/help/stats.md` doesn't mention the left-out day.
+
+  Proposal: `stats` counts the day in full as well.
+
+  ## Done when
+  - [ ] A day as `--until` (`2026-12-26`, `today`, `yesterday`) counts in full in every `lotar stats` command that takes it, with a test that failed before
+  - [ ] `--since <day> --until <day>` gives that one day
+  - [ ] An `--until` with a clock time, and relative ones such as `2 hours ago`, stay exact
+  - [ ] `docs/help/stats.md` and the `--until` help text say so
+history:
+- at: 2026-12-26T13:19:39.536062+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt

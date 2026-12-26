@@ -414,19 +414,28 @@ fn compile_pattern(pattern: &str) -> Result<regex::Regex, String> {
     })
 }
 
-/// Lowercase text with common Latin accents removed and whitespace runs kept
-/// as-is (phrase matching collapses them separately).
+/// Lowercase text with common Latin accents removed, also those stored as
+/// combining marks after their letter (DEV-1865), and whitespace runs kept
+/// as-is (phrase matching collapses them separately). Marks on letters outside
+/// Latin stay: `й` is another letter than `и`.
 pub fn fold(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for c in text.chars() {
         for lower in c.to_lowercase() {
             match fold_accent(lower) {
                 Some(plain) => out.push_str(plain),
+                None if is_combining_mark(lower) && out.ends_with(|base: char| base.is_ascii_alphabetic()) => {}
                 None => out.push(lower),
             }
         }
     }
     out
+}
+
+/// Whether a character is an accent on the letter before it (the Unicode block
+/// Combining Diacritical Marks).
+fn is_combining_mark(c: char) -> bool {
+    matches!(c, '\u{300}'..='\u{36f}')
 }
 
 /// Accent-free spelling for lowercase Latin-1 and Latin Extended-A letters.
@@ -710,6 +719,34 @@ mod tests {
         let task = doc("DOC-1", "Über die Straße zum Café", None, &[]);
         assert!(matches("uber strasse cafe", &task));
         assert!(matches("CAFÉ", &task));
+    }
+
+    #[test]
+    fn ignores_accents_stored_as_combining_marks() {
+        let composed = doc("DOC-1", "vier f\u{fc}r alle", None, &[]);
+        let decomposed = doc("DOC-2", "drei fu\u{308}r alle", None, &[]);
+        for task in [&composed, &decomposed] {
+            for word in ["fur", "f\u{fc}r", "fu\u{308}r", "FU\u{308}R"] {
+                assert!(matches(word, task), "{word:?} in {:?}", task.title);
+                assert!(matches(&format!("\"{word} alle\""), task), "phrase {word:?} in {:?}", task.title);
+                assert!(!matches(&format!("alle -{word}"), task), "-{word:?} in {:?}", task.title);
+            }
+        }
+        // Several marks on one letter.
+        assert!(matches("\"viet nam\"", &doc("DOC-3", "Vie\u{323}\u{302}t Nam", None, &[])));
+        // Patterns match the original text.
+        assert!(matches("/fu\u{308}r/", &decomposed));
+        assert!(!matches("/fur/", &decomposed));
+        assert!(!matches("/f\u{fc}r/", &decomposed));
+    }
+
+    #[test]
+    fn keeps_marks_on_letters_outside_latin() {
+        for (short_i, plain) in [("мо\u{439}", "мои"), ("мои\u{306}", "мо\u{438}\u{301}")] {
+            let task = doc("DOC-1", short_i, None, &[]);
+            assert!(matches(short_i, &task));
+            assert!(!matches(plain, &task));
+        }
     }
 
     #[test]

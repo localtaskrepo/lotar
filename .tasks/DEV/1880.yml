@@ -1,0 +1,46 @@
+title: Jira push turns code blocks in lists, and lists or headings next to text, into plain paragraphs
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+created: 2026-12-26T13:19:15.427758+00:00
+modified: 2026-12-26T13:19:40.017666+00:00
+effort: 2.25pt
+relationships:
+  related:
+  - DEV-1877
+  - DEV-1851
+description: |-
+  A sync push to Jira turns common Markdown in descriptions into plain text. Reproduced by running a copy of `crates/lotar-lib/src/services/sync_service/adf.rs` on its own, not against a Jira server.
+
+  | Markdown | What `text_to_adf` makes of it |
+  | --- | --- |
+  | Fenced code block inside a list item (a pull writes these itself) | One paragraph per line, with the literal fence and no indentation; a blank line in the code ends the list |
+  | `Steps:` directly followed by `- a` / `- b` | One paragraph with literal `- a` |
+  | `# Title` directly followed by text | One paragraph with literal `# Title` |
+  | Second paragraph of a list item (indented, after a blank line) | Leaves the list |
+  | `[wiki](https://en.wikipedia.org/wiki/Foo_(bar))` | Link without its last `)`, which stays as text |
+  | `~~~` fence | Not seen as code |
+
+  The first one also damages text that came from Jira: pull, push, pull changes the code's indentation.
+
+  **Cause:** a block runs to the next blank line, a fence counts only at column 0, and `parse_list` makes each continuation line its own trimmed paragraph. `docs/help/sync.md` names only bold, colours and mention links as lost.
+
+  Related, done: DEV-1851 (nested bullets).
+
+  ## Done when
+  - [ ] Each row above becomes the right Jira node (`codeBlock`, `bulletList`, `heading`, a second paragraph in the `listItem`, a whole link), with a test that failed before
+  - [ ] A code block in a list item, including one with a blank line, is unchanged after ADF to Markdown to ADF
+  - [ ] Existing `adf.rs` tests pass
+  - [ ] `docs/help/sync.md` names whatever is still lost
+history:
+- at: 2026-12-26T13:19:16.535237+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1851"]}'
+- at: 2026-12-26T13:19:40.017666+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt

@@ -1,15 +1,72 @@
 title: 'Search misses words whose accents are stored as separate characters: fur or für doesn''t find a decomposed für'
-status: Todo
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-26T07:32:48.437518+00:00
-modified: 2026-12-26T07:34:10.320385+00:00
+modified: 2026-12-26T13:10:02.152266+00:00
 effort: 2.24pt
 relationships:
   related:
   - DEV-1861
+  - DEV-1873
+comments:
+- date: 2026-12-26T10:02:00.281489+00:00
+  author: automation
+  text: The fix agent's job job-20261226T100142.171Z-262 failed (lotar agent logs job-20261226T100142.171Z-262); @fix-retry retries it on branch agent/DEV-1865.
+- date: 2026-12-26T10:03:55.225731+00:00
+  author: automation
+  text: 'The fix agent''s job job-20261226T100314.730Z-293 failed again (lotar agent logs job-20261226T100314.730Z-293). @fix-fable takes it in a new thread: it researches the failure and may split the ticket (owner 2026-12-19, STD-1179). A failure after that goes to the stuck list.'
+- date: 2026-12-26T10:04:55.746231+00:00
+  author: automation
+  text: 'Stuck: the fix job failed on its fix profile, on @fix-retry and on @fix-fable after research; last job job-20261226T100451.406Z-310 (lotar agent logs job-20261226T100451.406Z-310). It waits Blocked and unassigned on the stuck list (owner 2026-12-19, STD-1179, STD-1181): an agent that removes tag stuck and assigns @fix continues it.'
+- date: 2026-12-26T11:15:25.804749+00:00
+  author: claude
+  text: |-
+    Search now finds `für` whichever way the accent is stored, in the text and in the query.
+
+    - **Fix:** `fold` in `crates/lotar-core/src/utils/text_search.rs` drops combining marks (U+0300 to U+036F) after a Latin letter. Marks on other letters stay, so Cyrillic й still differs from и. No new dependency.
+    - **Ticket's searches, run with the built CLI on scratch tickets:** `fur`, `für`, `"fur alle"` and `"für alle"` each find both, with either form typed; `-für` excludes both; `/für/` still matches only the form typed.
+    - **Tests:** the new test failed before the fix and passes now; a second one covers й.
+    - **Earlier failed jobs:** all three stopped because the T3 Code server wasn't running, not because of the work.
+    - **Overlap with main:** none.
+    - **Left over:** single-character letters outside the accent table (`ț`, `ệ`) still keep their accent. Filed as [DEV-1873](https://lotar.pyxzl.net/task/DEV-1873).
+  report:
+    commits:
+    - hash: b8d0f1c10
+      what: search ignores accents stored as combining marks
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(text_search) or test(search_syntax)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI unit or smoke spec reaches the change
+    - command: npm run test:agent
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+  job: job-20261226T102800.397Z-27
+- date: 2026-12-26T13:09:45.353790+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `b8d0f1c10` (only `crates/lotar-core/src/utils/text_search.rs`), the ticket, fix comment, DEV-1873, and the last 5 commits to the file on main. Nothing on main changes what the fix relies on.
+    - **Logic:** `fold` drops U+0300–U+036F after an ASCII letter. It also handles several marks in a row, and precomposed letters are folded first. Folding runs before word splitting, so no word breaks at a mark. Regex still matches `raw` text.
+    - **Done when:** the test covers all five boxes: four forms in text and query, phrase, `-word`, regex. Cyrillic й/и stays distinct.
+    - **Fails before fix:** I removed the new match arm, and `ignores_accents_stored_as_combining_marks` failed. Then I restored the file (`git status` clean).
+    - **Reran:** `cargo nextest run -p lotar-core -E 'test(/text_search/) | test(/search_syntax/)'` (22 passed), `cargo clippy -p lotar-core --all-targets` (clean), `rustfmt --check` (ok). `worktree.ts create` ran.
+    - **No UI:** no UI change, so no screenshots needed. Letters stored as one character beyond Latin Extended-A are already in DEV-1873. No new findings.
+  job: job-20261226T111618.172Z-127
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A380e52682632a835736925f804044cb736d037131147755c0d5ad305dac5b0e5
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab613f5364e8085f6311b06bc1e9aa027a961efa0db8dab03d600cc5042cbb03a
 description: |-
   An accented letter can be stored as one character (`ü`, U+00FC) or as the letter plus a combining mark (`u` + U+0308). Text copied from macOS file names often has the second form. Both look the same, but the search treats them as different, although `docs/help/list.md` says accents don't matter.
 
@@ -18,11 +75,11 @@ description: |-
   **Reproduced** with `0.18.0-next.38`: two tickets, "drei für alle" (title with `u` + U+0308) and "vier für alle" (U+00FC). `lotar list fur`, `lotar list für`, `lotar list '"fur alle"'` and `lotar list '"für alle"'` each find only the second. Words of four or more letters can still match through typo tolerance, but phrases, exclusions (`-für`) and short words never do.
 
   ## Done when
-  - [ ] Each of the four searches finds both tickets, whichever form the query itself uses.
-  - [ ] `-für` excludes both.
-  - [ ] Letters outside Latin (such as Cyrillic й) match as they do today when query and text use the same form.
-  - [ ] Regular expressions still match the original text, as the help says.
-  - [ ] A test in the search module that fails before the fix covers both forms in the text and in the query.
+  - [x] Each of the four searches finds both tickets, whichever form the query itself uses.
+  - [x] `-für` excludes both.
+  - [x] Letters outside Latin (such as Cyrillic й) match as they do today when query and text use the same form.
+  - [x] Regular expressions still match the original text, as the help says.
+  - [x] A test in the search module that fails before the fix covers both forms in the text and in the query.
 tags:
 - health
 - spare
@@ -48,3 +105,108 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-26T10:01:57.064542+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-26T10:01:59.366914+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@fix-retry'
+  - field: tags
+    old: health, spare
+    new: health, spare, fix-retried
+- at: 2026-12-26T10:03:54.656403+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix-retry'
+    new: '@fix-fable'
+  - field: tags
+    old: health, spare, fix-retried
+    new: health, spare, fix-retried, retry-fable
+- at: 2026-12-26T10:04:55.338406+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+  - field: assignee
+    old: '@fix-fable'
+  - field: tags
+    old: health, spare, fix-retried, retry-fable
+    new: health, spare, fix-retried, retry-fable, stuck
+- at: 2026-12-26T10:27:59.945181+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare, fix-retried, retry-fable, stuck
+    new: health, spare
+- at: 2026-12-26T10:28:00.169545+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-26T11:07:40.474176+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-26T11:07:50.329717+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A380e52682632a835736925f804044cb736d037131147755c0d5ad305dac5b0e5
+- at: 2026-12-26T11:11:14.501877+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1873"]}'
+- at: 2026-12-26T11:15:05.770226+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T11:15:22.434146+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +4 -4 lines
+- at: 2026-12-26T11:16:15.757765+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-26T13:08:35.253311+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab613f5364e8085f6311b06bc1e9aa027a961efa0db8dab03d600cc5042cbb03a
+- at: 2026-12-26T13:10:00.894181+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-passed
+- at: 2026-12-26T13:10:02.152266+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-passed
+    new: health, spare
+fix_provider: claude
