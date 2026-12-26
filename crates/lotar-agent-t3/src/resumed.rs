@@ -523,8 +523,10 @@ fn adopt(
     }
     let mut record = session_of(&resumed.thread).ok_or_else(|| "no harnessmux session has the thread".to_string())?;
     let name = record.name.clone();
-    // The session's turn runs in T3 Code: its resume follows the thread's run
-    // instead of sending a turn.
+    // The thread's run is a turn of its own, which T3 Code started: recorded as
+    // one cut off, the session's resume follows it instead of sending a prompt.
+    // harnessmux follows only a turn the record counts and the log hasn't ended.
+    record.turns += 1;
     record.state = harnessmux::SessionState::Running;
     record.owner_pid = None;
     crate::services::agent_runner::registry().save(&record).map_err(|err| err.to_string())?;

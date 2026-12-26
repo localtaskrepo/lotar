@@ -1,16 +1,18 @@
 title: Jira push turns code blocks in lists, and lists or headings next to text, into plain paragraphs
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-26T13:19:15.427758+00:00
-modified: 2026-12-26T13:29:12.046463+00:00
+modified: 2026-12-26T13:53:52.058524+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1877
   - DEV-1851
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5e494b7c565b2cd63ea9a7484107a36ef6fdd9b6b43f42624bf3dd5bf80a0298
 description: |-
   A sync push to Jira turns common Markdown in descriptions into plain text. Reproduced by running a copy of `crates/lotar-lib/src/services/sync_service/adf.rs` on its own, not against a Jira server.
 
@@ -58,3 +60,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-26T13:53:45.389240+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-26T13:53:52.058524+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5e494b7c565b2cd63ea9a7484107a36ef6fdd9b6b43f42624bf3dd5bf80a0298
