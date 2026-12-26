@@ -1,11 +1,10 @@
 title: Jira push turns an empty numbered item into text 2. and joins adjacent bullet lists
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-26T15:58:42.339846+00:00
-modified: 2026-12-26T18:04:37.067332+00:00
+modified: 2026-12-26T18:09:15.436686+00:00
 effort: 2.25pt
 relationships:
   depends_on:
@@ -14,6 +13,7 @@ relationships:
   - DEV-1880
   - DEV-1868
   - DEV-1883
+  - DEV-1523
 comments:
 - date: 2026-12-26T16:30:04.635359+00:00
   author: claude
@@ -90,9 +90,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51984266262, on `b8cf31d43f7d` before a clean rebase'
+- date: 2026-12-26T18:08:45.371622+00:00
+  author: automation
+  text: DEV-1893 is on main (`@localtaskrepo/lotar` at `2bab25b02`, `step lotar` at `cb2ec637e`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 2bab25b0262ad9249362116f8f05f70383736985
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4901461dd4f4e7a995ca3e2a210019966b030836bb89aecdb380eff4e2e3e75f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A194a4806aa2b3d79892b06dbcef35e0c1a576a82825f2ec9c5eeac195845bea7
+releases:
+- 34
 description: |-
   Found reviewing DEV-1880 (`crates/lotar-lib/src/services/sync_service/adf.rs` on `agent/DEV-1880`), by probing `adf_to_text` / `text_to_adf` in a scratch test.
 
@@ -112,7 +124,6 @@ description: |-
 tags:
 - sync
 - spare
-- live-pending
 history:
 - at: 2026-12-26T15:58:44.195141+00:00
   actor: claude
@@ -209,4 +220,37 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1883"]}'
+- at: 2026-12-26T18:08:43.951792+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-26T18:08:49.449096+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-26T18:08:57.265076+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: sync, spare, live-pending
+    new: sync, spare, live-closing
+- at: 2026-12-26T18:09:03.694487+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-26T18:09:14.029507+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-26T18:09:15.436686+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: sync, spare, live-closing
+    new: sync, spare
 fix_provider: claude

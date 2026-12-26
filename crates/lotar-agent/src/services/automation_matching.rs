@@ -572,6 +572,13 @@ fn matches_field_map(
 /// The relationship kinds a condition can name.
 const RELATIONSHIP_FIELDS: [&str; 7] = ["depends_on", "blocks", "related", "children", "fixes", "parent", "duplicate_of"];
 
+/// Every field a condition can name besides custom fields, aliases included
+/// (DEV-1884): what [`matches_field_map`] knows.
+pub(crate) fn condition_fields<'a>() -> impl Iterator<Item = &'a str> {
+    let others = ["labels", "task_type", "sprint", "sprints", "release", "releases"];
+    CHANGE_FIELDS.into_iter().chain(others).chain(PAST_MOMENTS).chain(RELATIONSHIP_FIELDS)
+}
+
 /// The links of a relationship kind (`depends_on`, `parent`, ...), `None`
 /// for a name that is not one. A missing link is `Some(None)`.
 fn relationship_value(field: &str, current: &TaskDTO) -> Option<Option<AutomationValue>> {
@@ -852,9 +859,12 @@ fn resolve_date_reference(s: &str) -> Option<Date> {
     crate::utils::time::parse_human_datetime_to_utc(s).ok().map(time::local_date)
 }
 
+/// The fields [`past_moment`] knows.
+const PAST_MOMENTS: [&str; 3] = ["created", "modified", "status_changed"];
+
 /// Whether `field` is one [`past_moment`] knows.
 pub(crate) fn is_past_moment(field: &str) -> bool {
-    matches!(field.to_lowercase().as_str(), "created" | "modified" | "status_changed")
+    PAST_MOMENTS.contains(&field.to_lowercase().as_str())
 }
 
 /// Fields that name a moment in the task's past: when it was created, last

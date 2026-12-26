@@ -13,6 +13,7 @@ pub mod agent_log_service;
 pub mod agent_queue_service;
 pub mod agent_runner;
 pub mod agent_usage_history;
+mod automation_condition_names;
 pub mod automation_matching;
 pub mod automation_service;
 pub mod automation_validation;

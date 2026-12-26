@@ -1,14 +1,15 @@
 title: 'Search keeps accents on letters beyond Latin Extended-A: frati doesn''t find frați, viet doesn''t find việt'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-26T11:11:13.029097+00:00
-modified: 2026-12-26T17:47:22.863608+00:00
+modified: 2026-12-26T18:16:43.491840+00:00
 relationships:
   related:
   - DEV-1865
+  - DEV-1883
+  - DEV-1523
 comments:
 - date: 2026-12-26T13:13:12.998329+00:00
   author: claude
@@ -53,9 +54,53 @@ comments:
     - **Merge:** rebasing onto main drops `b8d0f1c10` and applies cleanly (`git merge-tree --merge-base b8d0f1c10 main HEAD`). A plain merge against the old merge base would conflict.
     - **Findings:** none. No stray files.
   job: job-20261226T174559.926Z-37
+- date: 2026-12-26T18:13:00.042778+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1873` is in `main`.
+
+    - Left `b8d0f1c10f73` out of the rebase: an old copy of a commit that `main` has amended
+    - Rebased `agent/DEV-1873` onto `main` (`cd86b50bd91f`): `e3ba8df8e7f4`
+    - Waited 2 min after CI for the merge of DEV-1883 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 16 min on `e3ba8df8e7f4`: https://github.com/localtaskrepo/lotar/actions/runs/51984928372
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1873` onto `main` (`03e8b0f0fbca`): `fc033b5dafd2`
+    - The CI run passed on `e3ba8df8e7f4`, and the rebase onto `main` was clean: `fc033b5dafd2` landed without a new run
+    - Fast-forwarded `main` to `fc033b5dafd2`
+    - Amended the pending `.tasks` changes into the merged commit: `cb2ec637e052`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[search:accents-beyond-latin-extended-a]`
+  report:
+    commits:
+    - hash: cb2ec637e
+      what: 'DEV-1873 Search keeps accents on letters beyond Latin Extended-A: frati doesn''t find frați, viet doesn''t find việt'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51984928372, on `e3ba8df8e7f4` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51984928372, on `e3ba8df8e7f4` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51984928372, on `e3ba8df8e7f4` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-26T18:16:09.175063+00:00
+  author: automation
+  text: DEV-1873 is on main (`@localtaskrepo/lotar` at `cb2ec637e`, `step lotar` at `cb2ec637e`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: cb2ec637e052ecb0fd52fd5a68f7413280b43321
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8e707776df8c6c0d601f048006fc700d9c91adbf29b6d23da96b83e7da1a48d2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4b3e7a2a56c7ce184835db58c9e42525f0ceb2190c37775822e8a458608da631
+releases:
+- 34
 description: |-
   `docs/help/list.md` says accents don't matter, but `fold_accent` in `crates/lotar-core/src/utils/text_search.rs` lists only Latin-1 and Latin Extended-A letters. Single-character letters outside it keep their accent: Romanian `ș` `ț` (U+0219, U+021B), Vietnamese `ệ` (U+1EC7), `ǎ`.
 
@@ -131,5 +176,49 @@ history:
     new: '@merge'
   - field: tags
     old: health, spare, review-passed
+    new: health, spare
+- at: 2026-12-26T18:13:04.381007+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1883"]}'
+- at: 2026-12-26T18:13:17.230942+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, live-pending
+- at: 2026-12-26T18:16:08.302318+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-26T18:16:10.356713+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-26T18:16:12.114950+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-closing
+- at: 2026-12-26T18:16:14.062458+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-26T18:16:42.309936+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-26T18:16:43.491840+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-closing
     new: health, spare
 fix_provider: claude

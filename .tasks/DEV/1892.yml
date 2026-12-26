@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-26T15:43:41.291185+00:00
-modified: 2026-12-26T18:02:54.457372+00:00
+modified: 2026-12-26T18:17:57.585575+00:00
 effort: 2.25pt
 relationships:
   depends_on:
@@ -15,14 +15,21 @@ relationships:
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1051478d7fa410f275f3ff0ae569582e24a2375b8c6ddddfe01849257739ec76
 description: |-
-  While this Mac's T3 Code server is down, a DEV-1871 runner pause also holds queued `t3` jobs that would run on an agent host, whose own server may be up.
+  A `t3` job on an agent host starts and is followed through this Mac's T3 Code server. When that server is down, such a job failed into the retry ladder instead of pausing like the other `t3` jobs (DEV-1871).
+
+  This ticket first asked for the opposite: let the runner pause pass jobs bound for a host, because the host's own server may be up. That would send them into the same failure, so the pause rightly holds them.
 
   ## Found
-  - Review of DEV-1871: the queue and dispatch check pauses with `JobScope.runner` = the profile's runner before host placement (`dispatch.rs` scope, `agent_queue_service.rs` `entry_route`); only a running job's `pause_scope` clears the runner for a host job. The fix agent named this in its hand-off.
+  - harnessmux connects to this Mac's T3 Code server for every session and passes the host's environment ID along (`src/backend/t3.rs` `try_call`, `connected`).
+  - `t3 environment list` asks the host directly, so placement can still choose the host while this Mac's server is down.
+  - `pause_scope` cleared the runner of a job on a host, so its failure wasn't recognised and its success didn't end the pause.
 
   ## Done when
-  - [ ] A `t3` queue entry that placement sends to an agent host isn't held by this machine's `runner` pause.
-  - [ ] A test covers it.
+  - [ ] A `t3` job on an agent host that fails because this Mac's T3 Code server is down ends as `paused` and opens the `runner` pause.
+  - [ ] A `t3` job that completes on an agent host ends that pause.
+  - [ ] A failure of the host's own T3 Code still fails the job.
+  - [ ] Queued `t3` jobs bound for a host stay held by the pause; `docs/help/agent.md` says so.
+  - [ ] A test covers the first three.
 tags:
 - agents
 - spare
@@ -59,3 +66,8 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1051478d7fa410f275f3ff0ae569582e24a2375b8c6ddddfe01849257739ec76
+- at: 2026-12-26T18:17:57.585575+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +11 -4 lines

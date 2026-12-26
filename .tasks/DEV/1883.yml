@@ -1,11 +1,10 @@
 title: 'Closed sprints: velocity, review, stats and summary change when a ticket is finished after the close, the burndown doesn''t'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-26T14:05:03.524400+00:00
-modified: 2026-12-26T18:04:42.478729+00:00
+modified: 2026-12-26T18:13:04.384840+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -17,6 +16,8 @@ relationships:
   - DEV-1868
   - DEV-1871
   - DEV-1893
+  - DEV-1523
+  - DEV-1873
 comments:
 - date: 2026-12-26T17:24:36.488870+00:00
   author: claude
@@ -116,6 +117,16 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51984148731, on `bff42fb59a88` before a clean rebase'
+- date: 2026-12-26T18:07:46.457182+00:00
+  author: automation
+  text: DEV-1883 is on main (`@localtaskrepo/lotar` at `03e8b0f0f`, `step lotar` at `cb2ec637e`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 03e8b0f0fbca3d4c832edc7b0d114184f9900ec7
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A15336d5076ae373bbc606f75ea7beb9ade19217de922849cc805d497b7c68148
 - attachment: sprint-health-after-dark-1440.ac1b243e309fd924d6fd2c4c608fef16.png
@@ -131,6 +142,8 @@ references:
 - attachment: sprint-health-before-light-1920.fbbd11cb844d506118c8ba72379ec1ff.png
 - attachment: sprint-health-before-light-390.b5c231e13a809096ad1a439e6e50b10c.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8709f5c4503559f281daa4479eb46317f87e0bb3d181c1206ffe68f66cf59b39
+releases:
+- 34
 description: |-
   A closed sprint's velocity, review, stats and summary change when one of its tickets is finished after the close. A sprint that ended with 6 of 9 points later reads 9 of 9, 100%, and the velocity average rises with it. The burndown doesn't change (DEV-1720), so the reports contradict each other. Found in the spare pass DEV-1882 (2026-12-26, lotar 0.18.0-next.40).
 
@@ -174,7 +187,6 @@ description: |-
 tags:
 - spare
 - ui
-- live-pending
 history:
 - at: 2026-12-26T14:05:33.029192+00:00
   actor: claude
@@ -270,4 +282,42 @@ history:
   - field: tags
     old: spare, ui
     new: spare, ui, live-pending
+- at: 2026-12-26T18:07:43.255365+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-26T18:07:55.568934+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-26T18:08:10.211336+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, ui, live-pending
+    new: spare, ui, live-closing
+- at: 2026-12-26T18:08:17.436335+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-26T18:08:32.636967+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-26T18:08:34.402141+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, ui, live-closing
+    new: spare, ui
+- at: 2026-12-26T18:13:04.384840+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1873"]}'
 fix_provider: claude

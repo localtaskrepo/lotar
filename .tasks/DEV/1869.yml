@@ -1,23 +1,57 @@
 title: Sprint review, stats and summary keep a config parameter they no longer read
-status: Todo
+status: Reviewing
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-26T09:39:14.438657+00:00
-modified: 2026-12-26T14:43:24.469062+00:00
+modified: 2026-12-26T18:13:08.262576+00:00
 effort: 1.71pt
 relationships:
   depends_on:
   - DEV-1863
   related:
   - DEV-1863
+comments:
+- date: 2026-12-26T18:12:48.898040+00:00
+  author: claude
+  text: |-
+    The sprint reports no longer take a config they don't read; output and errors stay the same.
+
+    - **Removed** from `compute_sprint_review`, `compute_sprint_stats` and `compute_sprint_summary`, and from their CLI, REST and MCP callers.
+    - **Added to the scope:** `compute_sprint_burndown` and `compute_velocity` had the same unread parameter, so it is gone there too.
+    - **Kept on purpose:** the callers still load `config.yml`, only to check it. The done lookup (`resolve_task_done_sets`) ignores a config error, so without that check a broken config would show a report with 0 done instead of an error.
+    - **New test** for that: `broken_config_fails_the_sprint_reports` in `dev58_typed_error_mapping_test.rs` covers REST, MCP and the CLI.
+    - No other repo in `~/Development` calls these functions; no overlap with `main`.
+    - No durable guidance finding.
+  report:
+    commits:
+    - hash: ea7633f81
+      what: sprint reports no longer take a config
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: each of its seven parts run on its own
+    - command: cargo nextest run (sprint, velocity, burndown and dev58/21/1720/1883/1696 tests)
+      result: passed
+      reason: '232'
+    - command: npm run test:changed
+      result: passed
+      reason: 4 smoke specs, 15 tests
+    - command: npm test (full)
+      result: not_run
+      reason: the merge runs it
+    next: Review on another model
+  job: job-20261226T180541.135Z-19
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0c8b5038fdf6b216133f3d96e963c6a9c906c66862f53637149139d9ace1feb0
 description: |-
-  DEV-1863 stopped reading the config in `compute_sprint_review`, `compute_sprint_stats` and `compute_sprint_summary` (`crates/lotar-tasks/src/services/sprint_reports.rs`) but left the parameter as `_config`. The callers in the CLI (`cli/handlers/sprint/reporting/details/handlers.rs`), REST (`routes/sprints.rs`, `routes/mod.rs`) and MCP (`mcp/server/handlers/sprints.rs`) still build and pass it.
+  DEV-1863 stopped reading the config in `compute_sprint_review`, `compute_sprint_stats` and `compute_sprint_summary` (`crates/lotar-tasks/src/services/sprint_reports.rs`) but left the parameter as `_config`. The callers in the CLI (`cli/handlers/sprint/reporting/details/handlers.rs`), REST (`routes/sprints.rs`, `routes/mod.rs`) and MCP (`mcp/server/handlers/sprints.rs`) still build and pass it. `compute_sprint_burndown` and `compute_velocity` carry the same unread parameter.
 
   ## Done when
-  - [ ] The three functions take no config parameter, and their callers stop passing one (and resolving it, where nothing else uses it).
-  - [ ] `npm run lint` and the sprint tests pass.
+  - [x] The three functions, and `compute_sprint_burndown` and `compute_velocity`, take no config parameter, and their callers stop passing one (and resolving it, where nothing else uses it).
+  - [x] A broken `config.yml` still fails as before in CLI, REST (500) and MCP (`Failed to load config`): the callers keep the load as a check, because the done lookup itself ignores a config error and would report 0 done.
+  - [x] `npm run lint` and the sprint tests pass.
 tags:
 - cleanup
 - spare
@@ -43,3 +77,44 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-26T18:06:33.986426+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-26T18:06:40.004874+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0c8b5038fdf6b216133f3d96e963c6a9c906c66862f53637149139d9ace1feb0
+- at: 2026-12-26T18:07:28.366040+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +3 -2 lines
+- at: 2026-12-26T18:12:42.546996+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T18:12:44.580027+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T18:12:45.976258+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T18:13:08.262576+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

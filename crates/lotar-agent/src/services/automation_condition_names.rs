@@ -1,0 +1,176 @@
+//! Warns about a condition name that is neither a condition field nor a
+//! custom field the scope declares (DEV-1884). Such a condition never
+//! matches, so under `not:` its rule acts on the tickets it should skip.
+use crate::automation::types::{AutomationConditionGroup, AutomationFile};
+use crate::config::persistence::existing_projects;
+use crate::config::resolution::config_for_project_strict;
+use crate::config::types::ResolvedConfig;
+use crate::config::validation::errors::{ValidationError, ValidationResult};
+use crate::services::automation_matching::condition_fields;
+use crate::storage::layout::ArchiveFilter;
+use crate::storage::{TaskFilter, manager::Storage};
+use crate::utils::custom_fields::{FINDING_BUNDLE_FIELD, FINDING_FIELD, FINDING_SEEN_FIELD};
+use crate::utils::fields::is_reserved_field;
+use crate::utils::text_search::typo_distance;
+use std::cell::OnceCell;
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
+
+/// Add a warning for each unknown condition name of the rules in `file`, the
+/// file of `project` (else the repository's, whose rules run for every project).
+pub(crate) fn warn_unknown_names(tasks_dir: &Path, project: Option<&str>, file: &AutomationFile, config: &ResolvedConfig, result: &mut ValidationResult) {
+    if file.automation.rules().iter().all(|rule| rule.when.is_none()) {
+        return;
+    }
+    let scope = Scope::new(tasks_dir, project, config);
+    for (index, rule) in file.automation.rules().iter().enumerate() {
+        let mut problems = BTreeSet::new();
+        if let Some(group) = rule.when.as_ref() {
+            scope.check_group(group, &mut problems);
+        }
+        let name = rule.name.clone().unwrap_or_else(|| format!("Rule {}", index + 1));
+        for problem in problems {
+            result.add_error(ValidationError::warning(Some("automation".to_string()), format!("Rule '{name}': {problem}")));
+        }
+    }
+}
+
+/// The custom fields the rules of a scope can name.
+struct Scope<'a> {
+    project: Option<&'a str>,
+    /// The task folders whose tickets the rules run for.
+    folders: Vec<PathBuf>,
+    /// The custom fields declared there, as they are spelled.
+    declared: BTreeSet<String>,
+    /// Any other name may be a custom field too: a project allows any, or
+    /// not every project's config is known.
+    open: bool,
+    /// The custom fields the tickets have, in lowercase; read when needed.
+    used: OnceCell<BTreeSet<String>>,
+}
+
+impl<'a> Scope<'a> {
+    fn new(tasks_dir: &Path, project: Option<&'a str>, config: &ResolvedConfig) -> Self {
+        let own = [FINDING_FIELD, FINDING_SEEN_FIELD, FINDING_BUNDLE_FIELD].map(str::to_string);
+        let mut scope = Self { project, folders: vec![tasks_dir.to_path_buf()], declared: BTreeSet::from(own), open: false, used: OnceCell::new() };
+        scope.declare(config);
+        if project.is_some() {
+            return scope;
+        }
+        // The other folders of an instance run its rules too.
+        let served = crate::config::instance::other_served(tasks_dir);
+        let serves = crate::config::persistence::load_global_config(Some(tasks_dir)).is_ok_and(|config| config.server_serve.is_some());
+        scope.open |= serves && served.is_empty();
+        for folder in &served {
+            scope.declare_from(folder, None);
+        }
+        scope.folders.extend(served);
+        for folder in scope.folders.clone() {
+            for prefix in existing_projects(&folder) {
+                scope.declare_from(&folder, Some(&prefix));
+            }
+        }
+        scope
+    }
+
+    fn declare_from(&mut self, tasks_dir: &Path, project: Option<&str>) {
+        match config_for_project_strict(tasks_dir, project) {
+            Ok(config) => self.declare(&config),
+            Err(_) => self.open = true,
+        }
+    }
+
+    fn declare(&mut self, config: &ResolvedConfig) {
+        self.open |= config.custom_fields.has_wildcard();
+        self.declared.extend(config.custom_fields.values.iter().filter(|name| *name != "*").cloned());
+    }
+
+    fn check_group(&self, group: &AutomationConditionGroup, problems: &mut BTreeSet<String>) {
+        for entry in group.all.iter().flatten().chain(group.any.iter().flatten()).chain(group.not.as_deref()).chain(group.current.as_deref()) {
+            self.check_group(entry, problems);
+        }
+        for name in group.fields.keys().chain(group.changes.iter().flat_map(|changes| changes.keys())) {
+            // `field:<name>` names a custom field.
+            let custom = name.split_once(':').filter(|(prefix, _)| prefix.trim().eq_ignore_ascii_case("field")).map(|(_, rest)| rest.trim());
+            problems.extend(match custom {
+                Some(custom) => self.custom_problem(custom),
+                None => self.field_problem(name),
+            });
+        }
+        problems.extend(group.custom_fields.keys().filter_map(|name| self.custom_problem(name)));
+    }
+
+    /// What is wrong with `name` where a condition field or a custom field can stand.
+    fn field_problem(&self, name: &str) -> Option<String> {
+        if is_condition_field(name) || self.is_declared(name) {
+            return None;
+        }
+        if self.open && (closest_field(name).is_none() || self.is_used(name)) {
+            return None;
+        }
+        let names = condition_fields().chain(self.declared.iter().map(String::as_str));
+        let hint = reserved_field(name).or_else(|| closest(name, names)).map(|closest| format!("; did you mean '{closest}'?")).unwrap_or_default();
+        let what = if self.open {
+            "not a condition field, and no ticket has a custom field of that name"
+        } else {
+            "neither a condition field nor a declared custom field"
+        };
+        Some(format!("'{name}' is {what}, so the condition never matches{hint}"))
+    }
+
+    /// What is wrong with `name` where only a custom field can stand.
+    fn custom_problem(&self, name: &str) -> Option<String> {
+        if self.is_declared(name) {
+            return None;
+        }
+        // A project that allows any field can have one named `sprint`, but none named `tags`.
+        let possible = is_condition_field(name) && is_reserved_field(name).is_none();
+        let field = closest_field(name);
+        if self.open && (possible || field.is_none() || self.is_used(name)) {
+            return None;
+        }
+        let declared = if is_condition_field(name) { None } else { closest(name, self.declared.iter().map(String::as_str)) };
+        let hint = match (declared, field) {
+            (Some(closest), _) => format!("; did you mean '{closest}'?"),
+            (None, Some(field)) => format!("; did you mean the condition field '{field}', outside custom_fields?"),
+            (None, None) => String::new(),
+        };
+        let what = if self.open { "a custom field no ticket has" } else { "not a declared custom field" };
+        Some(format!("'{name}' is {what}, so the condition never matches{hint}"))
+    }
+
+    fn is_declared(&self, name: &str) -> bool {
+        self.declared.iter().any(|declared| declared.eq_ignore_ascii_case(name))
+    }
+
+    /// Whether a ticket of the scope, archived ones included, has the custom field `name`.
+    fn is_used(&self, name: &str) -> bool {
+        let used = self.used.get_or_init(|| {
+            let filter = TaskFilter { project: self.project.map(str::to_string), archived: ArchiveFilter::All, ..TaskFilter::default() };
+            let tasks = self.folders.iter().filter_map(|folder| Storage::try_open(folder)).flat_map(|storage| storage.search_shared(&filter));
+            tasks.flat_map(|(_, task)| task.custom_fields.keys().map(|key| key.to_ascii_lowercase()).collect::<Vec<_>>()).collect()
+        });
+        used.contains(&name.to_ascii_lowercase())
+    }
+}
+
+fn is_condition_field(name: &str) -> bool {
+    condition_fields().any(|field| field.eq_ignore_ascii_case(name))
+}
+
+/// The condition field `name` is another spelling of (`tag`, `due`, `task-type`).
+fn reserved_field(name: &str) -> Option<&'static str> {
+    is_reserved_field(name).filter(|canonical| is_condition_field(canonical))
+}
+
+/// The condition field `name` most likely means, if any is close.
+fn closest_field(name: &str) -> Option<&'static str> {
+    reserved_field(name).or_else(|| closest(name, condition_fields()))
+}
+
+fn closest<'n>(name: &str, names: impl Iterator<Item = &'n str>) -> Option<&'n str> {
+    names
+        .filter_map(|candidate| typo_distance(name, candidate).map(|distance| (distance, candidate)))
+        .min_by_key(|(distance, _)| *distance)
+        .map(|(_, name)| name)
+}

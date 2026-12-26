@@ -1,11 +1,10 @@
 title: 'T3 job takeovers break with harnessmux after 2b266de: a followed thread gets an extra prompt'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-26T09:20:23.197298+00:00
-modified: 2026-12-26T18:04:37.038312+00:00
+modified: 2026-12-26T18:09:33.556832+00:00
 effort: 2.24pt
 relationships:
   depends_on:
@@ -206,6 +205,16 @@ comments:
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51983682336, on `9714f9996df8` before a clean rebase'
     - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
       result: passed
+- date: 2026-12-26T18:09:20.736401+00:00
+  author: automation
+  text: DEV-1868 is on main (`@localtaskrepo/lotar` at `ddaa4c50b`, `step lotar` at `cb2ec637e`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: ddaa4c50bdb1fbc52d7fa657cdab46546108cef1
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab68d6e2118a54d4f7f2a6ed8f5dadf67f2a7c8e4d49c784533a4787d8147642d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A116b3f193b367512594491d3242579bacaa94db882cb46f1b1e90585817004ce
@@ -241,7 +250,6 @@ tags:
 - health
 - spare
 - small-diff
-- live-pending
 custom_fields:
   finding: harnessmux:t3-follow-after-harn-268
 history:
@@ -520,4 +528,27 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1883"]}'
+- at: 2026-12-26T18:09:23.844446+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, small-diff, live-pending
+    new: health, spare, small-diff, live-closing
+- at: 2026-12-26T18:09:25.971577+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-26T18:09:31.919827+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-26T18:09:33.556832+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, small-diff, live-closing
+    new: health, spare, small-diff
 fix_provider: claude

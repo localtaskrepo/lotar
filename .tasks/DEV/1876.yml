@@ -1,11 +1,11 @@
 title: 'Attachment links in Markdown: rewritten inside code, and empty when they have a title or angle brackets'
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-26T11:14:30.924952+00:00
-modified: 2026-12-26T18:02:12.083636+00:00
+modified: 2026-12-26T18:05:41.139589+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -47,6 +47,34 @@ comments:
   author: automation
   text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
   job: job-20261226T131557.937Z-239
+- date: 2026-12-26T18:05:24.015982+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Scope:** `032a81a6a` changes only `view/utils/markdown.ts`, `useTaskPanelStagedAttachments.ts` and two specs. `main` has moved on 21 commits since, but none of them touch these files.
+    - **Mechanism:** I checked it against micromark 4.0.3's `compile.js`. The added `lotarTargetEnd` exit takes the decoded target out of the buffer. It is replaced before `onexit*destinationstring`, so `sanitizeUri` still checks every target, including resolved ones.
+    - **Done when:** all 4 points hold. On main's code, 10 of the new tests fail: the code, title, `<...>`, escaped-character and reference cases, plus the create form. The tests for dropped schemes pass on both.
+    - **Extra fix:** in the create form, staged links with a title or `<...>` stayed broken. This is the same bug in a second place, it is small, and it has a test.
+    - **Browser:** I built the branch's UI and served it with a scratch workspace. In the DOM, the plain, titled and `<...>` links and the titled image all point to `/api/attachments/get?path=logo.png&project=DEMO`. The image loads, `javascript:` gets an empty `href`, and code shows `attachment:` as written. My 6 screenshots (light and dark, 1920/1440/390) and the fix agent's 12 show no problems.
+    - **Minor findings:** none filed.
+  report:
+    checks:
+    - command: npm run test:ui:agent -- attachmentViewer.spec.ts useTaskPanelStagedAttachments.spec.ts
+      result: passed
+    - command: npm run test:ui:agent -- markdown Markdown
+      result: passed
+    - command: new tests against main's markdown.ts and useTaskPanelStagedAttachments.ts
+      result: passed
+      reason: 10 of them fail there
+    - command: npm run lint:frontend, oxlint and prettier on the changed files
+      result: passed
+    - command: full npm run lint, smoke
+      result: not_run
+      reason: the merge runs them
+    - command: browser check, light and dark at 1920/1440/390
+      result: passed
+  job: job-20261226T180203.500Z-4
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A52822325b436dd43155dbd67709d6a82463dacbb04da1b41811ae8a1613275fe
 - attachment: description-after-dark-1440.84be940bf33f12f432009468aa724aed.png
@@ -157,4 +185,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A93e7233c210e93ecffebdc74b2a3a1db78f992a02447bb4451b0555a79f80f1f
+- at: 2026-12-26T18:05:25.227694+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, review-passed
+- at: 2026-12-26T18:05:41.139589+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, spare, review-passed
+    new: ui, spare
 fix_provider: claude

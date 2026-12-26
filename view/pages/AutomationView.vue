@@ -79,6 +79,13 @@
           </div>
         </div>
 
+        <div v-if="saveWarnings.length" class="alert-warning" role="status">
+          <p class="alert-title">Rules saved with warnings:</p>
+          <ul>
+            <li v-for="warning in saveWarnings" :key="warning">{{ warning }}</li>
+          </ul>
+        </div>
+
         <AutomationRulesEditor
           v-model="scopeYaml"
           :effective-yaml="effectiveYaml"
@@ -271,6 +278,7 @@ const effectiveYaml = ref('')
 const baselineYaml = ref('')
 const savingRules = ref(false)
 const rulesSaveError = ref('')
+const saveWarnings = ref<string[]>([])
 const project = ref('')
 const projects = ref<ProjectDTO[]>([])
 const projectsError = ref('')
@@ -333,6 +341,7 @@ async function refresh() {
   loading.value = true
   error.value = ''
   rulesSaveError.value = ''
+  saveWarnings.value = []
   try {
     const [automationResponse, configResponse, profiles] = await Promise.all([
       api.inspectAutomation(scope || undefined),
@@ -371,6 +380,9 @@ async function saveRules() {
       throw new Error(response.errors.join('\n'))
     }
     await refresh()
+    // Not when another scope was loaded meanwhile.
+    if (loadedScope.value === scope && generation === request + 1)
+      saveWarnings.value = [...new Set(response.warnings ?? [])]
   } catch (err) {
     if (request !== generation) return
     rulesSaveError.value = errorText(err)
@@ -519,6 +531,24 @@ onUnmounted(() => {
 
 .automation-rules__toolbar {
   margin-bottom: 4px;
+}
+
+.alert-warning {
+  padding: 12px 16px;
+  border-radius: var(--radius-base);
+  background: color-mix(in oklab, var(--color-warning) 14%, transparent);
+  border: 1px solid color-mix(in oklab, var(--color-warning) 45%, transparent);
+  overflow-wrap: anywhere;
+}
+
+.alert-title {
+  margin: 0 0 6px;
+  font-weight: 600;
+}
+
+.alert-warning ul {
+  margin: 0;
+  padding-left: 20px;
 }
 
 .action-chip {

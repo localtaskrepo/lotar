@@ -171,4 +171,23 @@ describe('AutomationView unsaved rule guards', () => {
         expect(editor(wrapper).value).toBe('rules: [] # edited\n')
         wrapper.unmount()
     })
+
+    it('shows the warnings a save answers with until the next load (DEV-1884)', async () => {
+        const warning = "Rule 'skip held': 'tag' is no condition field; did you mean 'tags'?"
+        vi.mocked(api.setAutomation).mockResolvedValue({ updated: true, warnings: [warning], errors: [] } as any)
+        const { wrapper } = await mountView()
+        expect(wrapper.find('.alert-warning').exists()).toBe(false)
+        await wrapper.get('.rules-editor-stub').setValue('rules: [] # edited\n')
+        await wrapper
+            .findAll('button')
+            .find((button) => button.text() === 'Save rules')!
+            .trigger('click')
+        await flushPromises()
+        expect(wrapper.get('.alert-warning').text()).toContain(warning)
+
+        await wrapper.get('select[aria-label="Project scope"]').setValue('APP')
+        await flushPromises()
+        expect(wrapper.find('.alert-warning').exists()).toBe(false)
+        wrapper.unmount()
+    })
 })

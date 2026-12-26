@@ -534,13 +534,13 @@ impl AutomationService {
             return Ok(None);
         };
         let config = resolve_config_for_project(tasks_dir, project)?;
-        Ok(Some(validate_rules(&file, &config)))
+        Ok(Some(validate_file(tasks_dir, project, &file, &config)))
     }
 
     pub fn set(tasks_dir: &Path, project: Option<&str>, yaml: &str) -> LoTaRResult<AutomationSetOutcome> {
         let file: AutomationFile = serde_yaml_ng::from_str(yaml).map_err(LoTaRError::from)?;
         let config = resolve_config_for_project(tasks_dir, project)?;
-        let validation = validate_rules(&file, &config);
+        let validation = validate_file(tasks_dir, project, &file, &config);
         if validation.has_errors() {
             return Err(LoTaRError::ValidationError(validation.to_string()));
         }
@@ -1835,6 +1835,13 @@ fn resolve_action_for_event_with_fallback(on: &crate::automation::types::Automat
         | AutomationEvent::ReleaseChanged => on.start.as_ref(),
         _ => None,
     })
+}
+
+/// Check the automation file of a scope, `config` being the scope's.
+fn validate_file(tasks_dir: &Path, project: Option<&str>, file: &AutomationFile, config: &ResolvedConfig) -> ValidationResult {
+    let mut result = validate_rules(file, config);
+    crate::services::automation_condition_names::warn_unknown_names(tasks_dir, project, file, config, &mut result);
+    result
 }
 
 fn resolve_config_for_project(tasks_dir: &Path, project: Option<&str>) -> LoTaRResult<ResolvedConfig> {
