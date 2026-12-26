@@ -1,11 +1,10 @@
 title: Runner pause for this Mac's T3 Code server also holds t3 jobs bound for an agent host
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-26T15:43:41.291185+00:00
-modified: 2026-12-26T18:53:20.361606+00:00
+modified: 2026-12-26T19:22:36.985304+00:00
 effort: 2.25pt
 relationships:
   depends_on:
@@ -13,6 +12,8 @@ relationships:
   related:
   - DEV-1871
   - DEV-1883
+  - DEV-1889
+  - DEV-1523
 comments:
 - date: 2026-12-26T18:20:25.815145+00:00
   author: claude
@@ -55,9 +56,53 @@ comments:
     - **For the merge:** the branch still carries the older DEV-1883 commit `123d11097` (`git cherry` shows it isn't the same patch as main's `03e8b0f0f`). Rebase onto main and keep only `3111b99b1`.
     - No minor findings and no tickets filed.
   job: job-20261226T182102.151Z-4
+- date: 2026-12-26T19:17:03.247414+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1892` is in `main`.
+
+    - Rebase onto `main` changed nothing (`c79cbab1c083`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 21 min on `c79cbab1c083`: https://github.com/localtaskrepo/lotar/actions/runs/51992846616
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1892` onto `main` (`1bf38340a607`): `a0c7c02844c8`
+    - The CI run passed on `c79cbab1c083`, and the rebase onto `main` was clean: `a0c7c02844c8` landed without a new run
+    - Fast-forwarded `main` to `a0c7c02844c8`
+    - Amended the pending `.tasks` changes into the merged commit: `1d1c108adbf1`
+    - Waited 6 s for the merge of DEV-1889 to push
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/1889.yml
+    ```
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 1d1c108ad
+      what: DEV-1892 Runner pause for this Mac's T3 Code server also holds t3 jobs bound for an agent host
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51992846616, on `c79cbab1c083` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51992846616, on `c79cbab1c083` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51992846616, on `c79cbab1c083` before a clean rebase'
+- date: 2026-12-26T19:22:13.008619+00:00
+  author: automation
+  text: DEV-1892 is on main (`@localtaskrepo/lotar` at `1d1c108ad`, `step lotar` at `1d1c108ad`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 1d1c108adbf16bfe1b45604c6d18cfef3b2e3455
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1051478d7fa410f275f3ff0ae569582e24a2375b8c6ddddfe01849257739ec76
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2ec5bab5bd23e357b61f8854ca9f7c65674f5e7e5854d1b2d670beb4bdb32216
+releases:
+- 34
 description: |-
   A `t3` job on an agent host starts and is followed through this Mac's T3 Code server. When that server is down, such a job failed into the retry ladder instead of pausing like the other `t3` jobs (DEV-1871).
 
@@ -77,7 +122,6 @@ description: |-
 tags:
 - agents
 - spare
-- job-paused
 history:
 - at: 2026-12-26T15:44:34.328526+00:00
   actor: claude
@@ -164,4 +208,48 @@ history:
   - field: tags
     old: agents, spare
     new: agents, spare, job-paused
+- at: 2026-12-26T19:17:04.325811+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1889"]}'
+- at: 2026-12-26T19:17:10.645042+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agents, spare, job-paused
+    new: agents, spare, live-pending
+- at: 2026-12-26T19:22:11.515005+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-26T19:22:17.221182+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-26T19:22:21.010688+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agents, spare, live-pending
+    new: agents, spare, live-closing
+- at: 2026-12-26T19:22:26.263449+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-26T19:22:35.830698+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-26T19:22:36.985304+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agents, spare, live-closing
+    new: agents, spare
 fix_provider: claude

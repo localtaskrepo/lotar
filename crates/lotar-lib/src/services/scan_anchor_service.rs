@@ -7,6 +7,8 @@
 //! - Relocation (always on in CLI scans): an anchor whose line no longer
 //!   mentions the ID moves to the nearest mention in the same file, following
 //!   simple git renames.
+//! - A file the scanner read only in part: an anchor whose mention may be in
+//!   the unread rest is neither moved nor removed (DEV-1898).
 //! - Pruning (opt-in `reanchor`): an anchor whose file is gone, or whose file
 //!   no longer mentions the ID anywhere, is removed. Anchors at live mentions,
 //!   in any file, are kept, and links, repository files, attachments and
@@ -136,13 +138,15 @@ pub fn run_anchor_pass(
             };
             // Comments written before the task moved project still name an
             // old ID (DEV-183); they anchor the task as well.
-            let mut candidates = line_scanner.key_mention_lines(&file, &content, &task_id);
+            let mut mentions = line_scanner.key_mentions(&file, &content, &task_id);
             for old in &task.moved_from {
-                candidates.extend(line_scanner.key_mention_lines(&file, &content, old));
+                mentions.merge(line_scanner.key_mentions(&file, &content, old));
             }
-            candidates.sort_unstable();
-            candidates.dedup();
+            let candidates = &mentions.read;
             if candidates.is_empty() {
+                if !mentions.unread.is_empty() {
+                    continue;
+                }
                 if options.prune_dead {
                     plan.push((code_ref, AnchorChange::Remove));
                 }
@@ -160,6 +164,11 @@ pub fn run_anchor_pass(
                 continue;
             }
             let best = match orig_line {
+                Some(line) if !mentions.unread.is_empty() => mentions.free_target(line, |candidate| {
+                    let anchor = format!("{rel}#{candidate}");
+                    task.references.iter().any(|other| other.code.as_deref() == Some(&anchor))
+                        || plan.iter().any(|(_, change)| matches!(change, AnchorChange::Move(new) if *new == anchor))
+                }),
                 Some(line) => candidates
                     .iter()
                     .copied()

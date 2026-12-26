@@ -1,18 +1,89 @@
 title: lotar scan finds no TODO in the script and style blocks of Vue, Svelte and HTML files
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-26T18:51:40.752968+00:00
-modified: 2026-12-26T19:06:30.576880+00:00
+modified: 2026-12-26T19:40:28.628334+00:00
 effort: 2.28pt
 relationships:
+  blocks:
+  - DEV-1899
   related:
   - DEV-1890
   - DEV-1899
+  - DEV-1898
+comments:
+- date: 2026-12-26T19:15:29.202070+00:00
+  author: claude
+  text: |-
+    `lotar scan` and `lotar verify` now find TODOs in the `<script>` and `<style>` blocks of Vue, Svelte and HTML files.
+
+    - **Rules:** `<script>` is read as JS/TS, `<style>` as CSS (with `lang="scss"` or `"less"` also `//`), the rest as `<!-- -->` only. A block in another language (`type="text/template"`, `lang="sass"`) is read as markup.
+    - **Keys:** the test applies a scan to `.vue`, `.svelte` and `.html` with `\r\n` endings: only the four comments change, and a second scan creates nothing.
+    - **Unreadable parts:** a block ends at its end tag, whatever is in it. After markup scan can't read (`don't`, an attribute over several lines), it goes on at the next block tag that starts a line. Otherwise a `<script>` below such a template would stay unread.
+    - **Measured:** a TODO at the top of the script in this repo's own components: 185 of 185 found, 0 with the installed build. A TODO after a division in a script is still missed: DEV-1899.
+
+    Two changes beyond the ticket:
+    - Standalone `.scss` and `.less` files now get `//` comments too: they share the CSS rules, and the help listed them as covered.
+    - An unquoted `url(//…)` in a stylesheet is not taken for a comment.
+
+    Overlap: DEV-1898 (running) and DEV-1899 touch `scanner.rs`; both have a comment. No conflict with `main`.
+  report:
+    commits:
+    - hash: d71fcb8fe
+      what: script and style blocks of Vue, Svelte and HTML are scanned in their own language
+    dropped:
+    - hash: 6ee6df5f0
+      what: old copy of DEV-1869; main has it as 7875cc3bd with the same code
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(/scan/) | test(/^dev138_verify/)'
+      result: passed
+      reason: 152 tests
+    - command: npm run lint
+      result: passed
+      reason: its parts, run separately
+    - command: npm run test:changed
+      result: passed
+      reason: docLinks spec, the only one picked
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+  job: job-20261226T185631.165Z-1
+- date: 2026-12-26T19:21:44.030086+00:00
+  author: claude
+  text: |-
+    Overlap with DEV-1898 (`agent/DEV-1898`, `5d70cd915`) in `scanner.rs`: whichever lands second gets a conflict there.
+
+    - DEV-1898 replaces `key_mention_lines` with `key_mentions`, which asks `CommentLexer::lost()` whether reading stopped or a literal is still open.
+    - With DEV-1900's `SourceLexer`, give that type a `lost()` too: the lexer of the current section answers.
+    - `key_mentions` clears `unread` when `lost()` turns false. Keep the unread lines of a script or style block that stopped early and then ended; otherwise its anchors are removed again.
+- date: 2026-12-26T19:36:19.986285+00:00
+  author: claude
+  text: |-
+    Overlap: DEV-1899 (`a45d67d29` on `agent/DEV-1899`) builds on this ticket's `SourceLexer` in `crates/lotar-core/src/scanner.rs`, and on `docs/help/scan.md`.
+
+    - Its branch carries a copy of `d71fcb8fe` (as `784d5382b`), so DEV-1899 now depends on this ticket and should land after it. The copy drops out when DEV-1899 is rebased.
+    - If the review changes this commit, that copy is out of date: DEV-1899 then rebases onto the version on main.
+- date: 2026-12-26T19:40:11.763827+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `d71fcb8fe` (only commit on `main...HEAD`: `crates/lotar-core/src/scanner.rs`, `crates/lotar-lib/tests/scanner_features_test.rs`, `docs/help/scan.md`, no stray files), the ticket, the fix comment, DEV-1899 and the last 5 commits to `scanner.rs` on main.
+    - **Done when:** all six points are met. `SourceLexer` gives each `<script>`/`<style>` block its own `CommentLexer` (JS/TS, CSS, `//` for scss/less, markup for other `lang`/`type`). A block ends at its end tag, so a block it can't read doesn't hide later ones. Discovery, key insertion (`matched_source_comment_range`) and `key_mention_lines` share the same lexer. The integration test covers `verify` `untracked_todo`, a scan with `\r\n` that changes only those lines, and a second scan that creates 0.
+    - **Repro:** the built binary finds all 4 comments in the ticket's `.vue`/`.svelte`/`.html` (`scan --dry-run src`). The installed `/opt/homebrew/bin/lotar` finds only `tpl`, so the new tests fail before the fix.
+    - **Reran:** `cargo nextest run -E 'test(/scanner/) | test(/verify/)'` (92 passed), the 6 new unit tests (passed), `cargo clippy -p lotar-core --all-targets -D warnings` (clean), `rustfmt --check` and `prettier --check` on the changed files (clean). The full suites didn't run; the merge runs them.
+    - **Beyond the ticket:** `//` for standalone `.scss`/`.less` and the unquoted `url(//…)` skip. Both are small, match the help's existing claim, and have tests. Not blocking.
+    - **Setup:** `worktree.ts create` ran and installed nothing (no lockfile changes).
+    - No UI change. No new findings, so no tickets filed. DEV-1899 already covers the division case and depends on this branch.
+    - Guidance: no durable finding.
+  job: job-20261226T191615.917Z-15
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aed715ecd98aae8294d7dfc960ba8d048659cf52664536e2451f2b184bf32ca48
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9db10d71602b0902e6db55835bd97668fac86051d24d482f9112221b23962f11
 description: |-
   Found in spare pass DEV-1890, reproduced with the installed lotar in a scratch project.
 
@@ -37,12 +108,12 @@ description: |-
 
   ## Done when
 
-  - [ ] A failing test first, with the file above as `.vue`, `.svelte` and `.html`: all four comments are found.
-  - [ ] Inside `<script>` the comment rules of JS/TS apply, inside `<style>` those of CSS (`//` too with `lang="scss"` or `lang="less"`), elsewhere `<!-- -->` as today.
-  - [ ] `// TODO` in template text outside these blocks still gives no finding.
-  - [ ] Applying the scan inserts the key in the comment's own syntax and changes no other line; a second scan finds the same tickets and creates none.
-  - [ ] A `<script>` block the scanner can't read to its end doesn't stop it from reading the blocks after it.
-  - [ ] `lotar verify` lists these comments as `untracked_todo`, and `docs/help/scan.md` names the blocks.
+  - [x] A failing test first, with the file above as `.vue`, `.svelte` and `.html`: all four comments are found.
+  - [x] Inside `<script>` the comment rules of JS/TS apply, inside `<style>` those of CSS (`//` too with `lang="scss"` or `lang="less"`), elsewhere `<!-- -->` as today.
+  - [x] `// TODO` in template text outside these blocks still gives no finding.
+  - [x] Applying the scan inserts the key in the comment's own syntax and changes no other line; a second scan finds the same tickets and creates none.
+  - [x] A `<script>` block the scanner can't read to its end doesn't stop it from reading the blocks after it.
+  - [x] `lotar verify` lists these comments as `untracked_todo`, and `docs/help/scan.md` names the blocks.
 tags:
 - scan
 - spare
@@ -79,3 +150,76 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aed715ecd98aae8294d7dfc960ba8d048659cf52664536e2451f2b184bf32ca48
+- at: 2026-12-26T19:14:54.414487+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T19:14:55.856868+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T19:14:57.422485+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T19:15:01.896632+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T19:15:03.623241+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T19:15:05.102330+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T19:15:14.854558+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1898"]}'
+- at: 2026-12-26T19:16:09.203121+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-26T19:35:56.127796+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1899"]}'
+- at: 2026-12-26T19:38:48.849884+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9db10d71602b0902e6db55835bd97668fac86051d24d482f9112221b23962f11
+- at: 2026-12-26T19:40:27.499824+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: scan, spare
+    new: scan, spare, review-passed
+- at: 2026-12-26T19:40:28.628334+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: scan, spare, review-passed
+    new: scan, spare
+fix_provider: claude

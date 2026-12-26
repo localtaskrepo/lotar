@@ -1,24 +1,55 @@
 title: Sprint create, update, start and close pass a config to render_operation_response, which never reads it
-status: Todo
+status: Reviewing
 priority: Low
 type: Chore
 reporter: claude
+assignee: '@review'
 created: 2026-12-26T18:46:33.484735+00:00
-modified: 2026-12-26T18:46:50.381654+00:00
+modified: 2026-12-26T19:42:45.388303+00:00
 effort: 1.73pt
 relationships:
   depends_on:
   - DEV-1869
   related:
   - DEV-1869
+comments:
+- date: 2026-12-26T19:42:35.073470+00:00
+  author: claude
+  text: |-
+    Sprint create, update, start and close no longer pass a config that was never read; output and errors stay the same.
+
+    - `render_operation_response` in `sprint/operations/support.rs` has no config parameter; the four calls in `create_update.rs` and `lifecycle.rs` dropped it
+    - The config is still loaded where it is read (`sprint_notifications`, `sprint_defaults`), so a broken `config.yml` still fails as before
+    - 197 sprint tests pass; no new test, as behaviour doesn't change
+    - No overlap: `main` has no newer commits on these files, and no running thread's ticket is about them
+  report:
+    commits:
+    - hash: 35f711e7c
+      what: drop the unread config parameter from render_operation_response
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/sprint/)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches these files
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261226T191747.408Z-16
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8b8e9a61c4c4bfe26a9084ba01b47aa036f4373216b30cd549fde3f89d08b947
 description: |-
   `render_operation_response` in `crates/lotar-lib/src/cli/handlers/sprint/operations/support.rs` takes `_resolved_config: &ResolvedConfig` and never reads it. Its callers in `create_update.rs` and `lifecycle.rs` still pass one. Found while reviewing DEV-1869, which removed the same kind of unread parameter from the sprint reports.
 
   ## Done when
-  - [ ] `render_operation_response` takes no config parameter, and its callers in `create_update.rs` and `lifecycle.rs` stop passing one. They keep loading the config where they still read it (`sprint_notifications`, `sprint_defaults`).
-  - [ ] `npm run lint` and the sprint tests pass.
+  - [x] `render_operation_response` takes no config parameter, and its callers in `create_update.rs` and `lifecycle.rs` stop passing one. They keep loading the config where they still read it (`sprint_notifications`, `sprint_defaults`).
+  - [x] `npm run lint` and the sprint tests pass.
 tags:
 - cleanup
+- spare
 history:
 - at: 2026-12-26T18:46:42.771453+00:00
   actor: claude
@@ -30,3 +61,45 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1869"]}'
+- at: 2026-12-26T19:17:42.583414+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cleanup
+    new: cleanup, spare
+- at: 2026-12-26T19:17:44.650072+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-26T19:39:56.842302+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-26T19:40:00.999751+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8b8e9a61c4c4bfe26a9084ba01b47aa036f4373216b30cd549fde3f89d08b947
+- at: 2026-12-26T19:42:34.007591+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T19:42:34.512204+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T19:42:45.388303+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

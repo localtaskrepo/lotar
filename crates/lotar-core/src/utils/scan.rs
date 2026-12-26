@@ -187,10 +187,11 @@ fn is_metadata_block(value: &str) -> bool {
 
 /// Refresh only stale anchors in this source file. Preserve live repeated hits and
 /// all metadata on mixed reference entries, including when anchors converge.
+/// `mentions` are those in `code_ref`'s file.
 pub fn refresh_code_reference(
     references: &mut Vec<crate::types::ReferenceEntry>,
     code_ref: &str,
-    live_refs: &[String],
+    mentions: &crate::scanner::KeyMentions,
     history: &[crate::types::TaskChangeLogEntry],
 ) -> bool {
     let file = code_ref.rsplit_once('#').map(|(file, _)| file).unwrap_or(code_ref);
@@ -203,27 +204,23 @@ pub fn refresh_code_reference(
             && path == file
             && let Ok(old_line) = anchor.parse::<usize>()
             && code != code_ref
-            && !live_refs.contains(code)
+            && !mentions.read.contains(&old_line)
             // References a person attached on purpose stay where they point.
             && !is_user_attached(history, code)
         {
             // Do not collapse a moved mention into an already-live anchor.
             // Mixed entries sharing one old anchor must relocate together.
-            let replacement = replacements
-                .entry(code.clone())
-                .or_insert_with(|| {
-                    live_refs
-                        .iter()
-                        .filter_map(|candidate| {
-                            let (path, anchor) = candidate.rsplit_once('#')?;
-                            let line = anchor.parse::<usize>().ok()?;
-                            (path == file && !occupied.contains(candidate)).then_some((candidate, line))
-                        })
-                        .min_by_key(|(_, line)| line.abs_diff(old_line))
-                        .map(|(candidate, _)| candidate.clone())
-                        .unwrap_or_else(|| code_ref.to_string())
-                })
-                .clone();
+            let target = replacements.entry(code.clone()).or_insert_with(|| {
+                let at = |line: usize| format!("{file}#{line}");
+                match mentions.free_target(old_line, |line| occupied.contains(&at(line))) {
+                    Some(line) => Some(at(line)),
+                    None => mentions.unread.is_empty().then(|| code_ref.to_string()),
+                }
+            });
+            // Its comment may be in the part scan could not read: it stays.
+            let Some(replacement) = target.clone() else {
+                continue;
+            };
             occupied.insert(replacement.clone());
             reference.code = Some(replacement);
             changed = true;

@@ -1,18 +1,78 @@
 title: lotar scan --reanchor removes the anchor of a TODO that is still there, when the scanner stopped reading the file above it
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-26T18:51:10.944693+00:00
-modified: 2026-12-26T19:13:06.924657+00:00
+modified: 2026-12-26T19:36:17.200986+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1890
   - DEV-1899
+  - DEV-1900
+comments:
+- date: 2026-12-26T19:15:11.814410+00:00
+  author: claude
+  text: |-
+    Overlap with DEV-1900 (`agent/DEV-1900`, `d71fcb8fe`) in `scanner.rs` and `docs/help/scan.md`
+
+    - `key_mention_lines` now uses `SourceLexer`. In Vue, Svelte and HTML files the unread part is no longer "the rest of the file": it ends at the block's end tag, or after unreadable markup at the next block tag that starts a line.
+- date: 2026-12-26T19:21:55.671271+00:00
+  author: claude
+  text: |-
+    `lotar scan` keeps an anchor while the part of the file it couldn't read still contains the ticket ID.
+
+    - **Second cause found:** an ordinary scan lost such anchors too. When the ID also stood in a comment scan did read, the refresh moved the unread one's anchor onto it. Fixed in `refresh_code_reference` and the anchor pass, with one shared rule.
+    - **Rule:** the anchor stays, unless a comment scan did read mentions the ID nearer to it and has no anchor yet; then it moves there, as before.
+    - **Unread also means** everything after a backtick or triple quote that never closes.
+    - **Still removed:** the file is gone, or the ID is not in the unread rest (`ALP-10` or `XY-ALP-1` don't count as `ALP-1`).
+    - **Tests:** they failed first. They run the CLI and the REST scan's service (`ScanService::run`), each with and without dry run, in `mentions_toggle_and_reanchor_test.rs`.
+    - **Help:** `docs/help/scan.md` describes files read only in part.
+    - **Overlap:** no conflict with `main`. `scanner.rs` conflicts with DEV-1900 (`d71fcb8fe`), and DEV-1899 builds on that; I left what to watch for on both tickets.
+  report:
+    commits:
+    - hash: 5d70cd915
+      what: keep anchors whose ID is in the part of a file scan could not read
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/scan|reanchor|relocation|mention|anchor/)'
+      result: passed
+      reason: 147 tests
+    - command: npm run test:changed
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: no UI change, the merge runs it
+    next: Review on another model
+  job: job-20261226T191127.905Z-14
+- date: 2026-12-26T19:25:25.170353+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `5d70cd915` (only commit in `main..HEAD`, no newer ticket branch), the ticket, DEV-1899/1900/1890, recent `main` commits to the touched files. It merges cleanly into `main` `1d1c108ad`.
+    - **Done when:** all four points hold. `KeyMentions.unread` keeps the anchor in the CLI scan, `--dry-run` and `ScanService::run`, through one shared rule (`free_target`) in `refresh_code_reference` and `run_anchor_pass`. A file that is gone, or an ID that isn't in the unread rest (`ALP-10`, `XY-ALP-1`), still gets the anchor removed. `docs/help/scan.md:101` describes this, and its link to `#signal-words--supported-files` resolves.
+    - **Failing first:** the ticket's `.py` repro in a scratch repo. The installed `/opt/homebrew/bin/lotar` prints `Removed dead anchor src/m.py#1`; this branch's build keeps `src/m.py#1`.
+    - **Logic checked:** `unread` is cleared only when an open multi-line literal closes. `ambiguous` never resets, so lines after a stop stay unread. An anchor stays when an unread mention is as near as the nearest read one that has no anchor yet.
+    - **Reran:** `cargo nextest run --cargo-profile dev -E 'test(/scan|reanchor|relocation|mention|anchor/)'` (147 passed), `npm run lint` (passed), `npm run test:changed` (4 passed). The worktree is unchanged.
+    - **Findings:** none. No stray files. Expect the known `scanner.rs` conflict with DEV-1900 if that lands first.
+  job: job-20261226T192256.018Z-18
+- date: 2026-12-26T19:36:17.200986+00:00
+  author: claude
+  text: |-
+    Overlap: DEV-1899 is committed as `a45d67d29` on `agent/DEV-1899` and conflicts with `85e7bd2e1` in `crates/lotar-core/src/scanner.rs` (the other shared files merge by themselves).
+
+    - `CommentLexer.ambiguous` is now `stopped` (the line), and `CommentLexer::unread_from()` answers what `lost()` asks: stopped, or a literal still open.
+    - DEV-1899 waits for DEV-1900, so this ticket can land first. The rebase of DEV-1899 then moves `key_mentions` onto `unread_from()`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6ef1fce1030d2b0ead0b578ac5af9424c121609df20f74ba832b6b56924bead1
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af13f7746cfc8c420b5e9da2704f14b57b34fba6b9f0166614abbfee19f446b15
 description: |-
   Found in spare pass DEV-1890, reproduced with the installed lotar in a scratch project.
 
@@ -30,10 +90,10 @@ description: |-
 
   ## Done when
 
-  - [ ] A failing test first: for the `.py` and the `.js` case above, `lotar scan --reanchor` keeps the anchor.
-  - [ ] When the scanner stopped early in a file and the unread rest contains the ticket ID, the anchor stays. The CLI, `--dry-run` and `POST /api/scan/run` with `reanchor: true` decide alike.
-  - [ ] An anchor is still removed when the file is gone, or its text no longer contains the ID anywhere.
-  - [ ] `docs/help/scan.md` says what happens to anchors in a file scan read only in part.
+  - [x] A failing test first: for the `.py` and the `.js` case above, `lotar scan --reanchor` keeps the anchor.
+  - [x] When the scanner stopped early in a file and the unread rest contains the ticket ID, the anchor stays. The CLI, `--dry-run` and `POST /api/scan/run` with `reanchor: true` decide alike.
+  - [x] An anchor is still removed when the file is gone, or its text no longer contains the ID anywhere.
+  - [x] `docs/help/scan.md` says what happens to anchors in a file scan read only in part.
 tags:
 - scan
 - spare
@@ -70,3 +130,61 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6ef1fce1030d2b0ead0b578ac5af9424c121609df20f74ba832b6b56924bead1
+- at: 2026-12-26T19:15:14.771082+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1900"]}'
+- at: 2026-12-26T19:21:36.884647+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T19:21:39.170383+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T19:21:40.747421+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T19:21:42.221618+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T19:22:19.433939+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-26T19:23:19.507881+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af13f7746cfc8c420b5e9da2704f14b57b34fba6b9f0166614abbfee19f446b15
+- at: 2026-12-26T19:25:50.603377+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: scan, spare
+    new: scan, spare, review-passed
+- at: 2026-12-26T19:26:01.246829+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: scan, spare, review-passed
+    new: scan, spare
+fix_provider: claude

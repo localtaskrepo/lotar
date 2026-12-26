@@ -176,7 +176,7 @@ mod scan_utils_tests {
             ReferenceEntry { code: Some("main.rs#2".into()), link: Some("https://example.invalid/a".into()), ..Default::default() },
             ReferenceEntry { code: Some("main.rs#2".into()), github: Some("example/repo#1".into()), ..Default::default() },
         ];
-        let live = vec!["main.rs#1".into(), "main.rs#4".into()];
+        let live = lotar::scanner::KeyMentions { read: vec![1, 4], unread: vec![] };
         assert!(refresh_code_reference(&mut references, "main.rs#1", &live, &[]));
         assert_eq!(references.len(), 3);
         assert_eq!(references[0].code.as_deref(), Some("main.rs#1"));

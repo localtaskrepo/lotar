@@ -1,0 +1,51 @@
+title: 'lotar scan still reads 142 of 873 Rust and 201 of 547 TypeScript files only in part: Rust strings, regexes and quotes in template fields'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-26T19:35:48.216227+00:00
+modified: 2026-12-26T19:37:30.333650+00:00
+effort: 2.25pt
+relationships:
+  related:
+  - DEV-1899
+description: |-
+  Since DEV-1899 `lotar scan` says which files it read only in part. This ticket is for the valid source that still stops it most often in this repo: with a TODO appended to a copy of each tracked file, 142 of 873 `.rs` and 201 of 547 `.ts` files were read only in part.
+
+  ## Cause
+
+  `CommentLexer::read` in `crates/lotar-core/src/scanner.rs`:
+
+  - **Rust strings:** `${`, `$(`, `#{` and `\(` stop reading as if they were interpolation, and `<<` as if it were a heredoc. Rust has neither.
+  - **JS/TS regex literals:** any `/` that may start a regex stops reading (`/x/`, also after `return` or `if (...)`).
+  - **JS/TS template literals:** a `${}` field that holds a quote stops reading (`${a ? 'b' : 'c'}`).
+
+  ## Done when
+
+  - [ ] A failing test first for each of the three cases.
+  - [ ] In Rust, interpolation openers in strings and `<<` no longer stop reading.
+  - [ ] A regex literal that closes on its line, and quotes inside a `${}` field, are read past.
+  - [ ] A TODO inside a string, a template literal or a regex still never becomes a ticket, and what stays ambiguous still stops and is reported.
+  - [ ] `docs/help/scan.md` describes the new rules.
+  - [ ] The measurement is repeated and its numbers are in the hand-off comment.
+tags:
+- scan
+- spare
+history:
+- at: 2026-12-26T19:35:52.527562+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt
+- at: 2026-12-26T19:37:26.578514+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: scan
+    new: scan, spare
+- at: 2026-12-26T19:37:30.333650+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

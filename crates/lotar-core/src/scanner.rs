@@ -99,6 +99,11 @@ struct CommentLexer {
 }
 
 impl CommentLexer {
+    /// Whether reading stopped, or is in a literal that may never close.
+    fn lost(&self) -> bool {
+        self.ambiguous || self.quote.is_some()
+    }
+
     // Conservative lexical subset, not a language parser. Unsupported literal
     // forms or unterminated ordinary quotes stop further discovery in the source.
     fn ranges(&mut self, line: &str, extension: &str) -> Vec<std::ops::Range<usize>> {
@@ -243,6 +248,35 @@ fn rust_char_literal_len(tail: &str) -> Option<usize> {
 /// (DEV-261), so prose that merely mentions "bug" or "todo" is not a finding.
 pub(crate) fn comment_body(segment: &str) -> &str {
     segment.trim_start_matches(|c: char| c.is_whitespace() || matches!(c, '/' | '!' | '*' | '-')).trim_end()
+}
+
+/// The one-based lines of a source that mention a ticket key.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct KeyMentions {
+    /// Lines with the key in a comment.
+    pub read: Vec<usize>,
+    /// Lines that hold the key in the part the scanner could not read, where
+    /// it can't tell a comment from other text (DEV-1898).
+    pub unread: Vec<usize>,
+}
+
+impl KeyMentions {
+    /// Add the mentions of another key of the same ticket in the same source.
+    pub fn merge(&mut self, other: Self) {
+        for (lines, more) in [(&mut self.read, other.read), (&mut self.unread, other.unread)] {
+            lines.extend(more);
+            lines.sort_unstable();
+            lines.dedup();
+        }
+    }
+
+    /// The read mention a stale anchor at `line` moves to: the nearest one no
+    /// other anchor has (`taken`). `None` when there is none, or when an
+    /// unread mention is as near: the anchor may belong to that one.
+    pub fn free_target(&self, line: usize, taken: impl Fn(usize) -> bool) -> Option<usize> {
+        let target = self.read.iter().copied().filter(|read| !taken(*read)).min_by_key(|read| read.abs_diff(line))?;
+        self.unread.iter().all(|unread| unread.abs_diff(line) > target.abs_diff(line)).then_some(target)
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -785,20 +819,35 @@ impl Scanner {
         None
     }
 
-    /// One-based line numbers whose comment ranges mention `key`, using the same
-    /// quote-aware lexer as discovery. Covers both signal-word and bare mentions;
-    /// keys in quoted strings or executable source are never reported.
-    pub fn key_mention_lines(&self, path: &Path, contents: &str, key: &str) -> Vec<usize> {
+    /// Whether `line` holds `key` anywhere, not only as its first ticket key.
+    fn holds_ticket_key(&self, line: &str, key: &str) -> bool {
+        let custom = self.custom_ticket_key_regexes.iter().flatten();
+        [&self.ticket_attr_regex, &self.ticket_key_regex]
+            .into_iter()
+            .chain(custom)
+            .any(|regex| regex.captures_iter(line).any(|found| found.get(1).is_some_and(|m| m.as_str() == key)))
+    }
+
+    /// Where `contents` mentions `key`, using the same quote-aware lexer as
+    /// discovery. Covers both signal-word and bare mentions; keys in quoted
+    /// strings or executable source are no mentions.
+    pub fn key_mentions(&self, path: &Path, contents: &str, key: &str) -> KeyMentions {
         let extension = scan_language(path).unwrap_or_default();
         let mut lexer = CommentLexer::default();
-        let mut lines = Vec::new();
+        let mut mentions = KeyMentions::default();
         for (index, line) in contents.lines().enumerate() {
             let mentioned = lexer.ranges(line, &extension).iter().any(|range| self.extract_ticket_key_from_line(&line[range.clone()]).as_deref() == Some(key));
+            if !lexer.lost() {
+                // A literal over several lines closed: its text was read.
+                mentions.unread.clear();
+            }
             if mentioned {
-                lines.push(index + 1);
+                mentions.read.push(index + 1);
+            } else if lexer.lost() && self.holds_ticket_key(line, key) {
+                mentions.unread.push(index + 1);
             }
         }
-        lines
+        mentions
     }
 
     fn scan_file_collect(&self, file_path: &Path) -> (Vec<Reference>, Vec<Reference>) {
@@ -839,14 +888,35 @@ mod tests {
     }
 
     #[test]
-    fn key_mention_lines_cover_signal_and_bare_comments_only() {
-        let dir = tempfile::tempdir().unwrap();
-        let file = dir.path().join("sample.rs");
-        std::fs::write(&file, "// TODO ABC-1: signal mention\nlet s = \"ABC-1 quoted\";\n// ABC-1 bare mention\nfn plain() {}\n").unwrap();
-        let scanner = Scanner::new(dir.path().to_path_buf());
-        let contents = std::fs::read_to_string(&file).unwrap();
-        assert_eq!(scanner.key_mention_lines(&file, &contents, "ABC-1"), vec![1, 3]);
-        assert!(scanner.key_mention_lines(&file, &contents, "ABC-2").is_empty());
+    fn key_mentions_cover_signal_and_bare_comments_only() {
+        let scanner = Scanner::new(PathBuf::from("."));
+        let contents = "// TODO ABC-1: signal mention\nlet s = \"ABC-1 quoted\";\n// ABC-1 bare mention\nfn plain() {}\n";
+        let mentions = scanner.key_mentions(Path::new("sample.rs"), contents, "ABC-1");
+        assert_eq!(mentions, KeyMentions { read: vec![1, 3], unread: vec![] });
+        assert_eq!(scanner.key_mentions(Path::new("sample.rs"), contents, "ABC-2"), KeyMentions::default());
+    }
+
+    #[test]
+    fn key_mentions_tell_unread_lines_from_read_ones() {
+        let scanner = Scanner::new(PathBuf::from("."));
+        let mentions = |contents: &str| {
+            let found = scanner.key_mentions(Path::new("sample.js"), contents, "ABC-1");
+            (found.read, found.unread)
+        };
+        // Reading stops at the regex; the key counts wherever it stands, but not as part of another.
+        assert_eq!(mentions("// ABC-1\nconst re = /x/ // ABC-1\n// ABC-2, ABC-1\n// ABC-10, X1-ABC-1\n"), (vec![1], vec![2, 3]));
+        // A literal over several lines is unread only when it never closes.
+        assert_eq!(mentions("const t = `\nABC-1\n`\n// ABC-1\n"), (vec![4], vec![]));
+        assert_eq!(mentions("const t = `\nABC-1\n"), (vec![], vec![2]));
+    }
+
+    #[test]
+    fn stale_anchors_move_only_to_a_nearer_free_read_mention() {
+        let mentions = KeyMentions { read: vec![2, 10], unread: vec![20] };
+        assert_eq!(mentions.free_target(3, |_| false), Some(2));
+        assert_eq!(mentions.free_target(3, |line| line == 2), Some(10));
+        assert_eq!(mentions.free_target(15, |_| false), None);
+        assert_eq!(mentions.free_target(3, |_| true), None);
     }
 
     fn scan_titles(name: &str, source: &str) -> Vec<(usize, String)> {

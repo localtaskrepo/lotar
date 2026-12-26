@@ -4,7 +4,7 @@ priority: High
 type: Bug
 reporter: triage
 created: 2026-12-17T08:02:30.974353+00:00
-modified: 2026-12-26T18:52:09.421063+00:00
+modified: 2026-12-26T19:20:25.825673+00:00
 due_date: 2026-12-24T23:55:50.100+00:00
 relationships:
   blocks:
@@ -50,6 +50,7 @@ relationships:
   - DEV-1882
   - DEV-1886
   - DEV-1890
+  - DEV-1901
 comments:
 - date: 2026-12-17T08:19:23.018977+00:00
   author: claude
@@ -1267,4 +1268,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1890"]}'
+- at: 2026-12-26T19:20:25.825673+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1901"]}'
 fix_provider: claude

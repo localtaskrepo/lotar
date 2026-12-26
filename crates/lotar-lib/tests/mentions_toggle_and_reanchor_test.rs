@@ -366,3 +366,100 @@ fn reanchor_never_moves_or_removes_user_attached_code_references() {
     assert_eq!(codes, vec!["plain.rs#1", "notes.rs#4-5", "missing.rs", "notes.rs#5", "notes.rs#3"]);
     assert!(!codes.contains(&"gone.rs#7".to_string()), "{codes:?}");
 }
+
+// --- DEV-1898: files the scanner reads only in part ----------------------
+
+/// A task whose anchors are `anchors`, all in `file` holding `source` with
+/// `ID` replaced by the task's ID.
+fn anchored_source(file: &str, source: &str, anchors: &[&str]) -> (TestFixtures, String, std::path::PathBuf) {
+    let tf = TestFixtures::new();
+    common::cargo_bin_in(&tf).args(["add", "Anchored task"]).assert().success();
+    let root = tf.get_temp_path().to_path_buf();
+    // Both surfaces then name files relative to the repository.
+    fs::create_dir_all(root.join(".git")).unwrap();
+    let (project, task_file) = project_and_task_paths(&root);
+    let id = format!("{project}-1");
+    fs::write(root.join(file), source.replace("ID", &id)).unwrap();
+    set_references(&task_file, anchors.iter().map(|anchor| code(anchor)).collect());
+    (tf, id, task_file)
+}
+
+fn codes(task_file: &std::path::Path) -> Vec<String> {
+    read_references(task_file).into_iter().filter_map(|r| r.code).collect()
+}
+
+/// Every surface's `--reanchor` leaves `expected`; previews write nothing and
+/// announce a removal only when the scan then removes an anchor.
+fn assert_reanchor(file: &str, source: &str, anchors: &[&str], expected: &[&str]) {
+    for rest in [false, true] {
+        for dry_run in [true, false] {
+            let (tf, _, task_file) = anchored_source(file, source, anchors);
+            let output = if rest {
+                let resolver = lotar::workspace::TasksDirectoryResolver::resolve(Some(tf.tasks_root.to_str().unwrap()), None).unwrap();
+                let request = lotar::api_types::ScanRequest {
+                    paths: vec![],
+                    include: vec![],
+                    exclude: vec![],
+                    project: None,
+                    dry_run,
+                    strip_attributes: None,
+                    reanchor: true,
+                    modified_only: false,
+                    targets: vec![],
+                };
+                let response = lotar::services::scan_service::ScanService::run(&resolver, request).unwrap();
+                assert!(response.warnings.is_empty(), "{:?}", response.warnings);
+                response.info.join("\n")
+            } else {
+                let mut args = vec!["scan", "--reanchor"];
+                args.extend(dry_run.then_some("--dry-run"));
+                let output = common::cargo_bin_in(&tf).args(args).output().unwrap();
+                assert!(output.status.success());
+                String::from_utf8_lossy(&output.stdout).to_string() + &String::from_utf8_lossy(&output.stderr)
+            };
+            let context = format!("{file} rest={rest} dry_run={dry_run} {source:?}: {output}");
+            assert_eq!(output.contains("dead anchor"), expected.is_empty(), "{context}");
+            assert_eq!(codes(&task_file), if dry_run { anchors } else { expected }, "{context}");
+        }
+    }
+}
+
+#[test]
+fn reanchor_keeps_the_anchor_below_an_f_string_or_a_division() {
+    for (file, line) in [("m.py", "s = f\"{x}\"\n# "), ("m.js", "const half = total / 2\n// ")] {
+        let (tf, _, task_file) = anchored_source(file, &format!("{line}TODO (ID): cache it\n"), &[&format!("{file}#1")]);
+        common::cargo_bin_in(&tf).args(["scan", "--reanchor"]).assert().success();
+        // On line 1 while scan can't read line 2, else on line 2.
+        let codes = codes(&task_file);
+        assert!(codes.len() == 1 && codes[0].starts_with(file), "{codes:?}");
+    }
+}
+
+#[test]
+fn reanchor_keeps_anchors_mentioned_below_what_the_scanner_can_read() {
+    assert_reanchor("m.py", "s = f\"{d['a']}\"\n# TODO (ID): cache it\n", &["m.py#1"], &["m.py#1"]);
+    assert_reanchor("m.js", "const re = /x/\n// TODO (ID): cache it\n", &["m.js#1"], &["m.js#1"]);
+    // On the line where reading stops, in a comment without a signal word,
+    // and after a literal that never closes.
+    assert_reanchor("m.py", "s = f\"{d['a']}\"  # TODO (ID): cache it\n", &["m.py#4"], &["m.py#4"]);
+    assert_reanchor("m.js", "const re = /x/\n// see OTHER-7 and ID\n", &["m.js#1"], &["m.js#1"]);
+    assert_reanchor("m.js", "const t = `open\n\n// TODO (ID): cache it\n", &["m.js#1"], &["m.js#1"]);
+}
+
+#[test]
+fn reanchor_keeps_an_unread_anchor_next_to_a_read_one() {
+    let source = "// TODO (ID): first\nconst re = /x/\n\n// TODO (ID): second\n";
+    assert_reanchor("m.js", source, &["m.js#1", "m.js#3"], &["m.js#1", "m.js#3"]);
+    // An anchor whose nearest mention was read still follows it.
+    let source = "\n// TODO (ID): first\nconst re = /x/\n\n\n\n// TODO (ID): second\n";
+    assert_reanchor("m.js", source, &["m.js#1", "m.js#7"], &["m.js#2", "m.js#7"]);
+}
+
+#[test]
+fn reanchor_removes_anchors_the_unread_rest_does_not_mention() {
+    assert_reanchor("m.py", "s = f\"{d['a']}\"\n# TODO (ID0): another ticket\n# XY-ID\n", &["m.py#1"], &[]);
+    assert_reanchor("m.js", "const re = /x/\n", &["m.js#1"], &[]);
+    // Read to the end: the ID in a closed literal is no mention.
+    assert_reanchor("m.js", "const t = `\nID\n`\n", &["m.js#2"], &[]);
+    assert_reanchor("other.js", "const re = /x/\n// ID\n", &["gone.js#1"], &[]);
+}

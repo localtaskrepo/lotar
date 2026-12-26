@@ -1,17 +1,18 @@
 title: lotar stats due --overdue --threshold accepts a negative or overflowing age and gives a wrong count
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-26T15:13:32.692035+00:00
-modified: 2026-12-26T18:51:46.741991+00:00
+modified: 2026-12-26T19:17:38.358210+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1886
   - DEV-1897
   - DEV-1881
+  - DEV-1892
+  - DEV-1523
 comments:
 - date: 2026-12-26T18:49:29.180315+00:00
   author: claude
@@ -54,9 +55,58 @@ comments:
     - **Docs:** `docs/help/stats.md` defaults updated; the wrong intro line is split to DEV-1897 (depends on DEV-1881), fine.
     - No stray files, no UI change, nothing filed.
   job: job-20261226T184950.189Z-58
+- date: 2026-12-26T19:14:44.246726+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1889` is in `main`.
+
+    - Rebase onto `main` changed nothing (`4a454da836a3`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 20 min on `4a454da836a3`: https://github.com/localtaskrepo/lotar/actions/runs/51992827581
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1889` onto `main` (`9bf013eead5a`): `f21792d3c4dc`
+    - The CI run passed on `4a454da836a3`, and the rebase onto `main` was clean: `f21792d3c4dc` landed without a new run
+    - Fast-forwarded `main` to `f21792d3c4dc`
+    - Amended the pending `.tasks` changes into the merged commit: `1bf38340a607`
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/1523.yml
+     M .tasks/DEV/1869.yml
+     M .tasks/DEV/1888.yml
+     M .tasks/DEV/1898.yml
+    ?? .tasks/DEV/1901.yml
+    ```
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 1bf38340a
+      what: DEV-1889 lotar stats due --overdue --threshold accepts a negative or overflowing age and gives a wrong count
+    - hash: 1d1c108ad
+      what: DEV-1892 Runner pause for this Mac's T3 Code server also holds t3 jobs bound for an agent host
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51992827581, on `4a454da836a3` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51992827581, on `4a454da836a3` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51992827581, on `4a454da836a3` before a clean rebase'
+- date: 2026-12-26T19:17:20.214150+00:00
+  author: automation
+  text: DEV-1889 is on main (`@localtaskrepo/lotar` at `1bf38340a`, `step lotar` at `1d1c108ad`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 1bf38340a60776452dbd98def19f0919a445a442
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ada02cc32a7886d5b3f25c3c3374a39f34d75b523e941a3d9efb7cf7fd8f08849
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A18cdb91a66eaa9eab2b9e023aaba1a76b618f1c941a8354376ead59b9d424613
+releases:
+- 34
 description: |-
   `lotar stats due --overdue --threshold` reads its value with a parser of its own, which accepts negative ages and wraps on a huge number of weeks. The result is a wrong count instead of an error. Found in the spare pass DEV-1886 (2026-12-26, lotar 0.18.0-next.41).
 
@@ -175,5 +225,49 @@ history:
     new: '@merge'
   - field: tags
     old: cli, spare, review-passed
+    new: cli, spare
+- at: 2026-12-26T19:14:47.588277+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, live-pending
+- at: 2026-12-26T19:17:04.319637+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1892"]}'
+- at: 2026-12-26T19:17:19.001773+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-26T19:17:22.232141+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-26T19:17:25.943321+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-pending
+    new: cli, spare, live-closing
+- at: 2026-12-26T19:17:29.905074+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-26T19:17:37.429366+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-26T19:17:38.358210+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-closing
     new: cli, spare
 fix_provider: claude

@@ -1,11 +1,11 @@
 title: 'Insights drill-downs filter open work by status name: across projects with different done_states they can list tasks that count as done'
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-26T16:16:57.828060+00:00
-modified: 2026-12-26T17:52:00.578485+00:00
+modified: 2026-12-26T19:43:14.260360+00:00
 effort: 2.28pt
 relationships:
   depends_on:
@@ -25,8 +25,104 @@ comments:
   report:
     next: 'after DEV-1891 is merged: rebase on main, add has:open beside has:bug, reproduce with two projects first'
   job: job-20261226T161748.364Z-10
+- date: 2026-12-26T19:32:37.587034+00:00
+  author: claude
+  text: |-
+    **Insights links now open exactly the tasks their number counts, also when projects finish work in different statuses.** Commit `c40b25024`.
+
+    - **Seen in the browser** (two made-up projects): the Open tile says 6; its list had 8 tasks before, 6 now. The Waiting tile says 1; its list had 2 before, 1 now.
+    - **New filter `has:open`**: tasks their own project doesn't count as done; `-has:open` gives the rest. Works in web search, CLI, REST and MCP.
+    - **Differs from the ticket: a second new filter, `has:on_hold`.** The Waiting tile counts waiting and blocked tasks, but `has:waiting` finds only waiting ones and the "waiting for you" button needs it that way. `has:on_hold` finds both, and the tile uses it. I corrected that "Done when" line.
+    - **Page filters stay**: a drill-down adds to the page's `has`, and now also to its `needs`, which it used to replace. A clicked status bar still wins over the page's `status`. Overdue links are unchanged.
+    - **Tests**: a new Rust test compares CLI, REST and MCP with the Insights counts for two projects; it failed before the fix. New UI unit and smoke cases too. The old unit test for the status-name filter is removed with that code.
+    - **Along the way**: the first `test:changed` run had 2 smoke failures, both in the spec's own expectations; fixed, and the full rerun passes.
+    - **Not run**: the full suites; the merge runs them. Guidance corrections: none.
+
+    ![open-work-list-before-light-390](attachment:open-work-list-before-light-390.e0aa411248fec4e52a666ab1d8c946e7.png)
+    ![open-work-list-after-light-390](attachment:open-work-list-after-light-390.43b788697ceb16c02e6700b6e1cd3b3c.png)
+
+    All screenshots:
+    - Open tile, before: [light 1920](attachment:open-work-list-before-light-1920.09ae6971210a81847e5a8fa41b80dc96.png), [light 1440](attachment:open-work-list-before-light-1440.fd17ed7ce73e6960176a2568c260bdfe.png), [light 390](attachment:open-work-list-before-light-390.e0aa411248fec4e52a666ab1d8c946e7.png), [dark 1920](attachment:open-work-list-before-dark-1920.60b6e12c8a4f20dcf887739a2390a81d.png), [dark 1440](attachment:open-work-list-before-dark-1440.4565392f1367a338aac4194987edcda6.png), [dark 390](attachment:open-work-list-before-dark-390.16d011fc253f9eb4f0f4e78b26c22822.png)
+    - Open tile, after: [light 1920](attachment:open-work-list-after-light-1920.aa2cf0e249dc4e0c7c01782b38df0d04.png), [light 1440](attachment:open-work-list-after-light-1440.30382c4842696269887654077133d900.png), [light 390](attachment:open-work-list-after-light-390.43b788697ceb16c02e6700b6e1cd3b3c.png), [dark 1920](attachment:open-work-list-after-dark-1920.7a692113484cb2a4560522c30fc72be9.png), [dark 1440](attachment:open-work-list-after-dark-1440.a8f31cf00e4ca79614fa39be5cca8144.png), [dark 390](attachment:open-work-list-after-dark-390.fca85345efcdf6a0dd98626af13437f9.png)
+    - Waiting tile, before: [light 1920](attachment:waiting-list-before-light-1920.39b1fd1e0ca60994046cb68abb9df634.png), [light 1440](attachment:waiting-list-before-light-1440.a6f17e103923fcc355368a485c7c424b.png), [light 390](attachment:waiting-list-before-light-390.7945fb39af1d7b3ba50df9106b4e1305.png), [dark 1920](attachment:waiting-list-before-dark-1920.d961edb03339d2abb7401b35fb160d1f.png), [dark 1440](attachment:waiting-list-before-dark-1440.6f71610f5b86fd14bf5e69295e9fb54c.png), [dark 390](attachment:waiting-list-before-dark-390.1b6bac8e9dfb042f1e4a27e9f3f40dd6.png)
+    - Waiting tile, after: [light 1920](attachment:waiting-list-after-light-1920.3eccd9fb63d6cf10d050b9bcb5fa7ce1.png), [light 1440](attachment:waiting-list-after-light-1440.327836aae84c40e89173b0338a24c7bc.png), [light 390](attachment:waiting-list-after-light-390.297421be6ac0c6dbcfc2851dc044ae1a.png), [dark 1920](attachment:waiting-list-after-dark-1920.c5546dfb7ac087d78c495bb398e8d00e.png), [dark 1440](attachment:waiting-list-after-dark-1440.a99791ea7e7e841b41dcaf83ea4974a4.png), [dark 390](attachment:waiting-list-after-dark-390.f274d1094461e03d0a05f46d72a57548.png)
+    - Filter help, before: [light 1920](attachment:filter-help-before-light-1920.ee4e8d651debbe51f9ae83be797bdd9a.png), [light 1440](attachment:filter-help-before-light-1440.3e28f773985f18d475e93875de67a5f4.png), [light 390](attachment:filter-help-before-light-390.db2644bacc54502fc3ed75b2fb729803.png), [dark 1920](attachment:filter-help-before-dark-1920.2a5137c543eabc1dc3e8aee094c81ba2.png), [dark 1440](attachment:filter-help-before-dark-1440.b16d19a8fb9aa9920ab00e9a7b2a1c0b.png), [dark 390](attachment:filter-help-before-dark-390.90bf0e11b8922e820a4c9d659a9a9121.png)
+    - Filter help, after: [light 1920](attachment:filter-help-after-light-1920.1127cb4740893f97e40ce7b4c16ca019.png), [light 1440](attachment:filter-help-after-light-1440.412e5d2337e0428300452b75ea1b2ee1.png), [light 390](attachment:filter-help-after-light-390.ce8e502ff0b1f8df2084cb22840cb81a.png), [dark 1920](attachment:filter-help-after-dark-1920.ba72783c803140eb4ae4674fa6140283.png), [dark 1440](attachment:filter-help-after-dark-1440.a4015e32677dbd3322633d129db9a168.png), [dark 390](attachment:filter-help-after-dark-390.86bdacea54242a01d8cf95baed72f2e2.png)
+  report:
+    commits:
+    - hash: c40b25024
+      what: has:open and has:on_hold, used by the Insights drill-downs
+    checks:
+    - command: npm run test:changed -- --no-build
+      result: passed
+    - command: cargo nextest run (dev230, dev21, dev1364, insights, task_query, task_list, completion, openapi, mcp)
+      result: passed
+    - command: npm run lint (its parts, run separately)
+      result: passed
+    - command: npm run build:smoke
+      result: passed
+    - command: full test:agent and smoke suites
+      result: not_run
+      reason: the merge runs them
+    next: review and merge agent/DEV-1894
+  job: job-20261226T191710.923Z-17
+- date: 2026-12-26T19:34:26.359406+00:00
+  author: automation
+  text: 'Screenshot check passed: 36 shots, 3 views; the review starts (STD-1041)'
+  job: job-20261226T193419.089Z-23
+- date: 2026-12-26T19:43:14.260360+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `c40b25024` against `main` (`1d1c108ad`), the ticket, DEV-1891's `has:bug` pattern and how Insights counts open and waiting tasks (`crates/lotar-lib/src/routes/insights.rs`, `services/insights.rs`).
+    - **Server:** `has:open` is `!is_done` from each task's own `effective_done_statuses`, the same `task_state.is_done` Insights uses. `has:on_hold` checks waiting plus blocked statuses, which is what Insights counts as waiting. `-has:open` goes through the existing exclusion path. CLI, REST, MCP, openapi, help pages, filter help and completion all name both.
+    - **UI:** `openTasks(..., true)` now adds `has:open` instead of a list of status names. `has` and `needs` are extended, not replaced. A status bar still wins over the page's `status`. Overdue links are unchanged.
+    - **`has:on_hold` instead of `has:waiting`:** this is a fair fix to the ticket's proposal. `has:waiting` leaves out blocked tasks, so the Waiting tile's list would not match its count.
+    - **Reran:** `cargo nextest` (dev230, dev21, task_query: 47 passed), vitest `ProjectInsights` + `FilterBar` (110 passed), `npm run lint` (exit 0), smoke `ui.insights.smoke.spec.ts` (8 passed). `worktree.ts create` ran fine.
+    - **Screenshots:** read the fix agent's before/after shots (open list, waiting list, filter help). Took my own after shots with two projects that treat `Shipped` differently: Open tile → 7 tasks with OPS's done `Shipped` left out, Waiting tile → 1 task (light 1440, dark 390). No visual problems.
+    - **Findings:** none blocking, no tickets filed.
+  job: job-20261226T193437.288Z-25
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9f6be220c518dcf52777a6bbdbf01863f0f546efd44ea1c8bb746d364d35a4d9
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8c7abed44fbb1c734328f16d0e6353cbeb84a1728dde37f80eda02a2b2102b08
+- attachment: filter-help-after-dark-1440.a4015e32677dbd3322633d129db9a168.png
+- attachment: filter-help-after-dark-1920.ba72783c803140eb4ae4674fa6140283.png
+- attachment: filter-help-after-dark-390.86bdacea54242a01d8cf95baed72f2e2.png
+- attachment: filter-help-after-light-1440.412e5d2337e0428300452b75ea1b2ee1.png
+- attachment: filter-help-after-light-1920.1127cb4740893f97e40ce7b4c16ca019.png
+- attachment: filter-help-after-light-390.ce8e502ff0b1f8df2084cb22840cb81a.png
+- attachment: filter-help-before-dark-1440.b16d19a8fb9aa9920ab00e9a7b2a1c0b.png
+- attachment: filter-help-before-dark-1920.2a5137c543eabc1dc3e8aee094c81ba2.png
+- attachment: filter-help-before-dark-390.90bf0e11b8922e820a4c9d659a9a9121.png
+- attachment: filter-help-before-light-1440.3e28f773985f18d475e93875de67a5f4.png
+- attachment: filter-help-before-light-1920.ee4e8d651debbe51f9ae83be797bdd9a.png
+- attachment: filter-help-before-light-390.db2644bacc54502fc3ed75b2fb729803.png
+- attachment: open-work-list-after-dark-1440.a8f31cf00e4ca79614fa39be5cca8144.png
+- attachment: open-work-list-after-dark-1920.7a692113484cb2a4560522c30fc72be9.png
+- attachment: open-work-list-after-dark-390.fca85345efcdf6a0dd98626af13437f9.png
+- attachment: open-work-list-after-light-1440.30382c4842696269887654077133d900.png
+- attachment: open-work-list-after-light-1920.aa2cf0e249dc4e0c7c01782b38df0d04.png
+- attachment: open-work-list-after-light-390.43b788697ceb16c02e6700b6e1cd3b3c.png
+- attachment: open-work-list-before-dark-1440.4565392f1367a338aac4194987edcda6.png
+- attachment: open-work-list-before-dark-1920.60b6e12c8a4f20dcf887739a2390a81d.png
+- attachment: open-work-list-before-dark-390.16d011fc253f9eb4f0f4e78b26c22822.png
+- attachment: open-work-list-before-light-1440.fd17ed7ce73e6960176a2568c260bdfe.png
+- attachment: open-work-list-before-light-1920.09ae6971210a81847e5a8fa41b80dc96.png
+- attachment: open-work-list-before-light-390.e0aa411248fec4e52a666ab1d8c946e7.png
+- attachment: waiting-list-after-dark-1440.a99791ea7e7e841b41dcaf83ea4974a4.png
+- attachment: waiting-list-after-dark-1920.c5546dfb7ac087d78c495bb398e8d00e.png
+- attachment: waiting-list-after-dark-390.f274d1094461e03d0a05f46d72a57548.png
+- attachment: waiting-list-after-light-1440.327836aae84c40e89173b0338a24c7bc.png
+- attachment: waiting-list-after-light-1920.3eccd9fb63d6cf10d050b9bcb5fa7ce1.png
+- attachment: waiting-list-after-light-390.297421be6ac0c6dbcfc2851dc044ae1a.png
+- attachment: waiting-list-before-dark-1440.6f71610f5b86fd14bf5e69295e9fb54c.png
+- attachment: waiting-list-before-dark-1920.d961edb03339d2abb7401b35fb160d1f.png
+- attachment: waiting-list-before-dark-390.1b6bac8e9dfb042f1e4a27e9f3f40dd6.png
+- attachment: waiting-list-before-light-1440.a6f17e103923fcc355368a485c7c424b.png
+- attachment: waiting-list-before-light-1920.39b1fd1e0ca60994046cb68abb9df634.png
+- attachment: waiting-list-before-light-390.7945fb39af1d7b3ba50df9106b4e1305.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5ad9be9301bf38e1d3e2f5757d02664819d8e7cccf670eed4aa36fee73355da2
 description: |-
   Found while working on DEV-1891, by reading the code; not reproduced.
 
@@ -37,13 +133,13 @@ description: |-
   Proposal: a filter `has:open` that applies each project's own `issue.done_states` on the server, as `has:waiting` and `has:bug` (DEV-1891) do for their settings.
 
   ## Done when
-  - [ ] `has:open` keeps tasks whose status their own project does not count as done (`issue.done_states`; unset: the inferred done states, as Insights uses). `-has:open` keeps the others. Same result in the web search, CLI, REST and MCP.
-  - [ ] Open-work drill-downs list the tasks the counts cover, across projects with different `issue.done_states`: the tiles and bars of Overview, Planning, Quality, Team and My work.
-  - [ ] Overview's status bars list only the open tasks in that status; Delivery's waiting tile lists only the tasks it counts (`has:waiting`, per project).
-  - [ ] Filters already set on the page stay: a `status` chosen there still applies together with `has:open`, and an existing `has` is extended, not replaced. A clicked status bar wins over the page's `status`.
-  - [ ] Overdue drill-downs stay as they are (`due:overdue` already leaves out done tasks per project).
-  - [ ] Help pages, `docs/openapi.json`, the MCP schema, completion and the filter help name `open`.
-  - [ ] A test with two projects that treat one status name differently.
+  - [x] `has:open` keeps tasks whose status their own project does not count as done (`issue.done_states`; unset: the inferred done states, as Insights uses). `-has:open` keeps the others. Same result in the web search, CLI, REST and MCP.
+  - [x] Open-work drill-downs list the tasks the counts cover, across projects with different `issue.done_states`: the tiles and bars of Overview, Planning, Quality, Team and My work.
+  - [x] Overview's status bars list only the open tasks in that status; Delivery's waiting tile lists only the tasks it counts (`has:on_hold`: a waiting or blocked status, per project).
+  - [x] Filters already set on the page stay: a `status` chosen there still applies together with `has:open`, and an existing `has` is extended, not replaced. A clicked status bar wins over the page's `status`.
+  - [x] Overdue drill-downs stay as they are (`due:overdue` already leaves out done tasks per project).
+  - [x] Help pages, `docs/openapi.json`, the MCP schema, completion and the filter help name `open`.
+  - [x] A test with two projects that treat one status name differently.
 tags:
 - insights
 - ui
@@ -104,4 +200,44 @@ history:
   - field: tags
     old: insights, ui, spare, waits
     new: insights, ui, spare
+- at: 2026-12-26T19:17:32.868533+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8c7abed44fbb1c734328f16d0e6353cbeb84a1728dde37f80eda02a2b2102b08
+- at: 2026-12-26T19:32:20.341780+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:filter-help-after-dark-1440.a4015e32677dbd3322633d129db9a168.png, attachment:filter-help-after-dark-1920.ba72783c803140eb4ae4674fa6140283.png, attachment:filter-help-after-dark-390.86bdacea54242a01d8cf95baed72f2e2.png, attachment:filter-help-after-light-1440.412e5d2337e0428300452b75ea1b2ee1.png, attachment:filter-help-after-light-1920.1127cb4740893f97e40ce7b4c16ca019.png, attachment:filter-help-after-light-390.ce8e502ff0b1f8df2084cb22840cb81a.png, attachment:filter-help-before-dark-1440.b16d19a8fb9aa9920ab00e9a7b2a1c0b.png, attachment:filter-help-before-dark-1920.2a5137c543eabc1dc3e8aee094c81ba2.png, attachment:filter-help-before-dark-390.90bf0e11b8922e820a4c9d659a9a9121.png, attachment:filter-help-before-light-1440.3e28f773985f18d475e93875de67a5f4.png, attachment:filter-help-before-light-1920.ee4e8d651debbe51f9ae83be797bdd9a.png, attachment:filter-help-before-light-390.db2644bacc54502fc3ed75b2fb729803.png, attachment:open-work-list-after-dark-1440.a8f31cf00e4ca79614fa39be5cca8144.png, attachment:open-work-list-after-dark-1920.7a692113484cb2a4560522c30fc72be9.png, attachment:open-work-list-after-dark-390.fca85345efcdf6a0dd98626af13437f9.png, attachment:open-work-list-after-light-1440.30382c4842696269887654077133d900.png, attachment:open-work-list-after-light-1920.aa2cf0e249dc4e0c7c01782b38df0d04.png, attachment:open-work-list-after-light-390.43b788697ceb16c02e6700b6e1cd3b3c.png, attachment:open-work-list-before-dark-1440.4565392f1367a338aac4194987edcda6.png, attachment:open-work-list-before-dark-1920.60b6e12c8a4f20dcf887739a2390a81d.png, attachment:open-work-list-before-dark-390.16d011fc253f9eb4f0f4e78b26c22822.png, attachment:open-work-list-before-light-1440.fd17ed7ce73e6960176a2568c260bdfe.png, attachment:open-work-list-before-light-1920.09ae6971210a81847e5a8fa41b80dc96.png, attachment:open-work-list-before-light-390.e0aa411248fec4e52a666ab1d8c946e7.png, attachment:waiting-list-after-dark-1440.a99791ea7e7e841b41dcaf83ea4974a4.png, attachment:waiting-list-after-dark-1920.c5546dfb7ac087d78c495bb398e8d00e.png, attachment:waiting-list-after-dark-390.f274d1094461e03d0a05f46d72a57548.png, attachment:waiting-list-after-light-1440.327836aae84c40e89173b0338a24c7bc.png, attachment:waiting-list-after-light-1920.3eccd9fb63d6cf10d050b9bcb5fa7ce1.png, attachment:waiting-list-after-light-390.297421be6ac0c6dbcfc2851dc044ae1a.png, attachment:waiting-list-before-dark-1440.6f71610f5b86fd14bf5e69295e9fb54c.png, attachment:waiting-list-before-dark-1920.d961edb03339d2abb7401b35fb160d1f.png, attachment:waiting-list-before-dark-390.1b6bac8e9dfb042f1e4a27e9f3f40dd6.png, attachment:waiting-list-before-light-1440.a6f17e103923fcc355368a485c7c424b.png, attachment:waiting-list-before-light-1920.39b1fd1e0ca60994046cb68abb9df634.png, attachment:waiting-list-before-light-390.7945fb39af1d7b3ba50df9106b4e1305.png
+- at: 2026-12-26T19:32:35.925902+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T19:32:36.899572+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -7 lines
+- at: 2026-12-26T19:32:53.982878+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-26T19:34:28.738853+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-26T19:34:52.908236+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5ad9be9301bf38e1d3e2f5757d02664819d8e7cccf670eed4aa36fee73355da2
 fix_provider: claude

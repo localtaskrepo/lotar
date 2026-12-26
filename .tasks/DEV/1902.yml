@@ -1,0 +1,77 @@
+title: 'A release loses its archived tickets: once shipped work is archived, it shows 0/0 done and ''No tickets yet'''
+status: InProgress
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-26T19:19:34.003277+00:00
+modified: 2026-12-26T19:42:05.320309+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-1901
+  - DEV-1847
+  - DEV-1038
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A47a74c3a9881d4753f4ce9d375403f371e116b7922edbd0908519bb7719cc91f
+description: |-
+  Found in spare pass DEV-1901, reproduced with the installed lotar 0.18.0-next.45 in a scratch project.
+
+  `docs/help/releases.md` says a ticket keeps its releases when it is archived, and `lotar list 'release:1.0.0 archived=all'` finds it. The release itself no longer counts or shows it. Sprints and Epics do keep counting archived tickets: `sprint summary`, `sprint velocity` and `Children (2 of 2 done)` stay the same after an archive.
+
+  ## Reproduce
+
+  1. `lotar release create 1.0.0`, add ALP-1 and ALP-2, set both Done, `lotar release release 1.0.0`.
+  2. `lotar task archive ALP-1 ALP-2`.
+  3. `lotar release show 1.0.0` prints `0/0 done` and "No tickets yet: `lotar release add <release> <task-id>`."; `release list` says `0/0 done`; the JSON has `"task_count":0,"tasks":[]`.
+
+  A release with some tickets archived shows too few of them, and nothing says so.
+
+  ## Cause
+
+  `ReleaseService::tasks_in` and `list_items` (`crates/lotar-tasks/src/services/release_service.rs`) read `TaskService::list` with the default filter, which leaves archived tickets out. CLI, REST and MCP all use them. From the code, not tried in a browser: the Releases page (`view/pages/ReleasesList.vue`) takes `task_count` from there, also for the number in its delete dialog, while delete does take the release off archived tickets.
+
+  ## Done when
+
+  - [ ] A failing test first, next to those in `crates/lotar-lib/tests/dev393_releases_test.rs`: a release with one active and one archived ticket counts and lists both.
+  - [ ] `release list` and `release show` (text and JSON), `GET /api/releases/list` and `/get`, MCP `release_list` and `release_get` count archived tickets in `task_count`, `done_count` and `open_count`; `show` and `get` list them. The text output marks them `archived`.
+  - [ ] Soft-deleted tickets stay uncounted and unlisted.
+  - [ ] Unchanged: `released` rules skip archived tickets (DEV-1038), `release backlog` leaves them out, and changing their releases still needs `--force-archived`.
+  - [ ] The Releases page shows archived tickets in their release, marked as archived and not draggable. Its counts agree with the CLI, also with a project picked and while searching. Checked in a browser.
+  - [ ] `docs/help/releases.md` says that archived tickets count, and `docs/openapi.json` agrees.
+tags:
+- releases
+- spare
+history:
+- at: 2026-12-26T19:19:52.194654+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1038"]}'
+- at: 2026-12-26T19:20:14.595150+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-26T19:20:38.861010+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: releases
+    new: releases, spare
+- at: 2026-12-26T19:20:43.758684+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-26T19:42:00.519733+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-26T19:42:05.320309+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A47a74c3a9881d4753f4ce9d375403f371e116b7922edbd0908519bb7719cc91f

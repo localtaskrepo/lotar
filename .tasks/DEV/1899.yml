@@ -1,17 +1,106 @@
 title: lotar scan and verify skip the rest of a file after a division, a regex or an f-string, and don't say so
-status: Todo
+status: Blocked
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-shots'
 created: 2026-12-26T18:51:28.061640+00:00
-modified: 2026-12-26T18:53:13.699755+00:00
+modified: 2026-12-26T19:36:42.208432+00:00
 effort: 2.28pt
 relationships:
+  depends_on:
+  - DEV-1900
   related:
   - DEV-1890
   - DEV-1898
   - DEV-1900
+  - DEV-1904
+comments:
+- date: 2026-12-26T19:15:06.659322+00:00
+  author: claude
+  text: |-
+    DEV-1900 changes the lexer this ticket works on (`agent/DEV-1900`, `d71fcb8fe`)
+
+    - `crates/lotar-core/src/scanner.rs`: a new `SourceLexer` reads each `<script>` and `<style>` of Vue, Svelte and HTML files with its own `CommentLexer`.
+    - `ambiguous` now ends at the block's end tag, so one file can have several unread parts, each with its own line. After unreadable markup, reading goes on at the next block tag that starts a line.
+    - `<script>` is read as `ts`, so the division and `${}` fixes here also help Vue files.
+- date: 2026-12-26T19:21:51.461431+00:00
+  author: claude
+  text: |-
+    Overlap with DEV-1898 (`agent/DEV-1898`, `5d70cd915`) in `scanner.rs`: whichever lands second gets a conflict there.
+
+    - DEV-1898 replaces `key_mention_lines` with `key_mentions`, which asks `CommentLexer::lost()` whether reading stopped or a literal is still open.
+    - With DEV-1900's `SourceLexer`, give that type a `lost()` too: the lexer of the current section answers.
+    - `key_mentions` clears `unread` when `lost()` turns false. Keep the unread lines of a script or style block that stopped early and then ended; otherwise its anchors are removed again.
+- date: 2026-12-26T19:36:22.313475+00:00
+  author: claude
+  text: |-
+    `lotar scan` now reads past plain divisions, template literals and f-strings, and says which files it still read only in part.
+
+    - **Scan:** the last line counts the files, `--detailed` lists each with the line where reading stopped. The exit code stays the same.
+    - **JSON, REST and Scan page:** `partial_files` carries the same files and lines; the page shows the count and opens to the list.
+    - **Verify:** one `partly_read` warning per file. It never blocks, also with `--strict`.
+    - **Still stops:** regex literals, fields that hold a quote, and some Rust strings. DEV-1904 covers them.
+
+    **Measurement** (a TODO appended to a copy of each tracked file; before is next.45):
+
+    | Files | Found before | Found now | Now reported as read in part |
+    | --- | --- | --- | --- |
+    | `.ts` | 179 of 547 | 346 of 547 | 201 |
+    | `.rs` | 731 of 873 | 731 of 873 | 142 |
+    | `.vue` | 76 of 186 | 186 of 186 | 83 |
+
+    The `.vue` gain comes mostly from DEV-1900; a file can be found and still have an unread part further up. Every file whose TODO was missed is reported.
+
+    **Failing first:** the new lexer test failed on its first case, the `.js` division, and stopped there. The `.ts` and `.py` cases I checked with the unfixed release instead: it finds none of the three TODOs, this build finds all of them.
+
+    **Overlap**
+    - DEV-1900: this branch builds on a copy of its commit (`784d5382b`, original `d71fcb8fe`), which is still in review. I made this ticket depend on it.
+    - DEV-1898 (`85e7bd2e1`): conflicts in `scanner.rs`; how to resolve it is in a comment there.
+    - main: no conflict.
+
+    **Screenshots** (Scan page after a dry run)
+
+    | | Before | After |
+    | --- | --- | --- |
+    | Light 1920 | ![scan-before-light-1920](attachment:scan-before-light-1920.1193e67ebc8cf501d55ef7dfdac53ab9.png) | ![scan-after-light-1920](attachment:scan-after-light-1920.908c96bde9e71a7bc3f2094b72072fb4.png) |
+    | Light 1440 | ![scan-before-light-1440](attachment:scan-before-light-1440.139502e495658179e644203ea6db09b9.png) | ![scan-after-light-1440](attachment:scan-after-light-1440.227605a4a0bdd8c7f3d6be7494a80d96.png) |
+    | Light 390 | ![scan-before-light-390](attachment:scan-before-light-390.450d067133aa15ee8cc62a0700aeb3e3.png) | ![scan-after-light-390](attachment:scan-after-light-390.b8cc27aaeb38dc19d2856b7f7a25e02a.png) |
+    | Dark 1920 | ![scan-before-dark-1920](attachment:scan-before-dark-1920.ad5cb0e3f90de8f77d64c3d2b680530f.png) | ![scan-after-dark-1920](attachment:scan-after-dark-1920.d7f0b628b5003fca2db3b1da10a79c01.png) |
+    | Dark 1440 | ![scan-before-dark-1440](attachment:scan-before-dark-1440.23cd475ac4b61fe89f3c8187ee28f4e8.png) | ![scan-after-dark-1440](attachment:scan-after-dark-1440.cf234ddbdedad8ea319f0511e089a669.png) |
+    | Dark 390 | ![scan-before-dark-390](attachment:scan-before-dark-390.e3170e0b6ead0d1e2d81646b122c072b.png) | ![scan-after-dark-390](attachment:scan-after-dark-390.596a07748ed6f0c65fcdd8b7e5cae4e9.png) |
+  report:
+    commits:
+    - hash: a45d67d29
+      what: the lexer, the report in scan, REST, verify and the Scan page, help and tests
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest run (scan, verify, openapi, output format and dev1899 tests, 168)
+      result: passed
+    - command: ui.scan-partial smoke spec
+      result: passed
+    - command: npm test and npm run smoke in full
+      result: not_run
+      reason: the merge runs them
+    next: review; land DEV-1900 first, then rebase onto main so its copy drops out
+  job: job-20261226T191701.492Z-16
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aebfea8f32731bed9ecf54e4695e820ab2c071c9038ae331ccd4ea6271145a19f
+- attachment: scan-after-dark-1440.cf234ddbdedad8ea319f0511e089a669.png
+- attachment: scan-after-dark-1920.d7f0b628b5003fca2db3b1da10a79c01.png
+- attachment: scan-after-dark-390.596a07748ed6f0c65fcdd8b7e5cae4e9.png
+- attachment: scan-after-light-1440.227605a4a0bdd8c7f3d6be7494a80d96.png
+- attachment: scan-after-light-1920.908c96bde9e71a7bc3f2094b72072fb4.png
+- attachment: scan-after-light-390.b8cc27aaeb38dc19d2856b7f7a25e02a.png
+- attachment: scan-before-dark-1440.23cd475ac4b61fe89f3c8187ee28f4e8.png
+- attachment: scan-before-dark-1920.ad5cb0e3f90de8f77d64c3d2b680530f.png
+- attachment: scan-before-dark-390.e3170e0b6ead0d1e2d81646b122c072b.png
+- attachment: scan-before-light-1440.139502e495658179e644203ea6db09b9.png
+- attachment: scan-before-light-1920.1193e67ebc8cf501d55ef7dfdac53ab9.png
+- attachment: scan-before-light-390.450d067133aa15ee8cc62a0700aeb3e3.png
 description: |-
   Found in spare pass DEV-1890, reproduced with the installed lotar in a scratch project.
 
@@ -34,15 +123,16 @@ description: |-
 
   ## Done when
 
-  - [ ] A failing test first, for `.js` (division), `.ts` (`${}` in a template literal) and `.py` (f-string).
-  - [ ] `lotar scan` ends with one summary line that says how many files it read only in part; `--detailed` lists each with the line where it stopped. The exit code doesn't change.
-  - [ ] `lotar --format json scan` and the REST scan carry the same files and lines in a field; `api_types`, `view/api/types.ts`, `docs/openapi.json` and the help agree, and the Scan page shows the count.
-  - [ ] `lotar verify` reports each such file as one `scan` finding that never blocks, also with `--strict`: a hook must not fail on a plain division.
-  - [ ] The simple cases are read on instead of stopping: a `/` in JS/TS that follows an identifier, a number, `)` or `]` is a division, and a Python f-string without nested quotes is a string. A TODO inside a string still never becomes a ticket, and what stays ambiguous still stops.
-  - [ ] The measurement above is repeated and its numbers are in the hand-off comment.
+  - [x] A failing test first, for `.js` (division), `.ts` (`${}` in a template literal) and `.py` (f-string).
+  - [x] `lotar scan` ends with one summary line that says how many files it read only in part; `--detailed` lists each with the line where it stopped. The exit code doesn't change.
+  - [x] `lotar --format json scan` and the REST scan carry the same files and lines in a field; `api_types`, `view/api/types.ts`, `docs/openapi.json` and the help agree, and the Scan page shows the count.
+  - [x] `lotar verify` reports each such file as one `scan` finding that never blocks, also with `--strict`: a hook must not fail on a plain division.
+  - [x] The simple cases are read on instead of stopping: a `/` in JS/TS that follows an identifier, a number, `)` or `]` is a division, and a Python f-string without nested quotes is a string. A TODO inside a string still never becomes a ticket, and what stays ambiguous still stops.
+  - [x] The measurement above is repeated and its numbers are in the hand-off comment.
 tags:
 - scan
 - spare
+- ui
 history:
 - at: 2026-12-26T18:51:43.804375+00:00
   actor: claude
@@ -65,3 +155,108 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-26T19:17:37.870586+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-26T19:17:46.499518+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aebfea8f32731bed9ecf54e4695e820ab2c071c9038ae331ccd4ea6271145a19f
+- at: 2026-12-26T19:35:49.664467+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1904"]}'
+- at: 2026-12-26T19:35:51.594324+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-after-dark-1440.cf234ddbdedad8ea319f0511e089a669.png
+- at: 2026-12-26T19:35:51.727746+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-after-dark-1920.d7f0b628b5003fca2db3b1da10a79c01.png
+- at: 2026-12-26T19:35:51.869021+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-after-dark-390.596a07748ed6f0c65fcdd8b7e5cae4e9.png
+- at: 2026-12-26T19:35:51.997698+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-after-light-1440.227605a4a0bdd8c7f3d6be7494a80d96.png
+- at: 2026-12-26T19:35:52.131991+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-after-light-1920.908c96bde9e71a7bc3f2094b72072fb4.png
+- at: 2026-12-26T19:35:52.263310+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-after-light-390.b8cc27aaeb38dc19d2856b7f7a25e02a.png
+- at: 2026-12-26T19:35:52.393327+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-before-dark-1440.23cd475ac4b61fe89f3c8187ee28f4e8.png
+- at: 2026-12-26T19:35:52.567449+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-before-dark-1920.ad5cb0e3f90de8f77d64c3d2b680530f.png
+- at: 2026-12-26T19:35:52.700551+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-before-dark-390.e3170e0b6ead0d1e2d81646b122c072b.png
+- at: 2026-12-26T19:35:52.830488+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-before-light-1440.139502e495658179e644203ea6db09b9.png
+- at: 2026-12-26T19:35:52.962653+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-before-light-1920.1193e67ebc8cf501d55ef7dfdac53ab9.png
+- at: 2026-12-26T19:35:53.109179+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-before-light-390.450d067133aa15ee8cc62a0700aeb3e3.png
+- at: 2026-12-26T19:35:53.744522+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+  - field: tags
+    old: scan, spare
+    new: scan, spare, ui
+- at: 2026-12-26T19:35:56.127494+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1900"]}'
+- at: 2026-12-26T19:36:41.399484+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-26T19:36:42.208432+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Blocked
+fix_provider: claude

@@ -95,7 +95,7 @@ impl FindingRun<'_> {
     /// Reference the source line from the new task, then write the task's
     /// key into it. Returns the new line.
     fn link_source(&self, entry: &scanner::Reference, contents: &str, task_id: &str, code_ref: &str) -> Result<String, String> {
-        self.update_reference(task_id, code_ref, &[])?;
+        self.update_reference(task_id, code_ref, &scanner::KeyMentions::default())?;
         let (new_line, updated) = self.keyed_source(entry, contents, task_id)?;
         write_source(&entry.file_path, contents, &updated).map_err(|err| format!("Failed to write {}: {err}", entry.file_path.display()))?;
         Ok(new_line)
@@ -127,15 +127,14 @@ impl FindingRun<'_> {
             return Ok(FindingOutcome { status: STATUS_UPDATED, task_id: None, message: Some("Dry run: would refresh reference".to_string()) });
         }
         let rel = crate::utils::paths::repo_relative_display(&entry.file_path);
-        let live_refs: Vec<String> =
-            self.check.line_scanner.key_mention_lines(&entry.file_path, contents, &key).iter().map(|line| format!("{rel}#{line}")).collect();
-        self.update_reference(&key, &format!("{rel}#{}", entry.line_number), &live_refs)?;
+        let mentions = self.check.line_scanner.key_mentions(&entry.file_path, contents, &key);
+        self.update_reference(&key, &format!("{rel}#{}", entry.line_number), &mentions)?;
         Ok(FindingOutcome { status: STATUS_UPDATED, task_id: Some(key), message: None })
     }
 
-    fn update_reference(&self, task_id: &str, code_ref: &str, live_refs: &[String]) -> Result<(), String> {
+    fn update_reference(&self, task_id: &str, code_ref: &str, mentions: &scanner::KeyMentions) -> Result<(), String> {
         let mut storage = crate::storage::manager::Storage::new(&self.resolver.path);
-        update_task_code_reference(&mut storage, task_id, code_ref, live_refs).map(drop).map_err(|err| err.to_string())
+        update_task_code_reference(&mut storage, task_id, code_ref, mentions).map(drop).map_err(|err| err.to_string())
     }
 
     fn patch(&self, entry: &scanner::Reference, contents: &str, new_line: &str) -> String {
@@ -369,16 +368,15 @@ impl ScanHandler {
             let Ok(contents) = std::fs::read_to_string(&entry.file_path) else {
                 continue;
             };
-            let live_lines = line_scanner.key_mention_lines(&entry.file_path, &contents, task_id);
-            if !live_lines.contains(&entry.line_number) {
+            let mentions = line_scanner.key_mentions(&entry.file_path, &contents, task_id);
+            if !mentions.read.contains(&entry.line_number) {
                 // Source changed since discovery; only live mentions are anchored.
                 continue;
             }
             let rel = crate::utils::paths::repo_relative_display(&entry.file_path);
             let code_ref = format!("{}#{}", rel, entry.line_number);
-            let live_refs: Vec<String> = live_lines.iter().map(|line| format!("{}#{}", rel, line)).collect();
             let mut storage = crate::storage::manager::Storage::new(&resolver.path);
-            match update_task_code_reference(&mut storage, task_id, &code_ref, &live_refs) {
+            match update_task_code_reference(&mut storage, task_id, &code_ref, &mentions) {
                 Ok(_) => anchored += 1,
                 Err(err) => failures.push(format!("{}:{}: {err}", entry.file_path.display(), entry.line_number)),
             }

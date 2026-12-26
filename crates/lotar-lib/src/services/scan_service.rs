@@ -315,7 +315,7 @@ impl ScanService {
                             let code_ref = format!("{}#{}", rel_path, entry.line_number);
                             let applied = (|| -> Result<(), String> {
                                 let storage = storage.as_mut().ok_or("Storage unavailable")?;
-                                update_task_code_reference(storage, &created_id, &code_ref, &[]).map_err(|e| e.to_string())?;
+                                update_task_code_reference(storage, &created_id, &code_ref, &scanner::KeyMentions::default()).map_err(|e| e.to_string())?;
 
                                 let proposed =
                                     line_scanner.suggest_source_insertion(&entry.file_path, &source, entry.line_number, &created_id, strip_attributes);
@@ -346,12 +346,11 @@ impl ScanService {
                 ACTION_REFRESH => {
                     if let Some(task_id) = existing_key.as_deref() {
                         let code_ref = format!("{}#{}", rel_path, entry.line_number);
-                        let live_refs: Vec<String> =
-                            line_scanner.key_mention_lines(&entry.file_path, &source, task_id).iter().map(|line| format!("{}#{}", rel_path, line)).collect();
+                        let mentions = line_scanner.key_mentions(&entry.file_path, &source, task_id);
                         let updated = storage
                             .as_mut()
                             .ok_or_else(|| LoTaRError::ValidationError("Storage unavailable".to_string()))
-                            .and_then(|storage| update_task_code_reference(storage, task_id, &code_ref, &live_refs));
+                            .and_then(|storage| update_task_code_reference(storage, task_id, &code_ref, &mentions));
                         match updated {
                             Ok(_) => (STATUS_UPDATED, Some(task_id.to_string()), None, None),
                             Err(err) => (STATUS_FAILED, Some(task_id.to_string()), None, Some(err.to_string())),
@@ -435,15 +434,9 @@ impl ScanService {
 
             // Only live mentions are anchored; source may have changed since discovery.
             let live = std::fs::read_to_string(&mention.file_path)
-                .map(|contents| {
-                    let live_lines = line_scanner.key_mention_lines(&mention.file_path, &contents, &task_id);
-                    if !live_lines.contains(&mention.line_number) {
-                        return Vec::new();
-                    }
-                    live_lines.iter().map(|line| format!("{}#{}", rel_path, line)).collect()
-                })
+                .map(|contents| line_scanner.key_mentions(&mention.file_path, &contents, &task_id))
                 .unwrap_or_default();
-            if live.is_empty() {
+            if !live.read.contains(&mention.line_number) {
                 let scan_entry = ScanEntry {
                     status: STATUS_SKIPPED.to_string(),
                     action: ACTION_SKIP.to_string(),
@@ -538,7 +531,7 @@ fn replace_line(
     Ok(())
 }
 
-pub(crate) fn update_task_code_reference(storage: &mut Storage, task_id: &str, code_ref: &str, live_refs: &[String]) -> LoTaRResult<bool> {
+pub(crate) fn update_task_code_reference(storage: &mut Storage, task_id: &str, code_ref: &str, mentions: &scanner::KeyMentions) -> LoTaRResult<bool> {
     // A comment naming an old ID anchors the task it became (DEV-183).
     let current = crate::storage::moves::current_id(&storage.root_path, task_id);
     let task_id = current.as_str();
@@ -548,7 +541,7 @@ pub(crate) fn update_task_code_reference(storage: &mut Storage, task_id: &str, c
     storage.get(task_id, &derived).ok_or_else(|| LoTaRError::TaskNotFound(task_id.to_string()))?;
 
     let outcome = storage.mutate_task(task_id, |fresh| {
-        let changed = refresh_code_reference(&mut fresh.references, code_ref, live_refs, &fresh.history);
+        let changed = refresh_code_reference(&mut fresh.references, code_ref, mentions, &fresh.history);
         if changed {
             fresh.modified = time::now_rfc3339();
         }
