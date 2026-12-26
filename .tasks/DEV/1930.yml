@@ -3,8 +3,9 @@ status: Todo
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-26T23:58:20.034254+00:00
-modified: 2026-12-26T23:58:48.752122+00:00
+modified: 2026-12-27T00:03:48.204713+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -18,9 +19,21 @@ description: |-
   - [ ] A failing test first.
 tags:
 - stats
+- spare
 history:
 - at: 2026-12-26T23:58:48.752122+00:00
   actor: claude
   changes:
   - field: effort
     new: 2.28pt
+- at: 2026-12-27T00:03:48.049921+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: stats
+    new: stats, spare
+- at: 2026-12-27T00:03:48.204713+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

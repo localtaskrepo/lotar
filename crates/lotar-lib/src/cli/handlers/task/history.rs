@@ -1,12 +1,15 @@
 use crate::cli::args::task::HistoryField;
 use crate::errors::LoTaRResult;
 use crate::output::OutputRenderer;
+use crate::storage::TaskId;
+use crate::utils::project::project_folder;
 use crate::utils::time::Rfc3339;
 use crate::workspace::TasksDirectoryResolver;
 use std::path::PathBuf;
 
 pub fn handle_history(id: &str, limit: usize, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
     let context = resolve_task_file(id, project, resolver)?;
+    let id = &context.id;
 
     let commits = crate::services::git_history::GitHistory::list_commits_for_task(&context.repo_root, &resolver.path, &context.file_repo_path)?;
     let limited = commits.into_iter().take(limit).collect::<Vec<_>>();
@@ -59,6 +62,7 @@ pub fn handle_history_by_field(
     renderer: &OutputRenderer,
 ) -> LoTaRResult<()> {
     let context = resolve_task_file(id, project, resolver)?;
+    let id = &context.id;
 
     let commits = crate::services::git_history::GitHistory::list_commits_for_task(&context.repo_root, &resolver.path, &context.file_repo_path)?;
 
@@ -169,6 +173,7 @@ pub fn handle_diff(
     renderer: &OutputRenderer,
 ) -> LoTaRResult<()> {
     let context = resolve_task_file(id, project, resolver)?;
+    let id = &context.id;
 
     use crate::services::git_history::{FileCommitEvent, GitHistory};
     let commits = GitHistory::list_commits_for_task(&context.repo_root, &resolver.path, &context.file_repo_path)?;
@@ -295,6 +300,7 @@ fn format_diff_value(value: &serde_json::Value) -> String {
 
 pub fn handle_at(id: &str, commit: &str, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
     let context = resolve_task_file(id, project, resolver)?;
+    let id = &context.id;
 
     use crate::services::git_history::GitHistory;
     let commits = GitHistory::list_commits_for_task(&context.repo_root, &resolver.path, &context.file_repo_path)?;
@@ -323,19 +329,23 @@ fn not_in_commit(id: &str, commit: &str) -> String {
 }
 
 struct TaskFileContext {
+    /// The ID the ticket has today, as its project folder spells it.
+    id: String,
     project_prefix: String,
     repo_root: PathBuf,
     file_repo_path: PathBuf,
 }
 
 fn resolve_task_file(id: &str, project: Option<&str>, resolver: &TasksDirectoryResolver) -> LoTaRResult<TaskFileContext> {
-    let id = &crate::cli::project::ProjectResolver::new(resolver)?.get_full_task_id(id, project)?;
-    let proj_prefix = crate::storage::operations::StorageOperations::get_project_for_task(id).ok_or_else(|| format!("Task '{id}' not found"))?;
-    let file_rel = crate::storage::operations::StorageOperations::get_file_path_for_id(&resolver.path.join(&proj_prefix), id)
+    // git compares paths with case, also where the disk does not (DEV-1925).
+    let spelled = TaskId::parse(id).ok().and_then(|typed| Some(TaskId { project: project_folder(&typed.project, &resolver.path)?, ..typed }.canonical()));
+    let id = crate::cli::project::ProjectResolver::new(resolver)?.get_full_task_id(spelled.as_deref().unwrap_or(id), project)?;
+    let proj_prefix = crate::storage::operations::StorageOperations::get_project_for_task(&id).ok_or_else(|| format!("Task '{id}' not found"))?;
+    let file_rel = crate::storage::operations::StorageOperations::get_file_path_for_id(&resolver.path.join(&proj_prefix), &id)
         .ok_or_else(|| format!("Task '{id}' not found"))?;
 
     let (repo_root, tasks_rel) = crate::utils::git::tasks_repository(&resolver.path).ok_or_else(|| "Not in a git repository".to_string())?;
     let file_rel_to_repo = tasks_rel.join(file_rel.strip_prefix(&resolver.path).unwrap_or(&file_rel));
 
-    Ok(TaskFileContext { project_prefix: proj_prefix, repo_root, file_repo_path: file_rel_to_repo })
+    Ok(TaskFileContext { id, project_prefix: proj_prefix, repo_root, file_repo_path: file_rel_to_repo })
 }

@@ -1,16 +1,18 @@
 title: lotar init --dry-run succeeds where the real command fails, and names a default project it won't set
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-26T23:42:25.009406+00:00
-modified: 2026-12-26T23:43:22.471801+00:00
+modified: 2026-12-27T00:04:26.413117+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1926
   - DEV-1918
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad712f30b6110a62a35bcf59c90be1d493452dfdc03353dcdcb9aa37686d87cae
 description: |-
   `lotar init --dry-run` (and `lotar config init --dry-run`) returns before the checks the real command makes, so it reports success for commands that fail, and names a change that doesn't happen.
 
@@ -53,3 +55,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T00:04:24.774449+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T00:04:26.413117+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad712f30b6110a62a35bcf59c90be1d493452dfdc03353dcdcb9aa37686d87cae

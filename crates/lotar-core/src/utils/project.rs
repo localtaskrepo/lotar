@@ -189,6 +189,11 @@ pub fn validate_explicit_prefix(explicit_prefix: &str, project_name: &str, tasks
     Ok(())
 }
 
+/// The folder in `tasks_dir` of the project with this prefix, typed in any case.
+pub fn project_folder(prefix: &str, tasks_dir: &std::path::Path) -> Option<String> {
+    existing_folder(&project_folders(tasks_dir), prefix)
+}
+
 /// The folder in `tasks_dir` of the project `input` names, by its prefix or its configured name.
 pub fn find_project(input: &str, tasks_dir: &std::path::Path) -> Option<String> {
     find_project_in(input, tasks_dir, &project_folders(tasks_dir))

@@ -140,6 +140,61 @@ mod git_required {
         assert_eq!(v["items"].as_array().unwrap().len(), 0);
     }
 
+    /// DEV-1925: git compares paths with case, also where the disk does not,
+    /// so an ID typed in lowercase is looked up by its folder's real spelling.
+    #[test]
+    fn lowercase_id_reads_the_same_history() {
+        crate::common::require_git();
+        let temp = crate::common::temp_dir();
+        let root = temp.path();
+        init_repo(&temp);
+        let ticket = |status: &str| format!("title: One\nstatus: {status}\npriority: Low\ncreated: 2025-08-01T10:00:00Z\nmodified: 2025-08-01T10:00:00Z\n");
+        write_file(root, ".tasks/ALPH/config.yml", "project_name: ALPH\n");
+        write_file(root, ".tasks/ALPH/1.yml", &ticket("Todo"));
+        add_and_commit(root, ".tasks", ("A", "a@example.com"), "2025-08-01T10:00:00Z", "add 1");
+        write_file(root, ".tasks/ALPH/1.yml", &ticket("Done"));
+        add_and_commit(root, ".tasks", ("A", "a@example.com"), "2025-08-02T10:00:00Z", "finish 1");
+        write_file(root, ".tasks/ALPH/2.yml", &ticket("Todo"));
+        // The redirect a moved ticket leaves behind.
+        write_file(root, ".tasks/OLD/3.yml", "title: One\ncreated: 2025-08-01T10:00:00Z\ndeleted_at: 2025-08-01T10:00:00Z\nmoved_to: ALPH-1\n");
+
+        let run = |format: &str, args: &[&str]| {
+            let out = crate::common::lotar_cmd().unwrap().current_dir(root).args(["--format", format, "task"]).args(args).output().unwrap();
+            (out.status.code(), String::from_utf8(out.stdout).unwrap(), String::from_utf8(out.stderr).unwrap())
+        };
+        let commands: [(&[&str], &[&str], &str); 5] = [
+            (&["history"], &[], "finish 1"),
+            (&["history-field", "status"], &[], "Done"),
+            (&["diff"], &[], "+status: Done"),
+            (&["diff"], &["--fields"], "Done"),
+            (&["at"], &["HEAD~1"], "status: Todo"),
+        ];
+        for (before, after, expected) in commands {
+            let with = |id: &'static str| [before, &[id], after].concat();
+            for format in ["text", "json"] {
+                let real = run(format, &with("ALPH-1"));
+                assert_eq!(real.0, Some(0), "{before:?}: {}", real.2);
+                assert!(real.1.contains(expected), "{before:?}: {}", real.1);
+                for id in ["alph-1", "Alph-1", "old-3"] {
+                    assert_eq!(run(format, &with(id)), real, "{format} {before:?} {id}");
+                }
+            }
+            let json: Value = serde_json::from_str(&run("json", &with("alph-1")).1).unwrap();
+            assert_eq!((json["id"].as_str(), json["project"].as_str()), (Some("ALPH-1"), Some("ALPH")), "{before:?}");
+
+            for id in ["alph-9", "beta-1"] {
+                let (code, _, err) = run("text", &with(id));
+                assert_eq!(code, Some(1), "{before:?} {id}");
+                assert!(err.contains("not found"), "{before:?} {id}: {err}");
+            }
+        }
+
+        // A ticket that was never committed.
+        assert!(run("text", &["history", "alph-2"]).1.contains("No history for this task."));
+        assert!(run("text", &["diff", "alph-2"]).2.contains("No commits for this task file"));
+        assert!(run("text", &["at", "alph-2", "HEAD"]).2.contains("ALPH-2 does not exist in commit 'HEAD'"));
+    }
+
     /// DEV-297: the timeline lists commits whose message names the task's ID,
     /// not only those of its file, and not those naming a longer ID.
     #[test]

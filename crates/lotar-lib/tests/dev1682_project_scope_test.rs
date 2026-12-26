@@ -56,8 +56,11 @@ fn start_folders(root: &Path) -> [PathBuf; 3] {
 
 /// Every command, with `extra` arguments and `env`, covers exactly `covered` of the projects PL and QA.
 fn assert_covers(cwd: &Path, tasks: &Path, extra: &[&str], env: &[(&str, &str)], covered: &[&str]) {
+    let root = tasks.ancestors().nth(2).unwrap().to_str().unwrap();
     for args in COMMANDS {
         let text = lotar_in(cwd).envs(env.iter().copied()).arg("--tasks-dir").arg(tasks).args(extra).text_ok(args);
+        // A warning names the temp folder, whose random name can hold `PL` or `QA`.
+        let text = text.replace(root, "");
         for project in ["PL", "QA"] {
             let expected = covered.contains(&project);
             assert_eq!(text.contains(project), expected, "lotar {extra:?} {args:?} in {} with {env:?}, {project}: {text}", cwd.display());

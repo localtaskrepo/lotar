@@ -13,6 +13,7 @@ lotar task at <TASK_ID> <commit>
 
 Notes:
 - Project scope defaults to the current repo or configured `default_project`. Pass `--project` (or the fully qualified ID) when multiple prefixes coexist.
+- The project prefix in `<TASK_ID>` can be typed in any case: `alph-1` reads the history of `ALPH-1`. When two project folders differ only in case, the one spelled as typed wins. JSON output and messages name the ID the ticket has today, also for a bare number or the old ID of a moved ticket.
 - They read the git repository that holds the tasks directory, also when `--tasks-dir` or `LOTAR_TASKS_DIR` points outside the current folder. A symlinked tasks directory counts as the folder it points to.
 - `<sha>` and `<commit>` take a full or short hash, a branch, a tag or a form such as `HEAD~1`. The task file is found where that commit had it, also when the task was archived or moved since. A commit without the task, such as one from before it was added, is an error.
 - When the tasks directory is in no git repository these commands return an error, even if the current folder is in one.
