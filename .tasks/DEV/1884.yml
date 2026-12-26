@@ -5,9 +5,11 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-26T14:05:11.465809+00:00
-modified: 2026-12-26T17:48:30.874316+00:00
+modified: 2026-12-26T18:02:24.193010+00:00
 effort: 2.25pt
 relationships:
+  blocks:
+  - DEV-1895
   related:
   - DEV-1882
   - DEV-993
@@ -229,4 +231,9 @@ history:
   - field: tags
     old: spare, ui, review-passed
     new: spare, ui
+- at: 2026-12-26T18:02:24.193010+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1895"]}'
 fix_provider: claude

@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-26T14:05:03.524400+00:00
-modified: 2026-12-26T17:40:26.508975+00:00
+modified: 2026-12-26T18:04:42.478729+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -14,6 +14,9 @@ relationships:
   - DEV-1636
   - DEV-1788
   - DEV-1863
+  - DEV-1868
+  - DEV-1871
+  - DEV-1893
 comments:
 - date: 2026-12-26T17:24:36.488870+00:00
   author: claude
@@ -80,6 +83,39 @@ comments:
     - **Older tests:** the fix agent re-dated tickets in four of them. They still check what they checked before; only the ticket dates moved into the sprint.
     - No stray files and no minor findings, so I filed no tickets.
   job: job-20261226T172853.082Z-27
+- date: 2026-12-26T18:04:36.239483+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1883` is in `main`.
+
+    - Rebased `agent/DEV-1883` onto `main` (`a26e3b3d5aca`): `bff42fb59a88`
+    - Waited 7 min after CI for the merge of DEV-1871, then DEV-1868, then DEV-1893 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 15 min on `bff42fb59a88`: https://github.com/localtaskrepo/lotar/actions/runs/51984148731
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1883` onto `main` (`2bab25b0262a`): `123d1109784f`
+    - The CI run passed on `bff42fb59a88`, and the rebase onto `main` was clean: `123d1109784f` landed without a new run
+    - Fast-forwarded `main` to `123d1109784f`
+    - Amended the pending `.tasks` changes into the merged commit: `03e8b0f0fbca`
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/1884.yml
+     M .tasks/DEV/1895.yml
+    ```
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 03e8b0f0f
+      what: 'DEV-1883 Closed sprints: velocity, review, stats and summary change when a ticket is finished after the close, the burndown doesn''t'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51984148731, on `bff42fb59a88` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51984148731, on `bff42fb59a88` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51984148731, on `bff42fb59a88` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A15336d5076ae373bbc606f75ea7beb9ade19217de922849cc805d497b7c68148
 - attachment: sprint-health-after-dark-1440.ac1b243e309fd924d6fd2c4c608fef16.png
@@ -138,6 +174,7 @@ description: |-
 tags:
 - spare
 - ui
+- live-pending
 history:
 - at: 2026-12-26T14:05:33.029192+00:00
   actor: claude
@@ -222,4 +259,15 @@ history:
   - field: tags
     old: spare, ui, review-passed
     new: spare, ui
+- at: 2026-12-26T18:04:37.051222+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1868","DEV-1871","DEV-1893"]}'
+- at: 2026-12-26T18:04:42.478729+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, ui
+    new: spare, ui, live-pending
 fix_provider: claude

@@ -1,15 +1,17 @@
 title: lotar stats --until <day> leaves out that day, while lotar agent usage counts it
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-26T13:19:17.965059+00:00
-modified: 2026-12-26T13:45:26.666396+00:00
+modified: 2026-12-26T18:03:27.993170+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1877
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5d3c220ab27499e289d78a9a2f1ba2180f675a23ed0b48acce18e5156bfb1c32
 description: |-
   `lotar stats ... --until <day>` leaves out the day it names. Seen with 0.18.0-next.40 on 2026-12-26, in a scratch project with a commit made that day:
 
@@ -45,3 +47,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-26T18:03:21.728416+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-26T18:03:27.993170+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5d3c220ab27499e289d78a9a2f1ba2180f675a23ed0b48acce18e5156bfb1c32

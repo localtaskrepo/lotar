@@ -4,7 +4,7 @@ priority: High
 type: Bug
 reporter: claude
 created: 2026-12-26T10:31:04.606808+00:00
-modified: 2026-12-26T18:02:01.329179+00:00
+modified: 2026-12-26T18:04:37.048953+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -20,6 +20,7 @@ relationships:
   - DEV-1875
   - DEV-1523
   - DEV-1868
+  - DEV-1883
 comments:
 - date: 2026-12-26T12:28:37.797655+00:00
   author: claude
@@ -491,4 +492,9 @@ history:
   - field: tags
     old: health, agents, live-closing
     new: health, agents
+- at: 2026-12-26T18:04:37.048953+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1883"]}'
 fix_provider: claude

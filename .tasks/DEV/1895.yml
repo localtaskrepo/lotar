@@ -1,15 +1,52 @@
 title: 'Automation: changes: on a custom field, sprint, release or relationship never matches, and nothing says so'
-status: InProgress
+status: Blocked
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-26T17:41:26.092701+00:00
-modified: 2026-12-26T18:02:22.189965+00:00
+modified: 2026-12-26T18:02:42.756644+00:00
 effort: 2.24pt
 relationships:
+  depends_on:
+  - DEV-1884
   related:
   - DEV-1884
+comments:
+- date: 2026-12-26T18:02:25.523839+00:00
+  author: claude
+  text: |-
+    `changes:` now matches custom fields, and a name it can't match gets a warning.
+
+    - **Matches:** `changes: { area: { from: old, to: x } }`, in any letter case, also as `field:area`. `lotar automation simulate` agrees.
+    - **What changes for you:** existing rules with `changes:` on a custom field start to fire; under `not:` they stop acting when they should.
+    - **Warns:** `sprint`, `release`, relationships, `created`, `modified`, `status_changed`, and others such as `project`, in `lotar config validate`, `lotar verify` and saving rules. A custom field with such a name (declared, or on a ticket where any field is allowed) gets no warning.
+    - **This repo:** `config validate`, global and `--project DEV`, shows no such warning.
+    - **Docs:** `docs/help/automation.md` has a section "Fields for changes".
+    - **Tests:** the three new ones in `dev1895_changes_custom_field_test.rs` failed on the old code first. One DEV-1884 test expected no warning for `sprint` under `changes:`; I narrowed it.
+    - **Builds on DEV-1884**, which is still merging: the branch carries its commit as `44bd22b89`, so I added a depends-on link. Review only `894a45b2d`; `git rebase main` drops the other once DEV-1884 has landed.
+    - **Overlap with main:** none in these files.
+    - No guidance correction needed.
+  report:
+    commits:
+    - hash: 894a45b2d
+      what: 'changes: matches custom fields, and names it can''t match get a warning'
+    checks:
+    - command: npm run lint (its seven parts, run separately; before the last rebase)
+      result: passed
+    - command: 'nextest: automation, simulate, dev373, dev1884, dev1887, dev1895 (299; before the last rebase)'
+      result: passed
+    - command: 'nextest: dev1884, dev1895 (after the last rebase)'
+      result: passed
+    - command: npm run test:changed -- --base HEAD~1
+      result: passed
+    - command: git merge-tree --write-tree main HEAD
+      result: passed
+    - command: full suites (test:agent, smoke)
+      result: not_run
+      reason: the merge runs them
+    next: review once DEV-1884 is on main
+  job: job-20261226T174206.689Z-28
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1952022ca702c7a29608dd1479d5284e1da8a597f4f3d0755a1803cecaadaab6
 description: |-
@@ -64,3 +101,24 @@ history:
   changes:
   - field: description
     new: +3 -3 lines
+- at: 2026-12-26T18:02:24.193682+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1884"]}'
+- at: 2026-12-26T18:02:41.837150+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-26T18:02:42.756644+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Blocked
+fix_provider: claude

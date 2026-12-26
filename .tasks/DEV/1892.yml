@@ -1,17 +1,19 @@
 title: Runner pause for this Mac's T3 Code server also holds t3 jobs bound for an agent host
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-26T15:43:41.291185+00:00
-modified: 2026-12-26T18:02:06.684998+00:00
+modified: 2026-12-26T18:02:54.457372+00:00
 effort: 2.25pt
 relationships:
   depends_on:
   - DEV-1871
   related:
   - DEV-1871
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1051478d7fa410f275f3ff0ae569582e24a2375b8c6ddddfe01849257739ec76
 description: |-
   While this Mac's T3 Code server is down, a DEV-1871 runner pause also holds queued `t3` jobs that would run on an agent host, whose own server may be up.
 
@@ -46,3 +48,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-26T18:02:49.564610+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-26T18:02:54.457372+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1051478d7fa410f275f3ff0ae569582e24a2375b8c6ddddfe01849257739ec76
