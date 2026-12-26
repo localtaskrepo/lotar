@@ -217,8 +217,15 @@ pub(crate) fn run(
         }
         rows.push(obj);
     }
-    // Sort by hours desc
-    rows.sort_by(|a, b| b["hours"].as_f64().partial_cmp(&a["hours"].as_f64()).unwrap_or(std::cmp::Ordering::Equal));
+    // Largest first in the chosen unit, before the limit cuts; the stable sort
+    // keeps equal groups by key. Hours and points don't compare, so auto lists
+    // the rows in hours before those in points (DEV-1858).
+    let size = |row: &serde_json::Value| match unit {
+        StatsEffortUnit::Points => (false, row["points"].as_f64()),
+        StatsEffortUnit::Auto => (row["auto_unit"] == "hours", row["auto_value"].as_f64()),
+        StatsEffortUnit::Hours | StatsEffortUnit::Days | StatsEffortUnit::Weeks => (true, row["hours"].as_f64()),
+    };
+    rows.sort_by(|a, b| size(b).partial_cmp(&size(a)).unwrap_or(std::cmp::Ordering::Equal));
     let rows: Vec<_> = rows.into_iter().take(limit).collect();
 
     match renderer.format {

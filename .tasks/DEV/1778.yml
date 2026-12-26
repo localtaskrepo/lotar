@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-25T00:30:53.774671+00:00
-modified: 2026-12-26T08:29:41.495069+00:00
+modified: 2026-12-26T08:39:18.990327+00:00
 effort: 3.77pt
 relationships:
   depends_on:
@@ -59,6 +59,7 @@ comments:
   job: job-20261225T010226.522Z-7
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A48d026e9ee302e0f1b4c390bf657d11e19e901b8a954da05cbf922a5c31dcd64
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5728bdd29b5e774785813ae98b8b053ee85d7fccf26871e3f66d8e88d7bd84d7
 description: |-
   Found while profiling DEV-1600: in a 15 s `sample` of the live standards server (2026-12-24 16:02 PST, 0.18.0-next.15, load 32 to 47, about 110 queued tickets) `adopt_resumed_t3_threads` was busy in 100 % of samples (`list_threads`, harnessmux `git_common_dir`, `config_for_project`) and `watch_queues` in 84 % (`AgentQueueService::observe`, mostly `load_and_merge_configs`). They take CPU from every request.
 
@@ -134,4 +135,9 @@ history:
   - field: tags
     old: health, spare, waits
     new: health, spare
+- at: 2026-12-26T08:39:18.990327+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5728bdd29b5e774785813ae98b8b053ee85d7fccf26871e3f66d8e88d7bd84d7
 fix_provider: claude

@@ -254,14 +254,15 @@ Options:
   - Any other name is an error, so a typo is not taken for a result. A bare name must be declared in `custom.fields` of a project the command covers (with `--global`, any of them); the default `*` wildcard does not count. `field:<name>` groups by any custom field, declared or not.
   - Tickets without a value are the row `(none)` in text output, and have `"key": ""` in JSON.
 - `--filter <query>` aggregates only the tasks matching a query in the [web search syntax](./list.md#filters-in-the-query), e.g. `--filter 'status:todo tag:ui area=billing'`. It runs the same query as `lotar list`, so the two always agree. (Replaces `--where`.)
-- `--unit hours|days|weeks|points|auto` select output unit; auto picks hours if any present, else points. Default: `hours`.
+- `--unit hours|days|weeks|points|auto` select output unit; auto picks hours for each group that has any, else points. Default: `hours`.
+  - Groups are listed largest first in that unit, equal ones by key. `auto` lists the groups in hours first, then the groups in points, each largest first.
 - `--since <date>` / `--until <date>` the window of `--transitions` (RFC3339 or relative like `14d`, `yesterday`, weekday names; default: the last 30 days). Without `--transitions` they are an error: effort is a snapshot without a date of its own.
 - `--transitions <STATUS>` include only tasks that transitioned into STATUS within the window (requires git).
   - Spelling: upper and lower case, spaces, `-` and `_` don't matter, as in `lotar list`: `done` and `DONE` find `Done`. A commit that changes only the spelling of the status is no transition.
   - A status that no covered project configures is an error (exit code 1) that lists the valid statuses, so a typo is not taken for an empty result. With `--global`, or without a chosen project, a status of any covered project is accepted. A status removed from the configuration is refused too, even if the git history has it.
   - A valid status that no task reached in the window gives the empty result with exit code 0.
   - Window semantics: a task is included if a commit inside [since, until] shows its status changed into STATUS. Commits outside the window are ignored for this filter.
-- `--limit <N>` cap number of groups (default 20); `--global` to span all projects.
+- `--limit <N>` cap number of groups (default 20), keeping the first ones in the order above; `--global` to span all projects.
 
 Examples:
 ```bash

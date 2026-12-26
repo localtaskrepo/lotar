@@ -1,11 +1,11 @@
 title: lotar's tests leave harnessmux sockets in /tmp/harnessmux-<hash> for good (about 19,000 on this Mac)
-status: HelpNeeded
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-25T02:59:48.506843+00:00
-modified: 2026-12-26T08:03:25.840694+00:00
+modified: 2026-12-26T08:39:23.295338+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -159,6 +159,7 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0e231c2e32793de752017a76b5ed03965f0998021232789a13148f4890877584
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af6e75f9b75e1767c731276afa8ffa0f7bc4b6e4e7a789f5335cb121b1957d725
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae4178fd57d494a10d3f8ad1a345366c0ae421e3146f63d798d59997bff0f704e
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A10065ebd0905ffd4999fbb31b910cf2677f9092aeb530097c991404ed328cd13
 releases:
 - 34
 description: |-
@@ -183,7 +184,6 @@ description: |-
 tags:
 - health
 - spare
-- triaged
 custom_fields:
   finding: tests:harnessmux-socket-leftovers
 history:
@@ -359,4 +359,21 @@ history:
   - field: assignee
     old: mallox
     new: '@fix'
+- at: 2026-12-26T08:39:18.265012+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-26T08:39:20.486710+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare, triaged
+    new: health, spare
+- at: 2026-12-26T08:39:23.295338+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A10065ebd0905ffd4999fbb31b910cf2677f9092aeb530097c991404ed328cd13
 fix_provider: claude
