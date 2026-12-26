@@ -103,9 +103,12 @@ pub(super) fn trim_platform_prefix(value: &str, prefix: &str) -> String {
     if lower.starts_with(&needle) { trimmed[needle.len()..].trim().to_string() } else { trimmed.to_string() }
 }
 
+/// Task ID by reference. A live task wins over a deleted one with the same reference (DEV-1850).
 pub(super) fn build_reference_index(remote: &SyncRemoteConfig, tasks: &[(String, TaskDTO)]) -> HashMap<String, String> {
     let mut index = HashMap::new();
-    for (_id, task) in tasks {
+    let (deleted, live): (Vec<_>, Vec<_>) = tasks.iter().partition(|(_id, task)| task.deleted_at.is_some());
+    // Live tasks come last, so they replace deleted ones.
+    for (_id, task) in deleted.into_iter().chain(live) {
         for reference in &task.references {
             let raw = match remote.provider {
                 SyncProvider::Jira => reference.jira.as_deref(),

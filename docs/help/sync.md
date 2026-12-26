@@ -31,7 +31,7 @@ references:
 - jira: ENG-12          # or: github: your-org/your-repo#12
 ```
 
-If you remove the reference after a sync, the next push creates a new issue. A pull skips issues linked to a task that was deleted or moved to another project, so they are not imported again.
+If you remove the reference after a sync, the next push creates a new issue. A pull skips issues linked to a task that was deleted or moved to another project, so they are not imported again. If another task that is not deleted is linked to the same issue, the pull updates that task.
 
 ## Options
 

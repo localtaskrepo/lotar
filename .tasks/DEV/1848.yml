@@ -1,15 +1,19 @@
 title: '''today'' and ''this friday'' are refused on a day whose midnight the clock change skips or repeats, such as in Santiago or Cairo'
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-25T23:37:46.142067+00:00
-modified: 2026-12-26T01:11:20.983319+00:00
+modified: 2026-12-26T01:15:14.829055+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1846
+  - DEV-1797
+  - DEV-1799
+  - DEV-1814
+  - DEV-1825
 comments:
 - date: 2026-12-26T00:38:09.406649+00:00
   author: claude
@@ -38,6 +42,19 @@ comments:
       reason: the merge runs them
     next: Review
   job: job-20261226T002502.589Z-12
+- date: 2026-12-26T01:14:58.735594+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `e9b06662c` (only commit on `main..HEAD`), the ticket's Done when, the fix comment, DEV-1846, recent `main` commits to `time.rs` (DEV-1797, DEV-1799, DEV-1814, DEV-1825): nothing the fix relies on changed.
+    - **Code:** `parse_human_date` in `crates/lotar-core/src/utils/time.rs` maps every word, offset and plain date to a date; `local_day_start` (jiff, compatible disambiguation) gives the first existing instant and the first of two midnights. `local_midnight`, `earliest_local_instant` and `offset_from_local_today` are removed with no callers left. Offsets are whole days, so `Date + days` gives the same results as before on ordinary days. Unreadable input still gets the same error.
+    - **Plain dates on a repeated midnight** move from 01:00 to the first midnight (Havana `2027-11-07`). The ticket asks for this ("same instant as a word"), and `docs/help/sprints.md` says so.
+    - **Test failed before the fix:** with `main`'s `time.rs` restored, all 3 tests in `dev1848_midnight_clock_change_test.rs` fail. With the fix they pass. I put the file back afterwards.
+    - **Reran:** `cargo nextest run --cargo-profile dev -E 'test(/dev1848|dev1797|time/)'`: 125 passed. `npm run lint` passed. `worktree.ts create` ran with no errors.
+    - **Not run:** full suites (the merge runs them). No UI changes, so no screenshots needed.
+    - **Findings:** none. No tickets filed.
+  job: job-20261226T011114.961Z-18
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A014772c53d46535955a22ea6671362f3e37680cb40089fa159e9b194c01faceb
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afd00abcd30dafd7ac4a4f7e9420b4fb58e090d42e06e7a3e8594da819d1426e8
@@ -121,4 +138,27 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afd00abcd30dafd7ac4a4f7e9420b4fb58e090d42e06e7a3e8594da819d1426e8
+- at: 2026-12-26T01:15:00.880354+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1797","DEV-1799","DEV-1814","DEV-1825"]}'
+- at: 2026-12-26T01:15:14.113885+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-26T01:15:14.829055+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
 fix_provider: claude

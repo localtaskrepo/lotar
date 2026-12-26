@@ -571,6 +571,77 @@ mod targeted_pull {
     }
 }
 
+mod shared_references {
+    use super::*;
+
+    /// Pulls issue 7 into a workspace with one task per entry of `deleted`, all linked to that
+    /// issue. Returns the report and each task's title after the pull.
+    fn pull_with_tasks(provider: SyncProvider, deleted: &[bool]) -> (SyncReportRecorder, Vec<String>) {
+        let (_temp, resolver, mut remote) = workspace(provider);
+        let (kind, reference, remote_title) = match provider {
+            SyncProvider::Jira => ("jira", "ENG-7", "summary"),
+            SyncProvider::Github => ("github", "org/repo#7", "title"),
+        };
+        remote.mapping.insert("title".into(), SyncFieldMapping::Simple(remote_title.into()));
+        let mut storage = Storage::new(&resolver.path);
+        let ids: Vec<String> = deleted
+            .iter()
+            .map(|&deleted| {
+                let create = TaskCreate { title: "Local title".into(), project: Some("TEST".into()), ..Default::default() };
+                let id = TaskService::create(&mut storage, create).unwrap().id;
+                attach_sync_reference(&mut storage, &id, kind, reference).unwrap();
+                if deleted {
+                    TaskService::delete_with_options(&mut storage, &id, None, false).unwrap();
+                }
+                id
+            })
+            .collect();
+        let api = MockApi::start(move |_| {
+            ok(match provider {
+                SyncProvider::Jira => json!({"issues": [{"key": "ENG-7", "fields": {"summary": "Remote title"}}], "isLast": true}),
+                SyncProvider::Github => json!([{"number": 7, "title": "Remote title", "state": "open"}]),
+            })
+        });
+        let mut recorder = recorder(SyncDirection::Pull, false);
+        let mut journal = SyncJournal::open(&resolver.path, false).unwrap();
+        perform_pull(
+            SyncTarget { resolver: &resolver, remote: &remote, task_id: None, dry_run: false },
+            "TEST",
+            None,
+            &api.client(provider),
+            SyncSinks { recorder: &mut recorder, warnings: &mut Vec::new(), journal: &mut journal },
+        )
+        .unwrap();
+        let storage = Storage::new(&resolver.path);
+        let titles = ids.iter().map(|id| TaskService::get_including_deleted(&storage, id, None).unwrap().title).collect();
+        (recorder, titles)
+    }
+
+    /// DEV-1850: a deleted task listed after the live one took its place.
+    #[test]
+    fn a_pull_updates_the_live_task_whichever_was_created_first() {
+        for provider in [SyncProvider::Github, SyncProvider::Jira] {
+            for deleted in [[false, true], [true, false]] {
+                let (recorder, titles) = pull_with_tasks(provider, &deleted);
+                let expected = deleted.map(|deleted| if deleted { "Local title" } else { "Remote title" });
+                assert_eq!(titles, expected, "{provider:?}, deleted: {deleted:?}");
+                assert_eq!((recorder.summary.updated, recorder.summary.skipped, recorder.summary.created), (1, 0, 0), "{provider:?}, deleted: {deleted:?}");
+            }
+        }
+    }
+
+    /// DEV-92: the issue is not imported again.
+    #[test]
+    fn a_pull_skips_an_issue_linked_only_to_a_deleted_task() {
+        for provider in [SyncProvider::Github, SyncProvider::Jira] {
+            let (recorder, titles) = pull_with_tasks(provider, &[true]);
+            assert_eq!(titles, ["Local title"], "{provider:?}");
+            assert_eq!((recorder.summary.updated, recorder.summary.skipped, recorder.summary.created), (0, 1, 0), "{provider:?}");
+            assert_eq!(recorder.entries[0].message.as_deref(), Some("Local task is deleted; skipped"));
+        }
+    }
+}
+
 mod entry_points {
     use super::*;
 
