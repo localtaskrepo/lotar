@@ -5,6 +5,7 @@ use crate::cli::handlers::task::mutation::{LoadedTask, ensure_membership, load_t
 use crate::cli::validation::CliValidator;
 use crate::errors::LoTaRResult;
 use crate::services::description_edit::DescriptionEdit;
+use crate::services::task_service::TaskService;
 use crate::types::custom_value_string;
 use crate::utils::identity::resolve_me_alias_for_project;
 use crate::workspace::TasksDirectoryResolver;
@@ -261,10 +262,12 @@ fn edit_one(
 
     if dry_run {
         let edit = description_edit(args);
+        let with_description = description.is_some() || !edit.is_empty();
+        let (before, after) = TaskService::preview_update(&ctx.storage, &full_id, patch, &edit)?;
         if !edit.is_empty() {
             task.description = Some(edit.apply(task.description.as_deref())?);
         }
-        render_edit_preview(renderer, id, &task, description.is_some() || !edit.is_empty());
+        render_edit_preview(renderer, id, &task, with_description, (&before, &after));
         return Ok(None);
     }
 

@@ -1,16 +1,17 @@
 title: 'A default priority or status in another letter case (high for High) passes validation: REST and MCP save tickets that priority filters miss, lotar add picks another value'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-26T23:31:01.605948+00:00
-modified: 2026-12-26T23:46:26.281347+00:00
+modified: 2026-12-26T23:59:13.812397+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1923
   - DEV-1922
+  - DEV-1930
 comments:
 - date: 2026-12-26T23:46:02.001574+00:00
   author: claude
@@ -41,8 +42,22 @@ comments:
       reason: no smoke spec reaches the change, the merge runs the suite
     next: review
   job: job-20261226T233320.206Z-63
+- date: 2026-12-26T23:58:50.200405+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** the diff of `e03570433` (the only commit on `main..HEAD`; no newer ticket branch), the ticket, DEV-1923, DEV-1922, AGENTS.md and the last commits on `main` to the touched files. It merges cleanly onto `main` `a59399883`.
+    - **Done when:** all six points hold. `effective_default_priority` and `effective_default_status` (`crates/lotar-core/src/config/types.rs:921`) return the list's spelling. `lotar add` uses them (`crates/lotar-lib/src/cli/handlers/mod.rs:731`), and `get_smart_default` is gone. REST, MCP, task move and the agent queue share those functions. An unlisted default still falls back to the first value, and `lotar add` still warns. Filters ignore letter case (`crates/lotar-core/src/storage/search.rs:336`) and leave the files unchanged.
+    - **Test first:** with `main`'s source and the new test file, `dev1924_default_letter_case_test` fails 6 of 7 tests. The 7th guards the fallback. I put the files back afterwards; `git status` is clean.
+    - **Rerun:** `cargo nextest run --cargo-profile dev` passed 510 targeted tests (dev1924, cli_add, default, search, filter, validate, task_create, task_move, external). `npm run lint` passed. `worktree.ts create` ran OK.
+    - **Scope:** status and type filters now ignore case too. That's a small, consistent extra and not blocking.
+    - **Minor, filed:** [DEV-1930](https://lotar.pyxzl.net/task/DEV-1930): `lotar stats distribution` still counts an old `high` apart from `High`. It's related to this ticket, not a dependency, because the stats code isn't touched here.
+    - **Not run:** smoke and the full suites; the merge runs them. There is no UI change, so no screenshots were needed.
+  job: job-20261226T235454.402Z-3
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7886f4cdb356b8cd50351fa2bc5a0fdc44a665985a8ea88de9a4067832840597
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A320f638d918cd4e4b57c38898f6c802c9e01045b51c0f046e158a946a7ad7174
 description: |-
   A default priority or status written in another letter case (`high` instead of `High`) passes every config check, but no way of creating a ticket handles it properly. The web server and MCP save a priority that priority filters don't find; the command line picks another value. Found in the spare pass DEV-1923, with 0.18.0-next.49 in a scratch project with the default lists.
 
@@ -121,4 +136,32 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-26T23:55:16.173997+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A320f638d918cd4e4b57c38898f6c802c9e01045b51c0f046e158a946a7ad7174
+- at: 2026-12-26T23:58:27.628575+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1930"]}'
+- at: 2026-12-26T23:58:56.900967+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: config, spare
+    new: config, spare, review-passed
+- at: 2026-12-26T23:59:13.812397+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: config, spare, review-passed
+    new: config, spare
 fix_provider: claude

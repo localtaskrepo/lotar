@@ -1517,20 +1517,7 @@ impl TaskService {
         }
 
         let mut parsed = ParsedFields::parse(&patch, &config, &existing)?;
-        if !context.any_person {
-            validation::PersonCheck {
-                config: &config,
-                tasks_dir: Some(&storage.root_path),
-                project: Some(&derived),
-                on_ticket: [existing.assignee.as_deref(), existing.reporter.as_deref()],
-            }
-            .check_both(patch.assignee.as_deref(), patch.reporter.as_deref())?;
-        }
-        if let Some(tags) = patch.tags.as_deref().filter(|_| !context.any_tag) {
-            // A task stored without tags shows the default ones (see `ensure_task_defaults`), so a client sends them back.
-            let held = if existing.tags.is_empty() { &config.default_tags } else { &existing.tags };
-            validation::check_added_tags(tags, held, &config)?;
-        }
+        Self::check_people_and_tags(&storage.root_path, &derived, &config, &existing, &patch, context)?;
 
         if context.enforce_review_owner {
             Self::enforce_review_owner_transition(storage, &derived, id, &existing, parsed.status.as_ref(), patch.assignee.as_deref(), &config)?;
@@ -1575,25 +1562,7 @@ impl TaskService {
             }
         }
 
-        Self::ensure_task_defaults(&mut t, &config, !explicit_tags);
-
-        // Effective existing state for the DEV-102 no-op comparison: exactly
-        // the defaults a read projection applies. An update must not repair
-        // or normalize untouched legacy data (absent enums, default tags,
-        // member spellings) through an effective no-op.
-        let mut effective_existing = existing.clone();
-        Self::ensure_task_defaults(&mut effective_existing, &config, false);
-        // Review recovery must not normalize or replace historic provenance.
-        if !explicit_reporter {
-            t.reporter.clone_from(&existing.reporter);
-            effective_existing.reporter.clone_from(&existing.reporter);
-        }
-        // Nor the untouched assignee: a config that doesn't list the agent
-        // profile would save '@triage' as 'triage' (DEV-1168).
-        if !explicit_assignee && existing.assignee.is_some() {
-            t.assignee.clone_from(&existing.assignee);
-            effective_existing.assignee.clone_from(&existing.assignee);
-        }
+        let effective_existing = Self::settle_defaults(&existing, &mut t, &config, explicit_reporter, explicit_assignee, explicit_tags);
 
         let (config, config_yaml) = Self::plan_project_config(&storage.root_path, &derived, None, &t, config)?;
         Self::enforce_membership(&t, &config, &derived)?;
@@ -1732,6 +1701,103 @@ impl TaskService {
             }
         }
         (!outcome.is_empty()).then_some(outcome)
+    }
+
+    /// Apply the defaults an update saves to the changed task `t`. Returns the
+    /// effective existing state for the DEV-102 no-op comparison: exactly
+    /// the defaults a read projection applies. An update must not repair
+    /// or normalize untouched legacy data (absent enums, default tags,
+    /// member spellings) through an effective no-op.
+    fn settle_defaults(existing: &Task, t: &mut Task, config: &ResolvedConfig, explicit_reporter: bool, explicit_assignee: bool, explicit_tags: bool) -> Task {
+        Self::ensure_task_defaults(t, config, !explicit_tags);
+        let mut effective_existing = existing.clone();
+        Self::ensure_task_defaults(&mut effective_existing, config, false);
+        // Review recovery must not normalize or replace historic provenance.
+        if !explicit_reporter {
+            t.reporter.clone_from(&existing.reporter);
+            effective_existing.reporter.clone_from(&existing.reporter);
+        }
+        // Nor the untouched assignee: a config that doesn't list the agent
+        // profile would save '@triage' as 'triage' (DEV-1168).
+        if !explicit_assignee && existing.assignee.is_some() {
+            t.assignee.clone_from(&existing.assignee);
+            effective_existing.assignee.clone_from(&existing.assignee);
+        }
+        effective_existing
+    }
+
+    /// The task before and after [`Self::update_with_receipt`] would save
+    /// `patch` and `edit`, with the same checks of the values and nothing
+    /// written (DEV-1922). Both are the same when it would change nothing.
+    /// They differ in what the history would record: a default filled into a
+    /// field the edit doesn't set is in both.
+    /// Left out: a refusal by an automation rule, and a status or assignee
+    /// held back for a running job. Sprints are not previewed.
+    pub fn preview_update(storage: &Storage, id: &str, mut patch: TaskUpdate, edit: &super::description_edit::DescriptionEdit) -> LoTaRResult<(Task, Task)> {
+        let (id, _) = Self::follow_moves(storage, id, None)?;
+        let project = TaskId::parse(&id).map_err(|err| LoTaRError::InvalidTaskId(format!("{id}: {err}")))?.project;
+        Self::ensure_updatable(storage, &id)?;
+        let existing = storage.get(&id, &project).ok_or_else(|| LoTaRError::TaskNotFound(id.clone()))?;
+        Self::ensure_not_deleted(&existing, &id)?;
+        let config = Self::resolve_config_for_mutation(&storage.root_path, &project)?;
+        if !edit.is_empty() {
+            patch.description = Some(edit.apply(existing.description.as_deref())?);
+        }
+        let parsed = ParsedFields::parse(&patch, &config, &existing)?;
+        Self::check_people_and_tags(&storage.root_path, &project, &config, &existing, &patch, &TaskUpdateContext::default())?;
+        Self::enforce_review_owner_transition(storage, &project, &id, &existing, parsed.status.as_ref(), patch.assignee.as_deref(), &config)?;
+        let AppliedFields { mut task, changes, explicit_reporter, explicit_assignee, explicit_tags } =
+            Self::apply_fields(storage, &project, &config, &existing, patch, parsed, None)?;
+        let effective_existing = Self::settle_defaults(&existing, &mut task, &config, explicit_reporter, explicit_assignee, explicit_tags);
+        let (config, _) = Self::plan_project_config(&storage.root_path, &project, None, &task, config)?;
+        Self::enforce_membership(&task, &config, &project)?;
+        if Self::tasks_effectively_equal(&effective_existing, &task, &config, explicit_tags) {
+            return Ok((effective_existing.clone(), effective_existing));
+        }
+        let mut before = existing;
+        let recorded = |field: &str| changes.iter().any(|change| change.field == field);
+        if !recorded("priority") {
+            before.priority.clone_from(&task.priority);
+        }
+        if !recorded("task_type") {
+            before.task_type.clone_from(&task.task_type);
+        }
+        if !recorded("reporter") {
+            before.reporter.clone_from(&task.reporter);
+        }
+        if !recorded("assignee") {
+            before.assignee.clone_from(&task.assignee);
+        }
+        if !recorded("tags") {
+            before.tags.clone_from(&task.tags);
+        }
+        Ok((before, task))
+    }
+
+    /// Refuse an assignee, a reporter or an added tag the project doesn't take.
+    fn check_people_and_tags(
+        tasks_root: &Path,
+        project: &str,
+        config: &ResolvedConfig,
+        existing: &Task,
+        patch: &TaskUpdate,
+        context: &TaskUpdateContext,
+    ) -> LoTaRResult<()> {
+        if !context.any_person {
+            validation::PersonCheck {
+                config,
+                tasks_dir: Some(tasks_root),
+                project: Some(project),
+                on_ticket: [existing.assignee.as_deref(), existing.reporter.as_deref()],
+            }
+            .check_both(patch.assignee.as_deref(), patch.reporter.as_deref())?;
+        }
+        if let Some(tags) = patch.tags.as_deref().filter(|_| !context.any_tag) {
+            // A task stored without tags shows the default ones (see `ensure_task_defaults`), so a client sends them back.
+            let held = if existing.tags.is_empty() { &config.default_tags } else { &existing.tags };
+            validation::check_added_tags(tags, held, config)?;
+        }
+        Ok(())
     }
 
     /// `patch` applied to a copy of `existing` (with `answer_comment` added),

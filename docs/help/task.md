@@ -118,7 +118,18 @@ lotar task edit [TASK_ID] [--select QUERY] [--title|-T] [--type|-t] [--priority|
 - `--append`, `--check` and `--uncheck` change the description as it is stored when the edit is written, so two edits at the same time both stay. They can't be combined with `--description`. With `--select` they apply to every matching task; one where a box can't be told is reported as failed and the others are updated.
 - Validates and normalizes edits in the task's project context, including `@me` handling, before updating through the shared task service.
 - When `auto.populate_members` is enabled, new reporter/assignee members and the task edit are saved in one coordinated transaction. Validation or write failures do not leave member configuration changes behind; a pending transaction that cannot be safely recovered blocks the edit.
-- `--dry-run` works with both text and JSON output (`--format=json` emits the preview envelope described in `docs/help/effort.md`). When the edit changes the description, the preview shows the new one (`description` in JSON).
+- `--dry-run` lists each field the edit would change with its old and new value, and nothing else. Values read as in `lotar show`, an unset or cleared one as `(empty)`; a changed description is shown in full, old and new. An edit that changes nothing prints `Would change nothing in '<ID>'`.
+
+  ```text
+  $ lotar edit AB-3 --title New --effort 3h --untag ui --dry-run
+  DRY RUN: Would update 'AB-3':
+    Title: Old → New
+    Effort: (empty) → 3.00h
+    Tags: api, ui → api
+  ```
+
+- With `--format json` the preview has `status: "preview"`, `action: "edit"` and `task_id`, then `task_type`, `priority`, `assignee`, `due_date` and `tags` with the values as the edit gives them (`-a Bob` is `Bob` here, also when `bob` stays saved), `description` when the edit sets it, and `changes`: one `{"field", "old", "new"}` per changed field, named as in [`lotar changelog`](./changelog.md), empty when nothing changes. For `custom_fields`, `old` and `new` hold only the fields that change.
+- A dry run writes nothing and refuses the same values as the edit itself. It lists what the task's history would record, so a configured default (`default.tags`) that the edit fills into a field you didn't set is not listed. It doesn't tell whether an automation rule would refuse the edit, or whether a running agent job would hold back an assignee.
 - Dry runs validate membership against an in-memory member list without writing task or configuration files.
 - Backlog and sprint task order is stored in collection metadata, not task fields. Use row drag-and-drop or `lotar sprint order`; see [manual backlog ordering](./sprints.md#manual-backlog-ordering).
 - Review-state status/assignee changes require the reporter or an explicit project reviewer from `review.reviewers`; empty lists keep reporter-only behavior. Reporter metadata is preserved and history records the acting identity. See [review resolution](./status.md#review-resolution).

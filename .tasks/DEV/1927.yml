@@ -1,16 +1,48 @@
 title: lotar init --force overwrites another project's config when both names shorten to the same prefix, and the error suggests --force
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-26T23:42:18.030198+00:00
-modified: 2026-12-26T23:43:04.658949+00:00
+modified: 2026-12-26T23:58:21.769626+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1926
   - DEV-1694
+comments:
+- date: 2026-12-26T23:57:55.367833+00:00
+  author: claude
+  text: |-
+    **`lotar init --force` no longer overwrites another project's config.**
+
+    - `lotar init --project team2` now fails with or without `--force` when `TEAM` belongs to `team`, and changes no file. Same for `backend`/`backoffice`, for `lotar config init` and with `--dry-run`.
+    - The error: "This prefix is already used by project 'team'. Choose a different project name or a free prefix, such as --prefix=TEAM2." It no longer suggests `--force`.
+    - Unchanged: `--force` on the same project (any letter case), on a folder without a config, and with an explicit `--prefix`.
+    - Also fixed: the interactive wizard had the same hole when you pressed Enter on the suggested prefix. No automated test covers that; I checked it in a terminal session with the built binary (refused with and without `--force`, same project and a typed `TEAM2` work).
+    - `lotar add` and REST project creation use functions I didn't touch; their tests pass.
+    - Still possible: if `TEAM`'s config has no `project.name`, or can't be read, `init --project team2 --force` overwrites it as before, because there is no other name to compare.
+    - Tests: `dev1927_init_force_other_project_test.rs`; its two refusal tests failed before the fix. Help: `docs/help/config.md`, `docs/help/templates.md`.
+    - Overlap with main: none. Main's last commit was amended with ticket files only (`d1f14c82a` → `a59399883`), so I rebased onto it and reran the new tests; lint and the rest ran before the rebase on the same code.
+  report:
+    commits:
+    - hash: 95df94ae7
+      what: init refuses the prefix of a project with another name, also with --force
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: 'cargo nextest run --cargo-profile dev (dev1927, init, project create, resolver, dev1694, dev1825, dev1832: 112 tests)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261226T234305.872Z-86
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab2f46bc251e573945cc14a7793b900e381076e020c5fc3c4ccbe77d988f99446
 description: |-
   `lotar init --project team2` in a workspace that has the project `team` (prefix `TEAM`) fails with "Project config already exists at .tasks/TEAM/config.yml. Use --force to overwrite." Following that hint overwrites `team`'s config.
 
@@ -29,12 +61,12 @@ description: |-
   - `generate_unique_project_prefix` has other callers (`config/bootstrap.rs`, `routes/hub.rs`, `services/config_service.rs`). `cli_project_resolver_unit_test.rs` pins some of its results.
 
   ## Done when
-  - [ ] Without `--prefix`, `lotar init --project <name> --force` fails and changes no file when the derived prefix belongs to a project with another name. The message names that project and a `--prefix` that is free.
-  - [ ] The same command without `--force` gives that message too, for `team`/`team2` and for `backend`/`backoffice`, and doesn't suggest `--force`.
-  - [ ] `--force` with the same project name (any letter case), or on a folder without a config, works as today. So does an explicit `--prefix` with `--force`.
-  - [ ] `lotar init` and `lotar config init` behave the same, also with `--dry-run`.
-  - [ ] `lotar add --project team2` and REST project creation behave as before.
-  - [ ] A test that failed before the fix covers the refused cases, and `docs/help/config.md` and `docs/help/templates.md` say what `--force` refuses.
+  - [x] Without `--prefix`, `lotar init --project <name> --force` fails and changes no file when the derived prefix belongs to a project with another name. The message names that project and a `--prefix` that is free.
+  - [x] The same command without `--force` gives that message too, for `team`/`team2` and for `backend`/`backoffice`, and doesn't suggest `--force`.
+  - [x] `--force` with the same project name (any letter case), or on a folder without a config, works as today. So does an explicit `--prefix` with `--force`.
+  - [x] `lotar init` and `lotar config init` behave the same, also with `--dry-run`.
+  - [x] `lotar add --project team2` and REST project creation behave as before.
+  - [x] A test that failed before the fix covers the refused cases, and `docs/help/config.md` and `docs/help/templates.md` say what `--force` refuses.
 tags:
 - spare
 history:
@@ -54,3 +86,54 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-26T23:51:23.102864+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-26T23:51:34.340568+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab2f46bc251e573945cc14a7793b900e381076e020c5fc3c4ccbe77d988f99446
+- at: 2026-12-26T23:57:27.734206+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T23:57:34.081505+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T23:57:38.279217+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T23:57:43.775629+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T23:57:49.992076+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T23:57:53.423367+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T23:58:21.769626+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

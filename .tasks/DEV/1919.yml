@@ -1,16 +1,16 @@
 title: --explain prints nothing when lotar due-date, effort, assignee or status makes the change, and never says how a date was read
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-26T22:51:03.839297+00:00
-modified: 2026-12-26T23:26:52.317352+00:00
+modified: 2026-12-26T23:58:08.153743+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1917
   - DEV-1922
+  - DEV-1523
 comments:
 - date: 2026-12-26T23:15:49.028522+00:00
   author: claude
@@ -60,9 +60,48 @@ comments:
       result: passed
     next: merge agent/DEV-1919
   job: job-20261226T231605.243Z-21
+- date: 2026-12-26T23:51:44.339439+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1919` is in `main`.
+
+    - Rebased `agent/DEV-1919` onto `main` (`547b938b6db2`): `217440b88b88`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 16 min on `217440b88b88`: https://github.com/localtaskrepo/lotar/actions/runs/52025650373
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1919` onto `main` (`1eeb5a0326aa`): `d1f14c82a25d`
+    - The CI run passed on `217440b88b88`, and the rebase onto `main` was clean: `d1f14c82a25d` landed without a new run
+    - Fast-forwarded `main` to `d1f14c82a25d`
+    - Amended the pending `.tasks` changes into the merged commit: `a59399883a53`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: a59399883
+      what: DEV-1919 --explain prints nothing when lotar due-date, effort, assignee or status makes the change, and never says how a date was read
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52025650373, on `217440b88b88` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52025650373, on `217440b88b88` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52025650373, on `217440b88b88` before a clean rebase'
+- date: 2026-12-26T23:56:55.559301+00:00
+  author: automation
+  text: DEV-1919 is on main (`@localtaskrepo/lotar` at `a59399883`, `step lotar` at `a59399883`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: a59399883a53938536363fb0ab6c01f9aefbe096
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0a3d7d20e60676ca947b91ac482d027419ab043958bceaa4e7b4b5a2a1c0b2fb
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ade1c8ae8ca041b25b5b4c89108b04924b7e0c98e6334f78266d1d19f814ad377
+releases:
+- 34
 description: |-
   `--explain` is dropped without a word when the command writes. `lotar priority` is the exception: it prints its explanation with and without `--dry-run`.
 
@@ -156,4 +195,43 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1922"]}'
+- at: 2026-12-26T23:51:48.196550+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2026-12-26T23:56:53.490311+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-26T23:57:11.321869+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-26T23:57:25.182766+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-26T23:57:43.655714+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-26T23:58:04.382715+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-26T23:58:08.153743+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
 fix_provider: claude
