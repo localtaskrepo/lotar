@@ -25,6 +25,7 @@ CLI > env > project > home > global > defaults (commands without a project skip 
 - issue.work_states: optional string[] of statuses an agent works in, from the effective `issue.states`. A finding bundle in one takes a new finding only as a message to its running fix job. Project replaces global, `[]` turns it off; unset, off. See [Status Roles](./config.md#status-roles).
 - issue.review_states: optional string[] of statuses an agent reviews in. A job that ends with its ticket in one is a review job (its comment gives its verdict tag); a bundle in one takes no findings. Same rules as `issue.work_states`.
 - issue.merging_states: optional string[] of statuses an agent merges in. A job without a profile on a ticket in one is a merge job; a bundle in one takes no findings. Same rules as `issue.work_states`.
+- issue.wont_do_states: optional string[] of statuses of a ticket closed without the work: finished for its epic, its finding not filed again, and in insights not completed work. Same rules as `issue.work_states`; unset, no status means won't do. See [Won't-Do States](./config.md#wont-do-states).
 - issue.types: string[] (built-in [Feature, Bug, Chore, Epic])
 - issue.priorities: string[] (built-in [Low, Medium, High]; Critical requires configuration)
 - issue.tags: list of tag names (default wildcard ["*"]); an entry can also be an object with properties, `{ name: ui, color: "#0ea5e9" }`. See [Tag colours](./config.md#tag-colours)

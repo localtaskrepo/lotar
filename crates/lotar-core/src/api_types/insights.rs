@@ -124,9 +124,9 @@ pub struct InsightsCompletedTask {
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct InsightsPeriodStats {
     pub created: usize,
-    /// Closed in a done status that isn't a won't-do one (WontDo, Won't fix, Cancelled, Rejected, Declined).
+    /// Closed in a done status that isn't in its project's `issue.wont_do_states`.
     pub completed: usize,
-    /// Closed as won't do; not part of `completed` or any duration (DEV-1466).
+    /// Closed in a done status its project's `issue.wont_do_states` lists; not part of `completed` or any duration (DEV-1466).
     #[serde(default)]
     pub wont_do: usize,
     /// Median days from creation to done.

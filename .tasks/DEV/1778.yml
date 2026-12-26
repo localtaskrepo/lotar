@@ -1,11 +1,10 @@
 title: 'Standards server: the threads adopt_resumed_t3_threads and watch_queues are busy nearly all the time'
-status: InProgress
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
 created: 2026-12-25T00:30:53.774671+00:00
-modified: 2026-12-26T08:39:18.990327+00:00
+modified: 2026-12-26T08:42:28.909150+00:00
 effort: 3.77pt
 relationships:
   depends_on:
@@ -13,6 +12,7 @@ relationships:
   related:
   - DEV-1423
   - DEV-1600
+  - DEV-1867
 comments:
 - date: 2026-12-25T01:10:19.882243+00:00
   author: claude
@@ -57,6 +57,34 @@ comments:
       reason: no file changed
     next: 'Once the standards server runs a build with ad392bc01, sample it for 30 s or longer while jobs run (a look runs only every 30 s, so 15 s can mislead). Note both shares. Under 20 %: tick both boxes, set Done. Over: start with the lookups named above'
   job: job-20261225T010226.522Z-7
+- date: 2026-12-26T08:42:15.206322+00:00
+  author: claude
+  text: |-
+    **Passed: with DEV-1600 installed, both threads are busy under 10 % of the time, below the 20 % limit. No code change needed.**
+
+    Live standards server, `0.18.0-next.39` (contains `ad392bc01`), 2026-12-26 00:40 PST, two samples of 60 s:
+
+    | Thread | Sample 1 | Sample 2 | When found (`next.15`) |
+    | --- | --- | --- | --- |
+    | `adopt_resumed_t3_threads` | 8.5 % | 9.9 % | 100 % |
+    | `watch_queues` | 5.8 % | 6.0 % | 84 % |
+
+    - **Load:** 52 to 73 (1 minute), higher than the 32 to 47 when this was found. 12 jobs running, 78 queued, read a minute later.
+    - **Busy** means not sleeping, so waiting for an answer or a lock counts. Nearly half of the adopt thread's share is waiting for a network answer, most likely T3 Code's.
+    - **60 s instead of the ticket's 15 s:** the adopt thread works once every 30 s, so 15 s can mislead.
+    - **Thread names:** the installed binary has none. I matched them by the order `supervisor.rs` starts them and by what they do.
+    - **DEV-1600's own share of the drop isn't shown:** `next.16`, without it, was already at 9.5 % and 14.7 % at load 24.
+    - **Second box:** ticked because neither thread is over 20 %, so there was nothing to remove.
+    - **Another thread** is busy 54 to 76 % of the time. It has its own ticket, linked as related.
+  report:
+    checks:
+    - command: two 60 s samples of the live server on 0.18.0-next.39
+      result: passed
+      reason: 8.5 and 9.9 %, 5.8 and 6.0 %
+    - command: npm run lint, tests
+      result: not_run
+      reason: no file changed
+  job: job-20261226T082942.917Z-35
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A48d026e9ee302e0f1b4c390bf657d11e19e901b8a954da05cbf922a5c31dcd64
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5728bdd29b5e774785813ae98b8b053ee85d7fccf26871e3f66d8e88d7bd84d7
@@ -69,8 +97,8 @@ description: |-
   Sample the live server on a release with DEV-1600 for 15 s while jobs run.
 
   ## Done when
-  - [ ] The share of samples each thread is busy on a release with DEV-1600 is noted here.
-  - [ ] If a thread is still busy over 20 % of the time, its repeated work is removed, measured before and after.
+  - [x] The share of samples each thread is busy on a release with DEV-1600 is noted here.
+  - [x] If a thread is still busy over 20 % of the time, its repeated work is removed, measured before and after.
 tags:
 - health
 - spare
@@ -140,4 +168,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5728bdd29b5e774785813ae98b8b053ee85d7fccf26871e3f66d8e88d7bd84d7
+- at: 2026-12-26T08:42:14.468685+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1867"]}'
+- at: 2026-12-26T08:42:16.230983+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+- at: 2026-12-26T08:42:28.909150+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
 fix_provider: claude

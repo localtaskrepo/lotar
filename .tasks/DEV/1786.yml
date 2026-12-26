@@ -1,11 +1,10 @@
 title: lotar's tests leave harnessmux sockets in /tmp/harnessmux-<hash> for good (about 19,000 on this Mac)
-status: InProgress
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
 created: 2026-12-25T02:59:48.506843+00:00
-modified: 2026-12-26T08:39:23.295338+00:00
+modified: 2026-12-26T08:40:17.667737+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -154,6 +153,25 @@ comments:
     to: 2026-12-25T06:28:51.628754+00:00
     choice:
     - delete
+- date: 2026-12-26T08:40:02.203617+00:00
+  author: claude
+  text: |-
+    Deleted: all 21,152 old `/tmp/harnessmux-*` directories, with 24,663 dead sockets in them. Nothing is left to do.
+
+    - **Checked right before:** each held nothing but sockets that refused a connection, and `netstat` showed no process using one.
+    - **Fewer than the 22,357 I asked about:** 1,205 empty ones were already gone before this job; I don't know what removed them.
+    - **One left:** `/tmp/harnessmux-4a67bac234543d8f` (`killed.sock`, 25 Dec 10:41) appeared after my question, so your OK didn't clearly cover it. I didn't trace what made it.
+    - **Your real sessions:** `~/.local/state/harnessmux/sockets` was not touched.
+    - **The fix:** on `main` as `9a3dd5a78`. No files changed and no commit in this job.
+  report:
+    checks:
+    - command: count of /tmp/harnessmux-* after the deletion
+      result: passed
+      reason: 1 left, newer than the question
+    - command: Rust and smoke tests
+      result: not_run
+      reason: no code changed in this job
+  job: job-20261226T080326.606Z-14
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1e359fe9c9c98eb70eb9f6bf0a1f37760918c6484bcf910e09fcab3f90fbe238
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0e231c2e32793de752017a76b5ed03965f0998021232789a13148f4890877584
@@ -376,4 +394,12 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A10065ebd0905ffd4999fbb31b910cf2677f9092aeb530097c991404ed328cd13
+- at: 2026-12-26T08:40:17.667737+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
 fix_provider: claude

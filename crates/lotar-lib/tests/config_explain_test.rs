@@ -506,6 +506,7 @@ const SHOWN_FIELDS: &[(&str, &str, &str, &str)] = &[
     ("issue_work_states", "issue.work_states", "InProgress", "[InProgress]"),
     ("issue_merging_states", "issue.merging_states", "Held", "[Held]"),
     ("issue_review_states", "issue.review_states", "Held", "[Held]"),
+    ("issue_wont_do_states", "issue.wont_do_states", "Held", "[Held]"),
     ("issue_types", "issue.types", "Feature,Bug", "[Feature, Bug]"),
     ("issue_priorities", "issue.priorities", "Low,Medium,High,Now", "[Low, Medium, High, Now]"),
     ("auto_set_reporter", "auto.set_reporter", "false", "false"),

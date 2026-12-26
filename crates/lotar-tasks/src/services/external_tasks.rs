@@ -98,6 +98,8 @@ pub struct ExternalTask {
     pub status: String,
     /// Done by the other repo's done-state policy for its project.
     pub done: bool,
+    /// In one of the other project's `issue.wont_do_states` (DEV-1856).
+    pub wont_do: bool,
     /// The task's web link from the other repo's `server.public_url`.
     pub url: Option<String>,
 }
@@ -136,6 +138,7 @@ pub fn resolve_with(raw: &str, tasks_dir: impl FnOnce(&str) -> Result<PathBuf, S
             url: config.task_url(&canonical),
             reference: format!("{repo}:{canonical}"),
             title: task.title,
+            wont_do: config.is_wont_do_state(status.as_str()),
             status: status.to_string(),
             done,
         });

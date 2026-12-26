@@ -5570,7 +5570,7 @@
     "schemas": {
       "ChildProgressDTO": {
         "type": "object",
-        "description": "A task's children, the IDs in its `children` list plus every task whose `parent` names it (the list's order first), with their status, and how many are finished: in a done state of their own project or a won't-do state (DEV-1061). Missing, deleted and moved-away children are left out.",
+        "description": "A task's children, the IDs in its `children` list plus every task whose `parent` names it (the list's order first), with their status, and how many are finished: in a done state of their own project or one of its `issue.wont_do_states` (DEV-1061). Missing, deleted and moved-away children are left out.",
         "properties": {
           "done": { "type": "integer", "minimum": 0, "description": "Children that are finished." },
           "total": { "type": "integer", "minimum": 0, "description": "Children counted." },
@@ -5585,7 +5585,7 @@
           "id": { "type": "string", "description": "The child's current ID, after moves." },
           "title": { "type": "string" },
           "status": { "type": "string" },
-          "done": { "type": "boolean", "description": "Finished: a done state of its project, or won't do." },
+          "done": { "type": "boolean", "description": "Finished: a done state of its project, or one of its `issue.wont_do_states`." },
           "url": { "type": "string", "description": "A child in another repo (repo:ID, DEV-1063): its web link from that repo's server.public_url." },
           "unresolved": { "type": "string", "description": "A child in another repo that cannot be read now, and why; it counts as not finished." }
         },
@@ -5651,6 +5651,11 @@
             "type": ["array", "null"],
             "items": { "type": "string" },
             "description": "Statuses an agent merges in; a job without a profile on a ticket in one is a merge job (DEV-1495), a subset of the effective issue_states; empty for none. Absent/null project values inherit; unset everywhere, the role is off."
+          },
+          "issue_wont_do_states": {
+            "type": ["array", "null"],
+            "items": { "type": "string" },
+            "description": "Statuses of a ticket closed without the work (DEV-1856): finished for its epic, not completed work in the insights, its finding not filed again. A subset of the effective issue_states; empty for none. Absent/null project values inherit; unset everywhere, the role is off."
           }
         },
         "additionalProperties": true
@@ -6186,7 +6191,7 @@
           },
           "finding": {
             "type": "string",
-            "description": "Report a problem once (DEV-317): a stable key for it, one line of at most 200 characters, stored in the ticket's `finding` custom field. The newest ticket of the project with this key decides: an open one gets the report as a comment when its description is new, otherwise only today's date in its `finding_seen` field (DEV-321) (200, `data` is that ticket), a won't-do one (WontDo, Won't fix, Cancelled, Rejected, Declined) suppresses the report (200), a done one gets a new ticket related to it (201), none gets a new ticket (201). The check and the write hold the project's finding lock, so parallel reports of one key create one ticket. The response adds `finding`."
+            "description": "Report a problem once (DEV-317): a stable key for it, one line of at most 200 characters, stored in the ticket's `finding` custom field. The newest ticket of the project with this key decides: an open one gets the report as a comment when its description is new, otherwise only today's date in its `finding_seen` field (DEV-321) (200, `data` is that ticket), one in the project's `issue.wont_do_states` suppresses the report (200), a done one gets a new ticket related to it (201), none gets a new ticket (201). The check and the write hold the project's finding lock, so parallel reports of one key create one ticket. The response adds `finding`."
           },
           "bundle": {
             "type": "string",
@@ -11658,11 +11663,11 @@
           },
           "completed": {
             "type": "integer",
-            "description": "Closed in a done status that isn't a won't-do one (WontDo, Won't fix, Cancelled, Rejected, Declined)."
+            "description": "Closed in a done status that its project's `issue.wont_do_states` doesn't list."
           },
           "wont_do": {
             "type": "integer",
-            "description": "Closed as won't do; not part of completed or any duration."
+            "description": "Closed in a done status that its project's `issue.wont_do_states` lists; not part of completed or any duration."
           },
           "lead_p50": {
             "type": [

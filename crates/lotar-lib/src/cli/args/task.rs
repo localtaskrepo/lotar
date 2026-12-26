@@ -197,8 +197,8 @@ pub struct AddArgs {
     pub fields: Vec<(String, String)>,
 
     /// Report a problem once: a stable key for it. An open ticket with the
-    /// key gets a comment instead, a WontDo one suppresses the report, a Done
-    /// one gets a new related ticket
+    /// key gets a comment instead, one in `issue.wont_do_states` suppresses
+    /// the report, a done one gets a new related ticket
     #[arg(long, value_name = "KEY")]
     #[serde(default)]
     pub finding: Option<String>,

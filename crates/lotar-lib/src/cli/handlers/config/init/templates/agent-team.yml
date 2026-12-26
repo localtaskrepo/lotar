@@ -41,6 +41,7 @@ config:
       - HelpNeeded        # Waits for its assignee; a job hands a ticket back with it
     blocked_states:
       - Blocked           # A job held back for open prerequisites parks its ticket here
+    wont_do_states: [WontDo]    # Finished for its epic, not completed work; its finding is not filed again
     types:
       - Feature
       - Bug

@@ -6,8 +6,7 @@ use lotar::routes;
 use serde_json::{Value, json};
 use std::collections::HashMap;
 
-const CONFIG: &str =
-    "default:\n  project: REPO\nissue:\n  states: [Todo, InProgress, Done, WontDo]\n  done_states: [Done, WontDo]\ncustom:\n  fields: [product]\n";
+const CONFIG: &str = "default:\n  project: REPO\nissue:\n  states: [Todo, InProgress, Done, WontDo]\n  done_states: [Done, WontDo]\n  wont_do_states: [WontDo]\ncustom:\n  fields: [product]\n";
 
 fn add(fixtures: &TestFixtures, args: &[&str]) -> std::process::Output {
     cargo_bin_in(fixtures).env("LOTAR_DEFAULT_REPORTER", "scanner").args(["--tasks-dir", fixtures.tasks_root.to_str().unwrap()]).args(args).output().unwrap()
@@ -71,6 +70,57 @@ fn cli_finding_is_reported_once_and_the_newest_ticket_decides() {
     let other = add_json(&fixtures, "ci:lotar", "CI is red");
     assert_eq!(other["id"], json!("REPO-3"));
     assert_eq!(listed_ids(&fixtures, "finding=worktrees:lotar"), vec!["REPO-2".to_string(), "REPO-1".to_string()]);
+}
+
+const DROPPED: &str = "default:\n  project: REPO\nissue:\n  states: [Todo, InProgress, Rejected, Done, Dropped]\n  done_states: [Done, Dropped]\n";
+
+/// DEV-1856: `issue.wont_do_states` says which statuses drop a finding.
+#[test]
+fn a_finding_in_a_configured_wont_do_state_is_suppressed() {
+    let fixtures = TestFixtures::new();
+    fixtures.create_config_in_dir(&fixtures.tasks_root, &format!("{DROPPED}  wont_do_states: [Dropped]\n"));
+    add_json(&fixtures, "worktrees:lotar", "3 stale worktrees");
+    set_status(&fixtures, "REPO-1", "Dropped");
+    let again = add_json(&fixtures, "worktrees:lotar", "still there");
+    assert_eq!((&again["created"], &again["state"], &again["id"]), (&json!(false), &json!("suppressed"), &json!("REPO-1")));
+
+    // Rejected is neither done nor won't do here, whatever its name says.
+    add_json(&fixtures, "ci:lotar", "CI is red");
+    set_status(&fixtures, "REPO-2", "Rejected");
+    let again = add_json(&fixtures, "ci:lotar", "CI is red again");
+    assert_eq!((&again["created"], &again["state"], &again["id"]), (&json!(false), &json!("open"), &json!("REPO-2")));
+}
+
+/// DEV-1856: a project from before the key has no won't-do states, whatever
+/// their names, and `config validate` says so until the key is set.
+#[test]
+fn without_the_key_no_status_is_wont_do_and_validate_points_at_it() {
+    let fixtures = TestFixtures::new();
+    let old = CONFIG.replace("  wont_do_states: [WontDo]\n", "");
+    fixtures.create_config_in_dir(&fixtures.tasks_root, &old);
+    add_json(&fixtures, "worktrees:lotar", "3 stale worktrees");
+    set_status(&fixtures, "REPO-1", "WontDo");
+    let again = add_json(&fixtures, "worktrees:lotar", "still there");
+    assert_eq!((&again["created"], &again["state"], &again["id"]), (&json!(true), &json!("recurred"), &json!("REPO-2")));
+
+    let validate = |args: &[&str]| {
+        let output = add(&fixtures, args);
+        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+        format!("{}{}", String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr))
+    };
+    let hint = "issue.wont_do_states is not set";
+    let text = validate(&["config", "validate"]);
+    assert!(text.contains(hint) && text.contains("Done, WontDo"), "{text}");
+    assert!(!validate(&["config", "validate", "--errors-only"]).contains(hint));
+    for set in ["[WontDo]", "[]"] {
+        fixtures.create_config_in_dir(&fixtures.tasks_root, &old.replace("  done_states", &format!("  wont_do_states: {set}\n  done_states")));
+        let text = validate(&["config", "validate"]);
+        assert!(!text.contains(hint), "{set}: {text}");
+    }
+    // One done status: nothing to tell apart.
+    fixtures.create_config_in_dir(&fixtures.tasks_root, "default:\n  project: REPO\nissue:\n  states: [Todo, Done]\n");
+    let text = validate(&["config", "validate"]);
+    assert!(!text.contains(hint), "{text}");
 }
 
 #[test]

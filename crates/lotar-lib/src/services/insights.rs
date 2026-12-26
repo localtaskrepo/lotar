@@ -6,7 +6,6 @@ use crate::api_types::{
     InsightsActorKind, InsightsBucket, InsightsCompletedBy, InsightsCompletedTask, InsightsCount, InsightsGroup, InsightsOpenTask, InsightsPeriodStats,
     InsightsRange, InsightsResponse, InsightsSeries, InsightsStatusTime, TaskDTO, TaskDueBucketDTO,
 };
-use crate::services::epic::is_wont_do;
 use crate::utils::time::{StoredDue, parse_stored_due};
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
@@ -76,6 +75,8 @@ pub struct ProjectStatuses {
     /// Its `issue.waiting_states` and `issue.blocked_states` (DEV-1482): waiting work is neither in progress nor a
     /// start of work.
     pub waiting: Vec<String>,
+    /// Its `issue.wont_do_states` (DEV-1856): closed in one, a ticket isn't completed work.
+    pub wont_do: Vec<String>,
 }
 
 /// What an actor or assignee is (DEV-1466): `@` names are agent queues, `automation` and `lotar` automation, agent
@@ -154,7 +155,7 @@ struct Timeline<'a> {
     closed_by: Option<String>,
     reopened_at: Vec<i64>,
     is_done: bool,
-    /// Closed in a won't-do status: closed, but not completed work.
+    /// Closed in one of its project's won't-do statuses ([`compute`] sets it): closed, but not completed work.
     wont_do: bool,
     in_progress: bool,
     waiting: bool,
@@ -294,7 +295,6 @@ fn build_timeline<'a>(task: &'a TaskDTO, not_started: &[String], waiting: &HashS
     let current = task.status.as_str();
     let in_progress = !is_done && started_at.is_some() && is_active(current);
     let waiting = !is_done && is_waiting_status(current);
-    let wont_do = is_done && is_wont_do(current);
     let waiting_since = if waiting { waiting_since.or(created) } else { None };
     // Replays the statuses from creation to done and sums the time spent in active ones.
     let mut active_ms = 0;
@@ -322,7 +322,7 @@ fn build_timeline<'a>(task: &'a TaskDTO, not_started: &[String], waiting: &HashS
         closed_by,
         reopened_at,
         is_done,
-        wont_do,
+        wont_do: false,
         in_progress,
         waiting,
         waiting_since,
@@ -628,14 +628,19 @@ pub fn compute(
             keys.push(key);
         }
     }
-    let waiting: HashMap<&str, HashSet<String>> =
-        configured.iter().map(|(project, statuses)| (project.as_str(), statuses.waiting.iter().map(|status| status_key(status)).collect())).collect();
-    let no_waiting = HashSet::new();
+    let keys_of = |list: fn(&ProjectStatuses) -> &Vec<String>| -> HashMap<&str, HashSet<String>> {
+        configured.iter().map(|(project, statuses)| (project.as_str(), list(statuses).iter().map(|status| status_key(status)).collect())).collect()
+    };
+    let waiting = keys_of(|statuses| &statuses.waiting);
+    let wont_do = keys_of(|statuses| &statuses.wont_do);
+    let none = HashSet::new();
     let timelines: Vec<Timeline> = live
         .iter()
         .map(|task| {
             let project = project_of(&task.id);
-            build_timeline(task, not_started.get(project).map_or(&[][..], Vec::as_slice), waiting.get(project).unwrap_or(&no_waiting))
+            let timeline = build_timeline(task, not_started.get(project).map_or(&[][..], Vec::as_slice), waiting.get(project).unwrap_or(&none));
+            let dropped = timeline.is_done && wont_do.get(project).unwrap_or(&none).contains(&status_key(task.status.as_str()));
+            Timeline { wont_do: dropped, ..timeline }
         })
         .collect();
 

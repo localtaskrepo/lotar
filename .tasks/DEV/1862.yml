@@ -5,13 +5,14 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-26T07:31:59.205407+00:00
-modified: 2026-12-26T08:29:28.328665+00:00
+modified: 2026-12-26T08:42:22.663765+00:00
 effort: 2.24pt
 relationships:
   related:
   - DEV-1856
   - DEV-835
   - DEV-998
+  - DEV-1860
 comments:
 - date: 2026-12-26T08:29:28.328665+00:00
   author: claude
@@ -20,6 +21,13 @@ comments:
 
     - G-196: `job-20261226T032741.032Z-37` (`@triage`) and `job-20261226T033107.895Z-47` (`@triage-codex`) failed on `ENOTFOUND`. Its question went to the owner and waited there until 07:42Z, and the two failed runs set off the budget alarm STD-1460.
     - Before the outage, a different failure had the same effect. At 01:35:54Z to 01:36:08Z five t3 jobs in three repos (gairola, foundera, quarter-inch-studio) ended together with exit code 143, such as `job-20261226T013232.713Z-41`. Something stopped them all at once; I didn't find what. It isn't a connection error, so this ticket's "Done when" doesn't cover it.
+- date: 2026-12-26T08:42:22.663765+00:00
+  author: claude
+  text: |-
+    DEV-1860 covers part of the same outage: read it first. standards STD-1461 waits for both.
+
+    - **Recognising the error:** harnessmux `b8341d5` (HARN-204) gives this `ENOTFOUND` text the kind `transport`. No harnessmux release contains it yet, and lotar uses `0.6.3`, where it is `other`. DEV-1860 owns the release and the update.
+    - **That alone isn't enough:** `provider_failure_in` (`crates/lotar-agent/src/services/agent_job_service/session.rs`) would then count it for the provider health hold. By `docs/help/agent.md` ("Provider health") that hold starts at the third failure and only holds later starts, so the failed jobs themselves would still run their `job_failed` rules. The pause in this ticket is what stops the retries.
 description: |-
   A network outage on the job host fails every job in flight, and each failure counts as a real attempt. The retry ladder (fix, @fix-retry, @fix-fable) runs out within minutes, and every ticket ends up on the stuck list.
 
@@ -61,3 +69,8 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-26T08:42:21.839404+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1860"]}'

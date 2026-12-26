@@ -314,6 +314,9 @@ fn agent_team_template_validates_and_names_only_its_own_statuses_and_agents() {
     assert_eq!(shown["config"]["issue_work_states"], serde_json::json!(["InProgress"]));
     assert_eq!(shown["config"]["issue_review_states"], serde_json::json!(["Reviewing"]));
     assert_eq!(shown["config"]["issue_merging_states"], serde_json::json!(["Merging"]));
+    // DEV-1856: and which status closes a ticket without the work.
+    assert_eq!(shown["config"]["issue_wont_do_states"], serde_json::json!(["WontDo"]));
+    assert!(!validated.contains("issue.wont_do_states is not set"), "{validated}");
     let config = yaml(&project_dir.join("config.yml"));
     assert_eq!(config["agent"]["worktree"]["enabled"].as_bool(), Some(true));
     let states: Vec<&str> = config["issue"]["states"].as_sequence().expect("states").iter().filter_map(|v| v.as_str()).collect();
@@ -394,7 +397,7 @@ fn copy_from_merges_but_replaces_project_name() {
     assert!(cfg.contains("High") || cfg.contains("HIGH"), "copied default priority should be present:\n{}", cfg);
 }
 
-const ROLE_KEYS: [&str; 6] = ["done_states", "waiting_states", "blocked_states", "work_states", "review_states", "merging_states"];
+const ROLE_KEYS: [&str; 7] = ["done_states", "waiting_states", "wont_do_states", "blocked_states", "work_states", "review_states", "merging_states"];
 
 /// A workspace whose project OLD has this config.
 fn workspace_with_source(config: &str) -> TempDir {
@@ -415,7 +418,7 @@ fn copy_from_old<'a>(extra: &[&'a str]) -> Vec<&'a str> {
 #[test]
 fn copy_from_takes_the_statuses_with_their_roles() {
     let tmp = workspace_with_source(
-        "issue:\n  states: [Open, Doing, Checking, Landing, Parked, Ask, Shipped, Dropped]\n  done_states: [Shipped, Dropped]\n  waiting_states: [Ask]\n  blocked_states: [Parked]\n  work_states: [Doing]\n  review_states: [Checking]\n  merging_states: [Landing]\n",
+        "issue:\n  states: [Open, Doing, Checking, Landing, Parked, Ask, Shipped, Dropped]\n  done_states: [Shipped, Dropped]\n  waiting_states: [Ask]\n  blocked_states: [Parked]\n  work_states: [Doing]\n  review_states: [Checking]\n  merging_states: [Landing]\n  wont_do_states: [Dropped]\n",
     );
     silent_in(tmp.path()).stdout_ok(&copy_from_old(&[]));
     let source = yaml(&tmp.path().join(".tasks/OLD/config.yml"));

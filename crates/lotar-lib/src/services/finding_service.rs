@@ -23,7 +23,6 @@ use crate::config::types::ResolvedConfig;
 use crate::errors::{LoTaRError, LoTaRResult};
 use crate::services::agent_active_jobs::ActiveJob;
 use crate::services::automation_service::AutomationService;
-use crate::services::epic::is_wont_do;
 use crate::services::task_service::{CommentContext, CreateOptions, TaskService};
 use crate::storage::layout::ArchiveFilter;
 use crate::storage::manager::Storage;
@@ -132,7 +131,7 @@ impl FindingService {
             })
             .filter_map(|(id, task)| {
                 let status = task.status.as_str();
-                if is_wont_do(status) || done.contains(&status.to_ascii_lowercase()) {
+                if config.is_wont_do_state(status) || done.contains(&status.to_ascii_lowercase()) {
                     return None;
                 }
                 if !config.is_work_state(status) {
@@ -211,7 +210,7 @@ impl FindingService {
         let Some((id, task)) = newest else {
             return Prior::None;
         };
-        if is_wont_do(task.status.as_str()) {
+        if config.is_wont_do_state(task.status.as_str()) {
             return Prior::Suppressed(id);
         }
         let done = crate::services::completion::effective_done_statuses(config);
@@ -239,7 +238,7 @@ impl FindingService {
         let mut similar: Vec<(String, String)> = storage
             .search(&filter)
             .into_iter()
-            .filter(|(_, task)| !is_wont_do(task.status.as_str()) && !done.contains(&task.status.as_str().to_ascii_lowercase()))
+            .filter(|(_, task)| !config.is_wont_do_state(task.status.as_str()) && !done.contains(&task.status.as_str().to_ascii_lowercase()))
             .filter(|(_, task)| same_check(task) && similar_words(&words, &title_words(&task.title)))
             .map(|(id, task)| (id, task.title))
             .collect();

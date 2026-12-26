@@ -41,8 +41,11 @@ fn workspace() -> tempfile::TempDir {
     let tmp = tempfile::tempdir().unwrap();
     let tasks = tmp.path().join(".tasks");
     std::fs::create_dir_all(tasks.join("EP")).unwrap();
-    std::fs::write(tasks.join("config.yml"), "default:\n  project: EP\nissue:\n  states: [Todo, InProgress, Done, WontDo]\n  types: [Feature, Bug, Epic]\n")
-        .unwrap();
+    std::fs::write(
+        tasks.join("config.yml"),
+        "default:\n  project: EP\nissue:\n  states: [Todo, InProgress, Done, WontDo]\n  wont_do_states: [WontDo]\n  types: [Feature, Bug, Epic]\n",
+    )
+    .unwrap();
     let task = |n: u32, title: &str, kind: &str, rel: &str| {
         std::fs::write(
             tasks.join(format!("EP/{n}.yml")),
@@ -125,6 +128,29 @@ fn an_epic_closes_when_its_last_child_finishes_and_a_feature_does_not() {
     assert_eq!(feature["status"], "Todo");
     assert_eq!(feature["child_progress"]["done"], 2);
     assert!(comments(&feature).is_empty());
+}
+
+/// DEV-1856: `issue.wont_do_states` says which statuses are won't do, never a status name.
+#[test]
+fn only_the_configured_wont_do_states_finish_a_child() {
+    let tmp = workspace();
+    let dir = tmp.path();
+    let config = |roles: &str| {
+        let text = format!("default:\n  project: EP\nissue:\n  states: [Todo, InProgress, Rejected, Done, Dropped]\n  done_states: [Done, Dropped]\n{roles}");
+        std::fs::write(dir.join(".tasks/config.yml"), format!("{text}  types: [Feature, Bug, Epic]\n")).unwrap();
+    };
+    config("");
+    ok(dir, &["status", "EP-3", "Done"]);
+    ok(dir, &["status", "EP-4", "Rejected"]);
+    let epic = show(dir, "EP-1");
+    assert_eq!((&epic["status"], &epic["child_progress"]["done"]), (&"Todo".into(), &1.into()), "{epic}");
+
+    // A won't-do state finishes a child, a done state or not.
+    ok(dir, &["status", "EP-4", "Todo"]);
+    config("  wont_do_states: [Rejected]\n");
+    ok(dir, &["status", "EP-4", "Rejected"]);
+    let epic = show(dir, "EP-1");
+    assert_eq!((&epic["status"], &epic["child_progress"]["done"]), (&"Done".into(), &2.into()), "{epic}");
 }
 
 /// With reciprocal links off, a child may name its epic only in its own

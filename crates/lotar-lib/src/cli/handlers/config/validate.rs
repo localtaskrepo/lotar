@@ -31,6 +31,7 @@ impl ConfigHandler {
 
         let validator = ConfigValidator::new(&resolver.path);
         let mut all_results = Vec::new();
+        let mut hints: Vec<String> = Vec::new();
         let mut has_errors = false;
         // What this run checks, for the closing line.
         let mut checked = Vec::new();
@@ -103,6 +104,7 @@ impl ConfigHandler {
             let mut result = result;
             if let Some(resolved) = resolved_base.as_ref() {
                 result.merge(validator.validate_resolved_config(resolved));
+                hints.extend(wont_do_hint(resolved, &ValidationScope::Global));
             }
 
             if result.has_errors() || result.has_warnings() {
@@ -137,6 +139,7 @@ impl ConfigHandler {
                                 match crate::config::resolution::get_project_config(base_resolved, &project_name, &resolver.path) {
                                     Ok(project_resolved) => {
                                         combined_result.merge(validator.validate_resolved_config(&project_resolved));
+                                        hints.extend(wont_do_hint(&project_resolved, &ValidationScope::Project(project_name.clone())));
                                     }
                                     Err(e) => {
                                         renderer.emit_error(format_args!("Failed to resolve project configuration '{}': {}", project_label, e));
@@ -220,6 +223,12 @@ impl ConfigHandler {
             }
         }
 
+        if !errors_only {
+            for hint in hints {
+                renderer.emit_info(hint);
+            }
+        }
+
         if has_errors {
             renderer.emit_error("Configuration validation failed with errors");
             emit_unchecked_projects_hint(renderer, &resolver.path, project);
@@ -252,6 +261,21 @@ impl ValidationScope {
             ValidationScope::Project(prefix) => format!(" --project={}", prefix),
         }
     }
+}
+
+/// An older config may rely on lotar guessing the won't-do statuses from
+/// their names, which it no longer does (DEV-1856): with several done
+/// statuses, one may be such a status. Setting the key, also to `[]`, ends it.
+fn wont_do_hint(config: &crate::config::types::ResolvedConfig, scope: &ValidationScope) -> Option<String> {
+    let done = crate::services::completion::effective_done_status_values(config);
+    if config.issue_wont_do_states.is_some() || done.len() < 2 {
+        return None;
+    }
+    Some(format!(
+        "issue.wont_do_states is not set, so every done status ({}) counts as completed work and a finding closed in one is filed again. Name the statuses that mean won't do, or [] for none: lotar config set issue.wont_do_states '<STATUS>'{}",
+        done.join(", "),
+        scope.cli_suffix()
+    ))
 }
 
 /// Names the projects with a config that this run left out (DEV-1643), also in JSON: a passed run says nothing about them.

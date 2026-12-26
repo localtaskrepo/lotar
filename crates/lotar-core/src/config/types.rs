@@ -361,6 +361,10 @@ pub struct ProjectConfig {
     /// Statuses of a ticket an agent reviews (DEV-1495): its job is a review.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub issue_review_states: Option<ConfigurableField<TaskStatus>>,
+    /// Statuses of a ticket closed without the work (DEV-1856): it is
+    /// finished for its epic, and its finding isn't filed again.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub issue_wont_do_states: Option<ConfigurableField<TaskStatus>>,
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub issue_types: Option<ConfigurableField<TaskType>>,
     #[serde(skip_serializing_if = "Option::is_none", default)]
@@ -472,6 +476,7 @@ impl ProjectConfig {
             issue_work_states: None,
             issue_merging_states: None,
             issue_review_states: None,
+            issue_wont_do_states: None,
             issue_types: None,
             issue_priorities: None,
             tags: None,
@@ -590,6 +595,10 @@ pub struct GlobalConfig {
     /// Statuses of a ticket an agent reviews (DEV-1495): its job is a review.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub issue_review_states: Option<ConfigurableField<TaskStatus>>,
+    /// Statuses of a ticket closed without the work (DEV-1856): it is
+    /// finished for its epic, and its finding isn't filed again.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub issue_wont_do_states: Option<ConfigurableField<TaskStatus>>,
     #[serde(default = "default_issue_types")]
     pub issue_types: ConfigurableField<TaskType>,
     #[serde(default = "default_issue_priorities")]
@@ -757,6 +766,7 @@ pub struct ResolvedConfig {
     pub issue_work_states: Option<ConfigurableField<TaskStatus>>,
     pub issue_merging_states: Option<ConfigurableField<TaskStatus>>,
     pub issue_review_states: Option<ConfigurableField<TaskStatus>>,
+    pub issue_wont_do_states: Option<ConfigurableField<TaskStatus>>,
     pub issue_types: ConfigurableField<TaskType>,
     pub issue_priorities: ConfigurableField<Priority>,
     pub tags: StringConfigField,
@@ -871,6 +881,11 @@ impl ResolvedConfig {
     /// Whether `status` is in `issue.review_states`, case aside (DEV-1495).
     pub fn is_review_state(&self, status: &str) -> bool {
         states_contain(self.issue_review_states.as_ref(), status)
+    }
+
+    /// Whether `status` is in `issue.wont_do_states`, case aside (DEV-1856).
+    pub fn is_wont_do_state(&self, status: &str) -> bool {
+        states_contain(self.issue_wont_do_states.as_ref(), status)
     }
 
     /// The type of a custom field, by name ignoring case (DEV-373); fields
@@ -1056,6 +1071,7 @@ impl Default for GlobalConfig {
             issue_work_states: None,
             issue_merging_states: None,
             issue_review_states: None,
+            issue_wont_do_states: None,
             issue_types: default_issue_types(),
             issue_priorities: default_issue_priorities(),
             tags: default_tags(),

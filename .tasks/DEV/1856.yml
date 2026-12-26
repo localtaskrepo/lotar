@@ -1,11 +1,11 @@
 title: 'Won''t-do statuses are guessed from their names: epics close early and dropped findings are filed again'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review-shots'
+assignee: '@merge'
 created: 2026-12-26T02:13:29.787445+00:00
-modified: 2026-12-26T07:44:14.737519+00:00
+modified: 2026-12-26T08:45:15.888825+00:00
 effort: 2.24pt
 relationships:
   related:
@@ -73,6 +73,24 @@ comments:
       reason: the merge runs them
     next: review
   job: job-20261226T072549.378Z-31
+- date: 2026-12-26T08:39:47.341419+00:00
+  author: automation
+  text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
+  job: job-20261226T083941.176Z-50
+- date: 2026-12-26T08:45:02.231267+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `63dd83f96` (`main...agent/DEV-1856`, 55 files). main gained `f6f9c2041` and `e1e62ed2f` since; `git merge-tree` merges cleanly, no shared files.
+    - Every "Done when" holds: `WONT_DO_NAMES`/`is_wont_do` are gone; epics (`epic.rs`, also cross-repo via `external_tasks.rs`), findings (`finding_service.rs`) and insights (`insights.rs`, `routes/insights.rs`) read `issue.wont_do_states`. No other code reads the role from a name (`grep`; `types.rs:60` is only sort order).
+    - The new tests fail on the old code by reading: `Rejected` closed the epic by name, and `Dropped` (a done state, no name match) was filed again as `recurred`.
+    - `agent-team` template, `--copy-from` (`builder.rs`), `.tasks/DEV/config.yml`, validator, env override, help, `docs/openapi.json`, `api_types` and `view/api/types.ts` agree. The upgrade is covered by `without_the_key_no_status_is_wont_do_and_validate_points_at_it` and the "Upgrading" part of `config.md`.
+    - The key name is still the ticket's proposal; the fix comment says so.
+    - Reran: `npm run lint` passed; `cargo nextest` targeted (epic, finding, insights, init/copy-from, config golden and validation tests, 246 tests) passed. `worktree.ts create` ran without errors.
+    - UI: read the 12 before/after shots, no problems. My own after shot (1440, scratch `DEMO` with `Dropped` in `wont_do_states`, built from this branch) shows Won't do 1, Completed 2, and the tile's tooltip names `issue.wont_do_states`.
+    - Note, not filed: the `config validate` hint only shows with 2+ done states. A project whose `Rejected`-style status isn't a done state gets no hint, and its epics now stay open; `config.md` says so.
+  job: job-20261226T084117.806Z-56
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A92483a23e7562ee8f07139c6a7216d3250f792e27a778985827e5b18cc8bf19c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A50a5059cd513e65d6e8d1b3515a50e3c91a22aac0446c0af7bd648fb7260ea0b
@@ -89,6 +107,7 @@ references:
 - attachment: insights-before-light-1440.939c41a5000e81951a6e3e20f22b4c1f.png
 - attachment: insights-before-light-1920.87846a2fe2c377b4c36c9845a6db0528.png
 - attachment: insights-before-light-390.690c030aedd92c2ced3e8ebcecad9490.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0408c527f79f00bba091cf14e582ccc0530d50742e9ddc9f6b22900513ab68d1
 description: |-
   lotar decides whether a finished ticket was done or dropped by its status name. A project with other names gets wrong results. The owner's rule (2026-12-19, DEV-1480, `AGENTS.md`): status roles come from a config key, never from status names.
 
@@ -230,4 +249,33 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-shots'
+- at: 2026-12-26T08:39:50.218544+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-26T08:41:24.090751+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0408c527f79f00bba091cf14e582ccc0530d50742e9ddc9f6b22900513ab68d1
+- at: 2026-12-26T08:45:15.521702+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: config, spare, ui
+    new: config, spare, ui, review-passed
+- at: 2026-12-26T08:45:15.888825+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: config, spare, ui, review-passed
+    new: config, spare, ui
 fix_provider: claude

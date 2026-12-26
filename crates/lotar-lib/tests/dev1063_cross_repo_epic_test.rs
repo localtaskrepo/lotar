@@ -138,3 +138,20 @@ fn a_parent_in_another_repo_shows_its_status_and_is_replaced_only_on_purpose() {
     assert!(show(&standards, "STD-2")["relationships"].get("parent").is_none());
     ok(cli(&standards).output_of(&["task", "relationships", "add", "STD-2", "STD-1", "--kind", "parent"]));
 }
+
+/// DEV-1856: the other repo's `issue.wont_do_states` decide, not a status name.
+#[test]
+fn a_child_in_another_repo_is_finished_in_that_repos_wont_do_state() {
+    let sandbox = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
+    let (lotar, standards) = repos(sandbox.path());
+    ok(cli(&standards).output_of(&["task", "relationships", "add", "STD-1", "lotar:DEV-1", "--kind", "children"]));
+    let config = "default:\n  project: DEV\nissue:\n  states: [Todo, Rejected, Shelved, Done]\n  done_states: [Done]\n";
+    let done = || show(&standards, "STD-1")["child_progress"]["done"].as_u64();
+
+    std::fs::write(lotar.join("config.yml"), config).unwrap();
+    ok(cli(&lotar).output_of(&["status", "DEV-1", "Rejected"]));
+    assert_eq!(done(), Some(0));
+    std::fs::write(lotar.join("config.yml"), format!("{config}  wont_do_states: [Shelved]\n")).unwrap();
+    ok(cli(&lotar).output_of(&["status", "DEV-1", "Shelved"]));
+    assert_eq!(done(), Some(1));
+}

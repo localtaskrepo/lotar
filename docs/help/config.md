@@ -53,7 +53,7 @@ Behavior:
   - `agents:pipeline` / `agents:reviewed` / `agents:team` — merges the agent template's statuses, types, priorities, agent profiles and worktree settings into the project config. `--states`/`--types`/`--priorities`/`--tags` still win.
   - `sync:jira` / `sync:github` — appends a commented `remotes:` block to the project config.
 - Overrides: `--default-assignee`, `--default-reporter`, `--default-priority`, `--default-status`, `--states`, `--types`, `--priorities`, `--tags` (comma-separated for lists).
-- `--copy-from` merges non-identity fields from an existing project (pass its prefix). Its statuses are copied together with their roles (`issue.done_states`, `waiting_states`, `blocked_states`, `work_states`, `review_states`, `merging_states`); see [Templates](templates.md#initializing-from-a-template).
+- `--copy-from` merges non-identity fields from an existing project (pass its prefix). Its statuses are copied together with their roles (`issue.done_states`, `waiting_states`, `blocked_states`, `work_states`, `review_states`, `merging_states`, `wont_do_states`); see [Templates](templates.md#initializing-from-a-template).
 - `--global` writes `.tasks/config.yml` only. Combine with overrides to set workspace-wide defaults.
 - `--dry-run` prints the resolved plan (paths and scaffolds) without touching disk.
 - `--force` overwrites existing config / scaffold files: the config is written fresh in canonical form, so its old comments and unknown keys are gone.
@@ -335,7 +335,7 @@ lotar config set issue.done_states '' --project=ENG
 
 The second command clears the project override rather than defining a workflow with no finished states. An explicit project choice remains an override even when it currently matches the inherited list. In the WebUI, **Done States** shows the effective values and whether they are automatic, inherited, or explicitly selected.
 
-Completion affects project and sprint metrics, cross-project dependency checks, workload counts, and worktree cleanup eligibility. Existing cleanup safeguards still apply. Overdue means a non-finished task with a due calendar date strictly before today; due-today tasks and finished tasks are not overdue. All listed states count as finished work; distinguishing canceled work from successfully delivered work is not a separate policy in this version.
+Completion affects project and sprint metrics, cross-project dependency checks, workload counts, and worktree cleanup eligibility. Existing cleanup safeguards still apply. Overdue means a non-finished task with a due calendar date strictly before today; due-today tasks and finished tasks are not overdue. All listed states count as finished work; [`issue.wont_do_states`](#wont-do-states) tells which of them mean a ticket was closed without the work.
 
 Resolved configuration responses expose `effective_done_states`, `done_states_mode` (`explicit` or `inferred`), and the live server-local `task_calendar_day`. `config show` also lists `custom_fields_offered`, the field names the web UI offers per `ui.custom_fields_from` (it reads the scope's tasks unless the setting is `config`). These are computed metadata, not writable configuration keys. Changing completion policy reclassifies existing tasks and reports; it does not rewrite task YAML or snapshot the old policy for historical reports.
 
@@ -399,6 +399,30 @@ lotar config set issue.review_states '[]' --project=ENG
 lotar config set issue.review_states '' --project=ENG
 ```
 
+## Won't-Do States
+
+`issue.wont_do_states` names the statuses of a ticket that was closed without the work: dropped, declined, accepted as it is. LoTaR never guesses them from status names. The key follows the rules of [`issue.waiting_states`](#waiting-states): values from the resolved project's `issue.states`, a project list replaces the global one, and `[]` turns it off for that project.
+
+```yaml
+issue:
+  states: [Todo, InProgress, Done, Dropped]
+  done_states: [Done, Dropped]
+  wont_do_states: [Dropped]
+```
+
+- A child in one counts as finished for its [epic](./task.md#epics-and-child-progress), also when the status is not a done state.
+- A [finding](./add.md) whose newest ticket is in one is not filed again.
+- [Insights](./serve.md) count a ticket closed in one as won't do, not as completed work. This needs the status in the done states too.
+
+Usually a won't-do state is a done state as well; list it in both keys.
+
+**Upgrading:** LoTaR used to recognize `WontDo`, `Won't fix`, `Cancelled`, `Canceled`, `Rejected` and `Declined` by name. A project that relied on that has to set the key. Until then no status means won't do: a finding closed in a done state is filed again when it is reported, a child in a status that is no done state keeps its epic open, and insights count every closed ticket as completed. `lotar config validate` points at the key while it is unset and the project has more than one done state.
+
+```bash
+lotar config set issue.wont_do_states 'WontDo' --global
+lotar config set issue.wont_do_states '[]' --project=ENG
+```
+
 ## Configuration Keys
 
 > Legacy note: `issue.categories` is no longer read, and a canonical rewrite drops it. Model the same information with `custom_fields` (the older `custom.fields` alias remains accepted).
@@ -410,6 +434,7 @@ lotar config set issue.review_states '' --project=ENG
 - `issue.waiting_states` - Statuses that wait for the assignee; a subset of the effective `issue.states`, `[]` for none. Omit or clear the override to inherit. See [Waiting States](#waiting-states).
 - `issue.blocked_states` - Statuses that wait for something other than a person (another ticket, a date); same rules as `issue.waiting_states`. See [Waiting States](#waiting-states).
 - `issue.work_states`, `issue.review_states`, `issue.merging_states` - Statuses an agent works, reviews or merges in; subsets of the effective `issue.states`, `[]` for none. See [Status Roles](#status-roles).
+- `issue.wont_do_states` - Statuses of a ticket closed without the work; same rules. See [Won't-Do States](#wont-do-states).
 - `issue.types` - Available task types  
 - `issue.priorities` - Available priorities, lowest to highest (sorting by priority and the board use this order)
 - `issue.tags` - Available tags, optionally with properties such as a colour ([Tag colours](#tag-colours))
@@ -470,6 +495,7 @@ Automation (defaults inherited from global):
 - `issue.waiting_states` - Optional default statuses that wait for the assignee. Unset, nothing counts as waiting.
 - `issue.blocked_states` - Optional default statuses that wait for something other than a person. Unset, none.
 - `issue.work_states`, `issue.review_states`, `issue.merging_states` - Optional default [status roles](#status-roles). Unset, the role's behaviour is off.
+- `issue.wont_do_states` - Optional default [won't-do states](#wont-do-states). Unset, no status means won't do.
 - `issue.types` - Default task types for all projects
 - `issue.priorities` - Default priorities for all projects
 - `issue.tags` - Default tags for all projects

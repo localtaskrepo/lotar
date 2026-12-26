@@ -1,15 +1,16 @@
 title: lotar stats effort --unit points sorts by hours, so --limit drops the largest groups
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-26T07:29:23.063955+00:00
-modified: 2026-12-26T08:00:36.841892+00:00
+modified: 2026-12-26T08:41:37.895904+00:00
 effort: 2.24pt
 relationships:
   related:
   - DEV-1857
+  - DEV-1854
+  - DEV-1523
 comments:
 - date: 2026-12-26T07:57:09.418854+00:00
   author: claude
@@ -49,9 +50,49 @@ comments:
     - Reran: `cargo nextest ... -E 'test(/effort|stats|help/)'` 134 passed; `cargo clippy --all-targets --all-features -D warnings` clean; `rustfmt --check` and `prettier --check` on the changed files clean. `worktree.ts create` ran fine.
     - Nothing outside scope, no stray files, not UI work. No minor findings, no tickets filed.
   job: job-20261226T075720.897Z-3
+- date: 2026-12-26T08:39:49.107359+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1858` is in `main`.
+
+    - Rebase onto `main` changed nothing (`e113b6713b33`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `e113b6713b33`: https://github.com/localtaskrepo/lotar/actions/runs/51921672956
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1858` onto `main` (`f6f9c2041905`): `7b642a74ebbc`
+    - The CI run passed on `e113b6713b33`, and the rebase onto `main` was clean: `7b642a74ebbc` landed without a new run
+    - Fast-forwarded `main` to `7b642a74ebbc`
+    - Amended the pending `.tasks` changes into the merged commit: `e1e62ed2ff98`
+    - Waited 4 s for the merge of DEV-1854 to push
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: e1e62ed2f
+      what: DEV-1858 lotar stats effort --unit points sorts by hours, so --limit drops the largest groups
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51921672956, on `e113b6713b33` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51921672956, on `e113b6713b33` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51921672956, on `e113b6713b33` before a clean rebase'
+- date: 2026-12-26T08:41:29.946936+00:00
+  author: automation
+  text: DEV-1858 is on main (`@localtaskrepo/lotar` at `e1e62ed2f`, `step lotar` at `e1e62ed2f`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: e1e62ed2ff9831302e874a797204528fe2e5a133
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A478f769a2ceda230b5419bdf6140a1d8e243a41b3c94b294ccba0dfee1ca7bd3
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abde0b49a6e0e80fee04cdb2d391880f52ea88c7a0db94162e9e12c3e1785ce53
+releases:
+- 34
 description: |-
   `lotar stats effort` always sorts its rows by hours, whatever `--unit` says. With points every group has 0 hours, so the rows come out by name, and `--limit` (default 20) cuts groups by name instead of size.
 
@@ -154,5 +195,49 @@ history:
     new: '@merge'
   - field: tags
     old: spare, review-passed
+    new: spare
+- at: 2026-12-26T08:39:49.978427+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1854"]}'
+- at: 2026-12-26T08:39:54.854243+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2026-12-26T08:41:29.504219+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-26T08:41:30.525400+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-26T08:41:31.769543+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-26T08:41:33.329006+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-26T08:41:37.426709+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-26T08:41:37.895904+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
     new: spare
 fix_provider: claude

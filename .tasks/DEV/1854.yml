@@ -1,15 +1,16 @@
 title: 'A killed job''s uncommitted changes are committed as the next job''s work: a review''s test revert undid the fix'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-26T02:13:18.452983+00:00
-modified: 2026-12-26T08:00:15.106735+00:00
+modified: 2026-12-26T08:48:40.070435+00:00
 effort: 2.24pt
 relationships:
   related:
   - DEV-1860
+  - DEV-1858
+  - DEV-1523
 comments:
 - date: 2026-12-26T02:26:59.705098+00:00
   author: claude
@@ -122,6 +123,45 @@ comments:
     - Not run: `npm run test:changed` and the full suites (the merge runs them).
     - Not UI work. No new findings, no tickets filed.
   job: job-20261226T075731.479Z-7
+- date: 2026-12-26T08:41:15.008342+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1854` is in `main`.
+
+    - Rebase onto `main` changed nothing (`ad0956700d63`)
+    - The checks `npm run -s test:agent`, `npm run -s smoke` passed on CI in 1 s on `ad0956700d63`: https://github.com/localtaskrepo/lotar/actions/runs/51888775025
+    - Fast-forwarded `main` to `ad0956700d63`
+    - Amended the pending `.tasks` changes into the merged commit: `f6f9c2041905`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[agent:killed-job-leftovers-committed]`
+  report:
+    commits:
+    - hash: f6f9c2041
+      what: 'DEV-1854 A killed job''s uncommitted changes are committed as the next job''s work: a review''s test revert undid the fix'
+    - hash: e1e62ed2f
+      what: DEV-1858 lotar stats effort --unit points sorts by hours, so --limit drops the largest groups
+    checks:
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51888775025'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51888775025'
+    - command: npm run -s lint:agent
+      result: not_run
+      reason: 'skipped: passed on `ad0956700d63`, which the rebase left unchanged'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-26T08:48:14.002450+00:00
+  author: automation
+  text: DEV-1854 is on main (`@localtaskrepo/lotar` at `f6f9c2041`, `step lotar` at `e1e62ed2f`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: f6f9c20419050e2e55b76c9bb825dde5f12e2042
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5fe683612aabffbf9f54a24a70a434989e548dbe043112f72d72f25de595f645
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7b51f318ad216be33e7b5e96f2597e5ad179d38ade484f337e4207e5233d4af0
@@ -130,6 +170,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5104f69d64d5f01d721edd522c76baba448488d1dd99f87a0fafad84b95c4f1a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab0e63e286b5a12030acc82a9d8a8c9b281a5a6f4c0392cf3d0904c97b6d8840f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A50b0bd822a12a1ff492047eba6eee22ba9f987cbdba40f15200376917990d82f
+releases:
+- 34
 description: |-
   A job killed mid-run leaves its uncommitted changes in the ticket's worktree. The next job that succeeds there commits them as its own work, even if it changed nothing.
 
@@ -151,7 +193,6 @@ description: |-
 tags:
 - health
 - spare
-- merge-retried
 custom_fields:
   finding: agent:killed-job-leftovers-committed
 history:
@@ -337,4 +378,48 @@ history:
   - field: tags
     old: health, spare, merge-retried, review-passed
     new: health, spare, merge-retried
+- at: 2026-12-26T08:39:49.977753+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1858"]}'
+- at: 2026-12-26T08:41:16.698652+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare, merge-retried
+    new: health, spare, live-pending
+- at: 2026-12-26T08:48:12.532196+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-26T08:48:18.348844+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-26T08:48:22.676272+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-closing
+- at: 2026-12-26T08:48:27.833518+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-26T08:48:38.569142+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-26T08:48:40.070435+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-closing
+    new: health, spare
 fix_provider: claude

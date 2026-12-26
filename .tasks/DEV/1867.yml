@@ -1,0 +1,48 @@
+title: 'Standards server: one unnamed background thread is busy 54 to 76 % of the time on next.39'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-26T08:42:14.147800+00:00
+modified: 2026-12-26T08:42:45.938493+00:00
+effort: 2.24pt
+relationships:
+  related:
+  - DEV-1778
+  - DEV-1280
+description: |-
+  Found while checking DEV-1778 (2026-12-26 00:40 PST, `0.18.0-next.39`, 1-minute load 52 to 73, 12 jobs running, 78 queued): in two 60 s samples of the live standards server, one long-lived thread was not sleeping in 53.5 % and 76.1 % of samples. The next busiest long-lived background threads that DEV-1778 names are at 6 to 10 %.
+
+  - It mostly lists folders and stats and opens files (`__getdirentries64`, `stat`, `lstat`, `open`); in the first sample 7 % of its time was waiting for a mutex.
+  - Not identified: the release binary has no function names. It started after the server's start-up threads. A queue worker loop is a guess (DEV-1280 fixed an earlier case of that).
+  - To find it: offsets in the binary from the thread start are `0x4807e4`, `0x48095c`, `0x3ec528`, `0x3eddf4`, `0x501714`, `0x481cac`. A build of the same tag with symbols can name them.
+
+  ## Check
+  `sample <pid of the standards server> 60 5` while jobs run; share of samples in which the thread is not in `__semwait_signal`.
+
+  ## Done when
+  - [ ] The thread and its repeated work are named.
+  - [ ] It is busy under 20 % of a 60 s sample while jobs run, measured before and after, or the reason it can't be is noted.
+tags:
+- health
+- spare
+custom_fields:
+  finding: cpu-sample:serve-unnamed-thread
+history:
+- at: 2026-12-26T08:42:15.414572+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.24pt
+- at: 2026-12-26T08:42:45.686239+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-26T08:42:45.938493+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

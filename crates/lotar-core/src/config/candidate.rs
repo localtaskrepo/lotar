@@ -346,6 +346,7 @@ fn project_overrides_field(cfg: &ProjectConfig, field: &str) -> bool {
         "issue_work_states" => cfg.issue_work_states.is_some(),
         "issue_merging_states" => cfg.issue_merging_states.is_some(),
         "issue_review_states" => cfg.issue_review_states.is_some(),
+        "issue_wont_do_states" => cfg.issue_wont_do_states.is_some(),
         "issue_types" => cfg.issue_types.is_some(),
         "issue_priorities" => cfg.issue_priorities.is_some(),
         "tags" => cfg.tags.is_some(),

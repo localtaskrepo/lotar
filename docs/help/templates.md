@@ -54,7 +54,7 @@ lotar config templates
   - After testing, the ticket goes to the reporter in `Review`; assigning it to `@merge` merges it
 - **agent-team** — Agent workflow that runs without a person watching each step.
   - `issue.states`: Todo, InProgress, Reviewing, Merging, Blocked, HelpNeeded, Done, WontDo (Done and WontDo are done)
-  - [Status roles](config.md#status-roles): work InProgress, review Reviewing, merging Merging; [waiting](config.md#waiting-states) HelpNeeded, blocked Blocked
+  - [Status roles](config.md#status-roles): work InProgress, review Reviewing, merging Merging; [waiting](config.md#waiting-states) HelpNeeded, blocked Blocked; [won't do](config.md#wont-do-states) WontDo
   - Agent profiles `@implement`, `@implement-retry`, `@review`, `@merge` (Claude by default)
   - An agent review in a fresh session, rework rounds, one retry, prerequisites and comments that reach the agent (see below)
 
@@ -67,7 +67,7 @@ Run `lotar config init --workflow=<name>` to materialize one of the templates.
 - `--project <NAME>` sets the project name (and the `{{project_name}}` placeholder of the agent templates) and is used when deriving a prefix. If omitted, an interactive run asks for it; otherwise lotar uses the detected project name, then `default`.
 - `--prefix <PREFIX>` forces the output directory (`.tasks/<PREFIX>/config.yml`). Without it, the CLI derives a unique prefix from the project name and refuses to overwrite an existing project unless `--force` is provided.
 - `--copy-from <PREFIX>` copies an existing project's states, types, priorities, tags, default assignee/reporter/priority/status/tags, members and custom fields; where the source sets them they replace the template's values. Branch aliases, scanner and other settings are not copied.
-  - States come with what they mean: the source's `issue.done_states`, `waiting_states`, `blocked_states`, `work_states`, `review_states` and `merging_states` are copied too. When the source sets `issue.states`, a role it doesn't set stays unset, also with an agent template.
+  - States come with what they mean: the source's `issue.done_states`, `waiting_states`, `blocked_states`, `work_states`, `review_states`, `merging_states` and `wont_do_states` are copied too. When the source sets `issue.states`, a role it doesn't set stays unset, also with an agent template.
   - A source that sets roles but no `issue.states` passes on the roles it sets. If the new project lacks a status they name, the command fails, names it and writes nothing.
   - An agent template's `automation.yml` keeps the template's status names. A warning lists the ones the new project doesn't have (also after `--states`): change them in the rules or add them to `issue.states` before you assign a ticket to an agent.
 - `--global` writes `.tasks/config.yml` instead of a project-specific file.
@@ -86,7 +86,7 @@ Every `init` call serializes the merged YAML, validates it, and writes the canon
 
 `lotar init --workflow agent-pipeline` (or `agent-reviewed`, `agent-team`) sets up a project the agent workflow can run in:
 
-- The project config gets the template's statuses, types, priorities, agent profiles and `agent.worktree` settings, and `issue.done_states: [Done]` (agent-team: `[Done, WontDo]`) so a handed-back `HelpNeeded` ticket doesn't count as finished, and `issue.waiting_states: [HelpNeeded]` (agent-team also `issue.blocked_states: [Blocked]`) so LoTaR knows which statuses wait (see [Waiting States](config.md#waiting-states)). `--states`, `--types`, `--priorities` and `--tags` still override the vocabularies; with `--states` the done states are inferred from your list (see [Done States](config.md#done-states)).
+- The project config gets the template's statuses, types, priorities, agent profiles and `agent.worktree` settings, and `issue.done_states: [Done]` (agent-team: `[Done, WontDo]`) so a handed-back `HelpNeeded` ticket doesn't count as finished, and `issue.waiting_states: [HelpNeeded]` (agent-team also `issue.blocked_states: [Blocked]` and `issue.wont_do_states: [WontDo]`) so LoTaR knows which statuses wait (see [Waiting States](config.md#waiting-states)). `--states`, `--types`, `--priorities` and `--tags` still override the vocabularies; with `--states` the done states are inferred from your list (see [Done States](config.md#done-states)).
 - `.tasks/<PREFIX>/automation.yml` gets the phase rules.
 
 Assign a ticket to `@implement` to start. Each phase works in the ticket's own worktree and branch and commits there (LoTaR commits anything an agent leaves uncommitted); when a job finishes, the automation rules move the ticket to the next phase:

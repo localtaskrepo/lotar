@@ -244,8 +244,8 @@ export interface CommentActivity {
 
 /**
  * A task's children, the IDs in its `children` list plus every task whose
- * `parent` names it, and how many are finished: done in their own project or
- * won't do (DEV-1061).
+ * `parent` names it, and how many are finished: in a done state of their own
+ * project or one of its `issue.wont_do_states` (DEV-1061).
  */
 export interface ChildProgress {
     done: number
@@ -259,7 +259,7 @@ export interface ChildStatus {
     id: string
     title: string
     status: string
-    /** Finished: a done state of its project, or won't do. */
+    /** Finished: a done state of its project, or one of its `issue.wont_do_states`. */
     done: boolean
     /** A child in another repo (`repo:ID`, DEV-1063): its web link there. */
     url?: string
@@ -804,9 +804,9 @@ export interface InsightsCompletedTask {
 
 export interface InsightsPeriodStats {
     created: number
-    /** Closed in a done status other than a won't-do one. */
+    /** Closed in a done status that its project's `issue.wont_do_states` doesn't list. */
     completed: number
-    /** Closed as won't do (WontDo, Won't fix, Cancelled, Rejected, Declined); not in `completed` or any duration. */
+    /** Closed in a done status that its project's `issue.wont_do_states` lists; not in `completed` or any duration. */
     wont_do: number
     lead_p50: number | null
     cycle_p50: number | null
@@ -1662,6 +1662,8 @@ export interface ResolvedConfigDTO {
     issue_work_states?: string[] | null
     issue_review_states?: string[] | null
     issue_merging_states?: string[] | null
+    /** Statuses of a ticket closed without the work (DEV-1856); null/absent when unset. */
+    issue_wont_do_states?: string[] | null
     /** Server-resolved terminal statuses; always present. */
     effective_done_states: string[]
     /** Whether the effective list came from an explicit setting or inference. */
@@ -1763,6 +1765,8 @@ export interface GlobalConfigRaw {
     issue_work_states?: string[] | null
     issue_review_states?: string[] | null
     issue_merging_states?: string[] | null
+    /** Statuses of a ticket closed without the work (DEV-1856); null/absent = off. */
+    issue_wont_do_states?: string[] | null
     tags: string[]
     default_assignee?: string | null
     default_reporter?: string | null
@@ -1828,6 +1832,8 @@ export interface ProjectConfigRaw {
     issue_work_states?: string[] | null
     issue_review_states?: string[] | null
     issue_merging_states?: string[] | null
+    /** Statuses of a ticket closed without the work (DEV-1856); null/absent = inherit the global setting. */
+    issue_wont_do_states?: string[] | null
     tags?: string[]
     default_assignee?: string | null
     default_reporter?: string | null

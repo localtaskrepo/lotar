@@ -53,6 +53,7 @@ All rows below are defined inside the same override table and map directly to th
 | `issue_work_states` | `LOTAR_ISSUE_WORK_STATES` | JSON/YAML list or comma string; `[]` for none | Names the states an agent works in ([status roles](config.md#status-roles)). |
 | `issue_review_states` | `LOTAR_ISSUE_REVIEW_STATES` | JSON/YAML list or comma string; `[]` for none | Names the states an agent reviews in ([status roles](config.md#status-roles)). |
 | `issue_merging_states` | `LOTAR_ISSUE_MERGING_STATES` | JSON/YAML list or comma string; `[]` for none | Names the states an agent merges in ([status roles](config.md#status-roles)). |
+| `issue_wont_do_states` | `LOTAR_ISSUE_WONT_DO_STATES` | JSON/YAML list or comma string; `[]` for none | Names the states of a ticket closed without the work ([won't-do states](config.md#wont-do-states)). |
 | `issue_types` | `LOTAR_ISSUE_TYPES` | JSON/YAML list | Replaces the list of type options. |
 | `issue_priorities` | `LOTAR_ISSUE_PRIORITIES` | JSON/YAML list | Replaces the priority scale shown in CLI/UI. |
 | `tags` | `LOTAR_ISSUE_TAGS` | JSON/YAML list | Provides the canonical tag whitelist. |

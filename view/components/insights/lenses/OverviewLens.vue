@@ -18,7 +18,7 @@
       label="Won't do"
       :value="fmt(stats.wont_do)"
       :caption="wontDoRate === null ? 'Not counted as completed' : `${pct(wontDoRate)} of closed tasks`"
-      hint="Closed as WontDo, Won't fix, Cancelled, Rejected or Declined in the period; not counted as completed. The rate is over the tasks closed in the period (completed or won't do)"
+      hint="Closed in the period in a done status that the project lists in issue.wont_do_states; not counted as completed. The rate is over the tasks closed in the period (completed or won't do)"
     />
     <StatTile label="Created" :value="fmt(stats.created)" :delta="delta(stats.created, prevStats.created, null)" />
     <StatTile

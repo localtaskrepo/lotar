@@ -1,15 +1,25 @@
 title: 'Offline Mac: jobs burn all fix retries, as lotar''s harnessmux 0.6.3 calls ''Can''t reach the API server'' not retryable'
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-26T07:29:34.297354+00:00
-modified: 2026-12-26T07:29:52.738871+00:00
+modified: 2026-12-26T08:49:58.942470+00:00
 effort: 2.24pt
 relationships:
   related:
   - DEV-1854
+  - DEV-1862
+comments:
+- date: 2026-12-26T08:42:23.295792+00:00
+  author: claude
+  text: |-
+    DEV-1862 covers the other half (pausing the job instead of failing it). standards STD-1461 waits for both.
+
+    - `b8341d5` is on harnessmux main, but still in no tag (checked 2026-12-26; latest is `v0.6.3`), so this ticket needs a harnessmux release first.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A78422651c509acf27df60d47702c2b844cb785f4209363799b7aeeac64bee0ba
 description: |-
   A network outage uses up a ticket's whole retry chain, because lotar's harnessmux doesn't recognise the error as a connection failure.
 
@@ -48,3 +58,19 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-26T08:42:21.839285+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1862"]}'
+- at: 2026-12-26T08:49:56.379090+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-26T08:49:58.942470+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A78422651c509acf27df60d47702c2b844cb785f4209363799b7aeeac64bee0ba

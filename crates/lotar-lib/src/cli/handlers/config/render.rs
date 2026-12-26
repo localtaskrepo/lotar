@@ -186,6 +186,9 @@ fn render_resolved_config_yaml(
     if let Some(review) = &resolved.issue_review_states {
         issue_written |= write_sequence(&mut issue_body, 2, "review-states", &review.values, sources.get("issue.review_states"), options);
     }
+    if let Some(wont_do) = &resolved.issue_wont_do_states {
+        issue_written |= write_sequence(&mut issue_body, 2, "wont-do-states", &wont_do.values, sources.get("issue.wont_do_states"), options);
+    }
     issue_written |= write_sequence(&mut issue_body, 2, "types", &resolved.issue_types.values, sources.get("issue.types"), options);
     issue_written |= write_sequence(&mut issue_body, 2, "priorities", &resolved.issue_priorities.values, sources.get("issue.priorities"), options);
     issue_written |= write_sequence(&mut issue_body, 2, "tags", &resolved.tags.values, sources.get("issue.tags"), options);

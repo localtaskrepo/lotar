@@ -11,7 +11,7 @@ pub struct ConfigValidator {
 const LONG_PREFIX_WARNING_THRESHOLD: usize = 12;
 
 /// The status role lists of a global, project or resolved config, with their
-/// field names (DEV-1480, DEV-1482, DEV-1495).
+/// field names (DEV-1480, DEV-1482, DEV-1495, DEV-1856).
 macro_rules! status_role_lists {
     ($config:expr) => {
         [
@@ -20,6 +20,7 @@ macro_rules! status_role_lists {
             ("issue_work_states", &$config.issue_work_states),
             ("issue_merging_states", &$config.issue_merging_states),
             ("issue_review_states", &$config.issue_review_states),
+            ("issue_wont_do_states", &$config.issue_wont_do_states),
         ]
     };
 }
@@ -491,7 +492,7 @@ impl ConfigValidator {
 
     /// A status role list (`issue.waiting_states`, `issue.blocked_states`,
     /// DEV-1480, DEV-1482; `issue.work_states`, `issue.merging_states`,
-    /// `issue.review_states`, DEV-1495): every entry must be in the effective `issue_states`; an empty list is a valid "none".
+    /// `issue.review_states`, DEV-1495; `issue.wont_do_states`, DEV-1856): every entry must be in the effective `issue_states`; an empty list is a valid "none".
     fn validate_issue_status_list(
         &self,
         field: &str,

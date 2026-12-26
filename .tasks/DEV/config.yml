@@ -24,7 +24,7 @@ issue:
   done_states:
   - Done
   - WontDo
-  # Status roles (DEV-1482, DEV-1495): lotar reads them here, never by name.
+  # Status roles (DEV-1482, DEV-1495, DEV-1856): lotar reads them here, never by name.
   work_states:
   - InProgress
   review_states:
@@ -35,6 +35,8 @@ issue:
   - HelpNeeded
   blocked_states:
   - Blocked
+  wont_do_states:
+  - WontDo
   types:
   - Feature
   - Bug

@@ -360,7 +360,8 @@ fn links_to_an_archived_task_are_written_on_the_active_side_only() {
 #[test]
 fn a_finding_whose_ticket_is_archived_files_again_only_when_done() {
     let ws = workspace();
-    std::fs::write(ws.tasks.join("config.yml"), "default:\n  project: RS\nissue:\n  states: [Todo, InProgress, Done, WontDo]\n").unwrap();
+    std::fs::write(ws.tasks.join("config.yml"), "default:\n  project: RS\nissue:\n  states: [Todo, InProgress, Done, WontDo]\n  wont_do_states: [WontDo]\n")
+        .unwrap();
     for (key, status) in [("w:done", "Done"), ("w:wontdo", "WontDo")] {
         let id = json_ok(&ws, &["add", "Leftover", "--finding", key])["task"]["id"].as_str().unwrap().to_string();
         assert!(lotar(&ws).output_of(&["status", &id, status]).status.success());

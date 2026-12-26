@@ -82,7 +82,7 @@ pub struct TaskDTO {
 /// A parent's children and how many of them are finished (DEV-1061).
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
 pub struct ChildProgressDTO {
-    /// Children in a done state of their project, or in a won't-do state.
+    /// Children in a done state of their project, or in one of its `issue.wont_do_states`.
     pub done: usize,
     pub total: usize,
     /// Its `children` list plus every task whose `parent` names it: the list's
@@ -96,7 +96,7 @@ pub struct ChildStatusDTO {
     pub id: String,
     pub title: String,
     pub status: crate::types::TaskStatus,
-    /// Whether it counts as finished: a done state or a won't-do state.
+    /// Whether it counts as finished: a done state or one of `issue.wont_do_states`.
     pub done: bool,
     /// A child in another repo (`repo:ID`, DEV-1063): its web link from
     /// that repo's `server.public_url`.
@@ -235,7 +235,7 @@ pub enum FindingState {
     /// An open ticket has the key; a report with a new description was
     /// added to it as a comment, one without only updated `finding_seen`.
     Open,
-    /// The newest ticket with the key was closed as won't do; nothing changed.
+    /// The newest ticket with the key is in one of `issue.wont_do_states`; nothing changed.
     Suppressed,
     /// No open ticket had the key; it was added to the open bundle ticket of
     /// the day (`lotar add --bundle`, DEV-800).

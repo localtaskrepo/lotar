@@ -33,6 +33,7 @@ pub const ENV_OVERRIDE_DEFINITIONS: &[EnvOverrideDefinition] = &[
     def("issue_work_states", "issue_work_states", &["LOTAR_ISSUE_WORK_STATES"]),
     def("issue_merging_states", "issue_merging_states", &["LOTAR_ISSUE_MERGING_STATES"]),
     def("issue_review_states", "issue_review_states", &["LOTAR_ISSUE_REVIEW_STATES"]),
+    def("issue_wont_do_states", "issue_wont_do_states", &["LOTAR_ISSUE_WONT_DO_STATES"]),
     def("issue_types", "issue_types", &["LOTAR_ISSUE_TYPES"]),
     def("issue_priorities", "issue_priorities", &["LOTAR_ISSUE_PRIORITIES"]),
     def("issue_tags", "tags", &["LOTAR_ISSUE_TAGS"]),

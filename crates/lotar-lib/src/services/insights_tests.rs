@@ -29,9 +29,13 @@ fn agents() -> HashSet<String> {
 }
 
 /// Projects whose first configured status is Todo.
-/// Each project starts at Todo and waits in Blocked and HelpNeeded.
+/// Each project starts at Todo, waits in Blocked and HelpNeeded and drops work in Dropped.
 fn todo_first(projects: &[&str]) -> HashMap<String, ProjectStatuses> {
-    let statuses = ProjectStatuses { initial: Some("Todo".to_string()), waiting: vec!["Blocked".to_string(), "HelpNeeded".to_string()] };
+    let statuses = ProjectStatuses {
+        initial: Some("Todo".to_string()),
+        waiting: vec!["Blocked".to_string(), "HelpNeeded".to_string()],
+        wont_do: vec!["Dropped".to_string()],
+    };
     projects.iter().map(|project| (project.to_string(), statuses.clone())).collect()
 }
 
@@ -294,7 +298,7 @@ fn waiting_statuses_come_from_the_config_not_their_names() {
     let named_blocked = task(&json!({"id": "Q-2", "status": "Blocked"}), false);
     let spelled = task(&json!({"id": "P-1", "status": "help_needed"}), false);
     let mut configured = todo_first(&["P"]);
-    configured.insert("Q".to_string(), ProjectStatuses { initial: Some("Todo".to_string()), waiting: vec!["NeedsAnswer".to_string()] });
+    configured.insert("Q".to_string(), ProjectStatuses { initial: Some("Todo".to_string()), waiting: vec!["NeedsAnswer".to_string()], ..Default::default() });
     let answer = compute(&[custom, named_blocked, spelled], &InsightsPeriod::Days(30), &UTC, ms("2026-01-10T00:00:00Z"), &configured, &agents());
     let waiting = |id: &str| answer.open.iter().find(|row| row.id == id).expect("open row").waiting;
     assert!(waiting("Q-1"));
@@ -398,12 +402,17 @@ fn wont_do_is_closed_but_not_completed() {
         true,
     );
     let dropped = task(
-        &json!({"id": "P-2", "status": "WontDo", "due_date": "2026-01-01", "history": moves(&[
+        &json!({"id": "P-2", "status": "Dropped", "due_date": "2026-01-01", "history": moves(&[
             ("2026-01-10T00:00:00Z", "Todo", "InProgress"),
-            ("2026-01-20T00:00:00Z", "InProgress", "WontDo"),
+            ("2026-01-20T00:00:00Z", "InProgress", "Dropped"),
         ])}),
         true,
     );
+    // Without `issue.wont_do_states` every done status is completed work (DEV-1856).
+    let unset = HashMap::from([("P".to_string(), ProjectStatuses { initial: Some("Todo".to_string()), ..Default::default() })]);
+    let answer = compute(&[done.clone(), dropped.clone()], &InsightsPeriod::Days(30), &UTC, now, &unset, &agents());
+    assert_eq!((answer.current.completed, answer.current.wont_do), (2, 0));
+
     let answer = compute(&[done, dropped], &InsightsPeriod::Days(30), &UTC, now, &todo_first(&["P"]), &agents());
     assert_eq!((answer.current.completed, answer.current.wont_do), (1, 1));
     assert_eq!((answer.current.with_due, answer.current.on_time), (1, 1), "the dropped ticket's due date doesn't count");

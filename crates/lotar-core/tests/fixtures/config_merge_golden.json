@@ -87,6 +87,9 @@
     "issue_waiting_states": [
       "Waiting1"
     ],
+    "issue_wont_do_states": [
+      "WontDo1"
+    ],
     "issue_work_states": [
       "Working1"
     ],
@@ -237,6 +240,9 @@
     ],
     "issue_waiting_states": [
       "Waiting1"
+    ],
+    "issue_wont_do_states": [
+      "WontDo1"
     ],
     "issue_work_states": [
       "Working1"
@@ -390,6 +396,9 @@
     ],
     "issue_waiting_states": [
       "Waiting1"
+    ],
+    "issue_wont_do_states": [
+      "WontDo1"
     ],
     "issue_work_states": [
       "Working1"
@@ -546,6 +555,9 @@
     "issue_waiting_states": [
       "Waiting2"
     ],
+    "issue_wont_do_states": [
+      "WontDo2"
+    ],
     "issue_work_states": [
       "Working2"
     ],
@@ -700,6 +712,9 @@
     "issue_waiting_states": [
       "Waiting1"
     ],
+    "issue_wont_do_states": [
+      "WontDo1"
+    ],
     "issue_work_states": [
       "Working1"
     ],
@@ -836,6 +851,9 @@
     ],
     "issue_waiting_states": [
       "Waiting1"
+    ],
+    "issue_wont_do_states": [
+      "WontDo1"
     ],
     "issue_work_states": [
       "Working1"
@@ -975,6 +993,9 @@
     ],
     "issue_waiting_states": [
       "Waiting1"
+    ],
+    "issue_wont_do_states": [
+      "WontDo1"
     ],
     "issue_work_states": [
       "Working1"
@@ -1119,6 +1140,9 @@
     ],
     "issue_waiting_states": [
       "Waiting2"
+    ],
+    "issue_wont_do_states": [
+      "WontDo2"
     ],
     "issue_work_states": [
       "Working2"
@@ -1271,6 +1295,9 @@
     "issue_waiting_states": [
       "Waiting3"
     ],
+    "issue_wont_do_states": [
+      "WontDo3"
+    ],
     "issue_work_states": [
       "Working3"
     ],
@@ -1421,6 +1448,9 @@
     "issue_waiting_states": [
       "Waiting1"
     ],
+    "issue_wont_do_states": [
+      "WontDo1"
+    ],
     "issue_work_states": [
       "Working1"
     ],
@@ -1562,6 +1592,9 @@
     "issue_waiting_states": [
       "Waiting3"
     ],
+    "issue_wont_do_states": [
+      "WontDo3"
+    ],
     "issue_work_states": [
       "Working3"
     ],
@@ -1699,6 +1732,9 @@
     ],
     "issue_waiting_states": [
       "Waiting3"
+    ],
+    "issue_wont_do_states": [
+      "WontDo3"
     ],
     "issue_work_states": [
       "Working3"

@@ -54,6 +54,8 @@ issue:
   - Merging1
   review_states:
   - Reviewing1
+  wont_do_states:
+  - WontDo1
   types:
   - Feature-1
   - Bug-1
@@ -185,6 +187,8 @@ issue:
   - Merging2
   review_states:
   - Reviewing2
+  wont_do_states:
+  - WontDo2
   types:
   - Feature-2
   - Bug-2
@@ -343,6 +347,8 @@ issue:
   - Merging3
   review_states:
   - Reviewing3
+  wont_do_states:
+  - WontDo3
   types:
   - Feature-3
   - Bug-3
@@ -472,6 +478,7 @@ issue.tag-properties: default
 issue.tags: default
 issue.types: default
 issue.waiting_states: default
+issue.wont_do_states: default
 issue.work_states: default
 members: default
 remotes: default
@@ -535,6 +542,7 @@ issue.tag-properties: global
 issue.tags: global
 issue.types: global
 issue.waiting_states: global
+issue.wont_do_states: global
 issue.work_states: global
 members: global
 remotes: global
@@ -598,6 +606,7 @@ issue.tag-properties: global
 issue.tags: global
 issue.types: global
 issue.waiting_states: global
+issue.wont_do_states: global
 issue.work_states: global
 members: global
 remotes: global
@@ -661,6 +670,7 @@ issue.tag-properties: default
 issue.tags: default
 issue.types: default
 issue.waiting_states: default
+issue.wont_do_states: default
 issue.work_states: default
 members: default
 remotes: global
@@ -688,23 +698,23 @@ ui.theme: global
 ui.theme_file: global
 
 ## global labels: home sets half the keys over global
-attachments.dir: default
-attachments.max_upload_mb: home
-auto.assign-on-status: global
-auto.branch-infer-priority: home
-auto.branch-infer-status: global
-auto.branch-infer-type: home
-auto.codeowners-assign: home
-auto.identity: global
-auto.identity-git: home
-auto.link-mentions: home
+attachments.dir: home
+attachments.max_upload_mb: default
+auto.assign-on-status: home
+auto.branch-infer-priority: global
+auto.branch-infer-status: home
+auto.branch-infer-type: global
+auto.codeowners-assign: global
+auto.identity: home
+auto.identity-git: global
+auto.link-mentions: global
 auto.populate-members: global
-auto.reciprocal-relationships: global
-auto.set-reporter: home
-auto.tags-from-path: global
-branch.priority-aliases: home
-branch.status-aliases: default
-branch.type-aliases: home
+auto.reciprocal-relationships: home
+auto.set-reporter: global
+auto.tags-from-path: home
+branch.priority-aliases: default
+branch.status-aliases: home
+branch.type-aliases: default
 custom.field-properties: default
 custom.fields: home
 default.assignee: home
@@ -717,38 +727,39 @@ default.tags: home
 issue.blocked_states: home
 issue.done_states: home
 issue.merging_states: home
-issue.priorities: default
+issue.priorities: home
 issue.review_states: default
 issue.states: default
 issue.tag-properties: default
 issue.tags: home
-issue.types: home
+issue.types: default
 issue.waiting_states: default
+issue.wont_do_states: home
 issue.work_states: default
 members: default
-remotes: global
+remotes: home
 review.reviewers: default
-scan.enable-mentions: home
-scan.enable-ticket-words: global
-scan.signal-words: default
-scan.strip-attributes: global
-scan.ticket-patterns: home
+scan.enable-mentions: global
+scan.enable-ticket-words: home
+scan.signal-words: home
+scan.strip-attributes: home
+scan.ticket-patterns: default
 server.port: home
 server.public_url: default
-sprints.defaults.capacity_hours: home
-sprints.defaults.capacity_points: default
-sprints.defaults.length: default
-sprints.defaults.overdue_after: home
-sprints.notifications.enabled: global
-sync.reports_dir: default
-sync.write_reports: home
+sprints.defaults.capacity_hours: default
+sprints.defaults.capacity_points: home
+sprints.defaults.length: home
+sprints.defaults.overdue_after: default
+sprints.notifications.enabled: home
+sync.reports_dir: home
+sync.write_reports: global
 ui.custom-fields-from: home
-ui.icon: global
-ui.logo: global
-ui.logo_dark: home
-ui.name: home
-ui.theme: global
-ui.theme_file: home
+ui.icon: home
+ui.logo: home
+ui.logo_dark: global
+ui.name: global
+ui.theme: home
+ui.theme_file: global
 
 ## global labels: served folder, global sets half the keys
 attachments.dir: global
@@ -787,9 +798,10 @@ issue.tag-properties: default
 issue.tags: global
 issue.types: global
 issue.waiting_states: global
+issue.wont_do_states: global
 issue.work_states: global
 members: global
-remotes: instance
+remotes: global
 review.reviewers: default
 scan.enable-mentions: global
 scan.enable-ticket-words: global
@@ -806,12 +818,12 @@ sprints.notifications.enabled: global
 sync.reports_dir: global
 sync.write_reports: global
 ui.custom-fields-from: global
-ui.icon: instance
-ui.logo: instance
-ui.logo_dark: global
-ui.name: global
-ui.theme: instance
-ui.theme_file: global
+ui.icon: global
+ui.logo: global
+ui.logo_dark: instance
+ui.name: instance
+ui.theme: global
+ui.theme_file: instance
 
 ## global labels: served folder, instance sets half the keys
 attachments.dir: instance
@@ -850,9 +862,10 @@ issue.tag-properties: default
 issue.tags: instance
 issue.types: instance
 issue.waiting_states: instance
+issue.wont_do_states: instance
 issue.work_states: instance
 members: instance
-remotes: home
+remotes: instance
 review.reviewers: default
 scan.enable-mentions: instance
 scan.enable-ticket-words: instance
@@ -869,12 +882,12 @@ sprints.notifications.enabled: instance
 sync.reports_dir: instance
 sync.write_reports: instance
 ui.custom-fields-from: instance
-ui.icon: home
-ui.logo: home
-ui.logo_dark: instance
-ui.name: instance
-ui.theme: home
-ui.theme_file: instance
+ui.icon: instance
+ui.logo: instance
+ui.logo_dark: home
+ui.name: home
+ui.theme: instance
+ui.theme_file: home
 
 ## global labels: env over global
 attachments.dir: env
@@ -913,6 +926,7 @@ issue.tag-properties: default
 issue.tags: env
 issue.types: env
 issue.waiting_states: env
+issue.wont_do_states: env
 issue.work_states: env
 members: env
 remotes: global
@@ -976,6 +990,7 @@ issue.tag-properties: global
 issue.tags: global
 issue.types: global
 issue.waiting_states: global
+issue.wont_do_states: global
 issue.work_states: global
 members: global
 remotes: global
@@ -1039,6 +1054,7 @@ issue.tag-properties: global
 issue.tags: global
 issue.types: global
 issue.waiting_states: global
+issue.wont_do_states: global
 issue.work_states: global
 members: global
 remotes: global
@@ -1102,6 +1118,7 @@ issue.tag-properties: project
 issue.tags: project
 issue.types: project
 issue.waiting_states: project
+issue.wont_do_states: project
 issue.work_states: project
 members: project
 remotes: project
@@ -1165,6 +1182,7 @@ issue.tag-properties: project
 issue.tags: project
 issue.types: project
 issue.waiting_states: project
+issue.wont_do_states: project
 issue.work_states: project
 members: project
 remotes: project
@@ -1228,6 +1246,7 @@ issue.tag-properties: global
 issue.tags: project
 issue.types: global
 issue.waiting_states: global
+issue.wont_do_states: global
 issue.work_states: global
 members: global
 remotes: global
@@ -1291,6 +1310,7 @@ issue.tag-properties: project
 issue.tags: env
 issue.types: env
 issue.waiting_states: env
+issue.wont_do_states: env
 issue.work_states: env
 members: env
 remotes: project

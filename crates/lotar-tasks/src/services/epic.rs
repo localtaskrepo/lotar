@@ -3,8 +3,8 @@
 //!
 //! A parent's children are the IDs in its `children` list plus every task
 //! whose `parent` names it, so both sides count when reciprocal links are
-//! off. A child is finished in a done state of its own project or in a
-//! won't-do state.
+//! off. A child is finished in a done state of its own project or in one of
+//! its `issue.wont_do_states` (DEV-1856).
 //!
 //! The `children` list may name a ticket in another repo as `repo:ID`
 //! (DEV-1063). It is read from that repo now; one that cannot be read
@@ -23,20 +23,18 @@ use crate::storage::task_index::TaskSummary;
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-/// Status names, compared without case, spaces or punctuation, that mean a
-/// ticket won't be done (`WontDo`, `Won't fix`, `Cancelled`, ...).
-const WONT_DO_NAMES: &[&str] = &["wontdo", "wontfix", "cancelled", "canceled", "rejected", "declined"];
-
-/// Whether `status` is a won't-do state, recognised by its name.
-pub fn is_wont_do(status: &str) -> bool {
-    let normalized: String = status.chars().filter(|ch| ch.is_alphanumeric()).flat_map(char::to_lowercase).collect();
-    WONT_DO_NAMES.contains(&normalized.as_str())
+/// Whether `status` finishes a child in a project with this config: one of
+/// its done states, or of its `issue.wont_do_states`.
+fn finishes(config: &ResolvedConfig, status: &str) -> bool {
+    crate::services::completion::effective_done_statuses(config).contains(&status.to_ascii_lowercase()) || config.is_wont_do_state(status)
 }
 
 /// Whether a task counts as finished for its parent: done in its project,
 /// or won't do.
-pub fn is_finished(task: &TaskDTO) -> bool {
-    task.task_state.as_ref().is_some_and(|state| state.is_done) || is_wont_do(task.status.as_str())
+pub fn is_finished(storage: &Storage, task: &TaskDTO) -> bool {
+    task.task_state.as_ref().is_some_and(|state| state.is_done)
+        || TaskId::parse(&task.id)
+            .is_ok_and(|id| TaskService::resolve_config_for_project(&storage.root_path, &id.project).is_wont_do_state(task.status.as_str()))
 }
 
 /// Whether the task is of the Epic type, the one that closes by itself.
@@ -77,8 +75,7 @@ fn child_status(storage: &Storage, raw: &str, listed: &Listing, configs: &mut Co
         return None;
     }
     let config = configs.get(root, &parsed.project);
-    let done = crate::services::completion::effective_done_statuses(config).contains(&summary.status.as_str().to_ascii_lowercase())
-        || is_wont_do(summary.status.as_str());
+    let done = finishes(config, summary.status.as_str());
     Some(ChildStatusDTO { id: parsed.canonical(), title: summary.title, status: summary.status, done, url: None, unresolved: None })
 }
 
@@ -88,7 +85,7 @@ fn child_status(storage: &Storage, raw: &str, listed: &Listing, configs: &mut Co
 fn external_child(local_root: &std::path::Path, reference: &str) -> ChildStatusDTO {
     match crate::services::external_tasks::resolve(local_root, reference) {
         Ok(task) => ChildStatusDTO {
-            done: task.done || is_wont_do(&task.status),
+            done: task.done || task.wont_do,
             id: task.reference,
             title: task.title,
             status: task.status.into(),
@@ -191,7 +188,7 @@ fn attach_progress_with<'a>(storage: &Storage, tasks: impl IntoIterator<Item = (
 /// naming them. A close that fails is reported and leaves the epic as it
 /// was; the child's change stays.
 pub fn close_finished_parents(storage: &mut Storage, previous: &TaskDTO, task: &TaskDTO) {
-    if is_finished(previous) || !is_finished(task) || task.deleted_at.is_some() {
+    if task.deleted_at.is_some() || previous.status == task.status || is_finished(storage, previous) || !is_finished(storage, task) {
         return;
     }
     for parent_id in parents_of(storage, task) {
@@ -227,7 +224,7 @@ pub fn close_if_all_finished(storage: &mut Storage, parent_id: &str) -> Result<b
         // A parent that no longer exists has nothing to close.
         return Ok(false);
     };
-    if !is_epic(&parent) || is_finished(&parent) {
+    if !is_epic(&parent) || is_finished(storage, &parent) {
         return Ok(false);
     }
     let Some(progress) = parent.child_progress.as_ref().filter(|progress| progress.done == progress.total) else {
@@ -270,19 +267,4 @@ fn report_failure(ticket: &str, message: &str) {
         kind: "automation_failed".into(),
         data: serde_json::json!({"id": ticket, "rule": "epic-close", "message": message}),
     });
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn wont_do_states_are_recognised_by_name() {
-        for status in ["WontDo", "Won't do", "wont-fix", "Cancelled", "Canceled", "Rejected", "Declined"] {
-            assert!(is_wont_do(status), "{status}");
-        }
-        for status in ["Done", "Todo", "Blocked", "Won"] {
-            assert!(!is_wont_do(status), "{status}");
-        }
-    }
 }

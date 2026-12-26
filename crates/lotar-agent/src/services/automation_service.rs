@@ -1281,7 +1281,7 @@ impl AutomationService {
     fn run_epic_close(storage: &mut Storage, task: &TaskDTO, changed: bool, dry_run: bool) -> Option<ManualRunEntry> {
         let ready = |task: &TaskDTO| {
             crate::services::epic::is_epic(task)
-                && !crate::services::epic::is_finished(task)
+                && !crate::services::epic::is_finished(storage, task)
                 && task.child_progress.as_ref().is_some_and(|progress| progress.total > 0 && progress.done == progress.total)
         };
         if !ready(task) {

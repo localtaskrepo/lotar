@@ -85,7 +85,7 @@ pub(super) fn make_task_create_tool(enum_hints: Option<&EnumHints>) -> Value {
         "finding".into(),
         json!({
             "type": ["string", "null"],
-            "description": "Report a problem once: a stable key for it (for example 'worktrees:lotar'). The newest ticket of the project with this key decides: open gets a comment (only a finding_seen date when the description is unchanged), WontDo suppresses the report, Done gets a new related ticket, none gets a new ticket. The result adds finding: {created, state (new|recurred|open|suppressed|bundled), id}."
+            "description": "Report a problem once: a stable key for it (for example 'worktrees:lotar'). The newest ticket of the project with this key decides: open gets a comment (only a finding_seen date when the description is unchanged), one in issue.wont_do_states suppresses the report, Done gets a new related ticket, none gets a new ticket. The result adds finding: {created, state (new|recurred|open|suppressed|bundled), id}."
         }),
     );
     properties.insert(

@@ -115,7 +115,7 @@ pub fn apply_agent_template_project(cfg: &mut ProjectConfig, template: ProjectCo
     }
 }
 
-/// Take the statuses of `from` together with all six role lists. A role it
+/// Take the statuses of `from` together with all seven role lists. A role it
 /// doesn't set ends up unset: a role list belongs to the statuses it names.
 fn replace_statuses(cfg: &mut ProjectConfig, from: &ProjectConfig) {
     cfg.issue_states.clone_from(&from.issue_states);
@@ -126,8 +126,8 @@ fn replace_statuses(cfg: &mut ProjectConfig, from: &ProjectConfig) {
 
 type StatusList = Option<ConfigurableField<TaskStatus>>;
 
-/// The six status role lists by config key, of `cfg` and of `from`.
-fn status_roles<'a>(cfg: &'a mut ProjectConfig, from: &'a ProjectConfig) -> [(&'static str, &'a mut StatusList, &'a StatusList); 6] {
+/// The seven status role lists by config key, of `cfg` and of `from`.
+fn status_roles<'a>(cfg: &'a mut ProjectConfig, from: &'a ProjectConfig) -> [(&'static str, &'a mut StatusList, &'a StatusList); 7] {
     [
         ("issue.done_states", &mut cfg.issue_done_states, &from.issue_done_states),
         ("issue.waiting_states", &mut cfg.issue_waiting_states, &from.issue_waiting_states),
@@ -135,6 +135,7 @@ fn status_roles<'a>(cfg: &'a mut ProjectConfig, from: &'a ProjectConfig) -> [(&'
         ("issue.work_states", &mut cfg.issue_work_states, &from.issue_work_states),
         ("issue.review_states", &mut cfg.issue_review_states, &from.issue_review_states),
         ("issue.merging_states", &mut cfg.issue_merging_states, &from.issue_merging_states),
+        ("issue.wont_do_states", &mut cfg.issue_wont_do_states, &from.issue_wont_do_states),
     ]
 }
 
@@ -202,6 +203,7 @@ pub fn apply_agent_template_global(cfg: &mut GlobalConfig, template: GlobalConfi
         cfg.issue_work_states = template.issue_work_states;
         cfg.issue_review_states = template.issue_review_states;
         cfg.issue_merging_states = template.issue_merging_states;
+        cfg.issue_wont_do_states = template.issue_wont_do_states;
     }
     if o.types.is_none() {
         cfg.issue_types = template.issue_types;

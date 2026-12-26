@@ -280,6 +280,13 @@ const CORE_FIELDS: &[ConfigFieldMeta] = &[
         .resolved()
         .set(&Setter::new(status_list).global(|g| &mut g.issue_review_states).project(Unset::Never, same, Slot::Top(|p| &mut p.issue_review_states)))
         .check(Parse),
+    field("issue_wont_do_states")
+        .both()
+        .aliases(&["issue.wont_do_states"])
+        .source("issue.wont_do_states")
+        .resolved()
+        .set(&Setter::new(status_list).global(|g| &mut g.issue_wont_do_states).project(Unset::Never, same, Slot::Top(|p| &mut p.issue_wont_do_states)))
+        .check(Parse),
     field("issue_types")
         .both()
         .aliases(&["issue.types"])
@@ -608,6 +615,7 @@ mod tests {
         "issue_work_states",
         "issue_merging_states",
         "issue_review_states",
+        "issue_wont_do_states",
         "issue_types",
         "issue_priorities",
         "auto_set_reporter",
@@ -668,6 +676,7 @@ mod tests {
         "issue_work_states",
         "issue_merging_states",
         "issue_review_states",
+        "issue_wont_do_states",
         "issue_types",
         "issue_priorities",
         "tags",
@@ -727,6 +736,7 @@ mod tests {
         ("issue.work_states", "issue_work_states"),
         ("issue.merging_states", "issue_merging_states"),
         ("issue.review_states", "issue_review_states"),
+        ("issue.wont_do_states", "issue_wont_do_states"),
         ("issue.types", "issue_types"),
         ("issue.priorities", "issue_priorities"),
         ("custom.fields", "custom_fields"),
@@ -787,6 +797,7 @@ mod tests {
         ("issue.work_states", "issue_work_states", "issue_work_states"),
         ("issue.merging_states", "issue_merging_states", "issue_merging_states"),
         ("issue.review_states", "issue_review_states", "issue_review_states"),
+        ("issue.wont_do_states", "issue_wont_do_states", "issue_wont_do_states"),
         ("issue.types", "issue_types", "issue_types"),
         ("issue.priorities", "issue_priorities", "issue_priorities"),
         ("issue.tags", "issue_tags", "tags"),
@@ -889,6 +900,7 @@ mod tests {
                 "issue_work_states",
                 "issue_merging_states",
                 "issue_review_states",
+                "issue_wont_do_states",
                 "issue_types",
                 "issue_priorities",
                 "tags",
