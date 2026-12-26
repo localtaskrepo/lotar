@@ -1,11 +1,10 @@
 title: 'Insights guesses bug types from English words: a project whose bug type has another name gets no bug figures'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-26T11:13:32.552143+00:00
-modified: 2026-12-26T16:00:54.497638+00:00
+modified: 2026-12-26T16:09:12.261889+00:00
 relationships:
   blocks:
   - DEV-1891
@@ -14,6 +13,8 @@ relationships:
   - DEV-1480
   - DEV-1891
   - DEV-1864
+  - DEV-1523
+  - DEV-1870
 comments:
 - date: 2026-12-26T13:23:55.154471+00:00
   author: claude
@@ -119,6 +120,16 @@ comments:
       result: passed
       reason: https://github.com/localtaskrepo/lotar/actions/runs/51970220524 on 4c1049823
   job: job-20261226T154301.914Z-65
+- date: 2026-12-26T16:02:37.903816+00:00
+  author: automation
+  text: DEV-1875 is on main (`@localtaskrepo/lotar` at `ef9a2e51b`, `step lotar` at `d255958c4`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: ef9a2e51b2cfa7b39dd2a7b5f5615f74f1dc4f76
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2eaefaab87584899fa7521e372b885ede3998daba08646ee60edd0e3f8984e63
 - attachment: quality-after-dark-1440.8ac8062ec6265354f6ab689d2b6e0881.png
@@ -147,6 +158,8 @@ references:
 - attachment: quality-no-bugs-before-light-390.71696a11b0d5e406521185759dadcdd2.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aff8ace84cf923e9b2e1983eafaac880b81af5246059a103bb5d2f8c17b34f143
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af280f5be4f1780ab086ed0b86d2765e4519c28f6e221aea12e377a9c6c578abc
+releases:
+- 34
 description: |-
   Insights decides which tickets are bugs by looking for the English words bug, defect, incident, regression or hotfix in the type name. A project that names its bug type differently, such as `Fehler` or `Problem`, gets no bug figures. `AGENTS.md` rules out reading roles from names (owner 2026-12-19, DEV-1480): they come from config.
 
@@ -168,7 +181,6 @@ tags:
 - insights
 - spare
 - ui
-- live-pending
 history:
 - at: 2026-12-26T11:14:13.535115+00:00
   actor: claude
@@ -412,4 +424,42 @@ history:
   - field: tags
     old: insights, spare, ui
     new: insights, spare, ui, live-pending
+- at: 2026-12-26T16:02:35.834388+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-26T16:02:41.502402+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-26T16:02:45.671890+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: insights, spare, ui, live-pending
+    new: insights, spare, ui, live-closing
+- at: 2026-12-26T16:02:49.754548+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-26T16:02:58.845788+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-26T16:03:00.258243+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: insights, spare, ui, live-closing
+    new: insights, spare, ui
+- at: 2026-12-26T16:09:12.261889+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1870"]}'
 fix_provider: claude

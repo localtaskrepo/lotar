@@ -5,13 +5,14 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-26T10:30:24.844116+00:00
-modified: 2026-12-26T13:48:52.558909+00:00
+modified: 2026-12-26T16:09:14.356950+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1871
   - DEV-1862
   - DEV-1845
+  - DEV-1875
 comments:
 - date: 2026-12-26T12:33:23.759191+00:00
   author: claude
@@ -55,6 +56,37 @@ comments:
     - **Note:** in DEV, a failed merge goes to `@fix` (it finds the work already on main), then review, then merge again, which pushes. That is a longer path than an immediate push retry, but it is what the ticket allows ("or fail, so the merge is retried").
     - No UI change. No minor findings filed.
   job: job-20261226T123340.397Z-182
+- date: 2026-12-26T16:09:11.332955+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1870` is in `main`.
+
+    - Rebased `agent/DEV-1870` onto `main` (`7dbfbf3bcfa1`): `656d72009293`
+    - Waited 11 min after CI for the merge of DEV-1875 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 20 min on `656d72009293`: https://github.com/localtaskrepo/lotar/actions/runs/51968573193
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1870` onto `main` (`ef9a2e51b2cf`): `b6d99db8bd21`
+    - The CI run passed on `656d72009293`, and the rebase onto `main` was clean: `b6d99db8bd21` landed without a new run
+    - Fast-forwarded `main` to `b6d99db8bd21`
+    - Amended the pending `.tasks` changes into the merged commit: `d255958c40f1`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[merge-unpushed:merged_despite_failure]`
+  report:
+    commits:
+    - hash: d255958c4
+      what: DEV-1870 A merge job whose push was refused and whose merge agent never started counts as completed, so main stays unpushed
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51968573193, on `656d72009293` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51968573193, on `656d72009293` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51968573193, on `656d72009293` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A78d9b8ea22b54f32e5062616f4b8988fc8ad49095c93d84aded3a9f7b32c46ef
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab06c45ed7aef6eb17981e35f942b0a09457ca9fc981f2fffe571de47e5ebf6af
@@ -81,6 +113,7 @@ description: |-
   - [x] A runner that fails after a successful push still completes, as does a repository that lotar does not push.
 tags:
 - spare
+- live-pending
 custom_fields:
   finding: merge-unpushed:merged_despite_failure
 history:
@@ -173,4 +206,15 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-26T16:09:12.259522+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1875"]}'
+- at: 2026-12-26T16:09:14.356950+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
 fix_provider: claude

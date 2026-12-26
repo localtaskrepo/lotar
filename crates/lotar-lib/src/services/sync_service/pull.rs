@@ -128,10 +128,16 @@ pub(super) fn perform_pull(target: SyncTarget<'_>, project: &str, project_name: 
 
     let storage = Storage::new(&resolver.path.clone());
 
-    // Pull index includes tombstones (DEV-92): a remote issue whose local
-    // task is soft-deleted must MATCH its existing task instead of being
-    // re-imported as a duplicate. Deleted matches are then skipped below.
-    let filter = TaskListFilter { project: Some(project.to_string()), deletion: crate::api_types::DeletionFilter::All, ..Default::default() };
+    // Pull index includes tombstones (DEV-92) and archived tasks (DEV-1878):
+    // a remote issue whose local task is deleted or archived must MATCH its
+    // existing task instead of being re-imported as a duplicate. These
+    // matches are then skipped below.
+    let filter = TaskListFilter {
+        project: Some(project.to_string()),
+        deletion: crate::api_types::DeletionFilter::All,
+        archived: crate::storage::layout::ArchiveFilter::All,
+        ..Default::default()
+    };
     // Move stubs (DEV-183) count too: an issue whose task moved to another
     // project matches the deleted stub here and is skipped, rather than being
     // imported again or synced into the other project.
@@ -178,10 +184,15 @@ pub(super) fn perform_pull(target: SyncTarget<'_>, project: &str, project_name: 
 
         if let Some(task_id) = reference_index.get(&reference) {
             let existing = tasks_by_id.get(task_id).cloned();
-            // Deleted matches are skipped, never updated or re-imported
-            // (DEV-92). The journal-based dry-run reference index above
+            // Deleted and archived (read-only) matches are skipped, never
+            // updated or re-imported (DEV-92, DEV-1878). The journal-based dry-run reference index above
             // keeps its explicit recovery semantics unchanged.
-            if existing.as_ref().is_some_and(|task| task.deleted_at.is_some()) {
+            let skipped = existing.as_ref().and_then(|task| match task {
+                task if task.deleted_at.is_some() => Some("Local task is deleted; skipped"),
+                task if task.archived => Some("Local task is archived; skipped"),
+                _ => None,
+            });
+            if let Some(message) = skipped {
                 recorder.record(
                     SyncEntryStatus::Skipped,
                     make_entry(
@@ -189,7 +200,7 @@ pub(super) fn perform_pull(target: SyncTarget<'_>, project: &str, project_name: 
                         Some(task_id.clone()),
                         Some(reference.clone()),
                         existing.as_ref().map(|task| task.title.clone()),
-                        Some("Local task is deleted; skipped".to_string()),
+                        Some(message.to_string()),
                     ),
                 );
                 continue;

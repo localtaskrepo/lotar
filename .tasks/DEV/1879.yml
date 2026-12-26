@@ -1,15 +1,17 @@
 title: CI on main can fail on a check-limit test that sees a killed process as alive
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-26T13:19:08.163518+00:00
-modified: 2026-12-26T13:24:24.649624+00:00
+modified: 2026-12-26T16:02:47.311624+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1877
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A849bb193ea9895c2916ee40297de93d2e31e661c789178f7b9ffa1602e208fca
 description: |-
   CI on main failed once on a test that checks too early. Run `51923053077` (commit `e1e62ed2f`): `a_check_past_its_limit_is_ended_with_its_processes_and_frees_the_lock` panicked at `crates/lotar-agent/src/services/agent_job_service/check_lock.rs:1225` with "the check's child was killed too". Fail-fast then skipped 4183 of 4290 tests. The next main run passed.
 
@@ -40,3 +42,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-26T16:02:34.659073+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-26T16:02:47.311624+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A849bb193ea9895c2916ee40297de93d2e31e661c789178f7b9ffa1602e208fca

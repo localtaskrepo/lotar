@@ -574,9 +574,16 @@ mod targeted_pull {
 mod shared_references {
     use super::*;
 
-    /// Pulls issue 7 into a workspace with one task per entry of `deleted`, all linked to that
-    /// issue. Returns the report and each task's title after the pull.
-    fn pull_with_tasks(provider: SyncProvider, deleted: &[bool]) -> (SyncReportRecorder, Vec<String>) {
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    enum Local {
+        Live,
+        Deleted,
+        Archived,
+    }
+
+    /// Pulls issue 7 into a workspace with one task per entry of `locals`, all linked to that
+    /// issue. Returns the report and the title of every task after the pull.
+    fn pull_with_tasks(provider: SyncProvider, locals: &[Local], dry_run: bool) -> (SyncReportRecorder, Vec<String>) {
         let (_temp, resolver, mut remote) = workspace(provider);
         let (kind, reference, remote_title) = match provider {
             SyncProvider::Jira => ("jira", "ENG-7", "summary"),
@@ -584,28 +591,30 @@ mod shared_references {
         };
         remote.mapping.insert("title".into(), SyncFieldMapping::Simple(remote_title.into()));
         let mut storage = Storage::new(&resolver.path);
-        let ids: Vec<String> = deleted
-            .iter()
-            .map(|&deleted| {
-                let create = TaskCreate { title: "Local title".into(), project: Some("TEST".into()), ..Default::default() };
-                let id = TaskService::create(&mut storage, create).unwrap().id;
-                attach_sync_reference(&mut storage, &id, kind, reference).unwrap();
-                if deleted {
+        for local in locals {
+            let create = TaskCreate { title: "Local title".into(), project: Some("TEST".into()), ..Default::default() };
+            let id = TaskService::create(&mut storage, create).unwrap().id;
+            attach_sync_reference(&mut storage, &id, kind, reference).unwrap();
+            match local {
+                Local::Live => {}
+                Local::Deleted => {
                     TaskService::delete_with_options(&mut storage, &id, None, false).unwrap();
                 }
-                id
-            })
-            .collect();
+                Local::Archived => {
+                    TaskService::archive_with_receipt(&mut storage, &id, None, true).unwrap();
+                }
+            }
+        }
         let api = MockApi::start(move |_| {
             ok(match provider {
                 SyncProvider::Jira => json!({"issues": [{"key": "ENG-7", "fields": {"summary": "Remote title"}}], "isLast": true}),
                 SyncProvider::Github => json!([{"number": 7, "title": "Remote title", "state": "open"}]),
             })
         });
-        let mut recorder = recorder(SyncDirection::Pull, false);
-        let mut journal = SyncJournal::open(&resolver.path, false).unwrap();
+        let mut recorder = recorder(SyncDirection::Pull, dry_run);
+        let mut journal = SyncJournal::open(&resolver.path, dry_run).unwrap();
         perform_pull(
-            SyncTarget { resolver: &resolver, remote: &remote, task_id: None, dry_run: false },
+            SyncTarget { resolver: &resolver, remote: &remote, task_id: None, dry_run },
             "TEST",
             None,
             &api.client(provider),
@@ -613,31 +622,42 @@ mod shared_references {
         )
         .unwrap();
         let storage = Storage::new(&resolver.path);
-        let titles = ids.iter().map(|id| TaskService::get_including_deleted(&storage, id, None).unwrap().title).collect();
+        let every =
+            TaskListFilter { deletion: crate::api_types::DeletionFilter::All, archived: crate::storage::layout::ArchiveFilter::All, ..Default::default() };
+        let mut tasks = TaskService::list(&storage, &every);
+        tasks.sort_by(|(a, _), (b, _)| a.cmp(b));
+        let titles = tasks.into_iter().map(|(_, task)| task.title).collect();
         (recorder, titles)
     }
 
-    /// DEV-1850: a deleted task listed after the live one took its place.
+    /// DEV-1850, DEV-1878: a deleted or archived task listed after the live one took its place.
     #[test]
     fn a_pull_updates_the_live_task_whichever_was_created_first() {
         for provider in [SyncProvider::Github, SyncProvider::Jira] {
-            for deleted in [[false, true], [true, false]] {
-                let (recorder, titles) = pull_with_tasks(provider, &deleted);
-                let expected = deleted.map(|deleted| if deleted { "Local title" } else { "Remote title" });
-                assert_eq!(titles, expected, "{provider:?}, deleted: {deleted:?}");
-                assert_eq!((recorder.summary.updated, recorder.summary.skipped, recorder.summary.created), (1, 0, 0), "{provider:?}, deleted: {deleted:?}");
+            for other in [Local::Deleted, Local::Archived] {
+                for locals in [[Local::Live, other], [other, Local::Live]] {
+                    let (recorder, titles) = pull_with_tasks(provider, &locals, false);
+                    let expected = locals.map(|local| if local == Local::Live { "Remote title" } else { "Local title" });
+                    assert_eq!(titles, expected, "{provider:?}, {locals:?}");
+                    assert_eq!((recorder.summary.updated, recorder.summary.skipped, recorder.summary.created), (1, 0, 0), "{provider:?}, {locals:?}");
+                }
             }
         }
     }
 
-    /// DEV-92: the issue is not imported again.
+    /// DEV-92, DEV-1878: the issue is not imported again, and a dry run says so too.
     #[test]
-    fn a_pull_skips_an_issue_linked_only_to_a_deleted_task() {
+    fn a_pull_skips_an_issue_linked_only_to_a_deleted_or_archived_task() {
         for provider in [SyncProvider::Github, SyncProvider::Jira] {
-            let (recorder, titles) = pull_with_tasks(provider, &[true]);
-            assert_eq!(titles, ["Local title"], "{provider:?}");
-            assert_eq!((recorder.summary.updated, recorder.summary.skipped, recorder.summary.created), (0, 1, 0), "{provider:?}");
-            assert_eq!(recorder.entries[0].message.as_deref(), Some("Local task is deleted; skipped"));
+            for (local, message) in [(Local::Deleted, "Local task is deleted; skipped"), (Local::Archived, "Local task is archived; skipped")] {
+                for dry_run in [false, true] {
+                    let case = format!("{provider:?}, {local:?}, dry run: {dry_run}");
+                    let (recorder, titles) = pull_with_tasks(provider, &[local], dry_run);
+                    assert_eq!((recorder.summary.updated, recorder.summary.skipped, recorder.summary.created), (0, 1, 0), "{case}");
+                    assert_eq!(titles, ["Local title"], "{case}");
+                    assert_eq!(recorder.entries[0].message.as_deref(), Some(message), "{case}");
+                }
+            }
         }
     }
 }
