@@ -23,7 +23,7 @@ fn partly_read_files_are_reported_in_text_json_and_rest() {
     assert!(!scan(&fixtures, &["scan", "src", "--dry-run", "--detailed"]).contains("in part"));
 
     fs::write(src.join("a.py"), "x = 1\nt = f\"{d['a']}\"\n").unwrap();
-    fs::write(src.join("b.vue"), "<p>don't</p>\n<script>\nconst r = /x/;\n</script>\n").unwrap();
+    fs::write(src.join("b.vue"), "<p>don't</p>\n<script>\nconst r = /[/;\n</script>\n").unwrap();
 
     let text = scan(&fixtures, &["scan", "src", "--dry-run"]);
     let last = text.lines().last().unwrap();

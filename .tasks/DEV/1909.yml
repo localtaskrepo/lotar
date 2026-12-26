@@ -1,11 +1,10 @@
 title: A finished job's T3 thread stays active while its ticket waits for the owner, though the question is on the ticket
-status: Merging
+status: Done
 priority: High
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-26T20:46:09.733972+00:00
-modified: 2026-12-26T22:44:46.116088+00:00
+modified: 2026-12-26T22:47:31.600884+00:00
 effort: 3.65pt
 relationships:
   related:
@@ -13,6 +12,7 @@ relationships:
   - DEV-1905
   - DEV-1907
   - DEV-1906
+  - DEV-1523
 comments:
 - date: 2026-12-26T20:53:33.151156+00:00
   author: claude
@@ -105,14 +105,25 @@ comments:
       result: passed
       reason: https://github.com/localtaskrepo/lotar/actions/runs/52018188563
   job: job-20261226T215435.445Z-2
+- date: 2026-12-26T22:47:12.380286+00:00
+  author: automation
+  text: DEV-1909 is on main (`@localtaskrepo/lotar` at `55dc0f920`, `step lotar` at `b7d1c3f1a`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 55dc0f920805b86141bb08c142cbc14bcb774b03
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A974fec0e18d9df829f9d38e024d19814fe0f6dea5929f1274461a3b47f2d1a1b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afa8ef3e364c240536df981bbd8885632496d2c62e9a09ce1d4598c049e49bc3b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A17461bf43f8ee95f2438c4f64d17c2ceb0be62813cd2dfc35b43830e088efddf
+releases:
+- 34
 description: 'Found: settle_t3_thread (crates/lotar-agent-t3/src/lib.rs) returns early when ticket_waits_for_a_person, so each completed job whose ticket waits for the owner keeps its thread in T3''s sidebar (DEV-710). The questions now live on the ticket and the board, so these threads are only a record, and the daily re-triage adds one per waiting ticket: the owner settled 49 by hand on 2026-12-26 at 08:11 and the communication review settled 23 more at 19:50 (GLIT, MGP, FND, G, LOCA, QIS, STAF, STD triage threads on HelpNeeded tickets). Owner 2026-12-26, asked whether lotar should settle a finished job''s thread once its question is on the ticket: "Yes, settle them". This replaces the keep part of his 2026-11-17 wish. Check: a test where a completed job leaves its ticket HelpNeeded on the owner and its thread is settled; the kept-thread rules in kept.rs (DEV-747, DEV-876) agree. Done: the rule and its doc comment changed, test passing, the lotar docs that describe the keep rule updated.'
 tags:
 - health
-- live-pending
 custom_fields:
   finding: comms:kept-waiting-threads
 history:
@@ -195,4 +206,37 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1906"]}'
+- at: 2026-12-26T22:47:11.522247+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-26T22:47:13.993411+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-26T22:47:17.028143+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health, live-closing
+- at: 2026-12-26T22:47:22.020934+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-26T22:47:30.512831+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-26T22:47:31.600884+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-closing
+    new: health
 fix_provider: claude

@@ -1,0 +1,35 @@
+title: lotar git hooks install --dry-run promises a change that the real command refuses
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-26T22:50:55.457073+00:00
+modified: 2026-12-26T22:51:05.364456+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-1917
+description: |-
+  `lotar git hooks install --dry-run` says "Would set git core.hooksPath to '.githooks'" and exits 0, also where the same command without `--dry-run` refuses and changes nothing.
+
+  Reproduced with 0.18.0-next.48 in a scratch repository with `.githooks/pre-commit`:
+
+  - `core.hooksPath` is `other`: the dry run promises the change; the real run says `core.hooksPath is currently set to 'other'. Re-run with --force to overwrite.`
+  - `.git/hooks/pre-push` exists: the dry run promises the change; the real run says that hook would stop running and refuses.
+
+  Cause: `handle_hooks_install` in `crates/lotar-lib/src/cli/handlers/git.rs` returns for `args.dry_run` before both checks. The dry run also says "Would set" when `core.hooksPath` is `.githooks` already. `git_hooks_install_test.rs` has no dry-run case.
+
+  ## Done when
+
+  - [ ] Without `--force`, `--dry-run` fails with the same message and exit code as the real run when another `core.hooksPath` is set, and when `.git/hooks` holds active hooks. Text and `--format json` both.
+  - [ ] With `--force`, the dry run succeeds in both cases and names what is lost: the previous path, or the hooks that would stop running.
+  - [ ] When `core.hooksPath` is `.githooks` already, the dry run says it is configured and doesn't say "Would set".
+  - [ ] A dry run never changes the git config or file permissions, whatever its outcome.
+  - [ ] Tests cover each case, written first and failing on the present code.
+  - [ ] `docs/help/git.md` says a dry run fails where the real run would.
+history:
+- at: 2026-12-26T22:51:05.364456+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt

@@ -94,10 +94,10 @@ fn first_char_len(rest: &str) -> usize {
     rest.chars().next().expect("the rest of the line is not empty").len_utf8()
 }
 
-/// Length of an interpolated field after its opener, with its closing `}`.
-/// `None` when it isn't plain: it goes on after the line, or it holds a quote,
-/// an escape or, in a script (JS/TS), a `/` that doesn't divide.
-fn plain_field_len(field: &str, script: bool) -> Option<usize> {
+/// Length of a Python f-string field after its opener, with its closing `}`.
+/// `None` when it isn't plain: it goes on after the line, or it holds a quote
+/// or an escape.
+fn plain_field_len(field: &str) -> Option<usize> {
     let mut depth = 1;
     for (index, ch) in field.char_indices() {
         match ch {
@@ -105,16 +105,178 @@ fn plain_field_len(field: &str, script: bool) -> Option<usize> {
             '}' if depth == 1 => return Some(index + 1),
             '}' => depth -= 1,
             '\'' | '"' | '`' | '\\' => return None,
-            '/' if script => {
-                let divides = field[..index].trim_end().ends_with(|before: char| before.is_alphanumeric() || matches!(before, '_' | '$' | ')' | ']'));
-                if !divides || field[index..].starts_with("/*") {
-                    return None;
-                }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// Length of a JS/TS `${}` field after its opener, with its closing `}`, past
+/// the strings, templates and regexes in it. `None` when it goes on after the
+/// line, or holds a comment or something that can't be told from a literal.
+fn script_field_len(field: &str) -> Option<usize> {
+    let mut slashes = SlashTracker::default();
+    let mut depth = 1;
+    let mut index = 0;
+    while let Some(ch) = field[index..].chars().next() {
+        let tail = &field[index..];
+        let literal = match ch {
+            '\'' | '"' | '`' => Some(script_string_len(tail, ch)?),
+            '/' if tail.starts_with("//") || tail.starts_with("/*") => return None,
+            '/' => match slashes.meaning {
+                Slash::Divides => None,
+                Slash::StartsRegex => Some(regex_len(tail)?),
+                Slash::Unclear => return None,
+            },
+            '}' if depth == 1 => return Some(index + 1),
+            _ => None,
+        };
+        if let Some(length) = literal {
+            slashes.after_literal();
+            index += length;
+            continue;
+        }
+        match ch {
+            '{' => depth += 1,
+            '}' => depth -= 1,
+            _ => {}
+        }
+        slashes.read(ch, index);
+        index += ch.len_utf8();
+    }
+    None
+}
+
+/// Length of the JS/TS string or template literal at the start of `tail`,
+/// when it closes on the line.
+fn script_string_len(tail: &str, quote: char) -> Option<usize> {
+    let mut index = quote.len_utf8();
+    while let Some(ch) = tail[index..].chars().next() {
+        index += ch.len_utf8();
+        if ch == quote {
+            return Some(index);
+        }
+        if ch == '\\' {
+            index += tail[index..].chars().next()?.len_utf8();
+        } else if quote == '`' && ch == '$' && tail[index..].starts_with('{') {
+            index += 1;
+            index += script_field_len(&tail[index..])?;
+        }
+    }
+    None
+}
+
+/// Length of the JS/TS regex literal at the start of `tail`, with its flags,
+/// when it closes on the line. A `/` in a `[...]` class doesn't close it.
+fn regex_len(tail: &str) -> Option<usize> {
+    let mut class = false;
+    let mut chars = tail.char_indices().skip(1);
+    while let Some((index, ch)) = chars.next() {
+        match ch {
+            '\\' => {
+                chars.next()?;
+            }
+            '[' => class = true,
+            ']' => class = false,
+            '/' if !class => {
+                let flags = tail[index + 1..].bytes().take_while(u8::is_ascii_alphanumeric).count();
+                return Some(index + 1 + flags);
             }
             _ => {}
         }
     }
     None
+}
+
+/// What a `/` means at a place in JS/TS code.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+enum Slash {
+    /// An expression starts here.
+    #[default]
+    StartsRegex,
+    /// An operand ended.
+    Divides,
+    /// It depends on more than the tokens before it (`x++`, `}`, a JSX tag).
+    Unclear,
+}
+
+/// Follows JS/TS code outside literals and comments, to tell a division from a
+/// regex.
+#[derive(Default)]
+struct SlashTracker {
+    meaning: Slash,
+    /// The last character that isn't whitespace; `…` for a `...`.
+    last: char,
+    /// Where the word being read goes on.
+    word_end: Option<usize>,
+    /// The word being read, or the last one when only a `(` may follow. Empty
+    /// for a property (`a.default`), which is never a keyword.
+    word: String,
+    property: bool,
+    /// Per open `(`, what a `/` after its `)` means: the head of a statement
+    /// such as `if (...)` may be followed by a regex.
+    parens: Vec<Slash>,
+}
+
+impl SlashTracker {
+    /// A string, a template or a regex was read.
+    fn after_literal(&mut self) {
+        self.meaning = Slash::Unclear;
+        self.last = '"';
+        self.word.clear();
+        self.word_end = None;
+    }
+
+    /// Read `ch`, which stands at `index` of the line.
+    fn read(&mut self, ch: char, index: usize) {
+        if ch.is_whitespace() {
+            return;
+        }
+        let last = std::mem::replace(&mut self.last, ch);
+        if ch.is_alphanumeric() || matches!(ch, '_' | '$') {
+            if self.word_end != Some(index) {
+                self.word.clear();
+                self.property = matches!(last, '.' | '#');
+            }
+            self.word_end = Some(index + ch.len_utf8());
+            if !self.property {
+                self.word.push(ch);
+            }
+            self.meaning = match self.word.as_str() {
+                // After these words an expression starts.
+                "await" | "case" | "default" | "delete" | "do" | "else" | "extends" | "in" | "instanceof" | "new" | "return" | "throw" | "typeof" | "void"
+                | "yield" => Slash::StartsRegex,
+                // Also a common name.
+                "of" => Slash::Unclear,
+                _ => Slash::Divides,
+            };
+            return;
+        }
+        self.meaning = match ch {
+            '(' => {
+                self.parens.push(match self.word.as_str() {
+                    "if" | "while" | "for" | "with" => Slash::StartsRegex,
+                    // `for await (...)`, or a value.
+                    "await" => Slash::Unclear,
+                    _ => Slash::Divides,
+                });
+                Slash::StartsRegex
+            }
+            ')' => self.parens.pop().unwrap_or(Slash::Divides),
+            ']' => Slash::Divides,
+            '+' | '-' if last == ch => Slash::Unclear,
+            // `!x`, or the `x!` of TypeScript.
+            '!' if self.meaning != Slash::StartsRegex => Slash::Unclear,
+            '>' if last == '=' => Slash::StartsRegex,
+            '.' if matches!(last, '.' | '…') => {
+                self.last = '…';
+                Slash::StartsRegex
+            }
+            '[' | '{' | ',' | ';' | ':' | '=' | '?' | '&' | '|' | '^' | '~' | '%' | '*' | '+' | '-' | '!' | '/' => Slash::StartsRegex,
+            _ => Slash::Unclear,
+        };
+        self.word.clear();
+    }
 }
 
 /// An open string literal.
@@ -134,13 +296,8 @@ struct CommentLexer {
     quote: Option<Quote>,
     /// The line where reading stopped: what follows can't be told from a literal.
     stopped: Option<usize>,
-    /// JS/TS: the last token ends an operand, so a `/` after it divides.
-    operand: bool,
-    /// JS/TS: the word being read, or the last one when only a `(` may follow.
-    word: String,
-    /// JS/TS: per open `(`, whether it is the head of a statement such as
-    /// `if (...)`, which a regex may follow.
-    parens: Vec<bool>,
+    /// JS/TS: what a `/` means where the lexer is.
+    slashes: SlashTracker,
 }
 
 impl CommentLexer {
@@ -155,50 +312,6 @@ impl CommentLexer {
         self.stopped.or(self.quote.as_ref().map(|quote| quote.line))
     }
 
-    /// JS/TS: note a character outside literals and comments, to tell a
-    /// division from a regex.
-    fn track_operand(&mut self, ch: char, starts_word: bool) {
-        if ch.is_whitespace() {
-            return;
-        }
-        if ch.is_alphanumeric() || matches!(ch, '_' | '$') {
-            if starts_word {
-                self.word.clear();
-            }
-            self.word.push(ch);
-            // After these words an expression starts.
-            self.operand = !matches!(
-                self.word.as_str(),
-                "await"
-                    | "case"
-                    | "default"
-                    | "delete"
-                    | "do"
-                    | "else"
-                    | "extends"
-                    | "in"
-                    | "instanceof"
-                    | "new"
-                    | "of"
-                    | "return"
-                    | "throw"
-                    | "typeof"
-                    | "void"
-                    | "yield"
-            );
-            return;
-        }
-        self.operand = match ch {
-            '(' => {
-                self.parens.push(matches!(self.word.as_str(), "if" | "while" | "for" | "with" | "await"));
-                false
-            }
-            ')' => !self.parens.pop().unwrap_or(false),
-            _ => ch == ']',
-        };
-        self.word.clear();
-    }
-
     // Conservative lexical subset, not a language parser. Unsupported literal
     // forms or unterminated ordinary quotes stop further discovery in the source.
     /// Read `line` from byte `index` on, adding its comments to `ranges`.
@@ -208,7 +321,8 @@ impl CommentLexer {
         let single = Scanner::get_comment_token(extension);
         let (open, close) = Scanner::block_tokens_for(extension);
         let script = matches!(extension, "js" | "ts" | "jsx" | "tsx");
-        let mut word_end = None;
+        let rust = matches!(extension, "rs" | "rust");
+        self.slashes.word_end = None;
         while index < line.len() && self.stopped.is_none() {
             if let Some((open, close, mut depth)) = self.block {
                 let start = index;
@@ -244,8 +358,13 @@ impl CommentLexer {
                         index += 2;
                         continue;
                     }
-                    let readable = script || extension == "py";
-                    let Some(length) = readable.then(|| plain_field_len(&tail[opener.len()..], script)).flatten() else {
+                    let field = &tail[opener.len()..];
+                    let length = match extension {
+                        _ if script => script_field_len(field),
+                        "py" => plain_field_len(field),
+                        _ => None,
+                    };
+                    let Some(length) = length else {
                         self.stopped = Some(line_number);
                         break;
                     };
@@ -292,7 +411,7 @@ impl CommentLexer {
                 ranges.push(index + token.len()..line.len());
                 break;
             }
-            if matches!(extension, "rs" | "rust") && tail.starts_with('r') {
+            if rust && tail.starts_with('r') {
                 let hashes = tail[1..].bytes().take_while(|b| *b == b'#').count();
                 if tail[1 + hashes..].starts_with('"') {
                     let terminator = format!("\"{}", "#".repeat(hashes));
@@ -301,9 +420,19 @@ impl CommentLexer {
                     continue;
                 }
             }
-            if ["R\"", "@\"", "@'", "$\"", "<<"].iter().any(|prefix| tail.starts_with(prefix))
+            if script
+                && tail.starts_with('/')
+                && self.slashes.meaning == Slash::StartsRegex
+                && let Some(length) = regex_len(tail)
+            {
+                index += length;
+                self.slashes.after_literal();
+                continue;
+            }
+            if (!rust && ["R\"", "@\"", "@'", "$\""].iter().any(|prefix| tail.starts_with(prefix)))
+                || (!rust && !script && tail.starts_with("<<"))
                 || (extension != "py" && ["f\"", "f'", "F\"", "F'"].iter().any(|prefix| tail.starts_with(prefix)))
-                || (script && tail.starts_with('/') && !self.operand)
+                || (script && tail.starts_with('/') && self.slashes.meaning != Slash::Divides)
                 || (extension == "lua" && (tail.starts_with("[[") || tail.starts_with("[=")))
                 || (extension == "sql" && (tail.starts_with('$') || tail.starts_with("E'") || tail.starts_with("e'")))
                 || (matches!(extension, "yaml" | "yml") && tail.starts_with(['|', '>']))
@@ -319,7 +448,7 @@ impl CommentLexer {
             // Rust: `'` opens a char literal only when one closes right
             // after it ('x', '\n', '\u{1F600}'); otherwise it is a lifetime
             // (`<'a>`, `&'static`) and must not open a quote (DEV-261).
-            if ch == '\'' && matches!(extension, "rs" | "rust") {
+            if ch == '\'' && rust {
                 index += rust_char_literal_len(tail).unwrap_or(1);
                 continue;
             }
@@ -331,7 +460,7 @@ impl CommentLexer {
                 let escapes = !matches!(extension, "html" | "htm" | "xml" | "vue" | "svelte" | "md" | "markdown" | "sql")
                     && !(ch == '\'' && matches!(extension, "sh" | "bash" | "toml" | "yaml" | "yml" | "ps1" | "powershell"));
                 let fields: &[&str] = match extension {
-                    _ if !escapes => &[],
+                    _ if !escapes || rust => &[],
                     "js" | "ts" | "jsx" | "tsx" => {
                         if ch == '`' {
                             &["${"]
@@ -348,13 +477,11 @@ impl CommentLexer {
                     }
                     _ => &["${", "#{", "$(", "\\("],
                 };
-                self.quote = Some(Quote { terminator, escapes, multiline: triple || ch == '`', fields, line: line_number });
-                (self.operand, word_end) = (false, None);
-                self.word.clear();
+                self.quote = Some(Quote { terminator, escapes, multiline: triple || ch == '`' || rust, fields, line: line_number });
+                self.slashes.after_literal();
             } else {
                 if script {
-                    self.track_operand(ch, word_end != Some(index));
-                    word_end = Some(index + ch.len_utf8());
+                    self.slashes.read(ch, index);
                 }
                 index += ch.len_utf8();
             }
@@ -1234,8 +1361,8 @@ mod tests {
             let found = scanner.key_mentions(Path::new("sample.js"), contents, "ABC-1");
             (found.read, found.unread)
         };
-        // Reading stops at the regex; the key counts wherever it stands, but not as part of another.
-        assert_eq!(mentions("// ABC-1\nconst re = /x/ // ABC-1\n// ABC-2, ABC-1\n// ABC-10, X1-ABC-1\n"), (vec![1], vec![2, 3]));
+        // Reading stops at the regex that doesn't close; the key counts wherever it stands, but not as part of another.
+        assert_eq!(mentions("// ABC-1\nconst re = /[/ // ABC-1\n// ABC-2, ABC-1\n// ABC-10, X1-ABC-1\n"), (vec![1], vec![2, 3]));
         // A literal over several lines is unread only when it never closes.
         assert_eq!(mentions("const t = `\nABC-1\n`\n// ABC-1\n"), (vec![4], vec![]));
         assert_eq!(mentions("const t = `\nABC-1\n"), (vec![], vec![2]));
@@ -1478,6 +1605,74 @@ mod tests {
     }
 
     #[test]
+    fn rust_strings_and_shifts_are_read_on() {
+        let cases = [
+            r#"let s = "${a} $(b) #{c} \\(d)";"#,
+            r#"let s = format!("^\\({}\\)$", 1 << 2);"#,
+            "x <<= 1;",
+            "let s = \"one \\\n  // TODO: string\n  two\";",
+            r#"let s = b"${"; let c = b'"';"#,
+        ];
+        for code in cases {
+            assert_eq!(titles("a.rs", &format!("{code}\n// TODO: after\n")), ["after"], "{code}");
+        }
+    }
+
+    #[test]
+    fn regexes_that_close_on_their_line_are_read_past() {
+        let cases = [
+            "const r = /x/, s = 1 << 2;",
+            r#"const r = /['"`]\/[/'\]"]\\/gi, s = a / b;"#,
+            "if (/'/.test(a)) f(b, /`/u);",
+            "if (f(a)) /'/.test(b);",
+            "return /'/.test(a) && !/\"/.test(a);",
+            "const f = (a) => /'/.test(a);",
+            "const f = [.../'/.exec(a), ...await /'/];",
+            "const x = a.default / b + a.if(c) / d; // '",
+        ];
+        for code in cases {
+            assert_eq!(titles("a.js", &format!("{code}\n// TODO: after\n")), ["after"], "{code}");
+        }
+        assert_eq!(titles("a.js", "const r = /[/]/; // TODO: same line\n"), ["same line"]);
+    }
+
+    #[test]
+    fn quotes_in_template_fields_are_read_past() {
+        let cases = [
+            "const t = `${a ? 'b' : \"c\"}`;",
+            r"const t = `${a ? '}' : '\'`'} it's`;",
+            "const t = `${a ? `'${b['c']}` : ''}`;",
+            "const t = `${a.replace(/['`}]/g, '') / 2} it's`;",
+        ];
+        for code in cases {
+            assert_eq!(titles("a.ts", &format!("{code}\n// TODO: after\n")), ["after"], "{code}");
+        }
+    }
+
+    #[test]
+    fn slashes_that_may_divide_or_start_a_regex_stop_reading() {
+        let cases = [
+            "x++ / 2; f('/');",
+            "x-- / 2; f('/');",
+            "x! / 2; f('/');",
+            "} / 2; f('/');",
+            "a < b > / 2; f('/');",
+            "</b> f('/');",
+            "'a' / 2; f('/');",
+            "await (a) / 2; f('/');",
+            "const r = /open",
+            "const r = /[/];",
+            "const r = /x\\",
+            "const t = `${a /* b */}`;",
+            "const t = `${'open}`;",
+            "const t = `${a} ${/open}`;",
+        ];
+        for code in cases {
+            assert!(titles("a.ts", &format!("{code}\n// TODO: after\n")).is_empty(), "{code}");
+        }
+    }
+
+    #[test]
     fn text_in_strings_and_regexes_is_never_a_finding() {
         let cases = [
             ("a.js", "const u = a / b, s = '// TODO: string';"),
@@ -1487,6 +1682,12 @@ mod tests {
             ("a.ts", "const t = `${a}\n// TODO: template\n${b}`;"),
             ("a.ts", "const t = `${a ? `x` : y}\n// TODO: template\n`;"),
             ("a.ts", "const t = `${/}`/.test(a)}`;\nconst u = `\n// TODO: template\n`;"),
+            ("a.ts", "const t = `${a ? 'b' : \"c\"}\n// TODO: template\n`;"),
+            ("a.ts", "const t = `${a ? '// TODO: string' : ''} // TODO: template`;"),
+            ("a.ts", "const t = `${a ? `${b}\n// TODO: template\n` : ''}`;"),
+            ("a.js", "const r = /[/]/* TODO: regex */;"),
+            ("a.js", "const r = /\\// TODO: regex/;"),
+            ("a.rs", "let s = \"${a} // TODO: string\"; let t = \"\\\\(b) /* TODO: string */\";"),
             ("a.py", "t = f\"{a} # TODO: string\""),
             ("a.py", "t = f\"{d[\"a\"]} # TODO: string\""),
             ("a.py", "t = f\"\"\"{a}\n# TODO: string\n\"\"\""),
@@ -1498,19 +1699,20 @@ mod tests {
 
     #[test]
     fn unread_parts_are_reported_with_the_line_they_start_on() {
-        let cases: [(&str, &str, &[usize]); 11] = [
+        let cases: [(&str, &str, &[usize]); 12] = [
             ("a.js", "const half = a / 2;\n// done\n", &[]),
-            ("a.js", "let a;\nconst r = /x/;\nlet b;\n", &[2]),
-            ("a.ts", "let a;\nconst t = `${a ? 'b' : 'c'}`;\n", &[2]),
+            ("a.js", "let a;\nconst r = /[/;\nlet b;\n", &[2]),
+            ("a.ts", "let a;\nconst t = `${a ?\n  'b' : 'c'}`;\n", &[2]),
             ("a.py", "a = 1\nt = f\"{d['a']}\"\n", &[2]),
             // A literal that never closes hides what follows its opening.
             ("a.ts", "let a;\nconst t = `open\nlet b;\n", &[2]),
             ("a.py", "\"\"\"open\nx = 1\n", &[1]),
             ("a.ts", "const t = `closed\n`;\n", &[]),
-            ("a.vue", "<p>don't</p>\n<script>\nconst r = /x/\n</script>\n<style>\na { b: c }\n</style>\n", &[1, 3]),
-            ("a.vue", "<script>\nconst r = /x/\n</script>\n<p>don't</p>\n", &[2, 4]),
+            ("a.vue", "<p>don't</p>\n<script>\nconst r = /[/\n</script>\n<style>\na { b: c }\n</style>\n", &[1, 3]),
+            ("a.vue", "<script>\nconst r = /[/\n</script>\n<p>don't</p>\n", &[2, 4]),
             ("a.html", "<p></p>\n<script\n  type=\"module\n", &[2]),
             ("a.md", "It's text\n", &[1]),
+            ("a.rs", "let a;\nlet s = \"open\n// TODO: x\n", &[2]),
         ];
         for (name, source, lines) in cases {
             let dir = tempfile::tempdir().unwrap();

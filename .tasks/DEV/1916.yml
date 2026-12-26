@@ -1,19 +1,51 @@
 title: lotar changelog and task diff --fields leave out changed acceptance criteria
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-26T22:39:59.266232+00:00
-modified: 2026-12-26T22:46:33.402755+00:00
+modified: 2026-12-26T22:51:33.289010+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1657
   - DEV-1913
+  - DEV-1914
+  - DEV-1915
+comments:
+- date: 2026-12-26T22:50:39.864391+00:00
+  author: claude
+  text: |-
+    `lotar changelog` and `lotar task diff --fields` now list changed acceptance criteria.
+
+    - Text in the changelog: `acceptance_criteria: changed`. JSON has the full old and new values.
+    - Tests came first: 3 failed before the fix (working tree, `HEAD~1`, and `task diff --fields`).
+    - Also compared now: `subtitle`, and `extra_fields` (keys in the ticket file lotar doesn't know).
+    - Left out on purpose: `modified`, `history`, `created` and `fix_provider`, which lotar writes itself. Moves and archiving stay as the changelog already lists them; comments and references stay changelog-only.
+    - A new field on `Task` no longer compiles until someone decides this in `crates/lotar-lib/src/services/task_field_diff.rs`.
+    - A custom field value JSON can't hold (a map with a list as key) now shows as YAML text, instead of going through a conversion that panics on such values.
+    - No overlap with `main` or with the running threads (DEV-1914, DEV-1915).
+  report:
+    commits:
+    - hash: 065974f93
+      what: compare acceptance criteria and the other missing fields
+    checks:
+    - command: cargo nextest changelog, task_diff_fields, dev1656, help_module (52 tests)
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run test:agent and smoke
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261226T224117.575Z-29
 references:
 - file: crates/lotar-lib/src/services/task_field_diff.rs
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9245306dfe802ee6d9ffde78e0a0480822a98c6bb36f860ce7634bd505676785
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aad22f58c6872279a95f83cda7fa39cdd613c1ca84daae36ebc77e7a46fd21b30
 description: |-
   `lotar changelog` prints "No task changes." when only a ticket's acceptance criteria changed, and `lotar task diff --fields` prints "No field-level changes detected". Acceptance criteria are what a ticket has to meet, so a reviewer who relies on these commands misses the change. DEV-1657 added the other missing fields to both commands, but not this one.
 
@@ -31,11 +63,11 @@ description: |-
 
   ## Done when
 
-  - [ ] Failing tests come first, one for `lotar changelog` (working tree and `<ref>`) and one for `lotar task diff --fields`.
-  - [ ] Both commands list `acceptance_criteria`; JSON has the full old and new values.
-  - [ ] In the changelog's text output a long value is a short note, as for `description`, so a ticket stays on one line.
-  - [ ] Every other stored field of `Task` is either compared or left out on purpose (`modified`, `history`), and a test or an exhaustive destructuring makes a newly added field fail until someone decides.
-  - [ ] `docs/help/changelog.md` and `docs/help/history.md` name the field.
+  - [x] Failing tests come first, one for `lotar changelog` (working tree and `<ref>`) and one for `lotar task diff --fields`.
+  - [x] Both commands list `acceptance_criteria`; JSON has the full old and new values.
+  - [x] In the changelog's text output a long value is a short note, as for `description`, so a ticket stays on one line.
+  - [x] Every other stored field of `Task` is either compared or left out on purpose (`modified`, `history`), and a test or an exhaustive destructuring makes a newly added field fail until someone decides.
+  - [x] `docs/help/changelog.md` and `docs/help/history.md` name the field.
 tags:
 - cli
 - spare
@@ -77,3 +109,28 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9245306dfe802ee6d9ffde78e0a0480822a98c6bb36f860ce7634bd505676785
+- at: 2026-12-26T22:50:38.552821+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -5 lines
+- at: 2026-12-26T22:50:42.027874+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1914","DEV-1915"]}'
+- at: 2026-12-26T22:51:04.180241+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-26T22:51:33.289010+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aad22f58c6872279a95f83cda7fa39cdd613c1ca84daae36ebc77e7a46fd21b30
+fix_provider: claude

@@ -1,11 +1,11 @@
 title: lotar push to Jira finds a status change by the transition's name, not the status it leads to, so one mapping can't serve push and pull
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-26T21:51:19.490863+00:00
-modified: 2026-12-26T22:31:38.321895+00:00
+modified: 2026-12-26T22:52:26.515647+00:00
 effort: 2.28pt
 relationships:
   blocks:
@@ -13,6 +13,8 @@ relationships:
   related:
   - DEV-1908
   - DEV-1911
+  - DEV-1917
+  - DEV-1523
 comments:
 - date: 2026-12-26T22:26:21.175401+00:00
   author: claude
@@ -63,9 +65,55 @@ comments:
     - command: npm run test:changed
       result: passed
   job: job-20261226T222929.798Z-34
+- date: 2026-12-26T22:47:55.848458+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1910` is in `main`.
+
+    - Rebase onto `main` changed nothing (`2f8cdb4698b6`)
+    - Waited 2 min after CI for the merge of DEV-1911 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `2f8cdb4698b6`: https://github.com/localtaskrepo/lotar/actions/runs/52018641696
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1910` onto `main` (`609833683247`): `b7d1c3f1af59`
+    - The CI run passed on `2f8cdb4698b6`, and the rebase onto `main` was clean: `b7d1c3f1af59` landed without a new run
+    - Fast-forwarded `main` to `b7d1c3f1af59`
+    - Amended the pending `.tasks` changes into the merged commit: `d60f2c3677b1`
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/1523.yml
+     M .tasks/DEV/1906.yml
+     M .tasks/DEV/1909.yml
+    ```
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: d60f2c367
+      what: DEV-1910 lotar push to Jira finds a status change by the transition's name, not the status it leads to, so one mapping can't serve push and pull
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52018641696, on `2f8cdb4698b6` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52018641696, on `2f8cdb4698b6` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52018641696, on `2f8cdb4698b6` before a clean rebase'
+- date: 2026-12-26T22:52:12.945027+00:00
+  author: automation
+  text: DEV-1910 is on main (`@localtaskrepo/lotar` at `d60f2c367`, `step lotar` at `d60f2c367`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: d60f2c3677b19fe54a30af846678e45cf40bb4a2
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2e078cfdd2a9a72c37293843b6f52c682a5e9d961a63ad0a373d3ce362ea8d96
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A35d4f130a71f8d993bee0aca5b0670a5e9b81b2cd63af0730fafdff04aee4907
+releases:
+- 34
 description: |-
   Found in DEV-1908, reproduced with lotar 0.18.0-next.47 against a local fake Jira (not a real site).
 
@@ -90,6 +138,7 @@ description: |-
 tags:
 - sync
 - spare
+- live-closing
 history:
 - at: 2026-12-26T21:51:34.825461+00:00
   actor: claude
@@ -190,4 +239,37 @@ history:
   - field: tags
     old: sync, spare, review-passed
     new: sync, spare
+- at: 2026-12-26T22:48:05.099433+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: sync, spare
+    new: sync, spare, live-pending
+- at: 2026-12-26T22:51:24.204249+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1917"]}'
+- at: 2026-12-26T22:52:11.864358+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-26T22:52:17.285126+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-26T22:52:21.634300+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: sync, spare, live-pending
+    new: sync, spare, live-closing
+- at: 2026-12-26T22:52:26.515647+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
 fix_provider: claude

@@ -1,19 +1,81 @@
 title: A date with a time in the hour a clock change skips or repeats is refused as an invalid date
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-26T22:39:52.237789+00:00
-modified: 2026-12-26T22:44:36.143699+00:00
+modified: 2026-12-26T22:51:57.814045+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1848
   - DEV-1913
+  - DEV-1914
+  - DEV-1916
+comments:
+- date: 2026-12-26T22:48:01.661034+00:00
+  author: claude
+  text: |-
+    Dates with a time in the hour a clock change skips or repeats are now accepted.
+
+    - **Rule:** a repeated time means the first of the two; a skipped one moves forward by the gap, as whole days already do. One call changed in `crates/lotar-core/src/utils/time.rs`, which every date reader uses.
+    - **New York:** `2026-11-01 01:30` is saved as `05:30` UTC, `2026-03-08 02:30` as `07:30` UTC. Berlin is tested too.
+    - **Tested:** due dates, sprint starts, `--since`, `--until` and due dates stored by hand, with a space and with a `T`. These tests failed before the fix. Automation date conditions use the same reader but have no test of their own.
+    - **Malformed dates** still give today's errors.
+    - **Help:** the rule is in `docs/help/due-date.md`; `sprints.md` and `stats.md` link to it.
+    - **Overlap:** none with `main`, nor with the one other running ticket (DEV-1914).
+  report:
+    commits:
+    - hash: 388ca838e
+      what: clock-change hours are read, with tests and help
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -E 'test(/^dev1915|^dev1848|^dev1797|due_date|time::|help|docs/)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+  job: job-20261226T224109.757Z-28
+- date: 2026-12-26T22:51:35.553641+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Diff (`388ca838e`):** switches `parse_local_naive_datetime_to_utc` in `crates/lotar-core/src/utils/time.rs` from `.unambiguous()` to `.compatible()`, matching `local_day_start` (DEV-1848). Confirmed it is the only non-test `to_ambiguous_timestamp(...).unambiguous()` call and covers due dates, sprint dates, `--since`/`--until`, `parse_stored_due`, and automation date conditions (`crates/lotar-agent/src/services/automation_matching.rs`).
+    - **Tests:** `crates/lotar-lib/tests/dev1915_clock_change_hour_test.rs` covers repeated and skipped hours (space and `T`, with and without seconds) in `America/New_York` and `Europe/Berlin` across CLI due dates, sprint starts, `--since`/`--until`, hand-stored due dates, and malformed date errors.
+    - **Help:** `docs/help/due-date.md` states the rule in one line; `docs/help/sprints.md` and `docs/help/stats.md` link to `due-date.md#supported-date-formats` (verified by `view/__tests__/docLinks.spec.ts`).
+    - **Checks:** `worktree.ts create`, `npm run lint`, targeted `cargo nextest`, and `npm run test:changed` all passed; worktree is clean and no files overlap with newer `main` commits.
+    - **Findings:** none; no follow-up tickets filed.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -E 'test(/^dev1915|^dev1848|^dev1797|due_date|time::|help|docs/)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs the full suites
+    next: Merge
+  job: job-20261226T224823.999Z-37
 references:
 - file: crates/lotar-core/src/utils/time.rs
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abcf072f1397a9213f5fe7e56ec15740cbdbb662e797bbcff1247f7caa5dc1c90
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adca8fe92227c2024a5663dd76c5d85c7ddfa1017c82c3dc4f198cfcba2379d37
 description: |-
   A date with a time in an hour that the clock change skips or repeats is refused as an invalid date, although its format is right. Someone in Berlin or New York can't set such a due date, sprint start or `--since`, and the message doesn't say why. DEV-1848 fixed whole days on a clock change and left this case out.
 
@@ -39,12 +101,12 @@ description: |-
 
   ## Done when
 
-  - [ ] Failing tests come first, for a repeated and a skipped hour, with a fixed time zone (start from `crates/lotar-lib/tests/dev1797_sprint_length_dst_test.rs`).
-  - [ ] `2026-11-01 01:30` in New York is saved as `2026-11-01T05:30:00Z`, `2026-03-08 02:30` as `2026-03-08T07:30:00Z`.
-  - [ ] Due dates, sprint dates and `--since`/`--until` accept such times, with a space or a `T`.
-  - [ ] A due date stored by hand in that form is read the same way.
-  - [ ] A really malformed date still gives today's error.
-  - [ ] The help page that describes date formats says in one line which time is used.
+  - [x] Failing tests come first, for a repeated and a skipped hour, with a fixed time zone (start from `crates/lotar-lib/tests/dev1797_sprint_length_dst_test.rs`).
+  - [x] `2026-11-01 01:30` in New York is saved as `2026-11-01T05:30:00Z`, `2026-03-08 02:30` as `2026-03-08T07:30:00Z`.
+  - [x] Due dates, sprint dates and `--since`/`--until` accept such times, with a space or a `T`.
+  - [x] A due date stored by hand in that form is read the same way.
+  - [x] A really malformed date still gives today's error.
+  - [x] The help page that describes date formats says in one line which time is used.
 tags:
 - backend
 - spare
@@ -86,3 +148,76 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abcf072f1397a9213f5fe7e56ec15740cbdbb662e797bbcff1247f7caa5dc1c90
+- at: 2026-12-26T22:47:53.188622+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T22:47:55.009350+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T22:47:56.718199+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T22:47:57.786585+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T22:47:59.994540+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T22:48:00.912996+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-26T22:48:04.805044+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1914"]}'
+- at: 2026-12-26T22:48:21.697695+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-26T22:48:47.629033+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adca8fe92227c2024a5663dd76c5d85c7ddfa1017c82c3dc4f198cfcba2379d37
+- at: 2026-12-26T22:50:42.027630+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1916"]}'
+- at: 2026-12-26T22:51:38.176274+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: backend, spare
+    new: backend, spare, review-passed
+- at: 2026-12-26T22:51:57.814045+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: backend, spare, review-passed
+    new: backend, spare
+fix_provider: claude

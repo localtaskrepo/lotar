@@ -130,8 +130,8 @@ fn a_partly_read_file_warns_and_never_blocks() {
     let root = temp.path();
     clean_workspace(root);
     fs::write(root.join("a.js"), "const half = total / 2;\n").unwrap();
-    fs::write(root.join("b.js"), "let a;\nconst r = /x/;\n").unwrap();
-    fs::write(root.join("c.vue"), "<p>don't</p>\n<script>\nconst r = /x/;\n</script>\n").unwrap();
+    fs::write(root.join("b.js"), "let a;\nconst r = /[/;\n").unwrap();
+    fs::write(root.join("c.vue"), "<p>don't</p>\n<script>\nconst r = /[/;\n</script>\n").unwrap();
     for args in [&[][..], &["--strict"]] {
         let (code, report, out) = verify(root, args);
         assert_eq!(code, 0, "{out}");
@@ -454,10 +454,10 @@ mod git_required {
         let root = temp.path();
         repo(root);
         clean_workspace(root);
-        fs::write(root.join("old.js"), "const r = /x/;\n").unwrap();
+        fs::write(root.join("old.js"), "const r = /[/;\n").unwrap();
         git(root, &["add", "."]);
         git(root, &["commit", "-q", "-m", "init"]);
-        fs::write(root.join("new.js"), "const r = /x/;\n").unwrap();
+        fs::write(root.join("new.js"), "const r = /[/;\n").unwrap();
         git(root, &["add", "new.js"]);
         let (code, report, out) = verify(root, &["--staged", "--strict"]);
         assert_eq!(code, 0, "{out}");

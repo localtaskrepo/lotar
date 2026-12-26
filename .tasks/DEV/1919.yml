@@ -1,0 +1,38 @@
+title: --explain prints nothing when lotar due-date, effort, assignee or status makes the change, and never says how a date was read
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-26T22:51:03.839297+00:00
+modified: 2026-12-26T22:51:10.724556+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-1917
+description: |-
+  `--explain` is dropped without a word when the command writes. `lotar priority` is the exception: it prints its explanation with and without `--dry-run`.
+
+  Reproduced with 0.18.0-next.48:
+
+  - `lotar due-date AL-1 "in 2 weeks" --explain` prints only `due date changed: 2027-01-02 -> 2027-01-09`. The same for `effort AL-1 2d`, `assignee AL-1 bob` and `status AL-1 inprogress`.
+  - With `--dry-run`, `due-date` prints a fixed sentence: `due date validated against project settings; no write performed`. It doesn't say how the date was read, which `docs/help/due-date.md` promises ("Explain how the date was read and validated").
+  - `lotar effort AL-1 --clear --dry-run --explain` says `effort normalized into canonical units`, though nothing was normalized.
+
+  `docs/help/status.md` says the flag is ignored without `--dry-run`; the pages of `due-date`, `effort` and `assignee` don't.
+
+  Cause: in `crates/lotar-lib/src/cli/handlers/` (`duedate.rs`, `effort.rs`, `assignee.rs`, `status.rs`) only the preview and the read of the current value get `explain`; the success and "unchanged" outputs don't.
+
+  ## Done when
+
+  - [ ] `due-date`, `effort`, `assignee` and `status` print an explanation with `--explain` when they change the value, when it is unchanged, and with `--dry-run`. `priority` also prints one when the value is unchanged.
+  - [ ] `due-date` names the input and the date it became, such as `'in 2 weeks' read as 2027-01-09`; `effort` names the input and the saved value, such as `'2d' read as 16.00h`; `assignee` names who `@me` became when it was used.
+  - [ ] The text never says that nothing was written when something was, and clearing a value doesn't mention normalizing.
+  - [ ] With `--format json`, the explanation is in the same field the dry run uses, and stdout stays one JSON document. Without `--explain`, text and JSON output stay as they are.
+  - [ ] Tests cover each command with a change, an unchanged value and a dry run.
+  - [ ] `docs/help/status.md`, `due-date.md`, `effort.md` and `assignee.md` describe this; the "currently ignored without `--dry-run`" note is gone.
+history:
+- at: 2026-12-26T22:51:10.724556+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt

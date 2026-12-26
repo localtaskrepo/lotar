@@ -438,28 +438,28 @@ fn reanchor_keeps_the_anchor_below_an_f_string_or_a_division() {
 #[test]
 fn reanchor_keeps_anchors_mentioned_below_what_the_scanner_can_read() {
     assert_reanchor("m.py", "s = f\"{d['a']}\"\n# TODO (ID): cache it\n", &["m.py#1"], &["m.py#1"]);
-    assert_reanchor("m.js", "const re = /x/\n// TODO (ID): cache it\n", &["m.js#1"], &["m.js#1"]);
+    assert_reanchor("m.js", "const re = /[/\n// TODO (ID): cache it\n", &["m.js#1"], &["m.js#1"]);
     // On the line where reading stops, in a comment without a signal word,
     // and after a literal that never closes.
     assert_reanchor("m.py", "s = f\"{d['a']}\"  # TODO (ID): cache it\n", &["m.py#4"], &["m.py#4"]);
-    assert_reanchor("m.js", "const re = /x/\n// see OTHER-7 and ID\n", &["m.js#1"], &["m.js#1"]);
+    assert_reanchor("m.js", "const re = /[/\n// see OTHER-7 and ID\n", &["m.js#1"], &["m.js#1"]);
     assert_reanchor("m.js", "const t = `open\n\n// TODO (ID): cache it\n", &["m.js#1"], &["m.js#1"]);
 }
 
 #[test]
 fn reanchor_keeps_an_unread_anchor_next_to_a_read_one() {
-    let source = "// TODO (ID): first\nconst re = /x/\n\n// TODO (ID): second\n";
+    let source = "// TODO (ID): first\nconst re = /[/\n\n// TODO (ID): second\n";
     assert_reanchor("m.js", source, &["m.js#1", "m.js#3"], &["m.js#1", "m.js#3"]);
     // An anchor whose nearest mention was read still follows it.
-    let source = "\n// TODO (ID): first\nconst re = /x/\n\n\n\n// TODO (ID): second\n";
+    let source = "\n// TODO (ID): first\nconst re = /[/\n\n\n\n// TODO (ID): second\n";
     assert_reanchor("m.js", source, &["m.js#1", "m.js#7"], &["m.js#2", "m.js#7"]);
 }
 
 #[test]
 fn reanchor_removes_anchors_the_unread_rest_does_not_mention() {
     assert_reanchor("m.py", "s = f\"{d['a']}\"\n# TODO (ID0): another ticket\n# XY-ID\n", &["m.py#1"], &[]);
-    assert_reanchor("m.js", "const re = /x/\n", &["m.js#1"], &[]);
+    assert_reanchor("m.js", "const re = /[/\n", &["m.js#1"], &[]);
     // Read to the end: the ID in a closed literal is no mention.
     assert_reanchor("m.js", "const t = `\nID\n`\n", &["m.js#2"], &[]);
-    assert_reanchor("other.js", "const re = /x/\n// ID\n", &["gone.js#1"], &[]);
+    assert_reanchor("other.js", "const re = /[/\n// ID\n", &["gone.js#1"], &[]);
 }

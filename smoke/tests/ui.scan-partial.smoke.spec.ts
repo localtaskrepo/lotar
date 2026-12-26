@@ -10,7 +10,7 @@ describe.concurrent('Scan of files read only in part (DEV-1899)', () => {
                 '.tasks/config.yml': 'default.project: SCAN\ndefault.reporter: fixture-user\n',
                 '.tasks/SCAN/config.yml': 'project.name: Scan fixture\n',
                 'src/half.ts': 'const half = total / 2;\n// TODO: after a division\n',
-                'src/regex.ts': 'let a;\nconst r = /x/;\n// TODO: not read\n',
+                'src/regex.ts': 'let a;\nconst r = /[/;\n// TODO: not read\n',
             },
         });
         try {
