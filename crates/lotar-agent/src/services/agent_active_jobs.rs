@@ -177,6 +177,22 @@ pub fn process_alive(pid: u32) -> bool {
     }
 }
 
+/// Whether the process `pid`, as a test's script wrote it, stops running
+/// within ten seconds. An orphan's new parent may reap it late, so a zombie
+/// counts as stopped (DEV-1879). A test's process must live longer than that.
+#[cfg(all(unix, test))]
+pub(crate) fn stops_running(pid: &str) -> bool {
+    let pid = pid.trim().parse().expect("a pid");
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while process_alive(pid) {
+        if std::time::Instant::now() >= deadline {
+            return false;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    true
+}
+
 /// `pid` has exited and waits for its parent to reap it: `kill(pid, 0)`
 /// still succeeds, but it runs nothing and holds nothing (DEV-1350).
 #[cfg(target_os = "macos")]
@@ -1511,6 +1527,7 @@ mod tests {
             std::thread::sleep(std::time::Duration::from_millis(10));
         }
         assert!(!process_alive(pid), "a zombie owner holds nothing (DEV-1350)");
+        assert!(stops_running(&pid.to_string()), "a killed process nobody reaped yet has stopped (DEV-1879)");
         assert!(!owner_alive_since(pid, None));
         child.wait().unwrap();
         assert!(process_alive(std::process::id()));

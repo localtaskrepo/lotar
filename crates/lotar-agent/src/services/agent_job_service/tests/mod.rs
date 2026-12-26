@@ -2,6 +2,8 @@ pub(super) use super::test_support::{sample_task, unit_job_state};
 use super::*;
 use crate::config::AgentConfigExt;
 use crate::config::types::{AgentUsageFallback, AgentUsageFallbacks};
+#[cfg(unix)]
+use crate::services::agent_active_jobs::{process_alive, stops_running};
 
 /// DEV-1187: a stopped runner whose shell and children ignore SIGTERM
 /// is killed with them after the grace, not left running.
@@ -17,16 +19,12 @@ fn terminate_child_kills_a_runner_that_ignores_sigterm_with_its_children() {
     while fs::read_to_string(&pid).map_or(true, |text| text.trim().is_empty()) && Instant::now() < deadline {
         thread::sleep(Duration::from_millis(20));
     }
-    let sleep: u32 = fs::read_to_string(&pid).unwrap().trim().parse().unwrap();
+    let sleep = fs::read_to_string(&pid).unwrap();
     let started = Instant::now();
     terminate_child(&mut child);
     child.wait().unwrap();
     assert!(started.elapsed() < TERMINATE_GRACE + Duration::from_secs(5), "killed after the grace");
-    let deadline = Instant::now() + Duration::from_secs(2);
-    while pid_alive(sleep) && Instant::now() < deadline {
-        thread::sleep(Duration::from_millis(50));
-    }
-    assert!(!pid_alive(sleep), "the runner's child that ignores SIGTERM was killed too");
+    assert!(stops_running(&sleep), "the runner's child that ignores SIGTERM was killed too");
 }
 
 /// DEV-1207: a runner is spawned outside the registry lock; a cancel that
@@ -85,13 +83,9 @@ fn sweep_leftovers_stops_what_a_runner_left_but_spares_sccache() {
     let [sleep, ignores_term, server] = pids[..] else { panic!("three leftovers: {pids:?}") };
     sweep_leftovers(child.id(), exited);
     assert!(exited.elapsed() >= OUTPUT_DRAIN_LIMIT, "the leftovers had their time first");
-    let deadline = Instant::now() + Duration::from_secs(2);
-    while (pid_alive(sleep) || pid_alive(ignores_term)) && Instant::now() < deadline {
-        thread::sleep(Duration::from_millis(50));
-    }
-    assert!(!pid_alive(sleep), "the runner's leftover was stopped");
-    assert!(!pid_alive(ignores_term), "the leftover that ignores SIGTERM was killed");
-    assert!(pid_alive(server), "the sccache server kept running");
+    assert!(stops_running(&sleep.to_string()), "the runner's leftover was stopped");
+    assert!(stops_running(&ignores_term.to_string()), "the leftover that ignores SIGTERM was killed");
+    assert!(process_alive(server), "the sccache server kept running");
     // SAFETY: ends the test's own stand-in server.
     unsafe { libc::kill(server as i32, libc::SIGKILL) };
 }

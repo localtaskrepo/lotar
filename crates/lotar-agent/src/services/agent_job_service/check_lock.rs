@@ -1203,10 +1203,6 @@ mod tests {
         vec!["sh".to_string(), "-c".to_string(), script.to_string()]
     }
 
-    fn alive(pid: &str) -> bool {
-        std::process::Command::new("kill").args(["-0", pid.trim()]).status().is_ok_and(|status| status.success())
-    }
-
     /// DEV-1153: a check that runs past `LOTAR_CHECK_LOCK_MAX` is ended
     /// with the processes it started, exits non-zero and frees the lock.
     #[test]
@@ -1222,7 +1218,11 @@ mod tests {
         assert!(started.elapsed() < Duration::from_secs(30), "ended at its limit, not when it finished");
         let lines = lines.into_inner().expect("lines");
         assert!(lines.iter().any(|line| line.contains("it ran past LOTAR_CHECK_LOCK_MAX (1 s)")), "{lines:?}");
-        assert!(!alive(&std::fs::read_to_string(&pid).expect("the check started its sleep")), "the check's child was killed too");
+        #[cfg(unix)]
+        assert!(
+            crate::services::agent_active_jobs::stops_running(&std::fs::read_to_string(&pid).expect("the check started its sleep")),
+            "the check's child was killed too"
+        );
         assert!(matches!(acquire(port, port.budget, queue.path(), "next", |_| {}, || true), Acquired::Held(_)), "the check freed the lock");
     }
 

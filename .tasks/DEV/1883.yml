@@ -1,16 +1,18 @@
 title: 'Closed sprints: velocity, review, stats and summary change when a ticket is finished after the close, the burndown doesn''t'
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-26T14:05:03.524400+00:00
-modified: 2026-12-26T14:19:56.707671+00:00
+modified: 2026-12-26T17:11:14.166131+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1882
   - DEV-1720
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A15336d5076ae373bbc606f75ea7beb9ade19217de922849cc805d497b7c68148
 description: |-
   A closed sprint's velocity, review, stats and summary change when one of its tickets is finished after the close. A sprint that ended with 6 of 9 points later reads 9 of 9, 100%, and the velocity average rises with it. The burndown doesn't change (DEV-1720), so the reports contradict each other. Found in the spare pass DEV-1882 (2026-12-26, lotar 0.18.0-next.40).
 
@@ -70,3 +72,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-26T17:11:05.289218+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-26T17:11:14.166131+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A15336d5076ae373bbc606f75ea7beb9ade19217de922849cc805d497b7c68148

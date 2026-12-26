@@ -1969,6 +1969,8 @@ pub(super) fn is_merge_job(job_id: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(unix)]
+    use crate::services::agent_active_jobs::stops_running;
 
     /// DEV-1161: a check of lotar's own merge round that runs past the check
     /// lock's limit is ended with the processes it started, so the lock
@@ -1989,8 +1991,7 @@ mod tests {
         assert!(why.contains("it was ended after") && why.contains("it ran past LOTAR_CHECK_LOCK_MAX (1 s)"), "{why}");
         assert!(started.elapsed() < Duration::from_secs(30), "ended at its limit, not when it finished");
         let sleep = std::fs::read_to_string(&pid).expect("the check started its sleep");
-        let alive = Command::new("kill").args(["-0", sleep.trim()]).status().is_ok_and(|status| status.success());
-        assert!(!alive, "the check's child was killed too");
+        assert!(stops_running(&sleep), "the check's child was killed too");
     }
 
     /// DEV-1187: a check whose processes ignore SIGTERM is still ended with
@@ -2007,7 +2008,7 @@ mod tests {
         assert!(matches!(ran, Ok(Err(ref why)) if why.contains("it was ended after")), "the check was ended at its limit");
         assert!(started.elapsed() < Duration::from_secs(30), "ended at its limit, not when it finished");
         let sleep = std::fs::read_to_string(&pid).expect("the check started its sleep");
-        assert!(!process_alive(sleep.trim()), "the check's child that ignores SIGTERM was killed too");
+        assert!(stops_running(&sleep), "the check's child that ignores SIGTERM was killed too");
     }
 
     /// DEV-1226: a server a check started with its output elsewhere
@@ -2021,7 +2022,7 @@ mod tests {
         let ran = run_shell("DEV-1226-test", &script, dir.path(), &[], None);
         assert!(matches!(ran, Ok(Ok((true, ref output))) if output.contains("checked")), "{ran:?}");
         let sleep = std::fs::read_to_string(&pid).expect("the check started its server");
-        assert!(!process_alive(sleep.trim()), "the check's server was stopped");
+        assert!(stops_running(&sleep), "the check's server was stopped");
     }
 
     /// DEV-1190: a round's checks share one MAX, counted from when the
@@ -2275,7 +2276,7 @@ f=$q/$(printf '%015d-%010d-0000' 1 $$); touch "$f"; sleep 5; rm "$f""#,
         JOB_REGISTRY.lock().expect("registry").jobs.remove(job);
         assert!(matches!(ended, Err(Stop::Cancelled)), "{ended:?}");
         assert!(started.elapsed() < Duration::from_secs(30), "not when the hook ended");
-        assert!(!process_alive(std::fs::read_to_string(&pid).expect("pid").trim()), "the hook was stopped");
+        assert!(stops_running(&std::fs::read_to_string(&pid).expect("pid")), "the hook was stopped");
         assert_eq!(pushed(dir.path()), (false, 1));
     }
 
@@ -2307,19 +2308,6 @@ f=$q/$(printf '%015d-%010d-0000' 1 $$); touch "$f"; sleep 5; rm "$f""#,
             });
             assert_eq!(ended.expect("not cancelled").expect_err("refused").to_string(), refusal);
             assert_eq!(tries, 1);
-        }
-    }
-
-    /// Whether `pid` still runs, giving launchd a moment to reap a killed orphan.
-    #[cfg(unix)]
-    fn process_alive(pid: &str) -> bool {
-        let deadline = std::time::Instant::now() + Duration::from_secs(2);
-        loop {
-            let alive = Command::new("kill").args(["-0", pid]).status().is_ok_and(|status| status.success());
-            if !alive || std::time::Instant::now() >= deadline {
-                return alive;
-            }
-            std::thread::sleep(Duration::from_millis(50));
         }
     }
 }

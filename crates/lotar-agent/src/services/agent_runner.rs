@@ -931,13 +931,10 @@ mod tests {
         let table = with_profile_command(harnessmux::AgentTable::parse(harnessmux::agents::BUILTIN, None).expect("table"), "gemini", &detail).expect("table");
         let hung = open_session("lotar-DEV-1176-fix", "gemini", dir.path(), &table, harnessmux::Profile::default(), Open::New, OPENER);
         assert!(matches!(&hung, Err(OpenSessionError::StartTimedOut(msg)) if msg.contains("did not start its session within 1s")), "{:?}", hung.err());
-        let pid = std::fs::read_to_string(&pid_file).expect("the agent started").trim().to_string();
-        let running = || std::process::Command::new("kill").args(["-0", &pid]).status().is_ok_and(|status| status.success());
-        let deadline = std::time::Instant::now() + Duration::from_secs(5);
-        while running() && std::time::Instant::now() < deadline {
-            std::thread::sleep(Duration::from_millis(100));
-        }
-        assert!(!running(), "the agent process {pid} still runs after its start timed out");
+        #[cfg(unix)]
+        let pid = std::fs::read_to_string(&pid_file).expect("the agent started");
+        #[cfg(unix)]
+        assert!(crate::services::agent_active_jobs::stops_running(&pid), "the agent process {pid} still runs after its start timed out");
     }
 
     const OPENER: Opener<'static> = Opener { stop: &|| false, note: &|_| {} };

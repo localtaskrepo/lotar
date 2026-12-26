@@ -304,12 +304,6 @@ mod tests {
             .wait(|_| (pid_file.exists() && started.elapsed() > Duration::from_millis(200)).then_some("stopped"))
             .unwrap();
         assert!(matches!(finished.ended, Ended::Stopped("stopped")));
-        let child: i32 = std::fs::read_to_string(&pid_file).unwrap().trim().parse().unwrap();
-        let deadline = Instant::now() + Duration::from_secs(5);
-        // SAFETY: signal 0 only checks that the process exists.
-        while unsafe { libc::kill(child, 0) } == 0 && Instant::now() < deadline {
-            std::thread::sleep(Duration::from_millis(20));
-        }
-        assert_ne!(unsafe { libc::kill(child, 0) }, 0, "the command's child was stopped too");
+        assert!(crate::services::agent_active_jobs::stops_running(&std::fs::read_to_string(&pid_file).unwrap()), "the command's child was stopped too");
     }
 }

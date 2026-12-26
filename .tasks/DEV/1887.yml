@@ -1,16 +1,17 @@
 title: 'Automation: a rule that names a custom field in another case never sees its value, so exists: false acts on tickets that have it'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-26T15:13:13.551780+00:00
-modified: 2026-12-26T16:05:35.802898+00:00
+modified: 2026-12-26T16:45:31.245501+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1886
   - DEV-1884
+  - DEV-1523
 comments:
 - date: 2026-12-26T15:30:08.490888+00:00
   author: claude
@@ -54,9 +55,45 @@ comments:
     - **Reran**: `cargo nextest` on automation, template, custom_fields and dev1887 tests (306 passed), `npm run lint` passed. `worktree.ts create` ran fine.
     - **DEV-1884** not in; nothing to adapt. No findings, no tickets filed.
   job: job-20261226T155826.137Z-12
+- date: 2026-12-26T16:39:54.023856+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1887` is in `main`.
+
+    - Rebased `agent/DEV-1887` onto `main` (`3baaeeb606a0`): `1c28dbbb9759`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 15 min on `1c28dbbb9759`: https://github.com/localtaskrepo/lotar/actions/runs/51974534755
+    - Fast-forwarded `main` to `1c28dbbb9759`
+    - Amended the pending `.tasks` changes into the merged commit: `d7e4bb4ed16e`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: d7e4bb4ed
+      what: 'DEV-1887 Automation: a rule that names a custom field in another case never sees its value, so exists: false acts on tickets that have it'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51974534755'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51974534755'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/51974534755'
+- date: 2026-12-26T16:42:50.161558+00:00
+  author: automation
+  text: DEV-1887 is on main (`@localtaskrepo/lotar` at `d7e4bb4ed`, `step lotar` at `d7e4bb4ed`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: d7e4bb4ed16e6cb53fec3bec8f5b12d786c1c609
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1733819cc5e5a26996e5a16426393cb797c5bbfb0e0106a1364415e8f931fd7a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acaf99db1bee90648da5ecb6a8e7d3d72189774f0dc47d2ce7860b34a0ea7b1d5
+releases:
+- 34
 description: |-
   An automation rule that names a declared custom field in another case (`Rollback` for `rollback`) finds no value on any ticket. With `exists: false` the rule then acts on tickets that have the field filled, so a "field required before Done" rule would act on every ticket. `lotar config validate` and `lotar verify` report nothing. Searches and `stats effort --by` match the same name in any case. Found in the spare pass DEV-1886 (2026-12-26, lotar 0.18.0-next.41).
 
@@ -106,6 +143,7 @@ description: |-
 tags:
 - automation
 - spare
+- live-pending
 history:
 - at: 2026-12-26T15:13:26.894974+00:00
   actor: claude
@@ -186,4 +224,38 @@ history:
   - field: tags
     old: automation, spare, review-passed
     new: automation, spare
+- at: 2026-12-26T16:39:58.124659+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: automation, spare
+    new: automation, spare, live-pending
+- at: 2026-12-26T16:42:48.083454+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-26T16:42:53.646315+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-26T16:43:00.452954+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: automation, spare, live-pending
+    new: automation, spare, live-closing
+- at: 2026-12-26T16:43:07.684758+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-26T16:45:31.245501+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: automation, spare, live-closing
+    new: automation, spare, live-pending
 fix_provider: claude

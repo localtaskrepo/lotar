@@ -2,6 +2,7 @@ use super::super::RunnerBackend;
 use super::*;
 use crate::config::AgentConfigExt;
 use crate::errors::AgentResult;
+use crate::services::agent_active_jobs::{process_alive, stops_running};
 use crate::services::agent_hosts::{self, ThreadHost};
 use std::io::{Read as _, Write as _};
 use std::os::unix::fs::PermissionsExt as _;
@@ -325,10 +326,6 @@ fn the_guard_passes_the_agents_stdio_through() {
     assert_eq!(text, format!("{}\nhi there\nfrom lotar\n", fixture.root.join("host/wt").display()));
 }
 
-fn alive(pid: &str) -> bool {
-    Command::new("kill").args(["-0", pid.trim()]).stderr(Stdio::null()).status().is_ok_and(|status| status.success())
-}
-
 fn guard(args: &[&str]) -> Child {
     Command::new("python3").args(["-c", GUARD, "1"]).args(args).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().expect("python3")
 }
@@ -355,15 +352,11 @@ fn the_guard_stops_the_agents_group_when_the_connection_closes() {
     let program = format!("trap '' TERM; sleep 60 & echo $! > {}; wait", pids.display());
     let mut child = guard(&["sh", "-c", &program]);
     let pid = wait_for(&pids);
-    assert!(alive(&pid));
+    assert!(process_alive(pid.trim().parse().expect("a pid")));
     drop(child.stdin.take());
     let status = child.wait().expect("wait");
     assert!(!status.success(), "the agent was killed");
-    let end = Instant::now() + Duration::from_secs(5);
-    while alive(&pid) && Instant::now() < end {
-        std::thread::sleep(Duration::from_millis(20));
-    }
-    assert!(!alive(&pid), "the agent's child that ignored SIGTERM got SIGKILL");
+    assert!(stops_running(&pid), "the agent's child that ignored SIGTERM got SIGKILL");
 }
 
 /// An agent that exits leaves nothing behind there.
@@ -377,11 +370,7 @@ fn the_guard_stops_what_the_agent_leaves_running() {
     let _stdin = child.stdin.take();
     assert_eq!(child.wait().expect("wait").code(), Some(3));
     let pid = wait_for(&pids);
-    let end = Instant::now() + Duration::from_secs(5);
-    while alive(&pid) && Instant::now() < end {
-        std::thread::sleep(Duration::from_millis(20));
-    }
-    assert!(!alive(&pid));
+    assert!(stops_running(&pid));
 }
 
 fn commit_on_host(fixture: &Fixture, file: &str) {

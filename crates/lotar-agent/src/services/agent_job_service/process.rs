@@ -164,13 +164,6 @@ fn signal_each(pids: &[u32], signal: i32) {
     }
 }
 
-/// Whether `pid` still exists.
-#[cfg(all(unix, test))]
-pub(super) fn pid_alive(pid: u32) -> bool {
-    // SAFETY: signal 0 only checks that the process exists.
-    i32::try_from(pid).is_ok_and(|pid| unsafe { libc::kill(pid, 0) } == 0)
-}
-
 /// The identity variable a job's agent records comments and tickets under.
 pub const REPORTER_VAR: &str = "LOTAR_DEFAULT_REPORTER";
 
