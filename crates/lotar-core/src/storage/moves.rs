@@ -16,7 +16,7 @@ use std::collections::HashMap;
 use std::fmt;
 use std::path::{Path, PathBuf};
 
-use crate::storage::identity::TaskId;
+use crate::storage::identity::{TaskId, has_exact_child_dir};
 
 /// Longest chain of moves followed before giving up (guards against loops
 /// written by hand).
@@ -56,10 +56,11 @@ fn stub_target_in(content: &str) -> Option<String> {
     crate::storage::task::parse_task_yaml_tolerant(content)?.moved_to.map(|id| id.trim().to_string()).filter(|id| !id.is_empty())
 }
 
-/// Follow `raw` through any move stubs. `Ok(None)` when `raw` is not a
-/// stub (an ordinary task, an unknown or malformed ID, or an ambiguous one:
+/// Find the task `raw` names today: its project typed in any letter case
+/// ([`TaskId::as_stored`]), then through any move stubs. `Ok(None)` when
+/// `raw` already is that task's ID (or is unknown, malformed or ambiguous:
 /// the caller's own lookup reports those). `Ok(Some(id))` is the canonical
-/// ID of the task the stub chain ends at.
+/// ID of the task a respelled or moved ID leads to.
 pub fn follow(root: &Path, raw: &str) -> Result<Option<String>, MoveError> {
     follow_inner(root, raw, None)
 }
@@ -73,6 +74,8 @@ pub enum MoveRead {
     /// The files a search of the project's folders found for an ID, none
     /// included.
     Folders(TaskId, Vec<PathBuf>),
+    /// The stored spelling of an ID its own project folder doesn't hold.
+    Spelling(TaskId, Option<TaskId>),
 }
 
 /// The reads one move lookup made.
@@ -84,6 +87,7 @@ pub fn trace_holds(root: &Path, trace: &MoveTrace) -> bool {
     trace.iter().all(|read| match read {
         MoveRead::File(path, hash) => std::fs::read(path).ok().map(|bytes| blake3::hash(&bytes)) == *hash,
         MoveRead::Folders(id, files) => located_files(root, id) == *files,
+        MoveRead::Spelling(id, stored) => id.as_stored(root) == *stored,
     })
 }
 
@@ -109,25 +113,33 @@ fn follow_inner(root: &Path, raw: &str, mut trace: Option<&mut MoveTrace>) -> Re
     let mut current = start.clone();
     let mut seen = vec![current.clone()];
     let mut moved = false;
+    let found = |current: String| (current != start).then_some(current);
     loop {
         // Fast path: almost every task sits at `<project>/<number>.yml`, so
         // check that file before walking the project's folders.
         let parsed = TaskId::parse(&current).expect("canonical IDs parse");
         let direct = root.join(&parsed.project).join(format!("{}.yml", parsed.number));
-        let file = if direct.is_file() {
+        let file = if direct.is_file() && has_exact_child_dir(root, &parsed.project) {
             direct
         } else {
             let files = located_files(root, &parsed);
+            let stored = if files.is_empty() { parsed.as_stored(root) } else { None };
             if let Some(trace) = trace.as_deref_mut() {
-                trace.push(MoveRead::File(direct, None));
-                trace.push(MoveRead::Folders(parsed, files.clone()));
+                trace.push(MoveRead::Folders(parsed.clone(), files.clone()));
+                if files.is_empty() {
+                    trace.push(MoveRead::Spelling(parsed, stored.clone()));
+                }
+            }
+            if let Some(stored) = stored {
+                current = stored.canonical();
+                continue;
             }
             match <[PathBuf; 1]>::try_from(files) {
                 Ok([file]) => file,
                 Err(files) if files.is_empty() && moved => {
                     return Err(MoveError::Broken { from: start, missing: current });
                 }
-                Err(_) => return Ok(moved.then_some(current)),
+                Err(_) => return Ok(found(current)),
             }
         };
         let content = std::fs::read(&file).ok();
@@ -136,7 +148,7 @@ fn follow_inner(root: &Path, raw: &str, mut trace: Option<&mut MoveTrace>) -> Re
             trace.push(MoveRead::File(file, content.as_deref().map(blake3::hash)));
         }
         let Some(next) = next else {
-            return Ok(moved.then_some(current));
+            return Ok(found(current));
         };
         let next = match TaskId::parse(&next) {
             Ok(parsed) => parsed.canonical(),
@@ -153,9 +165,9 @@ fn follow_inner(root: &Path, raw: &str, mut trace: Option<&mut MoveTrace>) -> Re
     }
 }
 
-/// The ID a reference means today: the end of its move chain, or the
-/// reference itself (canonicalized when it parses) when it was never moved
-/// or the chain cannot be followed.
+/// The ID a reference means today: the task [`follow`] finds, or the
+/// reference itself (canonicalized when it parses) when it is that task's
+/// ID already or the chain cannot be followed.
 pub fn current_id(root: &Path, raw: &str) -> String {
     match follow(root, raw) {
         Ok(Some(id)) => id,
@@ -185,8 +197,8 @@ impl<'a> MoveResolver<'a> {
         resolved
     }
 
-    /// Whether two references mean the same task today (padded spellings
-    /// and moves included). Unparseable references match nothing.
+    /// Whether two references mean the same task today (padded spellings,
+    /// letter case and moves included). Unparseable references match nothing.
     pub fn same(&self, a: &str, b: &str) -> bool {
         if TaskId::parse(a.trim()).is_err() || TaskId::parse(b.trim()).is_err() {
             return false;
@@ -219,6 +231,30 @@ pub fn current_relationships(moves: &MoveResolver, relationships: &mut crate::ty
             && TaskId::parse(value.trim()).is_ok()
         {
             *value = moves.current(value);
+        }
+    }
+}
+
+/// Give the IDs in `relationships` the letter case their tickets are stored
+/// under, each ticket once per kind. Unknown IDs and those of other repos
+/// (`<repo>:<ID>`) stay as they are, and so does an old ID of a moved ticket.
+pub fn spell_as_stored(root: &Path, relationships: &mut crate::types::TaskRelationships) {
+    let stored = |raw: &str| TaskId::parse(raw.trim()).ok()?.as_stored(root).map(|id| id.canonical());
+    let crate::types::TaskRelationships { depends_on, blocks, related, parent, children, fixes, duplicate_of, extra: _ } = relationships;
+    for ids in [depends_on, blocks, related, children, fixes] {
+        for index in (0..ids.len()).rev() {
+            if let Some(id) = stored(&ids[index]) {
+                if ids.contains(&id) {
+                    ids.remove(index);
+                } else {
+                    ids[index] = id;
+                }
+            }
+        }
+    }
+    for id in [parent, duplicate_of].into_iter().flatten() {
+        if let Some(stored) = stored(id) {
+            *id = stored;
         }
     }
 }
@@ -264,6 +300,54 @@ mod tests {
         assert!(resolver.same("WEB-40", "DEV-12"));
         assert!(!resolver.same("DEV-1", "OPS-3"));
         assert!(!resolver.same("", ""));
+    }
+
+    #[test]
+    fn finds_a_project_typed_in_any_case() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        write(root, "DEV/1.yml", TASK);
+        write(root, "DEV/@archive/2.yml", TASK);
+        write(root, "DEV/12.yml", &stub("ops-3"));
+        write(root, "OPS/3.yml", TASK);
+
+        assert_eq!(follow(root, "dev-1").unwrap(), Some("DEV-1".into()));
+        assert_eq!(follow(root, "Dev-001").unwrap(), Some("DEV-1".into()));
+        assert_eq!(follow(root, "dev-2").unwrap(), Some("DEV-2".into()));
+        assert_eq!(follow(root, "dev-12").unwrap(), Some("OPS-3".into()));
+        assert_eq!(follow(root, "DEV-12").unwrap(), Some("OPS-3".into()));
+        assert_eq!(follow(root, "dev-99").unwrap(), None);
+        assert_eq!(current_id(root, "dev-99"), "dev-99");
+        assert!(MoveResolver::new(root).same("dev-12", "OPS-3"));
+
+        // A cached answer goes stale when the ticket turns up in another case.
+        let (current, trace) = current_id_traced(root, "dev-99");
+        assert_eq!(current, "dev-99");
+        assert!(trace_holds(root, &trace));
+        write(root, "DEV/99.yml", TASK);
+        assert!(!trace_holds(root, &trace));
+        let (current, trace) = current_id_traced(root, "dev-99");
+        assert_eq!(current, "DEV-99");
+        assert!(trace_holds(root, &trace));
+    }
+
+    #[test]
+    fn a_project_spelled_as_typed_wins_over_another_case() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        write(root, "DEV/1.yml", TASK);
+        write(root, "DEV/2.yml", TASK);
+        write(root, "dev/1.yml", TASK);
+        if fs::read_dir(root).unwrap().count() == 1 {
+            return; // This disk keeps one folder for both names.
+        }
+        assert_eq!(follow(root, "dev-1").unwrap(), None);
+        assert_eq!(follow(root, "DEV-1").unwrap(), None);
+        // Only DEV has a 2, but `dev` is a project of its own.
+        assert_eq!(follow(root, "dev-2").unwrap(), None);
+        // Neither is spelled this way: one has a 2, both have a 1.
+        assert_eq!(follow(root, "Dev-2").unwrap(), Some("DEV-2".into()));
+        assert_eq!(follow(root, "Dev-1").unwrap(), None);
     }
 
     #[test]

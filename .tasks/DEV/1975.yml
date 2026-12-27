@@ -1,11 +1,11 @@
 title: 'lotar release list and show print the UTC day: a release marked in the evening in Los Angeles shows tomorrow''s date'
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T04:15:39.353027+00:00
-modified: 2026-12-27T04:27:38.364998+00:00
+modified: 2026-12-27T04:29:51.099913+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -40,6 +40,18 @@ comments:
       reason: the merge runs the full suites
     next: Review, then merge
   job: job-20261227T041624.639Z-18
+- date: 2026-12-27T04:29:37.376664+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `87e3edb8f` (only commit on `main..HEAD`, no newer ticket branch), the ticket's Done when, the fix comment, `time::parse_stored_due` / `StoredDue::local_date` in `crates/lotar-core/src/utils/time.rs`, recent `main` commits to the touched files.
+    - **Fix:** `summary_line` in `crates/lotar-lib/src/cli/handlers/release.rs:309` turns a timestamp of any offset into the local day, keeps a saved day as is and prints a non-date value in full. `list` and `show` both use it; JSON, REST, MCP and the file are untouched.
+    - **Test:** `cli_list_and_show_print_the_local_release_day` covers Berlin and Los Angeles, offsets `+00:00`, `-08:00`, `+09:00`, a bare day and a non-date, and checks that JSON keeps the saved value. The old `at.get(..10)` gives `2026-12-27` for `2026-12-27T04:15:00+00:00` in LA, so it failed before the fix.
+    - **Docs:** `docs/help/releases.md` says the day is local (`TZ` when set).
+    - **Reran:** `cargo nextest run --cargo-profile dev -E 'test(/dev393_releases_test::/)'` passed (18 tests), `cargo clippy --workspace --all-targets` passed with no warnings, `cargo fmt --check` on the two Rust files passed. `worktree.ts create` ran fine.
+    - **Not UI:** CLI-only change, so no screenshots needed. No stray files. No minor findings.
+  job: job-20261227T042218.044Z-25
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af8f04e30d363de81cac87eddbeefed0c8f650db5f103990d80379dc41d379002
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8c67a669605fe7f062d23c1b52b47cc7c7808b75b9a8eeed3babfbe9363b0105
@@ -143,4 +155,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8c67a669605fe7f062d23c1b52b47cc7c7808b75b9a8eeed3babfbe9363b0105
+- at: 2026-12-27T04:29:50.162241+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-27T04:29:51.099913+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
 fix_provider: claude

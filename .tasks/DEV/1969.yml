@@ -1,11 +1,10 @@
 title: config set accepts attachments.dir and sync.reports_dir with '..', then every upload or report fails
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T03:45:10.305579+00:00
-modified: 2026-12-27T04:04:12.715740+00:00
+modified: 2026-12-27T04:33:15.398541+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -13,6 +12,7 @@ relationships:
   - DEV-1680
   - DEV-1968
   - DEV-1970
+  - DEV-1523
 comments:
 - date: 2026-12-27T03:56:08.840222+00:00
   author: claude
@@ -63,9 +63,48 @@ comments:
     - command: 'npm run test:changed (view/__tests__/docLinks.spec.ts: 4 tests)'
       result: passed
   job: job-20261227T035634.871Z-1
+- date: 2026-12-27T04:29:08.093842+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1969` is in `main`.
+
+    - Rebased `agent/DEV-1969` onto `main` (`7d8d51d05880`): `1f6db79341cb`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 16 min on `1f6db79341cb`: https://github.com/localtaskrepo/lotar/actions/runs/52055229228
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1969` onto `main` (`cb1c4a3474ef`): `ff1a83e2163f`
+    - The CI run passed on `1f6db79341cb`, and the rebase onto `main` was clean: `ff1a83e2163f` landed without a new run
+    - Fast-forwarded `main` to `ff1a83e2163f`
+    - Amended the pending `.tasks` changes into the merged commit: `6ce73249aee3`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 6ce73249a
+      what: DEV-1969 config set accepts attachments.dir and sync.reports_dir with '..', then every upload or report fails
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52055229228, on `1f6db79341cb` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52055229228, on `1f6db79341cb` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52055229228, on `1f6db79341cb` before a clean rebase'
+- date: 2026-12-27T04:33:07.167715+00:00
+  author: automation
+  text: DEV-1969 is on main (`@localtaskrepo/lotar` at `6ce73249a`, `step lotar` at `6ce73249a`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 6ce73249aee3bfea3d0d6170f3de14389f1dd516
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6ec1012987bf7b9394f48815d6aca6d264e460b51220939eacab0c695eb8cb32
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5cefe4bf2b29ed4be9aae4d6c4a58a84e7fb4e0285e0e8501966907db1562863
+releases:
+- 34
 description: |-
   `lotar config set attachments.dir ../x` answers "Successfully updated", and `lotar config validate` and `lotar verify` find nothing wrong. After that every upload fails with `attachments_dir cannot contain '..'`. Found in the spare pass DEV-1967 with `0.18.0-next.52`.
 
@@ -165,5 +204,44 @@ history:
     new: '@merge'
   - field: tags
     old: cli, spare, review-passed
+    new: cli, spare
+- at: 2026-12-27T04:29:10.524849+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, live-pending
+- at: 2026-12-27T04:33:06.300346+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T04:33:07.837973+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T04:33:08.969025+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-pending
+    new: cli, spare, live-closing
+- at: 2026-12-27T04:33:11.313254+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T04:33:14.756055+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T04:33:15.398541+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-closing
     new: cli, spare
 fix_provider: claude

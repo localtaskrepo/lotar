@@ -1,0 +1,57 @@
+title: lotar verify and config validate warn 'Resolved default priority not found' when no config sets a default priority
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T04:32:59.672617+00:00
+modified: 2026-12-27T04:33:53.070102+00:00
+effort: 2.25pt
+relationships:
+  related:
+  - DEV-1978
+description: |-
+  The same warning as DEV-1978, from the config validator instead of `lotar add`.
+
+  ## Found
+
+  After `lotar init --yes --project demo --priorities P1,P2`, with no `default.priority` in any config:
+
+  - `lotar verify`: `warning [config/questionable] DEMO: default_priority: Resolved default priority not found in resolved issue priorities`
+  - `lotar config validate --project DEMO`: the same warning, with a hint to change the priorities or the default.
+  - `lotar config set issue_types Bug,Feature --project DEMO`: the same warning, though the change has nothing to do with priorities.
+
+  Cause: `validate_resolved_config` in `crates/lotar-core/src/config/validation/validator.rs` compares the resolved value, which is the built-in `Medium` when nothing is set. The global check of the same file (`Default priority '...' not found in issue_priorities list`) may do the same for global priorities. DEV-1978 adds `default_priority_is_set` in `crates/lotar-core/src/config/resolution.rs`, which tells a set value from the built-in one.
+
+  ## Done when
+
+  - [ ] A built-in default priority that the list lacks gives no warning in `lotar verify`, `lotar config validate` (global and project) and `lotar config set`.
+  - [ ] A `default.priority` set in a config that the list lacks still warns in each of them.
+  - [ ] A test covers both cases and failed before the fix.
+tags:
+- cli
+- config
+- spare
+history:
+- at: 2026-12-27T04:33:01.831108+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt
+- at: 2026-12-27T04:33:51.871649+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli, config, spare
+    new: cli, config
+- at: 2026-12-27T04:33:52.575538+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli, config
+    new: cli, config, spare
+- at: 2026-12-27T04:33:53.070102+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

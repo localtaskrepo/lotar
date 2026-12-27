@@ -990,7 +990,7 @@ impl AutomationService {
 
     /// Simulate automation rules without applying changes
     pub fn simulate(tasks_dir: &Path, ticket_id: &str, event: AutomationEvent) -> LoTaRResult<SimulateResult> {
-        let project_prefix = crate::storage::TaskId::parse(ticket_id).map(|parsed| parsed.project).unwrap_or_default();
+        let project_prefix = project_of(tasks_dir, ticket_id);
         let config = resolve_config_for_project(tasks_dir, Some(&project_prefix))?;
         let storage = Storage::new(tasks_dir);
         let task = TaskService::get(&storage, ticket_id, None)?;
@@ -1002,7 +1002,7 @@ impl AutomationService {
     /// being edited in the web UI (DEV-241). A rule that is switched off is
     /// simulated anyway: the editor shows what it would do once on.
     pub fn simulate_rule(tasks_dir: &Path, ticket_id: &str, event: AutomationEvent, rule: &AutomationRule) -> LoTaRResult<SimulateResult> {
-        let project_prefix = crate::storage::TaskId::parse(ticket_id).map(|parsed| parsed.project).unwrap_or_default();
+        let project_prefix = project_of(tasks_dir, ticket_id);
         let config = resolve_config_for_project(tasks_dir, Some(&project_prefix))?;
         let storage = Storage::new(tasks_dir);
         let task = TaskService::get(&storage, ticket_id, None)?;
@@ -2842,6 +2842,11 @@ struct JobEventInputs {
     config: ResolvedConfig,
     task: TaskDTO,
     automation: AutomationFile,
+}
+
+/// The project of the ticket `ticket_id` names today.
+fn project_of(tasks_dir: &Path, ticket_id: &str) -> String {
+    crate::storage::TaskId::parse(&crate::storage::moves::current_id(tasks_dir, ticket_id)).map(|parsed| parsed.project).unwrap_or_default()
 }
 
 /// `strict` for a job end (DEV-1201): a config file that doesn't parse is

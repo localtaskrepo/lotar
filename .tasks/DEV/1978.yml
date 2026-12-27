@@ -1,15 +1,49 @@
 title: lotar add warns 'Global default priority Medium is not in project priority list' when no config sets a default priority
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T04:18:37.989029+00:00
-modified: 2026-12-27T04:27:39.760268+00:00
+modified: 2026-12-27T04:33:14.482129+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1973
+  - DEV-1981
+comments:
+- date: 2026-12-27T04:33:01.596353+00:00
+  author: claude
+  text: |-
+    `lotar add` no longer warns about a default priority nobody set; one that is set but not in the list still warns.
+
+    - Fix: `default_priority_is_set` in `crates/lotar-core/src/config/resolution.rs` looks whether any layer sets `default.priority`: global, project, home or instance config, environment, `--config`. `lotar add` asks it before warning.
+    - An explicit `default.priority: Medium` still warns, though it equals the built-in value. The ticket gets the first listed priority either way.
+    - Tests: a new one covers built-in, global, project, environment and `--config`. Four existing tests expected the false warning and now expect none. All five failed before the fix.
+    - Run by hand with the new build: `init --priorities P1,P2`, `add` gives P1 without a warning; after `config set default_priority Medium --project demo` it warns.
+    - Also changed: `a_background_worker_hands_its_queue_to_the_servers_worker_after_an_upgrade` (`dev1753_worker_priority_test`) failed once under parallel load and passed 3 of 3 alone, so it joined the serial `wall-clock` group in `.config/nextest.toml`.
+    - Follow-up filed (related ticket): `lotar verify`, `config validate` and `config set` give a similar false warning.
+    - No overlap: `main` has no newer commits to these files, and the branch merges cleanly with `main` and `agent/DEV-1973`.
+  report:
+    commits:
+    - hash: 0300deab2
+      what: warn only when a config layer sets default.priority
+    checks:
+    - command: cargo nextest run -E 'test(/^(smart_defaults_focused_test|cli_add_defaults_unit_test)::/)'
+      result: passed
+    - command: nextest, 792 tests named config/add/default/priority, without dev1753
+      result: passed
+    - command: npm run lint
+      result: passed
+      reason: before the .config/nextest.toml line was added
+    - command: npm run test:changed
+      result: passed
+      reason: no UI spec reaches the change
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261227T042000.980Z-24
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0fe8029e704ba4f2e5f31b7536b0e724e3cb7e5f70cb9ce50018f94bcb17da50
 description: |-
@@ -22,9 +56,9 @@ description: |-
 
   ## Done when
 
-  - [ ] A built-in default priority that the project's list lacks gives no warning; lotar uses the first listed priority, as now.
-  - [ ] A `default.priority` written in the global or project config that the list lacks still warns.
-  - [ ] A test covers both cases and failed before the fix.
+  - [x] A built-in default priority that the project's list lacks gives no warning; lotar uses the first listed priority, as now.
+  - [x] A `default.priority` written in the global or project config that the list lacks still warns.
+  - [x] A test covers both cases and failed before the fix.
 tags:
 - cli
 - config
@@ -57,3 +91,23 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0fe8029e704ba4f2e5f31b7536b0e724e3cb7e5f70cb9ce50018f94bcb17da50
+- at: 2026-12-27T04:33:00.280973+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1981"]}'
+- at: 2026-12-27T04:33:01.386890+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +3 -3 lines
+- at: 2026-12-27T04:33:14.482129+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

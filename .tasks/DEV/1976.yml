@@ -1,16 +1,17 @@
 title: 'lotar completions install ignores XDG_CONFIG_HOME: fish and elvish scripts land where the shell doesn''t look'
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T04:15:45.720080+00:00
-modified: 2026-12-27T04:28:06.466843+00:00
+modified: 2026-12-27T04:29:22.571654+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1974
   - DEV-1975
+  - DEV-1774
 comments:
 - date: 2026-12-27T04:23:27.337885+00:00
   author: claude
@@ -39,6 +40,18 @@ comments:
       reason: the merge runs them
     next: Review, then merge
   job: job-20261227T041626.755Z-19
+- date: 2026-12-27T04:29:07.700184+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** commit `7ee8be864` (only commit on `main..HEAD`, no newer ticket branch), the ticket, DEV-1974, DEV-1975, recent `main` commits to the touched files (`e665a8295` DEV-1774 in-memory render is kept).
+    - **Done when:** each box holds. `default_install_path` uses `XDG_CONFIG_HOME` for fish and elvish only when set and non-empty; bash, zsh, powershell unchanged. `output_file` treats a trailing slash or existing folder as a folder; write errors name the path. Docs table and `generate` text match.
+    - **Tests:** the new fish/elvish test covers set, empty and unset; trailing-slash test covers bash, zsh and a plain file name; the error test now checks the path. Each would fail on `main`'s fixed `.config` path and old message.
+    - **Reran:** `node ~/Development/standards/scripts/worktree.ts create` ok; `cargo nextest run --cargo-profile dev -E 'test(/^completions_command_test::/)'` 7 passed; `cargo clippy --workspace --all-targets -- -D warnings` clean; `rustfmt --check` and `prettier --check` on the changed files clean.
+    - **By hand:** elvish install with `XDG_CONFIG_HOME` lands in `xdg/elvish/lib/lotar.elv`; `generate --shell fish -o a/b/` writes `a/b/lotar.fish`; `-o f/` with `f` a file fails naming `f`.
+    - **Findings:** none. No stray files. Not UI work.
+  job: job-20261227T042341.301Z-26
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A52347e7396feaca3dfee5f1062e76b065d461ff963e13ed39d5f963662140171
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af1b6bbd8a8dc9904484d68e96f7ba324c7a88f3adb4d53463d81eef0a91bb56f
@@ -123,4 +136,27 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af1b6bbd8a8dc9904484d68e96f7ba324c7a88f3adb4d53463d81eef0a91bb56f
+- at: 2026-12-27T04:29:08.635110+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1774"]}'
+- at: 2026-12-27T04:29:22.068848+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-27T04:29:22.571654+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
 fix_provider: claude

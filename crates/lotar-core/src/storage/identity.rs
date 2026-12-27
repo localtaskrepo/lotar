@@ -4,8 +4,9 @@
 //! dash-separated segment. The project prefix may itself contain dashes
 //! (`ABC-OPS-12` -> project `ABC-OPS`, number `12`), may start with a digit,
 //! and may contain Unicode letters; its grammar is exactly
-//! [`crate::storage::safety::is_valid_project_prefix`]. Prefixes are exact
-//! case: IDs are never folded, and lookups do not match `abc` against `ABC`.
+//! [`crate::storage::safety::is_valid_project_prefix`]. Parsing and [`resolve`]
+//! take a prefix in its exact case; an ID someone typed first goes through
+//! [`crate::storage::moves::follow`], which finds `ABC-1` for `abc-1`.
 //!
 //! Leading zeros in the numeric suffix are a deliberate padded-alias spelling:
 //! `TP-001` and `TP-1` denote the same task file `TP/1.yml`. Malformed IDs
@@ -155,11 +156,24 @@ impl TaskId {
         out.dedup();
         out
     }
+
+    /// The stored ID this one means when its prefix is typed in another
+    /// letter case. `None` when a project is spelled exactly this way (it
+    /// wins, with or without this ticket), or when no ticket, or more than
+    /// one, matches.
+    pub fn as_stored(&self, root: &Path) -> Option<Self> {
+        let mut spellings = self.in_any_case(root);
+        if spellings.contains(self) {
+            return None;
+        }
+        spellings.retain(|id| !id.locate(root).is_empty());
+        if spellings.len() == 1 { spellings.pop() } else { None }
+    }
 }
 
 /// Whether `parent` holds a directory named exactly `name` (by listing, so
 /// a case-insensitive filesystem cannot match another spelling).
-fn has_exact_child_dir(parent: &Path, name: &str) -> bool {
+pub(crate) fn has_exact_child_dir(parent: &Path, name: &str) -> bool {
     let direct = parent.join(name);
     if !direct.is_dir() {
         return false;

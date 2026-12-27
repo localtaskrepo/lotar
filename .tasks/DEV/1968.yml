@@ -1,17 +1,17 @@
 title: 'lotar verify --strict fails without default.project: every prefix ''conflicts with existing prefix'', and real clashes are missed'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T03:45:07.935322+00:00
-modified: 2026-12-27T04:27:40.004801+00:00
+modified: 2026-12-27T04:33:38.636583+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1967
   - DEV-1969
   - DEV-1970
+  - DEV-1523
 comments:
 - date: 2026-12-27T03:50:46.983735+00:00
   author: claude
@@ -80,9 +80,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52053856170, on `b885482641cc` before a clean rebase'
+- date: 2026-12-27T04:33:32.251072+00:00
+  author: automation
+  text: DEV-1968 is on main (`@localtaskrepo/lotar` at `06b0c1f8d`, `step lotar` at `6ce73249a`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 06b0c1f8d6f3b1428587e2e24018fa8eb1a91b27
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae877ef23ecccfe5fb5f17ae0eb24b78c2f9bbde7669f5a60744fa768421db5ae
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5e9b216b1cc4a12f46bd84c7041db7688ea2aa5754facbcc09771c450afcd2f0
+releases:
+- 34
 description: |-
   In a workspace without `default.project`, `lotar verify` warns about every project: its prefix "conflicts with existing prefix ''". `lotar verify --strict` then fails. With `default.project` set, real clashes between two other projects go unreported. Found in the spare pass DEV-1967 with `0.18.0-next.52`.
 
@@ -105,7 +117,6 @@ description: |-
 tags:
 - cli
 - spare
-- live-pending
 history:
 - at: 2026-12-27T03:45:10.836714+00:00
   actor: claude
@@ -207,4 +218,37 @@ history:
   - field: tags
     old: cli, spare
     new: cli, spare, live-pending
+- at: 2026-12-27T04:33:31.706388+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T04:33:32.769094+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T04:33:33.456084+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-pending
+    new: cli, spare, live-closing
+- at: 2026-12-27T04:33:34.939396+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T04:33:38.111517+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T04:33:38.636583+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-closing
+    new: cli, spare
 fix_provider: claude

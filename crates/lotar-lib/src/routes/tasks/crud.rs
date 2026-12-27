@@ -359,6 +359,8 @@ pub(super) fn register(api_server: &mut ApiServer) {
         if payload.id.trim().is_empty() {
             return bad_request("Missing id".into());
         }
+        // The ticket's own ID, looked up while its file is there.
+        let id = crate::storage::moves::current_id(&resolver.path, &payload.id);
         let (outcome, changed) =
             match TaskService::delete_with_receipt(&mut storage, payload.id.trim(), req.query.get("project").map(|s| s.as_str()), payload.hard) {
                 Ok(value) => value,
@@ -370,13 +372,12 @@ pub(super) fn register(api_server: &mut ApiServer) {
                 }
             };
         if changed {
-            // Emit the CANONICAL id: a padded request alias (TP-001) must not
+            // Emit the CANONICAL id: a padded or lowercase request alias must not
             // leak into UI event streams as a stale identity. Soft and hard
             // deletion both surface as task_deleted; the tombstone state and
             // the physical file removal are distinguished by the response.
-            let canonical_id = crate::storage::TaskId::parse(payload.id.trim()).map(|parsed| parsed.canonical()).unwrap_or_else(|_| payload.id.clone());
             let actor = crate::utils::identity::resolve_current_user(None);
-            crate::api_events::emit_task_deleted(&canonical_id, actor.as_deref());
+            crate::api_events::emit_task_deleted(&id, actor.as_deref());
         }
         ok_json(200, json!({"data": outcome}))
     });

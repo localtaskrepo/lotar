@@ -189,7 +189,7 @@ impl AttachmentService {
     /// entry) must never trigger store reclamation. Repository `file`
     /// entries are never touched by this call.
     pub fn detach_managed_reference(storage: &mut Storage, task_id: &str, stored_name: &str) -> LoTaRResult<ReferenceMutationOutcome> {
-        ReferenceService::parse_task_id(task_id)?;
+        let task_id = &ReferenceService::current_task_id(storage, task_id)?;
         let name = Self::validate_managed_name(stored_name)?.to_string();
 
         // Reference-only detach: works for missing/stale blobs (idempotent
@@ -527,7 +527,7 @@ impl AttachmentService {
     /// [`Self::attach_managed_reference`] for several names in one write of
     /// the task, with one history entry; names already attached are skipped.
     fn attach_managed_references(storage: &mut Storage, task_id: &str, stored_names: &[String]) -> LoTaRResult<ReferenceMutationOutcome> {
-        ReferenceService::parse_task_id(task_id)?;
+        let task_id = &ReferenceService::current_task_id(storage, task_id)?;
         let names = stored_names.iter().map(|name| Self::validate_managed_name(name).map(str::to_string)).collect::<LoTaRResult<Vec<_>>>()?;
 
         ReferenceService::commit_reference_change(storage, task_id, "attachment", true, move |task, changed_values| {
@@ -548,7 +548,7 @@ impl AttachmentService {
     /// and the retired references are detached. Like a detach, the retired
     /// blobs stay in the store. A retired name equal to `current` is kept.
     pub fn replace_managed_references(storage: &mut Storage, task_id: &str, current: &str, retired: &[String]) -> LoTaRResult<ReferenceMutationOutcome> {
-        ReferenceService::parse_task_id(task_id)?;
+        let task_id = &ReferenceService::current_task_id(storage, task_id)?;
         let current = Self::validate_managed_name(current)?.to_string();
         let mut retired_names = Vec::new();
         for name in retired {
@@ -587,6 +587,7 @@ impl AttachmentService {
     /// exactly once; links and other references keep their positions, and
     /// attachments fill the slots attachments held before.
     pub fn reorder_attachments(storage: &mut Storage, task_id: &str, order: &[String]) -> LoTaRResult<ReferenceMutationOutcome> {
+        let task_id = &ReferenceService::current_task_id(storage, task_id)?;
         let canonical = ReferenceService::parse_task_id(task_id)?.canonical();
         crate::services::task_service::TaskService::ensure_local_task(storage, task_id)?;
         let root_path = storage.root_path.clone();

@@ -44,7 +44,7 @@ pub(crate) fn handle_agent_run(req: JsonRpcRequest) -> JsonRpcResponse {
         Ok(body) => body,
         Err(e) => return err(req.id, -32603, &e.to_string(), None),
     };
-    let project = crate::storage::TaskId::parse(create_req.ticket_id.trim()).ok().map(|id| id.project);
+    let project = crate::services::instance_writes::project_of(&resolver.path, &create_req.ticket_id);
     let started = match crate::services::instance_writes::send(&resolver.path, project.as_deref(), &|_| {}, "/api/jobs", &body) {
         Some(answer) => answer.and_then(|mut answer| {
             serde_json::from_value(answer["data"]["job"].take()).map_err(|e| crate::errors::LoTaRError::SerializationError(e.to_string()))

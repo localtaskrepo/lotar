@@ -1,15 +1,45 @@
 title: lotar sprint start warns 'pass --force to proceed' after it already started the sprint, and --force doesn't stop the overlap warning
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T04:26:21.261502+00:00
-modified: 2026-12-27T04:27:52.752889+00:00
+modified: 2026-12-27T04:35:17.474570+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1977
+comments:
+- date: 2026-12-27T04:35:17.474570+00:00
+  author: claude
+  text: |-
+    Both `sprint start` warnings now say they don't stop the start and that `--no-warn` hides them; neither mentions `--force`.
+
+    - New ending of both: `This does not stop the start; --no-warn hides the warning.` The running sprints are still named.
+    - `--force` only overrides a recorded start: it no longer hides the warning for a start more than 12 hours ahead.
+    - Unchanged: the sprint starts and exits 0; a recorded start is still refused without `--force`, with the hint.
+    - Tests: the overlap and the far-ahead test each cover plain, `--force`, and `--force --no-warn`; both failed before the fix. `--no-warn` alone is covered by `sprint_no_warn_suppresses_lifecycle_warnings`.
+    - `docs/help/sprints.md` says the same.
+    - No overlap with `main` or with running threads.
+  report:
+    commits:
+    - hash: 697b5d38c
+      what: correct both sprint start warnings, --force no longer hides one
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^cli_sprint_basic_test::/)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites (test:agent, smoke)
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261227T042753.613Z-28
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae3e94718c6f9a4a77ddfd9e3dfb7fbd9427cc8005db69a02286a8a2ef3e6773a
 description: |-
   `lotar sprint start` prints two warnings that tell the user to pass `--force`, as if the start had been held back. The sprint is started anyway, and `--force` doesn't do what the overlap warning says. Found in the spare pass DEV-1977 with `0.18.0-next.53` in a scratch project; the code on `main` (`7d8d51d05`) is the same.
 
@@ -34,11 +64,11 @@ description: |-
 
   ## Done when
 
-  - [ ] The overlap warning of `sprint start` names the running sprints, doesn't mention `--force`, and names `--no-warn` as the way to hide it.
-  - [ ] The warning for a start more than 12 hours ahead says the same about `--no-warn` and doesn't ask for `--force` "to proceed".
-  - [ ] `--force` only overrides a recorded start, as documented: with `--force` and without `--no-warn`, both warnings still appear. `--no-warn` hides both, also together with `--force`.
-  - [ ] Unchanged: a start with either warning still starts the sprint and exits 0; a sprint that has a recorded start is still refused without `--force`, with the hint to use it.
-  - [ ] A test per warning, with and without `--force` and `--no-warn`, failing before the fix; `docs/help/sprints.md` agrees.
+  - [x] The overlap warning of `sprint start` names the running sprints, doesn't mention `--force`, and names `--no-warn` as the way to hide it.
+  - [x] The warning for a start more than 12 hours ahead says the same about `--no-warn` and doesn't ask for `--force` "to proceed".
+  - [x] `--force` only overrides a recorded start, as documented: with `--force` and without `--no-warn`, both warnings still appear. `--no-warn` hides both, also together with `--force`.
+  - [x] Unchanged: a start with either warning still starts the sprint and exits 0; a sprint that has a recorded start is still refused without `--force`, with the hint to use it.
+  - [x] A test per warning, with and without `--force` and `--no-warn`, failing before the fix; `docs/help/sprints.md` agrees.
 tags:
 - cli
 - spare
@@ -59,3 +89,39 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T04:30:28.073839+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T04:30:30.836988+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae3e94718c6f9a4a77ddfd9e3dfb7fbd9427cc8005db69a02286a8a2ef3e6773a
+- at: 2026-12-27T04:35:15.418926+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T04:35:15.844206+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T04:35:16.282446+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T04:35:16.715039+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T04:35:17.137078+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines

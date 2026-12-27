@@ -347,7 +347,8 @@ pub(crate) fn handle_task_update(req: JsonRpcRequest) -> JsonRpcResponse {
 
     // The service validates the enum values against the task's project; a
     // rejected one gets suggestions from the same project's hints.
-    let project_prefix = crate::storage::TaskId::parse(id).map(|parsed| parsed.project).unwrap_or_default();
+    let current = crate::storage::moves::current_id(&resolver.path, id);
+    let project_prefix = crate::storage::TaskId::parse(&current).map(|parsed| parsed.project).unwrap_or_default();
     let project_cfg = crate::config::resolution::config_for_project(resolver.path.as_path(), Some(project_prefix.as_str()))
         .unwrap_or_else(|_| crate::config::types::ResolvedConfig::from_global(crate::config::types::GlobalConfig::default()));
     let enum_hints = enum_hints_for_project(resolver.path.as_path(), Some(&project_prefix));
@@ -428,15 +429,15 @@ pub(crate) fn handle_task_comment_add(req: JsonRpcRequest) -> JsonRpcResponse {
         Some(open) => json!({
             "status": "skipped",
             "action": "comment_add",
-            "id": id,
+            "id": added.dto.id,
             "open_question": open,
-            "message": format!("Not posted: {id} has this question open since {open}"),
+            "message": format!("Not posted: {} has this question open since {open}", added.dto.id),
             "task": added.dto,
         }),
         None => json!({
             "status": "ok",
             "action": "comment_add",
-            "id": id,
+            "id": added.dto.id,
             "task": added.dto,
         }),
     };
@@ -476,7 +477,7 @@ pub(crate) fn handle_task_comment_update(req: JsonRpcRequest) -> JsonRpcResponse
     let payload = json!({
         "status": "ok",
         "action": "comment_update",
-        "id": id,
+        "id": dto.id,
         "index": index,
         "task": dto,
     });
@@ -517,7 +518,7 @@ fn comment_deleted(req: JsonRpcRequest, delete: bool) -> JsonRpcResponse {
     let payload = json!({
         "status": "ok",
         "action": if delete { "comment_delete" } else { "comment_restore" },
-        "id": id,
+        "id": receipt.dto.id,
         "index": index,
         "changed": receipt.changed,
         "task": receipt.dto,

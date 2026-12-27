@@ -28,9 +28,11 @@ pub(super) fn register(api_server: &mut ApiServer) {
 
         let base_config = try_response!(load_merged_config(&resolver));
 
+        let task_id = &crate::storage::moves::current_id(&resolver.path, &payload.id);
+
         // Apply per-project overrides using the canonical ID prefix (final
         // numeric suffix split, so hyphenated prefixes like ABC-OPS resolve fully)
-        let config = match crate::storage::TaskId::parse(payload.id.trim()) {
+        let config = match crate::storage::TaskId::parse(task_id) {
             Ok(parsed) => resolution::get_project_config(&base_config, &parsed.project, resolver.path.as_path()).unwrap_or(base_config),
             Err(_) => base_config,
         };
@@ -54,7 +56,6 @@ pub(super) fn register(api_server: &mut ApiServer) {
         // the ID must be canonical, exist exactly once, and be mutable from this
         // workspace (uploads attach a reference, which is a mutation). Nested,
         // unknown, or ambiguous targets must not leave orphaned upload files.
-        let task_id = payload.id.trim();
         if let Err(err) = crate::storage::TaskId::parse(task_id) {
             return bad_request(format!("Invalid task ID: {err}"));
         }
@@ -137,8 +138,9 @@ pub(super) fn register(api_server: &mut ApiServer) {
         let resolver = try_response!(resolve_tasks_dir());
 
         let base_config = try_response!(load_merged_config(&resolver));
+        let task_id = &crate::storage::moves::current_id(&resolver.path, &payload.id);
 
-        let config = match crate::storage::TaskId::parse(payload.id.trim()) {
+        let config = match crate::storage::TaskId::parse(task_id) {
             Ok(parsed) => resolution::get_project_config(&base_config, &parsed.project, resolver.path.as_path()).unwrap_or(base_config),
             Err(_) => base_config,
         };
@@ -162,7 +164,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
                 Err(e) => return map_lotar_error(e),
             };
 
-            match AttachmentService::detach_managed_reference(&mut storage, &payload.id, &payload.stored_path) {
+            match AttachmentService::detach_managed_reference(&mut storage, task_id, &payload.stored_path) {
                 Ok(outcome) => {
                     // Typed-membership gate before any blob cleanup (DEV-61):
                     // only a task that actually carried the managed attachment

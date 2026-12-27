@@ -715,13 +715,13 @@ struct ChildIndex {
 
 fn child_index(root: &Path) -> ChildIndex {
     let mut index = ChildIndex::default();
+    let moves = crate::storage::moves::MoveResolver::new(root);
     for (id, task, _) in crate::storage::manager::Storage::open_read_only(root).summaries_located() {
         if task.deleted_at.is_some() || task.moved_to.is_some() {
             continue;
         }
         if let Some(parent) = &task.parent {
-            let parent = crate::storage::moves::follow(root, parent).ok().flatten().unwrap_or_else(|| parent.clone());
-            index.children.entry(parent.to_ascii_uppercase()).or_default().push(id.clone());
+            index.children.entry(moves.current(parent).to_ascii_uppercase()).or_default().push(id.clone());
         }
         let own = task.children.into_iter().filter(|child| !crate::storage::identity::aliases_match(child, &id));
         index.children.entry(id.to_ascii_uppercase()).or_default().extend(own);

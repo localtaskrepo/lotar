@@ -66,7 +66,7 @@ impl AutomationHandler {
         let event: AutomationEvent = args.event.parse()?;
 
         let result = AutomationService::simulate(resolver.path.as_path(), &args.ticket, event)?;
-        let project = crate::storage::TaskId::parse(&args.ticket).ok().map(|parsed| parsed.project);
+        let project = crate::services::instance_writes::project_of(&resolver.path, &args.ticket);
         let shared_note = AutomationService::shared_rules_note(resolver.path.as_path(), project.as_deref()).ok().flatten();
 
         if matches!(renderer.format, OutputFormat::Json) {
@@ -85,7 +85,11 @@ impl AutomationHandler {
         }
 
         if !result.matched {
-            renderer.emit_info(format_args!("No automation rules matched ticket {} for event '{}'.", args.ticket, args.event));
+            renderer.emit_info(format_args!(
+                "No automation rules matched ticket {} for event '{}'.",
+                crate::storage::moves::current_id(&resolver.path, &args.ticket),
+                args.event
+            ));
             for warning in &result.warnings {
                 renderer.emit_info(format_args!("  note: {warning}"));
             }

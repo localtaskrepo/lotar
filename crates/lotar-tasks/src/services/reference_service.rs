@@ -72,6 +72,7 @@ impl ReferenceService {
     where
         F: FnOnce(&mut Task, &mut Vec<String>) -> bool,
     {
+        let task_id = &Self::current_task_id(storage, task_id)?;
         let canonical = Self::parse_task_id(task_id)?.canonical();
         TaskService::ensure_local_task(storage, task_id)?;
 
@@ -146,7 +147,7 @@ impl ReferenceService {
     }
 
     pub fn attach_link_reference(storage: &mut Storage, task_id: &str, url: &str) -> LoTaRResult<ReferenceMutationOutcome> {
-        Self::parse_task_id(task_id)?;
+        let task_id = &Self::current_task_id(storage, task_id)?;
         let trimmed = required_value(url, "Missing url", Some("Link reference"))?;
         if has_refused_scheme(trimmed) {
             return Err(LoTaRError::ValidationError("Link reference protocol is not allowed".to_string()));
@@ -155,13 +156,13 @@ impl ReferenceService {
     }
 
     pub fn detach_link_reference(storage: &mut Storage, task_id: &str, url: &str) -> LoTaRResult<ReferenceMutationOutcome> {
-        Self::parse_task_id(task_id)?;
+        let task_id = &Self::current_task_id(storage, task_id)?;
         let trimmed = required_value(url, "Missing url", None)?;
         Self::remove_reference(storage, task_id, LINK, trimmed.to_string())
     }
 
     pub fn attach_code_reference(storage: &mut Storage, repo_root: &Path, task_id: &str, code: &str) -> LoTaRResult<ReferenceMutationOutcome> {
-        Self::parse_task_id(task_id)?;
+        let task_id = &Self::current_task_id(storage, task_id)?;
         let trimmed = required_value(code, "Missing code reference", Some("Code reference"))?;
 
         let (raw_path, _, _) = Self::split_reference(trimmed);
@@ -205,7 +206,7 @@ impl ReferenceService {
     }
 
     pub fn detach_code_reference(storage: &mut Storage, task_id: &str, code: &str) -> LoTaRResult<ReferenceMutationOutcome> {
-        Self::parse_task_id(task_id)?;
+        let task_id = &Self::current_task_id(storage, task_id)?;
         let trimmed = required_value(code, "Missing code reference", None)?;
 
         // Match the stored form whether it was saved as `#2-3` or `#L2-L3`.
@@ -243,21 +244,21 @@ impl ReferenceService {
     }
 
     pub fn attach_platform_reference(storage: &mut Storage, task_id: &str, kind: &str, value: &str) -> LoTaRResult<ReferenceMutationOutcome> {
-        Self::parse_task_id(task_id)?;
+        let task_id = &Self::current_task_id(storage, task_id)?;
         let trimmed = required_value(value, "Missing reference value", Some("Reference value"))?;
         let (slot, normalized) = platform_reference(kind, trimmed)?;
         Self::add_reference(storage, task_id, slot, normalized)
     }
 
     pub fn detach_platform_reference(storage: &mut Storage, task_id: &str, kind: &str, value: &str) -> LoTaRResult<ReferenceMutationOutcome> {
-        Self::parse_task_id(task_id)?;
+        let task_id = &Self::current_task_id(storage, task_id)?;
         let trimmed = required_value(value, "Missing reference value", None)?;
         let (slot, normalized) = platform_reference(kind, trimmed)?;
         Self::remove_reference(storage, task_id, slot, normalized)
     }
 
     pub fn attach_file_reference(storage: &mut Storage, repo_root: &Path, task_id: &str, file: &str) -> LoTaRResult<ReferenceMutationOutcome> {
-        Self::parse_task_id(task_id)?;
+        let task_id = &Self::current_task_id(storage, task_id)?;
         let trimmed = required_value(file, "Missing file reference", Some("File reference"))?;
         let repo_root_canonical = canonical_root(repo_root);
         let resolved = Self::resolve_path(&repo_root_canonical, trimmed).map_err(LoTaRError::ValidationError)?;
@@ -266,7 +267,7 @@ impl ReferenceService {
     }
 
     pub fn detach_file_reference(storage: &mut Storage, repo_root: &Path, task_id: &str, file: &str) -> LoTaRResult<ReferenceMutationOutcome> {
-        Self::parse_task_id(task_id)?;
+        let task_id = &Self::current_task_id(storage, task_id)?;
         let trimmed = required_value(file, "Missing file reference", None)?;
         let repo_root_canonical = canonical_root(repo_root);
         // A path that no longer resolves is matched as typed.
@@ -321,6 +322,14 @@ impl ReferenceService {
             return Err(LoTaRError::InvalidTaskId(task_id.to_string()));
         }
         Ok(parsed)
+    }
+
+    /// The ID of the task `task_id` names today, typed in any letter case or
+    /// an old ID of a moved one. An unknown ID stays as typed, a malformed
+    /// one is refused as by [`Self::parse_task_id`].
+    pub(crate) fn current_task_id(storage: &Storage, task_id: &str) -> LoTaRResult<String> {
+        Self::parse_task_id(task_id)?;
+        TaskService::follow_moves(storage, task_id, None).map(|(id, _)| id)
     }
 
     /// Repository `file` references must never point into the configured

@@ -526,7 +526,7 @@ fn record_takes_ids_in_any_case_and_repairs_a_redirect_to_a_missing_ticket() {
     // As the bug left it: the stub names an ID no ticket has. The rest of
     // the stub, such as its remote issue, stays.
     let path = ws.tasks.join("DEV/3.yml");
-    let broken = std::fs::read_to_string(&path).unwrap().replace("OPS-7", "ops-7") + "references:\n- github: acme/app#4\n";
+    let broken = std::fs::read_to_string(&path).unwrap().replace("OPS-7", "OPS-77") + "references:\n- github: acme/app#4\n";
     std::fs::write(&path, broken).unwrap();
     fails(&ws, &["show", "DEV-3"]);
     let out = ok(&ws, &["task", "move", "DEV-3", "--record", "OPS-7"]);

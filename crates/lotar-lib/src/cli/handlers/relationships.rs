@@ -155,7 +155,7 @@ fn add_links(
     note: &dyn Fn(&str),
 ) -> LoTaRResult<crate::api_types::RelationshipAddResponse> {
     let body = serde_json::to_value(request).map_err(|e| crate::errors::LoTaRError::SerializationError(e.to_string()))?;
-    let project = crate::storage::TaskId::parse(&request.source).ok().map(|id| id.project);
+    let project = crate::services::instance_writes::project_of(&storage.root_path, &request.source);
     crate::services::instance_writes::forward(&storage.root_path, project.as_deref(), note, "/api/relationships/add", &body, || {
         crate::services::relationships::add_links(storage, request)
     })
@@ -181,7 +181,7 @@ pub(crate) fn mutate(
     note: &dyn Fn(&str),
 ) -> crate::errors::LoTaRResult<crate::api_types::RelationshipMutationResponse> {
     let body = serde_json::to_value(request).map_err(|e| crate::errors::LoTaRError::SerializationError(e.to_string()))?;
-    let project = crate::storage::TaskId::parse(&request.source).ok().map(|id| id.project);
+    let project = crate::services::instance_writes::project_of(&storage.root_path, &request.source);
     crate::services::instance_writes::forward(&storage.root_path, project.as_deref(), note, "/api/relationships/mutate", &body, || {
         crate::services::relationships::mutate(storage, request)
     })

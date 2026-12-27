@@ -113,12 +113,9 @@ type Listing = HashMap<String, Option<(TaskSummary, PathBuf)>>;
 fn scan(storage: &Storage) -> (HashMap<String, Vec<String>>, Listing) {
     let mut index: HashMap<String, Vec<String>> = HashMap::new();
     let mut listed = Listing::new();
+    let moves = crate::storage::moves::MoveResolver::new(&storage.root_path);
     for (id, task, root) in storage.summaries_located() {
-        let parent = task
-            .parent
-            .as_deref()
-            .filter(|_| task.moved_to.is_none())
-            .map(|parent| crate::storage::moves::follow(&storage.root_path, parent).ok().flatten().unwrap_or_else(|| parent.to_string()));
+        let parent = task.parent.as_deref().filter(|_| task.moved_to.is_none()).map(|parent| moves.current(parent));
         if let Some(parsed) = parent.and_then(|parent| TaskId::parse(&parent).ok()) {
             index.entry(parsed.canonical()).or_default().push(id.clone());
         }

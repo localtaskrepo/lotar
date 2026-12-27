@@ -82,7 +82,7 @@ impl AgentJobService {
     /// and exits 0.
     pub fn queue_job(req: AgentJobCreateRequest, tasks_dir: &std::path::Path) -> LoTaRResult<AgentJob> {
         Self::preflight(&req, tasks_dir)?;
-        let ticket_id = crate::storage::TaskId::parse(req.ticket_id.trim()).map(|id| id.canonical()).unwrap_or_else(|_| req.ticket_id.trim().to_string());
+        let ticket_id = crate::storage::moves::current_id(tasks_dir, req.ticket_id.trim());
         let req = AgentJobCreateRequest { ticket_id, ..req };
         let (job_id, queued_at) = (make_job_id(), time::now_rfc3339());
         if !AgentQueueService::enqueue_job(tasks_dir, &req, &job_id, &queued_at)? {

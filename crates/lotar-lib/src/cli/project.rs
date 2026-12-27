@@ -2,7 +2,7 @@ use crate::config::manager::ConfigManager;
 use crate::config::types::ResolvedConfig;
 use crate::errors::LoTaRResult;
 use crate::storage::identity::{NumberScope, is_bare_number};
-use crate::utils::project::{find_project, resolve_project_input};
+use crate::utils::project::{find_project, project_folder, resolve_project_input};
 use crate::workspace::TasksDirectoryResolver;
 
 /// Project detection and resolution logic
@@ -21,7 +21,7 @@ impl ProjectResolver {
     /// Resolve project from task ID, explicit project arg, or default
     pub fn resolve_project(&mut self, task_id: &str, explicit_project: Option<&str>) -> LoTaRResult<String> {
         // Extract project from task ID if present
-        let id_project = self.extract_project_from_task_id(task_id);
+        let id_project = self.extract_project_from_task_id(task_id).map(|prefix| project_folder(&prefix, &self.tasks_dir).unwrap_or(prefix));
 
         match (explicit_project, id_project) {
             // Both explicit project and task ID prefix provided
@@ -178,8 +178,8 @@ impl ProjectResolver {
 }
 
 impl ProjectResolver {
-    /// An old ID of a moved task names the task it became (DEV-183). IDs that
-    /// were never moved, or whose move chain is broken, stay as typed so the
+    /// An ID in any letter case names its ticket, and an old ID of a moved
+    /// one the ticket it became (DEV-183). Unknown IDs, and those whose move chain is broken, stay as typed so the
     /// command's own lookup reports them.
     fn follow_moves(&self, task_id: &str) -> String {
         match crate::storage::moves::follow(&self.tasks_dir, task_id) {

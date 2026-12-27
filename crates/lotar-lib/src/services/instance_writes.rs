@@ -252,7 +252,7 @@ fn forward_receipt(
     body: &serde_json::Value,
     local: impl FnOnce(&mut Storage) -> LoTaRResult<TaskUpdateReceipt>,
 ) -> LoTaRResult<TaskUpdateReceipt> {
-    let project = project.map(str::to_string).or_else(|| crate::storage::TaskId::parse(id).ok().map(|parsed| parsed.project));
+    let project = project.map(str::to_string).or_else(|| project_of(&storage.root_path, id));
     let Some(instance) = instance_for(&storage.root_path, project.as_deref(), note) else {
         return local(storage);
     };
@@ -263,9 +263,9 @@ fn forward_receipt(
     Ok(TaskUpdateReceipt { dto, changed, deferred: None, dropped_job: None })
 }
 
-/// The project of a task id, for the identity the instance gets.
-fn project_of(id: &str) -> Option<String> {
-    crate::storage::TaskId::parse(id).ok().map(|parsed| parsed.project)
+/// The project of the task `id` names today, for the identity the instance gets.
+pub(crate) fn project_of(root: &Path, id: &str) -> Option<String> {
+    crate::storage::TaskId::parse(&crate::storage::moves::current_id(root, id)).ok().map(|parsed| parsed.project)
 }
 
 /// `?project=` for routes that scope an id to a project.
@@ -380,7 +380,7 @@ pub fn add(storage: &mut Storage, mut request: TaskCreate, mut options: AddOptio
 /// [`TaskService::delete_with_options`], through the running instance when one serves the folder.
 pub fn delete(storage: &mut Storage, id: &str, project: Option<&str>, hard: bool, note: &dyn Fn(&str)) -> LoTaRResult<TaskDeleteResponse> {
     let root = storage.root_path.clone();
-    let scope = project.map(str::to_string).or_else(|| project_of(id));
+    let scope = project.map(str::to_string).or_else(|| project_of(&root, id));
     let body = serde_json::json!({"id": id, "hard": hard});
     forward(&root, scope.as_deref(), note, &with_project("/api/tasks/delete", project), &body, || TaskService::delete_with_options(storage, id, project, hard))
 }
@@ -408,7 +408,7 @@ pub fn move_task(storage: &mut Storage, request: &TaskMoveRequest, note: &dyn Fn
     }
     let body = serde_json::to_value(request).map_err(json_error)?;
     let root = storage.root_path.clone();
-    forward(&root, project_of(&request.id).as_deref(), note, "/api/tasks/move", &body, || TaskService::move_task(storage, request))
+    forward(&root, project_of(&root, &request.id).as_deref(), note, "/api/tasks/move", &body, || TaskService::move_task(storage, request))
 }
 
 /// What a comment edit, delete or restore does.
@@ -442,7 +442,7 @@ pub fn update(storage: &mut Storage, id: &str, patch: TaskUpdate, note: &dyn Fn(
 /// [`update`]; with `keep_assignee` the automation rules it fires don't set
 /// another assignee than the patch's (DEV-1596).
 pub fn update_as_named(storage: &mut Storage, id: &str, patch: TaskUpdate, keep_assignee: bool, note: &dyn Fn(&str)) -> LoTaRResult<TaskUpdateReceipt> {
-    let project = project_of(id);
+    let project = project_of(&storage.root_path, id);
     let Some(instance) = instance_for(&storage.root_path, project.as_deref(), note) else {
         return TaskService::update_with_receipt(storage, id, patch, TaskUpdateContext { keep_assignee, ..TaskUpdateContext::default() });
     };
@@ -460,7 +460,7 @@ pub fn update_with_edit(storage: &mut Storage, id: &str, mut patch: TaskUpdate, 
     if edit.is_empty() {
         return update(storage, id, patch, note);
     }
-    let project = project_of(id);
+    let project = project_of(&storage.root_path, id);
     let instance = if patch.description.is_none() { instance_for(&storage.root_path, project.as_deref(), note) } else { None };
     let Some(instance) = instance else {
         // Also refuses an edit next to a new description.
@@ -490,7 +490,7 @@ pub fn update_with_edit(storage: &mut Storage, id: &str, mut patch: TaskUpdate, 
 /// [`TaskService::add_comment_request`], through the running instance when
 /// one serves the folder.
 pub fn comment(storage: &mut Storage, id: &str, request: CommentRequest, note: &dyn Fn(&str)) -> LoTaRResult<AddedComment> {
-    let project = crate::storage::TaskId::parse(id).ok().map(|parsed| parsed.project);
+    let project = project_of(&storage.root_path, id);
     match instance_for(&storage.root_path, project.as_deref(), note) {
         Some(instance) => instance.comment(id, &request),
         None => TaskService::add_comment_request(storage, id, request),

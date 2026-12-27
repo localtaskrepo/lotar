@@ -1,11 +1,10 @@
 title: A default sprint length of 0d or -1d is saved on new sprints, so they end on or before their start
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T03:45:16.874972+00:00
-modified: 2026-12-27T04:27:42.459624+00:00
+modified: 2026-12-27T04:33:27.834563+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -15,6 +14,7 @@ relationships:
   - DEV-1969
   - DEV-1963
   - DEV-1968
+  - DEV-1523
 comments:
 - date: 2026-12-27T03:58:59.033819+00:00
   author: claude
@@ -98,9 +98,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52054925884, on `3969e11c7a02` before a clean rebase'
+- date: 2026-12-27T04:33:20.627407+00:00
+  author: automation
+  text: DEV-1970 is on main (`@localtaskrepo/lotar` at `cb1c4a347`, `step lotar` at `6ce73249a`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: cb1c4a3474ef3b1fec9f77ec3d91d09ca1b3a42b
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A588c72ab5d857e2d153a1c51b63999440741821318eae3a831dca7ea2d2171b9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aceeaaed908ae19303f21c2cb765a25581aa07f5263c67c5584d3d39d20441672
+releases:
+- 34
 description: |-
   A default sprint length that can't work, from a config file or `LOTAR_SPRINTS_DEFAULT_LENGTH`, is copied into every new sprint. `-1d` makes a sprint that ends the day before it starts, without a warning. Found in the spare pass DEV-1967 with `0.18.0-next.52`.
 
@@ -128,7 +140,6 @@ description: |-
 tags:
 - cli
 - spare
-- live-pending
 history:
 - at: 2026-12-27T03:45:19.904587+00:00
   actor: claude
@@ -210,4 +221,37 @@ history:
   - field: tags
     old: cli, spare
     new: cli, spare, live-pending
+- at: 2026-12-27T04:33:19.463674+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T04:33:21.619256+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T04:33:22.683562+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-pending
+    new: cli, spare, live-closing
+- at: 2026-12-27T04:33:24.052313+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T04:33:27.238104+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T04:33:27.834563+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-closing
+    new: cli, spare
 fix_provider: claude

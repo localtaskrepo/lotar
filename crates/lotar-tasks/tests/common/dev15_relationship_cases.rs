@@ -850,11 +850,14 @@ fn dependency_hierarchy_duplicate_cycles_are_separate_and_parent_guard_is_fresh(
 }
 
 #[test]
-fn physical_alias_conflicts_and_exact_case_are_not_silently_resolved() {
+fn ids_in_any_case_are_saved_as_stored_and_physical_alias_conflicts_are_not_resolved() {
     let f = Fixture::new();
     f.write("AA-1", Default::default());
     f.write("AA-2", Default::default());
-    assert!(f.operation("aa-1", "AA-2", RelationshipKind::Dependency, RelationshipOperation::Add).is_err());
+    f.operation("aa-1", "aa-2", RelationshipKind::Dependency, RelationshipOperation::Add).unwrap();
+    assert_eq!(f.task("AA-1").relationships.blocks, ["AA-2"]);
+    assert_eq!(f.task("AA-2").relationships.depends_on, ["AA-1"]);
+    f.operation("AA-1", "AA-2", RelationshipKind::Dependency, RelationshipOperation::Remove).unwrap();
     let path = f.storage.root_path.join("AA/001.yml");
     fs::write(&path, f.bytes("AA-1")).unwrap();
     let report = check(&f.storage, None).unwrap();

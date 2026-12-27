@@ -777,6 +777,7 @@ impl TaskService {
         t.tags = normalize_tags(normalized_tags);
         if let Some(mut rel) = relationships {
             crate::services::external_tasks::qualify_new_task(&storage.root_path, &project, &mut rel);
+            crate::storage::moves::spell_as_stored(&storage.root_path, &mut rel);
             t.relationships = rel;
         }
         if let Some(cf) = custom_fields {
@@ -931,17 +932,19 @@ impl TaskService {
         Self::read(storage, id, project, false)
     }
 
-    /// The ID a request means today (DEV-183). An old ID of a moved task
-    /// follows its move stub to the current ID, and an explicit project that
-    /// named the old ID's project follows along. Anything else passes through
+    /// The ID a request means today (DEV-183), its project typed in any
+    /// letter case. An old ID of a moved task follows its move stub to the
+    /// current ID, and an explicit project that named the old ID's project
+    /// follows along. Anything else passes through
     /// unchanged, so the caller's own lookup reports unknown or malformed IDs
     /// exactly as before. A chain that ends nowhere is reported as missing.
     pub(crate) fn follow_moves(storage: &Storage, id: &str, project: Option<&str>) -> LoTaRResult<(String, Option<String>)> {
         match crate::storage::moves::follow(&storage.root_path, id) {
             Ok(Some(current)) => {
-                let original = TaskId::parse(id.trim()).map(|parsed| parsed.project).ok();
                 let project = match project {
-                    Some(explicit) if Some(explicit) == original.as_deref() => TaskId::parse(&current).ok().map(|parsed| parsed.project),
+                    Some(explicit) if TaskId::parse(id.trim()).is_ok_and(|typed| Self::names_project_of(storage, explicit, &typed)) => {
+                        TaskId::parse(&current).ok().map(|parsed| parsed.project)
+                    }
                     other => other.map(str::to_string),
                 };
                 Ok((current, project))
@@ -949,6 +952,12 @@ impl TaskService {
             Ok(None) => Ok((id.to_string(), project.map(str::to_string))),
             Err(err) => Err(LoTaRError::TaskNotFound(err.to_string())),
         }
+    }
+
+    /// Whether `project` is the project of `id` as typed, or as its folder
+    /// spells it.
+    fn names_project_of(storage: &Storage, project: &str, id: &TaskId) -> bool {
+        project == id.project || id.as_stored(&storage.root_path).is_some_and(|stored| stored.project == project)
     }
 
     /// Fetch a task including its soft-deletion tombstone state (DEV-92).
@@ -1358,10 +1367,13 @@ impl TaskService {
     fn update_composed<F: Fn(&mut crate::types::TaskRelationships, &dyn Fn(&str) -> String)>(
         storage: &mut Storage,
         id: &str,
-        patch: TaskUpdate,
+        mut patch: TaskUpdate,
         context: TaskUpdateContext,
         relationship_delta: Option<F>,
     ) -> LoTaRResult<TaskUpdateReceipt> {
+        if let Some(relationships) = &mut patch.relationships {
+            crate::storage::moves::spell_as_stored(&storage.root_path, relationships);
+        }
         let mut held = TaskUpdate { status: patch.status.clone(), assignee: patch.assignee.clone(), ..TaskUpdate::default() };
         let answering = context.question_answer.is_some();
         let retry_context =
@@ -1743,6 +1755,9 @@ impl TaskService {
     /// held back for a running job. Sprints are not previewed.
     pub fn preview_update(storage: &Storage, id: &str, mut patch: TaskUpdate, edit: &super::description_edit::DescriptionEdit) -> LoTaRResult<(Task, Task)> {
         let (id, _) = Self::follow_moves(storage, id, None)?;
+        if let Some(relationships) = &mut patch.relationships {
+            crate::storage::moves::spell_as_stored(&storage.root_path, relationships);
+        }
         let project = TaskId::parse(&id).map_err(|err| LoTaRError::InvalidTaskId(format!("{id}: {err}")))?.project;
         Self::ensure_updatable(storage, &id)?;
         let existing = storage.get(&id, &project).ok_or_else(|| LoTaRError::TaskNotFound(id.clone()))?;
@@ -2209,7 +2224,7 @@ impl TaskService {
     fn ensure_deletable(storage: &Storage, id: &str, project: Option<&str>) -> LoTaRResult<(String, String)> {
         let parsed = TaskId::parse(id).map_err(|err| LoTaRError::InvalidTaskId(format!("{id}: {err}")))?;
         if let Some(explicit) = project
-            && explicit != parsed.project
+            && !Self::names_project_of(storage, explicit, &parsed)
         {
             return Err(LoTaRError::ValidationError(format!(
                 "Task ID '{id}' belongs to project '{}', not '{explicit}'; refusing to cross projects",

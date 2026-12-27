@@ -33,7 +33,7 @@ pub fn qualify(local_root: &Path, raw: &str) -> Option<String> {
         return None;
     }
     let id = TaskId::parse(raw.trim()).ok()?;
-    if has_project(local_root, &id.project) {
+    if is_local(local_root, &id) {
         return None;
     }
     match repos_with(local_root, &id.project).as_slice() {
@@ -46,9 +46,15 @@ pub fn qualify(local_root: &Path, raw: &str) -> Option<String> {
 /// project is in a local tasks folder, which always wins, or in no repo.
 pub fn candidates(local_root: &Path, raw: &str) -> Vec<String> {
     match TaskId::parse(raw.trim()) {
-        Ok(id) if !has_project(local_root, &id.project) => repos_with(local_root, &id.project),
+        Ok(id) if !is_local(local_root, &id) => repos_with(local_root, &id.project),
         _ => Vec::new(),
     }
+}
+
+/// Whether a local tasks folder holds the ID's project, or its ticket under
+/// another letter case of the project.
+fn is_local(local_root: &Path, id: &TaskId) -> bool {
+    has_project(local_root, &id.project) || id.as_stored(local_root).is_some()
 }
 
 /// The registered repos that hold `project`; one that can't be read holds none.

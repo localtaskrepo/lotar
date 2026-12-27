@@ -1,12 +1,61 @@
 title: 'Spare pass (2026-12-25T07, round 41): repo health and quality for @localtaskrepo/lotar'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-27T04:28:00.235962+00:00
-modified: 2026-12-27T04:28:04.221249+00:00
+modified: 2026-12-27T04:34:21.075781+00:00
 effort: 1.70pt
+relationships:
+  related:
+  - DEV-1982
+  - DEV-123
+  - DEV-1423
+comments:
+- date: 2026-12-27T04:34:06.163442+00:00
+  author: claude
+  text: |-
+    One small bug found and filed; no open security alerts. No code changed, so there is nothing to commit or merge.
+
+    - **DEV-1982** (Low): you can't remove a status, type or priority from the config while a deleted ticket still uses it. The message says to fix that ticket, but a deleted ticket can't be edited. The command line has `--force`; REST has no way around it, and by the code neither has the web UI.
+    - **How tested:** the installed `lotar` `0.18.0-next.53` in scratch projects: how deleted tickets behave in sprints, releases, links, stats and config, plus list filters, history and about 40 REST calls.
+
+    Looked at, nothing to file:
+    - **Dependencies:** 10 small npm updates, plus `mermaid` 13 and TypeScript 7 (DEV-123), wait for your monthly pass. Outdated Cargo crates weren't listed.
+    - **`repos.ts`:** the three known lines: `AGENTS.md` at its 8 KB limit, `.tasks/DEV/automation.yml` three commits behind standards, DEV-1423 past its due date.
+    - **`scorecard.ts`:** ran for the last week; it measures agent work, not this repo.
+    - **Seen, not filed:** `lotar list 'status:todo OR status:done'` finds nothing and gives no hint. The help does say there is no OR between filters.
+
+    **Not looked at:** the web UI in a browser, measured test coverage, repeated code (`jscpd`) and a full comparison of docs and code. Of the four named skills, `security`, `major-upgrades` and `doc-drift` aren't in the standards `skills` folder; `deslop` works on a code diff, and there was none.
+
+    Filed: DEV-1982
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: GitHub alerts (Dependabot, code scanning, secret scanning)
+      result: passed
+      reason: 0 open
+    - command: npx knip
+      result: failed
+      reason: 8 unused exported types, known from earlier passes
+    - command: node scripts/repos.ts lotar
+      result: failed
+      reason: 3 known lines, named in the comment
+    - command: CI on main
+      result: not_run
+      reason: the newest commit's run had not finished; the last finished one, on 7d8d51d05, passed
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+    next: None here; DEV-1982 waits for the planner
+  job: job-20261227T042805.834Z-29
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa815e70eee76e471dac58d64e38f45adb870b2fa20e9b3eefdb98c76475299b7
 description: |-
   Spare-work pass (repo) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -38,3 +87,33 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T04:30:32.426991+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T04:30:34.961871+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa815e70eee76e471dac58d64e38f45adb870b2fa20e9b3eefdb98c76475299b7
+- at: 2026-12-27T04:33:55.577693+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1982"]}'
+- at: 2026-12-27T04:34:07.746152+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-1423"]}'
+- at: 2026-12-27T04:34:21.075781+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

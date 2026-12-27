@@ -175,16 +175,41 @@ impl Inventory {
 
     /// The current ID of a canonical ID: old IDs of moved tasks follow their
     /// stubs (DEV-183), so every relationship naming an old ID means the task
-    /// it became. Loops and overlong chains stop where they are.
+    /// it became. Loops and overlong chains stop where they are. The project
+    /// may be in any letter case.
     pub(super) fn current(&self, canonical: String) -> String {
-        let mut id = canonical;
+        let mut id = self.as_stored(canonical);
         for _ in 0..crate::storage::moves::MAX_MOVE_HOPS {
             match self.moved.get(&id) {
-                Some(next) if next != &id => id = next.clone(),
+                Some(next) if next != &id => id = self.as_stored(next.clone()),
                 _ => break,
             }
         }
         id
+    }
+
+    /// [`TaskId::as_stored`] from the files read, else the ID as it is.
+    fn as_stored(&self, id: String) -> String {
+        if self.records.contains_key(&id) {
+            return id;
+        }
+        let Ok(typed) = TaskId::parse(&id) else {
+            return id;
+        };
+        let projects: BTreeSet<&String> = self.sources.values().flatten().collect();
+        if projects.contains(&typed.project) {
+            return id;
+        }
+        let mut stored = projects
+            .into_iter()
+            .map(|project| TaskId { project: project.clone(), number: typed.number })
+            .filter(|other| other.same_in_any_case(&typed))
+            .map(|other| other.canonical())
+            .filter(|other| self.records.contains_key(other));
+        match (stored.next(), stored.next()) {
+            (Some(only), None) => only,
+            _ => id,
+        }
     }
 
     pub(super) fn unique(&self, id: &str) -> Option<&Record> {

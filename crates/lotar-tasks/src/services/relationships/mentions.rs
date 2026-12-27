@@ -65,6 +65,8 @@ pub(crate) fn link_mentions(storage: &Storage, id: &str, text: &str, previous: &
     for old in mentioned_ids(previous) {
         mentioned.remove(&old);
     }
+    // In prose only the exact ID is a mention: `step-2` is no ticket of STEP.
+    mentioned.retain(|word| TaskId::parse(word).is_ok_and(|id| id.as_stored(&storage.root_path).is_none()));
     if mentioned.is_empty() {
         return Ok(false);
     }
