@@ -1,0 +1,59 @@
+title: lotar init --project saves a default status or priority the project doesn't have without a warning, unless the lists are set in the same run
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T09:56:05.118739+00:00
+modified: 2026-12-27T09:56:36.079577+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2048
+  - DEV-1933
+description: |-
+  `lotar init --project` warns about a default status or priority that isn't in the list only when the new project's own config sets that list. When the list comes from the global config or the built-in defaults, it says nothing. Found in the spare pass DEV-2048 with `0.18.0-next.58`.
+
+  ## Found
+
+  In a scratch workspace:
+
+  - `lotar init -y --project=a1 --default-status Nope` prints no warning and writes `default.status: Nope`. The `--dry-run` prints none either.
+  - `lotar init -y --project=a3 --default-priority Nope` prints none.
+  - With `issue.states: [Open, Closed]` in the global config, `lotar init -y --project=b2 --default-status Todo` prints none.
+  - `lotar config validate --project=<PREFIX>` then warns for each: "Resolved default status not found in resolved issue states" (or priority). `lotar add` in `A1` warns too, and uses `Todo`.
+  - With `--states A,B` or `--workflow agile` in the same command, the warning does appear.
+
+  ## Where
+
+  `check_project_config` in `crates/lotar-lib/src/cli/handlers/config/init/mod.rs` runs `validate_project_config` only. `check_global_config` next to it (DEV-1933) also merges `validate_resolved_config`.
+
+  ## Done when
+
+  - [ ] Failing tests first: a default status against the built-in list, a default priority against the built-in list, and a default status against a list from the global config.
+  - [ ] `lotar init --project` and `lotar config init --project` show the warnings about default status and priority that `lotar config validate --project` would show for the config they write. They still write it, as with `--states`.
+  - [ ] `--dry-run` shows the same warnings.
+  - [ ] Each problem gives one warning, not two, also with `--states` or `--workflow` in the same command.
+  - [ ] A default in another letter case (`--default-priority high`) gives no warning, and neither does a plain `lotar init` without default flags.
+  - [ ] A status or priority that is in the global config's list gives no warning.
+  - [ ] `docs/help/config.md` (init) says so for projects, as it does for `--global`.
+tags:
+- config
+- spare
+history:
+- at: 2026-12-27T09:56:06.295565+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T09:56:35.905154+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: config
+    new: config, spare
+- at: 2026-12-27T09:56:36.079577+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

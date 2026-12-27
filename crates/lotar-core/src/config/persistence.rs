@@ -56,13 +56,8 @@ pub fn load_home_config() -> Result<GlobalConfig, ConfigError> {
     let path = crate::utils::paths::home_config_path().ok_or(ConfigError::Io(std::io::Error::new(std::io::ErrorKind::NotFound, "Home directory not found")))?;
     warn_insecure_home_config_permissions(&path);
     let mut loaded = load_config_file(&path);
-    match &loaded {
-        Err(ConfigError::ParseError(detail)) => warn_ignored_home_config("Home config", &format!("{detail}. Run lotar config validate")),
-        Err(ConfigError::Io(detail)) => warn_ignored_home_config(
-            &format!("Home config {}", path.display()),
-            &format!("{detail}. Rerun outside the agent's sandbox or fix the file's permissions"),
-        ),
-        _ => {}
+    if let Err(err) = &loaded {
+        warn_ignored_config("Home config", &path, err);
     }
     if let Ok(config) = &mut loaded {
         crate::config::section::resolve_repo_names(config);
@@ -70,15 +65,22 @@ pub fn load_home_config() -> Result<GlobalConfig, ConfigError> {
     loaded
 }
 
-/// A home config that does not parse (DEV-883) or can't be read, as in an agent sandbox that denies it (DEV-1170),
-/// is skipped as a whole, its agent profiles too: say so once per run.
-fn warn_ignored_home_config(what: &str, detail: &str) {
-    static WARNED: std::sync::OnceLock<()> = std::sync::OnceLock::new();
-    if WARNED.set(()).is_err() || crate::env::test_silent() {
+/// A config file that does not parse (DEV-883, DEV-2035) or can't be read, as in an agent sandbox that denies it
+/// (DEV-1170), is skipped as a whole, its agent profiles too: say so once per run. A missing file is no error.
+pub(crate) fn warn_ignored_config(what: &str, path: &Path, err: &ConfigError) {
+    static WARNED: std::sync::Mutex<std::collections::BTreeSet<String>> = std::sync::Mutex::new(std::collections::BTreeSet::new());
+    let warning = match err {
+        ConfigError::FileNotFound(_) => return,
+        ConfigError::Io(detail) => {
+            format!("{what} {} is ignored: {detail}. Rerun outside the agent's sandbox or fix the file's permissions.", path.display())
+        }
+        // These name the file themselves.
+        ConfigError::ParseError(detail) | ConfigError::PolicyError(detail) => format!("{what} is ignored: {detail}. Run lotar config validate."),
+    };
+    if crate::env::test_silent() || !WARNED.lock().is_ok_and(|mut warned| warned.insert(warning.clone())) {
         return;
     }
-    let renderer = crate::output::OutputRenderer::new(crate::output::OutputFormat::Text, crate::output::LogLevel::Warn);
-    renderer.emit_warning(format!("{what} is ignored: {detail}."));
+    crate::output::OutputRenderer::new(crate::output::OutputFormat::Text, crate::output::LogLevel::Warn).emit_warning(warning);
 }
 
 /// Load home configuration with optional path override

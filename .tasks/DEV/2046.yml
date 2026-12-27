@@ -1,15 +1,45 @@
 title: Assigning @ME or @Me gives the ticket to a person named ME, where the list filter reads it as you
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T09:22:16.675860+00:00
-modified: 2026-12-27T09:51:37.819315+00:00
+modified: 2026-12-27T10:00:49.224250+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2043
+  - DEV-1992
+  - DEV-2034
+comments:
+- date: 2026-12-27T10:00:38.889398+00:00
+  author: claude
+  text: |-
+    `@ME`, `@Me` and ` @me ` now mean you everywhere a ticket's assignee or reporter is written.
+
+    - **Cause:** two shared helpers compared `@me` exactly. `is_builtin_directive` (`crates/lotar-core/src/utils/member.rs`) now ignores case and spaces. The list filter, `lotar add` preview and other places with their own comparison use it too.
+    - **Question options:** an option that sets `@ME` had its own exact comparison; it now also means whoever answers.
+    - **`lotar automation simulate`:** says "current user" for any spelling. New: it says so for the reporter as well, where it showed `'@me'` before.
+    - **Unchanged:** `me` without `@` is a name. `@me` stays you even with an agent profile named `me`. A profile written `ME` can no longer be assigned as `@ME`: that is you now, as the list filter already read it.
+    - **Tests:** `crates/lotar-lib/tests/dev2046_me_letter_case_test.rs`, 9 tests over CLI, REST, MCP, config defaults, a rule, `members` and no identity. 7 failed before the fix. `lotar scan` with `@ME` has no test of its own; it uses the same helpers.
+    - **Overlap:** DEV-2034 (`605c1b1e0`) landed on `main` meanwhile and touches a shared file; it merges without conflict, as does the open branch of DEV-1992 (`automation_service.rs`).
+  report:
+    commits:
+    - hash: 8d8d74366
+      what: '@me is the current user in any letter case'
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: 'cargo nextest (806 related tests: people, identity, rules, REST, MCP, scan)'
+      result: passed
+    - command: npm test and full smoke
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261227T092248.000Z-66
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa769bb7d7b5c51011b3a72f6931ae08d38f08f0cd6ab1f012ca7b584e1debb79
 description: |-
@@ -28,13 +58,13 @@ description: |-
 
   ## Done when
 
-  - [ ] `@me` in any letter case, with spaces around it, is the current user as assignee and as reporter in `lotar add`, `lotar assignee`, `lotar status --assignee`, `lotar task edit`, REST and MCP writes.
-  - [ ] The same holds for `default.assignee` and `default.reporter` in the config, and for an automation rule's `set.assignee` and `set.reporter`; `lotar automation simulate` says so too.
-  - [ ] When no identity is found, `@ME` is refused as `@me` is, and nothing is saved.
-  - [ ] `me` without the `@` stays a person's name.
-  - [ ] An agent profile named `me`, if one is configured, behaves as it does today for `@me`.
-  - [ ] A failing test first, for the CLI, REST and a rule.
-  - [ ] `docs/help/assignee.md` (accepted formats) says that letter case doesn't matter.
+  - [x] `@me` in any letter case, with spaces around it, is the current user as assignee and as reporter in `lotar add`, `lotar assignee`, `lotar status --assignee`, `lotar task edit`, REST and MCP writes.
+  - [x] The same holds for `default.assignee` and `default.reporter` in the config, and for an automation rule's `set.assignee` and `set.reporter`; `lotar automation simulate` says so too.
+  - [x] When no identity is found, `@ME` is refused as `@me` is, and nothing is saved.
+  - [x] `me` without the `@` stays a person's name.
+  - [x] An agent profile named `me`, if one is configured, behaves as it does today for `@me`.
+  - [x] A failing test first, for the CLI, REST and a rule.
+  - [x] `docs/help/assignee.md` (accepted formats) says that letter case doesn't matter.
 
   Found in the spare pass DEV-2043.
 tags:
@@ -67,3 +97,23 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa769bb7d7b5c51011b3a72f6931ae08d38f08f0cd6ab1f012ca7b584e1debb79
+- at: 2026-12-27T10:00:38.703376+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -7 lines
+- at: 2026-12-27T10:00:39.086402+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1992","DEV-2034"]}'
+- at: 2026-12-27T10:00:49.224250+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

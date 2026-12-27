@@ -506,7 +506,8 @@ pub fn load_and_merge_configs(tasks_dir: Option<&Path>) -> Result<ResolvedConfig
 /// The config files of `root` merged over the defaults, below env and CLI:
 /// repository over home, and for a folder an instance serves repository over
 /// instance over home (DEV-1031). Repository and instance files' values of
-/// the section's user-only fields (`agent.hosts`, DEV-901) are dropped.
+/// the section's user-only fields (`agent.hosts`, DEV-901) are dropped. A
+/// file that doesn't load is skipped with a warning (DEV-2035).
 fn file_layers(root: &Path) -> GlobalConfig {
     let mut config = GlobalConfig::default();
     let home_lowest = crate::config::instance::home_lowest(root);
@@ -518,19 +519,30 @@ fn file_layers(root: &Path) -> GlobalConfig {
     }
 
     // Instance config: the hub's `.tasks/config.yml`, for a folder it serves from another folder
-    if let Some(Ok(mut instance_config)) = crate::config::instance::layer_config(root) {
-        // As for the repository's config below: hosts are the user's.
-        let keys = without_user_only(&mut instance_config, crate::config::instance::layer_keys(root));
-        merge_global_config_with(&mut config, instance_config, &keys);
+    match crate::config::instance::layer_config(root) {
+        Some(Ok(mut instance_config)) => {
+            // As for the repository's config below: hosts are the user's.
+            let keys = without_user_only(&mut instance_config, crate::config::instance::layer_keys(root));
+            merge_global_config_with(&mut config, instance_config, &keys);
+        }
+        Some(Err(err)) => {
+            let folder = crate::config::instance::layer_root(root).unwrap_or_default();
+            crate::config::persistence::warn_ignored_config("Instance config", &crate::utils::paths::global_config_path(&folder), &err);
+        }
+        None => {}
     }
 
     // Global config (.tasks/config.yml or custom dir)
-    if let Ok(mut global_config) = crate::config::persistence::load_global_config(Some(root)) {
-        // A host's ssh target and wake command are the user's to set (DEV-901).
-        // Over home and instance, a value the repository sets wins even when it is the default.
-        let keys = if home_lowest { LayerKeys::from_file(&crate::utils::paths::global_config_path(root)) } else { LayerKeys::default() };
-        let keys = without_user_only(&mut global_config, keys);
-        merge_global_config_with(&mut config, global_config, &keys);
+    let global_path = crate::utils::paths::global_config_path(root);
+    match crate::config::persistence::load_global_config(Some(root)) {
+        Ok(mut global_config) => {
+            // A host's ssh target and wake command are the user's to set (DEV-901).
+            // Over home and instance, a value the repository sets wins even when it is the default.
+            let keys = if home_lowest { LayerKeys::from_file(&global_path) } else { LayerKeys::default() };
+            let keys = without_user_only(&mut global_config, keys);
+            merge_global_config_with(&mut config, global_config, &keys);
+        }
+        Err(err) => crate::config::persistence::warn_ignored_config("Global config", &global_path, &err),
     }
 
     // Home config (~/.lotar) - above the repository's, outside a served folder

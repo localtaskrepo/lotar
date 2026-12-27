@@ -1,11 +1,10 @@
 title: Ticket and config files saved with a UTF-8 byte order mark, as some Windows tools do, can't be read
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T08:21:35.980708+00:00
-modified: 2026-12-27T09:45:03.170107+00:00
+modified: 2026-12-27T10:00:39.085920+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -16,6 +15,8 @@ relationships:
   - DEV-2032
   - DEV-2033
   - DEV-2047
+  - DEV-1523
+  - DEV-2046
 comments:
 - date: 2026-12-27T08:53:07.807131+00:00
   author: claude
@@ -133,10 +134,49 @@ comments:
     - command: npm run test:changed
       result: passed
   job: job-20261227T093515.951Z-16
+- date: 2026-12-27T09:54:38.591622+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2034` is in `main`.
+
+    - Rebase onto `main` changed nothing (`27a71f573228`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 17 min on `27a71f573228`: https://github.com/localtaskrepo/lotar/actions/runs/52089244421
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2034` onto `main` (`6510ad323401`): `d74a8d359193`
+    - The CI run passed on `27a71f573228`, and the rebase onto `main` was clean: `d74a8d359193` landed without a new run
+    - Fast-forwarded `main` to `d74a8d359193`
+    - Amended the pending `.tasks` changes into the merged commit: `605c1b1e03c4`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 605c1b1e0
+      what: DEV-2034 Ticket and config files saved with a UTF-8 byte order mark, as some Windows tools do, can't be read
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52089244421, on `27a71f573228` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52089244421, on `27a71f573228` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52089244421, on `27a71f573228` before a clean rebase'
+- date: 2026-12-27T09:55:51.972961+00:00
+  author: automation
+  text: DEV-2034 is on main (`@localtaskrepo/lotar` at `605c1b1e0`, `step lotar` at `605c1b1e0`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 605c1b1e03c4f97b349c021b72dd3e33f378c926
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae8372a349c9367236224ecf754027ebf2cf361ddd6c177730693caf77e56ff52
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa70566c957b70f497db9570e41010269a07a8d40a286a192d9a422d8345ce389
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1047ae56a9398a972a49a0ab3c26efb4b8af3c8a76acda6f90d555fd5b420bf9
+releases:
+- 34
 description: |-
   A ticket or config file saved as UTF-8 with a byte order mark (BOM) can't be read. Some Windows tools add those three invisible bytes, for example Windows PowerShell 5.1 with `Set-Content -Encoding utf8`. Nothing in the message points at them. Found in the spare pass DEV-2031 with `0.18.0-next.57` on macOS, by adding the BOM (`EF BB BF`) by hand.
 
@@ -163,8 +203,6 @@ description: |-
 tags:
 - storage
 - spare
-- review-returned
-- review-returned-twice
 history:
 - at: 2026-12-27T08:21:38.827877+00:00
   actor: claude
@@ -322,4 +360,48 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2047"]}'
+- at: 2026-12-27T09:54:40.028025+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: storage, spare, review-returned, review-returned-twice
+    new: storage, spare, live-pending
+- at: 2026-12-27T09:55:51.692006+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T09:55:52.197110+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T09:55:52.631145+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: storage, spare, live-pending
+    new: storage, spare, live-closing
+- at: 2026-12-27T09:55:54.001298+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T09:56:01.684072+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T09:56:01.973795+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: storage, spare, live-closing
+    new: storage, spare
+- at: 2026-12-27T10:00:39.085920+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2046"]}'
 fix_provider: claude

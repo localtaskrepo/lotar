@@ -1,0 +1,67 @@
+title: A mistake inside a sync remote's mapping passes config validate and sync check, and the field silently never syncs
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T09:56:04.078951+00:00
+modified: 2026-12-27T09:56:34.721110+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2048
+  - DEV-2028
+description: |-
+  A misspelled field name, status or GitHub state inside `remotes.<name>.mapping` is accepted everywhere. The push reports success, but leaves that field out. Found in the spare pass DEV-2048 with `0.18.0-next.58`.
+
+  ## Found
+
+  Scratch projects with one `Done` ticket that has a description, pushed to a fake GitHub server on localhost:
+
+  | `mapping` | Sent to GitHub |
+  | --- | --- |
+  | `{title: title, descripton: body}` | only the title, no body |
+  | `status: {field: state, values: {ToDo2: open, Dnoe: closed}}` | only the title; the issue stays open |
+  | `status: {field: state, values: {Todo: open, Done: close}}` | only the title; the issue stays open |
+  | all spelled right | title and body, then `state: closed` |
+
+  In all three wrong cases `lotar config validate --project=AB` said "Project configuration is valid", and `lotar verify --strict`, `lotar sync check gh`, `lotar push gh --dry-run` and `lotar push gh` succeeded without a warning. A Jira remote with `status: {values: {Nope: Done}}` passes `config validate` and the dry run too (no real Jira push tried).
+
+  DEV-2028 (on main, not in the build tested) warns about unknown config keys, but treats the names under `mapping` as free (`crates/lotar-core/src/config/unknown_keys.rs`), and doesn't look at `values`.
+
+  ## Where
+
+  `validate_remote_config` in `crates/lotar-core/src/config/validation/validator.rs` already checks the GitHub field names on the remote side. It doesn't get the project's statuses, types, priorities and custom fields; a remote in the global config is used by several projects, so check it against each project's resolved config.
+
+  ## Done when
+
+  - [ ] Failing tests first: a misspelled local field, an unknown local status in `values`, and a GitHub `state` value other than `open` or `closed`.
+  - [ ] A key under `mapping` that is no built-in field (`title`, `description`, `status`, `priority`, `type`, `assignee`, `reporter`, `tags`, and the aliases the sync code accepts) and no custom field the project declares gets a warning with its path and the nearest known name when one is close. Where the project allows any custom field, only a name close to a built-in or declared one gets the warning.
+  - [ ] A local name in `values` of `status`, `type` or `priority` that the project doesn't have gets a warning that names it. Letter case doesn't matter, as in the sync itself.
+  - [ ] On a GitHub remote, a value for `state` (in `values`, `set` or `default`) other than `open` or `closed`, in any letter case, gets a warning that names the two.
+  - [ ] `lotar config validate --project` and `lotar verify` show these warnings, also for a remote inherited from the global config. The exit code of `config validate` stays 0; `verify --strict` blocks on them as on other warnings.
+  - [ ] `lotar sync check <remote>` shows the same warnings for the project it checks, and still succeeds when the connection works.
+  - [ ] A `values` list that leaves some statuses out stays free of warnings: that is allowed.
+  - [ ] What pull and push send doesn't change.
+  - [ ] The examples in `docs/help/sync.md` and the `sync:jira` and `sync:github` scaffolds, uncommented, give no warning; `docs/help/sync.md` says what is checked.
+tags:
+- sync
+- config
+- spare
+history:
+- at: 2026-12-27T09:56:05.291917+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T09:56:34.537577+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: sync, config
+    new: sync, config, spare
+- at: 2026-12-27T09:56:34.721110+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

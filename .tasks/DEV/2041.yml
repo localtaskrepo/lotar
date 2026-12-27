@@ -1,11 +1,11 @@
 title: 'lotar scan skips source files that aren''t UTF-8 without saying so: their TODOs are missing and verify passes'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T08:50:32.627724+00:00
-modified: 2026-12-27T09:51:15.716054+00:00
+modified: 2026-12-27T10:00:52.778093+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -56,6 +56,16 @@ comments:
   author: automation
   text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
   job: job-20261227T091857.445Z-64
+- date: 2026-12-27T10:00:31.948110+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `db8571dd6` (`15` files) against `main`, DEV-2041 Done when, related tickets (DEV-2038, DEV-2028, DEV-2042), and REST/OpenAPI/UI/doc contracts (`crates/lotar-core/src/scanner.rs`, `crates/lotar-core/src/api_types/scan.rs`, `crates/lotar-lib/src/cli/handlers/scan_handler.rs`, `crates/lotar-lib/src/services/{scan_service,scan_anchor_service,verify_service}.rs`, `docs/openapi.json`, `docs/help/{scan,verify,api-quick-reference}.md`, `view/api/types.ts`, `view/pages/ScanView.vue`, and tests).
+    - **Checks rerun:** `npm run lint:agent` passed; `cargo nextest run --cargo-profile dev -E 'test(/dev2041_unread_files_test|scan|verify|relocation|openapi|contract/)'` passed (267 tests); `npm run test:changed -- --no-build` passed (163 UI unit specs, 8 smoke specs / 13 tests).
+    - **UI review:** inspected all 12 attached before/after screenshots (light/dark at 1920, 1440, 390 px) and ran the built app locally in a scratch workspace to capture and inspect 6 own after screenshots (light/dark at 1920, 1440, 390 px; `scrollWidth` matched viewport width with no sideways scroll at 390 px).
+    - **Findings:** none.
+  job: job-20261227T095625.311Z-4
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A36ac22d9457ff44b9c1e5a341853e6def68708d5263948bd249655087b6f7135
 - attachment: scan-after-dark-1440.ccdb3927ae193ac0592727b33df128f0.png
@@ -70,6 +80,7 @@ references:
 - attachment: scan-before-light-1440.5e54f2d8bac7bc2b18ad01951810b8ab.png
 - attachment: scan-before-light-1920.7a1de234bc8c35775a458d49b73b9d16.png
 - attachment: scan-before-light-390.041d9e37502afa3764f9e09d1c3f33be.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6a62a15ca77608ff1dcfd343d1aaf009f8d2148cf8305a7c9083ad10c1443f92
 description: |-
   `lotar scan` skips a source file that isn't valid UTF-8 without a word. One Latin-1 `é` in a comment, common in older C, C# or PHP code, hides every TODO in that file, and the scan still says `No TODO comments found` with exit code 0.
 
@@ -242,4 +253,27 @@ history:
   - field: assignee
     old: '@review-shots'
     new: '@review'
+- at: 2026-12-27T09:56:31.544449+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6a62a15ca77608ff1dcfd343d1aaf009f8d2148cf8305a7c9083ad10c1443f92
+- at: 2026-12-27T10:00:32.435843+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: spare, ui
+    new: spare, ui, review-passed
+- at: 2026-12-27T10:00:52.778093+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, ui, review-passed
+    new: spare, ui
 fix_provider: claude

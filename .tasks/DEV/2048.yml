@@ -1,12 +1,61 @@
 title: 'Spare pass (2026-12-25T07, round 59): repo health and quality for @localtaskrepo/lotar'
-status: InProgress
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-27T09:22:51.617459+00:00
-modified: 2026-12-27T09:51:57.630135+00:00
+modified: 2026-12-27T09:56:25.359813+00:00
 effort: 1.67pt
+relationships:
+  related:
+  - DEV-2052
+  - DEV-2053
+  - DEV-123
+  - DEV-1423
+  - DEV-2032
+comments:
+- date: 2026-12-27T09:56:15.821431+00:00
+  author: claude
+  text: |-
+    Two config bugs filed, the main one about sync mappings that silently don't sync; the security checks are clean. No code changed, so there is nothing to merge.
+
+    - **DEV-2052** (Medium): a misspelled field, status or GitHub state in a remote's `mapping` passes `config validate`, `verify --strict` and `sync check`. The push then reports success and leaves the field out: a `Done` ticket's issue stays open.
+    - **DEV-2053** (Low): `lotar init --project=a1 --default-status Nope` saves a status the project doesn't have without a warning. The default priority has the same gap.
+    - **How tested:** the installed `0.18.0-next.58` in scratch projects: init and templates, sync against a fake GitHub server on this Mac, a few sprint, relationship and checkbox commands.
+
+    Looked at, not filed:
+    - **CI on main:** Quality Assurance for DEV-2032 failed because GitHub timed out while downloading an action (run `52088063148`), before any Rust check ran. The other jobs in that run passed.
+    - **Dependencies:** 10 small npm updates and `mermaid` 13 wait for your monthly pass; TypeScript 7 is DEV-123. I didn't check Rust crates for newer versions.
+    - **`repos.ts`:** the red CI above, `AGENTS.md` at its 8 KB limit, `.tasks/DEV/automation.yml` 4 commits behind standards, DEV-1423 past its due date.
+
+    Not covered: the web UI, REST and MCP calls, a real Jira or GitHub, agent jobs, measured test coverage, a full comparison of docs and code. I didn't run the skills `security`, `major-upgrades` and `doc-drift`; `deslop` needs a code diff.
+
+    Filed: DEV-2052, DEV-2053
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: GitHub alerts (Dependabot, code scanning, secret scanning)
+      result: passed
+      reason: 0 open
+    - command: npx knip
+      result: failed
+      reason: 8 unused exported types, known from earlier passes
+    - command: node scripts/repos.ts lotar
+      result: failed
+      reason: 4 lines, named in the comment
+    - command: CI on main
+      result: failed
+      reason: DEV-2032's run, a GitHub download timeout; newer runs had not finished
+    - command: npm run lint, npm test, npm run smoke, scripts/scorecard.ts
+      result: not_run
+      reason: no code changed
+    next: None here; DEV-2052 and DEV-2053 wait for the planner
+  job: job-20261227T092253.087Z-68
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A610d7397bb62c5db903337fe0d55f8ad770d81a33a6f530f34dbee07e6ec68db
 description: |-
@@ -51,3 +100,27 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A610d7397bb62c5db903337fe0d55f8ad770d81a33a6f530f34dbee07e6ec68db
+- at: 2026-12-27T09:56:04.473148+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2052"]}'
+- at: 2026-12-27T09:56:05.505048+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2053"]}'
+- at: 2026-12-27T09:56:16.032923+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-1423","DEV-2032"]}'
+- at: 2026-12-27T09:56:25.359813+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

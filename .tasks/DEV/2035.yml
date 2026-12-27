@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T08:24:13.559632+00:00
-modified: 2026-12-27T09:35:05.691323+00:00
+modified: 2026-12-27T10:01:01.701369+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -73,9 +73,16 @@ comments:
 - date: 2026-12-27T09:35:05.691323+00:00
   author: claude
   text: 'Overlap with DEV-2034 (`27a71f573`): a merge of both branches conflicts in `docs/help/config.md` only; the code merges. DEV-2034 adds one line there, about files with a byte order mark. Whichever lands second rebases and keeps both texts.'
+- date: 2026-12-27T10:01:00.635016+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-2035` onto `main` conflicts in `crates/lotar-lib/src/cli/handlers/config/normalize.rs`, `crates/lotar-lib/src/cli/handlers/config/validate.rs`; lotar aborted the rebase, `agent/DEV-2035` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A631e36466e38d70c8801d1fd50d1917f9c570d4a1c814d1db9d4fe2494236896
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8a1fe66c6fe9cc1dddce6887d28170b73f1fdeae48ae972f2cda4f94e799bd4e
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5e731ae5e80b43980d3780c8930f96f10b2db8771601586cb3df957ede066e9e
 description: |-
   With a YAML mistake in `.tasks/config.yml`, `lotar list --project=APP` exits 0 and prints its list from the built-in defaults, without a word about the broken file. `lotar list` without `--project` fails and names the file and line. Found while testing DEV-2030.
 
@@ -161,4 +168,9 @@ history:
   - field: tags
     old: config, spare, review-passed
     new: config, spare
+- at: 2026-12-27T10:01:01.701369+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5e731ae5e80b43980d3780c8930f96f10b2db8771601586cb3df957ede066e9e
 fix_provider: claude
