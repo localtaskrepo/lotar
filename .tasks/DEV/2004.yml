@@ -3,8 +3,9 @@ status: Todo
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-27T06:19:44.912687+00:00
-modified: 2026-12-27T06:19:54.453269+00:00
+modified: 2026-12-27T06:50:32.829085+00:00
 effort: 2.23pt
 relationships:
   depends_on:
@@ -22,6 +23,7 @@ description: |-
   - [ ] A test in `provider_tests.rs`, mod `jira_field_kinds`, covers it and fails before the fix.
 tags:
 - sync
+- spare
 history:
 - at: 2026-12-27T06:19:45.827502+00:00
   actor: claude
@@ -43,3 +45,14 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1993"]}'
+- at: 2026-12-27T06:50:32.499803+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: sync
+    new: sync, spare
+- at: 2026-12-27T06:50:32.829085+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

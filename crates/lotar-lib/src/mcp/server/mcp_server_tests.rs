@@ -669,6 +669,31 @@ fn task_list_pagination_includes_message_and_pages() {
     let message = payload.get("message").and_then(|v| v.as_str()).expect("message must be present on last page");
     assert!(message.contains("last page"), "last page message should mention it: {message}");
 
+    // At and past the end: no tasks, and the message must not claim a range or page.
+    for cursor in [3, 9] {
+        let past = dispatch(JsonRpcRequest {
+            jsonrpc: "2.0".into(),
+            id: Some(json!(912)),
+            method: "tools/call".into(),
+            params: json!({
+                "name": "task_list",
+                "arguments": { "project": "MCP", "limit": 2, "cursor": cursor }
+            }),
+        });
+        assert!(past.error.is_none(), "task_list (cursor {cursor}) failed");
+        let payload = parse_tool_payload(&past);
+        assert_eq!(payload["message"], format!("No tasks at cursor {cursor} (total 3). Call task_list again with cursor=0 for the first page."));
+        assert_eq!(payload["tasks"], json!([]));
+        assert_eq!(payload["count"], 0);
+        assert_eq!(payload["total"], 3);
+        assert_eq!(payload["cursor"], 3);
+        assert_eq!(payload["limit"], 2);
+        assert_eq!(payload["page"], 2);
+        assert_eq!(payload["totalPages"], 2);
+        assert_eq!(payload["hasMore"], false);
+        assert!(payload["nextCursor"].is_null());
+    }
+
     clear_tasks_dir_env();
 }
 

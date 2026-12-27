@@ -1,12 +1,56 @@
 title: 'Spare pass (2026-12-25T07, round 50): repo health and quality for @localtaskrepo/lotar'
-status: InProgress
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-27T06:34:56.234854+00:00
-modified: 2026-12-27T06:40:59.330662+00:00
+modified: 2026-12-27T06:44:24.132234+00:00
 effort: 1.70pt
+relationships:
+  related:
+  - DEV-2012
+  - DEV-123
+  - DEV-1423
+comments:
+- date: 2026-12-27T06:44:14.724931+00:00
+  author: claude
+  text: |-
+    One small bug found and filed; no open security alerts. No code changed, so there is nothing to commit or merge.
+
+    - **DEV-2012** (Low): after a ticket moves to another project, `lotar task relationships` and the REST and MCP lists still show its old ID in links. `lotar show` has the new one. The old ID still opens the ticket.
+    - **How tested:** the installed `0.18.0-next.55` in scratch projects: releases, questions and answers, comments, archive, delete and restore, moves, relationships, checkboxes and `changelog`, plus a few REST and MCP reads.
+    - **Docs:** for the main commands, every option in the command line's help also appears in `docs/help`. A rough search found every path in `docs/openapi.json` in the server code.
+
+    Looked at, not filed:
+    - **Dependencies:** 10 small npm updates, plus `mermaid` 13 and TypeScript 7 (DEV-123), wait for your monthly pass. Outdated Cargo crates weren't listed.
+    - **`repos.ts`:** `AGENTS.md` at its 8 KB limit, `.tasks/DEV/automation.yml` 3 commits behind standards, DEV-1423 past its due date.
+
+    Not covered: the web UI in a browser, measured test coverage, repeated code (`jscpd`). The skills `security`, `major-upgrades` and `doc-drift` aren't in this session; `deslop` works on a code diff, and there was none.
+
+    Filed: DEV-2012
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: GitHub alerts (Dependabot, code scanning, secret scanning)
+      result: passed
+      reason: 0 open
+    - command: npx knip
+      result: failed
+      reason: 8 unused exported types, known from earlier passes
+    - command: node scripts/repos.ts --offline localtaskrepo/lotar
+      result: failed
+      reason: 3 known lines, named in the comment
+    - command: CI on main
+      result: not_run
+      reason: the newest commit's runs had not finished
+    - command: npm run lint, npm test, npm run smoke, scripts/scorecard.ts
+      result: not_run
+      reason: no code changed
+    next: None here; DEV-2012 waits for the planner
+  job: job-20261227T063457.656Z-23
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8d5cf3df8f00fa69f9d5233632df9d5659eccd17ca3eaea05f9bd6225a3f6a9c
 description: |-
@@ -51,3 +95,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8d5cf3df8f00fa69f9d5233632df9d5659eccd17ca3eaea05f9bd6225a3f6a9c
+- at: 2026-12-27T06:44:06.411103+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2012"]}'
+- at: 2026-12-27T06:44:15.055133+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-1423"]}'
+- at: 2026-12-27T06:44:24.132234+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

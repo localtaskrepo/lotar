@@ -1,0 +1,80 @@
+title: After a ticket moves, lotar task relationships and the REST and MCP lists still show its old ID in links, where lotar show has the new one
+status: InProgress
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T06:44:05.844208+00:00
+modified: 2026-12-27T06:45:11.815252+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2011
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A79c83117c7a87a8fa651fef3214076b0c67330528ef192733f325665b81286f4
+description: |-
+  After a ticket moves to another project, tickets linked to it show its new ID in some places and its old ID in others. Seen in `0.18.0-next.55` (DEV-2011). The old ID still opens the moved ticket, so nothing is lost, but a script or agent that compares IDs sees two different tickets.
+
+  ## Reproduce
+
+  ```sh
+  lotar init --project AB
+  lotar config init --project CD
+  lotar add Par                      # AB-1
+  lotar add Dep --depends-on AB-1    # AB-2
+  lotar task move 1 --to CD          # AB-1 becomes CD-1
+  ```
+
+  | Read | AB-2 depends on |
+  | --- | --- |
+  | `lotar show 2`, `GET /api/tasks/get`, MCP `task_get` | `CD-1` |
+  | `lotar task relationships 2` (text and JSON) | `AB-1` |
+  | `GET /api/tasks/list`, MCP `task_list` | `AB-1` |
+
+  The board's relation chips print the IDs of the list response, so they should show the old ID too (read in `view/components/BoardCardMeta.vue`, not checked in a browser).
+
+  ## Cause
+
+  - The single read in `crates/lotar-tasks/src/services/task_service.rs` calls `storage::moves::current_relationships` (DEV-183). `RelationshipsHandler` in `crates/lotar-lib/src/cli/handlers/relationships.rs` and the list path don't.
+  - `sprints_relationships_and_search_follow_moved_tasks` in `crates/lotar-lib/tests/dev183_move_test.rs` accepts either ID, so it doesn't catch this.
+
+  ## Done when
+
+  - [ ] `lotar task relationships <ID>` shows the current ID of a moved ticket for every kind, in text and JSON, also with `--kind`
+  - [ ] `GET /api/tasks/list` and MCP `task_list` return the current IDs in `relationships`, as `GET /api/tasks/get` and MCP `task_get` do
+  - [ ] A ticket linked by both its old and its new ID is listed once
+  - [ ] Links to unknown tickets and to other repos (`<repo>:<ID>`) are shown unchanged
+  - [ ] Reading rewrites no ticket file: the stored old ID stays, as `docs/help/task.md` says
+  - [ ] Lists stay fast: each linked ID is resolved at most once per request; the hand-off gives the list time before and after on a large project
+  - [ ] The DEV-183 test expects the new ID only, and tests cover the REST and MCP lists
+tags:
+- cli
+- spare
+history:
+- at: 2026-12-27T06:44:07.268004+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T06:44:38.301167+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-27T06:44:38.569391+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T06:45:09.698747+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T06:45:11.815252+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A79c83117c7a87a8fa651fef3214076b0c67330528ef192733f325665b81286f4

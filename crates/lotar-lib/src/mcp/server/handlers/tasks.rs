@@ -1223,11 +1223,13 @@ pub(crate) fn handle_task_list(req: JsonRpcRequest) -> JsonRpcResponse {
     let next_cursor = if end < total { Some(end) } else { None };
     let page_number = start.checked_div(limit).map(|q| q + 1).unwrap_or(1);
     let total_pages = if limit == 0 { 1 } else { total.div_ceil(limit).max(1) };
-    let shown_start = if page.is_empty() { 0 } else { start + 1 };
+    let shown_start = start + 1;
     let shown_end = end;
     let has_more = next_cursor.is_some();
     let message = if total == 0 {
         "No tasks match the filters.".to_string()
+    } else if page.is_empty() {
+        format!("No tasks at cursor {cursor} (total {total}). Call task_list again with cursor=0 for the first page.")
     } else if has_more {
         let remaining = total - end;
         format!(

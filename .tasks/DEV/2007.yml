@@ -3,9 +3,9 @@ status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review-shots'
+assignee: '@review'
 created: 2026-12-27T06:24:02.581454+00:00
-modified: 2026-12-27T06:40:39.162474+00:00
+modified: 2026-12-27T06:51:53.011860+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -59,6 +59,10 @@ comments:
       reason: the merge runs them
     next: Review, then merge agent/DEV-2007
   job: job-20261227T062436.604Z-15
+- date: 2026-12-27T06:44:39.738417+00:00
+  author: automation
+  text: 'Screenshot check passed: 24 shots, 2 views; the review starts (STD-1041)'
+  job: job-20261227T064039.363Z-25
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acf12cb07d748cd2f61b93fcd28593cc5cc00ec4abbb48fdb3cfa7b325e3a8354
 - attachment: activity-drawer-after-dark-1440.4271bace2f9ff45efc8f56cb619d4202.png
@@ -85,6 +89,7 @@ references:
 - attachment: task-timeline-before-light-1440.bab7c423daa67d444f266c4c8add70e6.png
 - attachment: task-timeline-before-light-1920.0595e4a055b519831f851a6abd2f2286.png
 - attachment: task-timeline-before-light-390.57d6431de0f03415d84a8cdc7676ba95.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0394c0a4984832e196bb0f7f5e8b421a15f63a6701869374c48d0ba4c7c52f6c
 description: |-
   Changing one custom field records the ticket's whole custom field map, before and after, as raw YAML in its history. `lotar task timeline` prints it over several lines, so the change is hard to find and blank lines break the list.
 
@@ -229,4 +234,15 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-shots'
+- at: 2026-12-27T06:44:40.787065+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-27T06:51:53.011860+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0394c0a4984832e196bb0f7f5e8b421a15f63a6701869374c48d0ba4c7c52f6c
 fix_provider: claude

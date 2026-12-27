@@ -1,17 +1,76 @@
 title: lotar scan reports every known TODO as updated in JSON when nothing changed, and moves a ticket's code reference without saying so in text
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-shots'
 created: 2026-12-27T06:34:32.415179+00:00
-modified: 2026-12-27T06:38:59.938854+00:00
+modified: 2026-12-27T06:51:37.866055+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2009
+comments:
+- date: 2026-12-27T06:51:26.112378+00:00
+  author: claude
+  text: |-
+    `lotar scan` now tells what it changed: a ticket whose reference is right counts as `skipped`, and text output names each reference that moved.
+
+    - **JSON and REST:** up-to-date comments are `skipped` with `Reference is up to date` and keep their ticket ID. `updated` counts only tickets that change.
+    - **Text:** `Moved reference of SC-1: src/files.rs#1 → src/files.rs#3`; a dry run says `Would move reference of …`. Nothing extra when nothing moved.
+    - **Dry run:** it gives each comment the status the real run gives and writes nothing. It now also previews moved plain mentions and renamed files without `--reanchor`.
+    - **Newly added references** are not announced in text for TODO comments (JSON says `updated`); only moves are named, as the ticket asks.
+    - **Also fixed:** a ticket named by both its old and new ID in one file had its reference pulled back and forth on every scan.
+    - **Scan page:** up-to-date comments show as Skipped, without an Apply button. `Created: <ID>` now shows only for tickets the scan created, and skip messages are grey instead of red.
+    - **REST detail:** `action` is `skip` instead of `refresh` for up-to-date comments. No field was removed or renamed.
+    - **Checked by hand** in a scratch project, installed version against this build: unchanged, moved, dry and real runs.
+    - **Overlap:** main has one newer commit (`66322c4e2`), which touches none of these files; a trial merge has no conflict.
+    - No repo guidance needed a correction.
+
+    Screenshots of a dry run (before is the installed `0.18.0-next.55`):
+    ![scan-before-light-1920](attachment:scan-before-light-1920.cd6060f961cdb675a34aa05cd64e5176.png)
+    ![scan-after-light-1920](attachment:scan-after-light-1920.f51dd6fa9fa75ff2dc5d639277eff7ab.png)
+    ![scan-before-light-1440](attachment:scan-before-light-1440.d663b817568f03f2127e667347eddf64.png)
+    ![scan-after-light-1440](attachment:scan-after-light-1440.7a9932941720f6afed0764adf58530ec.png)
+    ![scan-before-light-390](attachment:scan-before-light-390.51883dc398cb6108d6b419c21ed71c96.png)
+    ![scan-after-light-390](attachment:scan-after-light-390.7cc8af3f64f08ff72f14f6e8112b05e2.png)
+    ![scan-before-dark-1920](attachment:scan-before-dark-1920.fd6571ef261b0a4129cf241615ee5ae4.png)
+    ![scan-after-dark-1920](attachment:scan-after-dark-1920.11737ee01014ef1759377cfe4be13c08.png)
+    ![scan-before-dark-1440](attachment:scan-before-dark-1440.edc1aa2639e6558c660f22f54000470a.png)
+    ![scan-after-dark-1440](attachment:scan-after-dark-1440.601c5f279209cc48df9e367bb1ccb7fa.png)
+    ![scan-before-dark-390](attachment:scan-before-dark-390.1fdad49866a133e1d91360e352cb1bcc.png)
+    ![scan-after-dark-390](attachment:scan-after-dark-390.f8c405b868dd2f721e07bfbafaaf285a.png)
+  report:
+    commits:
+    - hash: 6afd7b99b
+      what: scan reports only real reference changes and names moves
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: full run before the last Scan page edit; frontend, JS and format parts rerun after it
+    - command: cargo nextest run --cargo-profile dev -E 'test(/scan|anchor|mention/)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review and merge
+  job: job-20261227T063455.134Z-22
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2bab1de264cf181559b304b03fbbfd3e272ececa604e36614b6190d4bd78b833
+- attachment: scan-after-dark-1440.601c5f279209cc48df9e367bb1ccb7fa.png
+- attachment: scan-after-dark-1920.11737ee01014ef1759377cfe4be13c08.png
+- attachment: scan-after-dark-390.f8c405b868dd2f721e07bfbafaaf285a.png
+- attachment: scan-after-light-1440.7a9932941720f6afed0764adf58530ec.png
+- attachment: scan-after-light-1920.f51dd6fa9fa75ff2dc5d639277eff7ab.png
+- attachment: scan-after-light-390.7cc8af3f64f08ff72f14f6e8112b05e2.png
+- attachment: scan-before-dark-1440.edc1aa2639e6558c660f22f54000470a.png
+- attachment: scan-before-dark-1920.fd6571ef261b0a4129cf241615ee5ae4.png
+- attachment: scan-before-dark-390.1fdad49866a133e1d91360e352cb1bcc.png
+- attachment: scan-before-light-1440.d663b817568f03f2127e667347eddf64.png
+- attachment: scan-before-light-1920.cd6060f961cdb675a34aa05cd64e5176.png
+- attachment: scan-before-light-390.51883dc398cb6108d6b419c21ed71c96.png
 description: |-
   `lotar scan` doesn't say what it changed for comments that already have a ticket. JSON calls every one of them `updated`, on every run, even when no ticket changed. Text output is the opposite: it moves a ticket's code reference to the comment's new line without a word.
 
@@ -26,16 +85,17 @@ description: |-
 
   ## Done when
 
-  - [ ] Tests that fail today cover an unchanged and a moved comment, as CLI JSON, CLI text and REST, each with and without `--dry-run` (REST: `dry_run`).
-  - [ ] A comment whose ticket already has the right reference counts as `skipped`, with a message that says it is up to date, and keeps its ticket ID in the entry. `updated` counts only tickets that change.
-  - [ ] A dry run gives the same status per comment as the real run after it, and writes nothing.
-  - [ ] Text output names each reference that moved, with ticket, old and new place; a dry run says it would move. Nothing extra is printed when nothing moved.
-  - [ ] Plain mentions of a ticket ID follow the same rule in REST. An old ID of a moved ticket still refreshes the ticket it became.
-  - [ ] Created and failed comments, and comments with an unknown ticket ID, report as they do now. No JSON field is removed or renamed.
-  - [ ] `docs/help/scan.md` (JSON output) says what `updated` and `skipped` mean.
+  - [x] Tests that fail today cover an unchanged and a moved comment, as CLI JSON, CLI text and REST, each with and without `--dry-run` (REST: `dry_run`).
+  - [x] A comment whose ticket already has the right reference counts as `skipped`, with a message that says it is up to date, and keeps its ticket ID in the entry. `updated` counts only tickets that change.
+  - [x] A dry run gives the same status per comment as the real run after it, and writes nothing.
+  - [x] Text output names each reference that moved, with ticket, old and new place; a dry run says it would move. Nothing extra is printed when nothing moved.
+  - [x] Plain mentions of a ticket ID follow the same rule in REST. An old ID of a moved ticket still refreshes the ticket it became.
+  - [x] Created and failed comments, and comments with an unknown ticket ID, report as they do now. No JSON field is removed or renamed.
+  - [x] `docs/help/scan.md` (JSON output) says what `updated` and `skipped` mean.
 tags:
 - cli
 - spare
+- ui
 history:
 - at: 2026-12-27T06:34:36.639458+00:00
   actor: claude
@@ -64,3 +124,84 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2bab1de264cf181559b304b03fbbfd3e272ececa604e36614b6190d4bd78b833
+- at: 2026-12-27T06:51:11.726822+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, ui
+- at: 2026-12-27T06:51:12.075984+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-after-dark-1440.601c5f279209cc48df9e367bb1ccb7fa.png
+- at: 2026-12-27T06:51:12.196779+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-after-dark-1920.11737ee01014ef1759377cfe4be13c08.png
+- at: 2026-12-27T06:51:12.321487+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-after-dark-390.f8c405b868dd2f721e07bfbafaaf285a.png
+- at: 2026-12-27T06:51:12.441410+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-after-light-1440.7a9932941720f6afed0764adf58530ec.png
+- at: 2026-12-27T06:51:12.559776+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-after-light-1920.f51dd6fa9fa75ff2dc5d639277eff7ab.png
+- at: 2026-12-27T06:51:12.676699+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-after-light-390.7cc8af3f64f08ff72f14f6e8112b05e2.png
+- at: 2026-12-27T06:51:12.795963+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-before-dark-1440.edc1aa2639e6558c660f22f54000470a.png
+- at: 2026-12-27T06:51:12.917913+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-before-dark-1920.fd6571ef261b0a4129cf241615ee5ae4.png
+- at: 2026-12-27T06:51:13.038764+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-before-dark-390.1fdad49866a133e1d91360e352cb1bcc.png
+- at: 2026-12-27T06:51:13.161678+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-before-light-1440.d663b817568f03f2127e667347eddf64.png
+- at: 2026-12-27T06:51:13.280780+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-before-light-1920.cd6060f961cdb675a34aa05cd64e5176.png
+- at: 2026-12-27T06:51:13.399397+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-before-light-390.51883dc398cb6108d6b419c21ed71c96.png
+- at: 2026-12-27T06:51:25.543671+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -7 lines
+- at: 2026-12-27T06:51:37.866055+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+fix_provider: claude
