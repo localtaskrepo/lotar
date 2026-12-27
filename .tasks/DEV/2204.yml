@@ -1,11 +1,11 @@
 title: A mistyped --tasks-dir creates an empty .tasks folder and answers 'No tasks found'
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T23:48:55.141492+00:00
-modified: 2026-12-27T23:57:34.546147+00:00
+modified: 2026-12-28T00:15:46.864055+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -63,3 +63,9 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-28T00:15:46.864055+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress

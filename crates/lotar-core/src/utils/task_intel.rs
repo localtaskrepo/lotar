@@ -108,6 +108,12 @@ fn alias_prefix_match<T: Clone>(map: &std::collections::BTreeMap<String, T>, bra
     None
 }
 
+/// The configured alias the branch matches: by its first segment, that
+/// segment's first word, or as a prefix.
+fn branch_alias<T: Clone>(map: &std::collections::BTreeMap<String, T>, ctx: &BranchContext) -> Option<T> {
+    alias_lookup(map, &ctx.first_segment).or_else(|| alias_lookup(map, &ctx.primary_token)).or_else(|| alias_prefix_match(map, &ctx.branch_lower))
+}
+
 /// The type of a ticket created without one, for the CLI, REST and MCP alike:
 /// the branch's, else the project's default (DEV-1715).
 pub fn default_task_type_for_new(config: &ResolvedConfig) -> TaskType {
@@ -120,10 +126,7 @@ pub fn infer_task_type_from_branch(config: &ResolvedConfig) -> Option<TaskType> 
     }
     let ctx = BranchContext::detect()?;
 
-    let alias = alias_lookup(&config.branch_type_aliases, &ctx.first_segment)
-        .or_else(|| alias_lookup(&config.branch_type_aliases, &ctx.primary_token))
-        .or_else(|| alias_prefix_match(&config.branch_type_aliases, &ctx.branch_lower));
-    if let Some(alias) = alias {
+    if let Some(alias) = branch_alias(&config.branch_type_aliases, &ctx) {
         // A global alias may name a type this project doesn't have.
         return TaskType::parse_with_config(alias.as_str(), config).ok();
     }
@@ -148,34 +151,23 @@ pub fn infer_task_type_from_branch(config: &ResolvedConfig) -> Option<TaskType> 
     }
 }
 
+/// The priority the branch's alias names, in the project's spelling. A global
+/// alias may name one this project doesn't have: it is ignored (DEV-2195).
 pub fn infer_priority_from_branch(config: &ResolvedConfig) -> Option<Priority> {
     if !config.auto_branch_infer_priority {
         return None;
     }
-    let ctx = BranchContext::detect()?;
-
-    if let Some(p) = alias_lookup(&config.branch_priority_aliases, &ctx.first_segment) {
-        return Some(p);
-    }
-    if let Some(p) = alias_lookup(&config.branch_priority_aliases, &ctx.primary_token) {
-        return Some(p);
-    }
-    alias_prefix_match(&config.branch_priority_aliases, &ctx.branch_lower)
+    let alias = branch_alias(&config.branch_priority_aliases, &BranchContext::detect()?)?;
+    Priority::parse_with_config(alias.as_str(), config).ok()
 }
 
+/// As [`infer_priority_from_branch`], for the status.
 pub fn infer_status_from_branch(config: &ResolvedConfig) -> Option<TaskStatus> {
     if !config.auto_branch_infer_status {
         return None;
     }
-    let ctx = BranchContext::detect()?;
-
-    if let Some(status) = alias_lookup(&config.branch_status_aliases, &ctx.first_segment) {
-        return Some(status);
-    }
-    if let Some(status) = alias_lookup(&config.branch_status_aliases, &ctx.primary_token) {
-        return Some(status);
-    }
-    alias_prefix_match(&config.branch_status_aliases, &ctx.branch_lower)
+    let alias = branch_alias(&config.branch_status_aliases, &BranchContext::detect()?)?;
+    TaskStatus::parse_with_config(alias.as_str(), config).ok()
 }
 
 /// The tag the current folder suggests, when the project allows it: nobody

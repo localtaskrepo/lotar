@@ -1,11 +1,10 @@
 title: 'lotar sprint delete: the help says tickets keep their reference to the sprint, but the delete takes them out for good and doesn''t say how many'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T22:51:39.016854+00:00
-modified: 2026-12-28T00:10:55.973787+00:00
+modified: 2026-12-28T00:12:26.198423+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -13,6 +12,7 @@ relationships:
   - DEV-2169
   - DEV-2182
   - DEV-2187
+  - DEV-1523
 comments:
 - date: 2026-12-27T22:56:44.871741+00:00
   author: claude
@@ -95,10 +95,22 @@ comments:
       result: passed
       reason: https://github.com/localtaskrepo/lotar/actions/runs/52188902585
   job: job-20261227T230418.765Z-7
+- date: 2026-12-28T00:12:21.942388+00:00
+  author: automation
+  text: DEV-2186 is on main (`@localtaskrepo/lotar` at `7f99c15bc`, `step lotar` at `2c35862a8`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 7f99c15bcb7f650b6928283874e23e09a2890a81
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3bcaa07dc9f12a8e8a230246f7a27eaecefaf2b6b40ee984db44606ad0743a22
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af0b68010ad42331fed38ba45fb6e057751241b94d86f1b23a3559a0b9f3d1d18
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3ebbe258eb95f3fcfc2f2832f82a494a6d115f548b0ba91840726e3782ddcca8
+releases:
+- 34
 description: |-
   Deleting a sprint takes its tickets out of it for good: the ticket list is in the sprint file (`.tasks/@sprints/<ID>.yml`), and that file is removed. The help page and `--help` say the opposite, so someone can delete a sprint expecting to still find its tickets by the lingering references. The command doesn't say how many tickets it takes out either. Found in spare pass DEV-2185.
 
@@ -213,4 +225,43 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2182","DEV-2187"]}'
+- at: 2026-12-28T00:11:12.679217+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, docs, spare
+    new: cli, docs, spare, live-pending
+- at: 2026-12-28T00:12:21.615561+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-28T00:12:22.256680+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-28T00:12:22.882780+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, docs, spare, live-pending
+    new: cli, docs, spare, live-closing
+- at: 2026-12-28T00:12:24.087513+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-28T00:12:25.864345+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-28T00:12:26.198423+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, docs, spare, live-closing
+    new: cli, docs, spare
 fix_provider: claude

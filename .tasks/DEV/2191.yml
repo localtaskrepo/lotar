@@ -1,17 +1,18 @@
 title: 'Web ticket panel: leaving the due date field without an edit drops the time of the due date, and leaving the title trims it'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T23:01:05.332707+00:00
-modified: 2026-12-27T23:26:42.358552+00:00
+modified: 2026-12-28T00:15:49.636679+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-2188
   - DEV-1645
   - DEV-2194
+  - DEV-1523
 comments:
 - date: 2026-12-27T23:18:23.033854+00:00
   author: claude
@@ -62,9 +63,48 @@ comments:
       result: passed
     next: Merge
   job: job-20261227T231832.639Z-11
+- date: 2026-12-28T00:12:14.195336+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2191` is in `main`.
+
+    - Rebased `agent/DEV-2191` onto `main` (`826cc597016b`): `11872ff302f3`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `11872ff302f3`: https://github.com/localtaskrepo/lotar/actions/runs/52191480490
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2191` onto `main` (`7f99c15bcb7f`): `fa72987725f5`
+    - The CI run passed on `11872ff302f3`, and the rebase onto `main` was clean: `fa72987725f5` landed without a new run
+    - Fast-forwarded `main` to `fa72987725f5`
+    - Amended the pending `.tasks` changes into the merged commit: `2c35862a8c05`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 2c35862a8
+      what: 'DEV-2191 Web ticket panel: leaving the due date field without an edit drops the time of the due date, and leaving the title trims it'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52191480490, on `11872ff302f3` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52191480490, on `11872ff302f3` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52191480490, on `11872ff302f3` before a clean rebase'
+- date: 2026-12-28T00:15:48.062613+00:00
+  author: automation
+  text: DEV-2191 is on main (`@localtaskrepo/lotar` at `2c35862a8`, `step lotar` at `2c35862a8`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 2c35862a8c0569ea42ac9c5cb7f8bc0e63987e32
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A073c839f560cca0803173069c1185d444d4135654243d9667f0323ea63ae4bf6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adbe75002c1149fb5f5a82344ecd9f78045b3593e468e810a998aeaa0bc54464a
+releases:
+- 34
 description: |-
   In the web ticket panel, clicking into the due date field and leaving it again, without an edit, removes the time from the stored due date. The change is saved and lands in the ticket's history. Titles with spaces at the start or end are trimmed the same way. Tabbing through the panel is enough to trigger either.
 
@@ -98,6 +138,7 @@ description: |-
 tags:
 - web-ui
 - spare
+- live-closing
 history:
 - at: 2026-12-27T23:01:06.321046+00:00
   actor: claude
@@ -179,4 +220,32 @@ history:
   - field: tags
     old: web-ui, spare, review-passed
     new: web-ui, spare
+- at: 2026-12-28T00:12:15.445452+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: web-ui, spare
+    new: web-ui, spare, live-pending
+- at: 2026-12-28T00:15:47.754448+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-28T00:15:48.300006+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-28T00:15:48.742010+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, spare, live-pending
+    new: web-ui, spare, live-closing
+- at: 2026-12-28T00:15:49.636679+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
 fix_provider: claude

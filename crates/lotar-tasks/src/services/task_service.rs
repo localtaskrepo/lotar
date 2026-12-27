@@ -739,9 +739,7 @@ impl TaskService {
         t.priority = resolved_priority;
         t.task_type = resolved_type;
         t.status = parsed_status
-            .or_else(|| {
-                crate::utils::task_intel::infer_status_from_branch(&config).filter(|status| TaskStatus::parse_with_config(status.as_str(), &config).is_ok())
-            })
+            .or_else(|| crate::utils::task_intel::infer_status_from_branch(&config))
             .or_else(|| config.effective_default_status())
             .unwrap_or_else(|| TaskStatus::from("Todo"));
         let auto = config.auto_set_reporter;

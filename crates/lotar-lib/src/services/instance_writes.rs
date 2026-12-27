@@ -319,9 +319,7 @@ fn create_body(root: &Path, request: &TaskCreate, project: &str) -> LoTaRResult<
         request.task_type = task_intel::infer_task_type_from_branch(&config).map(|task_type| task_type.as_str().to_string());
     }
     if request.status.is_none() {
-        request.status = task_intel::infer_status_from_branch(&config)
-            .filter(|status| crate::types::TaskStatus::parse_with_config(status.as_str(), &config).is_ok())
-            .map(|status| status.as_str().to_string());
+        request.status = task_intel::infer_status_from_branch(&config).map(|status| status.as_str().to_string());
     }
     // As the service does: with no tags given, the default tags and the
     // folder's tag.

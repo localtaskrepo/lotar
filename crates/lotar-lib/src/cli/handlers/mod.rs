@@ -262,9 +262,7 @@ impl AddHandler {
         renderer.log_debug("add: task object constructed");
 
         // Status: inferred via branch alias if enabled; otherwise smart default
-        task.status = crate::utils::task_intel::infer_status_from_branch(&config)
-            .filter(|status| validator.validate_status(status.as_str()).is_ok())
-            .unwrap_or_else(|| Self::get_default_status(&config));
+        task.status = crate::utils::task_intel::infer_status_from_branch(&config).unwrap_or_else(|| Self::get_default_status(&config));
 
         // Set validated properties
         task.task_type = validated_type;
