@@ -3,9 +3,8 @@ status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T07:24:45.771120+00:00
-modified: 2026-12-27T08:16:35.445472+00:00
+modified: 2026-12-27T08:16:38.800398+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -122,7 +121,6 @@ description: |-
   - [x] A failing test comes first; tests cover a core tab, a feature tab and the missing page. `docs/help/preferences.md` agrees.
 tags:
 - spare
-- live-closing
 history:
 - at: 2026-12-27T07:24:54.003186+00:00
   actor: claude
@@ -247,4 +245,15 @@ history:
   - field: status
     old: Merging
     new: Done
+- at: 2026-12-27T08:16:38.126358+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T08:16:38.800398+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
 fix_provider: claude

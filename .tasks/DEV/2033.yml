@@ -1,0 +1,41 @@
+title: lotar task archive moves an unreadable ticket file into the archive, then says it could not be archived
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-27T08:21:31.868609+00:00
+modified: 2026-12-27T08:21:36.576227+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2031
+description: |-
+  `lotar task archive` on a ticket whose file can't be read moves the file into `@archive` and then reports that the ticket could not be archived. Found in the spare pass DEV-2031 with `0.18.0-next.57`.
+
+  ## Found
+
+  - Append `<<<<<<< HEAD` to `.tasks/IJ/2.yml`, then run `lotar task archive 2`. It answers `Cannot archive IJ-2: IJ-2 was moved, but its history entry was not written: ... Cannot safely edit malformed task YAML`, then `1 task(s) could not be archived`. JSON lists the ticket under `failed`, with `changed: []`.
+  - The file is now `.tasks/IJ/@archive/2.yml`.
+  - `lotar task unarchive 2` answers `Task not found: IJ-2`, so lotar can't move it back until the file is repaired by hand.
+  - MCP `task_archive` does the same.
+
+  ## Cause
+
+  `TaskService::archive_with_receipt` in `crates/lotar-tasks/src/services/task_service.rs` calls `StorageOperations::move_archive`, which renames the file without reading it. Only the history entry afterwards parses the YAML.
+
+  ## Done when
+
+  - [ ] Failing tests first: archiving an unreadable ticket over the CLI, and through the service that REST and MCP share.
+  - [ ] Archiving an unreadable ticket fails before anything changes: the file stays where it was, no `@archive` folder appears, and no `archived` rule runs.
+  - [ ] The error names the file and says it must be repaired first. CLI exit code 1, JSON under `failed`.
+  - [ ] `lotar task archive --dry-run` reports the same refusal.
+  - [ ] Unarchiving an unreadable archived ticket also leaves the file in place, and its error says the file is unreadable, not `Task not found`.
+  - [ ] With several IDs, the readable tickets are still archived.
+tags:
+- cli
+history:
+- at: 2026-12-27T08:21:36.576227+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt

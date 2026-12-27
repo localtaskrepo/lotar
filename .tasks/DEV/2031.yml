@@ -1,12 +1,61 @@
 title: 'Spare pass (2026-12-25T07, round 56): repo health and quality for @localtaskrepo/lotar'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-27T08:10:21.575392+00:00
-modified: 2026-12-27T08:10:22.751197+00:00
+modified: 2026-12-27T08:22:02.330491+00:00
 effort: 1.67pt
+relationships:
+  related:
+  - DEV-2032
+  - DEV-2033
+  - DEV-2034
+  - DEV-123
+  - DEV-1423
+comments:
+- date: 2026-12-27T08:21:48.615094+00:00
+  author: claude
+  text: |-
+    Three bugs filed, all about ticket or config files lotar can't read; the security checks are clean. No code changed, so there is nothing to merge.
+
+    - **DEV-2032** (Medium): `lotar changelog` lists a ticket with merge conflict markers in its file as deleted.
+    - **DEV-2033** (Low): `lotar task archive` moves an unreadable ticket file into the archive, then says it could not be archived.
+    - **DEV-2034** (Low): files saved with a UTF-8 byte order mark, as some Windows tools do, can't be read.
+    - **How tested:** the installed `0.18.0-next.57` in scratch projects: broken files, dates, effort, references, releases, epics, search and about 20 MCP calls.
+
+    Looked at, not filed:
+    - **Dependencies:** 10 small npm updates, plus `mermaid` 13 and TypeScript 7 (DEV-123), wait for your monthly pass. Outdated Cargo crates weren't listed.
+    - **`repos.ts`:** `AGENTS.md` at its 8 KB limit, `.tasks/DEV/automation.yml` 3 commits behind standards, DEV-1423 past its due date.
+
+    Not covered: the web UI in a browser, REST calls, measured test coverage, repeated code (`jscpd`), a full comparison of docs and code. I didn't run the skills `security`, `major-upgrades` and `doc-drift`; `deslop` works on a code diff, and there was none.
+
+    Filed: DEV-2032, DEV-2033, DEV-2034
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: GitHub alerts (Dependabot, code scanning, secret scanning)
+      result: passed
+      reason: 0 open
+    - command: npx knip
+      result: failed
+      reason: 8 unused exported types, known from earlier passes
+    - command: node scripts/repos.ts lotar
+      result: failed
+      reason: 3 known lines, named in the comment
+    - command: CI on main
+      result: not_run
+      reason: the newest commit's runs had not finished
+    - command: npm run lint, npm test, npm run smoke, scripts/scorecard.ts
+      result: not_run
+      reason: no code changed
+    next: None here; DEV-2032, DEV-2033 and DEV-2034 wait for the planner
+  job: job-20261227T081022.995Z-17
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa18cd0e36d324e83c3703b8f85462c02508a0459777e0d414085debe56bf68f1
 description: |-
   Spare-work pass (repo) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -38,3 +87,43 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T08:17:43.628133+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T08:17:46.437664+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa18cd0e36d324e83c3703b8f85462c02508a0459777e0d414085debe56bf68f1
+- at: 2026-12-27T08:21:29.125478+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2032"]}'
+- at: 2026-12-27T08:21:33.377077+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2033"]}'
+- at: 2026-12-27T08:21:37.497431+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2034"]}'
+- at: 2026-12-27T08:21:49.500072+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-1423"]}'
+- at: 2026-12-27T08:22:02.330491+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

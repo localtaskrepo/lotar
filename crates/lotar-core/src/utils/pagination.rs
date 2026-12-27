@@ -10,7 +10,6 @@ pub struct Page {
 /// `limit` outside `1..=max_limit` is an error instead of being clamped, so
 /// clients learn their page size was not honored.
 pub fn parse_page_strict(query: &HashMap<String, String>, default_limit: usize, max_limit: usize) -> Result<Page, String> {
-    let page = parse_page(query, default_limit, max_limit)?;
     let requested = query.get("limit").or_else(|| query.get("page_size")).or_else(|| query.get("per_page"));
     if let Some(raw) = requested
         && let Ok(value) = raw.trim().parse::<usize>()
@@ -18,9 +17,11 @@ pub fn parse_page_strict(query: &HashMap<String, String>, default_limit: usize, 
     {
         return Err(format!("Invalid limit: {raw} (must be between 1 and {max_limit})"));
     }
-    Ok(page)
+    parse_page(query, default_limit, max_limit)
 }
 
+/// Lenient at the top only: a `limit` above `max_limit` counts as `max_limit`,
+/// but `0` is an error (DEV-2022).
 pub fn parse_page(query: &HashMap<String, String>, default_limit: usize, max_limit: usize) -> Result<Page, String> {
     let limit_raw = query.get("limit").or_else(|| query.get("page_size")).or_else(|| query.get("per_page"));
     let offset_raw = query.get("offset");
@@ -35,12 +36,14 @@ pub fn parse_page(query: &HashMap<String, String>, default_limit: usize, max_lim
         _ => 0,
     };
 
+    if limit == 0 {
+        return Err("Invalid limit: 0 (must be 1 or more)".into());
+    }
     if max_limit == 0 {
         return Err("Invalid max_limit".into());
     }
 
-    let limit = limit.clamp(1, max_limit);
-    Ok(Page { limit, offset })
+    Ok(Page { limit: limit.min(max_limit), offset })
 }
 
 pub fn slice_bounds(total: usize, offset: usize, limit: usize) -> (usize, usize) {

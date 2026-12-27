@@ -1789,7 +1789,7 @@
               "maximum": 20,
               "default": 6
             },
-            "description": "Number of context lines to include before and after when before/after are not specified."
+            "description": "Number of context lines to include before and after when before/after are not specified. 0 counts as 1 and more than 20 as 20; a value that is not a whole number of 0 or more returns 400."
           },
           {
             "name": "before",
@@ -1801,7 +1801,7 @@
               "minimum": 1,
               "maximum": 20
             },
-            "description": "Override number of lines to include before the highlight."
+            "description": "Override number of lines to include before the highlight. Values are read as for context."
           },
           {
             "name": "after",
@@ -1813,7 +1813,7 @@
               "minimum": 1,
               "maximum": 20
             },
-            "description": "Override number of lines to include after the highlight."
+            "description": "Override number of lines to include after the highlight. Values are read as for context."
           },
           {
             "name": "project",
@@ -2434,15 +2434,21 @@
             "in": "query",
             "schema": {
               "type": "integer",
-              "format": "int32"
-            }
+              "format": "int32",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 200
+            },
+            "description": "Page size. More than 500 counts as 500; 0 or a value that is not a number returns 400."
           },
           {
             "name": "offset",
             "in": "query",
             "schema": {
               "type": "integer",
-              "format": "int32"
+              "format": "int32",
+              "minimum": 0,
+              "default": 0
             }
           }
         ],
@@ -2456,6 +2462,9 @@
                 }
               }
             }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
           },
           "500": {
             "$ref": "#/components/responses/InternalError"
@@ -2565,7 +2574,8 @@
               "minimum": 1,
               "maximum": 500,
               "default": 50
-            }
+            },
+            "description": "Page size. More than 500 counts as 500; 0 or a value that is not a number returns 400."
           },
           {
             "name": "offset",
@@ -2947,15 +2957,21 @@
             "in": "query",
             "schema": {
               "type": "integer",
-              "format": "int32"
-            }
+              "format": "int32",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 200
+            },
+            "description": "Page size. More than 500 counts as 500; 0 or a value that is not a number returns 400."
           },
           {
             "name": "offset",
             "in": "query",
             "schema": {
               "type": "integer",
-              "format": "int32"
+              "format": "int32",
+              "minimum": 0,
+              "default": 0
             }
           }
         ],
@@ -2969,6 +2985,9 @@
                 }
               }
             }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
           },
           "500": {
             "$ref": "#/components/responses/InternalError"
@@ -3572,7 +3591,7 @@
               "type": "boolean",
               "default": false
             },
-            "description": "When true, include active/overdue sprints in the computation."
+            "description": "When true, include active/overdue sprints in the computation. Also takes 1, 0, yes and no, in any case; any other value returns 400."
           },
           {
             "name": "metric",

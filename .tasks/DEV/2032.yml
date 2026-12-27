@@ -1,0 +1,40 @@
+title: lotar changelog lists a ticket with an unreadable file, such as merge conflict markers, as deleted
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+created: 2026-12-27T08:21:26.963127+00:00
+modified: 2026-12-27T08:21:32.494569+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2031
+description: |-
+  `lotar changelog` lists a ticket whose file can't be read, such as one with merge conflict markers, as deleted. The ticket is still there. Found in the spare pass DEV-2031 with `0.18.0-next.57`.
+
+  ## Found
+
+  - Commit three tickets, then append `<<<<<<< HEAD` to `.tasks/IJ/2.yml`. `lotar changelog` prints `IJ-2  deleted: true → ∅`, exactly what a deleted ticket shows. `--format json` says the same, and nothing on stderr mentions the unreadable file. `lotar list` warns about it.
+  - After committing the broken file, `lotar changelog HEAD~1` says deleted too.
+  - The other way round: when the broken version is committed and the file is then repaired, the ticket shows as `created: ∅ → "T2"`.
+
+  ## Cause
+
+  In `crates/lotar-lib/src/cli/handlers/changelog.rs`, `read_commit` and `read_current` return `None` both for a file that isn't there and for one that doesn't parse. `ticket_changes` reads `None` as deleted or new.
+
+  ## Done when
+
+  - [ ] Failing tests first: a ticket file with conflict markers in the working tree, in `HEAD` with a ref given, and only on the older side.
+  - [ ] A ticket whose file exists on a side but can't be read there is never listed as `deleted` or `created` because of that.
+  - [ ] It is still listed, and text and JSON both say that it is unreadable and on which side. JSON keeps its existing fields for all other tickets.
+  - [ ] When both sides are unreadable but differ, the ticket is listed the same way instead of being left out.
+  - [ ] Removed files, soft-deleted, archived and moved tickets show as today, and the exit code stays 0.
+  - [ ] `docs/help/changelog.md` describes the case.
+tags:
+- cli
+history:
+- at: 2026-12-27T08:21:32.494569+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt

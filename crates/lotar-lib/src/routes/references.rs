@@ -6,17 +6,9 @@ pub(super) fn register(api_server: &mut ApiServer) {
             Some(v) if !v.trim().is_empty() => v.trim().to_string(),
             _ => return bad_request("Missing code reference".into()),
         };
-        let parse_ctx = |key: &str| -> Option<usize> { req.query.get(key).and_then(|s| s.parse::<usize>().ok()) };
-        let normalize = |value: usize| -> usize {
-            match value {
-                0 => 1,
-                v if v > 20 => 20,
-                v => v,
-            }
-        };
-        let default_context = parse_ctx("context").map(normalize).unwrap_or(6);
-        let before = parse_ctx("before").map(normalize).unwrap_or(default_context);
-        let after = parse_ctx("after").map(normalize).unwrap_or(default_context);
+        let context = try_response!(context_lines(req, "context")).unwrap_or(6);
+        let before = try_response!(context_lines(req, "before")).unwrap_or(context);
+        let after = try_response!(context_lines(req, "after")).unwrap_or(context);
         let resolver = try_response!(resolve_tasks_dir());
         let repo_root = match crate::utils::git::find_repo_root(&resolver.path) {
             Some(root) => root,
@@ -49,4 +41,16 @@ pub(super) fn register(api_server: &mut ApiServer) {
     });
 
     // GET /api/attachments/get?path=<relative>
+}
+
+/// Lines of context around a snippet, `None` when the parameter is absent: 0 counts as 1, more than 20 as 20.
+fn context_lines(req: &HttpRequest, key: &str) -> Result<Option<usize>, HttpResponse> {
+    let Some(raw) = req.query.get(key) else {
+        return Ok(None);
+    };
+    match raw.parse::<usize>() {
+        Ok(lines) => Ok(Some(lines.clamp(1, 20))),
+        Err(error) if *error.kind() == std::num::IntErrorKind::PosOverflow => Ok(Some(20)),
+        Err(_) => Err(bad_request(format!("Invalid {key} '{raw}': use a whole number of 0 or more"))),
+    }
 }

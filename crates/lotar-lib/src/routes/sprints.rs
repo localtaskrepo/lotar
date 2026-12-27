@@ -387,14 +387,14 @@ pub(super) fn register(api_server: &mut ApiServer) {
         let limit = try_response!(query_limit(req, None)).unwrap_or(DEFAULT_VELOCITY_WINDOW);
         let resolver = try_response!(resolve_tasks_dir());
 
-        let include_active = req
-            .query
-            .get("include_active")
-            .map(|value| {
-                let lowered = value.to_ascii_lowercase();
-                matches!(lowered.as_str(), "1" | "true" | "yes")
-            })
-            .unwrap_or(false);
+        let include_active = match req.query.get("include_active") {
+            None => false,
+            Some(value) => match value.to_ascii_lowercase().as_str() {
+                "1" | "true" | "yes" => true,
+                "0" | "false" | "no" => false,
+                _ => return bad_request(format!("Invalid include_active value: '{value}' (expected true or false)")),
+            },
+        };
 
         let metric = match req.query.get("metric") {
             Some(value) => {

@@ -119,6 +119,81 @@ fn files_reports_backlog_and_velocity_refuse_a_wrong_limit() {
     }
 }
 
+/// The paged lists refuse `limit=0` and still read a limit above 500 as 500 (DEV-2022).
+#[test]
+fn projects_sprints_and_release_backlog_refuse_limit_0() {
+    let api = Api::new();
+    for (path, default) in [("/api/projects/list", 200), ("/api/sprints/list", 200), ("/api/releases/backlog", 50)] {
+        for bad in ["0", "-1", "abc"] {
+            let (status, body) = api.call("GET", path, &[("limit", bad)], b"");
+            assert_eq!(status, 400, "{path} limit={bad}: {body}");
+            assert_eq!(body["error"]["code"], "INVALID_ARGUMENT", "{path} limit={bad}: {body}");
+            let message = body["error"]["message"].as_str().unwrap();
+            assert!(message.starts_with(&format!("Invalid limit: {bad}")), "{path}: {message}");
+        }
+        for (good, expected) in [("", default), ("1", 1), ("500", 500), ("501", 500)] {
+            let (status, body) = api.call("GET", path, &[("limit", good)], b"");
+            assert_eq!(status, 200, "{path} limit={good}: {body}");
+            assert_eq!(body["data"]["limit"], expected, "{path} limit={good}: {body}");
+        }
+    }
+}
+
+/// Velocity refuses an `include_active` it can't read instead of taking it as false (DEV-2022).
+#[test]
+fn velocity_refuses_a_wrong_include_active() {
+    let api = Api::new();
+    for bad in ["banana", "2", ""] {
+        let (status, body) = api.call("GET", "/api/sprints/velocity", &[("include_active", bad)], b"");
+        assert_eq!(status, 400, "include_active={bad}: {body}");
+        assert_eq!(body["error"]["code"], "INVALID_ARGUMENT", "{body}");
+        assert_eq!(body["error"]["message"], format!("Invalid include_active value: '{bad}' (expected true or false)"));
+    }
+    for (good, expected) in [("true", true), ("YES", true), ("1", true), ("False", false), ("no", false), ("0", false)] {
+        let (status, body) = api.call("GET", "/api/sprints/velocity", &[("include_active", good)], b"");
+        assert_eq!(status, 200, "include_active={good}: {body}");
+        // The payload leaves the flag out when it is false.
+        assert_eq!(body["data"]["include_active"].as_bool().unwrap_or(false), expected, "include_active={good}: {body}");
+    }
+    let (status, body) = api.call("GET", "/api/sprints/velocity", &[], b"");
+    assert_eq!(status, 200, "{body}");
+    assert!(body["data"].get("include_active").is_none(), "{body}");
+}
+
+/// Snippets refuse context sizes that are no whole number; 0 counts as 1, above 20 as 20 (DEV-2022).
+#[test]
+fn snippet_refuses_a_wrong_context() {
+    let api = Api::new();
+    let root = api._tmp.path();
+    std::fs::create_dir_all(root.join(".git")).unwrap();
+    std::fs::write(root.join("lines.txt"), "line\n".repeat(100)).unwrap();
+    let code = ("code", "lines.txt#50");
+    for key in ["context", "before", "after"] {
+        for bad in ["x", "-3", "1.5", ""] {
+            let (status, body) = api.call("GET", "/api/references/snippet", &[code, (key, bad)], b"");
+            assert_eq!(status, 400, "{key}={bad}: {body}");
+            assert_eq!(body["error"]["code"], "INVALID_ARGUMENT", "{key}={bad}: {body}");
+            assert_eq!(body["error"]["message"], format!("Invalid {key} '{bad}': use a whole number of 0 or more"));
+        }
+    }
+    let huge = "99999999999999999999999";
+    for (query, before, after) in [
+        (vec![], 6, 6),
+        (vec![("context", "3")], 3, 3),
+        (vec![("context", "0")], 1, 1),
+        (vec![("context", "21")], 20, 20),
+        (vec![("context", huge)], 20, 20),
+        (vec![("context", "3"), ("before", "0")], 1, 3),
+        (vec![("before", "2"), ("after", "99")], 2, 20),
+    ] {
+        let mut full = vec![code];
+        full.extend(&query);
+        let (status, body) = api.call("GET", "/api/references/snippet", &full, b"");
+        assert_eq!(status, 200, "{query:?}: {body}");
+        assert_eq!((&body["data"]["start_line"], &body["data"]["end_line"]), (&json!(50 - before), &json!(50 + after)), "{query:?}: {body}");
+    }
+}
+
 /// File suggestions and sync reports: 20 by default, at most 200, a higher limit counts as 200.
 #[test]
 fn files_and_reports_cap_a_high_limit_at_200() {

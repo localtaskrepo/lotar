@@ -1,15 +1,44 @@
 title: An empty LOTAR_PROJECT makes lotar add file tickets in a new project PROJ instead of the default project
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T08:09:43.881512+00:00
-modified: 2026-12-27T08:15:35.416607+00:00
+modified: 2026-12-27T08:19:58.626586+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2026
+  - DEV-2028
+comments:
+- date: 2026-12-27T08:19:40.603189+00:00
+  author: claude
+  text: |-
+    A blank `LOTAR_PROJECT` or `LOTAR_DEFAULT_PROJECT` now counts as not set, so `lotar add` files in the configured default project.
+
+    - **Variables:** no warning; the other variable applies if it has a name, else the next layer's `default.project`. `config show --explain` credits that layer. Fixed in `env_overrides.rs`, so CLI and MCP both follow it.
+    - **Options:** a blank `--project` or `--config default.project=` is refused with `Project name cannot be empty`, exit 1, nothing written.
+    - **Wider than the ticket's `add` example:** the `--project` check is in `src/main.rs`, for every command. Before, `config set default.priority High --project ""` (dry run) gave no error, and `scan` and `sprint list` accepted a blank name. A script that passes an empty `--project` to those now fails.
+    - **Tests first:** 7 failed before the fix, in the new `dev2029_blank_project_test.rs` and in `dev1682_project_scope_test.rs` (`stats`, `changelog`).
+    - **Docs:** `environment.md` and `precedence.md`.
+    - **Overlap with main:** none; `git merge-tree` is clean. I told the running DEV-2028 job which functions I changed.
+  report:
+    commits:
+    - hash: 997b9b1b6
+      what: blank project variables count as not set, a blank --project is refused
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: 'nextest: dev2029, dev1682, dev1680, dev1694, dev311, dev312, config, env and project tests (588)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261227T081018.917Z-15
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8840f200f296e75b65049ce68d2fe4ed0665924aaaf5c87b8c32925328642167
 description: |-
@@ -30,13 +59,13 @@ description: |-
 
   ## Done when
 
-  - [ ] Failing tests first.
-  - [ ] An empty or blank `LOTAR_PROJECT` or `LOTAR_DEFAULT_PROJECT` counts as not set, without a warning: the next layer's `default.project` applies, for `add`, `list`, `stats`, `changelog`, `config show` and MCP `task_create`.
-  - [ ] With `LOTAR_PROJECT` blank and `LOTAR_DEFAULT_PROJECT=BETA`, `BETA` applies.
-  - [ ] `config show --explain` credits the layer the value comes from, not `env`.
-  - [ ] `--project " "` and `--config default.project=` (empty or blank) are refused with `Project name cannot be empty`, exit 1, and create nothing.
-  - [ ] A non-empty name works as before, also one that starts a new project.
-  - [ ] `docs/help/environment.md` says that a blank project variable counts as not set. It now says only an empty true/false variable is ignored, with a warning.
+  - [x] Failing tests first.
+  - [x] An empty or blank `LOTAR_PROJECT` or `LOTAR_DEFAULT_PROJECT` counts as not set, without a warning: the next layer's `default.project` applies, for `add`, `list`, `stats`, `changelog`, `config show` and MCP `task_create`.
+  - [x] With `LOTAR_PROJECT` blank and `LOTAR_DEFAULT_PROJECT=BETA`, `BETA` applies.
+  - [x] `config show --explain` credits the layer the value comes from, not `env`.
+  - [x] `--project " "` and `--config default.project=` (empty or blank) are refused with `Project name cannot be empty`, exit 1, and create nothing.
+  - [x] A non-empty name works as before, also one that starts a new project.
+  - [x] `docs/help/environment.md` says that a blank project variable counts as not set. It now says only an empty true/false variable is ignored, with a warning.
 tags:
 - cli
 - spare
@@ -68,3 +97,53 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8840f200f296e75b65049ce68d2fe4ed0665924aaaf5c87b8c32925328642167
+- at: 2026-12-27T08:19:36.435805+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T08:19:37.009055+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T08:19:37.633656+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T08:19:38.302139+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T08:19:38.887580+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T08:19:39.594111+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T08:19:40.216553+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T08:19:41.767250+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2028"]}'
+- at: 2026-12-27T08:19:58.626586+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

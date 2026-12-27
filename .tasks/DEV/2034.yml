@@ -1,0 +1,48 @@
+title: Ticket and config files saved with a UTF-8 byte order mark, as some Windows tools do, can't be read
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-27T08:21:35.980708+00:00
+modified: 2026-12-27T08:21:41.664935+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2031
+  - DEV-2030
+description: |-
+  A ticket or config file saved as UTF-8 with a byte order mark (BOM) can't be read. Some Windows tools add those three invisible bytes, for example Windows PowerShell 5.1 with `Set-Content -Encoding utf8`. Nothing in the message points at them. Found in the spare pass DEV-2031 with `0.18.0-next.57` on macOS, by adding the BOM (`EF BB BF`) by hand.
+
+  ## Found
+
+  - Ticket: `lotar list` skips it with `missing field 'created' at line 1 column 2`, although the file has `created`. `lotar show 3` says not found.
+  - `.tasks/config.yml` with two or more top-level keys: every command that needs the config stops with `Invalid config YAML`. With a single top-level key it works.
+  - `.tasks/<PREFIX>/config.yml` with two or more keys: `lotar add` and `lotar status` fail the same way.
+  - `.tasks/@sprints/1.yml`: `lotar sprint list` skips it with `deserializing from YAML containing more than one document is not supported`, and says `No sprints found`.
+
+  ## Cause
+
+  lotar passes the text to `serde_yaml_ng` with the BOM still in it; no code in `crates/` strips one. The parser probably counts it as a column, so the first key looks indented differently from the second (not checked in the parser).
+
+  DEV-2030 adds the line to config errors and changes the same `parse_config` in `crates/lotar-core/src/config/normalization.rs`; it doesn't make these files readable.
+
+  ## Done when
+
+  - [ ] Failing tests first: a file with a BOM and several keys for a ticket, the global, project and home config, `automation.yml`, a sprint and a release.
+  - [ ] Each of them reads the same as without the BOM, on the CLI and over REST. One shared helper strips a single leading BOM; no copies per file type.
+  - [ ] Ticket versions read from git (`changelog`, `task history`, `task diff --fields`, `task at`) accept it too.
+  - [ ] Saving such a file keeps all its content and leaves no BOM in the middle of the file.
+  - [ ] Files without a BOM are read and written as before. UTF-16 files stay unreadable (out of scope).
+tags:
+- storage
+history:
+- at: 2026-12-27T08:21:38.827877+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2030"]}'
+- at: 2026-12-27T08:21:41.664935+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt

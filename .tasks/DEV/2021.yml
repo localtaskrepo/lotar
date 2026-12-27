@@ -1,17 +1,18 @@
 title: POST /api/automation/run with a misspelled dry_run or rules runs every manual rule for real; the agent job and automation writes ignore unknown fields
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T07:30:37.627766+00:00
-modified: 2026-12-27T07:58:27.892711+00:00
+modified: 2026-12-27T08:23:24.368697+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-1824
   - DEV-2020
   - DEV-2022
+  - DEV-1523
 comments:
 - date: 2026-12-27T07:44:46.795084+00:00
   author: claude
@@ -57,9 +58,54 @@ comments:
     - Reruns after `node ~/Development/standards/scripts/worktree.ts create`: `npm run lint` passed; `cargo nextest run --cargo-profile dev` on `lotar-agent`, `dev1824_unknown_body_fields_test`, `dev592_queue_resumes_after_restart_test`, `dev102_automation_noop_test`, `dev82_contract_semantics_test`, and `openapi` passed; `npm run test:changed` passed (1 UI unit spec / 4 tests, 8 smoke specs / 40 tests); `git merge-tree --write-tree main HEAD` is clean.
     - Findings: none. Tickets filed: none.
   job: job-20261227T075434.070Z-3
+- date: 2026-12-27T08:17:03.666212+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2021` is in `main`.
+
+    - Rebased `agent/DEV-2021` onto `main` (`d13425e5131d`): `89f61b06a9e6`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 18 min on `89f61b06a9e6`: https://github.com/localtaskrepo/lotar/actions/runs/52078252667
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2021` onto `main` (`d5f85067f80c`): `6127b9d384d7`
+    - The CI run passed on `89f61b06a9e6`, and the rebase onto `main` was clean: `6127b9d384d7` landed without a new run
+    - Fast-forwarded `main` to `6127b9d384d7`
+    - Amended the pending `.tasks` changes into the merged commit: `84eaed6d9f66`
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/1523.yml
+     M .tasks/DEV/2018.yml
+     M .tasks/DEV/2019.yml
+    ```
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 84eaed6d9
+      what: DEV-2021 POST /api/automation/run with a misspelled dry_run or rules runs every manual rule for real; the agent job and automation writes ignore unknown fields
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52078252667, on `89f61b06a9e6` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52078252667, on `89f61b06a9e6` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52078252667, on `89f61b06a9e6` before a clean rebase'
+- date: 2026-12-27T08:23:20.474808+00:00
+  author: automation
+  text: DEV-2021 is on main (`@localtaskrepo/lotar` at `84eaed6d9`, `step lotar` at `84eaed6d9`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 84eaed6d9f6632a759b12bafa38394f7af778386
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab8aee844ef9f0b36b62b107417a5a30927cf0d973d6f7a0e422c7fc8c7f36f27
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae28cedddab70b6f048cc5c86f1ddfd038c472d2b52f8bccdc1136c6dfce96eb9
+releases:
+- 34
 description: |-
   `POST /api/automation/run` ignores a misspelled body field and answers 200. A caller who wants a preview of one rule gets a real run of every rule.
 
@@ -98,6 +144,7 @@ tags:
 - api
 - automation
 - spare
+- live-closing
 history:
 - at: 2026-12-27T07:30:39.327674+00:00
   actor: claude
@@ -188,4 +235,32 @@ history:
   - field: tags
     old: api, automation, spare, review-passed
     new: api, automation, spare
+- at: 2026-12-27T08:17:05.450747+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: api, automation, spare
+    new: api, automation, spare, live-pending
+- at: 2026-12-27T08:23:19.767665+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T08:23:20.932032+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T08:23:22.263835+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: api, automation, spare, live-pending
+    new: api, automation, spare, live-closing
+- at: 2026-12-27T08:23:24.368697+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
 fix_provider: claude
