@@ -90,6 +90,7 @@ Changes apply when you press **Apply**. Swimlane grouping (assignee, priority, t
 ## Storage Notes
 
 - Settings never modify project configuration files; they are browser-scoped only.
+- With **Startup destination** set to **Remember where I left off**, the last page you visited from the main navigation is kept in `localStorage` (`lotar.preferences.lastVisitedSection`), including pages a feature adds, such as Agents, and tabs you hid. Task pages, Preferences and unknown addresses don't change it. If the page no longer exists, such as Agents on a server where agents are off, Tasks opens.
 - Clearing site data or using a different browser/device resets preferences.
 - If storage access fails (e.g., private browsing restrictions), the UI falls back to defaults and logs a warning in the console.
 

@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T07:24:43.285089+00:00
-modified: 2026-12-27T07:45:11.525254+00:00
+modified: 2026-12-27T08:13:17.795190+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -64,6 +64,33 @@ comments:
     - command: npm run test:smoke:quick -- smoke/tests/ui.task-panel-load.smoke.spec.ts
       result: passed
   job: job-20261227T073750.545Z-20
+- date: 2026-12-27T08:13:16.443119+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2018` is in `main`.
+
+    - Rebased `agent/DEV-2018` onto `main` (`d13425e5131d`): `a95a2f4732ac`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 17 min on `a95a2f4732ac`: https://github.com/localtaskrepo/lotar/actions/runs/52077955764
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2018` onto `main` (`046ca3f6f34b`): `3ec2157dc716`
+    - The CI run passed on `a95a2f4732ac`, and the rebase onto `main` was clean: `3ec2157dc716` landed without a new run
+    - Fast-forwarded `main` to `3ec2157dc716`
+    - Amended the pending `.tasks` changes into the merged commit: `229b16e919be`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 229b16e91
+      what: 'DEV-2018 Web UI: a link to a filtered Tasks list opens the startup destination instead and drops the filters'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52077955764, on `a95a2f4732ac` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52077955764, on `a95a2f4732ac` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52077955764, on `a95a2f4732ac` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af6cf7542128fc6b39eda13c3cfa3bc1fd86cacf5f343d0b4629c2a6575cbe5d1
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afe1a542189b87b7fb5da84b742d4f59858531420cd48aa7eb3a00fcde7f49e30
@@ -88,6 +115,7 @@ description: |-
   - [x] A failing test comes first and covers a fixed destination and Remember.
 tags:
 - spare
+- live-pending
 history:
 - at: 2026-12-27T07:24:44.204125+00:00
   actor: claude
@@ -173,4 +201,10 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-27T08:13:17.795190+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
 fix_provider: claude

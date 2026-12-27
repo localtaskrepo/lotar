@@ -1,3 +1,4 @@
+import { navTabs } from '../composables/useNavTabs'
 import { storageGet, storageGetFlag, storageSet, storageSetFlag } from './storage'
 
 export type StartupDestination = 'tasks' | 'sprints' | 'boards' | 'calendar' | 'insights' | 'config' | 'remember'
@@ -95,7 +96,6 @@ const VALID_DESTINATIONS: StartupDestination[] = [
     'config',
     'remember',
 ]
-const STARTUP_PATH_CHOICES = new Set(Object.values(DESTINATION_PATHS))
 
 export const STARTUP_DESTINATION_OPTIONS: Array<{ value: StartupDestination; label: string }> = [
     { value: 'tasks', label: 'Tasks list' },
@@ -276,7 +276,7 @@ export function getStartupRedirectPath(currentPath: string): string | null {
     return target
 }
 
+/** A main navigation page that exists now, also one a feature adds: what Remember stores and reopens. */
 export function isStartupRoutePath(path: string | null | undefined): path is string {
-    if (!path) return false
-    return STARTUP_PATH_CHOICES.has(path)
+    return navTabs.value.some((tab) => tab.path === path)
 }
