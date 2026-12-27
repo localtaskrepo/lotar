@@ -74,12 +74,26 @@ mod git_required {
         let ann = get(&serve, "/api/activity/series?group=author")[0].take();
         assert_eq!((ann["key"].as_str(), ann["last_date"].as_str()), (Some("Ann"), Some("2026-11-06T12:00:00Z")));
 
+        // An empty or blank project is none (DEV-2075).
+        for blank in ["project=", "project=%20"] {
+            assert_eq!(feed(&serve, blank), ["SECOND-15", "FIRST-13", "SECOND-14", "SECOND-12", "FIRST-11"], "{blank}");
+            assert_eq!(series(&serve, &format!("group=author&{blank}")), rows(&[("Ann", 3), ("Bob", 1), ("Cas", 1)]), "{blank}");
+        }
+
         // A project still reads its own folder only.
         assert_eq!(feed(&serve, "project=FIRST"), ["FIRST-13", "FIRST-11"]);
         assert_eq!(series(&serve, "group=author&project=SECOND"), rows(&[("Ann", 2), ("Cas", 1)]));
         for route in ["feed", "series"] {
             let error = hub_json(&serve, "GET", &format!("/api/activity/{route}?project=NOPE"), None, 400);
             assert_eq!(error["error"]["message"], "Unknown project: 'NOPE'", "{route}");
+        }
+        serve.stop();
+
+        // One served folder reads a blank project as none too.
+        let mut serve = spawn_serve(&second, HUB_ARGS);
+        for query in ["project=", "project=%20"] {
+            assert_eq!(feed(&serve, query), ["SECOND-15", "SECOND-14", "SECOND-12"], "{query}");
+            assert_eq!(series(&serve, &format!("group=author&{query}")), rows(&[("Ann", 2), ("Cas", 1)]), "{query}");
         }
         serve.stop();
     }

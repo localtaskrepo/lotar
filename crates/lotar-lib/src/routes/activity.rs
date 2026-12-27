@@ -11,7 +11,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
             Err(response) => return response,
         };
         let limit = try_response!(query_limit(req, Some(FEED_MAX_LIMIT))).unwrap_or(FEED_DEFAULT_LIMIT);
-        let project = req.query.get("project").map(|s| s.as_str());
+        let project = hub::named_project(req);
         let feeds =
             try_response!(read_folders(req, |repo_root, tasks_rel| { GitHistory::list_activity_feed(repo_root, tasks_rel, since, until, project, limit) }));
         ok_json(200, json!({"data": GitHistory::merge_activity_feeds(feeds, limit)}))
@@ -36,7 +36,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
             Ok(window) => window,
             Err(response) => return response,
         };
-        let project = req.query.get("project").map(|s| s.as_str());
+        let project = hub::named_project(req);
         let commits: Vec<_> =
             try_response!(read_folders(req, |repo_root, tasks_rel| { GitHistory::activity_commits(repo_root, tasks_rel, since, until, gb, project) }))
                 .into_iter()
@@ -51,7 +51,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
 /// It takes a folder's repository root and its tasks directory in there. A
 /// served folder outside git has no history to read; a 400 when none is in git.
 fn read_folders<T: Send>(req: &HttpRequest, read: impl Fn(&Path, &Path) -> Result<Vec<T>, String> + Sync) -> Result<Vec<Vec<T>>, HttpResponse> {
-    let hub = hub::unscoped().filter(|_| !req.query.contains_key("project"));
+    let hub = hub::unscoped().filter(|_| hub::named_project(req).is_none());
     let mut folders: Vec<_> = hub.iter().flat_map(|hub| hub.roots()).filter_map(crate::utils::git::tasks_repository).collect();
     if folders.is_empty() {
         folders.push(resolve_repo_tasks_paths()?);

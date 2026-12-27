@@ -263,6 +263,11 @@ pub(super) fn request_folder() -> Option<String> {
     REQUEST.with_borrow(|req| req.as_ref().map(|req| req.root.as_deref().unwrap_or_else(|| req.hub.primary()).display().to_string()))
 }
 
+/// The request's `project`; an empty or blank one is none.
+pub(super) fn named_project(req: &HttpRequest) -> Option<&str> {
+    req.query.get("project").map(String::as_str).filter(|project| !project.trim().is_empty())
+}
+
 /// The folders a read of sprints, releases or sync reports covers: on a hub every served one, unless the request
 /// names a folder or project; none when no served folder holds the project (DEV-1575). Each comes with the path its
 /// records carry as `folder` on a hub.
@@ -270,7 +275,7 @@ pub(super) fn record_folders(req: &HttpRequest) -> Result<Vec<(TasksDirectoryRes
     let Some(hub) = unscoped() else {
         return Ok(vec![(resolve_tasks_dir()?, request_folder())]);
     };
-    if req.query.get("project").is_some_and(|project| !project.trim().is_empty()) {
+    if named_project(req).is_some() {
         return Ok(Vec::new());
     }
     Ok(hub.roots().map(|root| (resolver(root.to_path_buf()), Some(root.display().to_string()))).collect())

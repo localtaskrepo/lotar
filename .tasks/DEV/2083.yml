@@ -5,11 +5,12 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T14:06:38.146681+00:00
-modified: 2026-12-27T14:32:29.043415+00:00
+modified: 2026-12-27T14:48:40.679726+00:00
 effort: 1.65pt
 relationships:
   related:
   - DEV-2081
+  - DEV-2068
 comments:
 - date: 2026-12-27T14:19:30.376624+00:00
   author: claude
@@ -56,6 +57,31 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-2083` onto `main` conflicts in `docs/help/mcp-tools.md`; lotar aborted the rebase, `agent/DEV-2083` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-27T14:48:27.866752+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `47ac4d548`.
+
+    - **Conflict:** `docs/help/mcp-tools.md`, `sprint_remove`. DEV-2068 added a "Misspelled filters" line there, and this branch rewrote the "Response" line below it. I kept both lines.
+    - **Checks:** all CI jobs passed on the rebased commit `8a7472a18` (run `52123380722`). I deleted the `merge/DEV-2083` branch afterwards.
+    - **Lotar files:** the `.tasks` changes are amended into the merge commit (`47ac4d548`).
+    - **Trust:** not needed, since no rules or config changed.
+    - **Follow-ups:** none left.
+  report:
+    commits:
+    - hash: 47ac4d548
+      what: Sprint Tools help in docs/help/mcp-tools.md matches the MCP handlers
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/52123380722 on 8a7472a18
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/52123380722 on 8a7472a18
+    - command: npm run -s smoke
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/52123380722 on 8a7472a18
+  job: job-20261227T142317.529Z-23
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad1caf8df779bb63db93d8ff31bf6be398b277660ac9d39c0c50ef341d6134eb0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A53e54daa2a54c6f0682229d894c3201256d7e9753b2ff68aecfb6fbf5711a6a5
@@ -76,6 +102,7 @@ description: |-
 tags:
 - spare
 - small-diff
+- live-pending
 history:
 - at: 2026-12-27T14:06:41.950708+00:00
   actor: claude
@@ -149,4 +176,15 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acbe412c74c2e33855564e1bf5e40947d1664594819ba17479b86874ab724ddeb
+- at: 2026-12-27T14:48:28.198111+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2068"]}'
+- at: 2026-12-27T14:48:40.679726+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, small-diff
+    new: spare, small-diff, live-pending
 fix_provider: claude

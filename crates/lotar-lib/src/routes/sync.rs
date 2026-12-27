@@ -34,7 +34,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
     // GET /api/sync/reports/list?project=PREFIX&limit=N&offset=N
 
     api_server.register_read("/api/sync/reports/list", &["project", "folder", "limit", "offset"], |req: &HttpRequest| {
-        let project = report_project(req);
+        let project = hub::named_project(req);
         let limit = try_response!(query_limit(req, None)).unwrap_or(20).min(200);
         let offset: usize = req.query.get("offset").and_then(|s| s.parse::<usize>().ok()).unwrap_or(0);
 
@@ -61,7 +61,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
             Some(v) if !v.trim().is_empty() => v.trim().to_string(),
             _ => return bad_request("Missing report path".into()),
         };
-        let project = report_project(req);
+        let project = hub::named_project(req);
         let read = |resolver: &TasksDirectoryResolver| {
             let resolved = reports_config(resolver, project)?;
             SyncReportService::read_report(&resolver.path, &resolved, &rel).map_err(|err| bad_request(err.to_string()))
@@ -71,10 +71,6 @@ pub(super) fn register(api_server: &mut ApiServer) {
         let report = try_response!(read(&resolver));
         ok_json(200, json!({"data": report}))
     });
-}
-
-fn report_project(req: &HttpRequest) -> Option<&str> {
-    req.query.get("project").map(String::as_str).filter(|project| !project.trim().is_empty())
 }
 
 /// The configuration that says where a folder keeps its reports, or `project`'s in it.
