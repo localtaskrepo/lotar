@@ -256,7 +256,8 @@ pub(super) fn register(api_server: &mut ApiServer) {
 
     api_server.register_handler("POST", "/api/jobs/message", |req: &HttpRequest| {
         let payload: crate::api_types::AgentJobMessageRequest = try_response!(parse_body(req));
-        match crate::services::agent_job_service::AgentJobService::send_message(&payload.id, &payload.message) {
+        let resolver = try_response!(resolve_tasks_dir());
+        match AgentJobService::send_message_in(&resolver.path, &payload.id, &payload.message) {
             Ok(job) => data_json(200, &crate::api_types::AgentJobMessageResponse { accepted: true, job }),
             Err(err) => bad_request(err.to_string()),
         }
@@ -266,7 +267,8 @@ pub(super) fn register(api_server: &mut ApiServer) {
 
     api_server.register_handler("POST", "/api/jobs/answer", |req: &HttpRequest| {
         let payload: crate::api_types::AgentJobAnswerRequest = try_response!(parse_body(req));
-        match crate::services::agent_job_service::AgentJobService::answer_question(&payload.id, &payload.request, &payload.option) {
+        let resolver = try_response!(resolve_tasks_dir());
+        match AgentJobService::answer_question_in(&resolver.path, &payload.id, &payload.request, &payload.option) {
             Ok(job) => data_json(200, &crate::api_types::AgentJobMessageResponse { accepted: true, job }),
             Err(err) => bad_request(err.to_string()),
         }

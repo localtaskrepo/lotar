@@ -1,0 +1,114 @@
+title: lotar list status:örs misses a ticket saved as Örs, where lotar stats counts both as one
+status: Reviewing
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@review'
+created: 2026-12-27T22:56:44.907368+00:00
+modified: 2026-12-27T23:09:19.816790+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-2184
+  - DEV-2193
+comments:
+- date: 2026-12-27T23:09:10.704750+00:00
+  author: claude
+  text: |-
+    `lotar list status:örs` now finds tickets saved as `Örs` and `örs`; priority and type too.
+
+    - **Change**: the comparisons in `crates/lotar-core/src/types.rs` ignore the case of every letter, not only English ones. Setting a status, priority or type (`ÖRS`) now also finds the configured `Örs`.
+    - **Stats need DEV-2184**: on this branch alone, `lotar stats distribution` still prints `Örs` and `örs` as two rows. DEV-2184 (in review) fixes that. With both changes combined, list and stats each gave 2 for status, priority and type.
+    - **Overlap**: none; the branch merges cleanly with `main` and with `agent/DEV-2184`.
+    - **Found on the way**: a ticket saved as `örs` still counts as open where the done status is `Örs`. Filed as [DEV-2193](https://lotar.pyxzl.net/task/DEV-2193).
+  report:
+    commits:
+    - hash: 5f84a33b39e0
+      what: status, priority and type compare without letter case, also for non-English letters
+    checks:
+    - command: cargo nextest dev2189_filter_letter_case_test (failed before the fix)
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest -p lotar-core -p lotar-tasks (493 tests)
+      result: passed
+    - command: cargo nextest, other crates' tests named status, priority, type, filter, list, stats, config, valid (1221 tests)
+      result: passed
+    - command: npm run test:changed
+      result: not_run
+      reason: it found no UI or smoke spec for these files
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review; merge DEV-2184 too before comparing with lotar stats
+  job: job-20261227T225713.990Z-3
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3ba3691341573d6e252da8a2538aa18aa9551974244da3fe04ed1c0d088d3ffd
+description: |-
+  **Found** (DEV-2184): with two tickets in status `Örs` and `örs`, `lotar list status:Örs` lists 1 ticket and `lotar stats distribution --field status` counts 2.
+
+  **Cause**: the status, priority and type filters compare with `eq_ignore_ascii_case` (`TaskStatus`, `Priority` and `TaskType::eq_ignore_case` in `crates/lotar-core/src/types.rs`, used by `crates/lotar-tasks/src/services/task_list.rs`). Tags, people and custom fields compare with Unicode letter case.
+
+  **Check**: a scratch project with `issue.states: [Örs, Done]` and one ticket in each spelling; run both commands. Priority and type share the code; only status was tried.
+
+  **Done when**
+  - [x] `lotar list` with status, priority and type finds every letter case of a non-English value, and its count equals `lotar stats distribution`.
+  - [x] A failing test comes first.
+tags:
+- health
+- spare
+custom_fields:
+  finding: letter-case:status-filter
+history:
+- at: 2026-12-27T22:56:46.210892+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-27T22:57:13.409889+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-27T22:57:13.692352+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T23:04:57.025147+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T23:04:58.406894+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3ba3691341573d6e252da8a2538aa18aa9551974244da3fe04ed1c0d088d3ffd
+- at: 2026-12-27T23:09:03.489151+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2193"]}'
+- at: 2026-12-27T23:09:04.193493+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T23:09:04.440508+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T23:09:19.816790+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

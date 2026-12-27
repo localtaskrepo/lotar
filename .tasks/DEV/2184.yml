@@ -1,11 +1,11 @@
 title: lotar stats and Insights count the tags infra and Infra as two, also custom field values, where lotar list finds both
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T22:42:55.189191+00:00
-modified: 2026-12-27T22:47:47.483773+00:00
+modified: 2026-12-27T23:04:34.749240+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -13,8 +13,84 @@ relationships:
   - DEV-2158
   - DEV-1930
   - DEV-1759
+  - DEV-2189
+  - DEV-2190
+  - DEV-2169
+comments:
+- date: 2026-12-27T22:56:59.087427+00:00
+  author: claude
+  text: |-
+    `lotar stats` and Insights now count `infra`, `Infra` and `INFRA` as one tag; custom field values work the same way.
+
+    - **Spelling**: from `issue.tags`, else the ticket changed last. A ticket with two spellings counts once. `version` values and projects stay as written.
+    - **Non-English letters**: `Örs` and `örs` are one status, priority, type or person. `@fix` stays apart from `fix`.
+    - **Browser**: in a sample project every tag row opened as many tickets as it counts (Infra 4, CHECKOUT 3, docs 2). Before, `infra` said 2 and opened 4. Ticket files were unchanged.
+    - **Changed test**: the DEV-1759 stats test expected `A` and `a` as two rows; it now expects one. Its checks that tickets keep both spellings are untouched.
+    - **Still open**: a click on tag `ui` also opens `guide`, as the tag filter matches part of a tag (DEV-2190). `lotar list status:Örs` misses `örs` (DEV-2189).
+    - **Overlap**: DEV-2169 on main also changed `docs/help/api-quick-reference.md`; a trial merge had no conflict.
+    - No durable guidance finding. Two older Insights smoke tests first failed on an outdated `target/web`; they passed after `npm run build:web`.
+
+    **Screenshots** (no sideways scroll at 390 px)
+
+    - Planning, Scope by tag, before, light: [1920](attachment:insights-planning-before-light-1920.efe21baecd0cd36af763d796e0dc5fdc.png), [1440](attachment:insights-planning-before-light-1440.019863fe7b221d21de00704f55e90fe8.png), [390](attachment:insights-planning-before-light-390.964b095961b90c45e85c7bf0658bbb8e.png)
+    - Planning, Scope by tag, before, dark: [1920](attachment:insights-planning-before-dark-1920.65e955fe6fe97bc5ce20348d11e75430.png), [1440](attachment:insights-planning-before-dark-1440.a5493df0593aa58bd6ced30091710ab7.png), [390](attachment:insights-planning-before-dark-390.6c89c8d1376f4de71ca8d2c522f581b9.png)
+    - Planning, Scope by tag, after, light: [1920](attachment:insights-planning-after-light-1920.d3db75f2d695f308376868fd24020f94.png), [1440](attachment:insights-planning-after-light-1440.e208d9c864931c2564fe1f262b5238a3.png), [390](attachment:insights-planning-after-light-390.16db597d11a4b390e5094a5005b9f74e.png)
+    - Planning, Scope by tag, after, dark: [1920](attachment:insights-planning-after-dark-1920.d2b2b01bb8d2a18af6121791c70583c9.png), [1440](attachment:insights-planning-after-dark-1440.a1e7afa9a01107da5667ffda94dadec5.png), [390](attachment:insights-planning-after-dark-390.54ead06e96a2fa0d2627ef1e18144f1c.png)
+    - Overview, open work by tag, before, light: [1920](attachment:insights-overview-by-tag-before-light-1920.74ffd3f0668928f3c42718a644408ee8.png), [1440](attachment:insights-overview-by-tag-before-light-1440.c76a1f94febc20b2b215a6deaab43d4c.png), [390](attachment:insights-overview-by-tag-before-light-390.873ed2cc9daf4e18780a76d5d363c721.png)
+    - Overview, open work by tag, before, dark: [1920](attachment:insights-overview-by-tag-before-dark-1920.a74c18e82cce6a6b4b49618657e67fac.png), [1440](attachment:insights-overview-by-tag-before-dark-1440.276ac5888bc22641d7ef74aa0aecbdbd.png), [390](attachment:insights-overview-by-tag-before-dark-390.cf459ee4a4766a2ac8fcb33e3871a19c.png)
+    - Overview, open work by tag, after, light: [1920](attachment:insights-overview-by-tag-after-light-1920.5f8657084f13c2fc6cf6042172611158.png), [1440](attachment:insights-overview-by-tag-after-light-1440.5aba42b490e4ccf2ae4be8c274e0f431.png), [390](attachment:insights-overview-by-tag-after-light-390.313b77a215c3207dfa7693def5bbb557.png)
+    - Overview, open work by tag, after, dark: [1920](attachment:insights-overview-by-tag-after-dark-1920.0577b2bc3b106d3db815b7dfcccbeb88.png), [1440](attachment:insights-overview-by-tag-after-dark-1440.28954b92a79668099c4cae1afec81cf5.png), [390](attachment:insights-overview-by-tag-after-dark-390.fb572e712b1f749eedaf77ab281f3d4a.png)
+  report:
+    commits:
+    - hash: 0146f2438b725ee664c1c111aea36d6050067c66
+      what: the fix, tests and docs
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: its seven parts run separately
+    - command: cargo nextest run (dev2184, stats, insights, dev1759, dev1930, dev2158, help, openapi)
+      result: passed
+      reason: 149 tests
+    - command: smoke ui.insights.smoke.spec.ts
+      result: passed
+      reason: 9 tests, the new one fails on the old binary
+    - command: npm run test:changed
+      result: passed
+    - command: npm test and full npm run smoke
+      result: not_run
+      reason: the merge runs them
+    next: review
+  job: job-20261227T224329.684Z-32
+- date: 2026-12-27T23:04:33.347964+00:00
+  author: automation
+  text: 'Screenshot check passed: 24 shots, 2 views; the review starts (STD-1041)'
+  job: job-20261227T225709.278Z-2
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A32631007ab85295979bd48cef82c2db6d3d6fa035c49b64543d91c96dd0a5257
+- attachment: insights-overview-by-tag-after-dark-1440.28954b92a79668099c4cae1afec81cf5.png
+- attachment: insights-overview-by-tag-after-dark-1920.0577b2bc3b106d3db815b7dfcccbeb88.png
+- attachment: insights-overview-by-tag-after-dark-390.fb572e712b1f749eedaf77ab281f3d4a.png
+- attachment: insights-overview-by-tag-after-light-1440.5aba42b490e4ccf2ae4be8c274e0f431.png
+- attachment: insights-overview-by-tag-after-light-1920.5f8657084f13c2fc6cf6042172611158.png
+- attachment: insights-overview-by-tag-after-light-390.313b77a215c3207dfa7693def5bbb557.png
+- attachment: insights-overview-by-tag-before-dark-1440.276ac5888bc22641d7ef74aa0aecbdbd.png
+- attachment: insights-overview-by-tag-before-dark-1920.a74c18e82cce6a6b4b49618657e67fac.png
+- attachment: insights-overview-by-tag-before-dark-390.cf459ee4a4766a2ac8fcb33e3871a19c.png
+- attachment: insights-overview-by-tag-before-light-1440.c76a1f94febc20b2b215a6deaab43d4c.png
+- attachment: insights-overview-by-tag-before-light-1920.74ffd3f0668928f3c42718a644408ee8.png
+- attachment: insights-overview-by-tag-before-light-390.873ed2cc9daf4e18780a76d5d363c721.png
+- attachment: insights-planning-after-dark-1440.a1e7afa9a01107da5667ffda94dadec5.png
+- attachment: insights-planning-after-dark-1920.d2b2b01bb8d2a18af6121791c70583c9.png
+- attachment: insights-planning-after-dark-390.54ead06e96a2fa0d2627ef1e18144f1c.png
+- attachment: insights-planning-after-light-1440.e208d9c864931c2564fe1f262b5238a3.png
+- attachment: insights-planning-after-light-1920.d3db75f2d695f308376868fd24020f94.png
+- attachment: insights-planning-after-light-390.16db597d11a4b390e5094a5005b9f74e.png
+- attachment: insights-planning-before-dark-1440.a5493df0593aa58bd6ced30091710ab7.png
+- attachment: insights-planning-before-dark-1920.65e955fe6fe97bc5ce20348d11e75430.png
+- attachment: insights-planning-before-dark-390.6c89c8d1376f4de71ca8d2c522f581b9.png
+- attachment: insights-planning-before-light-1440.019863fe7b221d21de00704f55e90fe8.png
+- attachment: insights-planning-before-light-1920.efe21baecd0cd36af763d796e0dc5fdc.png
+- attachment: insights-planning-before-light-390.964b095961b90c45e85c7bf0658bbb8e.png
 description: |-
   `lotar stats` splits a tag or a custom field value by letter case (`Infra`, `infra`, `INFRA`), where `lotar list tag:infra` finds all of them. DEV-1930 fixed this for status, priority and type, DEV-2158 for people. Found in the spare pass DEV-2183 with `0.18.0-next.68`, in a scratch repository.
 
@@ -41,13 +117,13 @@ description: |-
 
   ## Done when
 
-  - [ ] `lotar stats tags`, `stats distribution --field tag` and `stats effort --by tag` count tags that differ only in letter case as one, in the spelling of the project's `issue.tags`; a tag not listed there (or with the wildcard `*`) takes the spelling of the ticket changed last, as DEV-1930 does.
-  - [ ] `lotar stats custom-field --field <name>` and `stats effort --by <name>` or `--by field:<name>` do the same for text values, in the spelling of the ticket changed last. Values of a `version` field keep their order and grouping.
-  - [ ] A ticket that holds two spellings of one tag (`Infra, infra`), or of one item in a list value, counts once in that row.
-  - [ ] Statuses, priorities, types and people that differ only in the case of a non-English letter (`Örs`, `örs`) count as one, in `lotar stats` and Insights. `@fix` stays apart from a person named `fix`.
-  - [ ] Insights: "Scope by tag" and Overview's open work by tag have one row per tag, and its count equals the open tickets the click opens. Checked in a browser.
-  - [ ] Tickets still keep both spellings when saved (DEV-1759), and reading rewrites no file.
-  - [ ] Failing tests come first; `docs/help/stats.md` says how tags and custom field values are counted.
+  - [x] `lotar stats tags`, `stats distribution --field tag` and `stats effort --by tag` count tags that differ only in letter case as one, in the spelling of the project's `issue.tags`; a tag not listed there (or with the wildcard `*`) takes the spelling of the ticket changed last, as DEV-1930 does.
+  - [x] `lotar stats custom-field --field <name>` and `stats effort --by <name>` or `--by field:<name>` do the same for text values, in the spelling of the ticket changed last. Values of a `version` field keep their order and grouping.
+  - [x] A ticket that holds two spellings of one tag (`Infra, infra`), or of one item in a list value, counts once in that row.
+  - [x] Statuses, priorities, types and people that differ only in the case of a non-English letter (`Örs`, `örs`) count as one, in `lotar stats` and Insights. `@fix` stays apart from a person named `fix`.
+  - [x] Insights: "Scope by tag" and Overview's open work by tag have one row per tag, and its count equals the open tickets the click opens. Checked in a browser.
+  - [x] Tickets still keep both spellings when saved (DEV-1759), and reading rewrites no file.
+  - [x] Failing tests come first; `docs/help/stats.md` says how tags and custom field values are counted.
 tags:
 - stats
 - ui
@@ -85,3 +161,44 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A32631007ab85295979bd48cef82c2db6d3d6fa035c49b64543d91c96dd0a5257
+- at: 2026-12-27T22:56:45.440207+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2189"]}'
+- at: 2026-12-27T22:56:46.416804+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2190"]}'
+- at: 2026-12-27T22:56:47.530633+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-overview-by-tag-after-dark-1440.28954b92a79668099c4cae1afec81cf5.png, attachment:insights-overview-by-tag-after-dark-1920.0577b2bc3b106d3db815b7dfcccbeb88.png, attachment:insights-overview-by-tag-after-dark-390.fb572e712b1f749eedaf77ab281f3d4a.png, attachment:insights-overview-by-tag-after-light-1440.5aba42b490e4ccf2ae4be8c274e0f431.png, attachment:insights-overview-by-tag-after-light-1920.5f8657084f13c2fc6cf6042172611158.png, attachment:insights-overview-by-tag-after-light-390.313b77a215c3207dfa7693def5bbb557.png, attachment:insights-overview-by-tag-before-dark-1440.276ac5888bc22641d7ef74aa0aecbdbd.png, attachment:insights-overview-by-tag-before-dark-1920.a74c18e82cce6a6b4b49618657e67fac.png, attachment:insights-overview-by-tag-before-dark-390.cf459ee4a4766a2ac8fcb33e3871a19c.png, attachment:insights-overview-by-tag-before-light-1440.c76a1f94febc20b2b215a6deaab43d4c.png, attachment:insights-overview-by-tag-before-light-1920.74ffd3f0668928f3c42718a644408ee8.png, attachment:insights-overview-by-tag-before-light-390.873ed2cc9daf4e18780a76d5d363c721.png, attachment:insights-planning-after-dark-1440.a1e7afa9a01107da5667ffda94dadec5.png, attachment:insights-planning-after-dark-1920.d2b2b01bb8d2a18af6121791c70583c9.png, attachment:insights-planning-after-dark-390.54ead06e96a2fa0d2627ef1e18144f1c.png, attachment:insights-planning-after-light-1440.e208d9c864931c2564fe1f262b5238a3.png, attachment:insights-planning-after-light-1920.d3db75f2d695f308376868fd24020f94.png, attachment:insights-planning-after-light-390.16db597d11a4b390e5094a5005b9f74e.png, attachment:insights-planning-before-dark-1440.a5493df0593aa58bd6ced30091710ab7.png, attachment:insights-planning-before-dark-1920.65e955fe6fe97bc5ce20348d11e75430.png, attachment:insights-planning-before-dark-390.6c89c8d1376f4de71ca8d2c522f581b9.png, attachment:insights-planning-before-light-1440.019863fe7b221d21de00704f55e90fe8.png, attachment:insights-planning-before-light-1920.efe21baecd0cd36af763d796e0dc5fdc.png, attachment:insights-planning-before-light-390.964b095961b90c45e85c7bf0658bbb8e.png
+- at: 2026-12-27T22:56:47.808979+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -7 lines
+- at: 2026-12-27T22:56:59.582369+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2169"]}'
+- at: 2026-12-27T22:57:08.903804+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-27T23:04:34.749240+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+fix_provider: claude

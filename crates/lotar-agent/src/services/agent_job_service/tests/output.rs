@@ -382,6 +382,7 @@ fn a_job_taken_over_before_its_session_runs_again_first_in_the_queue() {
             tool: None,
             plan: None,
             transcript: None,
+            question: None,
         };
         AgentLogService::append_event(workspace.path(), Some(&logs_dir), job_id, step).expect("step");
         let record =

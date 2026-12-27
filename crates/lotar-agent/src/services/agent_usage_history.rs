@@ -750,6 +750,7 @@ mod tests {
             tool: None,
             plan: None,
             transcript: None,
+            question: None,
         };
         AgentLogService::append_event(root, Some("logs"), job_id, started).unwrap();
         AgentLogService::write_status_with_usage(root, Some("logs"), job_id, status).unwrap();
@@ -866,6 +867,7 @@ mod tests {
             tool: None,
             plan: None,
             transcript: None,
+            question: None,
         };
         AgentLogService::append_event(root, Some("logs"), "job-t", stalled).unwrap();
         // As run_inputs::takeover_inputs writes them.

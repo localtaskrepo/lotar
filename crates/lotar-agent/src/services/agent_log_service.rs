@@ -39,6 +39,10 @@ pub struct JobLogEntry {
     /// The turn of an `agent_job_transcript` entry (DEV-909).
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub transcript: Option<crate::api_types::AgentJobTranscriptRef>,
+    /// The question open when the entry was written, so other processes can
+    /// show and answer it (DEV-2175).
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub question: Option<crate::api_types::AgentJobQuestion>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -757,6 +761,7 @@ mod tests {
             tool: None,
             plan: None,
             transcript: None,
+            question: None,
         }
     }
 

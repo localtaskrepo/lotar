@@ -357,6 +357,7 @@ fn note(tasks_dir: &Path, thread: &Thread, message: String) {
         tool: None,
         plan: None,
         transcript: None,
+        question: None,
     };
     let _ = AgentLogService::append_event(&root, Some(logs_dir), job_id, entry);
 }

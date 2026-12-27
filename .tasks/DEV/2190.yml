@@ -1,0 +1,45 @@
+title: 'Insights: a click on the tag ui also opens tickets tagged guide, so the list holds more than the row counts'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T22:56:46.057346+00:00
+modified: 2026-12-27T22:57:15.259718+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-2184
+description: |-
+  **Found** (DEV-2184): the tag filter matches part of a tag. In a project with one ticket tagged `ui` and one tagged `guide`, `lotar list tag:ui` lists both, while Insights and `lotar stats tags` count 1 for `ui`. The rows of "Scope by tag" (Planning) and "Open work by" Tag (Overview) open that same filter. Tried with `lotar list`; the click itself was read in the code.
+
+  **Cause**: `fuzzy_contains` for tags in `crates/lotar-tasks/src/services/task_list.rs`; the click passes `tags=<tag>` (`PlanningLens.vue`, `OverviewLens.vue`).
+
+  **Check**: a scratch project with those two tickets; compare the row with the list its click opens.
+
+  **Done when**
+  - [ ] A click on a tag row opens exactly the tickets the row counts, checked in a browser.
+  - [ ] Typing part of a tag in the search still finds it, unless the owner decides otherwise.
+tags:
+- health
+- ui
+- spare
+custom_fields:
+  finding: insights:tag-click-substring
+history:
+- at: 2026-12-27T22:56:47.178468+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-27T22:57:15.000398+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, ui
+    new: health, ui, spare
+- at: 2026-12-27T22:57:15.259718+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

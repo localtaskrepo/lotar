@@ -1,12 +1,58 @@
 title: 'Spare pass (2026-12-25T07, round 100): repo health and quality for @localtaskrepo/lotar'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-27T22:52:15.499720+00:00
-modified: 2026-12-27T22:52:16.637016+00:00
+modified: 2026-12-27T23:01:26.843589+00:00
 effort: 1.67pt
+relationships:
+  related:
+  - DEV-2191
+  - DEV-123
+  - DEV-2169
+comments:
+- date: 2026-12-27T23:01:17.086945+00:00
+  author: claude
+  text: |-
+    One bug in the web ticket panel filed. No code changed, so there is nothing to commit or merge.
+
+    - **[DEV-2191](https://lotar.pyxzl.net/task/DEV-2191)** (Medium): click into the due date field and leave it without an edit, and the panel saves the date without its time (`2026-12-30T15:04:05` becomes `2026-12-30`). Leaving the title field trims a title with outer spaces the same way. Reproduced in a headless browser with `0.18.0-next.69`; the cause is in `useTaskPanelPersistence.ts`.
+
+    Looked at, not filed:
+
+    - **Docs against the build:** options in `docs/help` and `README.md` compared by script with the help of 144 commands, REST paths with `docs/openapi.json`, config keys and environment variables with the code. No mismatch worth a ticket.
+    - **Test gaps:** in the Coverage run for `608d45002`, the larger UI gaps include `FileViewer.vue` (30 %) and `ChipListField.vue` (35 %). I read both and three ticket panel files; DEV-2191 came from that.
+    - **Dependencies:** 13 npm packages (including `mermaid` 13 and TypeScript 7, DEV-123) and about 20 Rust crates (such as `tokio` 1.55, `ureq` 3.6) have updates for the monthly pass.
+    - **CI on `main`:** still running for DEV-2169 when I last looked.
+
+    Not covered: real sync, agent jobs, most of the web UI. I read the start of the skill `doc-drift` and used its method, but ran no full pass of it, `security` or `major-upgrades`; `deslop` needs a code diff. `scorecard.ts` ran, but I read only its lotar lines.
+
+    Filed: DEV-2191
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: GitHub alerts (Dependabot, code scanning, secret scanning)
+      result: passed
+      reason: 0 open
+    - command: node scripts/repos.ts localtaskrepo/lotar
+      result: failed
+      reason: AGENTS.md at its size limit and DEV-1423 past due, both known
+    - command: npx knip
+      result: not_run
+      reason: earlier rounds ran it today
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+    next: The planner picks up DEV-2191
+  job: job-20261227T225711.127Z-6
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa176a0164069cd68b4ed76680dd6da9df412ab566e7c1c7aca1b0002c5119efe
 description: |-
   Spare-work pass (repo) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -38,3 +84,33 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T22:57:22.278669+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T22:57:23.502465+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa176a0164069cd68b4ed76680dd6da9df412ab566e7c1c7aca1b0002c5119efe
+- at: 2026-12-27T23:01:05.814817+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2191"]}'
+- at: 2026-12-27T23:01:17.316327+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-2169"]}'
+- at: 2026-12-27T23:01:26.843589+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

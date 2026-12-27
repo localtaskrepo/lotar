@@ -1,0 +1,74 @@
+title: 'Web ticket panel: leaving the due date field without an edit drops the time of the due date, and leaving the title trims it'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T23:01:05.332707+00:00
+modified: 2026-12-27T23:01:36.385685+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-2188
+  - DEV-1645
+description: |-
+  In the web ticket panel, clicking into the due date field and leaving it again, without an edit, removes the time from the stored due date. The change is saved and lands in the ticket's history. Titles with spaces at the start or end are trimmed the same way. Tabbing through the panel is enough to trigger either.
+
+  Found in the spare pass DEV-2188 (2026-12-27).
+
+  ## How to reproduce
+
+  Seen with `0.18.0-next.69` in a scratch workspace, headless Chromium, time zone Europe/Berlin:
+
+  - `lotar add "Timed" -p APP --due "2026-12-30T15:04:05Z"`, open `/task/APP-1`, focus the date field, leave it.
+    - The panel sends `POST /api/tasks/update {"id":"APP-1","due_date":"2026-12-30",...}`.
+    - `APP/1.yml` goes from `due_date: 2026-12-30T15:04:05+00:00` to `due_date: 2026-12-30`, with a history entry.
+  - `lotar add "  Spaced  " -p APP`, focus the title and leave it: the panel sends `"title":"Spaced"`.
+  - A due date without a time (`2026-12-30`) sends nothing, as it should.
+
+  ## Cause
+
+  Read in `view/composables/task-panel/useTaskPanelPersistence.ts`, `updateField`:
+
+  - `due_date` compares `fromDateInputValue(form.due_date)`, a date only, with the stored `task.due_date`, which can hold a time. They always differ for a due date with a time.
+  - `title` compares the trimmed form value with the stored title untrimmed.
+
+  `docs/help/due-date.md` documents due dates with a time, and DEV-1645 decided that titles with outer spaces are saved unchanged.
+
+  ## Done when
+
+  - [ ] Focusing and leaving the due date field without an edit sends no request, for a due date with a time (UTC and with an offset, also where the local day differs from the UTC day) and for a plain date.
+  - [ ] Picking another day still saves that day as a plain date, and clearing the field still clears the due date.
+  - [ ] Focusing and leaving the title without an edit sends no request when the stored title has outer spaces; an edited title is still trimmed and saved, and an emptied one still goes back to the stored title.
+  - [ ] Unit tests in `view/__tests__/TaskPanel.autosave.spec.ts` cover these cases and fail before the fix.
+tags:
+- web-ui
+- spare
+history:
+- at: 2026-12-27T23:01:06.321046+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1645"]}'
+- at: 2026-12-27T23:01:06.973470+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-27T23:01:16.920662+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web
+    new: web-ui
+- at: 2026-12-27T23:01:36.186728+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui
+    new: web-ui, spare
+- at: 2026-12-27T23:01:36.385685+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

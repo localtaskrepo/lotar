@@ -120,7 +120,7 @@ A continued session also keeps its own history in the agent.
 
 ### Messages and questions
 
-A message from the Agents page, `POST /api/jobs/message`, the MCP `agent_send_message` tool, a rule's [`tell_agent`](automation.md#telling-the-tickets-agent) action or `harnessmux send <session>` is queued as the session's next turn; the job ends after the last queued turn, at most 10 turns. Another LoTaR process hands its message to the job's session over harnessmux's socket.
+A message from the Agents page, `POST /api/jobs/message`, the MCP `agent_send_message` tool, a rule's [`tell_agent`](automation.md#telling-the-tickets-agent) action or `harnessmux send <session>` is queued as the session's next turn; the job ends after the last queued turn, at most 10 turns. Another LoTaR process hands its message to the job's session over harnessmux's socket, so a message reaches a running job whichever process runs it. A `command` job takes no messages (`The command runner does not take messages`), and a queued or ended one says `Job is not running`.
 
 When the agent asks for permission, the profile's `on_permission` decides:
 
@@ -133,7 +133,7 @@ agents:
 ```
 
 - `allow` (the default for `workspace` and `full`) and `allow-reads` (the default for `read-only`) answer without asking; the job log shows the request and the answer.
-- `ask` shows the request as a question with the agent's options on the job's card on the Agents page, as the job's `question` over REST and SSE, and as an `agent_job_question` log entry. The turn waits until someone answers (`POST /api/jobs/answer`, or the buttons on the Agents page).
+- `ask` shows the request as a question with the agent's options on the job's card on the Agents page, as the job's `question` over REST and SSE, and as an `agent_job_question` log entry. The turn waits until someone answers (`POST /api/jobs/answer`, or the buttons on the Agents page), also when another process runs the job.
 
 ### Permissions
 
@@ -336,7 +336,7 @@ When an MCP session ends, it cancels and finishes the jobs it started instead of
 
 A `lotar serve` [hub](serve.md#hub) starts jobs on a served folder's ticket in that repository. One queue worker runs the queues of all its served folders, under the server folder's global limit ([Hub](serve.md#hub)).
 
-`lotar serve` shows every job live, whichever process runs it. A job it runs itself streams its events from memory. For the others it follows the job logs (see [Notes](#notes)): each new complete line becomes the same `agent_job_*` SSE event the job's own process sends, with the same `sequence` and the job's fields from the log's header and latest status line, within about a second. So the Agents page, the task panel's Timeline tab and the board's activity pill show the messages, tool lines, questions and end of a queue-worker, `agent run --wait` or MCP job without a reload. Lines already in a log when the server starts are not sent again. The log folders followed are the ones configured when the server starts; with logging `off` the server doesn't see other processes' jobs at all. A question of such a job shows (the activity pill says **Asks**), but only the job's own process can answer it: its card has no buttons. After a reload too: while the last line of a running job's log is its `agent_job_question` and no end follows, `GET /api/jobs` and `GET /api/jobs/get?id=<JOB_ID>` give the job a `question` whose `title` is that line's message, with no `options` and an empty `request`.
+`lotar serve` shows every job live, whichever process runs it. A job it runs itself streams its events from memory. For the others it follows the job logs (see [Notes](#notes)): each new complete line becomes the same `agent_job_*` SSE event the job's own process sends, with the same `sequence` and the job's fields from the log's header and latest status line, within about a second. So the Agents page, the task panel's Timeline tab and the board's activity pill show the messages, tool lines, questions and end of a queue-worker, `agent run --wait` or MCP job without a reload. Lines already in a log when the server starts are not sent again. The log folders followed are the ones configured when the server starts; with logging `off` the server doesn't see other processes' jobs at all. A question of such a job shows (the activity pill says **Asks**) with the agent's options, and [an answer](#messages-and-questions) goes to the job's session (DEV-2175). After a reload too: each line written while a question is open carries it, so `GET /api/jobs` and `GET /api/jobs/get?id=<JOB_ID>` give a running job the `question` of its log's last line. A line an older lotar wrote has only the question's text: its `question` has no `options` and an empty `request`, and can't be answered from another process.
 
 ### Job costs
 

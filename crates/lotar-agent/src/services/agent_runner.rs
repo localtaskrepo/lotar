@@ -171,12 +171,14 @@ pub fn keep_session(name: &str) -> AgentResult<(harnessmux::SessionRecord, std::
     Ok((record, events))
 }
 
-/// Hands `message` to a session another process owns, as its next turn. False when no process owns it.
-pub fn send_to_session(name: &str, message: &str) -> bool {
+/// Hands `request` (a message as the next turn, an answer) to a session another process owns.
+pub fn ask_session(name: &str, request: &harnessmux::ipc::Request) -> AgentResult<()> {
     let registry = registry();
     block_on(async {
-        harnessmux::ipc::owner_running(&registry, name).await
-            && harnessmux::client::request(&registry, name, &harnessmux::ipc::Request::Send { prompt: message.to_string() }).await.is_ok()
+        if !harnessmux::ipc::owner_running(&registry, name).await {
+            return Err("no process owns the job's session".to_string().into());
+        }
+        harnessmux::client::request(&registry, name, request).await.map(drop).map_err(|err| err.to_string().into())
     })
 }
 

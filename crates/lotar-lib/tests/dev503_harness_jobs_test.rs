@@ -774,6 +774,154 @@ fn a_permission_request_is_a_question_in_the_job_until_it_is_answered() {
     assert!(AgentJobService::get_job(&job).unwrap().question.is_none());
 }
 
+/// Posts `body` to a job route of this process: the status and the JSON answer.
+fn post_job(route: &str, body: &serde_json::Value) -> (u16, serde_json::Value) {
+    let mut api = lotar::api_server::ApiServer::new();
+    lotar::routes::initialize(&mut api);
+    let response = api.handle_request(&lotar::api_server::HttpRequest {
+        method: "POST".into(),
+        path: format!("/api/jobs/{route}"),
+        query: Default::default(),
+        headers: Default::default(),
+        body: serde_json::to_vec(body).unwrap(),
+    });
+    (response.status, serde_json::from_slice(&response.body).unwrap())
+}
+
+impl Harness {
+    /// `lotar agent run TEST-1 --agent <agent> --wait` in a process of its own.
+    fn spawn_job(&self, agent: &str) -> std::process::Child {
+        std::process::Command::new(crate::common::lotar_bin())
+            .env_remove("RUST_TEST_THREADS")
+            .env("LOTAR_IGNORE_HOME_CONFIG", "1")
+            .current_dir(self.root())
+            .args(["agent", "run", "TEST-1", "Fix it", "--agent", agent, "--wait"])
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .unwrap()
+    }
+
+    /// The id of the job another process runs, once `ready` holds for its record.
+    fn job_elsewhere(&self, ready: impl Fn(&lotar::services::agent_active_jobs::ActiveJob) -> bool) -> String {
+        let mut id = String::new();
+        wait_for("the other process's job", || {
+            let job = lotar::services::agent_active_jobs::list(&self.fixtures.tasks_root).into_iter().find(|job| ready(job));
+            id = job.map(|job| job.job_id).unwrap_or_default();
+            !id.is_empty()
+        });
+        id
+    }
+}
+
+/// DEV-2175: `POST /api/jobs/message` and the MCP `agent_send_message` reach the session of a job another process runs.
+#[test]
+fn a_message_reaches_the_job_of_another_process() {
+    // Each turn waits for its file, so both messages arrive while the job runs.
+    let scratch = tempfile::tempdir().unwrap();
+    let go = scratch.path().join("go");
+    let hold = format!("while [ ! -f {} ] && {}; do sleep 0.05; done", go.display(), crate::common::while_this_test_runs());
+    let harness = harness("", &[("FAKE_RUN", hold)]);
+    let mut other = harness.spawn_job("fixer");
+    let job = harness.job_elsewhere(|job| job.session_id.is_some());
+    wait_for("the first prompt", || harness.log().contains("\"method\":\"session/prompt\""));
+
+    let (code, body) = post_job("message", &serde_json::json!({"id": job, "message": " "}));
+    assert_eq!(code, 400, "{body}");
+    assert!(body.to_string().contains("Message cannot be empty"), "{body}");
+    let (code, body) = post_job("message", &serde_json::json!({"id": job, "message": "pineapple"}));
+    assert_eq!(code, 200, "{body}");
+    assert_eq!(
+        (&body["data"]["accepted"], &body["data"]["job"]["id"], &body["data"]["job"]["status"]),
+        (&true.into(), &job.as_str().into(), &"running".into())
+    );
+    let sent = crate::common::mcp::tool_call(1, "agent_send_message", &serde_json::json!({"id": job, "message": "coconut"}));
+    assert!(sent.get("error").is_none() && sent.to_string().contains(&job), "{sent}");
+
+    std::fs::write(&go, "").unwrap();
+    assert!(other.wait().unwrap().success());
+    let log = harness.log();
+    assert_eq!(log.matches("\"method\":\"session/prompt\"").count(), 3, "{log}");
+    assert!(log.contains("pineapple") && log.contains("coconut"), "{log}");
+
+    // The job ended: it is known, but takes no message or answer.
+    for (route, body) in
+        [("message", serde_json::json!({"id": job, "message": "late"})), ("answer", serde_json::json!({"id": job, "request": "p1", "option": "allow"}))]
+    {
+        let (code, body) = post_job(route, &body);
+        assert_eq!(code, 400, "{body}");
+        assert!(body.to_string().contains("Job is not running"), "{body}");
+    }
+    let late = crate::common::mcp::tool_call(1, "agent_send_message", &serde_json::json!({"id": job, "message": "late"}));
+    assert!(late.to_string().contains("Job is not running"), "{late}");
+}
+
+/// DEV-2175: a question of a job another process runs has its options, also after a message, and
+/// `POST /api/jobs/answer` hands the choice to its session.
+#[test]
+fn an_answer_reaches_the_job_of_another_process() {
+    let harness = harness("    on_permission: ask\n", &[("FAKE_ASK", "1".into())]);
+    let mut other = harness.spawn_job("fixer");
+    let job = harness.job_elsewhere(|job| job.session_id.is_some());
+    let tasks = harness.fixtures.tasks_root.clone();
+    let asked = || AgentJobService::job_with_events_in(&tasks, &job).and_then(|(job, _)| job.question);
+    wait_for("the question", || asked().is_some());
+    let question = asked().unwrap();
+    assert_eq!(question.title, "Edit notes.md");
+    assert_eq!(question.options.iter().map(|option| option.id.as_str()).collect::<Vec<_>>(), ["allow", "reject"]);
+    let listed = AgentJobService::list_jobs_in(&tasks).into_iter().find(|listed| listed.id == job).expect("listed");
+    assert_eq!(listed.question.as_ref(), Some(&question));
+
+    for (id, request, option, reason) in [
+        ("no-such-job", question.request.as_str(), "reject", "Job not found"),
+        (job.as_str(), "no-such-request", "reject", "no open question with this request id"),
+        (job.as_str(), question.request.as_str(), "maybe", "Unknown option 'maybe'; use one of: allow, reject"),
+    ] {
+        let (code, body) = post_job("answer", &serde_json::json!({"id": id, "request": request, "option": option}));
+        assert_eq!(code, 400, "{body}");
+        assert!(body.to_string().contains(reason), "{body}");
+        assert_eq!(asked().as_ref(), Some(&question), "the question stays open");
+    }
+    let (code, body) = post_job("answer", &serde_json::json!({"id": job, "request": question.request, "option": "reject"}));
+    assert_eq!(code, 200, "{body}");
+    assert_eq!((&body["data"]["accepted"], &body["data"]["job"]["id"]), (&true.into(), &job.as_str().into()), "{body}");
+    assert!(other.wait().unwrap().success());
+    assert!(harness.log().contains("\"optionId\":\"reject\""), "{}", harness.log());
+    assert!(asked().is_none());
+}
+
+/// DEV-2175: a `command` job takes no messages, whichever process runs it, and a queued job isn't running yet.
+#[test]
+fn command_and_queued_jobs_of_another_process_say_why_they_take_no_message() {
+    let _no_worker = EnvVarGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+    let scratch = tempfile::tempdir().unwrap();
+    let go = scratch.path().join("go");
+    let harness = harness("", &[]);
+    let config = harness.fixtures.tasks_root.join("config.yml");
+    let yaml = std::fs::read_to_string(&config).unwrap();
+    let wait = format!("while [ ! -f {} ] && {}; do sleep 0.05; done", go.display(), crate::common::while_this_test_runs());
+    std::fs::write(&config, format!("{yaml}  script:\n    runner: command\n    command: sh\n    args: [\"-c\", \"{wait}\"]\n")).unwrap();
+    let refusals = |id: &str| {
+        let (message_code, message) = post_job("message", &serde_json::json!({"id": id, "message": "hi"}));
+        let (answer_code, answer) = post_job("answer", &serde_json::json!({"id": id, "request": "p1", "option": "allow"}));
+        assert_eq!((message_code, answer_code), (400, 400), "{message} {answer}");
+        let mcp = crate::common::mcp::tool_call(1, "agent_send_message", &serde_json::json!({"id": id, "message": "hi"}));
+        [message.to_string(), answer.to_string(), mcp.to_string()]
+    };
+
+    let req = AgentJobCreateRequest { ticket_id: "TEST-1".into(), prompt: "Fix it".into(), agent: Some("fixer".into()), ..Default::default() };
+    let id = AgentJobService::queue_job(req, &harness.fixtures.tasks_root).unwrap().id;
+    assert!(refusals(&id).iter().all(|text| text.contains("Job is not running")), "{:?}", refusals(&id));
+    AgentJobService::cancel_job_in(&harness.fixtures.tasks_root, &id).unwrap();
+
+    let mut other = harness.spawn_job("script");
+    let job = harness.job_elsewhere(|job| !job.in_setup);
+    assert!(refusals(&job).iter().all(|text| text.contains("The command runner does not take messages")), "{:?}", refusals(&job));
+    std::fs::write(&go, "").unwrap();
+    assert!(other.wait().unwrap().success());
+    assert!(refusals("job-no-such").iter().all(|text| text.contains("Job not found")), "{:?}", refusals("job-no-such"));
+}
+
 #[test]
 fn cancelling_a_job_cancels_its_sessions_turn() {
     let hold = std::env::temp_dir().join(format!("lotar-dev503-hold-{}", std::process::id()));

@@ -1,17 +1,70 @@
 title: 'lotar sprint delete: the help says tickets keep their reference to the sprint, but the delete takes them out for good and doesn''t say how many'
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-27T22:51:39.016854+00:00
-modified: 2026-12-27T22:52:42.430802+00:00
+modified: 2026-12-27T23:04:18.539839+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-2185
+  - DEV-2169
+comments:
+- date: 2026-12-27T22:56:44.871741+00:00
+  author: claude
+  text: |-
+    `lotar sprint delete` now says how many tasks it takes out of the sprint, and the help says they leave it for good.
+
+    - **Question:** `Are you sure you want to delete sprint 'S'? This takes 2 tasks out of it. (y/N):`, tried in a real terminal with no and yes.
+    - **Answer:** `Deleted S. Took 2 tasks out of it.`, also with `--force`. A sprint without tasks reads as before.
+    - **Count:** the same as in `lotar sprint summary`, so soft-deleted tasks don't count.
+    - **Help:** `docs/help/sprints.md`, `mcp.md`, `mcp-tools.md`, `docs/architecture-decisions.md`, `sprint delete --help` and the MCP `sprint_delete` description now say that the tasks stay unchanged, and that `--cleanup-missing` and `cleanup-refs` are for the legacy `sprints` field.
+    - **Unchanged:** JSON, REST and MCP answers, and what the cleanup does.
+    - **Test:** `sprint_delete_says_how_many_tasks_it_took_out` failed before the fix. It also checks that the task files stay the same.
+    - **Lint:** the full run came before two last wording fixes (one help line, one test comment); Rust and Prettier formatting ran again after them.
+    - **Overlap with main:** `c95e4b7b1` (DEV-2169) changes another paragraph of `docs/help/mcp-tools.md`; it merges without conflict.
+  report:
+    commits:
+    - hash: 1cbaf7709
+      what: count in the question and answer, help, MCP text, test
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest run (sprint, MCP, help and docs tests, 133)
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261227T225210.916Z-35
+- date: 2026-12-27T23:03:55.660309+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Reviewed commit `1cbaf7709` on `agent/DEV-2186` (8 files, no stray changes) against `DEV-2186`, `DEV-2185`, `DEV-2169`, `SprintService::load_tasks_for_record`, and recent `main` commits.
+    - `crates/lotar-lib/src/cli/handlers/sprint/operations/maintenance.rs` counts active sprint tasks via `SprintService::load_tasks_for_record` before deletion, includes singular/plural task counts in both the interactive confirmation prompt and text output (including `--force`), and leaves 0-task output and JSON/REST/MCP shapes unchanged.
+    - `crates/lotar-lib/src/cli/args/sprint.rs`, `crates/lotar-lib/src/mcp/server/tools/sprints.rs`, `docs/help/sprints.md`, `docs/help/mcp.md`, `docs/help/mcp-tools.md`, and `docs/architecture-decisions.md` all agree that deleting a sprint removes membership for good, tasks stay unchanged, and `--cleanup-missing`/`cleanup-refs` only clean the legacy `sprints` field.
+    - `sprint_delete_says_how_many_tasks_it_took_out` in `crates/lotar-lib/tests/cli_sprint_basic_test.rs` covers 0, 1, and 2 active tasks (with soft-deleted tasks excluded) and verifies task files stay unchanged.
+    - Reran `npm run lint`, `npm run test:changed`, and targeted `cargo nextest` suites cleanly after `worktree.ts create`. No findings.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: view/__tests__/docLinks.spec.ts (4 passed)
+    - command: cargo nextest run (sprint, mcp, help, docs, cleanup_refs)
+      result: passed
+      reason: 97 + 34 passed
+  job: job-20261227T225657.612Z-1
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3bcaa07dc9f12a8e8a230246f7a27eaecefaf2b6b40ee984db44606ad0743a22
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af0b68010ad42331fed38ba45fb6e057751241b94d86f1b23a3559a0b9f3d1d18
 description: |-
   Deleting a sprint takes its tickets out of it for good: the ticket list is in the sprint file (`.tasks/@sprints/<ID>.yml`), and that file is removed. The help page and `--help` say the opposite, so someone can delete a sprint expecting to still find its tickets by the lingering references. The command doesn't say how many tickets it takes out either. Found in spare pass DEV-2185.
 
@@ -37,11 +90,11 @@ description: |-
 
   ## Done when
 
-  - [ ] `docs/help/sprints.md` says that deleting a sprint removes its tickets' membership, that the tickets themselves stay unchanged, and that `--cleanup-missing` and `cleanup-refs` are for the legacy `sprints` field in ticket files.
-  - [ ] `lotar sprint delete --help` and the MCP `sprint_delete` description agree with that.
-  - [ ] The CLI question names the number of tickets in the sprint when there are any; the text answer after a delete does too, also with `--force`. A sprint without tickets reads as today.
-  - [ ] JSON, REST and MCP answers keep their shape, and `--cleanup-missing` and `cleanup-refs` work as before.
-  - [ ] A test covers the text answer for a sprint with and without tickets.
+  - [x] `docs/help/sprints.md` says that deleting a sprint removes its tickets' membership, that the tickets themselves stay unchanged, and that `--cleanup-missing` and `cleanup-refs` are for the legacy `sprints` field in ticket files.
+  - [x] `lotar sprint delete --help` and the MCP `sprint_delete` description agree with that.
+  - [x] The CLI question names the number of tickets in the sprint when there are any; the text answer after a delete does too, also with `--force`. A sprint without tickets reads as today.
+  - [x] JSON, REST and MCP answers keep their shape, and `--cleanup-missing` and `cleanup-refs` work as before.
+  - [x] A test covers the text answer for a sprint with and without tickets.
 tags:
 - cli
 - docs
@@ -74,3 +127,46 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3bcaa07dc9f12a8e8a230246f7a27eaecefaf2b6b40ee984db44606ad0743a22
+- at: 2026-12-27T22:56:44.717+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -5 lines
+- at: 2026-12-27T22:56:45.112682+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2169"]}'
+- at: 2026-12-27T22:56:57.101703+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T23:01:39.088766+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af0b68010ad42331fed38ba45fb6e057751241b94d86f1b23a3559a0b9f3d1d18
+- at: 2026-12-27T23:03:55.929285+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: cli, docs, spare
+    new: cli, docs, spare, review-passed
+- at: 2026-12-27T23:04:18.539839+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, docs, spare, review-passed
+    new: cli, docs, spare
+fix_provider: claude

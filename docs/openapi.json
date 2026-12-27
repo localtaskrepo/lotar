@@ -1109,6 +1109,7 @@
     "/api/jobs/message": {
       "post": {
         "summary": "Send agent job message",
+        "description": "Queue a message as the next turn of a running job's session, whichever lotar process runs the job. 400 when the message is empty, the job's runner is command, the job is queued or ended (Job is not running) or the id is unknown (Job not found).",
         "requestBody": {
           "required": true,
           "content": {
@@ -1142,6 +1143,7 @@
     "/api/jobs/answer": {
       "post": {
         "summary": "Answer the agent job's open question",
+        "description": "Answer the open question of a running job with one of its options, whichever lotar process runs the job. 400 when that question isn't open or has no such option, the job's runner is command, the job is queued or ended (Job is not running) or the id is unknown (Job not found).",
         "requestBody": {
           "required": true,
           "content": {
@@ -13272,7 +13274,7 @@
       },
       "AgentJobQuestion": {
         "type": "object",
-        "description": "A permission request of a job's agent, waiting for an answer.",
+        "description": "A permission request of a job's agent, waiting for an answer. For a job of another process whose log an older lotar wrote, request and options are empty and it can't be answered.",
         "properties": {
           "request": { "type": "string" },
           "title": { "type": "string" },

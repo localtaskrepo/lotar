@@ -78,6 +78,7 @@ fn the_jobs_route_traces_a_ticket_and_its_children_and_filters_by_project_provid
                 tool: None,
                 plan: None,
                 transcript: None,
+                question: None,
             };
             AgentLogService::append_event(&root, logs_dir.as_deref(), &id, entry).unwrap();
         }

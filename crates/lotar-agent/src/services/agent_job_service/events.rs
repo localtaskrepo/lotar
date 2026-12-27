@@ -44,6 +44,7 @@ pub(super) fn push_entry(state: &mut AgentJobState, event: AgentJobEvent) -> Age
                 tool: event.tool.clone(),
                 plan: event.plan.clone(),
                 transcript: event.transcript.clone(),
+                question: state.record.question.clone().filter(|_| state.record.status == AgentJobStatus::Running),
             },
         });
     }

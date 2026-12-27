@@ -3,6 +3,8 @@
 use super::*;
 use crate::config::AgentConfigExt;
 use crate::errors::{AgentResult, TicketBusy};
+use crate::services::agent_runner::ask_session;
+use harnessmux::ipc::Request;
 
 impl AgentJobService {
     pub fn set_orchestrator_mode(mode: AgentOrchestratorMode) {
@@ -681,8 +683,8 @@ impl AgentJobService {
         if let Some(saved) = saved {
             return Some((logged_job_snapshot(&saved, record.as_ref()), saved_events(&saved)));
         }
-        if let Some(orphan) = record.and_then(orphan_without_log) {
-            return Some((orphan, Vec::new()));
+        if let Some(record) = record {
+            return Some((job_without_log(record), Vec::new()));
         }
         let pending = AgentQueueService::list_pending(tasks_dir).ok()?;
         if !pending.iter().any(|entry| entry.job_id.as_deref() == Some(id)) {
@@ -1225,28 +1227,56 @@ impl AgentJobService {
 
     /// Queue a message as the next turn of the job's session; the job ends after it.
     pub fn send_message(id: &str, message: &str) -> LoTaRResult<AgentJob> {
-        let trimmed = message.trim();
-        if trimmed.is_empty() {
-            return Err(LoTaRError::ValidationError("Message cannot be empty".to_string()));
-        }
+        let message = message_text(message)?;
         let session = Self::running_session(id)?;
-        block_on(session.send(trimmed.to_string())).map_err(|err| LoTaRError::ValidationError(format!("Could not send the message: {err}")))?;
+        block_on(session.send(message.to_string())).map_err(|err| LoTaRError::ValidationError(format!("Could not send the message: {err}")))?;
         get_job_dto(id).ok_or_else(|| LoTaRError::ValidationError("Job not found".to_string()))
+    }
+
+    /// [`Self::send_message`] for a job of the tasks folder, whichever process runs it (DEV-2175).
+    pub fn send_message_in(tasks_dir: &std::path::Path, id: &str, message: &str) -> LoTaRResult<AgentJob> {
+        let Some(record) = running_elsewhere(tasks_dir, id) else {
+            Self::refuse_ended_or_queued(tasks_dir, id)?;
+            return Self::send_message(id, message);
+        };
+        let prompt = message_text(message)?.to_string();
+        ask_session(session_of(&record)?, &Request::Send { prompt })
+            .map_err(|err| LoTaRError::ValidationError(format!("Could not send the message: {err}")))?;
+        Self::known_job(tasks_dir, id)
     }
 
     /// Answer the job's open question (a permission request) with one of its options.
     pub fn answer_question(id: &str, request: &str, option: &str) -> LoTaRResult<AgentJob> {
         let session = Self::running_session(id)?;
-        let question = get_job_dto(id).and_then(|job| job.question);
-        let Some(question) = question.filter(|question| question.request == request) else {
-            return Err(LoTaRError::ValidationError("The job has no open question with this request id".to_string()));
-        };
-        if !question.options.iter().any(|choice| choice.id == option) {
-            let ids = question.options.iter().map(|choice| choice.id.as_str()).collect::<Vec<_>>().join(", ");
-            return Err(LoTaRError::ValidationError(format!("Unknown option '{option}'; use one of: {ids}")));
-        }
+        check_answer(get_job_dto(id).and_then(|job| job.question), request, option)?;
         block_on(session.answer(request.to_string(), option.to_string())).map_err(|err| LoTaRError::ValidationError(format!("Could not answer: {err}")))?;
         get_job_dto(id).ok_or_else(|| LoTaRError::ValidationError("Job not found".to_string()))
+    }
+
+    /// [`Self::answer_question`] for a job of the tasks folder, whichever process runs it (DEV-2175).
+    pub fn answer_question_in(tasks_dir: &std::path::Path, id: &str, request: &str, option: &str) -> LoTaRResult<AgentJob> {
+        let Some(record) = running_elsewhere(tasks_dir, id) else {
+            Self::refuse_ended_or_queued(tasks_dir, id)?;
+            return Self::answer_question(id, request, option);
+        };
+        let session = session_of(&record)?;
+        check_answer(Self::known_job(tasks_dir, id)?.question, request, option)?;
+        ask_session(session, &Request::Answer { request: request.to_string(), option: option.to_string() })
+            .map_err(|err| LoTaRError::ValidationError(format!("Could not answer: {err}")))?;
+        Self::known_job(tasks_dir, id)
+    }
+
+    fn known_job(tasks_dir: &std::path::Path, id: &str) -> LoTaRResult<AgentJob> {
+        Self::job_with_events_in(tasks_dir, id).map(|(job, _)| job).ok_or_else(|| LoTaRError::ValidationError("Job not found".to_string()))
+    }
+
+    /// An error for a job this process doesn't hold and no process runs, but the folder knows: it ended or is queued.
+    fn refuse_ended_or_queued(tasks_dir: &std::path::Path, id: &str) -> LoTaRResult<()> {
+        let known = || Self::known_job(tasks_dir, id).is_ok() || agent_active_jobs::queued_elsewhere(tasks_dir).iter().any(|job| job.job_id == id);
+        if get_job_dto(id).is_none() && known() {
+            return Err(LoTaRError::ValidationError("Job is not running".to_string()));
+        }
+        Ok(())
     }
 
     pub(super) fn running_session(id: &str) -> LoTaRResult<harnessmux::Session> {
@@ -1257,10 +1287,48 @@ impl AgentJobService {
         }
         match state.runtime.as_ref() {
             Some(AgentJobRuntime::Session(session)) => Ok(session.clone()),
-            Some(AgentJobRuntime::Process(_)) => Err(LoTaRError::ValidationError("The command runner does not take messages".to_string())),
-            None => Err(LoTaRError::ValidationError("Job is not accepting messages".to_string())),
+            Some(AgentJobRuntime::Process(_)) => Err(takes_no_messages()),
+            None => Err(accepts_no_messages()),
         }
     }
+}
+
+fn takes_no_messages() -> LoTaRError {
+    LoTaRError::ValidationError("The command runner does not take messages".to_string())
+}
+
+fn accepts_no_messages() -> LoTaRError {
+    LoTaRError::ValidationError("Job is not accepting messages".to_string())
+}
+
+fn message_text(message: &str) -> LoTaRResult<&str> {
+    let text = message.trim();
+    if text.is_empty() { Err(LoTaRError::ValidationError("Message cannot be empty".to_string())) } else { Ok(text) }
+}
+
+/// Whether `option` answers the job's open question `request`.
+fn check_answer(open: Option<crate::api_types::AgentJobQuestion>, request: &str, option: &str) -> LoTaRResult<()> {
+    let Some(question) = open.filter(|question| question.request == request) else {
+        return Err(LoTaRError::ValidationError("The job has no open question with this request id".to_string()));
+    };
+    if !question.options.iter().any(|choice| choice.id == option) {
+        let ids = question.options.iter().map(|choice| choice.id.as_str()).collect::<Vec<_>>().join(", ");
+        return Err(LoTaRError::ValidationError(format!("Unknown option '{option}'; use one of: {ids}")));
+    }
+    Ok(())
+}
+
+/// The record of a job another live process runs.
+fn running_elsewhere(tasks_dir: &std::path::Path, id: &str) -> Option<ActiveJob> {
+    agent_active_jobs::find(tasks_dir, id).filter(|job| job.owner_pid != std::process::id())
+}
+
+/// The session of a job another process runs, as [`AgentJobService::running_session`] for this process's jobs.
+fn session_of(job: &ActiveJob) -> LoTaRResult<&str> {
+    if job.runner == AgentRunnerKind::Command.as_str() {
+        return Err(takes_no_messages());
+    }
+    job.session_id.as_deref().ok_or_else(accepts_no_messages)
 }
 
 impl AgentJobService {

@@ -1,15 +1,71 @@
 title: lotar add warns about the 'Global default priority' when the project's own config sets it
-status: Todo
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-27T22:51:40.955396+00:00
-modified: 2026-12-27T22:52:14.335541+00:00
+modified: 2026-12-27T23:02:31.566285+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-2185
+comments:
+- date: 2026-12-27T23:00:07.698741+00:00
+  author: claude
+  text: |-
+    `lotar add` now names the setting in both warnings, so they are true wherever the value is set.
+
+    - Priority: `Warning: default.priority 'P1' is not in project priority list [...]`
+    - Status: `Warning: default.status 'Parked' is not in configured status list [...]`
+    - Only the text changed, in `crates/lotar-lib/src/cli/handlers/mod.rs`: the value used, when it warns and the exit code are the same.
+    - Tests: a new status test covers a project and a global value; the priority test already covered both, plus the environment and `--config`. The updated priority and `dev1924` tests failed before the fix.
+    - The "no priority warning" test helper now looks for `default.priority`; with the old words it would always have passed.
+    - No overlap with main; no other repo uses the old text.
+    - Guidance: no durable finding.
+  report:
+    commits:
+    - hash: 5401ce4d8
+      what: both warnings name the key instead of a config file
+    checks:
+    - command: cargo nextest run (smart_defaults_focused, dev1924, dev1981)
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261227T225701.119Z-5
+- date: 2026-12-27T23:02:08.893064+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Reviewed `5401ce4d8` on `agent/DEV-2187` against `main` (`c95e4b7b1`), DEV-2187, related DEV-2185, and recent `main` commits on the touched files.
+    - `crates/lotar-lib/src/cli/handlers/mod.rs` changes only the two warning strings to name `default.priority` and `default.status` instead of `Global default priority` / `Project default status`, keeping the fallback values, warning conditions, and exit code unchanged.
+    - `crates/lotar-lib/tests/smart_defaults_focused_test.rs` covers both global and project values for priority (plus env and `--config`) and status, and updates `create_task_without_priority_warning` to match `default.priority`. `crates/lotar-lib/tests/dev1924_default_letter_case_test.rs` checks the updated text. No stale references to the old warning strings remain in `crates/`, `docs/`, or `view/`.
+    - Ran `node ~/Development/standards/scripts/worktree.ts create`, `cargo nextest run --cargo-profile dev -E 'test(/^(smart_defaults_focused_test|dev1924_default_letter_case_test|dev1981_builtin_default_priority_test)::/)'` (37 passed), `npm run lint`, and `npm run test:changed`; all passed.
+    - No blocking or minor findings; no follow-up tickets filed.
+  report:
+    checks:
+    - command: cargo nextest run (smart_defaults_focused_test, dev1924_default_letter_case_test, dev1981_builtin_default_priority_test)
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke specs reach the 3 changed Rust files
+    - command: full suites
+      result: not_run
+      reason: merge runs them
+  job: job-20261227T230017.958Z-7
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A88c70122cf32144ae75f7e924e0c5e564407f60bd5bb6c52b9ff88398cf04e37
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1bbd881bb0bef08993ed9be1d6e5cfda1f6e4c66e9f6dc87848f3b602db5e066
 description: |-
   When a default value isn't in the project's list, `lotar add` warns, but the warning can name the wrong config file. The priority warning always says "Global default priority", also when the project's own config sets it. The status warning always says "Project default status"; by the code it does so for a global value too. People then look in the wrong file. Found in spare pass DEV-2185.
 
@@ -32,9 +88,9 @@ description: |-
 
   ## Done when
 
-  - [ ] Both warnings are true wherever the value is set: the project's config, the global config, or another source such as the environment. Naming the key (`default.priority`, `default.status`) without "Global" or "Project" is enough.
-  - [ ] The value that is used, when the warning appears, and the exit code stay as they are.
-  - [ ] Tests cover a value set in the project and one set globally, for priority and status. `smart_defaults_focused_test.rs` checks the present text and is updated.
+  - [x] Both warnings are true wherever the value is set: the project's config, the global config, or another source such as the environment. Naming the key (`default.priority`, `default.status`) without "Global" or "Project" is enough.
+  - [x] The value that is used, when the warning appears, and the exit code stay as they are.
+  - [x] Tests cover a value set in the project and one set globally, for priority and status. `smart_defaults_focused_test.rs` checks the present text and is updated.
 tags:
 - cli
 - config
@@ -56,3 +112,52 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T22:57:16.790092+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T22:57:18.318980+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A88c70122cf32144ae75f7e924e0c5e564407f60bd5bb6c52b9ff88398cf04e37
+- at: 2026-12-27T23:00:07.505172+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +3 -3 lines
+- at: 2026-12-27T23:00:16.878114+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T23:00:24.008008+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1bbd881bb0bef08993ed9be1d6e5cfda1f6e4c66e9f6dc87848f3b602db5e066
+- at: 2026-12-27T23:02:09.329821+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: cli, config, spare
+    new: cli, config, spare, review-passed
+- at: 2026-12-27T23:02:31.566285+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, config, spare, review-passed
+    new: cli, config, spare
+fix_provider: claude

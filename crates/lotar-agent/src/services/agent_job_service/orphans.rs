@@ -892,5 +892,6 @@ pub fn tell_running_job(job: &crate::services::agent_active_jobs::ActiveJob, mes
     if job.owner_pid == std::process::id() {
         return AgentJobService::send_message(&job.job_id, message).is_ok();
     }
-    job.session_id.as_deref().is_some_and(|name| crate::services::agent_runner::send_to_session(name, message))
+    let request = harnessmux::ipc::Request::Send { prompt: message.to_string() };
+    job.session_id.as_deref().is_some_and(|name| crate::services::agent_runner::ask_session(name, &request).is_ok())
 }

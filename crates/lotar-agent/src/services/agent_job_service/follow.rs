@@ -5,6 +5,7 @@
 
 use super::{AgentJobEvent, JOB_REGISTRY, job_event_payload, job_log_dirs, saved_job_dto, workspace_root_of};
 use crate::api_events::ApiEvent;
+use crate::api_types::AgentJobQuestion;
 use crate::services::agent_log_service::{JobLogEntry, JobLogHeader, JobLogLine, JobStatusLine, SavedJob, is_job_log, resolve_logs_dir};
 use std::collections::HashMap;
 use std::fs::File;
@@ -105,12 +106,12 @@ impl LogFollower {
         let mut line_end = followed.offset;
         for piece in appended[..complete].split_inclusive(|byte| *byte == b'\n') {
             line_end += piece.len() as u64;
-            if let Some(event) = followed.read_line(&piece[..piece.len() - 1])
+            if let Some((event, question)) = followed.read_line(&piece[..piece.len() - 1])
                 && line_end > followed.sent_from
                 && let Some(header) = &followed.header
                 && !holds_job(&header.job_id)
             {
-                events.push(followed.api_event(header, &event));
+                events.push(followed.api_event(header, &event, question));
             }
         }
         followed.offset += complete as u64;
@@ -135,8 +136,8 @@ impl LogFollower {
 }
 
 impl Followed {
-    /// Take one log line into the job's fields; an event line is returned to be sent.
-    fn read_line(&mut self, line: &[u8]) -> Option<AgentJobEvent> {
+    /// Take one log line into the job's fields; an event line is returned to be sent, with the question it names as open.
+    fn read_line(&mut self, line: &[u8]) -> Option<(AgentJobEvent, Option<AgentJobQuestion>)> {
         match serde_json::from_slice::<JobLogLine>(line).ok()? {
             JobLogLine::Header(header) => {
                 self.header.get_or_insert(header);
@@ -153,7 +154,7 @@ impl Followed {
                 if entry.kind == "agent_job_started" && self.started_at.is_none() {
                     self.started_at = Some(entry.at.clone());
                 }
-                Some(AgentJobEvent {
+                let event = AgentJobEvent {
                     kind: entry.kind,
                     sequence: entry.sequence.unwrap_or(self.events),
                     at: entry.at,
@@ -161,14 +162,15 @@ impl Followed {
                     tool: entry.tool,
                     plan: entry.plan,
                     transcript: entry.transcript,
-                })
+                };
+                Some((event, entry.question))
             }
         }
     }
 
-    /// The event with the job's fields. The event goes in as the job's last log entry, so a question gets the same
-    /// title-only `question` a reload gives, and the next event clears it (DEV-826).
-    fn api_event(&self, header: &JobLogHeader, event: &AgentJobEvent) -> ApiEvent {
+    /// The event with the job's fields. The event goes in as the job's last log entry, so it carries the same
+    /// `question` a reload gives, and an event without one clears it (DEV-826).
+    fn api_event(&self, header: &JobLogHeader, event: &AgentJobEvent, question: Option<AgentJobQuestion>) -> ApiEvent {
         let last = JobLogEntry {
             kind: event.kind.clone(),
             at: event.at.clone(),
@@ -177,6 +179,7 @@ impl Followed {
             tool: None,
             plan: None,
             transcript: None,
+            question,
         };
         let mut job = saved_job_dto(&SavedJob { header: header.clone(), events: vec![last], status: self.status.clone() }, true);
         job.started_at = self.started_at.clone();
@@ -310,7 +313,8 @@ mod tests {
         assert!(events[0].data["tool"].is_null());
     }
 
-    /// DEV-826: a followed question carries the same title-only question a reload gives; the next line clears it.
+    /// DEV-826: a question line without its options (before DEV-2175) carries the title-only question a reload gives;
+    /// the next line clears it.
     #[test]
     fn a_followed_question_carries_its_title_and_the_next_line_clears_it() {
         let (_dir, tasks) = tasks_dir();
@@ -337,6 +341,19 @@ mod tests {
         let next = follower.changed(&log);
         assert_eq!(next.len(), 1);
         assert!(next[0].data["question"].is_null(), "the next event clears the question");
+    }
+
+    /// DEV-2175: a followed question has the request and options its line carries, so the page can answer it.
+    #[test]
+    fn a_followed_question_carries_its_request_and_options() {
+        let (_dir, tasks) = tasks_dir();
+        let log = tasks.join("@agent-logs").join("job-follow-options.jsonl");
+        let mut follower = LogFollower::new(&tasks);
+        let question = r#"{"request":"p1","title":"Run ls?","options":[{"id":"allow","name":"Allow","kind":"allow_once"}]}"#;
+        let asked = event("agent_job_question", 1, "Run ls? (Allow)").replace("\"sequence\"", &format!("\"question\":{question},\"sequence\""));
+        append(&log, &format!("{}\n{asked}\n", HEADER.replace("JOB", "job-follow-options")));
+        let events = follower.changed(&log);
+        assert_eq!(events[0].data["question"], serde_json::from_str::<serde_json::Value>(question).unwrap());
     }
 
     /// A log that shrank is read again; a deleted one is forgotten; files that are no job logs are not followed.

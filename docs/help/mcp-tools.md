@@ -317,7 +317,7 @@ or journal data. Unavailable locks and pending recovery are reported explicitly.
 
 ### `agent_send_message`
 - **Params:** `id` (running job ID, required), `message` (required).
-- **Behavior:** Works for a running job of every runner except `command`, which does not take messages. A job another process runs (the queue worker) gets the message through its session.
+- **Behavior:** Works for a running job of every runner except `command`, which does not take messages. A job another process runs (the queue worker) gets the message through its session. A queued or ended job is an error (`Job is not running`), as is an unknown id (`Job not found`).
 - **Response:** Updated job details.
 
 ## Schema Tool

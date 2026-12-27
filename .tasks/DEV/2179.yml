@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T22:29:46.794978+00:00
-modified: 2026-12-27T22:39:26.452481+00:00
+modified: 2026-12-27T22:53:17.977999+00:00
 effort: 2.28pt
 relationships:
   blocks:
@@ -91,6 +91,7 @@ description: |-
   - [x] `docs/help/task.md` (timeline), `docs/help/mcp-tools.md` and `docs/openapi.json` say that deleted tickets work.
 tags:
 - spare
+- job-paused
 history:
 - at: 2026-12-27T22:29:48.574176+00:00
   actor: claude
@@ -191,4 +192,10 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-27T22:53:17.977999+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, job-paused
 fix_provider: claude

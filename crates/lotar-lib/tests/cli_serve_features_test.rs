@@ -1758,6 +1758,12 @@ fn hub_job_list_and_status_feed_agree_on_running_and_waiting_jobs() {
     assert_eq!(waiting, ["FIRST-1", "SECOND-1"]);
     assert_eq!(status["queue"]["held"], false, "one provider is held, not the queue: {}", status["queue"]);
 
+    // A message or an answer goes to the served folder that holds the job (DEV-2175).
+    for (route, body) in [("message", r#"{"id":"job-second","message":"hi"}"#), ("answer", r#"{"id":"job-second","request":"p1","option":"allow"}"#)] {
+        let refused = hub_json(&serve, "POST", &format!("/api/jobs/{route}"), Some(body), 400);
+        assert!(refused.to_string().contains("The command runner does not take messages"), "{refused}");
+    }
+
     let holds = jobs["queue"]["provider_holds"].as_array().unwrap();
     assert_eq!(holds.len(), 1, "{holds:?}");
     assert_eq!(holds[0]["until"], "2099-12-02T10:00:00+00:00", "the one that lasts longest");

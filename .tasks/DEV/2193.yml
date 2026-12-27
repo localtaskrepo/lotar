@@ -1,0 +1,44 @@
+title: A ticket saved as örs counts as open where the done status is Örs
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T23:09:02.752306+00:00
+modified: 2026-12-27T23:09:31.994815+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-2189
+description: |-
+  **Found** (DEV-2189): with `issue.states: [Todo, Örs]`, where `Örs` is the done status, `lotar list has:open` lists a ticket saved as `örs`. One saved as `Örs` is left out, as it should be.
+
+  **Cause**: `effective_done_statuses` and `infer_done_statuses` in `crates/lotar-tasks/src/services/completion.rs` build the set with `to_ascii_lowercase`, and every caller looks a status up the same way (`epic.rs`, `external_tasks.rs`, `relationships/graph.rs`, `finding_service.rs`, `project_service.rs`, the agent crate). The blocked set in `completion.rs`, the waiting check in `lotar-agent/src/services/status_feed.rs` and the duplicate check in `lotar-core/src/config/operations.rs` also fold ASCII only (read in the code, not tried).
+
+  **Check**: a scratch project with those states and one ticket in each spelling; `lotar list has:open` must list neither.
+
+  **Done when**
+  - [ ] A done, waiting or blocked status counts in every letter case, also with non-English letters; set and lookup share one function.
+  - [ ] A failing test comes first.
+tags:
+- health
+- spare
+custom_fields:
+  finding: letter-case:done-status
+history:
+- at: 2026-12-27T23:09:04.369761+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-27T23:09:31.794252+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-27T23:09:31.994815+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

@@ -350,31 +350,41 @@ pub(super) fn logged_job_snapshot(saved: &crate::services::agent_log_service::Sa
 
 /// Setup can stop before creating the log, and logging can be disabled. The registry still names the orphan.
 pub(super) fn orphan_without_log(record: ActiveJob) -> Option<AgentJob> {
-    if agent_active_jobs::job_owner_alive(&record) {
-        return None;
-    }
+    (!agent_active_jobs::job_owner_alive(&record)).then(|| job_without_log(record))
+}
+
+/// A job only its record names: running while its owner lives, else an orphan.
+pub(super) fn job_without_log(record: ActiveJob) -> AgentJob {
+    let running = agent_active_jobs::job_owner_alive(&record);
+    let status = if running { AgentJobStatus::Running } else { AgentJobStatus::Failed };
     let started_at = record.started_at;
-    Some(AgentJob {
+    AgentJob {
         id: record.job_id,
         project: job_project(&record.ticket_id),
         ticket_id: record.ticket_id,
         runner: record.runner,
         agent: record.agent,
-        status: AgentJobStatus::Failed.as_str().to_string(),
+        status: status.as_str().to_string(),
         created_at: started_at.clone(),
-        orphaned_since: Some(started_at.clone()),
+        orphaned_since: (!running).then(|| started_at.clone()),
         started_at: (!record.in_setup).then_some(started_at),
         session_id: record.session_id,
         host: record.host,
         ..AgentJob::default()
-    })
+    }
 }
 
-/// The question a logged job waits on (DEV-782): its last event asks, and it still runs without an end. Only
-/// the job's own process can answer, so the question has the event's message as its title and no options.
+/// The question a logged job waits on (DEV-782): the one its last event names as open, while it runs without an end.
+/// Logs from before DEV-2175 name none: their question has the event's message as its title and no options.
 pub(super) fn logged_question(saved: &crate::services::agent_log_service::SavedJob, running: bool) -> Option<crate::api_types::AgentJobQuestion> {
-    let last = saved.events.last().filter(|entry| entry.kind == "agent_job_question" && running && saved.status.is_none())?;
-    Some(crate::api_types::AgentJobQuestion { request: String::new(), title: last.message.clone().unwrap_or_default(), options: Vec::new() })
+    let last = saved.events.last().filter(|_| running && saved.status.is_none())?;
+    last.question.clone().or_else(|| {
+        (last.kind == "agent_job_question").then(|| crate::api_types::AgentJobQuestion {
+            request: String::new(),
+            title: last.message.clone().unwrap_or_default(),
+            options: Vec::new(),
+        })
+    })
 }
 
 pub(super) fn job_context_for(id: &str) -> Option<AutomationJobContext> {
