@@ -336,6 +336,7 @@ const props = withDefaults(
     filters?: Record<string, string>
     sortBy?: string
     order?: string
+    versionFields?: string[]
     fields?: Partial<Record<string, boolean>>
     relationshipKinds?: RelationshipKind[]
     fixBusy?: boolean
@@ -669,7 +670,8 @@ const liveLayout = computed(() =>
       if (sortBy !== 'id' && !!a.task !== !!b.task) return a.task ? -1 : 1
       // compareTasks reads only fields carried by the compact graph task summary.
       const order = scope.value.filters?.order === 'desc' ? 'desc' : 'asc'
-      const primary = a.task && b.task ? compareTasks(a.task as TaskDTO, b.task as TaskDTO, sortBy, order) : 0
+      const options = { versionFields: props.versionFields }
+      const primary = a.task && b.task ? compareTasks(a.task as TaskDTO, b.task as TaskDTO, sortBy, order, options) : 0
       return primary || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
     },
     estimatedHeight,

@@ -219,6 +219,7 @@
       :filters="graphFilters"
       :sort-by="filter.sort_by || 'modified'"
       :order="filter.order || 'desc'"
+      :version-fields="versionFields"
       :fields="cardFieldMap"
       :fix-busy="busy"
       :show-layer-controls="false"

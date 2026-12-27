@@ -28,7 +28,7 @@ vi.mock('../composables/useConfig', async () => {
     const { ref } = await import('vue')
     return {
         useConfig: () => ({
-            versionFields: ref<string[]>([]),
+            versionFields: ref(['affects']),
             statuses: ref(['Todo', 'Done']),
             priorities: ref(['Low', 'High']),
             types: ref(['Feature', 'Bug']),
@@ -98,6 +98,7 @@ function create() {
                         'order',
                         'fields',
                         'fixBusy',
+                        'versionFields',
                     ],
                     methods: {
                         refresh() {
@@ -228,6 +229,11 @@ describe('Unified dependency search and view controls', () => {
         expect(mocks.route.query.q).toBe('transaction')
         expect(mocks.route.query).not.toHaveProperty('root')
         expect(wrapper.getComponent(DependencyGraph).props('filters')).toMatchObject({ q: 'transaction' })
+    })
+    it('gives the graph the configured version fields to sort by (DEV-1936)', async () => {
+        const wrapper = create()
+        await flushPromises()
+        expect(wrapper.getComponent(DependencyGraph).props('versionFields')).toEqual(['affects'])
     })
     it('restores remembered search into the actual graph filters, not only the input', async () => {
         mocks.route.query = {}

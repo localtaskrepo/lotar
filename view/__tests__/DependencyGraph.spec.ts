@@ -1145,6 +1145,36 @@ describe('Bounded dependency view', () => {
         expect(wrapper.findAll('.dependency-node').map((node) => node.attributes('data-rank'))).toEqual(['0', '1', '1'])
         wrapper.unmount()
     })
+    it('sorts a version field in version order (DEV-1936)', async () => {
+        const summary = (id: string, affects: string) => ({
+            ...node(id),
+            task: {
+                id,
+                title: id,
+                status: 'Todo',
+                priority: 'High',
+                task_type: 'Bug',
+                created: '',
+                modified: '',
+                tags: [],
+                sprints: [],
+                custom_fields: { affects },
+            },
+        })
+        mocks.graph.mockResolvedValue(
+            graph({ nodes: [summary('A', '1.10'), summary('B', '1.9'), summary('C', '1.2.3')], edges: [] }),
+        )
+        const wrapper = mount(DependencyGraph, {
+            props: { showIsolated: true, sortBy: 'field:affects', order: 'asc', versionFields: ['Affects'] },
+        })
+        const listed = () => wrapper.findAll('.dependency-task-list > li').map((row) => row.attributes('data-task-id'))
+        await flushPromises()
+        expect(listed()).toEqual(['C', 'B', 'A'])
+        await wrapper.setProps({ order: 'desc' })
+        await flushPromises()
+        expect(listed()).toEqual(['A', 'B', 'C'])
+        wrapper.unmount()
+    })
     it('sorts independent tasks in the default list instead of retaining component ID order', async () => {
         const summary = (id: string, title: string) => ({
             ...node(id),
