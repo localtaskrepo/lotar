@@ -1,17 +1,19 @@
 title: 'Three form fields have no name for screen readers: ticket checkboxes in bulk select, Startup destination, Scope YAML'
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T14:25:08.932411+00:00
-modified: 2026-12-27T14:25:42.786721+00:00
+modified: 2026-12-27T14:49:10.735111+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2087
   - DEV-2076
   - DEV-2061
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa654a1298f451d585a27b9a1724cad385b2b22d06a869068d475dd95c99d3efa
 description: |-
   A screen reader or an agent reading the page can't tell what these fields are for:
 
@@ -50,3 +52,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T14:49:09.470402+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T14:49:10.735111+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa654a1298f451d585a27b9a1724cad385b2b22d06a869068d475dd95c99d3efa

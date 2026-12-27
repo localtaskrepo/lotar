@@ -224,6 +224,16 @@ describe('ReleasesList', () => {
         expect(api.releaseBacklog).toHaveBeenCalledWith(expect.objectContaining({ offset: 0 }))
     })
 
+    it('names each lifecycle button after its release (DEV-2076)', async () => {
+        const older = { ...RELEASES.find((entry) => entry.id === 3)!, id: 5, display_name: '0.8.0' }
+        vi.mocked(api.releaseList).mockResolvedValue({ status: 'ok', total: 4, releases: [...RELEASES, older] })
+        const wrapper = await mountPage()
+        const names = (testId: string) =>
+            wrapper.findAll(`[data-testid="${testId}"]`).map((button) => button.attributes('aria-label'))
+        expect(names('release-mark-released')).toEqual(['Mark released: 0.11.0', 'Mark released: 0.10.0 (Autumn)'])
+        expect(names('release-reopen')).toEqual(['Reopen 0.8.0', 'Reopen 0.9.0'])
+    })
+
     it('shows an empty state without releases', async () => {
         vi.mocked(api.releaseList).mockResolvedValue({ status: 'ok', total: 0, releases: [] })
         vi.mocked(api.releaseBacklog).mockResolvedValue({

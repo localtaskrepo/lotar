@@ -431,6 +431,18 @@ describe('SyncHub scope isolation', () => {
         expect(sseCalls[0]!.close).toHaveBeenCalled()
     })
 
+    it("names each remote's buttons after the remote (DEV-2076)", async () => {
+        configState.globalRemotes = { 'jira-main': jiraRemote('ALPHA'), 'jira-old': jiraRemote('BETA') }
+        const wrapper = await mountSyncHub()
+        for (const remote of ['jira-main', 'jira-old']) {
+            const names = remoteRow(wrapper, remote)
+                .findAll('.remote-actions button')
+                .map((button) => button.attributes('aria-label'))
+            expect(names).toEqual([`Pull ${remote}`, `Push ${remote}`, `Check ${remote}`, `Edit ${remote}`])
+        }
+        wrapper.unmount()
+    })
+
     it('attributes runs by captured origin scope and keeps remote homonyms independent', async () => {
         configState.defaultProject = 'ALPHA'
         configState.globalRemotes = { shared: jiraRemote('ALPHA') }

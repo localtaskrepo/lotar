@@ -124,6 +124,41 @@ describe('TaskPanelCommentsTab (DEV-809)', () => {
         await wrapper.get('[data-testid="answer-delete"]').trigger('click')
         expect(wrapper.emitted('delete')).toEqual([[1]])
     })
+
+    it('names each button after its comment, by the number `lotar show` prints (DEV-2076)', async () => {
+        const answered = { ...question, date: '2026-11-22' }
+        const wrapper = mountTab([
+            { date: '2026-11-19', author: 'claude', text: 'gone', deleted_at: '2026-11-21' },
+            { date: '2026-11-19', text: 'gone too', deleted_at: '2026-11-21' },
+            { date: '2026-11-19', author: 'claude', text: 'one' },
+            { date: '2026-11-19', author: 'claude', text: 'two' },
+            question,
+            answered,
+            { date: '2026-11-23', author: 'mallox', text: 'Answer: y', answer: { to: answered.date, choice: ['y'] } },
+        ])
+        await wrapper.get('[data-testid="comments-deleted-toggle"]').trigger('click')
+        const buttons = wrapper.findAll(
+            '.task-panel__comment-actions button, [data-testid="answer-delete"], [data-testid="comment-restore"]',
+        )
+        const names = buttons.map((button) => button.attributes('aria-label'))
+        expect(names).toEqual([
+            'Edit comment 3 by claude',
+            'Delete comment 3 by claude',
+            'Edit comment 4 by claude',
+            'Delete comment 4 by claude',
+            'Edit question 5 by claude',
+            'Withdraw question 5 by claude',
+            'Edit question 6 by claude',
+            'Delete question 6 by claude',
+            'Delete answer 7 by mallox',
+            'Restore comment 1 by claude',
+            'Restore comment 2',
+        ])
+        for (const button of buttons) expect(button.attributes('aria-label')).toContain(button.text())
+
+        await wrapper.setProps({ editingCommentIndex: 2, editingCommentText: 'one' })
+        expect(wrapper.get('.task-panel__comment-edit').attributes('aria-label')).toBe('Text of comment 3 by claude')
+    })
 })
 
 describe('TaskPanelCommentsTab (DEV-1055)', () => {

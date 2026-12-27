@@ -199,6 +199,7 @@
                 class="small"
                 type="button"
                 data-testid="release-mark-released"
+                :aria-label="`Mark released: ${release.display_name}`"
                 :disabled="lifecycleBusy !== null"
                 @click="markReleased(release)"
               >
@@ -209,6 +210,7 @@
                 class="small"
                 type="button"
                 data-testid="release-reopen"
+                :aria-label="`Reopen ${release.display_name}`"
                 :disabled="lifecycleBusy !== null"
                 @click="reopen(release)"
               >

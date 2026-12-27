@@ -23,4 +23,34 @@ describe('task panel custom fields', () => {
         expect(options).toEqual(['0.9', '0.15', '0.15.0'])
         expect(rows[1]!.findAll('input')[1]!.attributes('list')).toBeUndefined()
     })
+
+    it("names each row's inputs and button after its field (DEV-2076)", async () => {
+        const wrapper = mount(TaskPanelCustomFieldsSection, {
+            props: {
+                customFields: { affects: '0.15', product: 'web' },
+                customFieldKeys: { affects: 'affects', product: 'product' },
+                newFieldKey: '',
+                newFieldValue: '',
+                allowNewFields: true,
+                versionFields: ['affects'],
+            },
+        })
+        const names = () =>
+            wrapper
+                .findAll('.task-panel__custom-row')
+                .map((row) => row.findAll('input, button').map((control) => control.attributes('aria-label')))
+        expect(names()).toEqual([
+            ['Field name: affects', 'Value of affects', 'Remove field affects'],
+            ['Field name: product', 'Value of product', 'Remove field product'],
+            ['New field name', 'New field value', 'Add new field'],
+        ])
+        for (const button of wrapper.findAll('button')) expect(button.attributes('aria-label')).toContain(button.text())
+
+        // A renamed field goes by its new name; an emptied one by the name it had.
+        await wrapper.setProps({ customFieldKeys: { affects: ' ', product: 'area' } })
+        expect(names().slice(0, 2)).toEqual([
+            ['Field name: affects', 'Value of affects', 'Remove field affects'],
+            ['Field name: area', 'Value of area', 'Remove field area'],
+        ])
+    })
 })

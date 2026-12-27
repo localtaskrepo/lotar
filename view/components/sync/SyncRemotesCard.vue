@@ -39,6 +39,7 @@
                 :class="['pill', runStatusClass(entry.name), 'pill--interactive']"
                 role="button"
                 tabindex="0"
+                :aria-label="`${runStatusLabel(entry.name)}: last run of ${entry.name}`"
                 @click.stop="openLatestTaskByRemote(entry.name)"
                 @keydown.enter.prevent="openLatestTaskByRemote(entry.name)"
                 @keydown.space.prevent="openLatestTaskByRemote(entry.name)"
@@ -61,6 +62,7 @@
             <UiButton
               class="remote-action"
               type="button"
+              :aria-label="`Pull ${entry.name}`"
               :disabled="isRemoteNameBusy(entry.name)"
               @click="runSync('pull', entry)"
               >Pull</UiButton
@@ -68,6 +70,7 @@
             <UiButton
               class="remote-action"
               type="button"
+              :aria-label="`Push ${entry.name}`"
               :disabled="isRemoteNameBusy(entry.name)"
               @click="runSync('push', entry)"
               >Push</UiButton
@@ -75,6 +78,7 @@
             <UiButton
               class="remote-action"
               type="button"
+              :aria-label="`Check ${entry.name}`"
               :disabled="isRemoteNameBusy(entry.name)"
               @click="runSync('check', entry)"
               >Check</UiButton
@@ -82,6 +86,7 @@
             <UiButton
               class="remote-action"
               type="button"
+              :aria-label="`Edit ${entry.name}`"
               :disabled="isRemoteNameBusy(entry.name)"
               @click="emit('edit', entry)"
               >Edit</UiButton

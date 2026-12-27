@@ -74,7 +74,7 @@ describe.concurrent('UI comments', () => {
                     await page.getByRole('tab', { name: 'Comments', exact: true }).click();
                     const live = page.locator('.task-panel__comments > .task-panel__comment');
                     await expect.poll(() => live.count()).toBe(2);
-                    await page.getByTestId('comment-delete').filter({ hasText: 'Withdraw' }).click();
+                    await page.getByRole('button', { name: /^Withdraw question 2\b/ }).click();
                     await expect.poll(() => live.count()).toBe(1);
 
                     const toggle = page.getByTestId('comments-deleted-toggle');
@@ -86,7 +86,7 @@ describe.concurrent('UI comments', () => {
                     );
                     expect(shown.comments.map((c: { text: string }) => c.text)).toEqual(['A note to keep.']);
 
-                    await page.getByTestId('comment-restore').click();
+                    await page.getByRole('button', { name: /^Restore question 2\b/ }).click();
                     await expect.poll(() => live.count()).toBe(2);
                     await expect.poll(() => toggle.count()).toBe(0);
                 });

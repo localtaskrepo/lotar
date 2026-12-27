@@ -103,6 +103,7 @@
         <button
           class="btn"
           type="button"
+          :aria-label="`Add as ${category.label.toLowerCase()}`"
           :disabled="blocked || !queries[category.key]?.trim()"
           @click="choose(category.key, queries[category.key] || '')"
         >

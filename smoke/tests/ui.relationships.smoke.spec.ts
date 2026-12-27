@@ -126,7 +126,7 @@ describe.concurrent('UI relationship integrity and dependencies (DEV-15/DEV-8/DE
                         const added = page.waitForResponse(
                             (response) => new URL(response.url()).pathname === '/api/relationships/mutate',
                         );
-                        await depends.getByRole('button', { name: 'Add', exact: true }).click();
+                        await depends.getByRole('button', { name: 'Add as depends on', exact: true }).click();
                         expect((await added).status()).toBe(200);
                         await expect
                             .poll(async () => (await relationships(workspace, target.id)).blocks)

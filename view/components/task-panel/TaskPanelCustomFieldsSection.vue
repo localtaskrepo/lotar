@@ -7,12 +7,14 @@
           <UiInput
             :model-value="customFieldKeys[key]"
             placeholder="Field name"
+            :aria-label="`Field name: ${fieldName(key)}`"
             @update:modelValue="(val) => emit('updateCustomFieldKey', key, val)"
             @blur="commit"
           />
           <UiInput
             :model-value="value"
             :placeholder="isVersionField(key) ? 'Version, e.g. 0.13.2' : 'Value'"
+            :aria-label="`Value of ${fieldName(key)}`"
             :aria-invalid="valueError(key, value) ? 'true' : undefined"
             :aria-describedby="valueError(key, value) ? errorId(key) : undefined"
             :list="versionSuggestions(key).length ? suggestionsId(key) : undefined"
@@ -22,7 +24,13 @@
           <datalist v-if="versionSuggestions(key).length" :id="suggestionsId(key)">
             <option v-for="version in versionSuggestions(key)" :key="version" :value="version" />
           </datalist>
-          <UiButton variant="ghost" type="button" @click="emit('removeField', key)">Remove</UiButton>
+          <UiButton
+            variant="ghost"
+            type="button"
+            :aria-label="`Remove field ${fieldName(key)}`"
+            @click="emit('removeField', key)"
+            >Remove</UiButton
+          >
         </div>
         <p v-if="valueError(key, value)" :id="errorId(key)" class="task-panel__custom-error" role="alert">
           {{ valueError(key, value) }}
@@ -32,14 +40,16 @@
         <UiInput
           :model-value="newFieldKey"
           placeholder="New field"
+          aria-label="New field name"
           @update:modelValue="(val) => emit('updateNewFieldKey', val)"
         />
         <UiInput
           :model-value="newFieldValue"
           placeholder="Value"
+          aria-label="New field value"
           @update:modelValue="(val) => emit('updateNewFieldValue', val)"
         />
-        <UiButton type="button" @click="emit('addField')">Add</UiButton>
+        <UiButton type="button" aria-label="Add new field" @click="emit('addField')">Add</UiButton>
       </div>
     </div>
   </details>
@@ -66,8 +76,13 @@ const props = defineProps<{
 const uid = useId()
 const versionNames = computed(() => new Set((props.versionFields ?? []).map((name) => name.toLowerCase())))
 
+/** The field's name as edited, or its saved name while the input is empty. */
+function fieldName(key: string): string {
+  return props.customFieldKeys[key]?.trim() || key
+}
+
 function isVersionField(key: string): boolean {
-  return versionNames.value.has((props.customFieldKeys[key] || key).trim().toLowerCase())
+  return versionNames.value.has(fieldName(key).toLowerCase())
 }
 
 function valueError(key: string, value: string): string | null {
@@ -77,7 +92,7 @@ function valueError(key: string, value: string): string | null {
 // Versions already used in this field, so `0.15` and `0.15.0` don't drift apart.
 function versionSuggestions(key: string): string[] {
   if (!isVersionField(key)) return []
-  const name = (props.customFieldKeys[key] || key).trim().toLowerCase()
+  const name = fieldName(key).toLowerCase()
   const values = Object.entries(props.knownValues ?? {})
     .filter(([field]) => field.toLowerCase() === name)
     .flatMap(([, list]) => list)

@@ -63,6 +63,7 @@
                   variant="ghost"
                   type="button"
                   class="task-panel__comment-action"
+                  :aria-label="`Edit ${commentName(comment, commentIndex)}`"
                   @click="$emit('startEdit', commentIndex)"
                   >Edit</UiButton
                 >
@@ -75,9 +76,10 @@
                       ? 'Withdraw the question (can be restored)'
                       : 'Delete (can be restored)'
                   "
+                  :aria-label="`${removeVerb(comment)} ${commentName(comment, commentIndex)}`"
                   data-testid="comment-delete"
                   @click="$emit('delete', commentIndex)"
-                  >{{ comment.question && !answerOf(comment) ? 'Withdraw' : 'Delete' }}</UiButton
+                  >{{ removeVerb(comment) }}</UiButton
                 >
               </template>
               <template v-else>
@@ -121,6 +123,7 @@
                   type="button"
                   class="task-panel__comment-action"
                   title="Delete the answer: the question is open again (can be restored)"
+                  :aria-label="`Delete ${answerName(comment)}`"
                   data-testid="answer-delete"
                   @click="deleteAnswer(comment)"
                   >Delete</UiButton
@@ -180,6 +183,7 @@
             :ref="onEditingTextareaRef"
             :value="editingCommentText"
             class="task-panel__comment-edit"
+            :aria-label="`Text of ${commentName(comment, commentIndex)}`"
             rows="3"
             :disabled="editingCommentSubmitting"
             @input="onEditingTextInput"
@@ -217,6 +221,7 @@
                   variant="ghost"
                   type="button"
                   class="task-panel__comment-action"
+                  :aria-label="`Restore ${commentName(comment, commentIndex)}`"
                   data-testid="comment-restore"
                   @click="$emit('restore', commentIndex)"
                   >Restore</UiButton
@@ -389,9 +394,29 @@ function answerOf(question: TaskComment): TaskComment | null {
   return answerTo(allComments.value, question)
 }
 
-function deleteAnswer(question: TaskComment) {
+function removeVerb(comment: TaskComment): string {
+  return comment.question && !answerOf(comment) ? 'Withdraw' : 'Delete'
+}
+
+/** "comment 3 by claude", with the number `lotar show` prints: deleted comments count too. */
+function commentName(comment: TaskComment, index: number): string {
+  const kind = comment.question ? 'question' : comment.answer ? 'answer' : 'comment'
+  return `${kind} ${index + 1}${comment.author ? ` by ${comment.author}` : ''}`
+}
+
+function answerIndex(question: TaskComment): number {
   const answer = answerOf(question)
-  const index = answer ? allComments.value.indexOf(answer) : -1
+  return answer ? allComments.value.indexOf(answer) : -1
+}
+
+function answerName(question: TaskComment): string {
+  const index = answerIndex(question)
+  const answer = allComments.value[index]
+  return answer ? commentName(answer, index) : 'answer'
+}
+
+function deleteAnswer(question: TaskComment) {
+  const index = answerIndex(question)
   if (index >= 0) emit('delete', index)
 }
 

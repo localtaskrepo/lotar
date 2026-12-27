@@ -58,6 +58,20 @@ describe('Relationship category editor', () => {
         expect(navigateTask).toHaveBeenCalledExactlyOnceWith('DEV-1')
         wrapper.unmount()
     })
+    it('names Add after its kind, apart from the text box next to it (DEV-2076)', async () => {
+        const wrapper = editor()
+        for (const [category, box, add] of [
+            ['Depends on', 'Add depends on', 'Add as depends on'],
+            ['Related', 'Add related', 'Add as related'],
+        ] as const) {
+            await openAdd(wrapper, category)
+            const row = wrapper.get(`section[aria-label="${category}"] .relationship-add`)
+            expect(row.get('input').attributes('aria-label')).toBe(box)
+            expect(row.get('button').attributes('aria-label')).toBe(add)
+            expect(row.get('button').text()).toBe('Add')
+        }
+        wrapper.unmount()
+    })
     it('never submits the real outer task form when adding by button or Enter without suggestions', async () => {
         const outerSubmit = vi.fn(),
             mutate = vi.fn(async () => {})
