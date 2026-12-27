@@ -1,17 +1,19 @@
 title: 'lotar scan misses ;; TODO, %% TODO and ## TODO comments: a doubled comment token hides the signal word'
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T18:06:18.389253+00:00
-modified: 2026-12-27T19:32:19.870336+00:00
+modified: 2026-12-27T20:23:57.950458+00:00
 effort: 2.25pt
 relationships:
   depends_on:
   - DEV-2129
   related:
   - DEV-2129
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab36b317f8369faa99ff5107b304f384e55e7b1a3153c5186b7f787b7bbc73a36
 description: |-
   Found in the review of DEV-2129. In Clojure, Scheme, Racket and Common Lisp a line comment is usually written `;;`, in Erlang `%%`. Now that DEV-2129 reads these files, `lotar scan` finds `; TODO: x` but not `;; TODO: x` (or `%% TODO: x` in `.erl`, `## TODO: x` in `.py`, `;; TODO` in `.ini`), and doesn't say it skipped them. `/// TODO` and `--- TODO` are found.
 
@@ -49,3 +51,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T20:23:56.219624+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T20:23:57.950458+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab36b317f8369faa99ff5107b304f384e55e7b1a3153c5186b7f787b7bbc73a36

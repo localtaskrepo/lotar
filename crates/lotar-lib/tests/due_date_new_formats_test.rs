@@ -132,3 +132,34 @@ fn list_overdue_and_due_soon_filters() {
     let tasks = json["tasks"].as_array().unwrap();
     assert!(tasks.iter().any(|t| t["title"] == "Due this week"));
 }
+
+/// DEV-2141: `weekdays` is not weeks and `decades` is not days, and a refused date saves nothing.
+#[test]
+fn a_word_that_only_starts_like_a_unit_is_refused_and_saves_nothing() {
+    let fixtures = TestFixtures::new();
+    let dir = fixtures.temp_dir.path();
+    let lotar = |args: &[&str]| common::lotar_cmd().unwrap().current_dir(dir).args(args).output().unwrap();
+    let refused = |args: &[&str], message: &str| {
+        let out = lotar(args);
+        let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
+        assert!(!out.status.success() && stderr.contains(message), "{args:?}: {stderr}");
+    };
+    assert!(lotar(&["add", "Seeded", "--due", "2030-01-02"]).status.success());
+
+    for text in ["in 3 weekdays", "+3 weekdays", "3 weekdays ago", "in 3 decades", "in 2 dozen", "+3 businessfoo"] {
+        refused(&["due-date", "1", text], "Invalid date");
+        refused(&["add", "Second", "--due", text], "Invalid date");
+        refused(&["sprint", "create", "--label", "Refused", "--starts-at", text], "Invalid date");
+    }
+    for option in ["--since", "--until"] {
+        for text in ["3 weekdays", "3 decades"] {
+            refused(&["stats", "changed", option, text], &format!("Invalid {option} value: '{text}'"));
+        }
+    }
+
+    let tasks: Value = serde_json::from_slice(&lotar(&["list", "--format=json"]).stdout).unwrap();
+    let dues: Vec<_> = tasks["tasks"].as_array().unwrap().iter().map(|task| task["due_date"].as_str()).collect();
+    assert_eq!(dues, [Some("2030-01-02")], "{tasks}");
+    let sprints: Value = serde_json::from_slice(&lotar(&["sprint", "list", "--format=json"]).stdout).unwrap();
+    assert_eq!(sprints["sprints"].as_array().map(Vec::len), Some(0), "{sprints}");
+}

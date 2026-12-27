@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T18:11:40.328965+00:00
-modified: 2026-12-27T19:53:16.394141+00:00
+modified: 2026-12-27T20:23:44.082271+00:00
 effort: 2.25pt
 relationships:
   blocks:
@@ -60,6 +60,33 @@ comments:
     - **Reran:** `cargo nextest run --cargo-profile dev -E 'test(/^changelog_integration_test::/) | test(/task_field_diff/)'` 38 passed; `rustfmt --check` and `prettier --check` on changed files clean. `worktree.ts create` ran without error.
     - No UI work (tags `cli,spare`), no stray files, no findings.
   job: job-20261227T182047.500Z-22
+- date: 2026-12-27T20:23:42.686565+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2137` is in `main`.
+
+    - Rebased `agent/DEV-2137` onto `main` (`80332efd3349`): `450dacf8c3fb`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 31 min on `450dacf8c3fb`: https://github.com/localtaskrepo/lotar/actions/runs/52162780935
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2137` onto `main` (`986650295549`): `d95fcbe3476e`
+    - The CI run passed on `450dacf8c3fb`, and the rebase onto `main` was clean: `d95fcbe3476e` landed without a new run
+    - Fast-forwarded `main` to `d95fcbe3476e`
+    - Amended the pending `.tasks` changes into the merged commit: `bc20b7f57d65`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: bc20b7f57
+      what: 'DEV-2137 lotar changelog and task diff --fields show a deletion backwards: deleted: true → ∅'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52162780935, on `450dacf8c3fb` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52162780935, on `450dacf8c3fb` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52162780935, on `450dacf8c3fb` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad46798d42b0fa6c68a0cd9528912d71984081b4488e274160fd7e3d097414d71
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0fec6fec1d764927cc8e231d07e6017cf78317921f3deda2095d1806f4c9c83e
@@ -92,7 +119,7 @@ description: |-
 tags:
 - cli
 - spare
-- job-paused
+- live-pending
 history:
 - at: 2026-12-27T18:11:41.247217+00:00
   actor: claude
@@ -219,4 +246,10 @@ history:
   - field: tags
     old: cli, spare
     new: cli, spare, job-paused
+- at: 2026-12-27T20:23:44.082271+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare, job-paused
+    new: cli, spare, live-pending
 fix_provider: claude

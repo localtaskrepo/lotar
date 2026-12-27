@@ -264,42 +264,38 @@ pub fn parse_time_span(input: &str) -> Option<Duration> {
     parse_duration_like(&raw)
 }
 
-fn is_bare_offset(s: &str) -> bool {
-    // e.g., "14d", "2w", "7 days", "3 weeks"
-    if let Some(num) = s.strip_suffix('d').or_else(|| s.strip_suffix('w')) {
-        return num.parse::<i64>().is_ok();
+/// Reads a count of days or weeks as a duration; `None` when out of range.
+type DurationOf = fn(i64) -> Option<Duration>;
+
+/// The unit a whole word (lower case) names. `weekdays` and `decades` name none.
+fn parse_day_or_week_unit(word: &str) -> Option<DurationOf> {
+    match word {
+        "d" | "day" | "days" => Some(try_days),
+        "w" | "week" | "weeks" => Some(try_weeks),
+        _ => None,
     }
-    let parts: Vec<&str> = s.split_whitespace().collect();
-    if parts.len() == 2 && parts[0].parse::<i64>().is_ok() {
-        let unit = parts[1];
-        return unit.starts_with('d') || unit.starts_with("day") || unit.starts_with('w') || unit.starts_with("week");
-    }
-    false
 }
 
+/// `<count> <unit>`: "7 days", "3 w".
+fn split_spaced_offset(s: &str) -> Option<(i64, DurationOf)> {
+    let (count, unit) = s.trim().split_once(char::is_whitespace)?;
+    Some((count.parse().ok()?, parse_day_or_week_unit(unit.trim_start())?))
+}
+
+/// `<count>d`, `<count>w` or `<count> <unit>`: "14d", "2w", "7 days".
+fn split_offset(s: &str) -> Option<(i64, DurationOf)> {
+    let compact = |suffix: &str| Some((s.strip_suffix(suffix)?.parse().ok()?, parse_day_or_week_unit(suffix)?));
+    compact("d").or_else(|| compact("w")).or_else(|| split_spaced_offset(s))
+}
+
+fn is_bare_offset(s: &str) -> bool {
+    split_offset(s).is_some()
+}
+
+/// `None` also for an out-of-range count, never a panic.
 fn parse_unsigned_days_or_weeks(s: &str) -> Option<Duration> {
-    // Checked constructors: an out-of-range count is "unparseable", never a panic.
-    if let Some(num) = s.strip_suffix('d') {
-        let n = num.parse::<i64>().ok()?;
-        return try_days(n);
-    }
-    if let Some(num) = s.strip_suffix('w') {
-        let n = num.parse::<i64>().ok()?;
-        return try_weeks(n);
-    }
-    let parts: Vec<&str> = s.split_whitespace().collect();
-    if parts.len() == 2
-        && let Ok(n) = parts[0].parse::<i64>()
-    {
-        let unit = parts[1].to_lowercase();
-        if unit.starts_with('d') || unit.starts_with("day") {
-            return try_days(n);
-        }
-        if unit.starts_with('w') || unit.starts_with("week") {
-            return try_weeks(n);
-        }
-    }
-    None
+    let (count, duration_of) = split_offset(s)?;
+    duration_of(count)
 }
 
 /// Upper bound for sprint durations (ten years), so a configured value can
@@ -428,53 +424,15 @@ fn parse_local_naive_datetime_to_utc(s: &str) -> Option<Timestamp> {
 
 fn parse_signed_simple_offset(s: &str) -> Option<Duration> {
     let t = s.trim_start();
-    if !(t.starts_with('+') || t.starts_with('-')) {
-        return None;
+    if let Some(rest) = t.strip_prefix('-') {
+        return parse_unsigned_days_or_weeks(rest).map(|offset| -offset);
     }
-    let sign = if t.starts_with('-') { -1 } else { 1 };
-    let rest = &t[1..];
-    // compact: +/-10d, +/-2w
-    if let Some(unit) = rest.chars().last()
-        && (unit == 'd' || unit == 'w')
-    {
-        let num_part = &rest[..rest.len() - 1];
-        if let Ok(n) = num_part.parse::<i64>() {
-            return if unit == 'd' { try_days(sign * n) } else { try_weeks(sign * n) };
-        }
-    }
-    // spaced: +/-10 day(s), +/-2 week(s)
-    let parts: Vec<&str> = rest.split_whitespace().collect();
-    if parts.len() == 2
-        && let Ok(n) = parts[0].parse::<i64>()
-    {
-        let unit = parts[1].to_lowercase();
-        if unit.starts_with("day") {
-            return try_days(sign * n);
-        }
-        if unit.starts_with("week") {
-            return try_weeks(sign * n);
-        }
-    }
-    None
+    parse_unsigned_days_or_weeks(t.strip_prefix('+')?)
 }
 
 fn parse_in_offset(s: &str) -> Option<Duration> {
-    let t = s.trim();
-    if let Some(rest) = t.strip_prefix("in ") {
-        let parts: Vec<&str> = rest.split_whitespace().collect();
-        if parts.len() == 2
-            && let Ok(n) = parts[0].parse::<i64>()
-        {
-            let unit = parts[1].to_lowercase();
-            if unit.starts_with('d') || unit.starts_with("day") {
-                return try_days(n);
-            }
-            if unit.starts_with('w') || unit.starts_with("week") {
-                return try_weeks(n);
-            }
-        }
-    }
-    None
+    let (count, duration_of) = split_spaced_offset(s.trim().strip_prefix("in ")?)?;
+    duration_of(count)
 }
 
 fn parse_ago_offset(s: &str) -> Option<Duration> {
@@ -497,13 +455,8 @@ fn parse_business_days_offset(s: &str) -> Option<i64> {
             return Some(n);
         }
         let parts: Vec<&str> = rest.split_whitespace().collect();
-        if parts.len() >= 2
-            && let Ok(n) = parts[0].parse::<i64>()
-        {
-            let unit = parts[1].to_lowercase();
-            if unit.starts_with("business") {
-                return Some(n);
-            }
+        if let [count, "business"] | [count, "business", "day" | "days"] = parts[..] {
+            return count.parse().ok();
         }
     }
     if s.eq_ignore_ascii_case("next business day") {
@@ -717,6 +670,45 @@ mod human_datetime_tests {
             assert_eq!(parse_weekday_phrases(phrase, wednesday), Some(friday), "{phrase} on a Wednesday");
         }
         assert_eq!(parse_weekday_phrases("this week", friday), None);
+    }
+
+    /// DEV-2141: a unit is a whole word, not any word that starts like one.
+    #[test]
+    fn offsets_read_whole_unit_words_only() {
+        let since = |text: &str| parse_since_until(Some(text), Some("+9w"));
+        for word in ["weekdays", "weekday", "weekend", "decades", "dozen", "dayz", "businessdays", "businessfoo"] {
+            for text in [format!("in 3 {word}"), format!("+3 {word}"), format!("-3 {word}"), format!("3 {word} ago")] {
+                let err = parse_human_datetime_to_utc(&text).unwrap_err();
+                assert!(err.starts_with(&format!("Invalid date/time: '{text}'")), "{err}");
+            }
+            let bare = format!("3 {word}");
+            assert_eq!(parse_duration_like(&bare), None, "{bare:?}");
+            assert_eq!(parse_time_span(&bare), None, "{bare:?}");
+            assert_eq!(since(&bare), Err(format!("Invalid --since value: '{bare}'")));
+            let err = parse_since_until(None, Some(&bare)).unwrap_err();
+            assert!(err.starts_with(&format!("Invalid --until value: '{bare}'")), "{err}");
+        }
+        assert!(parse_human_datetime_to_utc("+3 business weeks").is_err());
+
+        let today = local_today();
+        let day = |text: &str| parse_human_datetime_to_utc(text).map(local_date);
+        for (units, length) in [(["d", "day", "days", "D", "Days"], days(3)), (["w", "week", "weeks", "W", "WEEKS"], weeks(3))] {
+            for unit in units {
+                assert_eq!(day(&format!("in 3 {unit}")), Ok(today + length), "in 3 {unit}");
+                assert_eq!(day(&format!("+3 {unit}")), Ok(today + length), "+3 {unit}");
+                assert_eq!(day(&format!("-3 {unit}")), Ok(today - length), "-3 {unit}");
+                assert_eq!(day(&format!("3 {unit} ago")), Ok(today - length), "3 {unit} ago");
+                let bare = format!("3 {unit}");
+                assert_eq!(parse_duration_like(&bare), Some(length), "{bare}");
+                assert_eq!(since(&bare).map(|(start, _)| local_date(start)), Ok(today - length), "{bare}");
+            }
+        }
+        for text in ["+3bd", "+3 business days", "+3 Business Day"] {
+            assert_eq!(day(text).ok(), add_business_days(today, 3), "{text}");
+        }
+        for text in ["+1 business day", "next business day"] {
+            assert_eq!(day(text).ok(), add_business_days(today, 1), "{text}");
+        }
     }
 }
 
