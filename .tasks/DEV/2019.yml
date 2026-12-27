@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T07:24:45.771120+00:00
-modified: 2026-12-27T07:34:27.308995+00:00
+modified: 2026-12-27T07:53:19.367395+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -81,6 +81,7 @@ description: |-
   - [x] A failing test comes first; tests cover a core tab, a feature tab and the missing page. `docs/help/preferences.md` agrees.
 tags:
 - spare
+- job-paused
 history:
 - at: 2026-12-27T07:24:54.003186+00:00
   actor: claude
@@ -171,4 +172,10 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-27T07:53:19.367395+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, job-paused
 fix_provider: claude

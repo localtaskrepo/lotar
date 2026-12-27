@@ -5,11 +5,43 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T07:42:05.084763+00:00
-modified: 2026-12-27T07:48:19.663119+00:00
+modified: 2026-12-27T07:53:11.351001+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2023
+comments:
+- date: 2026-12-27T07:53:11.351001+00:00
+  author: claude
+  text: |-
+    A job whose program can't be started now says which program, or which working directory is missing.
+
+    - **Missing or not executable program:** `could not start '/nope/x': No such file or directory (os error 2)`, or `Permission denied (os error 13)`. Job still `failed`, wrapper still exits 1.
+    - **Missing working directory:** `could not use the working directory '<dir>': …`. LoTaR itself reports this, as the wrapper can't start there either.
+    - **Windows `.cmd` shim:** names both, `could not start 'node' for 'claude.cmd': …`.
+    - **Secrets:** no arguments or environment values in the message; the tests check this.
+    - **Tests:** the 3 new tests for the missing program, non-executable program and missing directory failed before the fix and pass now.
+    - **Limit:** job logs shorten paths inside the job's working directory, as on every log line. A program there shows as `scripts/x.sh`, not its full path.
+    - No overlap with `main` in these files, and no running ticket touches them.
+  report:
+    commits:
+    - hash: cf51e4ee1
+      what: name the program or working directory a job could not start with
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest run (new tests, wrapper, dev1237, dev279, command_runner_failure)
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    - command: Windows
+      result: not_run
+      reason: no Windows machine here
+    next: Review
+  job: job-20261227T074238.986Z-23
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A36410b9761078bbb77d63e6eae678a04f9c98e4f87e3f49a7609fe4dda97666c
 description: |-
@@ -24,12 +56,12 @@ description: |-
 
   ## Done when
 
-  - [ ] When the program can't be started, the job's error names the program as configured and the OS error, for example `could not start '/nope/x': No such file or directory (os error 2)`.
-  - [ ] When the working directory is what is missing, the message names that directory instead of the program.
-  - [ ] A program that exists but isn't executable is named the same way.
-  - [ ] The message contains no arguments or environment values, which can hold secrets.
-  - [ ] The job still ends as `failed`, and the wrapper still exits with 1.
-  - [ ] Tests cover the missing program (failing before the fix) and the missing directory.
+  - [x] When the program can't be started, the job's error names the program as configured and the OS error, for example `could not start '/nope/x': No such file or directory (os error 2)`.
+  - [x] When the working directory is what is missing, the message names that directory instead of the program.
+  - [x] A program that exists but isn't executable is named the same way.
+  - [x] The message contains no arguments or environment values, which can hold secrets.
+  - [x] The job still ends as `failed`, and the wrapper still exits with 1.
+  - [x] Tests cover the missing program (failing before the fix) and the missing directory.
 tags:
 - spare
 history:
@@ -60,3 +92,34 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A36410b9761078bbb77d63e6eae678a04f9c98e4f87e3f49a7609fe4dda97666c
+- at: 2026-12-27T07:53:08.838357+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T07:53:09.218296+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T07:53:09.653921+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T07:53:10.188261+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T07:53:10.612+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T07:53:11.032230+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+fix_provider: claude

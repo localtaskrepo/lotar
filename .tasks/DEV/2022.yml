@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-27T07:30:38.906532+00:00
-modified: 2026-12-27T07:42:48.654998+00:00
+modified: 2026-12-27T08:05:07.070686+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -47,6 +47,7 @@ comments:
   job: job-20261227T073131.949Z-17
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A43f3b962ba8953843576128ca5a223f313a937249e71ea339b17e23a89dfe669
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac86780dc1f564d5c028dd1589c875f40cf03088414b29cf888e8e40a03644d45
 description: |-
   Some REST reads still replace a parameter they can't use with another value and answer 200, so the caller doesn't learn that the answer isn't what it asked for. DEV-1819 and DEV-1821 fixed this for six other endpoints.
 
@@ -132,4 +133,9 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-27T08:05:07.070686+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac86780dc1f564d5c028dd1589c875f40cf03088414b29cf888e8e40a03644d45
 fix_provider: claude

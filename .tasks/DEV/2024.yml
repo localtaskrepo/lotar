@@ -1,15 +1,48 @@
 title: 'Web UI: the sixth open tab of one browser never loads, because every tab holds its own event stream'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T07:42:03.285030+00:00
-modified: 2026-12-27T07:45:36.043952+00:00
+modified: 2026-12-27T07:54:32.283406+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2023
+comments:
+- date: 2026-12-27T07:54:20.845755+00:00
+  author: claude
+  text: |-
+    Ten tabs of one browser now all load, save and update live on a plain `lotar serve`; before, the sixth hung.
+
+    - **Fix:** a shared worker (`view/workers/`) holds one `/api/events` stream for all tabs, and each tab listens through it (`view/composables/sharedEventSource.ts`). I chose it over `navigator.locks` because locks don't exist on plain HTTP addresses in a home network.
+    - **Fallback:** without shared workers, or when the worker is blocked or its script doesn't load, a tab opens its own stream as before. Chrome on Android is such a browser, so many tabs there can still hang. `docs/help/sse.md` says so.
+    - **Late tabs:** the server sends the "waiting for you" count only when a stream opens, so the worker passes the last one on to a tab that joins later.
+    - **New smoke test:** `ui.many-tabs` opens 10 tabs, saves in each, closes the first, restarts the server and checks every tab after each step. It failed before the fix. It also covers both fallbacks (no shared workers, script missing).
+    - **Changed tests:** `webserver.browser-load` expected one stream per tab and now expects none. `ui.soft-delete` and `ui.relationships` watch the stream from inside the page, so they switch the worker off.
+    - **Not tested in a real browser:** a tab hidden and shown again (hidden tabs keep getting events, so nothing special happens on return), and going back to a page the browser kept in its cache (unit test only).
+    - **Known limit:** if the browser's worker process itself crashes, open tabs get no live updates until a reload.
+    - **No screenshots:** nothing looks different; `TasksList.vue` only changed a type. No overlap with `main` or running threads.
+  report:
+    commits:
+    - hash: c1aa595d4
+      what: all tabs of a browser share one event stream
+    checks:
+    - command: npm run lint (its 7 parts, run in parallel)
+      result: passed
+    - command: 'npm run test:changed picks: 136 UI unit specs'
+      result: passed
+    - command: 'npm run test:changed picks: 5 smoke specs, plus 5 other live-update specs'
+      result: passed
+    - command: smoke in Firefox and Safari
+      result: not_run
+      reason: the smoke suite only drives Chromium
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261227T074237.423Z-22
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A04d13cc01e3e9e6764b7091337e5b61d6a6cbbe099711cf77ac969cfadd370d5
 description: |-
@@ -27,13 +60,13 @@ description: |-
 
   ## Done when
 
-  - [ ] With 10 tabs of one browser open on the same `lotar serve` over plain HTTP, every tab loads its list, and saving a ticket in any tab works.
-  - [ ] A ticket change still shows without a reload in the tab the person looks at. A tab that was hidden shows the current state when it is shown again.
-  - [ ] Closing any tab, also the one that holds a shared stream, doesn't stop live updates in the others.
-  - [ ] After the server restarts, visible tabs reconnect and refresh, as they do today.
-  - [ ] Without the browser API the fix uses, a single tab works as today.
-  - [ ] A smoke test opens at least 8 tabs in one browser context; it fails before the fix. Unit tests cover the changed parts of `useSse`.
-  - [ ] `docs/help/sse.md` or `docs/help/serve.md` says how tabs share the stream, if that is something a user can notice.
+  - [x] With 10 tabs of one browser open on the same `lotar serve` over plain HTTP, every tab loads its list, and saving a ticket in any tab works.
+  - [x] A ticket change still shows without a reload in the tab the person looks at. A tab that was hidden shows the current state when it is shown again.
+  - [x] Closing any tab, also the one that holds a shared stream, doesn't stop live updates in the others.
+  - [x] After the server restarts, visible tabs reconnect and refresh, as they do today.
+  - [x] Without the browser API the fix uses, a single tab works as today.
+  - [x] A smoke test opens at least 8 tabs in one browser context; it fails before the fix. Unit tests cover the changed parts of `useSse`.
+  - [x] `docs/help/sse.md` or `docs/help/serve.md` says how tabs share the stream, if that is something a user can notice.
 tags:
 - spare
 history:
@@ -64,3 +97,48 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A04d13cc01e3e9e6764b7091337e5b61d6a6cbbe099711cf77ac969cfadd370d5
+- at: 2026-12-27T07:54:19.240864+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T07:54:19.480390+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T07:54:19.743361+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T07:54:20.027058+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T07:54:20.251028+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T07:54:20.478020+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T07:54:20.710973+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T07:54:32.283406+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

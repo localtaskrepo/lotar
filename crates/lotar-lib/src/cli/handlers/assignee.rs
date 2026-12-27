@@ -10,7 +10,9 @@ use crate::cli::handlers::task::render::{
 use crate::cli::validation::CliValidator;
 use crate::errors::LoTaRResult;
 use crate::output::OutputRenderer;
+use crate::services::description_edit::DescriptionEdit;
 use crate::services::running_jobs::running_job_for_ticket;
+use crate::services::task_service::TaskService;
 use crate::workspace::TasksDirectoryResolver;
 
 /// Handler for assignee get/set
@@ -58,7 +60,7 @@ impl CommandHandler for AssigneeHandler {
                 render_current_assignee(renderer, &full_id, task.assignee.as_deref(), explain);
                 Ok(())
             }
-            Some(candidate) => handle_set_assignee(&candidate, dry_run, explain, &full_id, task, &mut ctx, renderer),
+            Some(candidate) => handle_set_assignee(&candidate, dry_run, explain, &full_id, &task, &mut ctx, renderer),
         }
     }
 }
@@ -110,13 +112,13 @@ fn handle_set_assignee(
     dry_run: bool,
     explain: bool,
     full_id: &str,
-    mut task: crate::storage::task::Task,
+    task: &crate::storage::task::Task,
     ctx: &mut TaskCommandContext,
     renderer: &OutputRenderer,
 ) -> LoTaRResult<()> {
     renderer.log_debug(format_args!("assignee: validating new_assignee='{}'", candidate));
 
-    let validated = validate_new_assignee(candidate, &task, ctx)?;
+    let validated = validate_new_assignee(candidate, task, ctx)?;
     let previous = task.assignee.clone();
     let explain = explain.then(|| PropertyExplain::info(explain_assignee(candidate, &validated, ctx), ExplainPlacement::After));
 
@@ -142,29 +144,12 @@ fn handle_set_assignee(
         return Err(format!("Ticket '{}' has an active agent job (pid {}). Cancel it before changing assignee.", full_id, job.pid).into());
     }
 
+    let patch = TaskUpdate { assignee: Some(validated.clone()), ..TaskUpdate::default() };
     if dry_run {
+        TaskService::preview_update(&ctx.storage, full_id, patch, &DescriptionEdit::default())?;
         render_assignee_dry_run(renderer, full_id, previous.as_deref(), Some(validated.as_str()), explain);
         return Ok(());
     }
-    task.assignee = Some(validated.clone());
-
-    let patch = TaskUpdate {
-        title: None,
-        status: None,
-        priority: None,
-        task_type: None,
-        reporter: None,
-        assignee: Some(validated),
-        due_date: None,
-        effort: None,
-        description: None,
-        tags: None,
-        acceptance_criteria: None,
-        relationships: None,
-        custom_fields: None,
-        sprints: None,
-        releases: None,
-    };
     let receipt = crate::services::instance_writes::update(&mut ctx.storage, full_id, patch, &|note| renderer.log_info(note))?;
     if let Some(outcome) = receipt.deferred.as_ref() {
         crate::cli::handlers::task::render::render_job_outcome(renderer, full_id, outcome, explain);

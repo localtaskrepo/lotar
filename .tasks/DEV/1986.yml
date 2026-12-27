@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T04:46:59.399139+00:00
-modified: 2026-12-27T07:47:28.399663+00:00
+modified: 2026-12-27T08:04:50.827566+00:00
 effort: 2.25pt
 relationships:
   blocks:
@@ -20,6 +20,7 @@ relationships:
   - DEV-2005
   - DEV-1988
   - DEV-2007
+  - DEV-2014
 comments:
 - date: 2026-12-27T05:09:01.533292+00:00
   author: claude
@@ -186,6 +187,14 @@ comments:
       reason: passed on CI run 52073594482; merge handles landing per comment 6
     next: Merge per comment 6 (clean rebase onto main)
   job: job-20261227T074410.959Z-3
+- date: 2026-12-27T08:04:50.627220+00:00
+  author: claude
+  text: |-
+    Overlap with DEV-2014 (`0c04a8be9`, branch agent/DEV-2014, not merged yet): one conflict in `task_service.rs`, at the end of create. Whoever merges second keeps both changes:
+
+    `if skip_automation { return Ok(Self::with_current_links(storage, dto)); }`
+
+    The rest merges without a conflict.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad7204a2e4b39856decdd787cfff26f9402a0faec6a69b8ea7d4c58a7c8fc1b91
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A678b0d69de84787e70c97c6e890b8581078f543f3e36d2f960175054c76f66ed
@@ -470,4 +479,9 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-27T08:04:50.827566+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2014"]}'
 fix_provider: claude

@@ -363,12 +363,39 @@ impl AddHandler {
             task.status = validated;
         }
 
+        let request = crate::api_types::TaskCreate {
+            title: task.title.clone(),
+            project: Some(project_for_storage.clone()),
+            status: Some(task.status.to_string()),
+            priority: Some(task.priority.to_string()),
+            task_type: Some(task.task_type.to_string()),
+            reporter: task.reporter.clone(),
+            assignee: task.assignee.clone(),
+            due_date: task.due_date.clone(),
+            effort: task.effort.clone(),
+            description: task.description.clone(),
+            tags: task.tags.clone(),
+            acceptance_criteria: Vec::new(),
+            relationships: (!task.relationships.is_empty()).then(|| task.relationships.clone()),
+            custom_fields: (!task.custom_fields.is_empty()).then(|| task.custom_fields.clone()),
+            sprints: Vec::new(),
+            releases: Vec::new(),
+        };
+        // A new project, or one found by its full name without having it
+        // configured, records its human-readable name; any other goes to the
+        // running instance, if any (DEV-1171).
+        let records_name = |name: &String| crate::utils::project::records_project_name(name, &project_for_storage, &write_root);
+        let project_name = original_project_name.clone().filter(records_name);
+        let options = AddOptions { finding: finding_key.clone(), bundle, project_name, typed_project: false };
+
         // Save the task
         // Git-like behavior: if a parent tasks root is adopted, write to that parent (no child .tasks creation)
 
         // Use resolved project prefix, not the raw project name
         if args.dry_run {
-            // Fails where creating the task would: missing tasks, cycles.
+            // Fails where creating the task would: a refusal rule, missing tasks, cycles.
+            FindingService::preview_add(&Storage::open_read_only(&write_root), request, options)
+                .map_err(TaskStorageAction::Create.map_err(&project_for_storage))?;
             if !task.relationships.is_empty() {
                 let storage = Storage::try_open(&write_root).ok_or("Relationship tasks are missing: the tasks directory does not exist")?;
                 crate::services::external_tasks::qualify_new_task(&write_root, &project_for_storage, &mut task.relationships);
@@ -432,31 +459,6 @@ impl AddHandler {
             }
             return Ok(AddedTask { task_id: format!("{}-PREVIEW", project_for_storage), finding: None });
         }
-
-        let request = crate::api_types::TaskCreate {
-            title: task.title.clone(),
-            project: Some(project_for_storage.clone()),
-            status: Some(task.status.to_string()),
-            priority: Some(task.priority.to_string()),
-            task_type: Some(task.task_type.to_string()),
-            reporter: task.reporter.clone(),
-            assignee: task.assignee.clone(),
-            due_date: task.due_date.clone(),
-            effort: task.effort.clone(),
-            description: task.description.clone(),
-            tags: task.tags.clone(),
-            acceptance_criteria: Vec::new(),
-            relationships: (!task.relationships.is_empty()).then(|| task.relationships.clone()),
-            custom_fields: (!task.custom_fields.is_empty()).then(|| task.custom_fields.clone()),
-            sprints: Vec::new(),
-            releases: Vec::new(),
-        };
-        // A new project, or one found by its full name without having it
-        // configured, records its human-readable name; any other goes to the
-        // running instance, if any (DEV-1171).
-        let records_name = |name: &String| crate::utils::project::records_project_name(name, &project_for_storage, &write_root);
-        let project_name = original_project_name.clone().filter(records_name);
-        let options = AddOptions { finding: finding_key.clone(), bundle, project_name, typed_project: false };
 
         // Created only now: opening storage bootstraps the workspace config,
         // which a dry run must not do.

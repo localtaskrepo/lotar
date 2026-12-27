@@ -1,0 +1,52 @@
+title: A relationship condition on a moved ticket matches its old ID in event rules but only the new one in lotar automation run
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T08:04:49.497674+00:00
+modified: 2026-12-27T08:05:05.057831+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2014
+description: |-
+  Found while working on DEV-2014, reproduced with lotar 0.18.0-next.57 in a scratch folder.
+
+  AAA-2 stores `related: [AAA-1]`, and AAA-1 moved to BBB-1. With two manual rules, `when: {related: AAA-1}` and `when: {related: BBB-1}`, `lotar automation run --dry-run` runs only the BBB-1 one. Event rules (updated, commented) compare the stored AAA-1, as docs/help/automation.md (Relationship conditions) says.
+
+  Cause: the manual run in automation_service.rs calls `current_relationships` on each task before it matches. Some event paths that load the ticket with `TaskService::get` (after mentions are linked, for example) probably do the same; read in the code, not tested.
+
+  Check: one rule matches the same way in event rules and a manual run. Accepting either ID everywhere would keep existing rules working.
+
+  Done when:
+  - [ ] Event rules, manual runs and simulate match a moved link the same way
+  - [ ] docs/help/automation.md and docs/help/task.md say which ID a rule may name
+  - [ ] Tests cover an event rule and a manual run
+tags:
+- health
+- spare
+custom_fields:
+  finding: automation:moved-link-id
+history:
+- at: 2026-12-27T08:04:50.141755+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2014"]}'
+- at: 2026-12-27T08:04:50.964221+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T08:05:04.733431+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-27T08:05:05.057831+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

@@ -9,6 +9,8 @@ use crate::cli::handlers::task::render::{
 use crate::cli::validation::CliValidator;
 use crate::errors::LoTaRResult;
 use crate::output::OutputRenderer;
+use crate::services::description_edit::DescriptionEdit;
+use crate::services::task_service::TaskService;
 use crate::workspace::TasksDirectoryResolver;
 use serde_json::Value;
 
@@ -52,7 +54,7 @@ impl CommandHandler for DueDateHandler {
                 render_current_due_date(renderer, &full_id, task.due_date.as_deref(), explain);
                 Ok(())
             }
-            Some(candidate) => handle_set_due_date(&candidate, dry_run, explain, &full_id, task, &mut ctx, renderer),
+            Some(candidate) => handle_set_due_date(&candidate, dry_run, explain, &full_id, &task, &mut ctx, renderer),
         }
     }
 }
@@ -62,7 +64,7 @@ fn handle_set_due_date(
     dry_run: bool,
     explain: bool,
     full_id: &str,
-    mut task: crate::storage::task::Task,
+    task: &crate::storage::task::Task,
     ctx: &mut TaskCommandContext,
     renderer: &OutputRenderer,
 ) -> LoTaRResult<()> {
@@ -79,30 +81,13 @@ fn handle_set_due_date(
         return Ok(());
     }
 
+    let patch = TaskUpdate { due_date: Some(normalized.clone()), ..TaskUpdate::default() };
     if dry_run {
+        TaskService::preview_update(&ctx.storage, full_id, patch, &DescriptionEdit::default())?;
         render_due_date_dry_run(renderer, full_id, previous.as_deref(), Some(normalized.as_str()), explain);
         return Ok(());
     }
 
-    task.due_date = Some(normalized.clone());
-
-    let patch = TaskUpdate {
-        title: None,
-        status: None,
-        priority: None,
-        task_type: None,
-        reporter: None,
-        assignee: None,
-        due_date: Some(normalized),
-        effort: None,
-        description: None,
-        tags: None,
-        acceptance_criteria: None,
-        relationships: None,
-        custom_fields: None,
-        sprints: None,
-        releases: None,
-    };
     let updated = crate::services::instance_writes::update(&mut ctx.storage, full_id, patch, &|note| renderer.log_info(note))?.dto;
 
     render_due_date_success(renderer, full_id, previous.as_deref(), updated.due_date.as_deref(), explain);

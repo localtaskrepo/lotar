@@ -1,17 +1,19 @@
 title: After a ticket moves, the release lists and the answers to ticket changes still show its old ID in links
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T06:58:16.413599+00:00
-modified: 2026-12-27T07:41:04.571058+00:00
+modified: 2026-12-27T08:05:01.247542+00:00
 effort: 2.22pt
 relationships:
   depends_on:
   - DEV-2012
   related:
   - DEV-2012
+  - DEV-2027
+  - DEV-1986
 comments:
 - date: 2026-12-27T07:11:00.583956+00:00
   author: claude
@@ -22,6 +24,38 @@ comments:
     - Building on that branch now would carry an unreviewed commit into this ticket's merge; a second copy of the lookup would conflict with it.
     - When DEV-2012 is done, this continues: rebase onto `main`, then the release lists, release detail, change answers and update events, with a test for each read.
   job: job-20261227T065838.972Z-2
+- date: 2026-12-27T08:04:51.172526+00:00
+  author: claude
+  text: |-
+    Release lists, answers to ticket changes and update events now show a moved ticket's current ID in links.
+
+    - **Release backlog and detail**: CLI JSON, REST and MCP. In hub mode each ticket's links are looked up in its own folder.
+    - **Changes**: edits, comments, answers to questions, references, attachments, archive, restore and move, and the events they send.
+    - **Unchanged**: ticket files and history keep the ID they stored. Event rules still compare the stored ID; `docs/help/task.md` now says so.
+    - **Tests**: each release read, ten REST changes with their events, a move, a hub backlog, and rules matching the stored ID. The main test failed before the fix.
+    - **Overlap**: DEV-1986 changes the same line at the end of create. Keep both: `if skip_automation { return Ok(Self::with_current_links(storage, dto)); }`. I haven't built the two together.
+    - **Filed separately** (finding `automation:moved-link-id`): `lotar automation run` compares the current ID, unlike event rules.
+
+    No flaky tests seen, no guidance finding.
+  report:
+    commits:
+    - hash: 0c04a8be9
+      what: release lists, change answers and update events show current IDs of moved links
+    checks:
+    - command: npm run lint (all parts, run separately)
+      result: passed
+    - command: 'cargo nextest: lotar-tasks plus related tests (1540)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: full suite, left to the merge
+    - command: npm run smoke
+      result: not_run
+      reason: full suite, left to the merge
+    next: Merge; if DEV-1986 lands first, resolve one line in task_service.rs as below
+  job: job-20261227T074104.894Z-21
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5273e4b85d30c2e043ab0b0464d3d28e552373a0f8ec681ad6cc5075591da3f9
 description: |-
@@ -48,10 +82,10 @@ description: |-
 
   ## Done when
 
-  - [ ] The release backlog and release detail show current IDs in REST, CLI JSON and MCP
-  - [ ] Answers to ticket changes and update events show current IDs
-  - [ ] Stored old IDs stay in the ticket files, and the history's old and new values stay as recorded
-  - [ ] Tests cover each read
+  - [x] The release backlog and release detail show current IDs in REST, CLI JSON and MCP
+  - [x] Answers to ticket changes and update events show current IDs
+  - [x] Stored old IDs stay in the ticket files, and the history's old and new values stay as recorded
+  - [x] Tests cover each read
 tags:
 - cli
 - spare
@@ -115,4 +149,43 @@ history:
   - field: tags
     old: cli, spare, waits
     new: cli, spare
+- at: 2026-12-27T08:04:50.141499+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2027"]}'
+- at: 2026-12-27T08:04:50.828130+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1986"]}'
+- at: 2026-12-27T08:04:51.564340+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T08:04:51.787353+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T08:04:52.005674+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T08:04:52.254212+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T08:05:01.247542+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
 fix_provider: claude

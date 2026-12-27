@@ -8,6 +8,8 @@ use crate::cli::handlers::task::render::{
 use crate::cli::validation::CliValidator;
 use crate::errors::LoTaRResult;
 use crate::output::OutputRenderer;
+use crate::services::description_edit::DescriptionEdit;
+use crate::services::task_service::TaskService;
 use crate::storage::task::Task;
 use crate::types::Priority;
 use crate::workspace::TasksDirectoryResolver;
@@ -70,7 +72,9 @@ fn handle_set_priority(
         render_noop_priority(renderer, full_id, &validated_priority, explain);
         return Ok(());
     }
+    let patch = crate::api_types::TaskUpdate { priority: Some(validated_priority.to_string()), ..Default::default() };
     if dry_run {
+        TaskService::preview_update(&ctx.storage, full_id, patch, &DescriptionEdit::default())?;
         let preview = PropertyPreview::new(
             full_id,
             "priority",
@@ -86,7 +90,6 @@ fn handle_set_priority(
     }
 
     renderer.log_debug("priority: persisting change via TaskService");
-    let patch = crate::api_types::TaskUpdate { priority: Some(validated_priority.to_string()), ..Default::default() };
     crate::services::instance_writes::update(&mut ctx.storage, full_id, patch, &|note| renderer.log_info(note))?;
     renderer.log_info("priority: updated successfully");
 

@@ -459,6 +459,14 @@ pub struct CreateFailure {
     pub nothing_written: bool,
 }
 
+/// A ticket about to be created: [`TaskService::new_task`].
+struct NewTask {
+    task: Task,
+    project: String,
+    config: ResolvedConfig,
+    sprints: BTreeSet<u32>,
+}
+
 /// Execution context for comment mutations, shared by every surface so
 /// single and bulk operations record identical history and fire identical
 /// post-commit hooks.
@@ -644,20 +652,22 @@ impl TaskService {
         Self::create_with(storage, req, CreateOptions::default())
     }
 
-    /// [`Self::create`] with the extras a finding report needs (DEV-317).
-    pub fn create_with(storage: &mut Storage, req: TaskCreate, options: CreateOptions) -> LoTaRResult<TaskDTO> {
-        Self::try_create_with(storage, req, options).map_err(|failure| failure.error)
+    /// The checks [`Self::create_with`] makes of the new ticket, automation's
+    /// refusal rules included, with nothing written (DEV-1986). Left out: the
+    /// linked tickets and the sprints.
+    pub fn preview_create(storage: &Storage, req: TaskCreate, options: CreateOptions) -> LoTaRResult<()> {
+        let project_name = options.project_name.clone();
+        let NewTask { task, project, config, .. } = Self::new_task(storage, req, options)?;
+        let (config, _) = Self::plan_project_config(&storage.root_path, &project, project_name.as_deref(), &task, config)?;
+        Self::enforce_membership(&task, &config, &project)?;
+        let id = format!("{project}-{}", StorageOperations::get_current_id(&storage.root_path.join(&project)) + 1);
+        let check = crate::hooks::get().prepare_create_check(storage, &project);
+        Self::check_refusal(storage, check.as_deref(), &id, None, &task, &config)
     }
 
-    /// [`Self::create_with`] for a caller that must know whether a failed
-    /// create may have left a task.
-    pub fn try_create_with(storage: &mut Storage, req: TaskCreate, options: CreateOptions) -> Result<TaskDTO, CreateFailure> {
-        let mut write_started = false;
-        Self::create_marking_write(storage, req, options, &mut write_started).map_err(|error| CreateFailure { error, nothing_written: !write_started })
-    }
-
-    /// Sets `write_started` right before the first file of the task is written.
-    fn create_marking_write(storage: &mut Storage, req: TaskCreate, options: CreateOptions, write_started: &mut bool) -> LoTaRResult<TaskDTO> {
+    /// The ticket `req` and `options` describe, checked and with the
+    /// project's defaults.
+    fn new_task(storage: &Storage, req: TaskCreate, options: CreateOptions) -> LoTaRResult<NewTask> {
         let TaskCreate {
             title,
             project,
@@ -815,6 +825,26 @@ impl TaskService {
         t.acceptance_criteria = acceptance_criteria.into_iter().map(|item| item.trim().to_string()).filter(|item| !item.is_empty()).collect();
 
         Self::ensure_task_defaults(&mut t, &config, true);
+        crate::storage::safety::validate_project_prefix(&project).map_err(LoTaRError::ValidationError)?;
+        Ok(NewTask { task: t, project, config, sprints: normalized_sprints.into_iter().collect() })
+    }
+
+    /// [`Self::create`] with the extras a finding report needs (DEV-317).
+    pub fn create_with(storage: &mut Storage, req: TaskCreate, options: CreateOptions) -> LoTaRResult<TaskDTO> {
+        Self::try_create_with(storage, req, options).map_err(|failure| failure.error)
+    }
+
+    /// [`Self::create_with`] for a caller that must know whether a failed
+    /// create may have left a task.
+    pub fn try_create_with(storage: &mut Storage, req: TaskCreate, options: CreateOptions) -> Result<TaskDTO, CreateFailure> {
+        let mut write_started = false;
+        Self::create_marking_write(storage, req, options, &mut write_started).map_err(|error| CreateFailure { error, nothing_written: !write_started })
+    }
+
+    /// Sets `write_started` right before the first file of the task is written.
+    fn create_marking_write(storage: &mut Storage, req: TaskCreate, options: CreateOptions, write_started: &mut bool) -> LoTaRResult<TaskDTO> {
+        let (project_name, skip_automation) = (options.project_name.clone(), options.skip_automation);
+        let NewTask { task: t, project, config, sprints: desired_set } = Self::new_task(storage, req, options)?;
 
         // Coordinated transaction (DEV-55): task file, sprint memberships, and
         // any auto-populated project config are validated in full and then
@@ -822,10 +852,8 @@ impl TaskService {
         // before or during publication leaves every affected file unchanged
         // (rollback failure retains the journal and fails closed); automation
         // and events run only after the commit.
-        crate::storage::safety::validate_project_prefix(&project).map_err(LoTaRError::ValidationError)?;
         let project_path = storage.root_path.join(&project);
         let config_path = crate::utils::paths::project_config_path(&storage.root_path, &project);
-        let desired_set: BTreeSet<u32> = normalized_sprints.iter().copied().collect();
 
         let cache = crate::services::relationships::RelationshipCache::for_change(storage, &t.relationships);
         if !desired_set.is_empty() {
@@ -841,13 +869,13 @@ impl TaskService {
                 storage,
                 &project_path,
                 &config_path,
-                (&project, options.project_name.as_deref()),
+                (&project, project_name.as_deref()),
                 &t,
                 &desired_set,
                 config.clone(),
                 cache,
             )?;
-            Self::check_create(storage, create_check.as_deref(), &id, &t, &config)?;
+            Self::check_refusal(storage, create_check.as_deref(), &id, None, &t, &config)?;
             let counterparts = crate::services::relationships::stage_task_change(
                 &mut txn,
                 storage,
@@ -872,7 +900,7 @@ impl TaskService {
             dto = Self::get(storage, &id, Some(&project)).unwrap_or(dto);
         }
 
-        if options.skip_automation {
+        if skip_automation {
             return Ok(dto);
         }
         crate::hooks::get().task_saved(storage, None, &dto, &config, false);
@@ -882,15 +910,25 @@ impl TaskService {
         Ok(dto)
     }
 
-    /// Automation may refuse a new ticket before it is saved, as it may an
-    /// update (DEV-1463): `id` is the ID the ticket gets.
-    fn check_create(storage: &Storage, check: Option<&dyn crate::hooks::UpdateCheck>, id: &str, task: &Task, config: &ResolvedConfig) -> LoTaRResult<()> {
+    /// Automation may refuse a change before it is saved (DEV-955), for every
+    /// caller alike, rules' own updates and previews included. `before` is
+    /// `None` for a new ticket, `id` then the ID it gets (DEV-1463).
+    fn check_refusal(
+        storage: &Storage,
+        check: Option<&dyn crate::hooks::UpdateCheck>,
+        id: &str,
+        before: Option<&Task>,
+        after: &Task,
+        config: &ResolvedConfig,
+    ) -> LoTaRResult<()> {
         let Some(check) = check else {
             return Ok(());
         };
         let before_and_after = || {
             let sprint_lookup = Self::load_sprint_lookup(storage);
-            (None, Self::to_dto(id, task.clone(), Some(&sprint_lookup), config, Timestamp::now()))
+            let now = Timestamp::now();
+            let dto = |task: &Task| Self::to_dto(id, task.clone(), Some(&sprint_lookup), config, now);
+            (before.map(dto), dto(after))
         };
         check.check(storage, &before_and_after, config)
     }
@@ -1628,19 +1666,7 @@ impl TaskService {
             return Ok(TaskUpdateReceipt { dto, changed: false, deferred: None, dropped_job: None });
         }
 
-        // Automation may refuse the update before it is saved (DEV-955), for
-        // every caller alike, rules' own updates included.
-        if let Some(update_check) = update_check {
-            let before_and_after = || {
-                let sprint_lookup = Self::load_sprint_lookup(storage);
-                let now = Timestamp::now();
-                (
-                    Some(Self::to_dto(&canonical, existing.clone(), Some(&sprint_lookup), &config, now)),
-                    Self::to_dto(&canonical, t.clone(), Some(&sprint_lookup), &config, now),
-                )
-            };
-            update_check.check(storage, &before_and_after, &config)?;
-        }
+        Self::check_refusal(storage, update_check, &canonical, Some(&existing), &t, &config)?;
 
         let modified = time::now_rfc3339();
         t.modified = modified.clone();
@@ -1769,12 +1795,12 @@ impl TaskService {
     }
 
     /// The task before and after [`Self::update_with_receipt`] would save
-    /// `patch` and `edit`, with the same checks of the values and nothing
-    /// written (DEV-1922). Both are the same when it would change nothing.
-    /// They differ in what the history would record: a default filled into a
-    /// field the edit doesn't set is in both.
-    /// Left out: a refusal by an automation rule, and a status or assignee
-    /// held back for a running job. Sprints are not previewed.
+    /// `patch` and `edit`, with the same checks, automation's refusal rules
+    /// included (DEV-1986), and nothing written (DEV-1922). Both are the same
+    /// when it would change nothing. They differ in what the history would
+    /// record: a default filled into a field the edit doesn't set is in both.
+    /// A status or assignee held back for a running job is in the result, but
+    /// no rule is asked about it. Sprints are not previewed.
     pub fn preview_update(storage: &Storage, id: &str, mut patch: TaskUpdate, edit: &super::description_edit::DescriptionEdit) -> LoTaRResult<(Task, Task)> {
         let (id, _) = Self::follow_moves(storage, id, None)?;
         if let Some(relationships) = &mut patch.relationships {
@@ -1799,6 +1825,7 @@ impl TaskService {
         if Self::tasks_effectively_equal(&effective_existing, &task, &config, explicit_tags) {
             return Ok((effective_existing.clone(), effective_existing));
         }
+        Self::preview_refusal(storage, &id, (&existing, &effective_existing), &task, &config, explicit_tags)?;
         let mut before = existing;
         let recorded = |field: &str| changes.iter().any(|change| change.field == field);
         if !recorded("priority") {
@@ -1817,6 +1844,36 @@ impl TaskService {
             before.tags.clone_from(&task.tags);
         }
         Ok((before, task))
+    }
+
+    /// The refusal [`Self::update_composed`] would end with for the change of
+    /// `existing` to `task`, `Ok` when no rule refuses it.
+    fn preview_refusal(
+        storage: &Storage,
+        id: &str,
+        (existing, effective_existing): (&Task, &Task),
+        task: &Task,
+        config: &ResolvedConfig,
+        explicit_tags: bool,
+    ) -> LoTaRResult<()> {
+        let canonical = TaskId::parse(id).map_or_else(|_| id.to_string(), |parsed| parsed.canonical());
+        let hooks = crate::hooks::get();
+        let Some(check) = hooks.prepare_update_check(storage, &canonical) else {
+            return Ok(());
+        };
+        let mut saved = task.clone();
+        if hooks.work_lease(&storage.root_path, &canonical).is_some_and(|holder| !hooks.caller_holds_lease(&holder, &canonical)) {
+            saved.status.clone_from(&effective_existing.status);
+            saved.assignee.clone_from(&effective_existing.assignee);
+            if Self::tasks_effectively_equal(effective_existing, &saved, config, explicit_tags) {
+                return Ok(());
+            }
+        }
+        let refusal = || Self::check_refusal(storage, Some(check.as_ref()), &canonical, Some(existing), &saved, config);
+        match refusal() {
+            Err(_) if check.ask_git(storage) => refusal(),
+            result => result,
+        }
     }
 
     /// Refuse an assignee, a reporter or an added tag the project doesn't take.

@@ -7,6 +7,8 @@ use crate::cli::handlers::task::elsewhere::refusal;
 use crate::cli::handlers::task::render::{ExplainPlacement, PropertyExplain};
 use crate::errors::LoTaRResult;
 use crate::output::{OutputFormat, OutputRenderer};
+use crate::services::description_edit::DescriptionEdit;
+use crate::services::task_service::TaskService;
 use crate::workspace::TasksDirectoryResolver;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -50,7 +52,7 @@ pub fn clear_task_field(
     let mut ctx = TaskCommandContext::new(resolver, project, Some(id))?;
     let elsewhere = |error: String| refusal(id, &resolver.path).unwrap_or(error);
     let full_id = ctx.resolve_full_task_id(id, project).map_err(|e| elsewhere(e.to_string()))?;
-    let task = crate::services::task_service::TaskService::get(&ctx.storage, &full_id, None).map_err(|e| elsewhere(e.to_string()))?;
+    let task = TaskService::get(&ctx.storage, &full_id, None).map_err(|e| elsewhere(e.to_string()))?;
     let current = match field {
         ClearableField::DueDate => task.due_date.clone(),
         ClearableField::Assignee => task.assignee.clone(),
@@ -71,15 +73,18 @@ pub fn clear_task_field(
     let label = field.label();
     let explain = explain.then(|| PropertyExplain::info(field.explanation(), ExplainPlacement::After));
     let mut dropped_job = None;
+    let mut patch = crate::api_types::TaskUpdate::default();
+    match field {
+        ClearableField::DueDate => patch.due_date = Some(String::new()),
+        ClearableField::Assignee => patch.assignee = Some(String::new()),
+    }
     let (status, message, changed) = match (&current, dry_run) {
         (None, _) if !to_job => ("success", format!("Task {full_id} has no {label}; no changes"), false),
-        (Some(old), true) => ("preview", format!("DRY RUN: would clear the {label} of {full_id} (now {old})"), false),
+        (Some(old), true) => {
+            TaskService::preview_update(&ctx.storage, &full_id, patch, &DescriptionEdit::default())?;
+            ("preview", format!("DRY RUN: would clear the {label} of {full_id} (now {old})"), false)
+        }
         _ => {
-            let mut patch = crate::api_types::TaskUpdate::default();
-            match field {
-                ClearableField::DueDate => patch.due_date = Some(String::new()),
-                ClearableField::Assignee => patch.assignee = Some(String::new()),
-            }
             let receipt = crate::services::instance_writes::update(&mut ctx.storage, &full_id, patch, &|note| renderer.log_info(note))?;
             if let Some(outcome) = receipt.deferred.as_ref() {
                 crate::cli::handlers::task::render::render_job_outcome(renderer, &full_id, outcome, explain);

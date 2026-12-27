@@ -335,10 +335,7 @@ impl FindingService {
                 return existing(TaskService::get(storage, &id, None)?, FindingState::Suppressed, false);
             }
             Prior::Done(old) => {
-                let relationships = req.relationships.get_or_insert_with(Default::default);
-                if !relationships.related.contains(&old) {
-                    relationships.related.push(old.clone());
-                }
+                relate(&mut req, &old);
                 Some(old)
             }
             Prior::None => None,
@@ -356,9 +353,7 @@ impl FindingService {
                     let task = Self::join_bundle(storage, &id, &key, &req.title, req.description.as_deref(), recurred.as_deref())?;
                     return existing(task, FindingState::Bundled, false);
                 }
-                let (title, description) = Self::new_bundle(&today, &key, &req.title, req.description.as_deref());
-                req.title = title;
-                req.description = Some(description);
+                start_bundle(&mut req, &today, &key);
                 Some(today)
             }
             None => None,
@@ -377,6 +372,35 @@ impl FindingService {
         Ok(Added { task, finding: Some(finding), similar })
     }
 
+    /// Fails where [`Self::add`] would refuse to create the ticket, and writes
+    /// nothing (DEV-1986). A finding that goes to a ticket there is creates
+    /// none. `req.project` is the prefix to use.
+    pub fn preview_add(storage: &Storage, mut req: TaskCreate, options: AddOptions) -> LoTaRResult<()> {
+        let AddOptions { finding, bundle, project_name, typed_project: _ } = options;
+        req.title = crate::storage::task::single_line_title(req.title);
+        let mut create = CreateOptions { project_name, ..CreateOptions::default() };
+        if let Some(key) = finding {
+            let project = TaskService::resolve_create_project(&storage.root_path, req.project.clone());
+            let config = TaskService::resolve_config_for_mutation(&storage.root_path, &project)?;
+            match Self::prior(storage, &project, &key, &config) {
+                Prior::Open(_) | Prior::Suppressed(_) => return Ok(()),
+                Prior::Done(old) => relate(&mut req, &old),
+                Prior::None => {}
+            }
+            if let Some(name) = bundle {
+                let today = Self::bundle_of_today(&name);
+                if Self::open_bundle(storage, &project, &today, &config).is_some() {
+                    return Ok(());
+                }
+                start_bundle(&mut req, &today, &key);
+                create.bundle = Some(today);
+            }
+            req.project = Some(project);
+            create.finding = Some(key);
+        }
+        TaskService::preview_create(storage, req, create)
+    }
+
     /// [`similar_open`](Self::similar_open) for a task about to be added to
     /// `project`; none when its config can't be read.
     fn similar_to(storage: &Storage, project: &str, title: &str, finding: Option<&str>) -> Vec<SimilarTask> {
@@ -385,6 +409,21 @@ impl FindingService {
         };
         Self::similar_open(storage, project, title, finding, &config).into_iter().map(|(id, title)| SimilarTask { id, title }).collect()
     }
+}
+
+/// Link the new ticket to `old`, the finished one with the same finding.
+fn relate(req: &mut TaskCreate, old: &str) {
+    let relationships = req.relationships.get_or_insert_with(Default::default);
+    if !relationships.related.iter().any(|id| id == old) {
+        relationships.related.push(old.to_string());
+    }
+}
+
+/// Make the new ticket the bundle `today`, with the finding as its first.
+fn start_bundle(req: &mut TaskCreate, today: &str, key: &str) {
+    let (title, description) = FindingService::new_bundle(today, key, &req.title, req.description.as_deref());
+    req.title = title;
+    req.description = Some(description);
 }
 
 /// Whether `text` is the ticket's description or the last report comment's.

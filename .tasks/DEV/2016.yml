@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T07:01:20.025105+00:00
-modified: 2026-12-27T07:26:13.485199+00:00
+modified: 2026-12-27T07:53:19.507687+00:00
 effort: 1.69pt
 relationships:
   related:
@@ -91,6 +91,7 @@ tags:
 - docs
 - spare
 - small-diff
+- job-paused
 history:
 - at: 2026-12-27T07:01:22.396822+00:00
   actor: claude
@@ -164,4 +165,10 @@ history:
   - field: tags
     old: docs, spare, small-diff, review-passed
     new: docs, spare, small-diff
+- at: 2026-12-27T07:53:19.507687+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: docs, spare, small-diff
+    new: docs, spare, small-diff, job-paused
 fix_provider: claude

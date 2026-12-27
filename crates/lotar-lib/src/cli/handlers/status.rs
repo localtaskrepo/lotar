@@ -12,8 +12,9 @@ use crate::cli::validation::CliValidator;
 use crate::config::types::ResolvedConfig;
 use crate::errors::LoTaRResult;
 use crate::output::OutputRenderer;
+use crate::services::description_edit::DescriptionEdit;
 use crate::services::running_jobs::running_job_for_ticket;
-use crate::services::task_service::TaskUpdateReceipt;
+use crate::services::task_service::{TaskService, TaskUpdateReceipt};
 use crate::types::TaskStatus;
 use crate::workspace::TasksDirectoryResolver;
 use serde_json::Value;
@@ -147,7 +148,14 @@ fn handle_set_status(
     let should_assign = named.is_none() && running_job.is_none() && should_auto_assign(&ctx.config, &old_status, &validated_status, was_unassigned);
     let resolved_assignee = if should_assign { resolve_auto_assign_candidate(task, ctx) } else { None };
 
+    let new_assignee = match &named {
+        Some(named) => Some(named.new.clone().unwrap_or_default()),
+        None => resolved_assignee.clone(),
+    };
+    let patch = TaskUpdate { status: Some(validated_status.to_string()), assignee: new_assignee, ..TaskUpdate::default() };
+
     if dry_run {
+        TaskService::preview_update(&ctx.storage, full_id, patch, &DescriptionEdit::default()).map_err(TaskStorageAction::Update.map_err(full_id))?;
         render_status_preview(renderer, full_id, &old_status, &validated_status, resolved_assignee.as_deref(), named.as_ref(), explain);
         return Ok(());
     }
@@ -162,12 +170,6 @@ fn handle_set_status(
     }
 
     renderer.log_debug("status: persisting change via TaskService");
-
-    let assignee = match &named {
-        Some(named) => Some(named.new.clone().unwrap_or_default()),
-        None => resolved_assignee,
-    };
-    let patch = TaskUpdate { status: Some(validated_status.to_string()), assignee, ..TaskUpdate::default() };
 
     let receipt = crate::services::instance_writes::update_as_named(&mut ctx.storage, full_id, patch, named.is_some(), &|note| renderer.log_info(note))
         .map_err(TaskStorageAction::Update.map_err(full_id))?;

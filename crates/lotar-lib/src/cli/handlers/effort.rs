@@ -8,6 +8,8 @@ use crate::cli::handlers::task::render::{
 };
 use crate::errors::LoTaRResult;
 use crate::output::OutputRenderer;
+use crate::services::description_edit::DescriptionEdit;
+use crate::services::task_service::TaskService;
 use crate::workspace::TasksDirectoryResolver;
 
 /// Handler for effort get/set/clear
@@ -84,15 +86,14 @@ fn handle_clear_effort(
         return Ok(());
     }
 
+    // An empty value clears it.
+    let patch = TaskUpdate { effort: Some(String::new()), ..TaskUpdate::default() };
     if dry_run {
+        TaskService::preview_update(&ctx.storage, full_id, patch, &DescriptionEdit::default())?;
         render_effort_preview(renderer, full_id, previous.as_deref(), None, explain, "Would clear task effort");
         return Ok(());
     }
 
-    let patch = crate::api_types::TaskUpdate {
-        effort: Some(String::new()), // empty string = clear
-        ..Default::default()
-    };
     crate::services::instance_writes::update(&mut ctx.storage, full_id, patch, &|note| renderer.log_info(note))?;
     render_effort_clear_success(renderer, full_id, previous.as_deref(), explain);
     Ok(())
@@ -117,28 +118,13 @@ fn handle_set_effort(
         return Ok(());
     }
 
+    let patch = TaskUpdate { effort: Some(normalized.clone()), ..TaskUpdate::default() };
     if dry_run {
+        TaskService::preview_update(&ctx.storage, full_id, patch, &DescriptionEdit::default())?;
         render_effort_preview(renderer, full_id, previous.as_deref(), Some(normalized.as_str()), explain, "Would update task effort");
         return Ok(());
     }
 
-    let patch = TaskUpdate {
-        title: None,
-        status: None,
-        priority: None,
-        task_type: None,
-        reporter: None,
-        assignee: None,
-        due_date: None,
-        effort: Some(normalized),
-        description: None,
-        tags: None,
-        acceptance_criteria: None,
-        relationships: None,
-        custom_fields: None,
-        sprints: None,
-        releases: None,
-    };
     let updated = crate::services::instance_writes::update(&mut ctx.storage, full_id, patch, &|note| renderer.log_info(note))?.dto;
 
     render_effort_set_success(renderer, full_id, previous.as_deref(), updated.effort.as_deref(), explain);
