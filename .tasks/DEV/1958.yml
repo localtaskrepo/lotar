@@ -1,15 +1,41 @@
 title: 'Link references: a javascript: address with a tab in it passes the check, and the task panel uses stored links unchecked'
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T02:50:00.772532+00:00
-modified: 2026-12-27T02:50:56.066037+00:00
+modified: 2026-12-27T03:09:30.617216+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1955
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A344c1782db9ee80a486e8fb2f2942f849ca5b4d3113546717c16ce9ed83cfe44
+- attachment: panel-attachments-after-dark-1440.fbbe6004a07421ad9233956fa60483b3.png
+- attachment: panel-attachments-after-dark-1920.219a209aea74bb54768e485a2cbabad0.png
+- attachment: panel-attachments-after-dark-390.c6916fb0179f2fd450b3edf241358dc6.png
+- attachment: panel-attachments-after-light-1440.e46f393a4e674462d8cf55037806a20a.png
+- attachment: panel-attachments-after-light-1920.0bea4f537885210dc89798a1d02ad099.png
+- attachment: panel-attachments-after-light-390.4b233979d6d1746a631009eb5f0e530b.png
+- attachment: panel-attachments-before-dark-1440.8acd1adbe9e41840359af8dc91dbec4c.png
+- attachment: panel-attachments-before-dark-1920.b9acc36873ec76371cac898ba5506810.png
+- attachment: panel-attachments-before-dark-390.4861e0c35f428e4f8d0e13030c83b003.png
+- attachment: panel-attachments-before-light-1440.b5daf3a6290e29afaaa57f6a4f737204.png
+- attachment: panel-attachments-before-light-1920.ed66156ce44e0dbd2806beb230368c90.png
+- attachment: panel-attachments-before-light-390.f6ad7ff5baa4a245c0626352b3a3d4f7.png
+- attachment: panel-references-after-dark-1440.05d28e68c1f89feee25ef81b26e8bc7f.png
+- attachment: panel-references-after-dark-1920.6cffe12cd6dbb616d3b9fc121495e304.png
+- attachment: panel-references-after-dark-390.1adcdbecb791b09fd6b83363a0e32936.png
+- attachment: panel-references-after-light-1440.96e269f5dc289d10595a1b630b9cafe8.png
+- attachment: panel-references-after-light-1920.2b14a7a4a6edfd0a3d4bf1ae70f00f28.png
+- attachment: panel-references-after-light-390.3078e46fe5aa1c580e13967754d443c5.png
+- attachment: panel-references-before-dark-1440.0738ee48861c67c5dc06d9052948dc10.png
+- attachment: panel-references-before-dark-1920.2c62955cbd14db826c5684fe14ed5dcf.png
+- attachment: panel-references-before-dark-390.50f0b93e192382799f1dc579a88b07de.png
+- attachment: panel-references-before-light-1440.a8227fd8c3ca634250754b25100ca0b6.png
+- attachment: panel-references-before-light-1920.09f402b3c545c92d44e04aa3580da0c9.png
+- attachment: panel-references-before-light-390.20248661c236553a20c6eed3062da0fa.png
 description: |-
   Hardening, not a known hole: a ticket's link reference can hold a `javascript:` address, and the task panel puts it into the page as it is. In the browsers tested a click did not run it, but only because the link opens with `target="_blank" rel="noopener"`. Found in the spare pass DEV-1955 (`0.18.0-next.51`).
 
@@ -22,13 +48,14 @@ description: |-
 
   ## Done when
 
-  - [ ] Failing tests come first for the cases below.
-  - [ ] Adding a link (CLI, REST, MCP) checks the address the way a browser reads it: tabs, line breaks and leading control characters don't hide the scheme. `javascript:`, `data:` and `vbscript:` are refused in every such spelling.
-  - [ ] Links that work today can still be added: `https:`, `http:`, `mailto:`, app links such as `t3code:`, and text without a scheme.
-  - [ ] Web: a stored link with one of the refused schemes shows as plain text without `href`, and can still be removed. Other links are unchanged.
-  - [ ] Existing ticket files still load, and `lotar show` prints such a link as before.
+  - [x] Failing tests come first for the cases below.
+  - [x] Adding a link (CLI, REST, MCP) checks the address the way a browser reads it: tabs, line breaks and leading control characters don't hide the scheme. `javascript:`, `data:` and `vbscript:` are refused in every such spelling.
+  - [x] Links that work today can still be added: `https:`, `http:`, `mailto:`, app links such as `t3code:`, and text without a scheme.
+  - [x] Web: a stored link with one of the refused schemes shows as plain text without `href`, and can still be removed. Other links are unchanged.
+  - [x] Existing ticket files still load, and `lotar show` prints such a link as before.
 tags:
 - spare
+- ui
 history:
 - at: 2026-12-27T02:50:16.101256+00:00
   actor: claude
@@ -46,3 +73,27 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T03:05:09.879920+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T03:05:11.378680+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A344c1782db9ee80a486e8fb2f2942f849ca5b4d3113546717c16ce9ed83cfe44
+- at: 2026-12-27T03:09:30.244754+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-attachments-after-dark-1440.fbbe6004a07421ad9233956fa60483b3.png, attachment:panel-attachments-after-dark-1920.219a209aea74bb54768e485a2cbabad0.png, attachment:panel-attachments-after-dark-390.c6916fb0179f2fd450b3edf241358dc6.png, attachment:panel-attachments-after-light-1440.e46f393a4e674462d8cf55037806a20a.png, attachment:panel-attachments-after-light-1920.0bea4f537885210dc89798a1d02ad099.png, attachment:panel-attachments-after-light-390.4b233979d6d1746a631009eb5f0e530b.png, attachment:panel-attachments-before-dark-1440.8acd1adbe9e41840359af8dc91dbec4c.png, attachment:panel-attachments-before-dark-1920.b9acc36873ec76371cac898ba5506810.png, attachment:panel-attachments-before-dark-390.4861e0c35f428e4f8d0e13030c83b003.png, attachment:panel-attachments-before-light-1440.b5daf3a6290e29afaaa57f6a4f737204.png, attachment:panel-attachments-before-light-1920.ed66156ce44e0dbd2806beb230368c90.png, attachment:panel-attachments-before-light-390.f6ad7ff5baa4a245c0626352b3a3d4f7.png, attachment:panel-references-after-dark-1440.05d28e68c1f89feee25ef81b26e8bc7f.png, attachment:panel-references-after-dark-1920.6cffe12cd6dbb616d3b9fc121495e304.png, attachment:panel-references-after-dark-390.1adcdbecb791b09fd6b83363a0e32936.png, attachment:panel-references-after-light-1440.96e269f5dc289d10595a1b630b9cafe8.png, attachment:panel-references-after-light-1920.2b14a7a4a6edfd0a3d4bf1ae70f00f28.png, attachment:panel-references-after-light-390.3078e46fe5aa1c580e13967754d443c5.png, attachment:panel-references-before-dark-1440.0738ee48861c67c5dc06d9052948dc10.png, attachment:panel-references-before-dark-1920.2c62955cbd14db826c5684fe14ed5dcf.png, attachment:panel-references-before-dark-390.50f0b93e192382799f1dc579a88b07de.png, attachment:panel-references-before-light-1440.a8227fd8c3ca634250754b25100ca0b6.png, attachment:panel-references-before-light-1920.09f402b3c545c92d44e04aa3580da0c9.png, attachment:panel-references-before-light-390.20248661c236553a20c6eed3062da0fa.png
+- at: 2026-12-27T03:09:30.617216+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -5 lines
+  - field: tags
+    old: spare
+    new: spare, ui

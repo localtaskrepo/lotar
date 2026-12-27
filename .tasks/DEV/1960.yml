@@ -1,0 +1,26 @@
+title: README and homepage screenshots show the old navigation and the old burndown
+status: Todo
+priority: Low
+type: Chore
+reporter: claude
+created: 2026-12-27T03:00:58.254361+00:00
+modified: 2026-12-27T03:00:59.393898+00:00
+effort: 1.70pt
+relationships:
+  depends_on:
+  - DEV-1956
+  related:
+  - DEV-1956
+description: |-
+  The images in `docs/assets/screenshots/` are from 2026-10-27 (`7a3537104`). `sprints-light.webp` still has the navigation along the top (now a sidebar) and a burndown whose Remaining line runs flat to the planned end (fixed in DEV-1956). Only `sprints-light.webp` was looked at.
+
+  ## Done when
+
+  - [ ] `npm run screenshots` ran on a build with DEV-1956, and the new images are committed.
+  - [ ] Each image was looked at: sidebar navigation, and the Remaining line in `sprints-*` stops at today.
+history:
+- at: 2026-12-27T03:00:59.393898+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.70pt

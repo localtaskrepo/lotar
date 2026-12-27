@@ -1,18 +1,67 @@
 title: lotar assignee <ID> none assigns the ticket to a person named none instead of saying how to unassign it
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-27T02:42:22.873138+00:00
-modified: 2026-12-27T02:44:40.914378+00:00
+modified: 2026-12-27T03:01:44.596138+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1952
   - DEV-1653
+comments:
+- date: 2026-12-27T02:51:42.595784+00:00
+  author: claude
+  text: |-
+    **`lotar assignee <ID> none` is now refused, and the error says how to unassign.** Nothing is saved.
+
+    - **Refused:** `none`, `unassigned`, `__none__`, in any letter case, with spaces or an `@`, as assignee or reporter in CLI, REST and MCP, also when `members` lists them. The check is in `task_validation.rs`.
+    - **As before:** clearing with `--clear`, `""` or `null`, the filter `assignee:__none__`, and sync pulls. A ticket that already holds such a name stays editable.
+    - **Also changed:** a `default.assignee` or `default.reporter` set to such a word now counts as not set, so `lotar add` still works. Automations never assign these words, and `@random`, `@round_robin` and `@least_busy` skip them.
+    - **Exception:** an agent profile really named `none` can still be assigned as `@none`.
+    - **Members:** `none` and `unassigned` are gone from `.tasks/DEV/config.yml`; no DEV ticket has them as assignee or reporter.
+    - **Tests:** the three new CLI/REST/MCP tests failed before the fix. The added automation and sync cases ran only after it.
+
+    **Not changed:** `members` in STD and QIS still list `none` and `unassigned`, LOCA and HARN list `none`. They no longer have any effect on what is accepted.
+  report:
+    commits:
+    - hash: 837f24e71
+      what: refuse none, unassigned and __none__ as assignee or reporter; tests, docs, DEV members
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: cargo nextest run (416 person, identity, automation, sync and openapi tests)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test and full npm run smoke
+      result: not_run
+      reason: left to the merge
+    next: review and merge
+  job: job-20261227T024242.700Z-41
+- date: 2026-12-27T03:01:21.692399+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Reviewed commit `837f24e71` on `agent/DEV-1954` (17 files), `DEV-1954`, related tickets `DEV-1952` and `DEV-1653`, and recent `main` commits on the touched files.
+    - Verified `names_nobody` and `PersonCheck::check` in `crates/lotar-core/src/utils/member.rs` and `crates/lotar-tasks/src/services/task_validation.rs`: `none`, `unassigned`, and `__none__` (any case, spaces, or `@`) are refused before `members` lookup, with CLI `--clear` / `--reporter ""` and REST/MCP empty-or-`null` guidance, while preserving existing ticket values, `@<agent>` profiles, sync pulls, and `assignee:__none__`.
+    - Verified `.tasks/DEV/` has no ticket with `none`, `unassigned`, or `__none__` as assignee or reporter, matching the removal from `.tasks/DEV/config.yml`, and `docs/help/assignee.md` plus `docs/openapi.json` document the refused words.
+    - Reran `node ~/Development/standards/scripts/worktree.ts create`, `npm run lint:agent`, `npm run test:changed` (1 UI unit spec + 9 smoke specs, 76 tests), and targeted `cargo nextest run` suites (33 + 169 tests); all passed and the worktree is clean.
+  report:
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: cargo nextest run (targeted person, automation, sync, openapi, identity, member, assignee tests)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+  job: job-20261227T025704.173Z-4
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7fc2a18c15e12aed273931f4f3f12ec379853605c101195b2ee7b34def471ac6
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A09802c997b8eb1c02e38d60e36a018da59743cdc8a99631c53993683ef181b51
 description: |-
   `lotar assignee 12 none` doesn't unassign the ticket. It assigns it to a person named `none`, prints a success line and adds `none` to the project's members. The same happens with `unassigned`, the word `lotar list` itself prints for a ticket without an assignee. Found in the spare pass DEV-1952.
 
@@ -32,15 +81,15 @@ description: |-
 
   ## Done when
 
-  - [ ] Failing tests come first: CLI, REST and MCP, for create and update.
-  - [ ] `none`, `unassigned` and `__none__`, in any letter case and with spaces around them, are refused as a new assignee or reporter. Nothing is saved then, neither the ticket nor `members`: exit 1 in the CLI, 400 `INVALID_ARGUMENT` in REST, invalid params in MCP.
-  - [ ] The refusal wins over `members`: a project that lists `none` there, as DEV does, refuses it too.
-  - [ ] The CLI error for an assignee names `--clear`; REST and MCP say that an empty value or `null` clears the field on update.
-  - [ ] A ticket that already holds such a name still loads, and an update that sends it back unchanged passes, so other edits aren't blocked.
-  - [ ] Clearing with `--clear`, `""` and `null` works as before, and so does the list filter `assignee:__none__`.
-  - [ ] Sync pulls keep saving the names a remote gives.
-  - [ ] `docs/help/assignee.md` names the refused words.
-  - [ ] `none` and `unassigned` are gone from `members` in `.tasks/DEV/config.yml`, if no ticket has them as assignee or reporter then.
+  - [x] Failing tests come first: CLI, REST and MCP, for create and update.
+  - [x] `none`, `unassigned` and `__none__`, in any letter case and with spaces around them, are refused as a new assignee or reporter. Nothing is saved then, neither the ticket nor `members`: exit 1 in the CLI, 400 `INVALID_ARGUMENT` in REST, invalid params in MCP.
+  - [x] The refusal wins over `members`: a project that lists `none` there, as DEV does, refuses it too.
+  - [x] The CLI error for an assignee names `--clear`; REST and MCP say that an empty value or `null` clears the field on update.
+  - [x] A ticket that already holds such a name still loads, and an update that sends it back unchanged passes, so other edits aren't blocked.
+  - [x] Clearing with `--clear`, `""` and `null` works as before, and so does the list filter `assignee:__none__`.
+  - [x] Sync pulls keep saving the names a remote gives.
+  - [x] `docs/help/assignee.md` names the refused words.
+  - [x] `none` and `unassigned` are gone from `members` in `.tasks/DEV/config.yml`, if no ticket has them as assignee or reporter then.
 tags:
 - cli
 - spare
@@ -72,3 +121,41 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7fc2a18c15e12aed273931f4f3f12ec379853605c101195b2ee7b34def471ac6
+- at: 2026-12-27T02:51:41.812909+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +9 -9 lines
+- at: 2026-12-27T02:52:02.890849+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T02:58:25.688347+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A09802c997b8eb1c02e38d60e36a018da59743cdc8a99631c53993683ef181b51
+- at: 2026-12-27T03:01:21.933210+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, review-passed
+- at: 2026-12-27T03:01:44.596138+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, spare, review-passed
+    new: cli, spare
+fix_provider: claude

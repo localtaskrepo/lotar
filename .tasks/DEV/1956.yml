@@ -1,16 +1,108 @@
 title: Sprint burndown shows remaining work for days that haven't happened yet, as a flat line to the planned end
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-shots'
 created: 2026-12-27T02:49:44.255555+00:00
-modified: 2026-12-27T02:50:32.215966+00:00
+modified: 2026-12-27T03:01:10.390928+00:00
 effort: 2.25pt
 relationships:
+  blocks:
+  - DEV-1960
   related:
   - DEV-1955
   - DEV-1720
+  - DEV-1960
+comments:
+- date: 2026-12-27T03:00:59.236601+00:00
+  author: claude
+  text: |-
+    The burndown's Remaining line now stops at today; the ideal line goes on to the planned end
+
+    - **Series:** days after today have no remaining tasks, points or hours while the sprint is open. A sprint that hasn't started has only ideal values. Closed and overdue sprints are unchanged (`sprint_reports.rs`).
+    - **JSON (CLI, REST, MCP):** the `remaining_*` fields are left out for those days, so `remaining_tasks` is now optional. I checked all three on a scratch project. `view/api/types.ts`, `docs/openapi.json`, `docs/help/sprints.md` and `docs/help/mcp-tools.md` say so. `api_types.rs` has no burndown types, so nothing changed there.
+    - **Text table:** `-` for future days, totals line above the column header.
+    - **Web:** the chart appears in one place, Sprints > Insights > Burndown.
+    - **Failing first:** the 3 new Rust tests for running, not started and the text table failed on the old code, as did the chart test. The closed and overdue test guards what stays.
+    - **Edge case:** a sprint whose close time lies in the future counts as closed and keeps its values.
+    - **Overlap with `main`:** none in these files; the merge is clean.
+    - **Found on the way:** the README screenshots are outdated, filed as a follow-up ticket related to this one.
+    - **Guidance:** no durable finding.
+
+    **Screenshots** (attached, all 24: `burndown-running` and `burndown-not-started`, before and after, light and dark, 1920, 1440 and 390 px; no sideways scrolling at 390):
+
+    - [burndown-not-started-after-dark-1440](attachment:burndown-not-started-after-dark-1440.f2b681e2a61a0c868e9b7918518b051f.png)
+    - [burndown-not-started-after-dark-1920](attachment:burndown-not-started-after-dark-1920.d606641bc6406555438326e046c6d76a.png)
+    - [burndown-not-started-after-dark-390](attachment:burndown-not-started-after-dark-390.7571b0e57e5bd9f068c607fa430321d3.png)
+    - [burndown-not-started-after-light-1440](attachment:burndown-not-started-after-light-1440.290b4cc577d002e941507c66551977c8.png)
+    - [burndown-not-started-after-light-1920](attachment:burndown-not-started-after-light-1920.4a8e80c02e4214f8d823f9d0963f7ff3.png)
+    - [burndown-not-started-after-light-390](attachment:burndown-not-started-after-light-390.c2726d744b3d5be6a81b0a564acf3b44.png)
+    - [burndown-not-started-before-dark-1440](attachment:burndown-not-started-before-dark-1440.5674066c3fa9f9093dff385dc00cfb54.png)
+    - [burndown-not-started-before-dark-1920](attachment:burndown-not-started-before-dark-1920.8e605988cc024f68a1bc484acc0afe8d.png)
+    - [burndown-not-started-before-dark-390](attachment:burndown-not-started-before-dark-390.6e9b5c671598ec2d0998c8e63c576e84.png)
+    - [burndown-not-started-before-light-1440](attachment:burndown-not-started-before-light-1440.101850e3e73dede32af8d63e4103f85f.png)
+    - [burndown-not-started-before-light-1920](attachment:burndown-not-started-before-light-1920.db26dc03fa0e0227e7df2dfaadbd0ded.png)
+    - [burndown-not-started-before-light-390](attachment:burndown-not-started-before-light-390.bd411c32d46840776517b132f967d820.png)
+    - [burndown-running-after-dark-1440](attachment:burndown-running-after-dark-1440.319701b8b6c5fc59d92e637772ad9636.png)
+    - [burndown-running-after-dark-1920](attachment:burndown-running-after-dark-1920.31bc8865fc47d4a3027f9312b5386432.png)
+    - [burndown-running-after-dark-390](attachment:burndown-running-after-dark-390.ac48b143cf09177f3e73389fa90f5b79.png)
+    - [burndown-running-after-light-1440](attachment:burndown-running-after-light-1440.affe4f0fb1c0aa81610f3bfcb8cd1070.png)
+    - [burndown-running-after-light-1920](attachment:burndown-running-after-light-1920.ec803d1b504bf1295f2c1a2220ae8744.png)
+    - [burndown-running-after-light-390](attachment:burndown-running-after-light-390.dff8987bb88d7e4caab4b7f29aaf1327.png)
+    - [burndown-running-before-dark-1440](attachment:burndown-running-before-dark-1440.cae05d346d666e0adf7aaf972a466f23.png)
+    - [burndown-running-before-dark-1920](attachment:burndown-running-before-dark-1920.35255c9c64e74fba32ae6588bd7b3b0c.png)
+    - [burndown-running-before-dark-390](attachment:burndown-running-before-dark-390.4afea90b73c54db107a5ba22363cf426.png)
+    - [burndown-running-before-light-1440](attachment:burndown-running-before-light-1440.c59e0800d616ec1d73c55f25d3b9aedf.png)
+    - [burndown-running-before-light-1920](attachment:burndown-running-before-light-1920.6ef347b9731391f8cd8c2fedf78d557c.png)
+    - [burndown-running-before-light-390](attachment:burndown-running-before-light-390.283234aa485a526c4a171175efa6d74a.png)
+  report:
+    commits:
+    - hash: 20ebc577e
+      what: the fix, tests and docs
+    checks:
+    - command: npm run lint (its seven steps run separately)
+      result: passed
+    - command: cargo nextest run, sprint, burndown, dev21, dev1788, dev1636, dev82 and openapi tests (275)
+      result: passed
+    - command: vitest BurndownChart and SprintAnalyticsDialog (20)
+      result: passed
+    - command: npm run test:changed (66)
+      result: passed
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    - command: Lighthouse and agent-browser snapshot
+      result: not_run
+      reason: no control changed
+    next: review
+  job: job-20261227T025034.170Z-54
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A88b7895f2d5ad2f242f7f66ee72247d9aa78a1c01e5e32b8df21368e7b7ef5e8
+- attachment: burndown-not-started-after-dark-1440.f2b681e2a61a0c868e9b7918518b051f.png
+- attachment: burndown-not-started-after-dark-1920.d606641bc6406555438326e046c6d76a.png
+- attachment: burndown-not-started-after-dark-390.7571b0e57e5bd9f068c607fa430321d3.png
+- attachment: burndown-not-started-after-light-1440.290b4cc577d002e941507c66551977c8.png
+- attachment: burndown-not-started-after-light-1920.4a8e80c02e4214f8d823f9d0963f7ff3.png
+- attachment: burndown-not-started-after-light-390.c2726d744b3d5be6a81b0a564acf3b44.png
+- attachment: burndown-not-started-before-dark-1440.5674066c3fa9f9093dff385dc00cfb54.png
+- attachment: burndown-not-started-before-dark-1920.8e605988cc024f68a1bc484acc0afe8d.png
+- attachment: burndown-not-started-before-dark-390.6e9b5c671598ec2d0998c8e63c576e84.png
+- attachment: burndown-not-started-before-light-1440.101850e3e73dede32af8d63e4103f85f.png
+- attachment: burndown-not-started-before-light-1920.db26dc03fa0e0227e7df2dfaadbd0ded.png
+- attachment: burndown-not-started-before-light-390.bd411c32d46840776517b132f967d820.png
+- attachment: burndown-running-after-dark-1440.319701b8b6c5fc59d92e637772ad9636.png
+- attachment: burndown-running-after-dark-1920.31bc8865fc47d4a3027f9312b5386432.png
+- attachment: burndown-running-after-dark-390.ac48b143cf09177f3e73389fa90f5b79.png
+- attachment: burndown-running-after-light-1440.affe4f0fb1c0aa81610f3bfcb8cd1070.png
+- attachment: burndown-running-after-light-1920.ec803d1b504bf1295f2c1a2220ae8744.png
+- attachment: burndown-running-after-light-390.dff8987bb88d7e4caab4b7f29aaf1327.png
+- attachment: burndown-running-before-dark-1440.cae05d346d666e0adf7aaf972a466f23.png
+- attachment: burndown-running-before-dark-1920.35255c9c64e74fba32ae6588bd7b3b0c.png
+- attachment: burndown-running-before-dark-390.4afea90b73c54db107a5ba22363cf426.png
+- attachment: burndown-running-before-light-1440.c59e0800d616ec1d73c55f25d3b9aedf.png
+- attachment: burndown-running-before-light-1920.6ef347b9731391f8cd8c2fedf78d557c.png
+- attachment: burndown-running-before-light-390.283234aa485a526c4a171175efa6d74a.png
 description: |-
   The burndown of a sprint that is still running shows a "Remaining" value for days that haven't happened yet. Today's number is repeated up to the planned end, so the chart reads as if nothing will be finished. Found in the spare pass DEV-1955 (`0.18.0-next.51`).
 
@@ -37,15 +129,16 @@ description: |-
 
   ## Done when
 
-  - [ ] Failing tests come first, with a fixed `now`.
-  - [ ] Running sprint: days after today have no remaining value for tasks, points and hours. Today and earlier days keep theirs. The ideal line still runs to the planned end, and the series keeps its length.
-  - [ ] Sprint that hasn't started: only ideal values, for the same reason.
-  - [ ] Closed and overdue sprints: unchanged.
-  - [ ] JSON (CLI, REST, MCP): the remaining fields are left out for future days. `api_types`, `view/api/types.ts`, `docs/openapi.json` and `docs/help/sprints.md` agree.
-  - [ ] Text table: `-` for future days, and the totals line stands above the column header.
-  - [ ] Web: the Remaining line stops at today and the ideal line goes on, in every place that shows the chart. Before and after screenshots.
+  - [x] Failing tests come first, with a fixed `now`.
+  - [x] Running sprint: days after today have no remaining value for tasks, points and hours. Today and earlier days keep theirs. The ideal line still runs to the planned end, and the series keeps its length.
+  - [x] Sprint that hasn't started: only ideal values, for the same reason.
+  - [x] Closed and overdue sprints: unchanged.
+  - [x] JSON (CLI, REST, MCP): the remaining fields are left out for future days. `api_types`, `view/api/types.ts`, `docs/openapi.json` and `docs/help/sprints.md` agree.
+  - [x] Text table: `-` for future days, and the totals line stands above the column header.
+  - [x] Web: the Remaining line stops at today and the ideal line goes on, in every place that shows the chart. Before and after screenshots.
 tags:
 - spare
+- ui
 history:
 - at: 2026-12-27T02:49:49.848341+00:00
   actor: claude
@@ -68,3 +161,42 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T02:52:25.046800+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T02:52:31.681846+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A88b7895f2d5ad2f242f7f66ee72247d9aa78a1c01e5e32b8df21368e7b7ef5e8
+- at: 2026-12-27T03:00:40.980640+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:burndown-not-started-after-dark-1440.f2b681e2a61a0c868e9b7918518b051f.png, attachment:burndown-not-started-after-dark-1920.d606641bc6406555438326e046c6d76a.png, attachment:burndown-not-started-after-dark-390.7571b0e57e5bd9f068c607fa430321d3.png, attachment:burndown-not-started-after-light-1440.290b4cc577d002e941507c66551977c8.png, attachment:burndown-not-started-after-light-1920.4a8e80c02e4214f8d823f9d0963f7ff3.png, attachment:burndown-not-started-after-light-390.c2726d744b3d5be6a81b0a564acf3b44.png, attachment:burndown-not-started-before-dark-1440.5674066c3fa9f9093dff385dc00cfb54.png, attachment:burndown-not-started-before-dark-1920.8e605988cc024f68a1bc484acc0afe8d.png, attachment:burndown-not-started-before-dark-390.6e9b5c671598ec2d0998c8e63c576e84.png, attachment:burndown-not-started-before-light-1440.101850e3e73dede32af8d63e4103f85f.png, attachment:burndown-not-started-before-light-1920.db26dc03fa0e0227e7df2dfaadbd0ded.png, attachment:burndown-not-started-before-light-390.bd411c32d46840776517b132f967d820.png, attachment:burndown-running-after-dark-1440.319701b8b6c5fc59d92e637772ad9636.png, attachment:burndown-running-after-dark-1920.31bc8865fc47d4a3027f9312b5386432.png, attachment:burndown-running-after-dark-390.ac48b143cf09177f3e73389fa90f5b79.png, attachment:burndown-running-after-light-1440.affe4f0fb1c0aa81610f3bfcb8cd1070.png, attachment:burndown-running-after-light-1920.ec803d1b504bf1295f2c1a2220ae8744.png, attachment:burndown-running-after-light-390.dff8987bb88d7e4caab4b7f29aaf1327.png, attachment:burndown-running-before-dark-1440.cae05d346d666e0adf7aaf972a466f23.png, attachment:burndown-running-before-dark-1920.35255c9c64e74fba32ae6588bd7b3b0c.png, attachment:burndown-running-before-dark-390.4afea90b73c54db107a5ba22363cf426.png, attachment:burndown-running-before-light-1440.c59e0800d616ec1d73c55f25d3b9aedf.png, attachment:burndown-running-before-light-1920.6ef347b9731391f8cd8c2fedf78d557c.png, attachment:burndown-running-before-light-390.283234aa485a526c4a171175efa6d74a.png
+- at: 2026-12-27T03:00:41.192536+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -7 lines
+  - field: tags
+    old: spare
+    new: spare, ui
+- at: 2026-12-27T03:00:58.583826+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1960"],"related":["DEV-1960"]}'
+- at: 2026-12-27T03:01:10.390928+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+fix_provider: claude

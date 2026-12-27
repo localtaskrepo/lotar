@@ -405,6 +405,19 @@ describe('SyncHub scope isolation', () => {
         expect(wrapper.text()).toContain('No reports yet')
     })
 
+    it('names the start and end of the report range, and the visible label belongs to the start', async () => {
+        const wrapper = await mountSyncHub()
+        const card = wrapper.find('.sync-card--reports')
+        const start = card.find('input[aria-label="Report range start"]')
+        const end = card.find('input[aria-label="Report range end"]')
+        expect(start.exists()).toBe(true)
+        expect(end.exists()).toBe(true)
+        expect(start.element).not.toBe(end.element)
+
+        const label = card.findAll('label').find((candidate) => candidate.text().includes('Report range'))!
+        expect((label.element as HTMLLabelElement).control).toBe(start.element)
+    })
+
     it('opens one persistent unfiltered SSE connection that survives project switches', async () => {
         const wrapper = await mountSyncHub()
         expect(sseCalls).toHaveLength(1)

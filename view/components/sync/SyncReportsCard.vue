@@ -12,9 +12,9 @@
         <label class="reports-filter reports-filter--range">
           <span class="muted">Report range</span>
           <div class="reports-range">
-            <UiInput v-model="reportRangeStart" type="datetime-local" />
+            <UiInput v-model="reportRangeStart" type="datetime-local" aria-label="Report range start" />
             <span class="muted">to</span>
-            <UiInput v-model="reportRangeEnd" type="datetime-local" />
+            <UiInput v-model="reportRangeEnd" type="datetime-local" aria-label="Report range end" />
           </div>
         </label>
         <label class="reports-filter reports-filter--status">

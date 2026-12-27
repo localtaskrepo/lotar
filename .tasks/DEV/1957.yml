@@ -1,16 +1,51 @@
 title: 'lotar list assigne=bob: a misspelled field with = finds nothing without a hint, where assigne:bob gets one'
-status: Todo
+status: Reviewing
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T02:49:52.536170+00:00
-modified: 2026-12-27T02:50:49.879464+00:00
+modified: 2026-12-27T02:59:08.227883+00:00
 effort: 3.69pt
 relationships:
   related:
   - DEV-1955
   - DEV-1644
+comments:
+- date: 2026-12-27T02:58:45.590984+00:00
+  author: claude
+  text: |-
+    `lotar list assigne=bob` now says: No ticket here has a field "assigne". Did you mean "assignee:"?
+
+    - **When:** nothing was found, or an excluded word (`-assigne=bob`) looks like a misspelled filter, then also with tickets listed. Works with `--project` and `--all-repos`.
+    - **No hint:** a ticket of the listed projects has the field (archived and deleted ones count), a listed project declares it, or it is built in.
+    - **Also covered:** `owner=bob` points to `owner:`, `reportr=bob` to `reporter=`, and `field:assigne=bob` gets the hint too.
+    - **"here"** is in the text because with `--project` a ticket of another project may have the field.
+    - **Unchanged:** matches, exit codes, JSON; a fixed field list still refuses the key.
+    - **Tests first:** the two hint tests in `dev1957_absent_field_hint_test.rs` failed before the change; the tests for what must not change passed before it too.
+    - **Tried** with the built binary in a scratch project: all as above, exit 0.
+    - **Overlap with main:** none; `git merge-tree` is clean.
+    - Code: `search.rs` (`absent_field_hints`), `search_syntax.rs` (`undeclared_fields`); help: `docs/help/list.md`.
+  report:
+    commits:
+    - hash: 72f879a99
+      what: hint for a key=value field no ticket has
+    checks:
+    - command: npm run lint (its parts, run separately)
+      result: passed
+    - command: 'cargo nextest: dev1957, dev1644, dev1584 and related list tests, search_syntax, help/docs'
+      result: passed
+    - command: cargo nextest -E 'test(/list|search|filter|query/)' (482 tests)
+      result: passed
+    - command: npm run test:changed (docLinks.spec.ts)
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them once
+    next: Review
+  job: job-20261227T025051.091Z-55
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac871158de8178aa904b69dc9c674c50eb0d7515dbb6f7dec511b2ee08f44f9c6
 description: |-
   `lotar list assigne=bob` (typo for `assignee`) finds nothing and doesn't say why, exit 0. With a colon, `assigne:bob`, the same typo gets a hint (DEV-1644). Found in the spare pass DEV-1955 (`0.18.0-next.51`).
 
@@ -25,12 +60,12 @@ description: |-
 
   ## Done when
 
-  - [ ] Failing tests come first for the cases below.
-  - [ ] Nothing found, any custom field allowed, and the query has `key=value` with a key that is no filter, no built-in field, no declared custom field and is on no ticket in the listed projects: text output says that no ticket has a field `key`, and names the closest filter if one is close (`assigne` → `assignee`).
-  - [ ] An excluded `-key=value` whose key is close to a real filter gets the hint also when tickets are found.
-  - [ ] No hint when a ticket has the field, also if its value differs.
-  - [ ] Matches, exit codes and JSON output don't change. Projects with a fixed field list keep refusing the key.
-  - [ ] `docs/help/list.md` mentions it next to the DEV-1644 hint.
+  - [x] Failing tests come first for the cases below.
+  - [x] Nothing found, any custom field allowed, and the query has `key=value` with a key that is no filter, no built-in field, no declared custom field and is on no ticket in the listed projects: text output says that no ticket has a field `key`, and names the closest filter if one is close (`assigne` → `assignee`).
+  - [x] An excluded `-key=value` whose key is close to a real filter gets the hint also when tickets are found.
+  - [x] No hint when a ticket has the field, also if its value differs.
+  - [x] Matches, exit codes and JSON output don't change. Projects with a fixed field list keep refusing the key.
+  - [x] `docs/help/list.md` mentions it next to the DEV-1644 hint.
 tags:
 - spare
 history:
@@ -55,3 +90,29 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T02:52:55.489718+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T02:53:01.505028+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac871158de8178aa904b69dc9c674c50eb0d7515dbb6f7dec511b2ee08f44f9c6
+- at: 2026-12-27T02:58:44.710308+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+- at: 2026-12-27T02:59:08.227883+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude
