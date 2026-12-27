@@ -249,19 +249,34 @@ describe('TaskPanel deleted (trash) mode — DEV-92', () => {
         expect(apiFixtures.updateTaskMock).not.toHaveBeenCalled()
     })
 
-    it('blocks comments while the task is deleted', async () => {
+    it('offers no comment box while the task is deleted, and brings an unsent draft back with it', async () => {
+        apiFixtures.state.task = apiFixtures.clone(apiFixtures.baseTask)
         const wrapper = await mountTaskPanel()
+        await wrapper.get('.task-panel__comment-editor textarea').setValue('unsent')
 
-        const commentBox = wrapper.find('textarea')
-        expect(commentBox.exists()).toBe(true)
-        await commentBox.setValue('should not post')
-
-        const submit = wrapper.find('.task-panel__comment-submit')
-        expect(submit.exists()).toBe(true)
-        await submit.trigger('click')
+        apiFixtures.state.task.deleted_at = '2026-10-05T10:00:00Z'
+        await wrapper.setProps({ lifecycleReload: 1 })
         await flushPromises()
+        expect(wrapper.find('[data-testid="task-deleted-banner"]').exists()).toBe(true)
+        expect(wrapper.find('.task-panel__comment-editor').exists()).toBe(false)
 
-        expect(apiFixtures.addCommentMock).not.toHaveBeenCalled()
+        await wrapper.get('[data-testid="task-restore"]').trigger('click')
+        await flushPromises()
+        const box = wrapper.get<HTMLTextAreaElement>('.task-panel__comment-editor textarea')
+        expect(box.element.value).toBe('unsent')
+    })
+
+    it.each([
+        ['deleted', { deleted_at: '2026-10-05T10:00:00Z' }, 'Restore this task before changing relationships.'],
+        ['archived', { archived: true }, 'Unarchive this task before changing relationships.'],
+    ])('names the button that unlocks the relationships of a task that is %s', async (_state, fields, hint) => {
+        apiFixtures.state.task = { ...apiFixtures.clone(apiFixtures.baseTask), ...fields }
+        const wrapper = await mountTaskPanel()
+        const tab = wrapper.findAll('[role="tab"]').find((button) => button.text() === 'Relationships')!
+        expect(tab.element.matches(':disabled')).toBe(false)
+        await tab.trigger('click')
+        expect(wrapper.get('.relationship-toolbar').text()).toContain(hint)
+        expect(wrapper.findAll('.relationship-add-toggle:not(:disabled)')).toHaveLength(0)
     })
 
     it('restores via the API and re-enables editing', async () => {

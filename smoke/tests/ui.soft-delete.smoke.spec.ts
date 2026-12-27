@@ -4,6 +4,7 @@ import type { Page } from '@playwright/test';
 import { describe, it } from 'vitest';
 import { parse, stringify } from 'yaml';
 import { callTool, extractToolPayload, withMcpClient } from '../helpers/mcp-harness.js';
+import { expectReadableTabs, seedReadableTask } from '../helpers/read-only-panel.js';
 import { startLotarServer } from '../helpers/server.js';
 import { withBrowser } from '../helpers/ui.js';
 import { SmokeWorkspace } from '../helpers/workspace.js';
@@ -399,6 +400,31 @@ describe.concurrent('DEV-92 soft deletion (actual backend/browser)', () => {
                         .toBe(1);
                     expect(await title.count()).toBe(0);
                 });
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
+
+    it('opens every tab of a deleted ticket by mouse and keyboard, without a way to edit it (DEV-2180)', async ({
+        expect,
+    }) => {
+        const workspace = await SmokeWorkspace.create({ name: 'readable-delr-' });
+        try {
+            const task = await seedReadableTask(workspace, 'DELR');
+            await workspace.runLotar(['task', 'delete', task.id, '--yes']);
+            const before = await workspace.readTaskYaml(task.id);
+            const server = await startLotarServer(workspace);
+            try {
+                await withBrowser({}, async (context) => {
+                    const page = await context.newPage();
+                    await page.goto(`${server.url}/task/${task.id}`, { waitUntil: 'domcontentloaded' });
+                    await expect.poll(() => page.getByTestId('task-deleted-banner').isVisible()).toBe(true);
+                    await expectReadableTabs(page, expect, 'Restore');
+                });
+                expect(await workspace.readTaskYaml(task.id)).toBe(before);
             } finally {
                 await server.stop();
             }

@@ -431,6 +431,7 @@ mod git_required {
         write_file(root, ".tasks/TEST/1.yml", &short_ticket("Todo"));
         commit_all(root, 9, "add 1");
         json(root, &["task", "archive", "TEST-1"]);
+        assert_eq!(history_messages(root, "TEST-1"), ["add 1"], "archived, not committed");
         git_with(root, &["add", ".tasks/TEST/1.yml"], &[]);
         git_with(root, &["commit", "-m", "old place"], &[("GIT_COMMITTER_DATE", "2025-08-05T10:00:00Z")]);
         git_with(root, &["add", "-A"], &[]);

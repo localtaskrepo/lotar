@@ -2,7 +2,7 @@
   <div ref="rootRef" class="task-panel__tab-panel">
     <div class="task-panel__tab-actions">
       <UiButton
-        v-if="mode === 'edit'"
+        v-if="mode === 'edit' && !readOnly"
         class="task-panel__tab-action"
         variant="ghost"
         icon-only
@@ -126,6 +126,7 @@
             <span v-else class="task-panel__reference-text muted" aria-hidden="true">—</span>
 
             <UiButton
+              v-if="!readOnly"
               class="task-panel__reference-remove"
               variant="ghost"
               icon-only
@@ -447,6 +448,8 @@ const props = defineProps<{
   mode: 'create' | 'edit'
   task: { id?: string | null; references?: ReferenceEntry[] | null }
   attachmentsDir?: string | null
+  /** An archived or deleted task: its references can only be read. */
+  readOnly?: boolean
   /** The settings of the ticket's project, for GitHub and Jira links; null until they load. */
   projectConfig: ConfigInspectResult | null
   hoveredReferenceCode: string | null
@@ -585,6 +588,13 @@ function closeAddReferenceDialog() {
   if (addReferenceSubmitting.value) return
   addReferenceDialogOpen.value = false
 }
+
+watch(
+  () => props.readOnly,
+  (readOnly) => {
+    if (readOnly) addReferenceDialogOpen.value = false
+  },
+)
 
 const addReferenceDialogRef = ref<HTMLElement | null>(null)
 useModalStack({

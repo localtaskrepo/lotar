@@ -40,6 +40,15 @@ afterEach(() => {
 })
 
 describe('Relationship category editor', () => {
+    it('says when the tasks of other repos could not be loaded, and still lists them', async () => {
+        apiMock.relationshipCrossRepo.mockRejectedValueOnce(new Error('offline'))
+        const wrapper = editor({ relationships: { depends_on: 'shop:SHOP-1' } })
+        await flushPromises()
+        expect(wrapper.get('[role="alert"]').text()).toContain('offline')
+        expect(wrapper.get('.relationship-chips').text()).toContain('shop:SHOP-1')
+        wrapper.unmount()
+    })
+
     it('removes directly and preserves native modified-link navigation', async () => {
         const mutate = vi.fn(async () => {})
         const wrapper = editor({ mutate })

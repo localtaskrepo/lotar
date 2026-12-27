@@ -62,9 +62,9 @@ impl TicketFiles {
             && path.strip_prefix(&self.tasks_rel).map_or(true, |rel| crate::storage::layout::parse_relative(rel).is_some())
     }
 
-    /// Whether archiving or unarchiving the file at `a` puts it at `b`.
-    fn is_archive_pair(&self, a: &Path, b: &Path) -> bool {
-        [true, false].into_iter().any(|archive| crate::storage::layout::archive_target(&self.project_dir, a, archive).is_some_and(|target| target == b))
+    /// Where archiving or unarchiving the file at `path` puts it.
+    fn other_side_of_archive(&self, path: &Path) -> Option<PathBuf> {
+        [true, false].into_iter().find_map(|archive| crate::storage::layout::archive_target(&self.project_dir, path, archive))
     }
 }
 
@@ -83,7 +83,15 @@ impl GitHistory {
             let Some(files) = TicketFiles::of(tasks_rel, &path) else {
                 return Ok(events);
             };
-            let (older, added) = Self::follow_ticket(repo_root, &files, path, &rev)?;
+            let before_archiving = files.other_side_of_archive(&path);
+            let (mut older, mut added) = Self::follow_ticket(repo_root, &files, path, &rev)?;
+            if events.is_empty()
+                && older.is_empty()
+                && let Some(before) = before_archiving.filter(|before| !repo_root.join(before).exists())
+            {
+                // Archived or brought back, and not committed since.
+                (older, added) = Self::follow_ticket(repo_root, &files, before, &rev)?;
+            }
             events.extend(older);
             // A renamed project or tasks folder, or a renumbered ticket.
             let Some(first) = events.last().filter(|_| added) else {
@@ -142,7 +150,7 @@ impl GitHistory {
             let removed = || changes.iter().filter(|(status, other)| *status == "D" && *other != path).map(|(_, other)| other);
             // With two files of one number, the one that only changed between
             // the archive and its folder is this ticket's.
-            let before = removed().find(|other| files.is_archive_pair(other, &path)).or_else(|| removed().next()).cloned();
+            let before = removed().find(|other| files.other_side_of_archive(other).as_ref() == Some(&path)).or_else(|| removed().next()).cloned();
             let mut event_path = path.clone();
             if status.is_some() {
                 added = status == Some("A");

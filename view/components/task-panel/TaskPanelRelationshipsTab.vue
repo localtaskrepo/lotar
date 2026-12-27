@@ -1,11 +1,11 @@
 <template>
   <div class="task-panel__tab-panel relationship-editor" @dragover="onDragOver">
     <div class="relationship-toolbar">
-      <span class="muted">Drag links between categories.</span>
+      <span class="muted">{{ disabledHint || 'Drag links between categories.' }}</span>
       <a v-if="taskId && mode === 'edit'" :href="graphHref">Open dependency view</a>
     </div>
     <p v-if="error" role="alert">{{ error }}</p>
-    <p v-if="disabled" class="muted">Restore this task before changing relationships.</p>
+    <p v-if="crossRepoError" role="alert">Couldn't load the tasks of other repos: {{ crossRepoError }}</p>
     <section
       v-for="category in relationshipCategories"
       :key="category.key"
@@ -174,6 +174,7 @@
 </template>
 
 <script setup lang="ts">
+import { errorText } from '../../utils/errors'
 import { removeKey } from '../../utils/text'
 import { computed, nextTick, onBeforeUnmount, reactive, ref, useId, watch } from 'vue'
 import { api } from '../../api/client'
@@ -198,6 +199,8 @@ const props = defineProps<{
   taskId?: string
   project?: string
   disabled?: boolean
+  /** Why the relationships can't be changed, when the user can do something about it. */
+  disabledHint?: string
   relationships: Record<string, string>
   mutate: (intent: RelationshipIntent) => Promise<void>
 }>()
@@ -241,6 +244,7 @@ const entries = (kind: RelationshipCategory) => relationshipEntries(props.relati
 const label = (kind: RelationshipCategory) => relationshipCategories.find((entry) => entry.key === kind)?.label || kind
 // Tasks in other repos, read when the chips change; the other repo sends no events here.
 const crossRepo = ref<Record<string, CrossRepoTask>>({})
+const crossRepoError = ref('')
 const crossRepoRefs = computed(() =>
   [...new Set(relationshipCategories.flatMap(({ key }) => entries(key)).filter(crossRepoReference))].sort(),
 )
@@ -250,6 +254,7 @@ watch(
   async () => {
     const request = ++crossRepoRequest
     const refs = crossRepoRefs.value
+    crossRepoError.value = ''
     if (!refs.length) {
       crossRepo.value = {}
       return
@@ -257,8 +262,10 @@ watch(
     try {
       const result = await api.relationshipCrossRepo(refs)
       if (request === crossRepoRequest) crossRepo.value = result
-    } catch {
-      if (request === crossRepoRequest) crossRepo.value = {}
+    } catch (cause) {
+      if (request !== crossRepoRequest) return
+      crossRepo.value = {}
+      crossRepoError.value = errorText(cause)
     }
   },
   { immediate: true },

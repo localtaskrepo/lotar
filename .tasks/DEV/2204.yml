@@ -5,12 +5,14 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T23:48:55.141492+00:00
-modified: 2026-12-28T00:15:46.864055+00:00
+modified: 2026-12-28T00:15:51.351363+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1825
   - DEV-2203
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa21e0b39ad7d6ce55fc6506493f8dbde2dd4f0b1bd6ae83139f1a3a630ff10eb
 description: |-
   A lotar command whose `--tasks-dir` or `LOTAR_TASKS_DIR` names a folder that doesn't exist creates it, empty, and then answers as if the project had no tickets. Agents that guess a repo's path wrong read "No tasks found" or "Task not found" as the truth, and may file a duplicate. The folder that is left behind misleads the next agent too. Found in the friction pass DEV-2203.
 
@@ -69,3 +71,8 @@ history:
   - field: status
     old: Todo
     new: InProgress
+- at: 2026-12-28T00:15:51.351363+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa21e0b39ad7d6ce55fc6506493f8dbde2dd4f0b1bd6ae83139f1a3a630ff10eb

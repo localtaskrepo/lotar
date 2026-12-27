@@ -6,6 +6,7 @@
       tabindex="0"
       role="button"
       aria-label="Edit description"
+      :aria-disabled="readOnly || undefined"
       @click="startEditingDescription"
       @keydown.enter.prevent="startEditingDescription"
       @keydown.space.prevent="startEditingDescription"
@@ -53,7 +54,11 @@ import type { useTaskDescriptionEditor } from '../../composables/task-panel/useT
 import MarkdownContent from '../MarkdownContent.vue'
 import UiButton from '../UiButton.vue'
 
-const props = defineProps<{ state: ReturnType<typeof useTaskDescriptionEditor> }>()
+const props = defineProps<{
+  state: ReturnType<typeof useTaskDescriptionEditor>
+  /** An archived or deleted task: a click only says how to make it editable. */
+  readOnly?: boolean
+}>()
 
 const {
   task,

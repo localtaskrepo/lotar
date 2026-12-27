@@ -23,7 +23,7 @@
       <FeatureSlot v-if="taskId" name="timeline-head" :task-id="taskId" />
       <div class="task-panel__history-scroll" role="region" aria-label="Task timeline">
         <UiLoader v-if="loading && !entries.length" size="sm">Loading timeline…</UiLoader>
-        <p v-else-if="error" class="error">{{ error }}</p>
+        <p v-else-if="error" class="error" role="alert">{{ error }}</p>
         <ul v-else class="task-panel__history-list timeline">
           <li
             v-for="item in visibleEntries"

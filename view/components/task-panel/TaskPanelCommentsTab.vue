@@ -57,8 +57,8 @@
               >{{ formatDate(comment.date) }}
               <ReviewBadge v-if="comment.review" :review="comment.review" class="task-panel__comment-review-badge" />
             </div>
-            <div class="task-panel__comment-actions">
-              <template v-if="editingCommentIndex !== commentIndex">
+            <div v-if="!readOnly" class="task-panel__comment-actions">
+              <template v-if="editedIndex !== commentIndex">
                 <UiButton
                   variant="ghost"
                   type="button"
@@ -102,7 +102,7 @@
               </template>
             </div>
           </div>
-          <template v-if="editingCommentIndex !== commentIndex && comment.question">
+          <template v-if="editedIndex !== commentIndex && comment.question">
             <MarkdownContent :attachment-task-id="task.id" :source="questionPrompt(comment)" />
             <div
               v-if="answerOf(comment) && isAnswerVisible(comment)"
@@ -119,6 +119,7 @@
                   >
                 </div>
                 <UiButton
+                  v-if="!readOnly"
                   variant="ghost"
                   type="button"
                   class="task-panel__comment-action"
@@ -143,11 +144,11 @@
               v-else
               :spec="comment.question"
               :prompt="questionPrompt(comment)"
-              :busy="answeringQuestion === comment.date"
+              :busy="readOnly || answeringQuestion === comment.date"
               @answer="$emit('answer', comment, $event)"
             />
           </template>
-          <template v-else-if="editingCommentIndex !== commentIndex && comment.review">
+          <template v-else-if="editedIndex !== commentIndex && comment.review">
             <MarkdownContent
               v-if="reviewSummary(comment)"
               :attachment-task-id="task.id"
@@ -169,17 +170,17 @@
             </ul>
           </template>
           <MarkdownContent
-            v-else-if="editingCommentIndex !== commentIndex"
+            v-else-if="editedIndex !== commentIndex"
             :attachment-task-id="task.id"
             :source="comment.text"
           />
           <CommentReport
-            v-if="comment.report && editingCommentIndex !== commentIndex"
+            v-if="comment.report && editedIndex !== commentIndex"
             :report="comment.report"
             :commit-url="branding.commitUrl"
           />
           <textarea
-            v-if="editingCommentIndex === commentIndex"
+            v-if="editedIndex === commentIndex"
             :ref="onEditingTextareaRef"
             :value="editingCommentText"
             class="task-panel__comment-edit"
@@ -216,7 +217,7 @@
                 <span v-if="comment.author" class="task-panel__comment-author">{{ comment.author }} · </span
                 >{{ formatDate(comment.date) }} · deleted {{ formatDate(comment.deleted_at || '') }}
               </div>
-              <div class="task-panel__comment-actions">
+              <div v-if="!readOnly" class="task-panel__comment-actions">
                 <UiButton
                   variant="ghost"
                   type="button"
@@ -235,7 +236,7 @@
           </li>
         </ul>
       </div>
-      <div class="task-panel__comment-editor">
+      <div v-if="!readOnly" class="task-panel__comment-editor">
         <textarea :value="newComment" rows="3" placeholder="Add a comment…" @input="onNewCommentInput"></textarea>
         <UiButton
           class="task-panel__comment-submit"
@@ -282,6 +283,8 @@ const props = defineProps<{
   setEditingTextarea: (el: HTMLTextAreaElement | null) => void
   /** DEV-488: the `date` of the question an answer is being sent for. */
   answeringQuestion?: string | null
+  /** An archived or deleted task: its comments can only be read. */
+  readOnly?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -299,6 +302,9 @@ const emit = defineEmits<{
 
 const filter = useActivityFilter(COMMENT_FILTER_KEY)
 const branding = useBranding()
+
+/** The comment open for editing; an unsaved edit waits while the task is read-only. */
+const editedIndex = computed(() => (props.readOnly ? null : props.editingCommentIndex))
 
 /** Each comment with its stored index; deleted ones (DEV-809) are listed apart. */
 const indexedComments = computed(() => (props.task.comments || []).map((comment, index) => ({ comment, index })))

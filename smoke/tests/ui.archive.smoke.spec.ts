@@ -1,6 +1,7 @@
 import fs from 'fs-extra';
 import path from 'node:path';
 import { describe, it } from 'vitest';
+import { expectReadableTabs, seedReadableTask } from '../helpers/read-only-panel.js';
 import { startLotarServer } from '../helpers/server.js';
 import { withBrowser } from '../helpers/ui.js';
 import { SmokeWorkspace } from '../helpers/workspace.js';
@@ -89,6 +90,32 @@ describe('DEV-4 archive (actual backend/browser)', () => {
                         await page.close();
                     }
                 });
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
+
+    it('opens every tab of an archived ticket by mouse and keyboard, without a way to edit it (DEV-2180)', async ({
+        expect,
+    }) => {
+        const workspace = await SmokeWorkspace.create({ name: 'readable-arcr-' });
+        try {
+            const task = await seedReadableTask(workspace, 'ARCR');
+            await workspace.runLotar(['task', 'archive', task.id]);
+            const archivedPath = path.join(path.dirname(task.filePath), '@archive', path.basename(task.filePath));
+            const before = await fs.readFile(archivedPath, 'utf8');
+            const server = await startLotarServer(workspace);
+            try {
+                await withBrowser({}, async (context) => {
+                    const page = await context.newPage();
+                    await page.goto(`${server.url}/task/${task.id}`, { waitUntil: 'domcontentloaded' });
+                    await expect.poll(() => page.getByTestId('task-archived-banner').isVisible()).toBe(true);
+                    await expectReadableTabs(page, expect, 'Unarchive');
+                });
+                expect(await fs.readFile(archivedPath, 'utf8')).toBe(before);
             } finally {
                 await server.stop();
             }

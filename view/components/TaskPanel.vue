@@ -187,53 +187,15 @@
               </div>
             </div>
             <form class="task-panel__form" @submit.prevent="handleSubmit">
-              <!-- DEV-92 / DEV-4: deleted and archived tasks are read-only; the
-                   fieldset disables every nested form control in one place.
-                   Mutations are also rejected server-side. -->
-              <fieldset class="task-panel__form-fieldset" :disabled="isReadOnly">
-                <TaskPanelSummarySection
-                  class="task-panel__main"
-                  :part="splitLayout ? 'title' : 'all'"
-                  :form="form"
-                  :mode="mode"
-                  :projects="projects"
-                  :project-label="projectLabel"
-                  :types="typeOptions"
-                  :statuses="statusOptions"
-                  :priorities="priorityOptions"
-                  @fieldBlur="handleFieldBlur"
-                  @projectChange="handleProjectChange"
-                  @updateStatus="updateStatus"
-                />
-
-                <fieldset class="task-panel__group task-panel__main">
-                  <legend>Details</legend>
-                  <TaskPanelDescription :state="descriptionEditor" />
-                  <TaskPanelAttachments :state="attachmentsState" />
-                  <TaskPanelTagEditor
-                    v-if="!splitLayout"
-                    ref="tagEditorRef"
-                    :tags="form.tags"
-                    :configured-tags="configTagOptions"
-                    :known-tags="knownTags"
-                    :allow-custom-tags="allowCustomTags"
-                    :project="form.project"
-                    @update:tags="setTags"
-                    @discoveredTags="mergeKnownTags"
-                  />
-                </fieldset>
-
-                <TaskPanelChildrenSection
-                  v-if="mode === 'edit' && task.child_progress?.total"
-                  class="task-panel__main"
-                  :progress="task.child_progress"
-                />
-
-                <!-- DEV-239: the right-hand column of the large view; flat in the side panel. -->
-                <div class="task-panel__side">
+              <div class="task-panel__form-layout">
+                <!-- DEV-92 / DEV-4: deleted and archived tasks are read-only; the
+                     fieldset disables every nested form control in one place.
+                     Mutations are also rejected server-side. The activity tabs
+                     stay outside: they can be read, and hide their own edits (DEV-2180). -->
+                <fieldset class="task-panel__form-fieldset" :disabled="isReadOnly">
                   <TaskPanelSummarySection
-                    v-if="splitLayout"
-                    part="fields"
+                    class="task-panel__main"
+                    :part="splitLayout ? 'title' : 'all'"
                     :form="form"
                     :mode="mode"
                     :projects="projects"
@@ -245,17 +207,13 @@
                     @projectChange="handleProjectChange"
                     @updateStatus="updateStatus"
                   />
-                  <TaskPanelOwnershipSection
-                    :labelled="splitLayout"
-                    :form="form"
-                    :ordered-known-users="orderedKnownUsers"
-                    :whoami="whoami"
-                    :profiles="assigneeProfiles"
-                    @setOwner="setOwner"
-                    @fieldBlur="handleFieldBlur"
-                  />
-                  <div v-if="splitLayout" class="task-panel__group">
+
+                  <fieldset class="task-panel__group task-panel__main">
+                    <legend>Details</legend>
+                    <TaskPanelDescription :state="descriptionEditor" :read-only="isReadOnly" />
+                    <TaskPanelAttachments :state="attachmentsState" />
                     <TaskPanelTagEditor
+                      v-if="!splitLayout"
                       ref="tagEditorRef"
                       :tags="form.tags"
                       :configured-tags="configTagOptions"
@@ -265,44 +223,89 @@
                       @update:tags="setTags"
                       @discoveredTags="mergeKnownTags"
                     />
+                  </fieldset>
+
+                  <TaskPanelChildrenSection
+                    v-if="mode === 'edit' && task.child_progress?.total"
+                    class="task-panel__main"
+                    :progress="task.child_progress"
+                  />
+
+                  <!-- DEV-239: the right-hand column of the large view; flat in the side panel. -->
+                  <div class="task-panel__side">
+                    <TaskPanelSummarySection
+                      v-if="splitLayout"
+                      part="fields"
+                      :form="form"
+                      :mode="mode"
+                      :projects="projects"
+                      :project-label="projectLabel"
+                      :types="typeOptions"
+                      :statuses="statusOptions"
+                      :priorities="priorityOptions"
+                      @fieldBlur="handleFieldBlur"
+                      @projectChange="handleProjectChange"
+                      @updateStatus="updateStatus"
+                    />
+                    <TaskPanelOwnershipSection
+                      :labelled="splitLayout"
+                      :form="form"
+                      :ordered-known-users="orderedKnownUsers"
+                      :whoami="whoami"
+                      :profiles="assigneeProfiles"
+                      @setOwner="setOwner"
+                      @fieldBlur="handleFieldBlur"
+                    />
+                    <div v-if="splitLayout" class="task-panel__group">
+                      <TaskPanelTagEditor
+                        ref="tagEditorRef"
+                        :tags="form.tags"
+                        :configured-tags="configTagOptions"
+                        :known-tags="knownTags"
+                        :allow-custom-tags="allowCustomTags"
+                        :project="form.project"
+                        @update:tags="setTags"
+                        @discoveredTags="mergeKnownTags"
+                      />
+                    </div>
+
+                    <TaskPanelSprintsSection
+                      v-if="sprintsLoading || hasSprints"
+                      :loading="sprintsLoading"
+                      :assigned-sprints="assignedSprints"
+                      :assigned-sprint-notice="assignedSprintNotice"
+                      :state="sprintAssignment"
+                    />
+
+                    <TaskPanelReleasesSection
+                      v-if="releaseList.length || form.releases.length"
+                      :releases="form.releases"
+                      :release-list="releaseList"
+                      :loading="releasesLoading"
+                      :disabled="isReadOnly"
+                      @update:releases="setReleases"
+                    />
+
+                    <FeatureSlot name="task-panel-cost" v-if="mode === 'edit' && task.id" :task-id="task.id" />
+
+                    <TaskPanelCustomFieldsSection
+                      :custom-fields="customFields"
+                      :custom-field-keys="customFieldKeys"
+                      :new-field-key="newField.key"
+                      :new-field-value="newField.value"
+                      :allow-new-fields="allowNewCustomFields"
+                      :version-fields="configVersionFields"
+                      :known-values="knownFieldValues"
+                      @updateCustomFieldKey="updateCustomFieldKey"
+                      @updateCustomFieldValue="updateCustomFieldValue"
+                      @updateNewFieldKey="updateNewFieldKey"
+                      @updateNewFieldValue="updateNewFieldValue"
+                      @addField="addField"
+                      @removeField="removeField"
+                      @commit="commitCustomFields"
+                    />
                   </div>
-
-                  <TaskPanelSprintsSection
-                    v-if="sprintsLoading || hasSprints"
-                    :loading="sprintsLoading"
-                    :assigned-sprints="assignedSprints"
-                    :assigned-sprint-notice="assignedSprintNotice"
-                    :state="sprintAssignment"
-                  />
-
-                  <TaskPanelReleasesSection
-                    v-if="releaseList.length || form.releases.length"
-                    :releases="form.releases"
-                    :release-list="releaseList"
-                    :loading="releasesLoading"
-                    :disabled="isReadOnly"
-                    @update:releases="setReleases"
-                  />
-
-                  <FeatureSlot name="task-panel-cost" v-if="mode === 'edit' && task.id" :task-id="task.id" />
-
-                  <TaskPanelCustomFieldsSection
-                    :custom-fields="customFields"
-                    :custom-field-keys="customFieldKeys"
-                    :new-field-key="newField.key"
-                    :new-field-value="newField.value"
-                    :allow-new-fields="allowNewCustomFields"
-                    :version-fields="configVersionFields"
-                    :known-values="knownFieldValues"
-                    @updateCustomFieldKey="updateCustomFieldKey"
-                    @updateCustomFieldValue="updateCustomFieldValue"
-                    @updateNewFieldKey="updateNewFieldKey"
-                    @updateNewFieldValue="updateNewFieldValue"
-                    @addField="addField"
-                    @removeField="removeField"
-                    @commit="commitCustomFields"
-                  />
-                </div>
+                </fieldset>
 
                 <section class="task-panel__group task-panel__activity task-panel__main">
                   <div class="task-panel__tabs" role="tablist">
@@ -332,6 +335,7 @@
                     :format-date="formatDate"
                     :set-editing-textarea="setEditingCommentTextarea"
                     :answering-question="answeringQuestion"
+                    :read-only="isReadOnly"
                     @reload="reloadTask"
                     @startEdit="startEditComment"
                     @saveEdit="saveCommentEdit"
@@ -351,6 +355,7 @@
                     :task-id="task.id"
                     :project="form.project"
                     :disabled="isReadOnly || !ready"
+                    :disabled-hint="relationshipsHint"
                     :mutate="mutateRelationship"
                   />
 
@@ -380,6 +385,7 @@
                     v-else
                     :mode="mode"
                     :task="task"
+                    :read-only="isReadOnly"
                     :project-config="projectConfig"
                     :attachments-dir="attachmentsDir"
                     :hovered-reference-code="hoveredReferenceCode"
@@ -413,7 +419,7 @@
                     {{ submitting ? 'Creating…' : 'Create task' }}
                   </UiButton>
                 </footer>
-              </fieldset>
+              </div>
             </form>
           </section>
 
@@ -725,6 +731,10 @@ const {
   hardDeleteDialogOpen,
   rejectDeletedMutation,
 } = lifecycle
+const relationshipsHint = computed(() => {
+  if (!isReadOnly.value) return undefined
+  return `${isDeleted.value ? 'Restore' : 'Unarchive'} this task before changing relationships.`
+})
 
 // DEV-92: external delete/restore while this task's panel is open. The host
 // bumps `lifecycleReload` from the SHARED store's reactivity (no duplicate
@@ -1066,21 +1076,21 @@ watch(
 }
 
 /* DEV-92: read-only shell + trash banner for deleted tasks. */
-.task-panel__form-fieldset {
-  border: 0;
-  margin: 0;
-  padding: 0;
+.task-panel__form-layout {
   min-width: 0;
   display: flex;
   flex-direction: column;
   gap: var(--space-4, 1rem);
 }
 
+.task-panel__form-fieldset,
 .task-panel__side {
   display: contents;
 }
 
-.task-panel__form-fieldset:disabled {
+/* Neither the fieldset nor the side column has a box of its own to dim. */
+.task-panel__form-fieldset:disabled > .task-panel__main,
+.task-panel__form-fieldset:disabled > .task-panel__side > * {
   opacity: 0.75;
 }
 
@@ -1237,7 +1247,7 @@ watch(
   container-type: size;
 }
 
-.task-panel--split .task-panel__form-fieldset {
+.task-panel--split .task-panel__form-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
   grid-template-rows: repeat(4, auto) 1fr;

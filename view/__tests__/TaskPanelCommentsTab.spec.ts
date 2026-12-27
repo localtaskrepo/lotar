@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { TaskComment } from '../api/types'
 import TaskPanelCommentsTab from '../components/task-panel/TaskPanelCommentsTab.vue'
 
-function mountTab(comments: TaskComment[]) {
+function mountTab(comments: TaskComment[], extra: Record<string, unknown> = {}) {
     return mount(TaskPanelCommentsTab, {
         props: {
             mode: 'edit',
@@ -15,6 +15,7 @@ function mountTab(comments: TaskComment[]) {
             editingCommentSubmitting: false,
             formatDate: (input: string) => input,
             setEditingTextarea: () => {},
+            ...extra,
         },
         global: { stubs: { MarkdownContent: { props: ['source'], template: '<p>{{ source }}</p>' } } },
     })
@@ -228,5 +229,39 @@ describe('TaskPanelCommentsTab (DEV-1442)', () => {
         const tasks = wrapper.findAll('.md').map((md) => md.attributes('data-task'))
         expect(tasks.length).toBeGreaterThan(1)
         expect(tasks.every((task) => task === 'DEV-7')).toBe(true)
+    })
+})
+
+describe('TaskPanelCommentsTab of an archived or deleted task (DEV-2180)', () => {
+    const question = (date: string, text: string): TaskComment => ({
+        date,
+        author: 'claude',
+        text,
+        question: { options: [{ key: 'y', label: 'Yes' }] },
+    })
+    const comments: TaskComment[] = [
+        { date: '2026-01-01', author: 'claude', text: 'a comment' },
+        question('2026-01-02', 'open?'),
+        question('2026-01-03', 'answered?'),
+        { date: '2026-01-04', author: 'mallox', text: '', answer: { to: '2026-01-03', choice: ['y'] } },
+        { date: '2026-01-05', author: 'claude', text: 'gone', deleted_at: '2026-01-06' },
+    ]
+
+    it('reads everything and offers no edit, also for a comment that was being edited', async () => {
+        const wrapper = mountTab(comments, { readOnly: true, editingCommentIndex: 0, editingCommentText: 'draft' })
+        await wrapper.get('[data-testid="comments-deleted-toggle"]').trigger('click')
+        expect(wrapper.text()).toContain('a comment')
+        expect(wrapper.get('[data-testid="comment-deleted"]').text()).toContain('gone')
+
+        const enabled = wrapper
+            .findAll('button:not(:disabled), textarea:not(:disabled), input:not(:disabled)')
+            .filter((control) => !control.element.closest('.task-panel__activity-filter'))
+            .map((control) => control.attributes('aria-label') || control.text())
+        expect(enabled).toEqual(['Refresh comments', 'Hide 1 deleted'])
+
+        await wrapper.setProps({ readOnly: false })
+        expect(wrapper.get<HTMLTextAreaElement>('.task-panel__comment-edit').element.value).toBe('draft')
+        expect(wrapper.find('[data-testid="answer-delete"]').exists()).toBe(true)
+        expect(wrapper.find('[data-testid="comment-restore"]').exists()).toBe(true)
     })
 })

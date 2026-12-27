@@ -148,6 +148,6 @@ describe('TaskPanel side panel and large view (DEV-239)', () => {
         const wrapper = await mountPanel({ taskId: 'A-1' })
         const side = wrapper.get('.task-panel__side')
         expect(side.text()).toContain('Ownership')
-        expect(wrapper.findAll('.task-panel__form-fieldset > .task-panel__main').length).toBeGreaterThanOrEqual(3)
+        expect(wrapper.findAll('.task-panel__main').length).toBeGreaterThanOrEqual(4)
     })
 })
