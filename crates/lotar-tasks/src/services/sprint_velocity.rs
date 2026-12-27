@@ -94,7 +94,6 @@ pub struct SprintVelocityResponse {
     pub average_velocity: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub average_completion_ratio: Option<f64>,
-    #[serde(skip_serializing_if = "Vec::is_empty", default)]
     pub entries: Vec<SprintVelocityEntryPayload>,
 }
 

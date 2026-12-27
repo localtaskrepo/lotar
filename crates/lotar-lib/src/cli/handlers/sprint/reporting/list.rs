@@ -125,7 +125,6 @@ struct SprintListPayload {
     status: &'static str,
     count: usize,
     truncated: bool,
-    #[serde(skip_serializing_if = "Vec::is_empty", default)]
     sprints: Vec<SprintSummary>,
     #[serde(skip_serializing_if = "Vec::is_empty", default)]
     missing_sprints: Vec<u32>,

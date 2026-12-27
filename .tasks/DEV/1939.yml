@@ -1,12 +1,58 @@
 title: 'Spare pass (2026-12-25T07, round 28): repo health and quality for @localtaskrepo/lotar'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-27T01:05:21.714128+00:00
-modified: 2026-12-27T01:05:22.567280+00:00
+modified: 2026-12-27T01:32:25.651065+00:00
 effort: 1.71pt
+relationships:
+  related:
+  - DEV-1940
+  - DEV-1423
+comments:
+- date: 2026-12-27T01:31:51.037571+00:00
+  author: claude
+  text: |-
+    **Found one bug and filed a ticket for it. No code changed, so there is nothing to commit or merge.**
+
+    - **DEV-1940 (Medium):** REST and MCP create a ticket under the project exactly as typed. With project `DE`, `"project":"de"` answers with the ID `de-2`, which `lotar show` can't find; added to a sprint, the ticket is missing from that sprint. The project's name (`Delta`) starts a second project. `lotar add` does it right. Reproduced in scratch projects.
+    - **Known:** `AGENTS.md` is at 8.0 KB, `.tasks/DEV/automation.yml` is 2 commits behind the standards copy, DEV-1423 is past its due date (2026-12-24), and `knip` lists 8 unused exported types.
+    - **Tried without finding a bug:** `verify`, `task move`, checkboxes, references and attachments, question comments, version fields, archive.
+
+    **Not looked at:** the web UI in a browser, test coverage as a whole, dependency updates without a security alert, a full comparison of docs and code, and the four named skills step by step.
+
+    Filed: DEV-1940
+  report:
+    checks:
+    - command: npm audit --omit=dev
+      result: passed
+    - command: cargo deny check advisories
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: GitHub alerts (Dependabot, code scanning, secret scanning)
+      result: passed
+      reason: 0 open
+    - command: npx knip
+      result: failed
+      reason: 8 unused exported types, known from earlier passes
+    - command: node scripts/repos.ts lotar
+      result: failed
+      reason: 3 known lines, named in the comment
+    - command: CI on main
+      result: not_run
+      reason: Quality Assurance, Coverage and CodeQL for the newest commit were still in progress
+    - command: node scripts/scorecard.ts
+      result: not_run
+      reason: it measures agent work, not this repo
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+    next: None here; DEV-1940 waits for the planner
+  job: job-20261227T010522.767Z-63
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab5899aa95f0a581a9d5a34957d08e9d62dcb69282e848bb4117fce5d222a183e
 description: |-
   Spare-work pass (repo) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -38,3 +84,33 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T01:28:13.445906+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T01:28:18.092363+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab5899aa95f0a581a9d5a34957d08e9d62dcb69282e848bb4117fce5d222a183e
+- at: 2026-12-27T01:31:40.066543+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1940"]}'
+- at: 2026-12-27T01:31:52.031806+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1423"]}'
+- at: 2026-12-27T01:32:25.651065+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

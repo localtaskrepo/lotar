@@ -1,10 +1,11 @@
 title: lotar init prints validation warnings and errors with the sign twice (⚠️  ⚠️, ❌ ❌)
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-27T00:37:14.876552+00:00
-modified: 2026-12-27T00:37:39.607316+00:00
+modified: 2026-12-27T01:36:00.598427+00:00
 effort: 2.25pt
 relationships:
   depends_on:
@@ -26,6 +27,7 @@ description: |-
   - [ ] A test that failed before the fix checks the init output.
 tags:
 - cli
+- spare
 history:
 - at: 2026-12-27T00:37:33.668677+00:00
   actor: claude
@@ -37,3 +39,20 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1933"]}'
+- at: 2026-12-27T01:27:49.511473+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-27T01:27:49.892064+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T01:36:00.598427+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress

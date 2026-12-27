@@ -57,7 +57,7 @@ describe('records of several folders (DEV-1575)', () => {
             missing_sprints: [9],
         })
         const response = await api.sprintList()
-        expect(response.missing_sprints.map((key) => [recordId(key), projectsOfRecord(key)])).toEqual([
+        expect(response.missing_sprints!.map((key) => [recordId(key), projectsOfRecord(key)])).toEqual([
             [9, ['SECOND', 'THIRD']],
         ])
         return response.sprints as [SprintListItem, SprintListItem]

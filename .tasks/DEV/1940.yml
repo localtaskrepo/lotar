@@ -1,0 +1,61 @@
+title: 'REST and MCP create a ticket under the project exactly as typed: de gives de-2, which its sprint can''t find, and a project name starts a second project'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T01:31:39.077996+00:00
+modified: 2026-12-27T01:32:06.239254+00:00
+effort: 2.25pt
+relationships:
+  related:
+  - DEV-1921
+  - DEV-1694
+  - DEV-1939
+description: |-
+  REST `POST /api/tasks/add` and MCP `task_create` use the `project` value as the folder name, exactly as typed. `lotar add -p` looks the project up first, so `-p de` and `-p Delta` both find project `DE` (name `Delta`). Found in the spare pass DEV-1939 with 0.18.0-next.50 on macOS, in scratch projects.
+
+  ## What happens
+  With project `DE`, named `Delta`:
+
+  - **Lowercase prefix:** `task_create` with `"project":"de"` writes `.tasks/DE/2.yml`, but answers with the ID `de-2`. `lotar show de-2` then says "not found"; only `DE-2` works. REST answers the same way.
+  - **With a sprint:** adding `"sprints":[1]` stores `de-2` in the sprint file. `lotar list sprint:1` and `lotar sprint show 1` don't have the ticket, and `lotar sprint backlog` still lists it. `lotar verify` reports nothing.
+  - **With a link:** adding `"relationships":{"depends_on":["DE-1"]}` fails after 2 seconds with "Storage lock … is still busy". No other process was writing; it probably waits for a lock it holds itself, as in DEV-1921.
+  - **Project name:** `"project":"Delta"` creates a second project folder `.tasks/Delta`, also named `Delta`, and the ticket `Delta-1`. `GET /api/projects/list` then shows two projects called Delta.
+  - **New project:** `"project":"zz"` creates folder `zz` and ticket `zz-1`; `lotar add -p zz` creates `ZZ-1`.
+
+  On a case-sensitive disk (Linux), `de` should create a second project next to `DE`. That was read in the code, not run.
+
+  ## Where
+  - `TaskService::resolve_create_project` in `crates/lotar-tasks/src/services/task_service.rs` returns an explicit project unchanged. Its callers: `create_with` in the same file, `finding_service.rs`, `instance_writes.rs` and MCP `handlers/tasks.rs`.
+  - The CLI uses `resolve_project_input` (`crates/lotar-core/src/utils/project.rs`) in `AddHandler::choose_project`, and passes the typed name on as `project_name`, so a new project is found by that name later.
+  - DEV-1921 (being merged) fixes the same mistake for `task move`.
+
+  ## Done when
+  - [ ] REST `tasks/add` (in the body and as `?project=`) and MCP `task_create` with `de` or `Delta` create the ticket in `DE`. The answer, the sprint and release files and the links all say `DE-<n>`, on macOS and Linux.
+  - [ ] The same call with `relationships` succeeds, and the linked ticket gets its side of the link.
+  - [ ] The same holds with `finding` and `bundle`, and for a create sent through a hub.
+  - [ ] An explicit name that no project has starts a new project with the same prefix and saved name as `lotar add -p <name>`.
+  - [ ] A create without `project` picks the same project as today, and an exact prefix works as before.
+  - [ ] Failing tests first, for REST and MCP: lowercase prefix with a sprint, lowercase prefix with a link, and project name.
+  - [ ] `docs/help/mcp-tools.md` (`task_create`, Project) and `docs/help/api-quick-reference.md` say that `project` takes a prefix in any letter case or a project name.
+tags:
+- api
+- spare
+history:
+- at: 2026-12-27T01:31:42.155155+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt
+- at: 2026-12-27T01:32:05.964088+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: api
+    new: api, spare
+- at: 2026-12-27T01:32:06.239254+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

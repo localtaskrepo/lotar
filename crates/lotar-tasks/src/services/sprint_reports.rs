@@ -240,7 +240,6 @@ pub struct SprintCalendarResponse {
     pub count: usize,
     pub truncated: bool,
     pub skipped_complete: bool,
-    #[serde(skip_serializing_if = "Vec::is_empty", default)]
     pub sprints: Vec<SprintCalendarEntryPayload>,
 }
 

@@ -121,7 +121,6 @@ struct SprintBacklogResponse {
     status: &'static str,
     count: usize,
     truncated: bool,
-    #[serde(skip_serializing_if = "Vec::is_empty", default)]
     tasks: Vec<SprintBacklogEntry>,
     #[serde(skip_serializing_if = "Vec::is_empty", default)]
     missing_sprints: Vec<u32>,

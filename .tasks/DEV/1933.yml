@@ -1,11 +1,10 @@
 title: lotar init --global saves a default status that isn't in its list without a warning
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T00:11:07.323809+00:00
-modified: 2026-12-27T00:38:08.220491+00:00
+modified: 2026-12-27T01:27:24.070396+00:00
 effort: 2.28pt
 relationships:
   blocks:
@@ -15,6 +14,7 @@ relationships:
   - DEV-1934
   - DEV-1937
   - DEV-1927
+  - DEV-1523
 comments:
 - date: 2026-12-27T00:21:54.333189+00:00
   author: claude
@@ -54,9 +54,49 @@ comments:
     - **Reran:** `cargo nextest run --cargo-profile dev --workspace --all-features -E 'test(/init/)'` (61 passed) and the `validate` tests (65 passed), `cargo clippy --workspace --all-targets --all-features -D warnings`, `rustfmt --check`, `prettier --check docs/help/config.md`: all passed. I didn't rerun the new tests against the code before the fix; reading the old `init_global` (no validator) shows they would fail.
     - **Minor, filed:** [DEV-1937](https://lotar.pyxzl.net/task/DEV-1937): init prints each warning and error with its sign twice (`⚠️  ⚠️`). This comes from `report_validation`, which the project init already had; it depends on this ticket.
   job: job-20261227T002217.173Z-20
+- date: 2026-12-27T01:24:04.189661+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1933` is in `main`.
+
+    - Rebased `agent/DEV-1933` onto `main` (`ac72f3200734`): `140179e94ab2`
+    - Waited 12 s after CI for the merge of DEV-1934 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 37 min on `140179e94ab2`: https://github.com/localtaskrepo/lotar/actions/runs/52033621112
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1933` onto `main` (`90ffdeef31d6`): `12ee2ba60d8a`
+    - The CI run passed on `140179e94ab2`, and the rebase onto `main` was clean: `12ee2ba60d8a` landed without a new run
+    - Fast-forwarded `main` to `12ee2ba60d8a`
+    - Amended the pending `.tasks` changes into the merged commit: `779f65d34c61`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 779f65d34
+      what: DEV-1933 lotar init --global saves a default status that isn't in its list without a warning
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52033621112, on `140179e94ab2` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52033621112, on `140179e94ab2` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52033621112, on `140179e94ab2` before a clean rebase'
+- date: 2026-12-27T01:27:09.303700+00:00
+  author: automation
+  text: DEV-1933 is on main (`@localtaskrepo/lotar` at `779f65d34`, `step lotar` at `779f65d34`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 779f65d34c61d66c41d8b11d09a8eb3f715e76d8
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae281cce4cd1b9bf8f0e5401b78bbe8762ead2ca8bdeee5156c8f53509d439139
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa47f5d33874aa0e5cd6aed4f7767745db23b053bfbbda600c3313a82df44d1b6
+releases:
+- 34
 description: |-
   `lotar init --global` writes its config without checking it, so a default that isn't in its list is saved without a word. A project init validates the same settings and warns.
 
@@ -157,5 +197,44 @@ history:
     new: '@merge'
   - field: tags
     old: spare, review-passed
+    new: spare
+- at: 2026-12-27T01:24:06.124676+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2026-12-27T01:27:07.437365+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T01:27:10.228487+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T01:27:12.647051+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-27T01:27:16.095867+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T01:27:22.198734+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T01:27:24.070396+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
     new: spare
 fix_provider: claude

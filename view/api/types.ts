@@ -917,7 +917,7 @@ export interface SprintBacklogResponse {
     status: string
     count: number
     truncated: boolean
-    tasks?: SprintBacklogItem[]
+    tasks: SprintBacklogItem[]
     missing_sprints?: number[]
     integrity?: SprintIntegrityDiagnostics
 }
@@ -1087,7 +1087,7 @@ export interface SprintListResponse {
     limit: number
     offset: number
     sprints: SprintListItem[]
-    missing_sprints: number[]
+    missing_sprints?: number[]
     integrity?: SprintIntegrityDiagnostics
     /** On a hub: every served folder, in the order the records are listed. */
     folders?: RecordFolder[]

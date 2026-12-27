@@ -198,7 +198,7 @@ pub struct SprintBacklogResponse {
     pub status: String,
     pub count: usize,
     pub truncated: bool,
-    #[serde(skip_serializing_if = "Vec::is_empty", default)]
+    #[serde(default)]
     pub tasks: Vec<SprintBacklogItem>,
     #[serde(skip_serializing_if = "Vec::is_empty", default)]
     pub missing_sprints: Vec<u32>,
@@ -279,7 +279,7 @@ pub struct SprintListResponse {
     pub count: usize,
     pub limit: usize,
     pub offset: usize,
-    #[serde(skip_serializing_if = "Vec::is_empty", default)]
+    #[serde(default)]
     pub sprints: Vec<SprintListItem>,
     #[serde(skip_serializing_if = "Vec::is_empty", default)]
     pub missing_sprints: Vec<u32>,

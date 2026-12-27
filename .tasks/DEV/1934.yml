@@ -1,17 +1,17 @@
 title: config templates, config normalize and init --dry-run print text that isn't JSON with --format json
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T00:27:15.181202+00:00
-modified: 2026-12-27T01:23:32.071037+00:00
+modified: 2026-12-27T01:27:49.013688+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1932
   - DEV-1928
   - DEV-1933
+  - DEV-1523
 comments:
 - date: 2026-12-27T00:44:34.480975+00:00
   author: claude
@@ -99,9 +99,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52035844137, on `f169d10d02cb` before a clean rebase'
+- date: 2026-12-27T01:27:37.253909+00:00
+  author: automation
+  text: DEV-1934 is on main (`@localtaskrepo/lotar` at `90ffdeef3`, `step lotar` at `779f65d34`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 90ffdeef31d6c5e595d586028af8a7b48221fa71
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3c623f90a97c4d3bf1f527e5a6d266df11582c74412d8a5b8f4ee2221e211d1e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abcaf44ff3ac4215b76ba51b4b654fa3a786256f67c2ba4af4bcca582e159766e
+releases:
+- 34
 description: |-
   With `--format json`, three commands print lines on stdout that aren't JSON, so a script or `jq` fails on them. `docs/help/main.md` promises "structured payloads for scripts" for this flag. Found in the spare pass DEV-1932 with `0.18.0-next.50`.
 
@@ -132,7 +144,6 @@ description: |-
 tags:
 - cli
 - spare
-- live-pending
 history:
 - at: 2026-12-27T00:27:43.683308+00:00
   actor: claude
@@ -209,4 +220,37 @@ history:
   - field: tags
     old: cli, spare
     new: cli, spare, live-pending
+- at: 2026-12-27T01:27:36.342012+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T01:27:37.811892+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T01:27:40.009215+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-pending
+    new: cli, spare, live-closing
+- at: 2026-12-27T01:27:43.139942+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T01:27:47.424528+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T01:27:49.013688+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-closing
+    new: cli, spare
 fix_provider: claude

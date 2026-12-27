@@ -1,11 +1,11 @@
 title: 'lotar task move --to with a lowercase prefix breaks the old ID on macOS: the redirect points to cd-1 instead of CD-1'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-26T23:16:20.917566+00:00
-modified: 2026-12-27T00:17:26.484789+00:00
+modified: 2026-12-27T01:31:40.065831+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -13,6 +13,7 @@ relationships:
   - DEV-1914
   - DEV-1925
   - DEV-1930
+  - DEV-1940
 comments:
 - date: 2026-12-26T23:26:08.512629+00:00
   author: claude
@@ -55,6 +56,33 @@ comments:
 
     - Copied unchanged from this branch (`aab9a6890`), at the same place; a trial merge of both branches has no conflict.
     - If a rework here changes that function, `history.rs` uses it too once DEV-1925 lands.
+- date: 2026-12-27T01:24:09.688082+00:00
+  author: automation
+  text: 'The queued @review job waits: T3 Code still runs the thread https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A158929333d83d48030051a6e241e7b24497e3033073d37dcfde06efac10a46fc of the job job-20261226T232650.363Z-42. The job starts once the thread ends.'
+- date: 2026-12-27T01:24:18.404138+00:00
+  author: automation
+  text: 'T3 Code runs the thread https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A158929333d83d48030051a6e241e7b24497e3033073d37dcfde06efac10a46fc of the job job-20261226T232650.363Z-42 again, with no lotar job (it resumed a turn a restart or a usage limit cut off, or someone wrote in the thread). lotar takes it over as the job job-20261227T012418.370Z-75: DEV-1921 goes back to @review, and the job''s end rules run when the thread''s run ends.'
+- date: 2026-12-27T01:26:21.347363+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed**: `aab9a6890` on `agent/DEV-1921` (6 files), `crates/lotar-core/src/utils/project.rs`, `crates/lotar-tasks/src/services/task_move.rs`, `crates/lotar-lib/src/cli/handlers/task/move_task.rs`, `crates/lotar-lib/tests/dev183_move_test.rs`, `docs/help/task.md`, and `TaskId::locate` / `moves::follow` in `crates/lotar-core/src/storage/`.
+    - **Done when**: all items hold. `move_task` resolves `--to` via `find_project` (canonical folder spelling on macOS and Linux) before taking locks, so CLI, `--dry-run`, REST `POST /api/tasks/move`, and MCP `task_move` agree, same-project moves fail immediately, and unknown targets write nothing. `record_move` resolves prefixes via `project_folder` and repairs redirects whose target has no exact-case file (`TaskId::locate`) while preserving stub fields and refusing live tasks (including empty `moved_to`) or redirects to existing tickets.
+    - **Checks**: ran `node ~/Development/standards/scripts/worktree.ts create`, `npm run lint`, `npm run test:changed`, and `cargo nextest run --cargo-profile dev -E 'test(/project/) | test(/move/)'` — all passed, worktree clean.
+    - **Findings**: none; no follow-up tickets filed.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/project/) | test(/move/)'
+      result: passed
+    - command: Linux run and full suites
+      result: not_run
+      reason: merge runs them on GitHub Actions
+  job: job-20261227T012418.370Z-75
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad1a6080ac64e470548fd20abb528d61a5b1bbf573734f61339c5efbd64437d78
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A158929333d83d48030051a6e241e7b24497e3033073d37dcfde06efac10a46fc
@@ -152,4 +180,27 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1930"]}'
+- at: 2026-12-27T01:26:21.700635+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: spare, job-paused
+    new: spare, job-paused, review-passed
+- at: 2026-12-27T01:26:40.308560+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, job-paused, review-passed
+    new: spare, job-paused
+- at: 2026-12-27T01:31:40.065831+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1940"]}'
 fix_provider: claude

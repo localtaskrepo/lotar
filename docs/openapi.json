@@ -8529,7 +8529,8 @@
           "total",
           "count",
           "limit",
-          "offset"
+          "offset",
+          "sprints"
         ]
       },
       "ProjectListResponse": {
@@ -8815,7 +8816,8 @@
         "required": [
           "status",
           "count",
-          "truncated"
+          "truncated",
+          "tasks"
         ]
       },
       "SprintUpdateRequest": {
@@ -9440,7 +9442,8 @@
           "status",
           "metric",
           "count",
-          "truncated"
+          "truncated",
+          "entries"
         ]
       },
       "SprintIntegrityDiagnostics": {
