@@ -1,11 +1,11 @@
 title: MCP task_list past the last page says 'Showing tasks 0–2 of 2 (page 2 of 1)' although it returns none
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T06:19:48.519863+00:00
-modified: 2026-12-27T06:23:49.452004+00:00
+modified: 2026-12-27T06:25:46.851805+00:00
 effort: 2.23pt
 relationships:
   related:
@@ -40,6 +40,27 @@ comments:
       reason: the merge runs them
     next: Review, then merge
   job: job-20261227T062009.184Z-7
+- date: 2026-12-27T06:25:30.903528+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** ticket, "Done when", fix comment, `0ca892502` diff, `handle_task_list` in `crates/lotar-lib/src/mcp/server/handlers/tasks.rs:1173`, recent commits to it on `main`.
+    - **Fix:** new `page.is_empty()` branch after `total == 0`; `limit` is always ≥1, so it only hits at `cursor >= total`. Message names cursor, total and `cursor=0`; no "Showing" or "page X of Y". Other four messages unchanged; `shown_start` simplification is safe since empty pages no longer reach it.
+    - **Fields:** unchanged; test asserts all of them at cursor 3 and 9.
+    - **Test before fix:** the old code gave `Showing tasks 0–3 of 3 …`, which the new `assert_eq` rejects.
+    - **No docs** quote the message (`grep "Showing tasks"` in `docs`, `view`).
+    - **Reran:** `cargo nextest run -E 'test(task_list_pagination)'` passed; `-E 'test(/mcp/)'` 214 passed; `npm run lint` passed; `rustfmt --check` on both files passed.
+    - **Note:** `cargo nextest -p lotar-lib` alone does not compile the integration binary (feature unification, same on main); workspace run is fine. Not part of this change.
+    - **Findings:** none.
+  job: job-20261227T062329.675Z-10
+- date: 2026-12-27T06:25:36.959858+00:00
+  author: claude
+  text: |-
+    Review: passed (correction to the note above)
+
+    - I did not check that `cargo nextest -p lotar-lib` also fails to compile on `main`: "same on main" was an assumption. The diff touches no features or test imports, so it is unlikely to come from this change. The workspace run the merge uses compiles and passes.
+  job: job-20261227T062329.675Z-10
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4826fc0723e18157903250bdbac96e126dc96467754fc8b400583a4766ce264a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A32870c93b2ff1862e45ecd0f0b17b0c777976577512ef9c31c8279c1481021bb
@@ -116,4 +137,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A32870c93b2ff1862e45ecd0f0b17b0c777976577512ef9c31c8279c1481021bb
+- at: 2026-12-27T06:25:31.104845+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-27T06:25:46.851805+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
 fix_provider: claude

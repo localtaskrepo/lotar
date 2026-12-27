@@ -108,6 +108,8 @@ impl AgentHandler {
         header.extend(["JOBS", "FAILED", "TOKENS IN", "CACHED", "OUT", "LIST PRICE", "REPORTED"].map(str::to_string));
         // "-" where no job had a price or reported a cost, not $0.00 (DEV-1465).
         let money = |jobs: u64, usd: f64| if jobs == 0 { "-".to_string() } else { format!("${usd:.2}") };
+        // Likewise where no job reported tokens; a reported 0 stays 0 (DEV-1999).
+        let tokens = |jobs: u64, count: u64| if jobs == 0 { "-".to_string() } else { count.to_string() };
         let cells = |key: &str, split: Option<&str>, totals: &crate::api_types::AgentUsageTotals| {
             let mut row = vec![key.to_string()];
             if report.split.is_some() {
@@ -116,9 +118,9 @@ impl AgentHandler {
             row.extend([
                 totals.jobs.to_string(),
                 totals.failed.to_string(),
-                totals.input_tokens.to_string(),
-                totals.cached_input_tokens.to_string(),
-                totals.output_tokens.to_string(),
+                tokens(totals.metered_jobs, totals.input_tokens),
+                tokens(totals.metered_jobs, totals.cached_input_tokens),
+                tokens(totals.metered_jobs, totals.output_tokens),
                 money(totals.priced_jobs, totals.list_price_cost_usd),
                 money(totals.reported_cost_jobs, totals.cost_usd),
             ]);
@@ -140,6 +142,10 @@ impl AgentHandler {
         for line in [&header].into_iter().chain(&rows) {
             let cells: Vec<String> = line.iter().zip(&widths).map(|(cell, width)| format!("{cell:<width$}")).collect();
             renderer.emit_raw_stdout(cells.join("  ").trim_end());
+        }
+        let (metered, agent_jobs) = (report.totals.metered_jobs, report.totals.agent_jobs);
+        if metered > 0 && metered < agent_jobs {
+            renderer.emit_raw_stdout(format_args!("Tokens: reported by {metered} of {agent_jobs} agent jobs."));
         }
         Ok(())
     }

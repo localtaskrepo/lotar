@@ -1,16 +1,16 @@
 title: 'Web create panel preselects priority Medium when the project''s list lacks it: Create task does nothing until you pick one'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T05:47:32.920816+00:00
-modified: 2026-12-27T06:21:36.502407+00:00
+modified: 2026-12-27T06:26:11.522768+00:00
 effort: 2.23pt
 relationships:
   related:
   - DEV-1997
   - DEV-1978
+  - DEV-1523
 comments:
 - date: 2026-12-27T06:04:52.720609+00:00
   author: claude
@@ -84,9 +84,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52066851105, on `c3769595bb71` before a clean rebase'
+- date: 2026-12-27T06:26:07.728129+00:00
+  author: automation
+  text: DEV-2002 is on main (`@localtaskrepo/lotar` at `32d58cbcc`, `step lotar` at `46d9b1e1e`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 32d58cbcc42700ba25f9c129dadb8919caa9c430
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6192cae96003845fa1485f23d94fe0b311c0f699a888cc4d37e0971ac53e4940
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A823ef21e139bd194200e0e052e918e9766635aed5d35a7d26575b7ac1e1146fc
+releases:
+- 34
 description: |-
   In a project whose priorities don't include `Medium` and with no `default.priority` set, the web create panel opens with an empty priority. "Create task" is enabled, but a click saves nothing: the browser only says "Please select an item in the list." Found while testing DEV-1997.
 
@@ -106,7 +118,6 @@ description: |-
 tags:
 - web-ui
 - spare
-- live-pending
 history:
 - at: 2026-12-27T05:47:33.446918+00:00
   actor: claude
@@ -183,4 +194,37 @@ history:
   - field: tags
     old: web-ui, spare
     new: web-ui, spare, live-pending
+- at: 2026-12-27T06:26:07.456712+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T06:26:07.946639+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T06:26:08.329674+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, spare, live-pending
+    new: web-ui, spare, live-closing
+- at: 2026-12-27T06:26:09.328440+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T06:26:11.300039+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T06:26:11.522768+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, spare, live-closing
+    new: web-ui, spare
 fix_provider: claude
