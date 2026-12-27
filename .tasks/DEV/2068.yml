@@ -1,11 +1,11 @@
 title: 'MCP and REST sprint_add, release_add and automation run change every ticket for query ''-asignee:bob'': a misspelled excluded filter leaves nothing out, without a message'
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T11:59:11.987015+00:00
-modified: 2026-12-27T13:53:50.838713+00:00
+modified: 2026-12-27T13:58:27.302458+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -60,6 +60,34 @@ comments:
       reason: the merge runs them
     next: Review 7d7cddaa1
   job: job-20261227T132558.253Z-1
+- date: 2026-12-27T13:58:14.803530+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `7d7cddaa1` (`git diff main...HEAD`, 19 files), the ticket, DEV-2063, recent main commits to `filter_hints.rs`, `routes/sprints.rs`, `routes/automation.rs`, `automation_service.rs`.
+    - **Done when:** all met. MCP `sprint_add`/`sprint_remove`/`release_*` return `-32602`, REST `/api/sprints/*`, `/api/releases/*` and `/api/automation/run` return 400, with the hint and no file changed. The test checks every file in `.tasks` before and after.
+    - **Shared, not copied:** `refuse_misspelled` now lives in `services/filter_hints.rs`, and the CLI (`cli/handlers/selection.rs`) calls it there. `run_manual_checked` is merged into `run_manual`, and every caller was updated.
+    - **Write order:** REST `/api/sprints/remove` now reads the query before the `cleanup_missing` write. MCP and REST `/api/sprints/add` already did. The test covers this with `cleanup_missing: true` and the missing sprint 9.
+    - **Accepted:** quoted text, declared fields, a field a ticket has, a query that finds nothing, and a hint that can't be worked out (`the_call_runs_when_the_hint_cannot_be_worked_out`).
+    - **Test failed before the fix:** confirmed on main's code: the 4 refusal tests fail, the 3 acceptance tests pass.
+    - **Docs:** `mcp-tools.md`, `openapi.json`, `list.md` and `api-quick-reference.md` agree with the code.
+    - No UI change, no stray files, no second branch. No instruction or rule changed. Findings: none. Tickets filed: none.
+  report:
+    checks:
+    - command: cargo nextest run --cargo-profile dev -p lotar-lib -p lotar-agent (dev2068, dev2063, dev1565, changed run_manual callers; 17 tests)
+      result: passed
+    - command: dev2068 tests on main's code in a scratch worktree
+      result: passed
+      reason: the 4 refusal tests fail there, as expected
+    - command: npm run lint
+      result: passed
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run test:changed
+      result: not_run
+      reason: no UI change in the diff
+  job: job-20261227T135346.787Z-2
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0fcde24adac2417ced2d36e7c7bb089c3e727abbe17d16c9cf699cf13a434b79
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A07d46857ad0f48b30733a5582fb5ee9ef29a43077b26c9533cc13b94b671cdc6
@@ -180,4 +208,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae46ebbbb9489ce5d508444e856035f99c616cb3d1f99c44ca41c1aa39000ef4a
+- at: 2026-12-27T13:58:27.053787+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-27T13:58:27.302458+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
 fix_provider: claude

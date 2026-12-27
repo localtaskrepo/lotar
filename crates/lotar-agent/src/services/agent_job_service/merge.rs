@@ -682,7 +682,7 @@ impl Merge<'_> {
             }
             return Ok(());
         };
-        let conflicts = git(worktree, &["diff", "--name-only", "--diff-filter=U"]).unwrap_or_default();
+        let conflicts = git(worktree, &["diff", "--name-only", "--diff-filter=U", "-z"]).unwrap_or_default();
         let aborted = git(worktree, &["rebase", "--abort"]).is_ok();
         let state = if aborted { format!("lotar aborted the rebase, `{}` is unchanged", self.branch) } else { "`git rebase --abort` failed too".to_string() };
         // The merge agent's own rebase must leave the old copies out too.
@@ -695,7 +695,7 @@ impl Merge<'_> {
         if conflicts.is_empty() {
             return Err(hand_off(format!("rebasing `{}` onto `{}` failed ({state}): {err}", self.branch, self.main)));
         }
-        let files = conflicts.lines().map(|file| format!("`{file}`")).collect::<Vec<_>>().join(", ");
+        let files = conflicts.split_terminator('\0').map(|file| format!("`{file}`")).collect::<Vec<_>>().join(", ");
         Err(hand_off(format!("rebasing `{}` onto `{}` conflicts in {files}; {state}", self.branch, self.main)))
     }
 
@@ -1657,8 +1657,9 @@ fn ask_remote(job_id: Option<&str>, root: &Path) -> Result<Remote, Stop> {
 /// Whether `before..after` changes a lockfile anywhere in the tree.
 fn lockfile_changed(dir: &Path, before: &str, after: &str) -> bool {
     before != after
-        && git(dir, &["diff", "--name-only", before, after])
-            .is_ok_and(|files| files.lines().any(|file| LOCKFILES.contains(&Path::new(file).file_name().and_then(|name| name.to_str()).unwrap_or_default())))
+        && git(dir, &["diff", "--name-only", "-z", before, after]).is_ok_and(|files| {
+            files.split('\0').any(|file| LOCKFILES.contains(&Path::new(file).file_name().and_then(|name| name.to_str()).unwrap_or_default()))
+        })
 }
 
 /// `main_before..HEAD` in the main checkout, oldest first.
@@ -1971,6 +1972,29 @@ mod tests {
     use super::*;
     #[cfg(unix)]
     use crate::services::agent_active_jobs::stops_running;
+
+    /// DEV-2073: git escapes and quotes a path with a non-English letter by
+    /// default, so its file name would not be a lockfile's.
+    #[test]
+    fn a_lockfile_in_a_folder_with_a_non_english_letter_counts_as_changed() {
+        let dir = tempfile::tempdir().expect("dir");
+        let root = dir.path();
+        let commit = |message: &str| {
+            git(root, &["add", "--all"]).expect("add");
+            git(root, &["-c", "user.name=T", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "commit", "-qm", message]).expect("commit");
+            git(root, &["rev-parse", "HEAD"]).expect("head")
+        };
+        git(root, &["init", "-q"]).expect("init");
+        std::fs::create_dir(root.join("Bücher")).expect("folder");
+        std::fs::write(root.join("Bücher/notes.txt"), "a\n").expect("notes");
+        let first = commit("first");
+        std::fs::write(root.join("Bücher/notes.txt"), "b\n").expect("notes");
+        let notes = commit("notes");
+        std::fs::write(root.join("Bücher/package-lock.json"), "{}\n").expect("lockfile");
+        let lockfile = commit("lockfile");
+        assert!(!lockfile_changed(root, &first, &notes));
+        assert!(lockfile_changed(root, &notes, &lockfile));
+    }
 
     /// DEV-1161: a check of lotar's own merge round that runs past the check
     /// lock's limit is ended with the processes it started, so the lock

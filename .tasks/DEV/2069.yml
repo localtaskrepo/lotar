@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T12:14:22.344044+00:00
-modified: 2026-12-27T13:39:02.697738+00:00
+modified: 2026-12-27T13:58:39.536179+00:00
 effort: 2.22pt
 relationships:
   blocks:
@@ -95,6 +95,32 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52114775555'
     next: The merge agent takes over in a new session
+- date: 2026-12-27T13:58:26.571392+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `b67231597`.
+
+    - **Conflict:** `crates/lotar-lib/src/routes/activity.rs`, the `/api/activity/series` line. `main` (DEV-2058) switched it to `register_read` with its parameter list; the branch dropped the `resolve_repo_tasks_paths()` line there. I kept both changes.
+    - **Checks:** a local run of the targeted tests (`dev2069_`, `activity`, `dev2058`) passed, 23 tests. The full CI run passed on `ba54c4103`: https://github.com/localtaskrepo/lotar/actions/runs/52117031170. I deleted `merge/DEV-2069` afterwards.
+    - **Main checkout:** fast-forwarded, then I amended the pending `.tasks` files into the commit and ran `git push` (`9b66c3cdb..b67231597`).
+    - **Trust:** the merge changed no rules or config, so no `lotar trust` was needed.
+    - **Follow-up:** DEV-2075 is already filed.
+  report:
+    commits:
+    - hash: b67231597
+      what: DEV-2069 hub activity over every served folder (rebased, .tasks amended in)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/52117031170 on ba54c4103
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/52117031170 on ba54c4103
+    - command: npm run -s smoke
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/52117031170 on ba54c4103
+    next: DEV-2075 (empty ?project= on a hub) can start now
+  job: job-20261227T132100.163Z-17
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5a972dc2a3229f66d69e13d69830978c1639824efed500e54112ccaa48dd7666
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac16419a1370f75931fdb0c06bd2a418c896af5e0732321942b63bb1fccac628f
@@ -126,6 +152,7 @@ description: |-
 tags:
 - hub
 - spare
+- live-pending
 history:
 - at: 2026-12-27T12:14:23.249099+00:00
   actor: claude
@@ -216,4 +243,10 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab57175d0d58fd303363db8ff34bac16c970cba4247a9134fb493e1efd25ddc30
+- at: 2026-12-27T13:58:39.536179+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: hub, spare
+    new: hub, spare, live-pending
 fix_provider: claude

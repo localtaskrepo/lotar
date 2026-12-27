@@ -24,6 +24,8 @@ impl GitHistory {
     /// another one for its copy; the other file's commits are left out.
     pub fn list_commits_for_file(repo_root: &Path, file_rel: &Path) -> Result<Vec<FileCommitEvent>, String> {
         let output = crate::utils::git::git_command(repo_root)
+            // Without this git quotes and escapes names with non-ASCII letters.
+            .args(["-c", "core.quotepath=off"])
             .args(["log", "--no-merges", "--follow", "--name-status"])
             .arg("--pretty=format:%H%x00%an%x00%ae%x00%cI%x00%s")
             .arg("--")

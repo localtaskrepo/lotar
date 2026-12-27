@@ -122,6 +122,77 @@ mod git_required {
         assert_eq!(messages, ["archive 2", "finish 2", "add 2"]);
     }
 
+    /// DEV-2073: git escapes a path with a non-English letter unless told
+    /// not to.
+    #[test]
+    fn a_folder_with_a_non_english_letter_reads_the_same_history() {
+        assert_same_history("Bücher", "PM");
+    }
+
+    /// DEV-2073: a project prefix can have such a letter too.
+    #[test]
+    fn a_prefix_with_a_non_english_letter_reads_the_same_history() {
+        assert_same_history("Books", "ÉTÉ");
+    }
+
+    fn assert_same_history(folder: &str, project: &str) {
+        crate::common::require_git();
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
+        let english = old_versions("Books", "PM", now);
+        for (answer, expected) in english.iter().zip([&["Todo", "Done"][..], &["status: Todo"], &["Todo", "Done"], &["Todo 48", "Done 48"]]) {
+            assert!(expected.iter().all(|text| answer.contains(text)), "{expected:?}: {answer}");
+        }
+        assert_eq!(old_versions(folder, project, now), english);
+    }
+
+    /// What the commands that read old versions say of a ticket finished and
+    /// then archived, in the workspace `folder` of a repository. The project,
+    /// folder and hashes are replaced and hours rounded, so that the results
+    /// of two places compare.
+    fn old_versions(folder: &str, project: &str, now: u64) -> Vec<String> {
+        let temp = crate::common::temp_dir();
+        let repo = temp.path();
+        init_repo(&temp);
+        let root = repo.join(folder);
+        let day = 24 * 60 * 60;
+        let commit = |days_ago: u64, message: &str| add_and_commit(repo, ".", ("A", "a@example.com"), &format!("@{} +0000", now - days_ago * day), message);
+        let ticket = |status: &str| format!("title: One\nstatus: {status}\npriority: Low\ncreated: 2025-08-01T10:00:00Z\n");
+        let file = format!(".tasks/{project}/1.yml");
+        write_file(&root, &format!(".tasks/{project}/config.yml"), &format!("project_name: {project}\n"));
+        write_file(&root, &file, &ticket("Todo"));
+        commit(4, "add");
+        write_file(&root, &file, &ticket("Done"));
+        commit(2, "finish");
+        std::fs::create_dir_all(root.join(format!(".tasks/{project}/@archive"))).unwrap();
+        std::fs::rename(root.join(&file), root.join(format!(".tasks/{project}/@archive/1.yml"))).unwrap();
+        commit(1, "archive");
+
+        let id = format!("{project}-1");
+        let run = |args: &[&str]| {
+            let out = crate::common::lotar_cmd().unwrap().current_dir(&root).args(["--format", "json"]).args(args).output().unwrap();
+            assert!(out.status.success(), "{folder} {project} {args:?}: {}", String::from_utf8_lossy(&out.stderr));
+            serde_json::from_slice::<Value>(&out.stdout).unwrap()
+        };
+        let finish = git_with(repo, &["rev-parse", "HEAD~1"], &[]);
+        let add = git_with(repo, &["rev-parse", "HEAD~2"], &[]);
+        let durations = run(&["stats", "time-in-status", "--since", "7d"]);
+        let mut statuses: Vec<String> = Vec::new();
+        for item in durations["items"].as_array().unwrap() {
+            for entry in item["items"].as_array().unwrap() {
+                statuses.push(format!("{} {:.0}", entry["status"].as_str().unwrap(), entry["hours"].as_f64().unwrap()));
+            }
+        }
+        statuses.sort();
+        [
+            run(&["task", "diff", &id, "--commit", "HEAD~1", "--fields"]).to_string(),
+            run(&["task", "at", &id, "HEAD~2"]).to_string(),
+            run(&["task", "history-by-field", "status", &id]).to_string(),
+            statuses.join(", "),
+        ]
+        .map(|text| text.replace(&finish, "<finish>").replace(&add, "<add>").replace(folder, "<folder>").replace(project, "<project>"))
+        .to_vec()
+    }
+
     /// DEV-217: a freshly initialised repository has no commits yet; its
     /// tasks simply have no history instead of failing.
     #[test]

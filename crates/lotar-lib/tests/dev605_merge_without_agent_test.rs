@@ -533,6 +533,19 @@ fn a_conflict_hands_off_to_the_merge_agent() {
     assert!(repo.comments().iter().any(|comment| comment.text.starts_with("lotar's merge needs the merge agent")));
 }
 
+/// DEV-2073: git escapes a name with a non-English letter by default.
+#[test]
+fn a_conflict_names_a_file_with_a_non_english_letter() {
+    let repo = Repo::new(CHECKS);
+    repo.commit_fix("Übersicht.md", "the fix's overview\n");
+    repo.commit_main("Übersicht.md", "main's overview\n");
+
+    let (_, prompt) = repo.merge();
+
+    let prompt = prompt.expect("the merge agent ran");
+    assert!(prompt.contains("conflicts in `Übersicht.md`;"), "{prompt}");
+}
+
 #[test]
 fn a_failed_check_hands_off_with_its_output() {
     let repo = Repo::new("  merge:\n    checks: ['echo the check says boom; exit 3']\n");
