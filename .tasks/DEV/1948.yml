@@ -1,15 +1,17 @@
 title: lotar scan gives a ticket from a BUG or Chore comment the default type Feature
-status: Todo
+status: InProgress
 priority: Low
 type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T01:54:41.167198+00:00
-modified: 2026-12-27T01:59:03.541526+00:00
+modified: 2026-12-27T02:19:09.938067+00:00
 effort: 3.69pt
 relationships:
   related:
   - DEV-1946
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A34e41f565e157bb0def1f2184255655e9c76199af04a29388bdb989f00c8988c
 description: |-
   `lotar scan` treats the project's issue types as signal words, but the ticket it creates gets the default type. `// BUG: crashes on empty input` becomes a Feature, so it is missing from `type:Bug`, `has:bug` and the bug figures in Insights until someone corrects it.
 
@@ -57,3 +59,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T02:19:05.938817+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T02:19:09.938067+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A34e41f565e157bb0def1f2184255655e9c76199af04a29388bdb989f00c8988c

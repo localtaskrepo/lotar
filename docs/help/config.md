@@ -158,6 +158,9 @@ lotar --project=BACK config set default.priority HIGH --dry-run
 # Set global configuration (server port)
 lotar config set server.port 9000 --global
 
+# A value that starts with a dash; one like `--word` goes after `--`
+lotar config set attachments.max_upload_mb -1 --global
+
 # Set global tags and custom fields for all projects (arrays)
 lotar config set issue.tags '["frontend","backend","urgent"]' --global
 lotar config set custom_fields '["product","sprint"]' --global

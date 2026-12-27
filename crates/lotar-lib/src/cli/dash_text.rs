@@ -1,6 +1,7 @@
 //! A title or comment that starts with a dash (DEV-1677), as in
 //! `lotar comment AB-1 "- bullet one"`, which Clap alone reads as an option.
-//! So does a due date such as `-1d` (DEV-1760).
+//! So does a due date such as `-1d` (DEV-1760), and the value of a text option
+//! or of `config set`, as in `--notes "- first"` (DEV-1943).
 
 use clap::error::ErrorKind;
 use clap::{Arg, Command};
@@ -87,7 +88,7 @@ fn text_command<'a>(cli: &'a Command, args: &'a [String]) -> Option<TextCommand<
 }
 
 /// The command `args` name, the words that name it, and the index after them.
-fn named_command<'a>(cli: &'a Command, args: &'a [String]) -> Option<(&'a Command, Vec<&'a str>, usize)> {
+fn named_command<'c, 'a>(cli: &'c Command, args: &'a [String]) -> Option<(&'c Command, Vec<&'a str>, usize)> {
     let mut idx = super::preprocess::command_index(args)?;
     let mut path = vec![args[idx].as_str()];
     let mut command = cli.find_subcommand(&args[idx])?;
@@ -132,6 +133,119 @@ pub fn route_negative_due(mut args: Vec<String>) -> Vec<String> {
         idx += 1;
     }
     args
+}
+
+/// The options of a command that take free text or a key the user chose.
+/// `allow_hyphen_values` would also save an option that follows as the text.
+fn text_options(group: &str, command: &str) -> &'static [&'static str] {
+    match (group, command) {
+        ("release", "create" | "update") => &["--label", "--notes"],
+        ("sprint", "create" | "update") => &["--label", "--goal", "--notes"],
+        (_, "comment") => &["--question", "--option", "--set", "--recommend", "--finding", "--blocker"],
+        _ => &[],
+    }
+}
+
+/// Attach a value that starts with a dash to its text option
+/// (`--notes=- first`), or pass it to `config set` after `--`. What reads as
+/// an option of the command stays one.
+pub fn route_dash_values(mut args: Vec<String>) -> Vec<String> {
+    // Every run comes through here: build the command tree only when it is needed.
+    let Some(group) = super::preprocess::command_index(&args).map(|idx| args[idx].as_str()) else {
+        return args;
+    };
+    if !matches!(group, "release" | "sprint" | "config" | "comment" | "c" | "task" | "tasks") || !args.iter().any(|arg| is_dashed(arg)) {
+        return args;
+    }
+    let cli = built_cli();
+    let Some((mut command, _, mut idx)) = named_command(&cli, &args) else {
+        return args;
+    };
+    let group = command.get_name();
+    if command.has_subcommands() {
+        let Some(word) = next_word(command, &args, idx) else {
+            return args;
+        };
+        let Some(subcommand) = command.find_subcommand(&args[word]) else {
+            return args;
+        };
+        (command, idx) = (subcommand, word + 1);
+    }
+    if (group, command.get_name()) == ("config", "set") {
+        return route_config_value(command, args, idx);
+    }
+    let options = text_options(group, command.get_name());
+    while let Some(arg) = args.get(idx).filter(|arg| *arg != "--") {
+        let next = args.get(idx + 1);
+        if options.contains(&arg.as_str()) {
+            if next.is_some_and(|next| is_dashed(next) && !reads_as_option(command, next)) {
+                let value = args.remove(idx + 1);
+                args[idx] = format!("{}={value}", args[idx]);
+            } else if next.is_some_and(|next| !is_dashed(next)) {
+                idx += 1;
+            }
+        } else if takes_next(command, arg, next) {
+            idx += 1;
+        }
+        idx += 1;
+    }
+    args
+}
+
+/// `config set <field> -1`: the value is the first argument after the field
+/// that is no option. A single `--word` never is the value, so a misspelled
+/// option is refused.
+fn route_config_value(command: &Command, mut args: Vec<String>, mut idx: usize) -> Vec<String> {
+    let mut words = 0;
+    let mut value = None;
+    while let Some(arg) = args.get(idx) {
+        if arg == "--" {
+            return args;
+        }
+        let is_long = arg.starts_with("--") && !arg.contains(char::is_whitespace);
+        if !is_dashed(arg) {
+            words += 1;
+        } else if is_long || reads_as_option(command, arg) {
+            idx += usize::from(takes_next(command, arg, args.get(idx + 1)));
+        } else if words == 1 && value.is_none() {
+            value = Some(idx);
+        }
+        idx += 1;
+    }
+    if words == 1
+        && let Some(value) = value
+    {
+        let value = args.remove(value);
+        args.extend(["--".to_string(), value]);
+    }
+    args
+}
+
+/// A lone `-` is a value for Clap too.
+fn is_dashed(arg: &str) -> bool {
+    arg.len() > 1 && arg.starts_with('-')
+}
+
+/// Whether `arg`, where a value is expected, is an option of `command`:
+/// `--label`, `--label=x`, a misspelling of it, `-p`, `-pAB` or `-fjson`.
+/// `-fix` is not, as `ix` is no format.
+fn reads_as_option(command: &Command, arg: &str) -> bool {
+    if let Some(long) = arg.strip_prefix("--") {
+        let name = long.split_once('=').map_or(long, |(name, _)| name);
+        return name.is_empty() || command.get_arguments().flat_map(long_names).any(|known| known == name || typo_distance(name, known).is_some());
+    }
+    if arg.contains(char::is_whitespace) {
+        return false;
+    }
+    match short_option(command, arg) {
+        Some((_, "")) => true,
+        Some((option, value)) => match option.get_id().as_str() {
+            "format" => crate::output::parse_output_format(value).is_ok(),
+            "log_level" => super::preprocess::is_log_level(value),
+            _ => true,
+        },
+        None => arg.chars().skip(1).all(|short| command.get_arguments().any(|option| option.get_short() == Some(short))),
+    }
 }
 
 fn is_due_option(command: &Command, arg: &str) -> bool {

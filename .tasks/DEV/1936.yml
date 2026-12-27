@@ -5,12 +5,13 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T00:33:16.897496+00:00
-modified: 2026-12-27T01:53:42.607540+00:00
+modified: 2026-12-27T02:21:25.518556+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1931
   - DEV-1938
+  - DEV-1944
 comments:
 - date: 2026-12-27T00:52:33.773905+00:00
   author: claude
@@ -93,6 +94,36 @@ comments:
       reason: the merge runs them
     next: Merge agent/DEV-1936
   job: job-20261227T005856.580Z-60
+- date: 2026-12-27T02:20:34.653875+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1936` is in `main`.
+
+    - Rebased `agent/DEV-1936` onto `main` (`c9af0d93e7a5`): `8db26617e8ae`
+    - Waited 2 min after CI for the merge of DEV-1938 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 19 min on `8db26617e8ae`: https://github.com/localtaskrepo/lotar/actions/runs/52041091045
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1936` onto `main` (`e2fb1c21b07a`): `5b70899e56fe`
+    - The CI run passed on `8db26617e8ae`, and the rebase onto `main` was clean: `5b70899e56fe` landed without a new run
+    - Fast-forwarded `main` to `5b70899e56fe`
+    - Amended the pending `.tasks` changes into the merged commit: `f79c330e2b3a`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: f79c330e2
+      what: 'DEV-1936 Dependency graph sorts version fields as numbers and text: 1.10 before 1.9'
+    - hash: adedea90d
+      what: DEV-1944 lotar task relationships remove with a mistyped ticket ID exits 0 and doesn't say the ticket is unknown
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52041091045, on `8db26617e8ae` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52041091045, on `8db26617e8ae` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52041091045, on `8db26617e8ae` before a clean rebase'
 references:
 - file: view/components/DependencyGraph.vue
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A593061664dcad88aa170a98d0d7ce42d2f4597a1233e9b47760be7d09c5675aa
@@ -136,7 +167,7 @@ tags:
 - web-ui
 - spare
 - ui
-- job-paused
+- live-pending
 history:
 - at: 2026-12-27T00:33:18.566141+00:00
   actor: claude
@@ -237,4 +268,15 @@ history:
   - field: tags
     old: web-ui, spare, ui
     new: web-ui, spare, ui, job-paused
+- at: 2026-12-27T02:20:39.681572+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: web-ui, spare, ui, job-paused
+    new: web-ui, spare, ui, live-pending
+- at: 2026-12-27T02:21:25.518556+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1944"]}'
 fix_provider: claude

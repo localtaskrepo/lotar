@@ -35,6 +35,7 @@ lotar comment <TASK_ID> --deleted
 - If neither TEXT, -m, nor -F are provided, the command reads from stdin when piped and data arrives within a moment; otherwise (a terminal, or a pipe that stays silent, as in many agent and CI harnesses) it lists existing comments for the task right away. An empty pipe without `-F -` or `-` lists them too.
 - Give the text one way: TEXT, -m/--message or -F/--file. More than one of them (also `-m <text> -`) is an error (exit 1) with a hint, so no text is silently dropped.
 - TEXT that starts with a dash and contains a space, such as a list item, is saved as given. Where it could be a short option with its value (`"-F is ignored"`, `"-m is ignored"`) it is refused; pass it with `-m "<text>"` or after `--`. `-m"two words"`, without a space after `-m`, is the message option.
+- `--question`, `--option`, `--set`, `--recommend`, `--finding` and `--blocker` take a value that starts with a dash too (`--option "-1: unlimited"`). A value that is itself an option needs `=` (`--question=--option`).
 
 ## Examples
 

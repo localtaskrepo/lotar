@@ -1,15 +1,44 @@
 title: lotar sprint add 2 --select puts ticket 2 and the found tickets into the active sprint instead of sprint 2
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T01:54:26.427425+00:00
-modified: 2026-12-27T02:14:06.092338+00:00
+modified: 2026-12-27T02:20:49.183893+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1946
+  - DEV-1940
+comments:
+- date: 2026-12-27T02:20:32.685947+00:00
+  author: claude
+  text: |-
+    `lotar sprint add 2 --select ...` now acts on sprint 2, and only on the tickets the query finds; `move` and `remove` too.
+
+    - **Sprint first:** a keyword, `#N` or the number of an existing sprint, with `--select` or any `--select-*` flag. `--sprint` still wins, and `lotar sprint add 2` without a selection still means ticket 2.
+    - **Nothing found:** `sprint` and `release` changes say `No ticket matches the selection.` and exit 1, in text and JSON; REST release changes with a `query` answer 400 with it.
+    - **Beyond the ticket:** the same message over REST for sprints and over MCP for both. An empty `--select ''` also counts as a selection flag: `sprint add 2 --select ''` is refused instead of putting ticket 2 into the active sprint.
+    - **Evidence:** `dev1947_sprint_first_with_select_test.rs`: 5 of its 8 tests failed before the fix, the other 3 guard what must stay; all pass now, 264 targeted tests in total. The ticket's example, run with the built binary, puts only `GA-3` into sprint 2.
+    - **Overlap:** none with `main`; running DEV-1940 touches other files.
+    - **Guidance:** no durable finding.
+  report:
+    commits:
+    - hash: e4d8242cc
+      what: sprint first with --select, message for an empty selection, tests, help
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/dev1947|sprint|release|dev393/)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites (test:agent, smoke)
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261227T015631.868Z-5
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5e2694836447a496c9f46000a15f45fd39bd01609caa291bd70170767fcb9dc0
 description: |-
@@ -36,13 +65,13 @@ description: |-
 
   ## Done when
 
-  - [ ] `lotar sprint add|move|remove <ref> --select '<query>'`, with `<ref>` a keyword (`next`, `previous`, `prev`, `active`), `#N` or the bare number of an existing sprint, acts on that sprint and only on the tickets the query finds. The same with any `--select-*` flag alone.
-  - [ ] A single positional that is no such reference (`GA-1`, or `7` when there is no sprint 7) stays a ticket, added to those the query finds.
-  - [ ] `--sprint <ref>` still wins: with it every positional is a ticket.
-  - [ ] Without a `--select*` flag nothing changes: `lotar sprint add 2` still means ticket 2 and the active sprint.
-  - [ ] A selection that finds no ticket, with no ticket named, still changes nothing and exits 1, but says that no ticket matches the selection: `sprint` and `release` `add`, `move`, `remove`, in text and JSON, and REST release changes with a `query`. With neither a ticket nor a filter the present message stays.
-  - [ ] Tests that fail before the fix cover add, move and remove with a bare number, `#N` and a keyword, and the empty selection.
-  - [ ] `docs/help/sprints.md` says that the sprint can stand first with `--select` too.
+  - [x] `lotar sprint add|move|remove <ref> --select '<query>'`, with `<ref>` a keyword (`next`, `previous`, `prev`, `active`), `#N` or the bare number of an existing sprint, acts on that sprint and only on the tickets the query finds. The same with any `--select-*` flag alone.
+  - [x] A single positional that is no such reference (`GA-1`, or `7` when there is no sprint 7) stays a ticket, added to those the query finds.
+  - [x] `--sprint <ref>` still wins: with it every positional is a ticket.
+  - [x] Without a `--select*` flag nothing changes: `lotar sprint add 2` still means ticket 2 and the active sprint.
+  - [x] A selection that finds no ticket, with no ticket named, still changes nothing and exits 1, but says that no ticket matches the selection: `sprint` and `release` `add`, `move`, `remove`, in text and JSON, and REST release changes with a `query`. With neither a ticket nor a filter the present message stays.
+  - [x] Tests that fail before the fix cover add, move and remove with a bare number, `#N` and a keyword, and the empty selection.
+  - [x] `docs/help/sprints.md` says that the sprint can stand first with `--select` too.
 tags:
 - spare
 history:
@@ -73,3 +102,23 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5e2694836447a496c9f46000a15f45fd39bd01609caa291bd70170767fcb9dc0
+- at: 2026-12-27T02:20:32.167582+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -7 lines
+- at: 2026-12-27T02:20:33.734511+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1940"]}'
+- at: 2026-12-27T02:20:49.183893+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

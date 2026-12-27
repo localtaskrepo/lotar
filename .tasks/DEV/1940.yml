@@ -1,11 +1,11 @@
 title: 'REST and MCP create a ticket under the project exactly as typed: de gives de-2, which its sprint can''t find, and a project name starts a second project'
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-27T01:31:39.077996+00:00
-modified: 2026-12-27T02:09:04.587854+00:00
+modified: 2026-12-27T02:21:35.450098+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -14,6 +14,7 @@ relationships:
   - DEV-1939
   - DEV-1944
   - DEV-1943
+  - DEV-1947
 comments:
 - date: 2026-12-27T01:49:32.917027+00:00
   author: claude
@@ -71,9 +72,68 @@ comments:
       reason: 2 failures in dev56_task_identity_test
     next: Update the hyphenated-prefix tests in crates/lotar-lib/tests/dev56_task_identity_test.rs to create the ABC-OPS project first (instead of relying on POST /api/tasks/add bypassing resolve_project_input), and rerun dev56_task_identity_test
   job: job-20261227T020143.439Z-12
+- date: 2026-12-27T02:18:40.597117+00:00
+  author: claude
+  text: |-
+    The failing tests from the review are fixed; the product code is unchanged.
+
+    - **Two failing tests** (`hyphenated_prefix_crud_comment_and_status_roundtrip`, `mcp_get_and_comment_support_hyphenated_ids`): they relied on a create starting a project called exactly `ABC-OPS`. They now create it first with `POST /api/projects/create` and `prefix: "ABC-OPS"`.
+    - **The test that passed without checking** (`hyphenated_prefix_reference_and_sprint_boundaries`): same setup, and it now asserts `ABC-OPS-1` and `ABC-OPS-2`.
+    - **Effect to know:** a REST or MCP create naming a new project `ABC-OPS` now starts `AO`, as `lotar add -p ABC-OPS` does. For a prefix of your own, create the project first.
+    - **Nothing else broke:** I ran the full Rust suite on the reviewed commit, and only these two tests failed.
+    - **Overlap:** the two new commits on main change none of these files, and the branch merges cleanly.
+  report:
+    commits:
+    - hash: 44662a42c
+      what: the fix with the corrected DEV-56 tests, amends db646c438
+    dropped:
+    - hash: db646c438
+      what: amended into 44662a42c
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: all parts, run side by side
+    - command: cargo nextest run, all 4488 tests, on db646c438
+      result: failed
+      reason: only the two DEV-56 tests the review named
+    - command: cargo nextest run (dev56 and dev1940 files, 19 tests) with the fix
+      result: passed
+    - command: npm run test:changed
+      result: not_run
+      reason: passed on db646c438; since then only a Rust test file changed
+    - command: tests on Linux
+      result: not_run
+      reason: the merge checks on GitHub Actions run them
+    next: review again; tick the first Done-when box once the tests pass on Linux
+  job: job-20261227T020859.426Z-16
+- date: 2026-12-27T02:21:13.023540+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    Reviewed commit `44662a42c` on `agent/DEV-1940` against `main` (`adedea90d`) and the prior blocking review on `db646c438`.
+
+    - **Prior blockers resolved:** `crates/lotar-lib/tests/dev56_task_identity_test.rs` now creates `ABC-OPS` via `POST /api/projects/create` (`start_abc_ops`) in all three hyphenated-prefix tests and asserts `ABC-OPS-1` / `ABC-OPS-2` in `hyphenated_prefix_reference_and_sprint_boundaries` and `mcp_get_and_comment_support_hyphenated_ids`.
+    - **Scope and overlap:** Product code, docs, OpenAPI, and `crates/lotar-lib/tests/dev1940_create_project_name_test.rs` are unchanged from `db646c438` and match Done-when. `git merge-tree --write-tree main HEAD` is clean (including `docs/help/api-quick-reference.md`, `docs/help/mcp-tools.md`, and `docs/openapi.json` after `DEV-1944`).
+    - **Checks rerun:** `npm run lint` passed; `cargo nextest run --cargo-profile dev -E 'test(/^dev56_task_identity_test::/) | test(/^dev1940_create_project_name_test::/)'` passed all 19/19 tests.
+    - **No remaining findings:** Ready for merge; the first Done-when box stays open until the merge job's Linux CI run passes.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: 'cargo nextest run (dev56_task_identity_test + dev1940_create_project_name_test: 19 tests)'
+      result: passed
+    - command: npm run test:changed
+      result: not_run
+      reason: passed on db646c438 (160 UI unit specs, 66 smoke tests); only a Rust test file changed since
+    next: Merge on GitHub Actions CI (verifies Linux and ticks the first Done-when box)
+  job: job-20261227T021858.661Z-21
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab664347e2db8568d6203083d41fd67f43b41d9f87dbc7804dfcd77e0ed0b8f68
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af1ac79569e62b4d840e34dcaa8fbec9faea208a6d94ad372bfb3ebfa4089be49
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A65b81dbc78d53c0977261a5c2071f23576e80f9374d30dd92b76dddb821c3357
 description: |-
   REST `POST /api/tasks/add` and MCP `task_create` use the `project` value as the folder name, exactly as typed. `lotar add -p` looks the project up first, so `-p de` and `-p Delta` both find project `DE` (name `Delta`). Found in the spare pass DEV-1939 with 0.18.0-next.50 on macOS, in scratch projects.
 
@@ -183,4 +243,41 @@ history:
   - field: status
     old: Reviewing
     new: InProgress
+- at: 2026-12-27T02:18:53.574824+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T02:19:24.305987+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A65b81dbc78d53c0977261a5c2071f23576e80f9374d30dd92b76dddb821c3357
+- at: 2026-12-27T02:20:33.734036+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1947"]}'
+- at: 2026-12-27T02:21:13.973026+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: api, spare, review-returned
+    new: api, spare, review-returned, review-passed
+- at: 2026-12-27T02:21:35.450098+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: api, spare, review-returned, review-passed
+    new: api, spare, review-returned
 fix_provider: claude

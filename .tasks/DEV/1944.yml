@@ -5,13 +5,14 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T01:41:26.037634+00:00
-modified: 2026-12-27T01:54:37.964516+00:00
+modified: 2026-12-27T02:21:28.389056+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1941
   - DEV-1940
   - DEV-1943
+  - DEV-1936
 comments:
 - date: 2026-12-27T01:45:18.280494+00:00
   author: codex
@@ -76,6 +77,43 @@ comments:
     - Reran `node ~/Development/standards/scripts/worktree.ts create`, `git merge-tree --write-tree main HEAD` (clean), `npm run lint` (passed), `npm run test:changed` (4 passed), `npm run test:ui -- view/__tests__/TaskRelationships.spec.ts view/__tests__/TaskPanel.integration.spec.ts` (43 passed), and `cargo nextest run --cargo-profile dev -E 'test(/relationship/)'` (passed).
     - No findings; no follow-up tickets filed. Clean worktree.
   job: job-20261227T015000.501Z-110
+- date: 2026-12-27T02:21:22.720538+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1944` is in `main`.
+
+    - Rebased `agent/DEV-1944` onto `main` (`c9af0d93e7a5`): `f7795b3072b9`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 18 min on `f7795b3072b9`: https://github.com/localtaskrepo/lotar/actions/runs/52041393812
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1944` onto `main` (`5b70899e56fe`): `998256abaa1a`
+    - `main` moved on during the rebase: rebasing again
+    - Left `5b70899e56fe` out of the rebase: an old copy of a commit that `main` has amended
+    - Rebased `agent/DEV-1944` onto `main` (`f79c330e2b3a`): `adedea90dfa7`
+    - The CI run passed on `f7795b3072b9`, and the rebase onto `main` was clean: `adedea90dfa7` landed without a new run
+    - Fast-forwarded `main` to `adedea90dfa7`
+    - Waited 3 min for the merge of DEV-1936 to push
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/1936.yml
+     M .tasks/DEV/1940.yml
+     M .tasks/DEV/1947.yml
+     M .tasks/DEV/1948.yml
+    ```
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: adedea90d
+      what: DEV-1944 lotar task relationships remove with a mistyped ticket ID exits 0 and doesn't say the ticket is unknown
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52041393812, on `f7795b3072b9` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52041393812, on `f7795b3072b9` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52041393812, on `f7795b3072b9` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5bb15b9ef466b02991d6808ec042159be584bfc95b94331de79f32941f02c51e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A805e873e2200971c0943cd7ec60349c632482eb172158c1faa5f635ec1cbc84e
@@ -101,6 +139,7 @@ description: |-
 tags:
 - cli
 - spare
+- live-pending
 history:
 - at: 2026-12-27T01:41:28.271995+00:00
   actor: claude
@@ -171,4 +210,15 @@ history:
   - field: tags
     old: cli, spare, review-passed
     new: cli, spare
+- at: 2026-12-27T02:21:25.520394+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1936"]}'
+- at: 2026-12-27T02:21:28.389056+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, live-pending
 fix_provider: codex

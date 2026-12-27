@@ -31,10 +31,11 @@ pub fn command_index(raw_args: &[String]) -> Option<usize> {
 ///    to the query instead of letting Clap read them as short flags.
 ///
 /// Before that, a title or comment that starts with a dash moves behind `--`,
-/// and a due date such as `-1d` to where Clap reads it as the date.
+/// and a due date such as `-1d` or a value such as `--notes "- first"` to where
+/// Clap reads it as the value.
 pub fn normalize_args(raw_args: &[String]) -> Result<Vec<String>, String> {
     let routed = super::dash_text::route_negative_due(super::dash_text::route_dash_text(raw_args)?);
-    let hoisted = hoist_global_flags(&routed)?;
+    let hoisted = hoist_global_flags(&super::dash_text::route_dash_values(routed))?;
     let serve = normalize_serve_args(&hoisted)?;
     Ok(route_query_exclusions(&serve))
 }
@@ -245,7 +246,7 @@ fn try_hoist_global_flag(args: &[String], idx: usize) -> Result<Option<(usize, V
     Ok(None)
 }
 
-fn is_log_level(value: &str) -> bool {
+pub(super) fn is_log_level(value: &str) -> bool {
     value.to_ascii_lowercase().parse::<crate::output::LogLevel>().is_ok()
 }
 
