@@ -85,9 +85,13 @@
     <div class="preferences-layout">
       <div class="preference-column">
         <UiCard>
-          <h3>Startup destination</h3>
+          <h3 id="preferences-startup-heading">Startup destination</h3>
           <div class="col" style="gap: 8px">
-            <UiSelect v-model="startupDestination" class="preferences__startup">
+            <UiSelect
+              v-model="startupDestination"
+              class="preferences__startup"
+              aria-labelledby="preferences-startup-heading"
+            >
               <option v-for="option in startupDestinationOptions" :key="option.value" :value="option.value">
                 {{ option.label }}
               </option>

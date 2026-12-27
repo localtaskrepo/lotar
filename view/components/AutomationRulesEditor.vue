@@ -179,10 +179,11 @@
         </div>
 
         <div class="field">
-          <label class="field-label">
+          <label class="field-label" for="automation-scope-yaml">
             <span>Scope YAML</span>
           </label>
           <textarea
+            id="automation-scope-yaml"
             :value="modelValue"
             class="automation-builder__yaml"
             rows="14"
@@ -192,10 +193,11 @@
         </div>
 
         <div class="field" v-if="effectiveYaml && effectiveYaml !== modelValue">
-          <label class="field-label">
+          <label class="field-label" for="automation-effective-yaml">
             <span>Effective rules (read-only)</span>
           </label>
           <textarea
+            id="automation-effective-yaml"
             class="automation-builder__yaml automation-builder__yaml--readonly"
             rows="10"
             :value="effectiveYaml"

@@ -3,9 +3,9 @@ status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review-shots'
+assignee: '@review'
 created: 2026-12-27T15:08:36.686371+00:00
-modified: 2026-12-27T15:33:01.596630+00:00
+modified: 2026-12-27T15:38:12.162625+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -50,6 +50,10 @@ comments:
       reason: the merge runs them
     next: Review
   job: job-20261227T150901.165Z-13
+- date: 2026-12-27T15:38:11.261046+00:00
+  author: automation
+  text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
+  job: job-20261227T153017.003Z-23
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7b03991c9424c090c1ed39af50a00d3d6561a6d148967b12dabdc2a31a5b9293
 - attachment: sprint-velocity-after-dark-1440.b3dc5878074ffdc25960d41246b04ea3.png
@@ -185,4 +189,10 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2100"]}'
+- at: 2026-12-27T15:38:12.162625+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
 fix_provider: claude

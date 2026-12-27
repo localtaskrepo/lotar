@@ -107,7 +107,12 @@
               @keydown.enter.self.prevent="$emit('open', t.id)"
             >
               <td v-if="selectable" class="task-table__select" @click.stop style="text-align: center">
-                <input type="checkbox" :checked="isSelected(t.id)" @change="toggleOne(t.id, $event)" />
+                <input
+                  type="checkbox"
+                  :aria-label="`Select ${t.id}`"
+                  :checked="isSelected(t.id)"
+                  @change="toggleOne(t.id, $event)"
+                />
               </td>
               <td
                 v-for="col in visibleColumns"

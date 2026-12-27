@@ -1,15 +1,58 @@
 title: 'Spare pass (2026-12-25T07, round 73): repo health and quality for @localtaskrepo/lotar'
-status: InProgress
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-27T15:21:47.269794+00:00
-modified: 2026-12-27T15:36:32.048394+00:00
+modified: 2026-12-27T15:37:50.870079+00:00
 effort: 1.65pt
 relationships:
   related:
   - DEV-2103
+  - DEV-2104
+  - DEV-1423
+  - DEV-2091
+  - DEV-2100
+comments:
+- date: 2026-12-27T15:37:41.094776+00:00
+  author: claude
+  text: |-
+    Pass finished: two small search bugs filed, no code changed.
+
+    - **DEV-2103 (Low):** in the command palette, Enter right after typing can open a ticket found for the earlier text: DEV-210 instead of DEV-2102. Clearing the field during a search also brings old results back. Both reproduced with a temporary component test (since deleted), not in a browser.
+    - **DEV-2104 (Low):** typing `dev-210` in lowercase suggests DEV-2103 before DEV-2100; `DEV-210` lists them in order. Seen on the live server, cause found in the code.
+
+    **Health**
+
+    - No open Dependabot, code scanning or secret scanning alerts on GitHub.
+    - `repos.ts` reports three known points: `AGENTS.md` is at its 8 KB limit, `.tasks/DEV/automation.yml` is 4 commits behind standards, and DEV-1423 is past its due date.
+    - `knip` passes but sits exactly at its limit: 8 unused exported types, 8 allowed. One more fails the check.
+    - On main, the Quality Assurance and Coverage runs for DEV-2091 were still going when I last looked.
+
+    **Not covered:** `scorecard.ts`, the skills `security`, `major-upgrades`, `doc-drift` and `deslop`, and a fresh look at dependency versions (earlier passes left 11 small npm updates and mermaid 13 to the monthly pass).
+
+    Filed: DEV-2103, DEV-2104
+  report:
+    checks:
+    - command: npm audit --package-lock-only
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: npx knip --max-issues 8
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: no code changed
+    - command: npm test
+      result: not_run
+      reason: no code changed
+    - command: npm run smoke
+      result: not_run
+      reason: no code changed
+    next: None here; DEV-2103 and DEV-2104 wait as Todo
+  job: job-20261227T152148.604Z-19
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab53f74b024261275d4e2fb2cad083e40ab5d672adedae7f1717e0da4b4d7e426
 description: |-
@@ -59,3 +102,22 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2103"]}'
+- at: 2026-12-27T15:37:31.022133+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2104"]}'
+- at: 2026-12-27T15:37:41.355972+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1423","DEV-2091","DEV-2100"]}'
+- at: 2026-12-27T15:37:50.870079+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

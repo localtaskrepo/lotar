@@ -1,15 +1,19 @@
 title: 'Command palette: Enter right after typing opens a ticket found for the earlier text (DEV-210 instead of DEV-2102)'
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T15:36:31.660351+00:00
-modified: 2026-12-27T15:37:09.998341+00:00
+modified: 2026-12-27T15:40:20.304485+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2102
+  - DEV-2104
+references:
+- file: view/components/CommandPalette.vue
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A354ca1ccbcf0e85d591a9ea8b00e47c07d6b4bb0b08b41479879a440aa9ad43f
 description: |-
   In the command palette (Ctrl+K, ⌘K), ticket results stay on screen after the text changes until the next search answers (a 120 ms pause plus the request). Pressing Enter in that time opens a ticket found for the earlier text: with results for `DEV-210` shown, typing one more digit (`DEV-2102`) and Enter opens DEV-210. Found in the spare pass DEV-2102 (2026-12-27).
 
@@ -57,3 +61,24 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T15:37:31.377187+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2104"]}'
+- at: 2026-12-27T15:37:31.849639+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: file:view/components/CommandPalette.vue
+- at: 2026-12-27T15:40:18.856319+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T15:40:20.304485+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A354ca1ccbcf0e85d591a9ea8b00e47c07d6b4bb0b08b41479879a440aa9ad43f

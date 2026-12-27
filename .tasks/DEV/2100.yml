@@ -1,17 +1,19 @@
 title: 'MCP sprint_delete refuses a sprint given as a number (sprint: 1), which sprint_get and sprint_update accept'
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T15:21:14.196263+00:00
-modified: 2026-12-27T15:34:17.666249+00:00
+modified: 2026-12-27T15:39:55.771318+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2099
   - DEV-2097
   - DEV-2101
+  - DEV-2104
+  - DEV-2102
 comments:
 - date: 2026-12-27T15:33:01.076703+00:00
   author: claude
@@ -42,8 +44,33 @@ comments:
       reason: the merge runs the full suites
     next: Review, then merge
   job: job-20261227T152144.956Z-17
+- date: 2026-12-27T15:39:44.634858+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read commit `59547c14a` (only commit on `agent/DEV-2100`, no newer ticket-branch commits), the ticket's Done when and the fix comment.
+    - `crates/lotar-lib/src/mcp/server/tools/sprints.rs:215`: `sprint` now `["string", "integer", "null"]`, matching get/update/summary/burndown/add/remove. Handler `parse_required_sprint` (`handlers/sprints.rs:64`) already reads numbers, refuses `0`, and `sprint_id` is checked first, so it wins.
+    - Tests in `dev1696_sprint_references_test.rs` cover `1`, `"1"`, `"#1"`, `sprint_id`, `sprint_id` winning, `0`, `-1`, keywords and `Sprint #9 not found`, with nothing deleted. With the old schema `json!(1)` fails validation, so they fail before the fix.
+    - `docs/help/mcp-tools.md` and the tool description say a numeric id works.
+    - Main moved on (`9b9e865d7`, `6346ccdd7`, which touch `mcp-tools.md`): `git merge-tree` shows no conflict.
+    - Reran: `cargo nextest run -E 'test(/^dev1696_sprint_references_test::/)'` 9/9 passed, clippy clean, rustfmt clean.
+    - Findings: none. Not UI work.
+  report:
+    checks:
+    - command: cargo nextest dev1696_sprint_references_test
+      result: passed
+    - command: cargo clippy --workspace --all-targets
+      result: passed
+    - command: rustfmt --check (changed files)
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: clippy+rustfmt cover the Rust/docs change
+  job: job-20261227T153311.371Z-24
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3d7adef7c389898aeec695cc512f69391412ceaa81ad501ba6cef7e341f603a6
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A721eb8efe8b204f303ef3a440d65e469de5b8a067039d758f7b155c1d7c97fa9
 description: |-
   MCP `sprint_delete` refuses a sprint given as a number, which the other sprint tools accept. An agent that just called `sprint_update {"sprint": 1}` gets an error for `sprint_delete {"sprint": 1}`.
 
@@ -142,4 +169,37 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2101"]}'
+- at: 2026-12-27T15:37:31.376816+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2104"]}'
+- at: 2026-12-27T15:37:41.355720+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2102"]}'
+- at: 2026-12-27T15:38:25.338746+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A721eb8efe8b204f303ef3a440d65e469de5b8a067039d758f7b155c1d7c97fa9
+- at: 2026-12-27T15:39:55.472842+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-27T15:39:55.771318+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
 fix_provider: claude
