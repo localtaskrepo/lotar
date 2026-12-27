@@ -146,7 +146,7 @@ async function handleReload() {
 
 .sync-error {
   padding: 0 20px;
-  color: var(--color-danger);
+  color: var(--color-danger-strong);
 }
 
 @media (max-width: 1200px) {

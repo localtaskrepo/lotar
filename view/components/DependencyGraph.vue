@@ -814,7 +814,7 @@ function navigate(id: string, event: MouseEvent | KeyboardEvent) {
   font-weight: 600;
 }
 .dependency-problem--error .dependency-problem-severity {
-  color: var(--color-danger);
+  color: var(--color-danger-strong);
 }
 .dependency-problem--warning .dependency-problem-severity {
   color: var(--color-warning);

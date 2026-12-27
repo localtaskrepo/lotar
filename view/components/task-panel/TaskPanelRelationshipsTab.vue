@@ -493,7 +493,7 @@ function onDrop(event: DragEvent, kind: RelationshipCategory) {
   color: var(--color-success-strong);
 }
 .relationship-status--unresolved {
-  color: var(--danger);
+  color: var(--color-danger-strong);
 }
 .relationship-icon {
   display: inline-flex;

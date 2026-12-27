@@ -167,7 +167,7 @@ const emit = defineEmits<{
 
 .task-panel__custom-error {
   margin: calc(-1 * var(--space-1, 0.25rem)) 0 0;
-  color: var(--color-danger);
+  color: var(--color-danger-strong);
   font-size: var(--text-sm, 0.875rem);
 }
 </style>

@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import {
     checkThemes,
     colorStops,
+    DERIVED_DEFAULTS,
     parseThemes,
     REQUIRED_TOKENS,
     resolveColor,
@@ -118,6 +119,19 @@ describe('colour themes (themes.css)', () => {
         expect(Object.fromEntries(themes.classic?.light ?? [])).toEqual(Object.fromEntries(light))
         expect(Object.fromEntries(themes.classic?.dark ?? [])).toEqual(Object.fromEntries(dark))
         expect(Object.fromEntries(darkMedia)).toEqual(Object.fromEntries(dark))
+    })
+
+    it('checks red text with the derivation in styles.css, and reports a theme where it is too pale', () => {
+        const derived = declarationsOf(stylesCss, ':root,\n[data-theme-name]')
+        for (const [token, value] of Object.entries(DERIVED_DEFAULTS)) expect(derived.get(token)).toBe(value)
+
+        const css = `
+            [data-theme-name="pale"] { --color-bg: #ffffff; --color-surface: #eeeeee; --color-fg: #555555; --color-danger: #ff8888; }
+            [data-theme-name="pale"][data-mode="dark"] { --color-bg: #000000; --color-surface: #111111; --color-fg: #ffffff; --color-danger: #ff8888; }
+        `
+        const { errors } = checkThemes(parseThemes(css).themes)
+        const failed = errors.filter((e: string) => e.includes('danger-strong')).map((e: string) => e.split(':')[0])
+        expect(failed).toEqual(['pale light danger-strong/bg', 'pale light danger-strong/surface'])
     })
 
     it('reports missing tokens, mismatched sets and contrast failures', () => {

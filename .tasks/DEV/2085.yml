@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T14:13:44.222435+00:00
-modified: 2026-12-27T15:23:18.446969+00:00
+modified: 2026-12-27T15:50:48.381541+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -64,6 +64,37 @@ comments:
     - **Screenshots:** I read the fix agent's 12 before/after shots and took my own after shots (light/dark at 1920, 1440 and 390) from a fresh build. The Ideal line is dashed grey (`#64748b` light, `#a1a5ad` dark), the same colour as the axis labels, and stands apart from the blue Remaining line. The page doesn't scroll sideways at any width.
     - No minor findings, no tickets filed.
   job: job-20261227T150317.538Z-11
+- date: 2026-12-27T15:50:47.199907+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2085` is in `main`.
+
+    - Rebased `agent/DEV-2085` onto `main` (`680b64850e7e`): `f8098488a4ea`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 16 min on `f8098488a4ea`: https://github.com/localtaskrepo/lotar/actions/runs/52131055677
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2085` onto `main` (`e3e50c8ec827`): `2efd76489ab6`
+    - The CI run passed on `f8098488a4ea`, and the rebase onto `main` was clean: `2efd76489ab6` landed without a new run
+    - Fast-forwarded `main` to `2efd76489ab6`
+    - Amended the pending `.tasks` changes into the merged commit: `2f1f026f61c0`
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/2097.yml
+    ```
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 2f1f026f6
+      what: 'DEV-2085 Sprint burndown: the Ideal line asks for a colour no theme defines and falls back to the text colour'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52131055677, on `f8098488a4ea` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52131055677, on `f8098488a4ea` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52131055677, on `f8098488a4ea` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8bcf3187bafa26ab385deca74c0e2fadf5b249a7cba97b7cba92dfb089bc9085
 - attachment: burndown-after-dark-1440.5899d3585ce897d02faedf50159b1468.png
@@ -91,6 +122,7 @@ description: |-
 tags:
 - ui
 - spare
+- live-pending
 history:
 - at: 2026-12-27T14:13:53.629772+00:00
   actor: claude
@@ -242,4 +274,10 @@ history:
   - field: tags
     old: ui, spare, review-passed
     new: ui, spare
+- at: 2026-12-27T15:50:48.381541+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, live-pending
 fix_provider: claude

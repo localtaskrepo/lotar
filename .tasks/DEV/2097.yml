@@ -1,11 +1,11 @@
 title: 'Sprint insights, Velocity tab: with a sprint that hasn''t started, the hint says to enable active sprints, but they are already on and there is no such switch'
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T15:08:36.686371+00:00
-modified: 2026-12-27T15:50:02.997341+00:00
+modified: 2026-12-27T15:50:12.596112+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -213,4 +213,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3372f4b0781775a8ca2d0018dd3a0a60be32fd1dc0d36762275b8995060d2f94
+- at: 2026-12-27T15:50:12.029703+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, review-passed
+- at: 2026-12-27T15:50:12.596112+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, spare, review-passed
+    new: ui, spare
 fix_provider: claude

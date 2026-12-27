@@ -76,7 +76,8 @@ export function isModeToken(name) {
 /**
  * Contrast pairs: [label, foreground token, background token, minimum].
  * Primary buttons put accent-contrast text on accent and, on hover, on
- * accent-strong; danger buttons put danger-contrast text on danger.
+ * accent-strong; danger buttons put danger-contrast text on danger. Red text
+ * (errors, overdue) is danger-strong; plain danger is for fills and icons.
  */
 export const CHECKS = [
     ['fg/bg', '--color-fg', '--color-bg', 7],
@@ -87,10 +88,17 @@ export const CHECKS = [
     ['accent-contrast/accent-strong', '--color-accent-contrast', '--color-accent-strong', 4.5],
     ['accent-strong/bg', '--color-accent-strong', '--color-bg', 4.5],
     ['danger/bg', '--color-danger', '--color-bg', 3],
+    ['danger-strong/bg', '--color-danger-strong', '--color-bg', 4.5],
+    ['danger-strong/surface', '--color-danger-strong', '--color-surface', 4.5],
     ['danger-contrast/danger', '--color-danger-contrast', '--color-danger', 4.5],
     ['border/bg', '--color-border', '--color-bg', 1],
     ['border-strong/bg', '--color-border-strong', '--color-bg', 1.5],
 ];
+
+/** Tokens styles.css derives from a theme's own; mirrors its `:root, [data-theme-name]` block. */
+export const DERIVED_DEFAULTS = {
+    '--color-danger-strong': 'color-mix(in oklab, var(--color-danger) 72%, var(--color-fg) 28%)',
+};
 
 /** Character tokens that paint behind body text; every colour stop is checked. */
 export const BACKGROUND_TOKENS = ['--page-background', '--card-background', '--field-background'];
@@ -406,19 +414,6 @@ function contrastRgba(f, b) {
     return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
 }
 
-/**
- * WCAG contrast ratio between two hex colours. A translucent foreground is
- * composited over the (opaque) background first.
- * @param {string} fg
- * @param {string} bg
- */
-export function contrast(fg, bg) {
-    const f = parseHex(fg);
-    const b = parseHex(bg);
-    if (!f || !b) return null;
-    return contrastRgba(f, b);
-}
-
 /** Composite a possibly translucent colour over an opaque one. */
 function over(top, base) {
     const a = top[3];
@@ -498,17 +493,20 @@ export function headerContrast(themeTokens) {
 
 /**
  * Contrast checks for one skin × palette × mode on its effective tokens.
- * @param {Map<string, string>} tokens
+ * @param {Map<string, string>} themeTokens
  * @param {{ highContrast: boolean, label: string, mode: string, fail: (message: string) => void, notes: string[] }} context
  */
-function checkVariant(tokens, { highContrast, label: id, mode, fail, notes }) {
+function checkVariant(themeTokens, { highContrast, label: id, mode, fail, notes }) {
     /** @type {Record<string, { ratio: number | null, min: number, pass: boolean }>} */
     const results = {};
+    const tokens = new Map([...Object.entries(DERIVED_DEFAULTS), ...themeTokens]);
     for (const [label, fgToken, bgToken, baseMin] of CHECKS) {
         const min = label.startsWith('border') && highContrast ? HIGH_CONTRAST_BORDER_MIN : baseMin;
-        const ratio = contrast(tokens.get(fgToken) ?? '', tokens.get(bgToken) ?? '');
+        const fg = resolveColor(tokens.get(fgToken) ?? '', tokens);
+        const bg = resolveColor(tokens.get(bgToken) ?? '', tokens);
+        const ratio = fg && bg ? contrastRgba(fg, bg) : null;
         if (ratio === null) {
-            notes.push(`${id} ${mode} ${label}: skipped (non-hex value)`);
+            notes.push(`${id} ${mode} ${label}: skipped (unsupported colour)`);
             results[label] = { ratio, min, pass: true };
             continue;
         }

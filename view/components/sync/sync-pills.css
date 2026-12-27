@@ -24,13 +24,13 @@
 }
 
 .pill--warn {
-    color: var(--color-danger);
+    color: var(--color-danger-strong);
     background: color-mix(in oklab, var(--color-danger) 12%, transparent);
     border-color: color-mix(in oklab, var(--color-danger) 30%, var(--color-border));
 }
 
 .pill--danger {
-    color: var(--color-danger);
+    color: var(--color-danger-strong);
     background: color-mix(in oklab, var(--color-danger) 18%, transparent);
     border-color: color-mix(in oklab, var(--color-danger) 45%, var(--color-border));
 }

@@ -76,6 +76,6 @@ defineEmits<{ (e: 'refresh'): void }>()
 .task-panel__commits-error {
   margin: 0;
   font-size: var(--text-xs, 0.75rem);
-  color: var(--color-danger);
+  color: var(--color-danger-strong);
 }
 </style>

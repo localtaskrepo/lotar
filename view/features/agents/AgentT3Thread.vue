@@ -157,6 +157,6 @@ onBeforeUnmount(() => {
 }
 
 .t3-chip--failed {
-  color: var(--color-danger);
+  color: var(--color-danger-strong);
 }
 </style>

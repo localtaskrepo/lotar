@@ -208,7 +208,6 @@
 	--surface-contrast: var(--color-surface-contrast);
 	--accent: var(--color-accent);
 	--accent-fg: var(--color-accent-contrast);
-	--danger: var(--color-danger);
 	--shadow: var(--shadow-sm);
 }
 
@@ -1067,7 +1066,7 @@ html:has(.app-shell--topbar) {
 }
 
 .scan-pill--failed {
-	color: var(--color-danger);
+	color: var(--color-danger-strong);
 	border-color: color-mix(in oklab, var(--color-danger) 40%, var(--color-border));
 }
 
@@ -1164,7 +1163,7 @@ html:has(.app-shell--topbar) {
 }
 
 .scan-entry__message {
-	color: var(--color-danger);
+	color: var(--color-danger-strong);
 	font-size: var(--text-xs);
 }
 
@@ -1214,7 +1213,7 @@ html:has(.app-shell--topbar) {
 }
 
 .scan-error {
-	color: var(--color-danger);
+	color: var(--color-danger-strong);
 	font-size: var(--text-sm);
 }
 

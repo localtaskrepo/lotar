@@ -309,7 +309,7 @@ watch([html, root], () => void drawDiagrams(), { flush: 'post', immediate: true 
   align-items: center;
   gap: var(--space-2);
   margin: var(--space-2) 0;
-  color: var(--color-danger);
+  color: var(--color-danger-strong);
   font-size: 0.85em;
   overflow-wrap: anywhere;
 }

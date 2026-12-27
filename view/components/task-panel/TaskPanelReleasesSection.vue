@@ -152,7 +152,7 @@ function remove(id: number) {
 
 .task-panel-releases__chip--missing {
   background: color-mix(in oklab, var(--color-danger) 12%, transparent);
-  color: var(--color-danger);
+  color: var(--color-danger-strong);
   border-color: color-mix(in oklab, var(--color-danger) 35%, transparent);
 }
 

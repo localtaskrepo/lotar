@@ -290,7 +290,7 @@ status:
 }
 
 .sync-remote-dialog__delete {
-  color: var(--color-danger);
+  color: var(--color-danger-strong);
 }
 
 .sync-remote-dialog__field {
@@ -377,6 +377,6 @@ status:
 }
 
 .error {
-  color: var(--color-danger);
+  color: var(--color-danger-strong);
 }
 </style>

@@ -508,7 +508,7 @@ function applyHighlights() {
 }
 
 .job-log__chip--problems .job-log__count {
-  color: var(--color-danger);
+  color: var(--color-danger-strong);
   font-weight: 600;
 }
 
@@ -667,7 +667,7 @@ function applyHighlights() {
 }
 
 .log-group__failed {
-  color: var(--color-danger);
+  color: var(--color-danger-strong);
   font-weight: 600;
 }
 
@@ -817,7 +817,7 @@ function applyHighlights() {
 
 .log-result--danger .log-kind,
 .log-result--danger .log-result__end {
-  color: var(--color-danger);
+  color: var(--color-danger-strong);
 }
 
 .log-result--warning {
@@ -852,7 +852,7 @@ function applyHighlights() {
 
 .log-tone-danger .log-kind,
 .log-tone-danger .log-message {
-  color: var(--color-danger);
+  color: var(--color-danger-strong);
 }
 
 .log-list :deep(*)::highlight(job-log-search),

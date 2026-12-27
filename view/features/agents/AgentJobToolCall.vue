@@ -148,7 +148,7 @@ div.tool-call__line {
 .tool-call--failed .tool-call__status,
 .tool-call--failed .tool-call__label,
 .tool-call--failed .tool-call__glyph {
-  color: var(--color-danger);
+  color: var(--color-danger-strong);
 }
 
 .tool-call--running .tool-call__status {

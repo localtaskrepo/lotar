@@ -90,7 +90,7 @@ const sprint = { label: (id: number) => `#${id}`, stateClass: () => '', tooltip:
 }
 .priority--critical,
 .priority--high {
-  color: var(--color-danger);
+  color: var(--color-danger-strong);
 }
 .priority--low {
   color: var(--color-muted);
@@ -134,6 +134,6 @@ const sprint = { label: (id: number) => `#${id}`, stateClass: () => '', tooltip:
   margin-top: 0;
 }
 .dependency-card-details :deep(.is-overdue) {
-  color: var(--color-danger);
+  color: var(--color-danger-strong);
 }
 </style>

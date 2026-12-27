@@ -1078,7 +1078,7 @@ watch(
 .task-panel__deleted-badge {
   border: 1px solid color-mix(in oklab, var(--color-danger) 45%, transparent);
   background: color-mix(in oklab, var(--color-danger) 12%, transparent);
-  color: var(--color-danger);
+  color: var(--color-danger-strong);
 }
 
 .task-panel__deleted-banner {

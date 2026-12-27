@@ -557,7 +557,7 @@ a.task-panel__attachment-link:hover {
 }
 
 .task-panel__upload-row--failed .task-panel__upload-state {
-  color: var(--color-danger);
+  color: var(--color-danger-strong);
 }
 
 .task-panel__attachment-icon {

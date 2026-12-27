@@ -1785,7 +1785,7 @@ onBeforeUnmount(() => {
 
 .job-row__status--failed,
 .job-row__status--cancelled {
-  color: var(--color-danger);
+  color: var(--color-danger-strong);
 }
 
 .job-row__status--paused {

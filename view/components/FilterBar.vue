@@ -621,7 +621,7 @@ defineExpose({ appendCustomFilter, clear: onClear })
 .filter-bar__search-error {
   margin: 0;
   font-size: var(--text-xs, 0.75rem);
-  color: var(--color-danger);
+  color: var(--color-danger-strong);
 }
 
 .filter-bar__actions {
@@ -736,7 +736,7 @@ defineExpose({ appendCustomFilter, clear: onClear })
 
 .filter-bar__chip-remove:hover {
   background: color-mix(in oklab, var(--color-danger) 15%, transparent);
-  color: var(--color-danger);
+  color: var(--color-danger-strong);
 }
 
 .filter-bar__count {

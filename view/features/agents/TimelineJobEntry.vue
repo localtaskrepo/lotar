@@ -174,7 +174,7 @@ onBeforeUnmount(() => {
 
 .timeline__status--failed,
 .timeline__status--cancelled {
-  color: var(--color-danger);
+  color: var(--color-danger-strong);
   border-color: color-mix(in oklab, var(--color-danger) 50%, var(--color-border));
 }
 

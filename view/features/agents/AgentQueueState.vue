@@ -173,7 +173,7 @@ function folderSlots({ queue, stats }: QueueFolder) {
 }
 
 .queue-state__worker--stopped {
-  color: var(--color-danger);
+  color: var(--color-danger-strong);
 }
 
 .queue-state__items {

@@ -96,7 +96,7 @@ const { previewQuery, tryEvent, trying, tryError, tryResult, searchPreviewTasks,
 }
 
 .rule-dialog__error {
-  color: var(--color-danger);
+  color: var(--color-danger-strong);
   font-size: var(--text-sm, 0.875rem);
 }
 </style>

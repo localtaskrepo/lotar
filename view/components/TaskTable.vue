@@ -549,7 +549,7 @@ function sprintTooltip(id: number) {
 
 .task-table__deleted-badge {
   border: 1px solid color-mix(in oklab, var(--color-danger) 45%, transparent);
-  color: var(--color-danger);
+  color: var(--color-danger-strong);
   background: color-mix(in oklab, var(--color-danger) 10%, transparent);
   white-space: nowrap;
 }
@@ -777,7 +777,7 @@ tbody tr.is-recent {
 
 .chip.sprint--overdue {
   background: color-mix(in oklab, var(--color-danger) 18%, transparent);
-  color: var(--color-danger);
+  color: var(--color-danger-strong);
 }
 
 .chip.release-chip--released,
@@ -793,7 +793,7 @@ tbody tr.is-recent {
 }
 
 .overdue {
-  color: var(--color-danger);
+  color: var(--color-danger-strong);
   font-weight: 600;
 }
 
@@ -836,7 +836,7 @@ tbody tr.is-recent {
 }
 
 .menu-item.danger {
-  color: var(--color-danger);
+  color: var(--color-danger-strong);
 }
 
 .menu-item__icon {

@@ -603,7 +603,7 @@ onUnmounted(() => {
 }
 
 .sprint-analytics__error {
-  color: var(--color-danger);
+  color: var(--color-danger-strong);
   font-size: 0.85rem;
 }
 

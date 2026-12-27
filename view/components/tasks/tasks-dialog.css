@@ -26,11 +26,11 @@
 }
 
 .tasks-modal__hint--danger {
-    color: var(--color-danger);
+    color: var(--color-danger-strong);
 }
 
 .tasks-modal__error {
-    color: var(--color-danger);
+    color: var(--color-danger-strong);
     font-size: var(--text-sm, 0.875rem);
 }
 

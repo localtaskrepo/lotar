@@ -131,7 +131,7 @@ const missing = computed(() => {
 
 .comment-report__check[data-result='failed'] .comment-report__mark,
 .comment-report__check[data-result='failed'] .comment-report__result {
-  color: var(--color-danger);
+  color: var(--color-danger-strong);
 }
 
 .comment-report__check[data-result='not_run'] .comment-report__mark,

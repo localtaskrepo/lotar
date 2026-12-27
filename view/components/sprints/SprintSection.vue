@@ -211,7 +211,7 @@ function badgeClass(state: string) {
 
 .badge--danger {
   background: color-mix(in oklab, var(--color-danger) 18%, transparent);
-  color: var(--color-danger);
+  color: var(--color-danger-strong);
 }
 
 .badge--success {

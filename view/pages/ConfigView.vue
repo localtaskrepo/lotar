@@ -1504,7 +1504,7 @@ watch(
 }
 
 .dialog-form .field-error {
-  color: var(--color-danger);
+  color: var(--color-danger-strong);
   font-size: 12px;
 }
 

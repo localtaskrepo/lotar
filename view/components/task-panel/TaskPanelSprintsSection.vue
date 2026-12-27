@@ -136,7 +136,7 @@ const { sprintChipLabels, removingSprintId, openSprintDialog, removeSprintChip }
 
 .task-panel__sprint-chip--overdue {
   background: color-mix(in oklab, var(--color-danger) 18%, transparent);
-  color: var(--color-danger);
+  color: var(--color-danger-strong);
   border-color: color-mix(in oklab, var(--color-danger) 55%, transparent);
 }
 
@@ -155,7 +155,7 @@ const { sprintChipLabels, removingSprintId, openSprintDialog, removeSprintChip }
 
 .task-panel__sprint-chip--missing {
   background: color-mix(in oklab, var(--color-danger) 12%, transparent);
-  color: var(--color-danger);
+  color: var(--color-danger-strong);
   border-color: color-mix(in oklab, var(--color-danger) 55%, transparent);
   border-style: dashed;
 }
@@ -163,6 +163,6 @@ const { sprintChipLabels, removingSprintId, openSprintDialog, removeSprintChip }
 .task-panel__sprint-warning {
   margin-top: var(--space-2, 0.5rem);
   font-size: var(--text-sm, 0.875rem);
-  color: var(--color-danger);
+  color: var(--color-danger-strong);
 }
 </style>

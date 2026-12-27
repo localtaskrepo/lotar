@@ -50,7 +50,7 @@
 }
 
 .config-page .field-error {
-    color: var(--color-danger);
+    color: var(--color-danger-strong);
 }
 
 /* One height and fill for every text input and select. */

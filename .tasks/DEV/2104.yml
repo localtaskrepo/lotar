@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-27T15:37:30.639711+00:00
-modified: 2026-12-27T15:45:24.545607+00:00
+modified: 2026-12-27T15:50:29.896859+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -45,6 +45,7 @@ comments:
 references:
 - file: crates/lotar-tasks/src/services/task_service.rs
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0f734b215215bdae3eb21ffb4ae1374e5f0642e4c4d720c0c367dd643ac18b3b
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A539c5227c782a3c5c39a99a08eb82edf2d82515cf18c08df2f0a4fdbca47ee6a
 description: |-
   Typing the start of a ticket ID in lowercase in a ticket search (command palette, link fields) ranks tickets by their text instead of by their ID. On this backlog `DEV-210` suggests DEV-2100, DEV-2101, DEV-2102, DEV-2103; `dev-210` puts DEV-2103 first, because its title mentions DEV-210. Found in the spare pass DEV-2102 (2026-12-27) with `GET /api/tasks/suggest?q=…&limit=6`.
 
@@ -128,4 +129,9 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-27T15:50:29.896859+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A539c5227c782a3c5c39a99a08eb82edf2d82515cf18c08df2f0a4fdbca47ee6a
 fix_provider: claude

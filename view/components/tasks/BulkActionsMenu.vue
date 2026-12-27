@@ -156,6 +156,6 @@ onUnmounted(() => {
 }
 
 .menu-item.danger {
-  color: var(--color-danger);
+  color: var(--color-danger-strong);
 }
 </style>

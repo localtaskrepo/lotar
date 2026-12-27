@@ -202,7 +202,7 @@ function formatDuration(days: number | null | undefined) {
 }
 
 .sprint-health__error {
-  color: var(--color-danger);
+  color: var(--color-danger-strong);
   font-size: 0.95rem;
 }
 
@@ -324,7 +324,7 @@ function formatDuration(days: number | null | undefined) {
 }
 .badge--danger {
   background: color-mix(in oklab, var(--color-danger) 15%, transparent);
-  color: var(--color-danger);
+  color: var(--color-danger-strong);
 }
 .badge--success {
   background: color-mix(in oklab, var(--color-success) 15%, transparent);

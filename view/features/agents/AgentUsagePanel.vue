@@ -99,7 +99,7 @@ function outWindow(window: string): string {
 }
 
 .usage__out strong {
-  color: var(--color-danger);
+  color: var(--color-danger-strong);
   font-weight: 600;
 }
 
@@ -229,7 +229,7 @@ function outWindow(window: string): string {
 }
 
 .usage-chip--out {
-  color: var(--color-danger);
+  color: var(--color-danger-strong);
 }
 
 /* Narrow cards stack each window: the five columns need about 46rem. */

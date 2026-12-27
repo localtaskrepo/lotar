@@ -406,7 +406,7 @@ function openRelated(id: string) {
 }
 
 .job-detail__exit {
-  color: var(--color-danger);
+  color: var(--color-danger-strong);
   font-weight: 600;
 }
 
@@ -516,7 +516,7 @@ function openRelated(id: string) {
 
 .job-chain__step--failed .job-chain__glyph,
 .job-chain__step--cancelled .job-chain__glyph {
-  color: var(--color-danger);
+  color: var(--color-danger-strong);
 }
 
 .job-chain__step--running .job-chain__glyph {
@@ -578,7 +578,7 @@ function openRelated(id: string) {
 
 .status-chip.status-failed,
 .status-chip.status-cancelled {
-  color: var(--color-danger);
+  color: var(--color-danger-strong);
   background: color-mix(in oklab, var(--color-danger) 15%, transparent);
 }
 

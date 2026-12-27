@@ -1004,7 +1004,7 @@ watch(showSprints, (enabled, previous) => {
 .tasks .task-item.is-overdue .id,
 .calendar-day-dialog__item.is-overdue .id,
 .is-overdue .title {
-  color: var(--color-danger);
+  color: var(--color-danger-strong);
 }
 .sr-only {
   position: absolute;

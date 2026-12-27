@@ -1363,7 +1363,7 @@ onUnmounted(() => {
 }
 
 .meta-item--danger .meta-value {
-  color: var(--color-danger);
+  color: var(--color-danger-strong);
 }
 
 .meta-value--truncate {
@@ -1442,7 +1442,7 @@ onUnmounted(() => {
 
 .badge--danger {
   background: color-mix(in oklab, var(--color-danger) 18%, transparent);
-  color: var(--color-danger);
+  color: var(--color-danger-strong);
 }
 
 .badge--success {
@@ -1491,7 +1491,7 @@ onUnmounted(() => {
 
 .release-form__error {
   margin: 0;
-  color: var(--color-danger);
+  color: var(--color-danger-strong);
 }
 
 .release-form__footer {

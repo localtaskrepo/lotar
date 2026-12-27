@@ -306,7 +306,7 @@ const dueInfo = computed(() => {
 }
 
 .task-hover-card__due.is-overdue {
-  color: var(--color-danger);
+  color: var(--color-danger-strong);
 }
 
 .task-hover-card__due.is-due-today {

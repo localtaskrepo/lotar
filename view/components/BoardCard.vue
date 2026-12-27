@@ -154,7 +154,7 @@ function priorityClass(value: string | undefined): string {
   white-space: nowrap;
 }
 .priority.priority--critical {
-  color: var(--color-danger);
+  color: var(--color-danger-strong);
   font-weight: 600;
 }
 .priority.priority--high {
@@ -262,7 +262,7 @@ function priorityClass(value: string | undefined): string {
 
 :deep(.chip.sprint--overdue) {
   background: color-mix(in oklab, var(--color-danger) 18%, transparent);
-  color: var(--color-danger);
+  color: var(--color-danger-strong);
 }
 
 :deep(.chip.sprint--complete) {

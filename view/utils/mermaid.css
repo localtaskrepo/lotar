@@ -12,7 +12,7 @@
 
 .markdown-content .markdown-mermaid__error {
     margin: calc(-1 * var(--space-1)) 0 var(--space-2);
-    color: var(--color-danger);
+    color: var(--color-danger-strong);
     font-family: var(--font-mono);
     font-size: 0.85em;
     /* Mermaid's message points at the error with a caret on its own line. */

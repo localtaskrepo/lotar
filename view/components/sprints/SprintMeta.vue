@@ -231,7 +231,7 @@ const formatRelative = (value?: string | null) => formatRelativeTime(value, { em
 }
 
 .meta-item--danger .meta-label {
-  color: color-mix(in oklab, var(--color-danger) 65%, transparent);
+  color: var(--color-danger-strong);
 }
 
 .meta-label {
@@ -341,7 +341,7 @@ const formatRelative = (value?: string | null) => formatRelativeTime(value, { em
 }
 
 .meta-value--danger {
-  color: var(--color-danger);
+  color: var(--color-danger-strong);
 }
 
 .meta-icon {

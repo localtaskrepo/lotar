@@ -165,7 +165,7 @@ function reportStatusClass(status?: string | null): string {
 <style scoped>
 .sync-error {
   padding: 0 20px;
-  color: var(--color-danger);
+  color: var(--color-danger-strong);
 }
 
 .reports-toolbar {

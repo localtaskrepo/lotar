@@ -235,7 +235,7 @@ function formatExact(value?: string | null) {
 }
 
 .text-overdue {
-  color: var(--color-danger);
+  color: var(--color-danger-strong);
   font-weight: 600;
 }
 </style>
