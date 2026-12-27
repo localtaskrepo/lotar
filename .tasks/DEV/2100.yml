@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T15:21:14.196263+00:00
-modified: 2026-12-27T15:39:55.771318+00:00
+modified: 2026-12-27T15:53:17.200609+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -92,6 +92,7 @@ description: |-
   - [x] A test that failed before the fix covers the number (next to `dev1696_sprint_references_test.rs`).
 tags:
 - spare
+- job-paused
 history:
 - at: 2026-12-27T15:21:15.279164+00:00
   actor: claude
@@ -202,4 +203,10 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-27T15:53:17.200609+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, job-paused
 fix_provider: claude

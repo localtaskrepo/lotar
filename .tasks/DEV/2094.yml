@@ -3,8 +3,9 @@ status: Todo
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-27T14:55:55.436591+00:00
-modified: 2026-12-27T14:56:06.275877+00:00
+modified: 2026-12-27T15:59:00.543262+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -21,6 +22,7 @@ description: |-
 tags:
 - ui
 - a11y
+- spare
 history:
 - at: 2026-12-27T14:55:58.182555+00:00
   actor: claude
@@ -32,3 +34,14 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-2088"]}'
+- at: 2026-12-27T15:59:00.356027+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, a11y
+    new: ui, a11y, spare
+- at: 2026-12-27T15:59:00.543262+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

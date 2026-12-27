@@ -1,11 +1,11 @@
 title: 'Ticket search ranks a lowercase ID start by text: dev-210 lists DEV-2103 before DEV-2100, DEV-210 doesn''t'
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T15:37:30.639711+00:00
-modified: 2026-12-27T15:50:29.896859+00:00
+modified: 2026-12-27T15:51:38.150973+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -42,6 +42,17 @@ comments:
       reason: the test calls the same REST route on a temporary backlog
     next: Review, then merge
   job: job-20261227T153801.258Z-27
+- date: 2026-12-27T15:51:26.216341+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `154354d88` (only commit on `agent/DEV-2104`; `git diff main...HEAD`: `task_service.rs` and `task_suggestion_ranking_test.rs`). No newer commits to these files on `main`.
+    - `rank_suggestions` folds case for whole-ID, old-ID, start and part matches; exact IDs (rank 0), bare numbers and text scores unchanged. Matches all three "Done when" boxes.
+    - New test fails on `main`'s `task_service.rs` (`dev-210` gave `DEV-2103` second) and passes with the fix: `cargo nextest run --cargo-profile dev -E 'test(/^task_suggestion_ranking_test::/) | test(/suggest/)'` 13 passed. File restored after.
+    - `rustfmt --edition 2024 --check` on both files and `cargo clippy -p lotar-tasks --all-targets` clean.
+    - Not UI work (tags backend, spare): no app run. No stray files, no findings filed.
+  job: job-20261227T154524.822Z-33
 references:
 - file: crates/lotar-tasks/src/services/task_service.rs
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0f734b215215bdae3eb21ffb4ae1374e5f0642e4c4d720c0c367dd643ac18b3b
@@ -134,4 +145,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A539c5227c782a3c5c39a99a08eb82edf2d82515cf18c08df2f0a4fdbca47ee6a
+- at: 2026-12-27T15:51:37.715754+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, spare
+    new: backend, spare, review-passed
+- at: 2026-12-27T15:51:38.150973+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: backend, spare, review-passed
+    new: backend, spare
 fix_provider: claude

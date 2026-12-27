@@ -212,8 +212,8 @@ pub(super) fn make_sprint_delete_tool() -> Value {
             "type": "object",
             "properties": {
                 "sprint": {
-                    "type": ["string", "null"],
-                    "description": "Sprint reference like '#1'. Keywords are refused."
+                    "type": ["string", "integer", "null"],
+                    "description": "Sprint reference like '#1' or a numeric id. Keywords are refused."
                 },
                 "sprint_id": {
                     "type": ["integer", "null"],

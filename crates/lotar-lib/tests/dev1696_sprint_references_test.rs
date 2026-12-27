@@ -166,3 +166,36 @@ fn mcp_delete_takes_a_number_but_no_keyword() {
     let answer = mcp("sprint_delete", &json!({"sprint": "#2"}));
     assert!(answer["error"].is_null() && !sprint_file(&tasks_dir, 2).exists(), "{answer}");
 }
+
+#[test]
+fn mcp_delete_takes_a_json_number() {
+    let answers = [json!({"sprint": 1}), json!({"sprint": "#1"}), json!({"sprint": "1"}), json!({"sprint_id": 1}), json!({"sprint": 2, "sprint_id": 1})].map(
+        |arguments| {
+            let (_tmp, tasks_dir) = workspace();
+            let _guard = EnvVarGuard::set("LOTAR_TASKS_DIR", &tasks_dir.to_string_lossy());
+            let answer = mcp("sprint_delete", &arguments);
+            assert!(answer["error"].is_null(), "{arguments}: {answer}");
+            assert_eq!([1, 2, 3].map(|id| sprint_file(&tasks_dir, id).exists()), [false, true, true], "{arguments}: {answer}");
+            answer
+        },
+    );
+    assert!(answers.iter().all(|answer| *answer == answers[0]), "{answers:?}");
+}
+
+#[test]
+fn mcp_delete_refuses_numbers_and_keywords_that_name_no_sprint() {
+    let (_tmp, tasks_dir) = workspace();
+    let _guard = EnvVarGuard::set("LOTAR_TASKS_DIR", &tasks_dir.to_string_lossy());
+    for (reference, reason) in [
+        (json!(0), "sprint must be a positive number"),
+        (json!(-1), "sprint must be a positive number"),
+        (json!("active"), "takes no keyword"),
+        (json!("next"), "takes no keyword"),
+        (json!("previous"), "takes no keyword"),
+        (json!(9), "Sprint #9 not found"),
+    ] {
+        let answer = mcp("sprint_delete", &json!({"sprint": reference}));
+        assert!(answer.to_string().contains(reason), "{reference} says {reason:?}: {answer}");
+        assert!((1..=3).all(|id| sprint_file(&tasks_dir, id).exists()), "{reference} deletes nothing");
+    }
+}

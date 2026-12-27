@@ -1,0 +1,155 @@
+title: 'Task panel: switching quickly to a ticket of another project can offer the first project''s sync remotes'
+status: Reviewing
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@review-shots'
+created: 2026-12-27T15:50:57.001153+00:00
+modified: 2026-12-27T15:58:49.838732+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2105
+  - DEV-2109
+  - DEV-2103
+  - DEV-2106
+comments:
+- date: 2026-12-27T15:58:37.974949+00:00
+  author: claude
+  text: |-
+    A ticket now only ever offers its own project's sync remotes and reference links, however late another project answers.
+
+    - **Fix:** the new `view/composables/task-panel/useTaskPanelProjectConfig.ts` loads the project's settings once for the panel, on top of `useResource.ts` (it already drops late answers). The sync button and dialog and the References tab both use it; the two copies are gone.
+    - **While loading or after a failure:** no remotes are offered. The next ticket of that project asks again after a failure.
+    - **Sharing:** tickets of one project did not really share the request before, because the panel is briefly empty between tickets. Now they do, until the panel closes. So a remote added elsewhere while the panel is open shows after closing and reopening it.
+    - **Also changed:** an open sync dialog closes when the panel switches tickets. Before, it stayed open with the first ticket's remote chosen.
+    - **Tests:** `view/__tests__/TaskPanel.syncConfigRace.spec.ts`, 9 cases; 5 fail on the old code, including late answer, late failure and failed load.
+    - **Reference links:** in the whole panel I couldn't get a wrong link on the old code, since the tab is rebuilt on each switch. Its copy of the code did fail when tested alone.
+    - **Browser:** with project ALPH's answer held back, BETA-1 showed "Sync issue" before the fix and doesn't after it, in all 6 theme and width combinations.
+    - **Screenshots:** 24 attached, `ticket-panel-*` and `ticket-references-*`, before and after, light and dark, 1920, 1440 and 390 px. The difference is the "Sync issue" button at the top.
+    - **Overlap:** none with `main`; the other running threads (DEV-2103, DEV-2106) are about other pages, so I messaged no one.
+    - **Found on the way:** at 390 px the "+" covers the end of "Timeline"; filed as its own ticket, related to this one.
+  report:
+    commits:
+    - hash: 1aa9ba2f2
+      what: one settings load for the panel, used by sync and reference links
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:ui:agent -- TaskPanel
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review on another model, then merge
+  job: job-20261227T155141.068Z-39
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A118eb3e5e0a2a6eff52275e69f7aa4e27da45ddf2f1a92ab10f1034a3c9bc361
+- attachment: ticket-panel-after-dark-1440.90e4dfc9a786f2e277078802c13390c1.png
+- attachment: ticket-panel-after-dark-1920.de335c449614a597ad4c0a1b8e81865c.png
+- attachment: ticket-panel-after-dark-390.4ed45bde715a0892769721105138a823.png
+- attachment: ticket-panel-after-light-1440.e4469bd9ab6149d33be15bd5fa769056.png
+- attachment: ticket-panel-after-light-1920.a3e66cd723084a9c8f08bd1b608738b0.png
+- attachment: ticket-panel-after-light-390.66bbde2f3e2c37b0868ca608dcb456bb.png
+- attachment: ticket-panel-before-dark-1440.d94f0b63891c48f99a30c56a17b2eb9b.png
+- attachment: ticket-panel-before-dark-1920.39ede6d3418e6ebf5949c7dd67e69c3a.png
+- attachment: ticket-panel-before-dark-390.7505518626ac9c2292183294256d3212.png
+- attachment: ticket-panel-before-light-1440.8c7e7a33b11f480c3ae8808b3023c9a6.png
+- attachment: ticket-panel-before-light-1920.aa8f224822b5ee939d6fb265fc8e4de2.png
+- attachment: ticket-panel-before-light-390.bfc3be9f844f986cbb4b7f5fa7a8a000.png
+- attachment: ticket-references-after-dark-1440.2b8c25e57f14299113aed27a670c3b6e.png
+- attachment: ticket-references-after-dark-1920.adcb58caa1cdbed6b92897120feed860.png
+- attachment: ticket-references-after-dark-390.a525eeeccd593225b7fd0cda1dc713e3.png
+- attachment: ticket-references-after-light-1440.ae31e73aadc6a5f088402ad42d5fe9eb.png
+- attachment: ticket-references-after-light-1920.6185d59f53b632a34c4f944fb629d3dc.png
+- attachment: ticket-references-after-light-390.00090de07c8d4d69b78e8afa6394145b.png
+- attachment: ticket-references-before-dark-1440.ed3e4128991c0bbeb2f03d50a357b9cc.png
+- attachment: ticket-references-before-dark-1920.cb7ee79db8065ba60274dbae061181bf.png
+- attachment: ticket-references-before-dark-390.09f5db83062fba2d21d7097d4c8a6411.png
+- attachment: ticket-references-before-light-1440.4099352914400586ef4691df19f9223b.png
+- attachment: ticket-references-before-light-1920.8113c88b2a8b4b7a1fd2d8446550c997.png
+- attachment: ticket-references-before-light-390.fe81fa7711d3b23227da4cfafbcd3a56.png
+description: |-
+  In the task panel, going quickly from a ticket of one project to a ticket of another can leave the first project's sync settings on the second ticket. It then shows "Sync issue" and offers a remote its project doesn't have. Found in spare pass DEV-2105 (2026-12-27).
+
+  ## Cause
+
+  - `loadSyncConfig` in `view/composables/task-panel/useTaskPanelSync.ts` stores whatever `api.inspectConfig(prefix)` returns, without checking that the panel still shows that project. If project A answers after project B, A's settings win and stay: the project counts as loaded, so nothing asks again.
+  - `loadConfigInspect` in `view/components/task-panel/TaskPanelReferencesTab.vue` is a copy of the same code. It feeds the GitHub and Jira links of references, so those can point to the wrong repository (from the code, not reproduced).
+  - From the code: after one failed load, both treat the project as loaded, so other tickets of that project don't ask again while the panel stays open.
+
+  ## How to see it
+
+  Temporary component test of `TaskPanel.vue`, not a browser: open A-1 with A's answer held back, switch to B-1 (B has no remotes), then let A answer. B-1 shows "Sync issue", and its dialog offers `a-remote`.
+
+  ## Done when
+
+  - [x] A late answer or late failure for another project never changes what the shown ticket offers, in the sync button and dialog and in the reference links.
+  - [x] While the new project's settings load, the old project's remotes are not offered.
+  - [x] After a failed load, the next ticket opened in that project asks again.
+  - [x] Tickets of the same project still share one request once it succeeded.
+  - [x] The load logic exists once, used by both places. Look first at what the repo has (`view/composables/useResource.ts`, the generation check in `view/composables/sync/useSyncScopeConfig.ts`).
+  - [x] Tests for the late answer and the failed load fail before the fix and pass after it.
+tags:
+- ui
+- spare
+history:
+- at: 2026-12-27T15:51:00.569736+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T15:51:40.409985+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-27T15:51:40.713351+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T15:52:04.563156+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T15:52:05.854262+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A118eb3e5e0a2a6eff52275e69f7aa4e27da45ddf2f1a92ab10f1034a3c9bc361
+- at: 2026-12-27T15:58:24.138660+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:ticket-panel-after-dark-1440.90e4dfc9a786f2e277078802c13390c1.png, attachment:ticket-panel-after-dark-1920.de335c449614a597ad4c0a1b8e81865c.png, attachment:ticket-panel-after-dark-390.4ed45bde715a0892769721105138a823.png, attachment:ticket-panel-after-light-1440.e4469bd9ab6149d33be15bd5fa769056.png, attachment:ticket-panel-after-light-1920.a3e66cd723084a9c8f08bd1b608738b0.png, attachment:ticket-panel-after-light-390.66bbde2f3e2c37b0868ca608dcb456bb.png, attachment:ticket-panel-before-dark-1440.d94f0b63891c48f99a30c56a17b2eb9b.png, attachment:ticket-panel-before-dark-1920.39ede6d3418e6ebf5949c7dd67e69c3a.png, attachment:ticket-panel-before-dark-390.7505518626ac9c2292183294256d3212.png, attachment:ticket-panel-before-light-1440.8c7e7a33b11f480c3ae8808b3023c9a6.png, attachment:ticket-panel-before-light-1920.aa8f224822b5ee939d6fb265fc8e4de2.png, attachment:ticket-panel-before-light-390.bfc3be9f844f986cbb4b7f5fa7a8a000.png, attachment:ticket-references-after-dark-1440.2b8c25e57f14299113aed27a670c3b6e.png, attachment:ticket-references-after-dark-1920.adcb58caa1cdbed6b92897120feed860.png, attachment:ticket-references-after-dark-390.a525eeeccd593225b7fd0cda1dc713e3.png, attachment:ticket-references-after-light-1440.ae31e73aadc6a5f088402ad42d5fe9eb.png, attachment:ticket-references-after-light-1920.6185d59f53b632a34c4f944fb629d3dc.png, attachment:ticket-references-after-light-390.00090de07c8d4d69b78e8afa6394145b.png, attachment:ticket-references-before-dark-1440.ed3e4128991c0bbeb2f03d50a357b9cc.png, attachment:ticket-references-before-dark-1920.cb7ee79db8065ba60274dbae061181bf.png, attachment:ticket-references-before-dark-390.09f5db83062fba2d21d7097d4c8a6411.png, attachment:ticket-references-before-light-1440.4099352914400586ef4691df19f9223b.png, attachment:ticket-references-before-light-1920.8113c88b2a8b4b7a1fd2d8446550c997.png, attachment:ticket-references-before-light-390.fe81fa7711d3b23227da4cfafbcd3a56.png
+- at: 2026-12-27T15:58:24.403747+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+- at: 2026-12-27T15:58:37.294214+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2109"]}'
+- at: 2026-12-27T15:58:38.424975+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2103","DEV-2106"]}'
+- at: 2026-12-27T15:58:49.838732+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+fix_provider: claude

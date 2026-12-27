@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T15:01:01.313024+00:00
-modified: 2026-12-27T15:24:56.082161+00:00
+modified: 2026-12-27T15:53:14.104098+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -78,6 +78,7 @@ description: |-
   - [x] Tests cover the three usage errors and the hint with an active, an overdue and a pending sprint; they fail before the fix.
 tags:
 - spare
+- job-paused
 history:
 - at: 2026-12-27T15:01:02.503168+00:00
   actor: claude
@@ -168,4 +169,10 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-27T15:53:14.104098+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, job-paused
 fix_provider: claude

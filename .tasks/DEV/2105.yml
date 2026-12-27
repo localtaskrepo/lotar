@@ -1,12 +1,59 @@
 title: 'Spare pass (2026-12-25T07, round 74): repo health and quality for @localtaskrepo/lotar'
-status: InProgress
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-27T15:38:02.411446+00:00
-modified: 2026-12-27T15:45:56.502446+00:00
+modified: 2026-12-27T15:51:23.770430+00:00
 effort: 1.65pt
+relationships:
+  related:
+  - DEV-2106
+  - DEV-2107
+  - DEV-123
+  - DEV-1423
+comments:
+- date: 2026-12-27T15:51:11.473557+00:00
+  author: claude
+  text: |-
+    Two small web UI bugs filed; the security checks are clean. No code changed, so there is nothing to merge.
+
+    - **DEV-2106** (Low): on the Scan page, the Project picker disappears when the picked project's settings can't be loaded, for example because its `config.yml` is broken. Only reloading the page brings it back.
+    - **DEV-2107** (Low): going quickly from a ticket of one project to a ticket of another can leave the first project's sync remotes on the second ticket.
+    - **How tested:** both reproduced with temporary component tests (since deleted), not in a browser. The broken `config.yml` also ran against a scratch server on `0.18.0-next.62`.
+
+    Looked at, not filed:
+    - **Calendar, charts, file viewer, markdown:** read parts of the code, found nothing I would file.
+    - **Dependencies:** 11 small npm updates and `mermaid` 13 wait for your monthly pass; TypeScript 7 is DEV-123. I didn't check Rust crates for newer versions.
+    - **`repos.ts`:** `AGENTS.md` at its 8 KB limit, `.tasks/DEV/automation.yml` 4 commits behind standards, DEV-1423 past its due date.
+
+    Not covered: CLI, MCP, sync runs, hubs, agent jobs, test coverage, doc drift. I didn't run the skills `security`, `major-upgrades` and `doc-drift`; `deslop` needs a code diff. `scorecard.ts` ran, but I read only its lotar lines.
+
+    Filed: DEV-2106, DEV-2107
+  report:
+    checks:
+    - command: npm audit --package-lock-only
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: npx knip --max-issues 8
+      result: passed
+    - command: GitHub alerts (Dependabot, code scanning, secret scanning)
+      result: passed
+      reason: 0 open
+    - command: node scripts/repos.ts --offline lotar
+      result: failed
+      reason: 3 known points, named in the comment
+    - command: CI on main
+      result: not_run
+      reason: runs for the newest commits had not finished
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+    next: None here; DEV-2106 and DEV-2107 wait for the planner
+  job: job-20261227T153804.190Z-28
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1a11b45b8ccfa7e56ed0c2a8606fc2416c2dc385407a14ae1f7d4898e215c071
 description: |-
@@ -51,3 +98,27 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1a11b45b8ccfa7e56ed0c2a8606fc2416c2dc385407a14ae1f7d4898e215c071
+- at: 2026-12-27T15:50:55.627693+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2106"]}'
+- at: 2026-12-27T15:50:58.179391+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2107"]}'
+- at: 2026-12-27T15:51:13.363034+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-1423"]}'
+- at: 2026-12-27T15:51:23.770430+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

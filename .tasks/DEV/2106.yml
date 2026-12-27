@@ -1,0 +1,224 @@
+title: 'Scan page: when a project''s settings can''t be loaded, the Project picker disappears, so you can''t switch back'
+status: Reviewing
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@review-shots'
+created: 2026-12-27T15:50:54.799054+00:00
+modified: 2026-12-27T15:59:26.233338+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2105
+  - DEV-2107
+comments:
+- date: 2026-12-27T15:59:17.067772+00:00
+  author: claude
+  text: |-
+    The Project picker on the Scan page now stays when a project's settings can't be loaded, so you can switch to another project or Global.
+
+    - **While the error shows:** only the picker and Reload config are offered. The settings fields and Save are hidden, and unsaved edits from the project before are dropped. Before, Save stayed visible after such an edit.
+    - **Also fixed:** a long file path in the error ran out of its card; it now wraps (`.scan-error` in `view/styles.css`). Screen readers now announce the error.
+    - **Tests:** 4 new ones in `view/__tests__/ScanView.spec.ts`, 3 of which failed before the fix (the Reload config one passed before too, as expected), plus a browser test with a broken `config.yml` in `smoke/tests/ui.scan-settings.smoke.spec.ts`.
+    - **Normal load:** screenshots before and after are byte-identical (light and dark, 3 widths). On a hub only the unit tests (`hubScope.spec.ts`) ran, no browser check.
+    - **Overlap with main:** none. No help page describes this, so no docs changed.
+
+    Screenshots, with the broken project picked:
+
+    - [scan-after-dark-1440](attachment:scan-after-dark-1440.3d09951182726f9dd5cadd93b1ba540f.png)
+    - [scan-after-dark-1920](attachment:scan-after-dark-1920.74110a7a02fc87a4e5ef4c9c0dc39a78.png)
+    - [scan-after-dark-390](attachment:scan-after-dark-390.46de6a3d62530cf546ef931423ccec97.png)
+    - [scan-after-light-1440](attachment:scan-after-light-1440.17cbafc252535f4294e525cc22db4eb8.png)
+    - [scan-after-light-1920](attachment:scan-after-light-1920.722e2aca35d6c53c208e61775955b305.png)
+    - [scan-after-light-390](attachment:scan-after-light-390.f6e7ef3a08e4473cd2ec6869dcbf909c.png)
+    - [scan-before-dark-1440](attachment:scan-before-dark-1440.db4fac962b1c273c26d4de997c792c71.png)
+    - [scan-before-dark-1920](attachment:scan-before-dark-1920.bdf84929e2fada30bbab0507b58e9e3c.png)
+    - [scan-before-dark-390](attachment:scan-before-dark-390.94ef328000efd24c7cc0b190f0b5854c.png)
+    - [scan-before-light-1440](attachment:scan-before-light-1440.aa4ca1a77c62cc538b91c690f9fffc2c.png)
+    - [scan-before-light-1920](attachment:scan-before-light-1920.2acb834d420de77bf683baa32f50d417.png)
+    - [scan-before-light-390](attachment:scan-before-light-390.179b38dade741cee90f24214d34e7321.png)
+  report:
+    commits:
+    - hash: a14e0095a
+      what: keep the Project picker when a project's settings fail to load
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: vitest ScanView.spec.ts hubScope.spec.ts
+      result: passed
+    - command: smoke ui.scan*
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261227T155139.275Z-38
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A932962f450afa0cef482bf894c3af7ec51abb454d4096dbd481411b8ed070ad2
+- attachment: scan-before-light-1920.2acb834d420de77bf683baa32f50d417.png
+- attachment: scan-before-light-1440.aa4ca1a77c62cc538b91c690f9fffc2c.png
+- attachment: scan-before-light-390.179b38dade741cee90f24214d34e7321.png
+- attachment: scan-before-dark-1920.bdf84929e2fada30bbab0507b58e9e3c.png
+- attachment: scan-before-dark-1440.db4fac962b1c273c26d4de997c792c71.png
+- attachment: scan-before-dark-390.94ef328000efd24c7cc0b190f0b5854c.png
+- attachment: scan-after-light-1920.722e2aca35d6c53c208e61775955b305.png
+- attachment: scan-after-light-1440.17cbafc252535f4294e525cc22db4eb8.png
+- attachment: scan-after-light-390.f6e7ef3a08e4473cd2ec6869dcbf909c.png
+- attachment: scan-after-dark-1920.74110a7a02fc87a4e5ef4c9c0dc39a78.png
+- attachment: scan-after-dark-1440.3d09951182726f9dd5cadd93b1ba540f.png
+- attachment: scan-after-dark-390.46de6a3d62530cf546ef931423ccec97.png
+description: |-
+  On the Scan page, the Project picker disappears when the settings of the picked project can't be loaded. You can't pick another project or go back to Global; only reloading the page helps. Found in spare pass DEV-2105 (2026-12-27).
+
+  ## Cause
+
+  - In `view/pages/ScanView.vue` the "Scanner settings" card shows either the error (`v-if="configError"`), the loader, or the fields. The Project picker is one of the fields, so an error hides it.
+  - "Reload config" stays, but asks for the same project again.
+  - A project whose `config.yml` can't be read triggers it: `GET /api/config/inspect?project=BBB` answers 500 with `Invalid config YAML at line 2 column 1` (`0.18.0-next.62`), while the same request without a project answers 200.
+
+  ## How to see it
+
+  - In a scratch workspace with projects AAA and BBB, write `issue: [oops` into `.tasks/BBB/config.yml`.
+  - Open Scan and pick BBB: the error shows and the picker is gone.
+  - Checked with a temporary component test (`api.inspectConfig` fails for one project) and the REST request above, not in a browser.
+
+  ## Done when
+
+  - [x] When a project's settings fail to load, the error shows and the Project picker stays usable; picking Global or another project loads that one and clears the error.
+  - [x] While the error shows, the settings fields (signal words, patterns, checkboxes) and Save are not offered, so values of the project before can't be saved into this one.
+  - [x] "Reload config" still retries the picked project.
+  - [x] Loading, and a successful load, behave as before, also on a hub.
+  - [x] A test in `view/__tests__/ScanView.spec.ts` fails before the fix and passes after it.
+tags:
+- ui
+- spare
+history:
+- at: 2026-12-27T15:50:57.292314+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T15:51:38.619918+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-27T15:51:38.969253+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T15:51:51.231635+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T15:51:52.698629+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A932962f450afa0cef482bf894c3af7ec51abb454d4096dbd481411b8ed070ad2
+- at: 2026-12-27T15:58:38.424881+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2107"]}'
+- at: 2026-12-27T15:59:03.062707+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-before-light-1920.2acb834d420de77bf683baa32f50d417.png
+- at: 2026-12-27T15:59:03.226187+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-before-light-1440.aa4ca1a77c62cc538b91c690f9fffc2c.png
+- at: 2026-12-27T15:59:03.393592+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-before-light-390.179b38dade741cee90f24214d34e7321.png
+- at: 2026-12-27T15:59:03.559217+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-before-dark-1920.bdf84929e2fada30bbab0507b58e9e3c.png
+- at: 2026-12-27T15:59:03.722401+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-before-dark-1440.db4fac962b1c273c26d4de997c792c71.png
+- at: 2026-12-27T15:59:03.886962+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-before-dark-390.94ef328000efd24c7cc0b190f0b5854c.png
+- at: 2026-12-27T15:59:04.039693+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-after-light-1920.722e2aca35d6c53c208e61775955b305.png
+- at: 2026-12-27T15:59:04.190700+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-after-light-1440.17cbafc252535f4294e525cc22db4eb8.png
+- at: 2026-12-27T15:59:04.342251+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-after-light-390.f6e7ef3a08e4473cd2ec6869dcbf909c.png
+- at: 2026-12-27T15:59:04.497898+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-after-dark-1920.74110a7a02fc87a4e5ef4c9c0dc39a78.png
+- at: 2026-12-27T15:59:04.643957+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-after-dark-1440.3d09951182726f9dd5cadd93b1ba540f.png
+- at: 2026-12-27T15:59:04.789232+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-after-dark-390.46de6a3d62530cf546ef931423ccec97.png
+- at: 2026-12-27T15:59:05.046768+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T15:59:05.264625+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T15:59:05.481763+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T15:59:05.716917+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T15:59:06.017415+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T15:59:26.233338+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+fix_provider: claude
