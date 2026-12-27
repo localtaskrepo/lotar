@@ -1,11 +1,10 @@
 title: Assigning @ME or @Me gives the ticket to a person named ME, where the list filter reads it as you
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T09:22:16.675860+00:00
-modified: 2026-12-27T21:09:40.450933+00:00
+modified: 2026-12-27T21:13:34.469020+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -17,6 +16,8 @@ relationships:
   - DEV-2162
   - DEV-2154
   - DEV-2135
+  - DEV-2150
+  - DEV-1523
 comments:
 - date: 2026-12-27T10:00:38.889398+00:00
   author: claude
@@ -101,10 +102,22 @@ comments:
       result: passed
       reason: GitHub Actions run https://github.com/localtaskrepo/lotar/actions/runs/52169450969 on a26d8f52a (Smoke Tests)
   job: job-20261227T204826.977Z-19
+- date: 2026-12-27T21:13:28.352120+00:00
+  author: automation
+  text: DEV-2046 is on main (`@localtaskrepo/lotar` at `b496b76c8`, `step lotar` at `5cd73bab2`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: b496b76c8bea53f435a0e7e84661eb3e3d97c840
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa769bb7d7b5c51011b3a72f6931ae08d38f08f0cd6ab1f012ca7b584e1debb79
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa946b85c95a11d285b8f000d240e54a48208fdf46d8bd3149eeb70df3e8f7823
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9d04f4053fa4375d796f75177ed417a15864ccf4764635fe48bfdd29918982b8
+releases:
+- 34
 description: |-
   `lotar add "Three" --assignee @Me` assigns the ticket to a person named `Me`, not to you. The list filter reads the same word as you: `lotar list assignee:@ME` finds your tickets. So the ticket is missing from your own list, and nothing says so.
 
@@ -132,7 +145,6 @@ description: |-
   Found in the spare pass DEV-2043.
 tags:
 - spare
-- live-pending
 history:
 - at: 2026-12-27T09:22:18.641046+00:00
   actor: claude
@@ -245,4 +257,42 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2135"]}'
+- at: 2026-12-27T21:09:58.457274+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2150"]}'
+- at: 2026-12-27T21:13:27.943998+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T21:13:28.694038+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T21:13:29.238056+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-27T21:13:30.781024+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T21:13:34.026194+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T21:13:34.469020+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
 fix_provider: claude

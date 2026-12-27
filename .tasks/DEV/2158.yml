@@ -1,11 +1,11 @@
 title: lotar stats and Insights count bob and BOB as two people, where lotar list finds both
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T19:17:30.570916+00:00
-modified: 2026-12-27T21:08:45.935165+00:00
+modified: 2026-12-27T21:14:09.938403+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -84,6 +84,32 @@ comments:
   author: automation
   text: 'Screenshot check passed: 24 shots, 2 views; the review starts (STD-1041)'
   job: job-20261227T193032.842Z-76
+- date: 2026-12-27T21:13:42.266391+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed**: `5732fba76` on `agent/DEV-2158` (15 files, +232/-30), all "Done when" criteria, related tickets (`DEV-2155`, `DEV-1930`, `DEV-2132`, `DEV-2150`), and recent `main` commits on touched files. `git merge-tree --write-tree main HEAD` merges cleanly without conflict.
+    - **Logic**: `Spellings` (`crates/lotar-lib/src/services/spellings.rs`) handles `assignee`, `reporter`, `comments-by-author`, and Insights (`services/insights.rs` `name_people`) using `members` first (projects sorted by name) and then the most recently modified task (both `list_tasks` and `query_tasks` default to `modified desc`). `@fix` stays separate from `fix`, ticket files are untouched, and `MyWorkLens.vue` matches `assignee` case-insensitively.
+    - **Checks**: `npm run lint`, 137 targeted Rust tests, and `npm run test:changed` (39 UI unit + 33 smoke) all passed in this worktree.
+    - **UI**: Read all 24 attached before/after screenshots and verified `target/debug/lotar serve` on a scratch project in Playwright (light/dark, 1920/1440/390 px): My work shows 3 open / 2 completed for `bob`, Team groups `bob` and `amy` into 2 rows while keeping `@fix` (Queue) and `fix` (Agent) apart, and `scrollWidth` is 390 at 390 px.
+    - **Findings**: none; no follow-up tickets filed.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/dev2158|insights|stats|dev1930|help|openapi/)'
+      result: passed
+      reason: 137 passed
+    - command: npm run test:changed
+      result: passed
+      reason: 39 UI unit, 33 smoke
+    - command: browser review (My work and Team, light/dark, 1920/1440/390)
+      result: passed
+    next: Merge 5732fba76 onto main
+  job: job-20261227T210839.712Z-2
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A70d8057030c0f190c61ee8c963b0d45c4b0030daa21de01138b7e1fd06441988
 - attachment: mywork-after-dark-1440.2916dc57d47da000c7abaaa5b7d3a4bc.png
@@ -223,4 +249,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afb4ee759ba17f2936ba4092230a7be61ddff4f7d03ed14f040114dbccd78bcc5
+- at: 2026-12-27T21:13:42.555866+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: stats, spare, ui
+    new: stats, spare, ui, review-passed
+- at: 2026-12-27T21:14:09.938403+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: stats, spare, ui, review-passed
+    new: stats, spare, ui
 fix_provider: claude

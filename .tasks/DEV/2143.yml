@@ -1,11 +1,10 @@
 title: 'Agent queue: start one waiting job before other folders'' jobs, also when the load supervisor''s limit is used up'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T18:22:33.345247+00:00
-modified: 2026-12-27T21:09:40.452408+00:00
+modified: 2026-12-27T21:13:19.309423+00:00
 effort: 3.77pt
 relationships:
   blocks:
@@ -18,6 +17,8 @@ relationships:
   - DEV-2162
   - DEV-2154
   - DEV-2135
+  - DEV-2150
+  - DEV-1523
 comments:
 - date: 2026-12-27T18:50:27.838834+00:00
   author: claude
@@ -136,10 +137,22 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52166259042, on `d08095b0e065` before a clean rebase'
+- date: 2026-12-27T21:13:11.814095+00:00
+  author: automation
+  text: DEV-2143 is on main (`@localtaskrepo/lotar` at `53f5abdd3`, `step lotar` at `5cd73bab2`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 53f5abdd39b4ca2a7d68faed0d9bfaa35b466254
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A42b424498bdaa19b0f74d720f59adad75a74047dedfcadec116d2c868b40710a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A45eafd857c51c6b3ad4201c2cd4c5e73d8901ea79844b8b076f0d23980926fcd
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6716333bf14b066a0d166f4b5ffbd44fcf0484be3a1cf33d6f85a6f25db58a83
+releases:
+- 34
 description: |-
   A job that must start next on this Mac can still wait behind other folders' jobs. Moving it to the front only counts in its own folder's queue.
 
@@ -169,7 +182,6 @@ description: |-
   - A worker that fails to renew: the claim ends with its process or after 2 minutes, as DEV-1243.
 tags:
 - spare
-- live-pending
 history:
 - at: 2026-12-27T18:22:36.517075+00:00
   actor: claude
@@ -311,4 +323,42 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2135"]}'
+- at: 2026-12-27T21:09:58.458429+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2150"]}'
+- at: 2026-12-27T21:13:11.391259+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T21:13:12.089114+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T21:13:12.941703+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-27T21:13:14.417145+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T21:13:19.049580+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T21:13:19.309423+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
 fix_provider: claude

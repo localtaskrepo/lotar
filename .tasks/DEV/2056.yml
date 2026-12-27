@@ -1,11 +1,11 @@
 title: A second process exit while a kept job end replays can drop its end rules or outcome
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-27T11:06:57.984835+00:00
-modified: 2026-12-27T21:08:13.662168+00:00
+modified: 2026-12-27T21:26:39.048981+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -31,9 +31,54 @@ comments:
       reason: the helper is only on DEV-2045's branch
     next: Continue here once DEV-2045 is on main
   job: job-20261227T110721.142Z-3
+- date: 2026-12-27T21:22:37.290330+00:00
+  author: claude
+  text: |-
+    Fixed: a second exit while a kept job end replays no longer drops its rules or outcome; the next look finishes them, each once.
+
+    - **Kept end:** `replay_kept_job_ends` leaves the end's file on disk until the outcome is taken. Once the rules' checkpoint is saved, the file notes that, so a later look applies only the outcome.
+    - **Also found and fixed:** a rule's `cooldown` started before its steps were saved, so after an exit the cooldown blocked the rule and it was dropped. This also hit the first exit. It now starts once the steps are saved.
+    - **Test:** `end_rules_an_exit_cut_off_run_once_in_the_next_process` now also exits during the replay, before the checkpoint and after each step. It failed before the fix, first on the cooldown gap; I didn't run the replay cases separately against the old code.
+    - **Unchanged:** `job_paused` rules have no checkpoint, so an exit while they run still drops the rest.
+    - **Docs:** one sentence in `docs/help/agent.md`.
+  report:
+    commits:
+    - hash: 595ffe366
+      what: a kept job end stays on disk until its outcome is taken
+    checks:
+    - command: npm run lint (its seven parts, run side by side)
+      result: passed
+    - command: 'cargo nextest run: job end, automation and outcome tests (194)'
+      result: passed
+    - command: npm run test:changed (76 smoke tests)
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261227T210804.787Z-1
+- date: 2026-12-27T21:26:22.574627+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `595ffe366` on `agent/DEV-2056` (merge base `53f5abdd3`, no newer `main` commits on the 4 touched files), `DEV-2056`, `DEV-2045`, `DEV-1201`, and the changed code in `crates/lotar-agent/src/services/automation_service.rs`, `crates/lotar-agent/src/services/agent_active_jobs.rs`, `crates/lotar-agent/src/services/agent_job_service/tests/output.rs`, and `docs/help/agent.md`.
+    - **Verified:** keeping `<hash>.json` until `end_and_take_outcome` / `leave_outcome`, checking `checkpointed` before reading `KeptJobEnd`, marking `saved_rules` in `hold_only_outcome`, gating pending-outcome application on `kept_job_end_path`, and deferring end-rule cooldowns until the checkpoint is saved all handle exits at every window without double-applying rules or outcomes.
+    - **Checks:** `npm run lint`, 93 targeted `lotar-agent` Rust tests (`agent_active_jobs`, `agent_job_service::tests::output`, `automation_service`), and `npm run test:changed` (4 UI unit + 76 smoke tests) all passed; worktree is clean.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent (93 tests)
+      result: passed
+    - command: npm run test:changed (4 UI + 76 smoke)
+      result: passed
+    next: Merge agent/DEV-2056
+  job: job-20261227T212247.998Z-15
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0f7aacf76bc823507a5b891afc036d1dc98aeac1c8a38b7ace1b05117959eced
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8e716981fe9c6c9e821b312a0b3cf8df26c5b66fc49ac7aee53dab72be2f3c64
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa18d4a9bf8cbd99e6ef6cb22269de9820dd1c0c1fe79d136e6a5c03a05f20d02
 description: |-
   Found while fixing DEV-2045 (by reading the code, not reproduced):
 
@@ -44,7 +89,7 @@ description: |-
   Check: in `end_rules_an_exit_cut_off_run_once_in_the_next_process`, cut off the `recover_orphaned_jobs` call too (`exit_after_steps`), then run it again.
 
   Done when:
-  - [ ] An exit during the replay of a kept job end leaves the rest of its rules and its outcome to the next look, each applied once
+  - [x] An exit during the replay of a kept job end leaves the rest of its rules and its outcome to the next look, each applied once
 tags:
 - health
 - spare
@@ -114,4 +159,41 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8e716981fe9c6c9e821b312a0b3cf8df26c5b66fc49ac7aee53dab72be2f3c64
+- at: 2026-12-27T21:22:37.126606+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T21:22:47.019346+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T21:22:51.653708+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa18d4a9bf8cbd99e6ef6cb22269de9820dd1c0c1fe79d136e6a5c03a05f20d02
+- at: 2026-12-27T21:26:22.867791+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-passed
+- at: 2026-12-27T21:26:39.048981+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-passed
+    new: health, spare
 fix_provider: claude

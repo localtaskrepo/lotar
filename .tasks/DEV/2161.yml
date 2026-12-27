@@ -1,11 +1,11 @@
 title: 'Question with --multiple: when two chosen options set tags, only the last option''s tags are saved'
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T19:26:50.434679+00:00
-modified: 2026-12-27T21:09:16.974391+00:00
+modified: 2026-12-27T21:11:48.185877+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -41,6 +41,25 @@ comments:
       reason: the merge runs the full suites
     next: Review, then merge
   job: job-20261227T192753.793Z-72
+- date: 2026-12-27T21:11:27.599412+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `523930a36` on `agent/DEV-2161` (`crates/lotar-tasks/src/services/task_questions.rs`, `crates/lotar-lib/tests/dev488_question_comments_test.rs`, `docs/help/comment.md`), plus `option_set_patch`, `apply_set_action`, `normalize_tags`, `OptionSet`, and recent `main` commits (`af32038fe`, `b496b76c8`).
+    - **Matches "Done when":** `merged_set` joins `tags` in the question's option order and relies on `normalize_tags` to drop blanks and duplicates; empty-tag options add nothing when paired with non-empty ones and clear tags when chosen alone; other fields still take the last chosen option; CLI and REST tests cover these cases and fail before the fix; `docs/help/comment.md` documents both behaviors.
+    - **Checks:** `node ~/Development/standards/scripts/worktree.ts create`, `cargo nextest run --cargo-profile dev -E 'test(/^dev488_question_comments_test::/)'`, `npm run lint`, and `npm run test:changed` all passed; worktree is clean.
+    - **Findings:** none.
+  report:
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev488_question_comments_test::/)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    next: Merge agent/DEV-2161
+  job: job-20261227T210910.662Z-3
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A250e670b460a8a5d70d33863409401e63a79b8186e137c8d9e5118ee83e5222a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A75ffc195bfae67ab62cc9f863a413afeb94186e171384f43d9c43ce589b7e38c
@@ -147,4 +166,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A75ffc195bfae67ab62cc9f863a413afeb94186e171384f43d9c43ce589b7e38c
+- at: 2026-12-27T21:11:47.794922+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, review-passed
+- at: 2026-12-27T21:11:48.185877+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, spare, review-passed
+    new: cli, spare
 fix_provider: claude

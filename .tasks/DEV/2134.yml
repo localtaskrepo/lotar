@@ -1,11 +1,11 @@
 title: 'lotar scan: Erlang $% and Lisp \; are handled twice once DEV-2128 and DEV-2129 are both merged'
-status: InProgress
+status: Merging
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-27T18:03:37.696955+00:00
-modified: 2026-12-27T21:09:40.694003+00:00
+modified: 2026-12-27T21:16:15.263993+00:00
 effort: 1.63pt
 relationships:
   depends_on:
@@ -14,8 +14,49 @@ relationships:
   related:
   - DEV-2128
   - DEV-2129
+  - DEV-2136
+comments:
+- date: 2026-12-27T21:13:40.542240+00:00
+  author: claude
+  text: |-
+    Erlang `$%` and Lisp `\;` are now handled in one place in `lotar scan`: `character_len`. The duplicate rules in `starts_comment` are gone.
+
+    - **Small bug fixed with it:** the duplicate Erlang rule missed a real comment right after the character `$$`, as in `$$% TODO: x`. The new test cases for it failed before the change.
+    - **Unchanged:** the rules for Perl `$#` and TeX `\%`, and `docs/help/scan.md`, which is still correct.
+    - **Tests:** those of DEV-2128 and DEV-2129 pass.
+    - **Overlap:** DEV-2136 edits other lines of `crates/lotar-core/src/scanner.rs` now; both threads know. The branch is rebased onto `main`, with no conflict.
+  report:
+    commits:
+    - hash: 423f91b9c
+      what: character_len alone handles Erlang $% and Lisp \;
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(/scan|verify/)' (213 tests)
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Light review, then merge
+  job: job-20261227T210923.572Z-4
+- date: 2026-12-27T21:15:55.545817+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Diff (`423f91b9c` on `agent/DEV-2134`):** removes the duplicate Erlang and Lisp arms from `starts_comment`, updates the `character_len` doc comment, and adds `$$` and `$\$` Erlang cases in `crates/lotar-core/src/scanner.rs`. Both DEV-2128 (`01533565b`) and DEV-2129 (`f7bda9eb0`) are on `main`; `character_len` runs before `starts_comment` and already consumes `$%` / `\;` (plus `$$` and `$\$`), so Perl `$#`, TeX `\%`, and `docs/help/scan.md` remain accurate.
+    - **Checks rerun (after `node ~/Development/standards/scripts/worktree.ts create`):**
+      - `cargo nextest run --cargo-profile dev --status-level pass -E 'test(/scanner::|dev2128|dev2129/)'`: 35/35 passed
+      - `npm run lint`: passed
+      - `npm run test:changed`: passed (0 UI/smoke specs mapped)
+    - **Findings:** none. No follow-up tickets filed.
+  job: job-20261227T211351.692Z-8
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A46d4746a138283adbd6f3d2a73b802c33973ca0397d67e32c52765223fba73aa
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A60b48e02bc2d8aec02123164c9c605b465089d12a7fa2efab9f6c0b3f858d4bb
 description: |-
   DEV-2128 and DEV-2129 both fix Erlang `$%` and Lisp `\;` in `crates/lotar-core/src/scanner.rs`: DEV-2128 in `starts_comment` (the `"erlang"` part of the Perl arm and the Lisp names in the TeX arm), DEV-2129 in `character_len`, which runs first and reads past these characters. Once both are on main, the DEV-2128 arms never decide anything.
 
@@ -23,12 +64,13 @@ description: |-
 
   ## Done when
 
-  - [ ] With both branches on main, Erlang `$%` and Lisp `\;` are handled in one place, and the other copy is removed.
-  - [ ] The tests of both tickets for these cases still pass.
+  - [x] With both branches on main, Erlang `$%` and Lisp `\;` are handled in one place, and the other copy is removed.
+  - [x] The tests of both tickets for these cases still pass.
 tags:
 - scan
 - cleanup
 - spare
+- small-diff
 history:
 - at: 2026-12-27T18:03:38.997094+00:00
   actor: claude
@@ -67,3 +109,49 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A46d4746a138283adbd6f3d2a73b802c33973ca0397d67e32c52765223fba73aa
+- at: 2026-12-27T21:13:40.270674+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+  - field: tags
+    old: scan, cleanup, spare
+    new: scan, cleanup, spare, small-diff
+- at: 2026-12-27T21:13:40.801361+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2136"]}'
+- at: 2026-12-27T21:13:50.113446+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light'
+- at: 2026-12-27T21:13:58.485745+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A60b48e02bc2d8aec02123164c9c605b465089d12a7fa2efab9f6c0b3f858d4bb
+- at: 2026-12-27T21:16:14.962360+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: scan, cleanup, spare, small-diff
+    new: scan, cleanup, spare, small-diff, review-passed
+- at: 2026-12-27T21:16:15.263993+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light'
+    new: '@merge'
+  - field: tags
+    old: scan, cleanup, spare, small-diff, review-passed
+    new: scan, cleanup, spare, small-diff
+fix_provider: claude

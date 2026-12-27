@@ -1,11 +1,10 @@
 title: 'lotar scan misses ;; TODO, %% TODO and ## TODO comments: a doubled comment token hides the signal word'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T18:06:18.389253+00:00
-modified: 2026-12-27T21:09:42.021064+00:00
+modified: 2026-12-27T21:13:26.573395+00:00
 effort: 2.25pt
 relationships:
   depends_on:
@@ -16,6 +15,8 @@ relationships:
   - DEV-2143
   - DEV-2154
   - DEV-2162
+  - DEV-2150
+  - DEV-1523
 comments:
 - date: 2026-12-27T20:27:20.157564+00:00
   author: claude
@@ -86,9 +87,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52167147511, on `f103d61d6a36` before a clean rebase'
+- date: 2026-12-27T21:13:21.652132+00:00
+  author: automation
+  text: DEV-2135 is on main (`@localtaskrepo/lotar` at `83144ec47`, `step lotar` at `5cd73bab2`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 83144ec47e0e5c8cb55bf5b31250ad39e74107fc
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab36b317f8369faa99ff5107b304f384e55e7b1a3153c5186b7f787b7bbc73a36
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac0e7dc6891b9441cadd616ad5ac3d2be436456a8b81f1b143d28d0f42afd4625
+releases:
+- 34
 description: |-
   Found in the review of DEV-2129. In Clojure, Scheme, Racket and Common Lisp a line comment is usually written `;;`, in Erlang `%%`. Now that DEV-2129 reads these files, `lotar scan` finds `; TODO: x` but not `;; TODO: x` (or `%% TODO: x` in `.erl`, `## TODO: x` in `.py`, `;; TODO` in `.ini`), and doesn't say it skipped them. `/// TODO` and `--- TODO` are found.
 
@@ -104,7 +117,6 @@ tags:
 - scan
 - lexer
 - spare
-- live-pending
 history:
 - at: 2026-12-27T18:06:21.227582+00:00
   actor: claude
@@ -186,4 +198,42 @@ history:
   - field: tags
     old: scan, lexer, spare
     new: scan, lexer, spare, live-pending
+- at: 2026-12-27T21:09:58.457863+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2150"]}'
+- at: 2026-12-27T21:13:20.968795+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T21:13:21.973923+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T21:13:22.562021+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: scan, lexer, spare, live-pending
+    new: scan, lexer, spare, live-closing
+- at: 2026-12-27T21:13:23.707041+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T21:13:26.109295+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T21:13:26.573395+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: scan, lexer, spare, live-closing
+    new: scan, lexer, spare
 fix_provider: claude

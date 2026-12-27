@@ -353,3 +353,58 @@ fn an_option_cannot_empty_a_required_field() {
         assert_eq!(refused, ask(json!("")).1, "{field}");
     }
 }
+
+/// DEV-2161: the tags of all chosen options reach the ticket; of a field with
+/// one value, the last chosen option's in the question's order.
+#[test]
+fn several_chosen_options_join_their_tags() {
+    let tf = TestFixtures::new();
+    let dir = tf.get_temp_path();
+    let created: Value = serde_json::from_str(&lotar(dir, "claude").stdout_ok(&["--format", "json", "add", "Areas", "--tag", "old"])).unwrap();
+    let id = created["task"]["id"].as_str().unwrap();
+    let answered = |choice: &str| {
+        let mut ask = vec!["comment", id, "--question", "Which areas?", "--multiple"];
+        for option in ["x: X", "y: Y", "none: No tags", "blank: No tags either", "plain: Sets no tags"] {
+            ask.extend(["--option", option]);
+        }
+        for set in ["x:tags=foo,both", "x:priority=High", "y:tags=both,bar", "y:priority=Low", "none:tags=", "blank:tags=", "plain:priority=Medium"] {
+            ask.extend(["--set", set]);
+        }
+        lotar(dir, "claude").stdout_ok(&ask);
+        lotar(dir, "mallox").stdout_ok(&["comment", id, "--answer", choice]);
+        let shown: Value = serde_json::from_str(&lotar(dir, "claude").stdout_ok(&["--format", "json", "show", id])).unwrap();
+        let task = shown.get("task").unwrap_or(&shown);
+        let tags: Vec<String> = task["tags"].as_array().into_iter().flatten().map(|tag| tag.as_str().unwrap().to_string()).collect();
+        (tags.join(","), task["priority"].as_str().unwrap().to_string())
+    };
+    // The question's order counts, not the answer's.
+    for (choice, tags, priority) in [
+        ("y,x", "foo,both,bar", "Low"),
+        ("x", "foo,both", "High"),
+        ("y,none", "both,bar", "Low"),
+        ("x,plain", "foo,both", "Medium"),
+        ("none,blank", "", "Medium"),
+    ] {
+        assert_eq!(answered(choice), (tags.to_string(), priority.to_string()), "{choice}");
+    }
+}
+
+/// DEV-2161: REST joins the chosen options' tags too.
+#[test]
+fn rest_joins_the_tags_of_several_chosen_options() {
+    let _fixture = ServerFixture::new();
+    let mut api = ApiServer::new();
+    routes::initialize(&mut api);
+    let (_, task) = post(&api, "/api/tasks/add", &json!({"project": "QA", "title": "Areas", "tags": ["old"]}));
+    let id = task["data"]["id"].as_str().unwrap().to_string();
+    let options = json!([
+        {"key": "x", "label": "X", "set": {"tags": ["foo"]}},
+        {"key": "y", "label": "Y", "set": {"tags": ["bar", "foo"]}},
+        {"key": "none", "label": "No tags", "set": {"tags": null}}
+    ]);
+    let (status, asked) = post(&api, "/api/tasks/comment", &json!({"id": id, "text": "Which?", "question": {"options": options, "multiple": true}}));
+    assert_eq!(status, 200, "{asked}");
+    let (status, answered) = post(&api, "/api/tasks/comment", &json!({"id": id, "answer": {"choice": ["x", "y", "none"]}}));
+    assert_eq!(status, 200, "{answered}");
+    assert_eq!(answered["data"]["tags"], json!(["foo", "bar"]), "{answered}");
+}

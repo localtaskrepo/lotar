@@ -1,11 +1,11 @@
 title: 'Timeline shows link changes as raw JSON: relationships → added: {"depends_on":["APP-2"]}, in the web cut at 60 characters'
-status: Todo
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-27T19:35:16.655991+00:00
-modified: 2026-12-27T19:35:54.528710+00:00
+modified: 2026-12-27T21:27:18.268806+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -13,6 +13,116 @@ relationships:
   - DEV-2007
   - DEV-2137
   - DEV-2159
+comments:
+- date: 2026-12-27T21:20:30.959860+00:00
+  author: claude
+  text: |-
+    Link changes now read in words in the CLI timeline, the task panel and the activity drawer: `relationships - depends-on APP-2, + blocks APP-2`.
+
+    - **Display only:** ticket files and stored history are unchanged, so existing tickets show the new text too. Code: `TaskChange::link_text` in `crates/lotar-core/src/types.rs`, `linkChangeText` in `view/utils/relationships.ts`.
+    - **Please check, one REST difference:** the activity feed cut every value at 200 characters, which lost the IDs of a long link change in the drawer. It now sends link changes whole, in the same format. This departs from "REST values stay as they are" for those long values only (`crates/lotar-lib/src/services/git_history/activity.rs`, noted in `docs/openapi.json`).
+    - **Unreadable values** print as before. Old snapshot pairs in the feed are still cut at 200 characters. Unknown link kinds show their key.
+    - **Tests:** they failed before the fix, except the "prints as stored" cases, which must not change. `dev2164_link_change_text_test.rs`, `linkChangeText.spec.ts`, and a case with 30 IDs in `ui.task-timeline.smoke.spec.ts`.
+    - **Browser:** timeline and drawer checked in light and dark; no sideways scroll at 390 px. Help text added in `docs/help/task.md`.
+    - **Overlap with main:** none.
+
+    Screenshots (24, no identical pairs):
+    - activity dark 1440: [after](attachment:activity-after-dark-1440.4c1c56e437576189834c780c43d611af.png), [before](attachment:activity-before-dark-1440.38a18628faa8be46c988fa4b8d89f131.png)
+    - activity dark 1920: [after](attachment:activity-after-dark-1920.f5fdf44013a86359861456abf9244898.png), [before](attachment:activity-before-dark-1920.3f70eb40ba5f585250a5537faee0a64d.png)
+    - activity dark 390: [after](attachment:activity-after-dark-390.639e99599db5952829739bf187dbbd06.png), [before](attachment:activity-before-dark-390.1e3fa83c9dec62464cd9d2c910334b82.png)
+    - activity light 1440: [after](attachment:activity-after-light-1440.7ca32ba02033ff75867f687b3a9acb92.png), [before](attachment:activity-before-light-1440.3df4c0727fb5f55ea70e52f6c1c86942.png)
+    - activity light 1920: [after](attachment:activity-after-light-1920.104513f740fe95dfc8533e865fb55038.png), [before](attachment:activity-before-light-1920.48c9a106ab2f7cf90781478d69bd2d9f.png)
+    - activity light 390: [after](attachment:activity-after-light-390.0a37179e90d23a12a8701d107c93c2b9.png), [before](attachment:activity-before-light-390.654b4e3fc4ab395526dfb3d3ffa0a995.png)
+    - timeline dark 1440: [after](attachment:timeline-after-dark-1440.9ff3d0102bbe806b84f2e1bc00af8f1f.png), [before](attachment:timeline-before-dark-1440.2a63af1806e44e1105286d46c8fc13ba.png)
+    - timeline dark 1920: [after](attachment:timeline-after-dark-1920.ca774102ad568d814179bd7f344ebd68.png), [before](attachment:timeline-before-dark-1920.7b25d6fe29ddf4bc79d0d5146a2a6e62.png)
+    - timeline dark 390: [after](attachment:timeline-after-dark-390.180fa7f426471e35b13d64d04e956adb.png), [before](attachment:timeline-before-dark-390.d29e9acf88f42317bd3f3b226e30bca8.png)
+    - timeline light 1440: [after](attachment:timeline-after-light-1440.02298a86df0ebc8796a85e9b61d7b55a.png), [before](attachment:timeline-before-light-1440.b9360a86d2ef79fc94a16df2cd6b149b.png)
+    - timeline light 1920: [after](attachment:timeline-after-light-1920.40fc067a9b23283156d2bd4810934f80.png), [before](attachment:timeline-before-light-1920.7bd95a954303a272e081e42f5862af8f.png)
+    - timeline light 390: [after](attachment:timeline-after-light-390.78762d7ae6cb69f7274235a364c9d9ff.png), [before](attachment:timeline-before-light-390.8f3ef48c7175dd593172547b90a16a8c.png)
+  report:
+    commits:
+    - hash: 7cf2c8cc1
+      what: link changes in words in CLI, task panel and activity drawer
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: its parts run one by one
+    - command: cargo nextest run (dev2164, dev2007, dev15, dev1338, git_history, rule_changes)
+      result: passed
+      reason: 41 of 41
+    - command: npm run test:changed -- --no-build
+      result: passed
+      reason: 541 UI unit tests, 4 smoke tests
+    - command: smoke ui.task-timeline.smoke.spec.ts
+      result: passed
+      reason: 3 of 3; the new case failed with the old binary
+    - command: npm test and npm run smoke (full suites)
+      result: not_run
+      reason: left to the merge
+    - command: agent-browser snapshot and Lighthouse
+      result: not_run
+      reason: no controls changed
+    next: Review, then merge
+  job: job-20261227T211003.577Z-6
+- date: 2026-12-27T21:21:57.809650+00:00
+  author: automation
+  text: 'Screenshot check passed: 24 shots, 2 views; the review starts (STD-1041)'
+  job: job-20261227T212154.409Z-13
+- date: 2026-12-27T21:26:56.921319+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `7cf2c8cc1` against `main` (`5cd73bab2`) across all 10 changed files (`crates/lotar-core/src/types.rs`, `crates/lotar-lib/src/services/git_history/activity.rs`, `view/utils/relationships.ts`, `view/components/ActivityDrawer.vue`, `view/components/task-panel/TaskPanelTimelineTab.vue`, `docs/help/task.md`, `docs/openapi.json`, and the Rust, Vitest and Playwright tests).
+    - **Done when:** all five criteria hold. CLI (`lotar task timeline`), task panel Timeline tab and Activity drawer format link changes identically in words with CLI-spelled kinds, no JSON and no `(cleared)`. Unreadable values fall back to one-line stored text; unknown kinds keep their key. Stored YAML and `--format json` remain unchanged.
+    - **REST note checked:** `/api/activity/feed` keeping recorded link changes untruncated past 200 chars (`crates/lotar-lib/src/services/git_history/activity.rs`, documented in `docs/openapi.json`) preserves the payload format and is necessary so the drawer can parse and show every ID on long changes; legacy snapshots still truncate at 200 chars.
+    - **UI & screenshots:** inspected all 24 attached before/after screenshots (`activity` and `timeline`, light/dark, 1920/1440/390 px) and ran `target/debug/lotar serve` on a scratch repo to capture and inspect independent after screenshots (light/dark, 1440/390 px). Wrapping is clean and `scrollWidth` matched viewport width (390 px, no sideways scroll).
+    - **Findings:** none; no follow-up tickets filed.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest (dev2164, git_history::activity)
+      result: passed
+      reason: 8/8
+    - command: npm run test:changed -- --no-build
+      result: passed
+      reason: 541 UI unit, 4 smoke
+    - command: smoke ui.task-timeline.smoke.spec.ts
+      result: passed
+      reason: 3/3
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: left to merge
+    next: Merge agent/DEV-2164 into main
+  job: job-20261227T212200.094Z-14
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0a5dee807e0e23315cd5d9c740af8e02cbf2afcaff3e68a148e2847683f9fd77
+- attachment: activity-after-dark-1440.4c1c56e437576189834c780c43d611af.png
+- attachment: activity-after-dark-1920.f5fdf44013a86359861456abf9244898.png
+- attachment: activity-after-dark-390.639e99599db5952829739bf187dbbd06.png
+- attachment: activity-after-light-1440.7ca32ba02033ff75867f687b3a9acb92.png
+- attachment: activity-after-light-1920.104513f740fe95dfc8533e865fb55038.png
+- attachment: activity-after-light-390.0a37179e90d23a12a8701d107c93c2b9.png
+- attachment: activity-before-dark-1440.38a18628faa8be46c988fa4b8d89f131.png
+- attachment: activity-before-dark-1920.3f70eb40ba5f585250a5537faee0a64d.png
+- attachment: activity-before-dark-390.1e3fa83c9dec62464cd9d2c910334b82.png
+- attachment: activity-before-light-1440.3df4c0727fb5f55ea70e52f6c1c86942.png
+- attachment: activity-before-light-1920.48c9a106ab2f7cf90781478d69bd2d9f.png
+- attachment: activity-before-light-390.654b4e3fc4ab395526dfb3d3ffa0a995.png
+- attachment: timeline-after-dark-1440.9ff3d0102bbe806b84f2e1bc00af8f1f.png
+- attachment: timeline-after-dark-1920.ca774102ad568d814179bd7f344ebd68.png
+- attachment: timeline-after-dark-390.180fa7f426471e35b13d64d04e956adb.png
+- attachment: timeline-after-light-1440.02298a86df0ebc8796a85e9b61d7b55a.png
+- attachment: timeline-after-light-1920.40fc067a9b23283156d2bd4810934f80.png
+- attachment: timeline-after-light-390.78762d7ae6cb69f7274235a364c9d9ff.png
+- attachment: timeline-before-dark-1440.2a63af1806e44e1105286d46c8fc13ba.png
+- attachment: timeline-before-dark-1920.7b25d6fe29ddf4bc79d0d5146a2a6e62.png
+- attachment: timeline-before-dark-390.d29e9acf88f42317bd3f3b226e30bca8.png
+- attachment: timeline-before-light-1440.b9360a86d2ef79fc94a16df2cd6b149b.png
+- attachment: timeline-before-light-1920.7bd95a954303a272e081e42f5862af8f.png
+- attachment: timeline-before-light-390.8f3ef48c7175dd593172547b90a16a8c.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2048185ce9e6f901f9a8573c0e6265318847d6e1b709ce286d22cc69ed9b343e
 description: |-
   A link change shows in a ticket's timeline as raw JSON with field names, unlike every other change. Changing three things in a scratch project on 0.18.0-next.65:
 
@@ -34,11 +144,11 @@ description: |-
 
   ## Done when
 
-  - [ ] `lotar task timeline` prints a link change on one line, in words, with the kind as the CLI spells it and the IDs, such as `relationships + depends-on APP-2, + related APP-3`, `relationships - related APP-3` and `relationships - depends-on APP-2, + blocks APP-2`. No JSON, and no `(cleared)`.
-  - [ ] The web task panel's timeline and the activity drawer show the same in words, with every changed ID readable (not cut at 60 characters); checked in a browser.
-  - [ ] The history stored in ticket files and the `--format json`, REST and MCP values stay as they are, so existing tickets show the new text too and need no rewrite.
-  - [ ] A value that can't be read as such a change (an old snapshot pair, a hand-written entry, non-string keys) is printed on one line as now, without an error. Links of an unknown kind are shown with their key.
-  - [ ] Tests that fail before the fix cover an addition of two kinds, a removal, a move between kinds, a parent change and an unreadable value, in the CLI and in the web.
+  - [x] `lotar task timeline` prints a link change on one line, in words, with the kind as the CLI spells it and the IDs, such as `relationships + depends-on APP-2, + related APP-3`, `relationships - related APP-3` and `relationships - depends-on APP-2, + blocks APP-2`. No JSON, and no `(cleared)`.
+  - [x] The web task panel's timeline and the activity drawer show the same in words, with every changed ID readable (not cut at 60 characters); checked in a browser.
+  - [x] The history stored in ticket files and the `--format json`, REST and MCP values stay as they are, so existing tickets show the new text too and need no rewrite.
+  - [x] A value that can't be read as such a change (an old snapshot pair, a hand-written entry, non-string keys) is printed on one line as now, without an error. Links of an unknown kind are shown with their key.
+  - [x] Tests that fail before the fix cover an addition of two kinds, a removal, a move between kinds, a parent change and an unreadable value, in the CLI and in the web.
 tags:
 - ui
 - spare
@@ -64,3 +174,178 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T21:10:54.034802+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T21:10:56.207906+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0a5dee807e0e23315cd5d9c740af8e02cbf2afcaff3e68a148e2847683f9fd77
+- at: 2026-12-27T21:20:14.523225+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:activity-after-dark-1440.4c1c56e437576189834c780c43d611af.png
+- at: 2026-12-27T21:20:14.792821+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:activity-after-dark-1920.f5fdf44013a86359861456abf9244898.png
+- at: 2026-12-27T21:20:15.036401+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:activity-after-dark-390.639e99599db5952829739bf187dbbd06.png
+- at: 2026-12-27T21:20:15.259275+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:activity-after-light-1440.7ca32ba02033ff75867f687b3a9acb92.png
+- at: 2026-12-27T21:20:15.484881+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:activity-after-light-1920.104513f740fe95dfc8533e865fb55038.png
+- at: 2026-12-27T21:20:15.675875+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:activity-after-light-390.0a37179e90d23a12a8701d107c93c2b9.png
+- at: 2026-12-27T21:20:15.893286+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:activity-before-dark-1440.38a18628faa8be46c988fa4b8d89f131.png
+- at: 2026-12-27T21:20:16.132746+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:activity-before-dark-1920.3f70eb40ba5f585250a5537faee0a64d.png
+- at: 2026-12-27T21:20:16.330278+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:activity-before-dark-390.1e3fa83c9dec62464cd9d2c910334b82.png
+- at: 2026-12-27T21:20:16.552789+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:activity-before-light-1440.3df4c0727fb5f55ea70e52f6c1c86942.png
+- at: 2026-12-27T21:20:16.855029+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:activity-before-light-1920.48c9a106ab2f7cf90781478d69bd2d9f.png
+- at: 2026-12-27T21:20:17.128958+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:activity-before-light-390.654b4e3fc4ab395526dfb3d3ffa0a995.png
+- at: 2026-12-27T21:20:17.383587+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:timeline-after-dark-1440.9ff3d0102bbe806b84f2e1bc00af8f1f.png
+- at: 2026-12-27T21:20:17.638123+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:timeline-after-dark-1920.ca774102ad568d814179bd7f344ebd68.png
+- at: 2026-12-27T21:20:17.878921+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:timeline-after-dark-390.180fa7f426471e35b13d64d04e956adb.png
+- at: 2026-12-27T21:20:18.083971+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:timeline-after-light-1440.02298a86df0ebc8796a85e9b61d7b55a.png
+- at: 2026-12-27T21:20:18.293210+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:timeline-after-light-1920.40fc067a9b23283156d2bd4810934f80.png
+- at: 2026-12-27T21:20:18.505776+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:timeline-after-light-390.78762d7ae6cb69f7274235a364c9d9ff.png
+- at: 2026-12-27T21:20:18.709315+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:timeline-before-dark-1440.2a63af1806e44e1105286d46c8fc13ba.png
+- at: 2026-12-27T21:20:18.928583+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:timeline-before-dark-1920.7b25d6fe29ddf4bc79d0d5146a2a6e62.png
+- at: 2026-12-27T21:20:19.172165+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:timeline-before-dark-390.d29e9acf88f42317bd3f3b226e30bca8.png
+- at: 2026-12-27T21:20:19.371151+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:timeline-before-light-1440.b9360a86d2ef79fc94a16df2cd6b149b.png
+- at: 2026-12-27T21:20:19.604840+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:timeline-before-light-1920.7bd95a954303a272e081e42f5862af8f.png
+- at: 2026-12-27T21:20:19.812157+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:timeline-before-light-390.8f3ef48c7175dd593172547b90a16a8c.png
+- at: 2026-12-27T21:20:30.734085+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -5 lines
+- at: 2026-12-27T21:20:40.559253+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-27T21:21:58.985478+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-27T21:22:03.157418+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2048185ce9e6f901f9a8573c0e6265318847d6e1b709ce286d22cc69ed9b343e
+- at: 2026-12-27T21:26:57.180156+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, review-passed
+- at: 2026-12-27T21:27:18.268806+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, spare, review-passed
+    new: ui, spare
+fix_provider: claude

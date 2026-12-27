@@ -1,17 +1,76 @@
 title: 'lotar scan stops reading a Perl file at its first hash (%h): % opens no string in Perl'
-status: Todo
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-27T18:06:20.996094+00:00
-modified: 2026-12-27T19:32:25.731003+00:00
+modified: 2026-12-27T21:18:06.279443+00:00
 effort: 2.25pt
 relationships:
   depends_on:
   - DEV-2129
   related:
   - DEV-2129
+  - DEV-2134
+  - DEV-2150
+comments:
+- date: 2026-12-27T21:15:11.865349+00:00
+  author: claude
+  text: |-
+    `lotar scan` now reads Perl files past `%`: hashes and modulo no longer stop it.
+
+    - **Change:** in `crates/lotar-core/src/scanner.rs`, `%` is ambiguous only in Ruby. `/` still stops reading in both languages.
+    - **Test first:** `perl_hashes_and_modulo_are_read_past` failed before the fix (no findings, stopped at line 1). It covers `my %h`, `%$r`, `%s`, `%{$r}`, `% 2`, `%=` and `%$#b` in `.pl`, `.pm` and `.perl`.
+    - **Ruby:** `%w(...)` still stops reading, now with its own test case. It replaces the Perl `%a = ();` case, which expected the old behaviour.
+    - **Your example:** the `b.pl` from the ticket gives both TODOs, with no "read only in part".
+    - **Docs:** `docs/help/scan.md` no longer names `%` as ambiguous in Perl.
+    - **Overlap:** DEV-2134 (`423f91b9c`) edits the same file in other places; a trial merge has no conflict.
+    - **Rebase:** the branch started from `4ecc9e518`, a DEV-2150 commit that main replaced with `5cd73bab2`. I moved my commit onto main; outside `.tasks` the files are the same as those checked.
+  report:
+    commits:
+    - hash: c99c3c0f1697738bdae28247d26e8a7549a7e4a3
+      what: Perl % no longer stops scan; tests; scan.md
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E "test(/scan/)"
+      result: passed
+      reason: 176 tests
+    - command: npm run lint
+      result: passed
+      reason: its seven parts, run in parallel
+    - command: npm run test:changed
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review
+  job: job-20261227T210943.013Z-5
+- date: 2026-12-27T21:17:46.397318+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Diff (`c99c3c0f1` on `agent/DEV-2136`, base `5cd73bab2`):** splits `tail.starts_with('%')` out of the shared Ruby/Perl rule in `crates/lotar-core/src/scanner.rs:463-465` so `%` stops reading only for Ruby (`rb`), keeping `/` ambiguous in both. `perl_quote` (`scanner.rs:624`) already ignores `%`-prefixed identifiers (`%s`, `%y`).
+    - **Done when:** all three items hold — `perl_hashes_and_modulo_are_read_past` in `crates/lotar-lib/tests/dev2129_scan_extensions_test.rs` checks hashes, `%$r`, `%s`, `%{$r}`, modulo, `%=` and `%$#b` across `.pl`, `.pm` and `.perl` with no partial-file stops; `unreadable_literals_stop_reading` keeps Ruby `%w(...)` stopping on line 1; `docs/help/scan.md:204` drops `%` from the Perl ambiguous list.
+    - **Checks:** ran `node ~/Development/standards/scripts/worktree.ts create`, then `cargo nextest run --cargo-profile dev -E "test(/scan/)"`, `npm run lint` and `npm run test:changed` — all passed, worktree clean.
+    - **Findings:** none.
+  report:
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E "test(/scan/)"
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: view/__tests__/docLinks.spec.ts (4 tests)
+    - command: npm test
+      result: not_run
+      reason: full suite runs on merge
+    next: Merge
+  job: job-20261227T211523.657Z-10
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A78526782ce2469ddedafb64950143299a1d389dfcb40f305f36cf3a96a418c8e
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afac7728d2ac62ea45ad99862cd11128846a5aa990a966695150fdd03a98f07ba
 description: |-
   Found in the review of DEV-2129. Perl has no `%` quote operator (Ruby's `%w(...)` has no Perl equivalent): `%` is the hash sigil (`my %h`, `%$ref`) or modulo. The scanner still treats a `%` in Perl code as an ambiguous literal, shared with Ruby (`matches!(extension, "rb" | "perl") && tail.starts_with(['/', '%'])` in `crates/lotar-core/src/scanner.rs`). Almost every Perl file declares a hash, so scan reads it only up to that line and misses every TODO after it. It reports the file as read only in part, so the miss is visible, but nearly useless.
 
@@ -21,9 +80,9 @@ description: |-
 
   ## Done when
 
-  - [ ] A failing test first: in `.pl`, `my %h = (a => 1); # TODO: x`, `%$r` and `$a % 2; # TODO: y` give their findings and the file is not reported as read only in part.
-  - [ ] Ruby `%w(...)` still stops reading.
-  - [ ] `docs/help/scan.md` no longer names `%` as ambiguous in Perl.
+  - [x] A failing test first: in `.pl`, `my %h = (a => 1); # TODO: x`, `%$r` and `$a % 2; # TODO: y` give their findings and the file is not reported as read only in part.
+  - [x] Ruby `%w(...)` still stops reading.
+  - [x] `docs/help/scan.md` no longer names `%` as ambiguous in Perl.
 tags:
 - scan
 - lexer
@@ -50,3 +109,62 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T21:09:57.675226+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T21:10:01.236606+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A78526782ce2469ddedafb64950143299a1d389dfcb40f305f36cf3a96a418c8e
+- at: 2026-12-27T21:13:40.801525+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2134"]}'
+- at: 2026-12-27T21:15:11.621957+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +3 -3 lines
+- at: 2026-12-27T21:15:12.278367+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2150"]}'
+- at: 2026-12-27T21:15:22.187601+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T21:15:31.530+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afac7728d2ac62ea45ad99862cd11128846a5aa990a966695150fdd03a98f07ba
+- at: 2026-12-27T21:17:48.650671+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: scan, lexer, spare
+    new: scan, lexer, spare, review-passed
+- at: 2026-12-27T21:18:06.279443+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: scan, lexer, spare, review-passed
+    new: scan, lexer, spare
+fix_provider: claude

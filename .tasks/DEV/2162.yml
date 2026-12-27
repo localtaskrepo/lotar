@@ -1,11 +1,10 @@
 title: Restoring a deleted answer after the question was answered again leaves two answers on one question
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T19:26:52.742400+00:00
-modified: 2026-12-27T21:09:40.453820+00:00
+modified: 2026-12-27T21:13:00.345475+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -15,6 +14,8 @@ relationships:
   - DEV-2143
   - DEV-2154
   - DEV-2135
+  - DEV-2150
+  - DEV-1523
 comments:
 - date: 2026-12-27T19:31:49.744920+00:00
   author: claude
@@ -84,9 +85,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52168058636, on `9d845894228e` before a clean rebase'
+- date: 2026-12-27T21:12:55.686816+00:00
+  author: automation
+  text: DEV-2162 is on main (`@localtaskrepo/lotar` at `af32038fe`, `step lotar` at `5cd73bab2`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: af32038fe65490d4256a3a3a70dd32e3f2a8b62b
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab32c792076e4117f88c352ca64e95f0e9daae61141b387338ee591379f89a2fa
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aae7bce130cbfa8599e2c47766260e2bdc22b15f25d1a8554ffe27c193232223c
+releases:
+- 34
 description: |-
   "A question is answered once" (`docs/help/comment.md`), but restoring a deleted answer after the question was answered again leaves two live answers.
 
@@ -118,7 +131,6 @@ description: |-
 tags:
 - cli
 - spare
-- live-pending
 history:
 - at: 2026-12-27T19:26:57.026823+00:00
   actor: claude
@@ -235,4 +247,42 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2135"]}'
+- at: 2026-12-27T21:09:58.461020+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2150"]}'
+- at: 2026-12-27T21:12:55.086972+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T21:12:55.989108+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T21:12:56.611312+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-pending
+    new: cli, spare, live-closing
+- at: 2026-12-27T21:12:57.501672+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T21:12:59.923912+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T21:13:00.345475+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-closing
+    new: cli, spare
 fix_provider: claude

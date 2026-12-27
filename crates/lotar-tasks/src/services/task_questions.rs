@@ -377,7 +377,8 @@ fn resolve_answer(question: &TaskComment, spec: &CommentQuestion, input: &Answer
 }
 
 /// The chosen options' `set:` blocks merged in the order of the question's
-/// options; a later option's field wins.
+/// options: their tags joined, else a later option's field wins. Applying the
+/// set drops blank and repeated tags.
 fn merged_set(spec: &CommentQuestion, choice: &[String]) -> Option<OptionSet> {
     let mut merged: Option<OptionSet> = None;
     for option in spec.options.iter().filter(|option| choice.contains(&option.key)) {
@@ -393,7 +394,9 @@ fn merged_set(spec: &CommentQuestion, choice: &[String]) -> Option<OptionSet> {
         target.task_type = overlay.task_type.or(target.task_type.take());
         target.due_date = overlay.due_date.or(target.due_date.take());
         target.effort = overlay.effort.or(target.effort.take());
-        target.tags = overlay.tags.or(target.tags.take());
+        if let Some(tags) = overlay.tags {
+            target.tags.get_or_insert_default().extend(tags);
+        }
     }
     merged
 }

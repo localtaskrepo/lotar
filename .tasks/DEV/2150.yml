@@ -1,11 +1,10 @@
 title: 'REST: project=ab instead of AB answers 404 on tasks/get, refuses delete and archive, and gives an empty activity series'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T18:59:32.765451+00:00
-modified: 2026-12-27T19:30:13.768633+00:00
+modified: 2026-12-27T21:15:12.278720+00:00
 effort: 2.28pt
 relationships:
   blocks:
@@ -18,6 +17,13 @@ relationships:
   - DEV-2156
   - DEV-2131
   - DEV-2158
+  - DEV-2046
+  - DEV-2135
+  - DEV-2143
+  - DEV-2154
+  - DEV-2162
+  - DEV-1523
+  - DEV-2136
 comments:
 - date: 2026-12-27T19:12:07.225560+00:00
   author: claude
@@ -88,9 +94,49 @@ comments:
 - date: 2026-12-27T19:30:13.768633+00:00
   author: claude
   text: 'Overlap: DEV-2158 (`5732fba76`) also edits `docs/help/api-quick-reference.md`, on the `/api/insights` line. It merges with `2070e80d0` without conflict; nothing to do here.'
+- date: 2026-12-27T21:09:57.957056+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2150` is in `main`.
+
+    - Rebased `agent/DEV-2150` onto `main` (`a60211e34f39`): `f9bccd0e528e`
+    - Waited 20 min after CI for the merge of DEV-2046, then DEV-2143, then DEV-2162, then DEV-2154, then DEV-2135 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 27 min on `f9bccd0e528e`: https://github.com/localtaskrepo/lotar/actions/runs/52166500061
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2150` onto `main` (`83144ec47e0e`): `4ecc9e51875b`
+    - The CI run passed on `f9bccd0e528e`, and the rebase onto `main` was clean: `4ecc9e51875b` landed without a new run
+    - Fast-forwarded `main` to `4ecc9e51875b`
+    - Amended the pending `.tasks` changes into the merged commit: `5cd73bab2e7a`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 5cd73bab2
+      what: 'DEV-2150 REST: project=ab instead of AB answers 404 on tasks/get, refuses delete and archive, and gives an empty activity series'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52166500061, on `f9bccd0e528e` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52166500061, on `f9bccd0e528e` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52166500061, on `f9bccd0e528e` before a clean rebase'
+- date: 2026-12-27T21:11:42.915922+00:00
+  author: automation
+  text: DEV-2150 is on main (`@localtaskrepo/lotar` at `5cd73bab2`, `step lotar` at `5cd73bab2`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 5cd73bab2e7ad9f97ac63bb96978c92e3f0acb3a
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A342be0b9d2fc400ccc7b3142b72373297436c21d1c17c63efb1b88b5bae4096d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8570da628c33b5ec8f0155671b0022ea7d3d376fc0b785960ed7aa6d75072255
+releases:
+- 34
 description: |-
   Several REST routes answer "not found" or an empty list when `project` is typed in another letter case (`ab` for `AB`), while most others accept it. Found in the spare pass DEV-2149 with `0.18.0-next.65` on macOS, in scratch projects.
 
@@ -255,4 +301,53 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2158"]}'
+- at: 2026-12-27T21:09:58.459219+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2046","DEV-2135","DEV-2143","DEV-2154","DEV-2162"]}'
+- at: 2026-12-27T21:10:02.396689+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, spare
+    new: backend, spare, live-pending
+- at: 2026-12-27T21:11:42.302679+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T21:11:43.552988+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T21:11:44.747540+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, spare, live-pending
+    new: backend, spare, live-closing
+- at: 2026-12-27T21:11:46.314401+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T21:12:51.011505+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T21:12:51.541529+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, spare, live-closing
+    new: backend, spare
+- at: 2026-12-27T21:15:12.278720+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2136"]}'
 fix_provider: claude
