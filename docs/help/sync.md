@@ -222,7 +222,7 @@ Besides the fields named above, these kinds of Jira field sync, custom fields in
 
 A push asks Jira which kind each mapped field is and sends the value in that field's format. It leaves a field out with a warning, and still sends the others, when Jira doesn't list the field, when it is another kind (such as a user picker or a cascading select), or when the value doesn't fit, such as `abc` for a number or two values for a select.
 
-A pull leaves the task's value alone, with a warning, when the Jira field holds something it can't read, such as a user, a cascading select with two levels or a paragraph text field with only an image. `when_empty: clear` clears only when the Jira field is really empty.
+A pull leaves the task's value alone, with a warning, when the Jira field holds something it can't read, such as a user, a cascading select with two levels or a paragraph text field with only an image or attachment. `when_empty: clear` clears only when the Jira field is really empty.
 
 ## Jira and GitHub notes
 

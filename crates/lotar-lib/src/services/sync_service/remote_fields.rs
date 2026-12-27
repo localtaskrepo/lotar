@@ -116,9 +116,13 @@ fn read_jira_value(value: &JsonValue) -> Option<FieldValue> {
         JsonValue::String(_) => read_generic_field(Some(value)),
         _ if is_jira_document(value) => {
             let text = jira_adf_to_text(value);
-            // Without text, only empty paragraphs are empty: an image is a value.
+            // Without text, only paragraphs of blanks are empty: an image or attachment is a value.
+            let holds_only = |node: &JsonValue, kinds: &[&str]| {
+                let mut children = node.get("content").and_then(|v| v.as_array()).into_iter().flatten();
+                children.all(|child| child.get("type").and_then(|v| v.as_str()).is_some_and(|kind| kinds.contains(&kind)))
+            };
             let mut blocks = value.get("content").and_then(|v| v.as_array()).into_iter().flatten();
-            let is_readable = !text.is_empty() || blocks.all(|block| block.get("type").and_then(|v| v.as_str()) == Some("paragraph"));
+            let is_readable = !text.is_empty() || holds_only(value, &["paragraph"]) && blocks.all(|block| holds_only(block, &["text", "hardBreak"]));
             is_readable.then_some(FieldValue::String(text))
         }
         JsonValue::Array(items) => items.iter().filter(|item| !item.is_null()).map(scalar).collect::<Option<Vec<_>>>().map(FieldValue::List),

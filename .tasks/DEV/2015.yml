@@ -1,18 +1,50 @@
 title: lotar sprint list shows a closed sprint's planned end instead of the day it was closed, and its JSON has no close time
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T07:01:17.947969+00:00
-modified: 2026-12-27T07:22:58.749499+00:00
+modified: 2026-12-27T07:23:53.147312+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2013
   - DEV-2016
+comments:
+- date: 2026-12-27T07:23:05.785042+00:00
+  author: claude
+  text: |-
+    `lotar sprint list` now ends a closed sprint's window at the day it was closed, and its JSON has `closed_at`.
+
+    - **Which end wins:** the recorded close, else the planned end. Open, overdue, pending and reopened sprints look as before.
+    - **JSON:** `closed_at` is the stored value (a date or a timestamp), left out while the sprint is open. A close that can't be read doesn't close the sprint, so it is left out there too. `ends_at` and `computed_end` stay the planned end.
+    - **Also in other answers:** the sprint `summary` object in calendar and velocity (CLI, REST, MCP) gains the same field; `docs/openapi.json` and `view/api/types.ts` say so.
+    - **Tests:** new `dev2015_sprint_list_close_test.rs` (closed early, late, on a plain date, reopened, open); the closed and reopened tests failed on the old code.
+    - **Changed expectation:** `dev1788_local_days_test.rs` had the planned end of a sprint closed 11 hours late; it now expects the close.
+    - **Overlap:** none with main. DEV-2016 edits other lines of `docs/help/sprints.md` and `docs/openapi.json`; a trial merge with its branch (`a69516fd5`) has no conflict.
+  report:
+    commits:
+    - hash: 5829ea7cd
+      what: sprint list ends a closed sprint at its close; closed_at in JSON
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest run --cargo-profile dev --no-fail-fast -E 'test(/sprint|dev1788|dev1799|dev1842|openapi|contract/)'
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs the full suite
+    next: Review
+  job: job-20261227T070155.011Z-4
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4f4a206e620283e20ed4b743f8691ad276b97b1f68c59bf71cfec53b0fcc2314
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A51182fef2322cc33549213fda64ff04231432e6c22d5e8d79458ca2eff96f375
 description: |-
   `lotar sprint list` shows a closed sprint with its planned end, so a sprint closed two weeks early looks as if it ran to the end. `lotar sprint calendar` shows the real close.
 
@@ -100,3 +132,18 @@ history:
   changes:
   - field: description
     new: +1 -1 lines
+- at: 2026-12-27T07:23:13.502229+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T07:23:53.147312+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A51182fef2322cc33549213fda64ff04231432e6c22d5e8d79458ca2eff96f375
+fix_provider: claude

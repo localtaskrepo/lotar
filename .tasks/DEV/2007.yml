@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T06:24:02.581454+00:00
-modified: 2026-12-27T06:59:56.458640+00:00
+modified: 2026-12-27T07:23:36.151229+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -91,6 +91,37 @@ comments:
       reason: merge runs them
     next: Merge agent/DEV-2007
   job: job-20261227T064441.179Z-27
+- date: 2026-12-27T07:23:34.937003+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2007` is in `main`.
+
+    - Rebased `agent/DEV-2007` onto `main` (`1336991d0051`): `c302d343901d`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 21 min on `c302d343901d`: https://github.com/localtaskrepo/lotar/actions/runs/52072383015
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2007` onto `main` (`a5dd92759d83`): `7826575f7cca`
+    - The CI run passed on `c302d343901d`, and the rebase onto `main` was clean: `7826575f7cca` landed without a new run
+    - Fast-forwarded `main` to `7826575f7cca`
+    - Amended the pending `.tasks` changes into the merged commit: `c2272abf509d`
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/2015.yml
+    ```
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: c2272abf5
+      what: DEV-2007 Changing one custom field records all of them as raw YAML in the ticket's history, and lotar task timeline prints it over several lines
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52072383015, on `c302d343901d` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52072383015, on `c302d343901d` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52072383015, on `c302d343901d` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acf12cb07d748cd2f61b93fcd28593cc5cc00ec4abbb48fdb3cfa7b325e3a8354
 - attachment: activity-drawer-after-dark-1440.4271bace2f9ff45efc8f56cb619d4202.png
@@ -151,6 +182,7 @@ description: |-
 tags:
 - spare
 - ui
+- live-pending
 history:
 - at: 2026-12-27T06:24:03.658529+00:00
   actor: claude
@@ -296,4 +328,10 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2012"]}'
+- at: 2026-12-27T07:23:36.151229+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, ui
+    new: spare, ui, live-pending
 fix_provider: claude

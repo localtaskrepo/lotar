@@ -1998,7 +1998,9 @@ mod jira_field_kinds {
     fn empty_paragraph_text_clears_the_other_side_only_with_clear() {
         let clear = Some(&SyncWhenEmpty::Clear);
         let blank = json!({"type": "doc", "version": 1, "content": [{"type": "paragraph", "content": []}]});
-        for empty in [JsonValue::Null, blank] {
+        let spaces =
+            json!({"type": "doc", "version": 1, "content": [{"type": "paragraph", "content": [{"type": "text", "text": " "}, {"type": "hardBreak"}]}]});
+        for empty in [JsonValue::Null, blank, spaces] {
             let api = site(both(&empty), ok(field_list()));
             assert_eq!(paragraphs(clear, Some("old")).pull(&api), (json!({}), Vec::new()));
             assert_eq!(paragraphs(None, Some("old")).pull(&api), (json!({"notes": "old", "owner": "old"}), Vec::new()));
@@ -2013,11 +2015,16 @@ mod jira_field_kinds {
     }
 
     #[test]
-    fn a_document_with_only_an_image_is_not_empty() {
-        let image = json!({"type": "doc", "version": 1, "content": [{"type": "mediaSingle", "content": [{"type": "media", "attrs": {"id": "1"}}]}]});
-        let setup = paragraphs(Some(&SyncWhenEmpty::Clear), Some("old"));
-        let (fields, warnings) = setup.pull(&site(both(&image), ok(field_list())));
-        assert_eq!(fields, json!({"notes": "old", "owner": "old"}));
-        assert_eq!(warnings.len(), 2, "{warnings:?}");
+    fn a_document_with_only_media_is_not_empty() {
+        let image = json!({"type": "mediaSingle", "content": [{"type": "media", "attrs": {"id": "1"}}]});
+        let attachment = json!({"type": "paragraph", "content": [{"type": "mediaInline", "attrs": {"id": "1"}}, {"type": "text", "text": " "}]});
+        for block in [image, attachment] {
+            let document = json!({"type": "doc", "version": 1, "content": [block]});
+            for when_empty in [None, Some(&SyncWhenEmpty::Clear)] {
+                let (fields, warnings) = paragraphs(when_empty, Some("old")).pull(&site(both(&document), ok(field_list())));
+                assert_eq!(fields, json!({"notes": "old", "owner": "old"}), "{document}");
+                assert_eq!(warnings.len(), 2, "{document}: {warnings:?}");
+            }
+        }
     }
 }
