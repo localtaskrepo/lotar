@@ -1,11 +1,11 @@
 title: lotar config normalize --write deletes every comment in the config files without saying so, also the sync example lotar init just wrote
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T16:34:05.544966+00:00
-modified: 2026-12-27T16:44:17.478189+00:00
+modified: 2026-12-27T17:10:10.091690+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -40,8 +40,24 @@ comments:
       reason: the merge runs them
     next: Review, then merge
   job: job-20261227T163425.677Z-31
+- date: 2026-12-27T17:09:58.303109+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `8280f868f`, the only commit on `agent/DEV-2118` past `main`, with no newer ticket branch. Its files have no newer commits on `main`.
+    - Every "Done when" item holds:
+      - Preview warns `Would drop the comments from project:DEM`; `--write` warns `Dropped …`, next to the unknown-key warnings (`normalize.rs`).
+      - JSON gets a new `drops_comments` field, described in `docs/help/config.md` `### normalize`, which now also says that `--write` removes comments.
+    - `comments()` in `crates/lotar-core/src/utils/yaml.rs` changes the text after each `#` and checks whether the parsed value changes. A `#` inside quoted, plain or block text is not counted as a comment; the BOM case is handled. No warning for an unchanged file or for lotar's own defaults comment.
+    - Repeated the ticket's steps by hand with `init --workflow jira`: 16 `#` lines, then `Would drop the comments from project:DEM`, JSON `[global false, project true]`, then `Dropped …`.
+    - Reran: `cargo nextest` (`dev2118_normalize_comments_test`, `utils::yaml`, `normalize`): 48 passed. `cargo clippy --all-targets --all-features -D warnings`: clean. `rustfmt --check` and `prettier --check` on the changed files: clean.
+    - Fails-before-fix: not rerun on `main`. Without the fix, the tests' warning count and `drops_comments` `as_bool().unwrap()` cannot pass.
+    - No stray files; the worktree is unchanged. No minor findings, so no tickets filed.
+  job: job-20261227T170825.624Z-7
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0042877660ce0740cba2b1537bce4cd550edf572ae83ba9912ab76e8945a5c49
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa630476f9dbda8064761cae450b521253d71cccbe456a4ee0440397a37284dd9
 description: |-
   `lotar config normalize` names each unknown key it would drop, but not that all comments go. After `lotar init --workflow jira`, the commented sync example that init appended to the project's config is gone, and the output only says "Normalized". Found in spare pass DEV-2116 (2026-12-27).
 
@@ -132,4 +148,27 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-27T17:08:31.354884+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa630476f9dbda8064761cae450b521253d71cccbe456a4ee0440397a37284dd9
+- at: 2026-12-27T17:10:09.813085+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, review-passed
+- at: 2026-12-27T17:10:10.091690+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, spare, review-passed
+    new: cli, spare
 fix_provider: claude

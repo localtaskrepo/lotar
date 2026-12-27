@@ -171,6 +171,22 @@ details.task-panel__group:not([open]) {
     background: color-mix(in oklab, var(--color-accent) 18%, transparent);
 }
 
+/* Room for the open tab's buttons (.task-panel__tab-actions): up to two. */
+.task-panel__activity > .task-panel__tabs {
+    padding-right: 5.5rem;
+}
+
+/* Tighter tabs on phones, so they still fit on two rows beside the buttons. */
+@media (max-width: 480px) {
+    .task-panel__activity > .task-panel__tabs {
+        column-gap: var(--space-1, 0.25rem);
+    }
+
+    .task-panel__activity > .task-panel__tabs > .task-panel__tab {
+        padding-inline: var(--space-2, 0.5rem);
+    }
+}
+
 .task-panel__tab-panel {
     display: flex;
     flex-direction: column;

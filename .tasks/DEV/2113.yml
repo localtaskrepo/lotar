@@ -1,17 +1,17 @@
 title: 'Release form: the refresh after one save can end the next save''s lock, so Escape closes a form that is still saving'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T16:21:17.500982+00:00
-modified: 2026-12-27T16:53:23.862635+00:00
+modified: 2026-12-27T17:10:54.051610+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2111
   - DEV-2110
   - DEV-2117
+  - DEV-1523
 comments:
 - date: 2026-12-27T16:32:19.136705+00:00
   author: claude
@@ -68,6 +68,40 @@ comments:
     - UI: read the fix agent's before/after screenshots (24, light and dark, 1920/1440/390). Took my own after shots with a temporary smoke spec (removed): first save's refresh held, second save/delete held, Escape plus a click beside the dialog. Form and delete dialog stayed open and locked in all 12 shots, then closed and the list refreshed once the request was answered. No visual problems.
     - No stray files, no second branch.
   job: job-20261227T163355.120Z-28
+- date: 2026-12-27T17:08:23.988174+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2113` is in `main`.
+
+    - Rebase onto `main` changed nothing (`271fd7d8ff72`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 15 min on `271fd7d8ff72`: https://github.com/localtaskrepo/lotar/actions/runs/52140816206
+    - Fast-forwarded `main` to `271fd7d8ff72`
+    - Amended the pending `.tasks` changes into the merged commit: `c4cabbf66eb5`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: c4cabbf66
+      what: 'DEV-2113 Release form: the refresh after one save can end the next save''s lock, so Escape closes a form that is still saving'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52140816206'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52140816206'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52140816206'
+- date: 2026-12-27T17:10:49.938745+00:00
+  author: automation
+  text: DEV-2113 is on main (`@localtaskrepo/lotar` at `c4cabbf66`, `step lotar` at `c4cabbf66`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: c4cabbf66eb5e1aed1b33804489932009f8f0cb6
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad25b02074e725e020d178aa91c2538805756567ef2e6a236ae141a16874dc555
 - attachment: release-delete-escape-while-saving-after-dark-1440.06ccce3b075e19bcb609505a0a7d8d06.png
@@ -95,6 +129,8 @@ references:
 - attachment: release-form-escape-while-saving-before-light-1920.4ed2b74be744b9760eb7dd6fda74cbf4.png
 - attachment: release-form-escape-while-saving-before-light-390.6e96ca1323fe1f2ec9eddfc7246c6354.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad7c8b273b92439fd8a69a7aab35c740e3eb5aab813fcdc7289fccaeed038961a
+releases:
+- 34
 description: |-
   Found from the code while fixing DEV-2111 (the sprint form had the same flaw); not reproduced.
 
@@ -108,7 +144,6 @@ description: |-
 tags:
 - ui
 - spare
-- job-paused
 history:
 - at: 2026-12-27T16:21:19.228393+00:00
   actor: claude
@@ -311,4 +346,43 @@ history:
   - field: tags
     old: ui, spare
     new: ui, spare, job-paused
+- at: 2026-12-27T17:08:24.931877+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare, job-paused
+    new: ui, spare, live-pending
+- at: 2026-12-27T17:10:49.676913+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T17:10:50.156403+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T17:10:50.619887+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-pending
+    new: ui, spare, live-closing
+- at: 2026-12-27T17:10:51.850660+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T17:10:53.804311+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T17:10:54.051610+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-closing
+    new: ui, spare
 fix_provider: claude

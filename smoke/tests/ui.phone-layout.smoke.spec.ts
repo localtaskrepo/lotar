@@ -156,4 +156,67 @@ describe('Phone layout of pages without their own phone run', () => {
             await workspace.dispose();
         }
     });
+
+    for (const colorScheme of ['light', 'dark'] as const) {
+        it(`keeps the task panel's activity tabs clear of the tab's buttons in ${colorScheme}`, async ({ expect }) => {
+            const workspace = await SmokeWorkspace.create({ name: `phone-activity-tabs-${colorScheme}-` });
+            try {
+                const task = await workspace.addTask('Activity tabs task');
+                const server = await startLotarServer(workspace);
+                try {
+                    await withPage(
+                        'about:blank',
+                        async (page) => {
+                            for (const width of [WIDTH, 1440, 1920]) {
+                                await page.setViewportSize({ width, height: 844 });
+                                await page.goto(`${server.url}/task/${task.id}`);
+                                const activity = page.locator('.task-panel__activity');
+                                const tabs = activity.locator('.task-panel__tabs').getByRole('tab');
+                                // The Relationships tab has no buttons of its own.
+                                for (const [name, count] of [
+                                    ['Comments', 1],
+                                    ['Timeline', 1],
+                                    ['Commits', 1],
+                                    ['References', 2],
+                                ] as const) {
+                                    const label = `${name} at ${width}px`;
+                                    await tabs.filter({ hasText: name }).click();
+                                    const buttons = activity.locator('.task-panel__tab-action');
+                                    await expect.poll(() => buttons.count(), { message: label }).toBe(count);
+                                    const boxes = (all: Element[]) =>
+                                        all.map((element) => {
+                                            const { left, right, top, bottom } = element.getBoundingClientRect();
+                                            return { text: element.textContent.trim(), left, right, top, bottom };
+                                        });
+                                    const tabBoxes = await tabs.evaluateAll(boxes);
+                                    const buttonBoxes = await buttons.evaluateAll(boxes);
+                                    const covered = tabBoxes.filter((tab) =>
+                                        buttonBoxes.some(
+                                            (button) =>
+                                                tab.left < button.right &&
+                                                button.left < tab.right &&
+                                                tab.top < button.bottom &&
+                                                button.top < tab.bottom,
+                                        ),
+                                    );
+                                    expect(
+                                        covered.map((tab) => tab.text),
+                                        label,
+                                    ).toEqual([]);
+                                    // Wide screens keep all tabs on one row.
+                                    const rows = new Set(tabBoxes.map((tab) => tab.top)).size;
+                                    if (width !== WIDTH) expect(rows, label).toBe(1);
+                                }
+                            }
+                        },
+                        { context: { colorScheme } },
+                    );
+                } finally {
+                    await server.stop();
+                }
+            } finally {
+                await workspace.dispose();
+            }
+        });
+    }
 });
