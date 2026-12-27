@@ -1,16 +1,18 @@
 title: 'Agents page can''t message or answer a running job of another lotar process: POST /api/jobs/message says ''Job not found'''
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T22:11:20.765834+00:00
-modified: 2026-12-27T22:11:46.589913+00:00
+modified: 2026-12-27T22:17:47.383229+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1184
   - DEV-2174
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A319cab03458ea51c1d3bc53537c176904d3bb0afb8edfa7ec46343820f4cbf73
 description: |-
   The Agents page can't message or answer a running job that another lotar process runs (a queue worker, `lotar agent run`). It gets `Job not found`, although `GET /api/jobs` lists the job as running. MCP `agent_send_message` already reaches such jobs (DEV-1184).
 
@@ -65,3 +67,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T22:17:46.058646+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T22:17:47.383229+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A319cab03458ea51c1d3bc53537c176904d3bb0afb8edfa7ec46343820f4cbf73

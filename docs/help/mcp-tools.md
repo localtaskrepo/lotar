@@ -139,6 +139,8 @@ Read operations may initialize advisory lock metadata inside existing tasks root
 to coordinate snapshots, but never create an absent root or change task/config
 or journal data. Unavailable locks and pending recovery are reported explicitly.
 
+**Project:** `project` in `relationship_graph`, `relationship_check` and `relationship_repair` takes a project's prefix, in any letter case, or its name: `delt`, `Delta` and `delta` all mean project `DELT` named `Delta`, also in a workspace nested next to this one. A prefix wins over another project's name, and of two prefixes that differ only in case the one spelled as typed is meant. An unknown project is an error and changes nothing.
+
 ### `relationship_graph`
 - **Params:** optional `project`, `task_id`, `depth` (0-8), `max_nodes` (1-500), `relationship_kinds` (`dependency`, `hierarchy`, `related`, `fixes`, `duplicate`), `include_isolated`, and `filters` (task-list filters, name to string).
 - **Behavior:** reads a bounded, coordinated graph snapshot with stored provenance. It does not repair files, recover journals, or infer missing relationships from cached task-list pages.

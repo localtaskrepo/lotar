@@ -1,15 +1,47 @@
 title: 'lotar sprint create --length 2weeks is saved, then called invalid: the sprint has no end and never turns overdue'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T22:05:27.076680+00:00
-modified: 2026-12-27T22:12:04.146420+00:00
+modified: 2026-12-27T22:17:32.163358+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-2171
+  - DEV-2173
+comments:
+- date: 2026-12-27T22:17:23.102469+00:00
+  author: claude
+  text: |-
+    Sprints with a length like `2weeks` or `10days` now have an end everywhere, also those saved before.
+
+    - **Server:** new `saved_sprint_length_days` in `crates/lotar-core/src/utils/time.rs`, used by `sprint_status.rs` and `sprint_timing.rs`. It reads all that create, update and the config defaults accept. Lengths only older files can hold (`3651d`, `+2w`, `0d`) are still read as before, so no saved sprint loses its end.
+    - **Web Calendar:** `parsePlanLengthDays` in `view/utils/sprintCalendar.ts` reads one-word lengths too. Checked in a browser: `2weeks` from 7 December covers 7 to 20 December.
+    - **Config default:** `sprints.defaults.length: 2weeks` is covered by a test and works.
+    - **Still refused:** `2 months`, `2months`, `0d`, `0days`, `soon`, on create and update.
+    - **Tests:** `dev2172_sprint_glued_length_test.rs` and cases in `sprintCalendar.spec.ts`; both failed before the fix.
+    - **Docs:** `docs/help/sprints.md` names the longer forms.
+    - **Overlap with main:** none. No other agent thread was running.
+  report:
+    commits:
+    - hash: d1ca3b658
+      what: read sprint lengths with the rules that save them
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/sprint/)'
+      result: passed
+    - command: npx vitest run --config view/vitest.config.ts sprintCalendar
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261227T220557.712Z-6
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A037477fde04ce30a328e276fe4c2864fbc252426ee89e6bea52892d9adfabcb5
 description: |-
@@ -42,11 +74,11 @@ description: |-
 
   ## Done when
 
-  - [ ] A test that fails before the fix covers `2weeks` and `10days`.
-  - [ ] Every length that create, update and the config defaults accept gives the sprint an end in the lifecycle state, calendar, burndown and REST list.
-  - [ ] Existing sprint files with such a length work without being edited, and no warning is shown for them.
-  - [ ] The web Calendar draws a `2weeks` sprint over all its days.
-  - [ ] Lengths that cannot be read (`2 months`, `0d`, `soon`) are still refused on create and update.
+  - [x] A test that fails before the fix covers `2weeks` and `10days`.
+  - [x] Every length that create, update and the config defaults accept gives the sprint an end in the lifecycle state, calendar, burndown and REST list.
+  - [x] Existing sprint files with such a length work without being edited, and no warning is shown for them.
+  - [x] The web Calendar draws a `2weeks` sprint over all its days.
+  - [x] Lengths that cannot be read (`2 months`, `0d`, `soon`) are still refused on create and update.
 tags:
 - sprints
 - spare
@@ -78,3 +110,23 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A037477fde04ce30a328e276fe4c2864fbc252426ee89e6bea52892d9adfabcb5
+- at: 2026-12-27T22:17:16.059106+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2173"]}'
+- at: 2026-12-27T22:17:22.930389+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -5 lines
+- at: 2026-12-27T22:17:32.163358+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

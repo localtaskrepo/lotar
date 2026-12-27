@@ -202,6 +202,20 @@ pub(super) fn snapshot_inventory(storage: &Storage, project: Option<&str>) -> Lo
     scan.finish()
 }
 
+/// The prefix of the project a request's `project` names, here or in a
+/// workspace nested next to this one: by its prefix, else by its name. The
+/// exact spelling of a prefix wins over another letter case (DEV-2166). A name
+/// without a project stays as typed, for the check, graph or repair to refuse.
+pub fn named_scope(storage: &Storage, project: Option<String>) -> Option<String> {
+    project.map(|typed| {
+        let name = typed.trim();
+        let prefixes = crate::utils::project::workspace_prefixes(&storage.root_path);
+        let lower = name.to_lowercase();
+        let prefix = prefixes.iter().find(|prefix| *prefix == name).or_else(|| prefixes.iter().find(|prefix| prefix.to_lowercase() == lower));
+        prefix.cloned().or_else(|| crate::utils::project::find_project_here_or_nested(name, &storage.root_path)).unwrap_or(typed)
+    })
+}
+
 pub(super) fn validate_scope(storage: &Storage, project: Option<&str>) -> LoTaRResult<()> {
     let Some(project) = project else {
         return Ok(());

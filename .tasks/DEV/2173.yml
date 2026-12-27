@@ -1,17 +1,72 @@
 title: 'Web Sprints page: a late sprint with grace period 0h never turns red, as if it had no limit'
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-shots'
 created: 2026-12-27T22:05:28.113465+00:00
-modified: 2026-12-27T22:12:32.865856+00:00
+modified: 2026-12-27T22:17:23.592281+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-2171
+  - DEV-2172
+comments:
+- date: 2026-12-27T22:17:15.440153+00:00
+  author: claude
+  text: |-
+    A late sprint with grace period `0h` or `0d` now turns red on the web Sprints page.
+
+    - Cause: `parseDurationParts` in `view/utils/sprintPlanning.ts` returned null for zero, which `startDelayLookup` read as "no limit". It now returns zero.
+    - Its only other caller, `addPlanLength` (sprint lengths), now refuses zero itself, so a zero length still gives no end date.
+    - Checked in the browser, sprints 7d 13h late: `0h` changed from `warning` to `danger`; `1h` stays `danger`; `4w` and no grace period stay `warning`.
+    - The sprint's own grace period still wins over the default; an unreadable one (`soon`, `0 fortnights`) still counts as no limit.
+    - New tests in `view/__tests__/sprintPlanning.spec.ts`: the two for zero failed before the fix.
+    - No overlap with main; DEV-2172 (running) is about how the Rust side reads lengths, and had not changed these files when I looked.
+    - Screenshots use the installed `0.18.0-next.68` server with this branch's web build. No sideways scroll at 390 px.
+
+    - [sprints-after-dark-1440](attachment:sprints-after-dark-1440.e4ada9417cfdff3d4d2da2d3146f8d82.png)
+    - [sprints-after-dark-1920](attachment:sprints-after-dark-1920.06ff8e5188f59252db70c6f6fcba2b09.png)
+    - [sprints-after-dark-390](attachment:sprints-after-dark-390.865f9bbb7035f8cc373261eab4874909.png)
+    - [sprints-after-light-1440](attachment:sprints-after-light-1440.96af4a279cf035f523eede3304f0d4bc.png)
+    - [sprints-after-light-1920](attachment:sprints-after-light-1920.342f90c0ebfe1476fe3d237c7412f3d6.png)
+    - [sprints-after-light-390](attachment:sprints-after-light-390.7187b4a0864e32497880d705a79bb25e.png)
+    - [sprints-before-dark-1440](attachment:sprints-before-dark-1440.d60fc231cbdfedafdd2b2c35123a6111.png)
+    - [sprints-before-dark-1920](attachment:sprints-before-dark-1920.0eadce2d170e2eb60a63b5ee1a4881f1.png)
+    - [sprints-before-dark-390](attachment:sprints-before-dark-390.f65fa529ce01b75a434a41527b9e33ee.png)
+    - [sprints-before-light-1440](attachment:sprints-before-light-1440.ea01882ec1998c3cecdfe10f8292eddd.png)
+    - [sprints-before-light-1920](attachment:sprints-before-light-1920.709da36dcd4ad721dae5a3c92cd39108.png)
+    - [sprints-before-light-390](attachment:sprints-before-light-390.ded3fc305654dcd159f2d18af0268aaf.png)
+  report:
+    commits:
+    - hash: 698654aa4
+      what: zero grace period counts as a limit, with tests
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: vitest sprintPlanning.spec.ts
+      result: passed
+    - command: full test and smoke suites
+      result: not_run
+      reason: the merge runs them
+    next: review
+  job: job-20261227T220558.963Z-7
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A126105a9b4c0fa3c932332b8449929616064407b517c312dcb16a7b8d50698b4
+- attachment: sprints-after-dark-1440.e4ada9417cfdff3d4d2da2d3146f8d82.png
+- attachment: sprints-after-dark-1920.06ff8e5188f59252db70c6f6fcba2b09.png
+- attachment: sprints-after-dark-390.865f9bbb7035f8cc373261eab4874909.png
+- attachment: sprints-after-light-1440.96af4a279cf035f523eede3304f0d4bc.png
+- attachment: sprints-after-light-1920.342f90c0ebfe1476fe3d237c7412f3d6.png
+- attachment: sprints-after-light-390.7187b4a0864e32497880d705a79bb25e.png
+- attachment: sprints-before-dark-1440.d60fc231cbdfedafdd2b2c35123a6111.png
+- attachment: sprints-before-dark-1920.0eadce2d170e2eb60a63b5ee1a4881f1.png
+- attachment: sprints-before-dark-390.f65fa529ce01b75a434a41527b9e33ee.png
+- attachment: sprints-before-light-1440.ea01882ec1998c3cecdfe10f8292eddd.png
+- attachment: sprints-before-light-1920.709da36dcd4ad721dae5a3c92cd39108.png
+- attachment: sprints-before-light-390.ded3fc305654dcd159f2d18af0268aaf.png
 description: |-
   On the web Sprints page, a planned sprint that starts late turns from the warning colour to the danger colour once its grace period (`overdue_after`) has passed. With a grace period of `0h` it never does.
 
@@ -28,9 +83,9 @@ description: |-
 
   ## Done when
 
-  - [ ] A unit test that fails before the fix: a late sprint with grace `0h` (also `0d`) is `danger`.
-  - [ ] A late sprint without any grace period stays `warning`.
-  - [ ] A zero sprint length is still not accepted where the web reads lengths.
+  - [x] A unit test that fails before the fix: a late sprint with grace `0h` (also `0d`) is `danger`.
+  - [x] A late sprint without any grace period stays `warning`.
+  - [x] A zero sprint length is still not accepted where the web reads lengths.
 tags:
 - ui
 - spare
@@ -62,3 +117,93 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A126105a9b4c0fa3c932332b8449929616064407b517c312dcb16a7b8d50698b4
+- at: 2026-12-27T22:17:04.697260+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-dark-1440.e4ada9417cfdff3d4d2da2d3146f8d82.png
+- at: 2026-12-27T22:17:04.852745+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-dark-1920.06ff8e5188f59252db70c6f6fcba2b09.png
+- at: 2026-12-27T22:17:05.004393+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-dark-390.865f9bbb7035f8cc373261eab4874909.png
+- at: 2026-12-27T22:17:05.156319+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-light-1440.96af4a279cf035f523eede3304f0d4bc.png
+- at: 2026-12-27T22:17:05.315046+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-light-1920.342f90c0ebfe1476fe3d237c7412f3d6.png
+- at: 2026-12-27T22:17:05.471021+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-light-390.7187b4a0864e32497880d705a79bb25e.png
+- at: 2026-12-27T22:17:05.621655+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-dark-1440.d60fc231cbdfedafdd2b2c35123a6111.png
+- at: 2026-12-27T22:17:05.775117+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-dark-1920.0eadce2d170e2eb60a63b5ee1a4881f1.png
+- at: 2026-12-27T22:17:05.929726+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-dark-390.f65fa529ce01b75a434a41527b9e33ee.png
+- at: 2026-12-27T22:17:06.076389+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-light-1440.ea01882ec1998c3cecdfe10f8292eddd.png
+- at: 2026-12-27T22:17:06.230627+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-light-1920.709da36dcd4ad721dae5a3c92cd39108.png
+- at: 2026-12-27T22:17:06.420791+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-light-390.ded3fc305654dcd159f2d18af0268aaf.png
+- at: 2026-12-27T22:17:06.701326+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T22:17:06.991430+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T22:17:07.230491+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T22:17:16.059229+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2172"]}'
+- at: 2026-12-27T22:17:23.592281+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+fix_provider: claude

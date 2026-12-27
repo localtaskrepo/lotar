@@ -20,7 +20,7 @@ fn storage() -> Result<Storage, String> {
 }
 
 pub(crate) fn handle_relationship_graph(req: JsonRpcRequest) -> JsonRpcResponse {
-    let request: RelationshipGraphRequest = match serde_json::from_value(req.params) {
+    let mut request: RelationshipGraphRequest = match serde_json::from_value(req.params) {
         Ok(request) => request,
         Err(error) => return err(req.id, -32602, &error.to_string(), None),
     };
@@ -28,16 +28,18 @@ pub(crate) fn handle_relationship_graph(req: JsonRpcRequest) -> JsonRpcResponse 
         Ok(storage) => storage,
         Err(error) => return err(req.id, -32603, &error, None),
     };
+    request.project = relationships::named_scope(&storage, request.project);
     respond(req.id, relationships::graph(&storage, &request))
 }
 
 pub(crate) fn handle_relationship_check(req: JsonRpcRequest) -> JsonRpcResponse {
-    let project = req.params.get("project").and_then(Value::as_str);
+    let project = req.params.get("project").and_then(Value::as_str).map(str::to_string);
     let storage = match storage() {
         Ok(storage) => storage,
         Err(error) => return err(req.id, -32603, &error, None),
     };
-    respond(req.id, relationships::check(&storage, project))
+    let project = relationships::named_scope(&storage, project);
+    respond(req.id, relationships::check(&storage, project.as_deref()))
 }
 
 pub(crate) fn handle_relationship_mutate(req: JsonRpcRequest) -> JsonRpcResponse {
@@ -53,7 +55,7 @@ pub(crate) fn handle_relationship_mutate(req: JsonRpcRequest) -> JsonRpcResponse
 }
 
 pub(crate) fn handle_relationship_repair(req: JsonRpcRequest) -> JsonRpcResponse {
-    let request: RelationshipRepairRequest = match serde_json::from_value(req.params) {
+    let mut request: RelationshipRepairRequest = match serde_json::from_value(req.params) {
         Ok(request) => request,
         Err(error) => return err(req.id, -32602, &error.to_string(), None),
     };
@@ -61,5 +63,6 @@ pub(crate) fn handle_relationship_repair(req: JsonRpcRequest) -> JsonRpcResponse
         Ok(storage) => storage,
         Err(error) => return err(req.id, -32603, &error, None),
     };
+    request.project = relationships::named_scope(&storage, request.project);
     respond(req.id, crate::cli::handlers::relationships::repair(&storage, &request, &|_| {}))
 }

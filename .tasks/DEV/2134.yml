@@ -1,11 +1,10 @@
 title: 'lotar scan: Erlang $% and Lisp \; are handled twice once DEV-2128 and DEV-2129 are both merged'
-status: Merging
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T18:03:37.696955+00:00
-modified: 2026-12-27T22:12:16.887285+00:00
+modified: 2026-12-27T22:16:32.217821+00:00
 effort: 1.63pt
 relationships:
   depends_on:
@@ -15,6 +14,7 @@ relationships:
   - DEV-2128
   - DEV-2129
   - DEV-2136
+  - DEV-1523
 comments:
 - date: 2026-12-27T21:13:40.542240+00:00
   author: claude
@@ -85,9 +85,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52172723807, on `423f91b9c840` before a clean rebase'
+- date: 2026-12-27T22:16:28.212065+00:00
+  author: automation
+  text: DEV-2134 is on main (`@localtaskrepo/lotar` at `3a169af8f`, `step lotar` at `cc5c12097`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 3a169af8f2a09c91d5c113847c15e7104c6fbbda
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A46d4746a138283adbd6f3d2a73b802c33973ca0397d67e32c52765223fba73aa
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A60b48e02bc2d8aec02123164c9c605b465089d12a7fa2efab9f6c0b3f858d4bb
+releases:
+- 34
 description: |-
   DEV-2128 and DEV-2129 both fix Erlang `$%` and Lisp `\;` in `crates/lotar-core/src/scanner.rs`: DEV-2128 in `starts_comment` (the `"erlang"` part of the Perl arm and the Lisp names in the TeX arm), DEV-2129 in `character_len`, which runs first and reads past these characters. Once both are on main, the DEV-2128 arms never decide anything.
 
@@ -102,7 +114,6 @@ tags:
 - cleanup
 - spare
 - small-diff
-- live-pending
 history:
 - at: 2026-12-27T18:03:38.997094+00:00
   actor: claude
@@ -192,4 +203,37 @@ history:
   - field: tags
     old: scan, cleanup, spare, small-diff
     new: scan, cleanup, spare, small-diff, live-pending
+- at: 2026-12-27T22:16:27.922405+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T22:16:28.449287+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T22:16:28.962946+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: scan, cleanup, spare, small-diff, live-pending
+    new: scan, cleanup, spare, small-diff, live-closing
+- at: 2026-12-27T22:16:30.233460+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T22:16:32.002126+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T22:16:32.217821+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: scan, cleanup, spare, small-diff, live-closing
+    new: scan, cleanup, spare, small-diff
 fix_provider: claude

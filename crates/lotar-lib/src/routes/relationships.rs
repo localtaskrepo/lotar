@@ -65,7 +65,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
                     .unwrap_or_default(),
             })
         })();
-        let request = match request {
+        let mut request = match request {
             Ok(request) => request,
             Err(response) => return response,
         };
@@ -73,6 +73,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
             Ok(storage) => storage,
             Err(response) => return response,
         };
+        request.project = relationships::named_scope(&storage, request.project);
         match relationships::graph(&storage, &request) {
             Ok(response) => ok_json(200, json!({"data": response})),
             Err(error) => map_lotar_error(error),
@@ -88,6 +89,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
             Ok(storage) => storage,
             Err(response) => return response,
         };
+        let project = relationships::named_scope(&storage, project);
         match relationships::check(&storage, project.as_deref()) {
             Ok(response) => ok_json(200, json!({"data": response})),
             Err(error) => map_lotar_error(error),
@@ -141,7 +143,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
     });
 
     api_server.register_handler("POST", "/api/relationships/repair", |req| {
-        let request: RelationshipRepairRequest = match serde_json::from_slice(&req.body) {
+        let mut request: RelationshipRepairRequest = match serde_json::from_slice(&req.body) {
             Ok(request) => request,
             Err(error) => {
                 return bad_request(format!("Invalid relationship repair request: {error}"));
@@ -151,6 +153,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
             Ok(storage) => storage,
             Err(response) => return response,
         };
+        request.project = relationships::named_scope(&storage, request.project);
         match relationships::repair(&storage, &request) {
             Ok(response) => ok_json(200, json!({"data": response})),
             Err(error) => map_lotar_error(error),

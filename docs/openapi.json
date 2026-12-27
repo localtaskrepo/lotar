@@ -17,7 +17,7 @@
         "summary": "Read a bounded typed relationship graph",
         "description": "Read-only data projection from a coordinated relationship snapshot, not a paginated task-list cache. Dependency arrows point prerequisite to dependent. Canonical reciprocal assertions form one edge with stored provenance. Missing, deleted, ambiguous and unreadable nodes remain explicit; complete and truncated describe inventory/projection limits. Coordination may initialize advisory lock metadata inside existing roots, but never creates an absent tasks root or changes task/configuration/history/journal data and never recovers pending transactions.",
         "parameters": [
-          { "name": "project", "in": "query", "schema": { "type": "string" } },
+          { "name": "project", "in": "query", "description": "A project's prefix, in any letter case, or its name. One no project has is an error.", "schema": { "type": "string" } },
           { "name": "task_id", "in": "query", "schema": { "type": "string" } },
           { "name": "depth", "in": "query", "schema": { "type": "integer", "minimum": 0, "maximum": 8 } },
           { "name": "max_nodes", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 500 } },
@@ -40,7 +40,7 @@
     "/api/relationships/check": {
       "get": {
         "summary": "Check relationship integrity without mutation",
-        "parameters": [ { "name": "project", "in": "query", "schema": { "type": "string" } } ],
+        "parameters": [ { "name": "project", "in": "query", "description": "A project's prefix, in any letter case, or its name. One no project has is an error.", "schema": { "type": "string" } } ],
         "responses": {
           "200": {
             "description": "Structured findings, snapshot revision and inventory completeness",
@@ -7331,7 +7331,7 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "project": { "type": ["string", "null"] }, "apply": { "type": "boolean", "default": false },
+          "project": { "type": ["string", "null"], "description": "A project's prefix, in any letter case, or its name. One no project has is an error." }, "apply": { "type": "boolean", "default": false },
           "issue_ids": { "type": "array", "items": { "type": "string" }, "default": [], "description": "Exact diagnostic IDs to preview/apply. Omitted or empty preserves batch-all-safe combined normalization and also compacts legacy relationship history on writable active tasks in scope, which can add tasks without diagnostics to changed_tasks. Unknown, stale, unsafe or out-of-project-scope IDs fail closed. Revision binds project, sorted unique selected IDs and full inventory bytes. Selected responses contain only selected diagnostics before/after; changed_tasks contains only necessary assertion changes. Alias-only repair substitutes the selected raw spelling without deduplicating; duplicate-only repair keeps the first stored spelling without canonicalizing; missing-mirror-only repair adds only that counterpart without normalizing existing entries. Multiple selected actions are deterministic regardless of ID order; selected aliases are substituted before selected deduplication. Unselected diagnostic types are not opportunistically repaired, and history is not compacted." },
           "revision": { "type": ["string", "null"] }
         }

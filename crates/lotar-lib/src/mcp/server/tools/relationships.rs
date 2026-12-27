@@ -3,6 +3,10 @@
 use super::*;
 use crate::api_types::{RelationshipField, RelationshipKind};
 
+fn project_schema() -> Value {
+    json!({"type": ["string", "null"], "description": "A project's prefix, in any letter case, or its name. One no project has is an error."})
+}
+
 pub(super) fn make_relationship_graph_tool() -> Value {
     json!({
         "name": "relationship_graph",
@@ -10,7 +14,7 @@ pub(super) fn make_relationship_graph_tool() -> Value {
         "inputSchema": {
             "type": "object",
             "properties": {
-                "project": {"type": ["string", "null"]},
+                "project": project_schema(),
                 "task_id": {"type": ["string", "null"]},
                 "depth": {"type": ["integer", "null"], "minimum": 0, "maximum": 8},
                 "max_nodes": {"type": ["integer", "null"], "minimum": 1, "maximum": 500},
@@ -29,7 +33,7 @@ pub(super) fn make_relationship_check_tool() -> Value {
         "description": "Inspect relationship integrity without changing files. Returns structured issues and a diagnostic snapshot revision; incomplete inventory is never a clean result. Obtain an apply token from relationship_repair preview, not from this check revision.",
         "inputSchema": {
             "type": "object",
-            "properties": {"project": {"type": ["string", "null"]}},
+            "properties": {"project": project_schema()},
             "additionalProperties": false
         }
     })
@@ -62,7 +66,7 @@ pub(super) fn make_relationship_repair_tool() -> Value {
         "inputSchema": {
             "type": "object",
             "properties": {
-                "project": {"type": ["string", "null"]},
+                "project": project_schema(),
                 "apply": {"type": "boolean", "default": false},
                 "issue_ids": {"type": "array", "items": {"type": "string"}, "description": "Exact diagnostic IDs to repair. Omitted or empty repairs all safe issues in project scope and compacts legacy relationship history. Unknown, stale, unsafe, or out-of-scope IDs are rejected."},
                 "revision": {"type": ["string", "null"]}
