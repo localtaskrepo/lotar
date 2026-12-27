@@ -5,13 +5,14 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T08:24:13.559632+00:00
-modified: 2026-12-27T10:01:01.701369+00:00
+modified: 2026-12-27T10:22:03.631936+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2030
   - DEV-2014
   - DEV-2034
+  - DEV-2028
 comments:
 - date: 2026-12-27T08:49:27.162347+00:00
   author: claude
@@ -79,6 +80,33 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-2035` onto `main` conflicts in `crates/lotar-lib/src/cli/handlers/config/normalize.rs`, `crates/lotar-lib/src/cli/handlers/config/validate.rs`; lotar aborted the rebase, `agent/DEV-2035` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-27T10:21:50.887098+00:00
+  author: claude
+  text: |-
+    Merged into `main` and pushed as `c21a5a14a`.
+
+    - The rebase conflicts came from `d87fc2a62`, the DEV-2030 copy on this branch. DEV-2030 is on `main` as `ef9fc0769`: the same code changes, adapted to DEV-2028's `unknown_keys`. I dropped the copy with `git rebase --onto main d87fc2a62`. `fbbcc2089` then applied cleanly as `de7bbebc1`.
+    - `worktree.ts create` passed. CI run `52091853477` passed every job on `de7bbebc1`. `merge/DEV-2035` is deleted.
+    - Fast-forwarded the main checkout, then amended the waiting `.tasks` changes into the commit and pushed `605c1b1e0..c21a5a14a`.
+    - No rule or config files changed, so no `lotar trust` was needed. No follow-up work is left.
+  report:
+    commits:
+    - hash: c21a5a14a
+      what: DEV-2035 warn once when a broken global or instance config is ignored (rebased fbbcc2089)
+    dropped:
+    - hash: d87fc2a62
+      what: copy of DEV-2030, already on main as ef9fc0769
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: GitHub Actions https://github.com/localtaskrepo/lotar/actions/runs/52091853477 on de7bbebc1
+    - command: npm run -s test:agent
+      result: passed
+      reason: GitHub Actions https://github.com/localtaskrepo/lotar/actions/runs/52091853477 on de7bbebc1
+    - command: npm run -s smoke
+      result: passed
+      reason: GitHub Actions https://github.com/localtaskrepo/lotar/actions/runs/52091853477 on de7bbebc1
+  job: job-20261227T100052.785Z-5
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A631e36466e38d70c8801d1fd50d1917f9c570d4a1c814d1db9d4fe2494236896
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8a1fe66c6fe9cc1dddce6887d28170b73f1fdeae48ae972f2cda4f94e799bd4e
@@ -98,6 +126,7 @@ description: |-
 tags:
 - config
 - spare
+- live-pending
 history:
 - at: 2026-12-27T08:24:15.743921+00:00
   actor: claude
@@ -173,4 +202,15 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5e731ae5e80b43980d3780c8930f96f10b2db8771601586cb3df957ede066e9e
+- at: 2026-12-27T10:21:51.089627+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2028"]}'
+- at: 2026-12-27T10:22:03.631936+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: config, spare
+    new: config, spare, live-pending
 fix_provider: claude

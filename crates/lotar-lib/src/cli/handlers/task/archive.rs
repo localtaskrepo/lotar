@@ -52,11 +52,10 @@ pub(crate) fn execute(
     let _files = crate::storage::layout::TaskFilesMemo::open();
     for id in &ids {
         if args.dry_run {
-            let prefix = crate::storage::TaskId::parse(id).map(|parsed| parsed.project).unwrap_or_default();
-            match ctx.storage.get(id, &prefix) {
-                Some(task) if task.archived != archive => changed.push(id.clone()),
-                Some(_) => unchanged.push(id.clone()),
-                None => failed.push((id.clone(), "task not found".into())),
+            match crate::services::task_service::TaskService::read_for_archive(&ctx.storage, id, None) {
+                Ok((_, _, task)) if task.archived != archive => changed.push(id.clone()),
+                Ok(_) => unchanged.push(id.clone()),
+                Err(error) => failed.push((id.clone(), error.to_string())),
             }
             continue;
         }

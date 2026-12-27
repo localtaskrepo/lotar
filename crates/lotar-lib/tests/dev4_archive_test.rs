@@ -310,6 +310,99 @@ fn rest_and_mcp_archive_with_force() {
     assert!(ws.tasks.join("RS/2.yml").exists());
 }
 
+/// DEV-2033: a ticket file with a leftover conflict marker; returns its content.
+fn make_unreadable(path: &Path) -> String {
+    let broken = format!("{}<<<<<<< HEAD\n", std::fs::read_to_string(path).unwrap());
+    std::fs::write(path, &broken).unwrap();
+    broken
+}
+
+#[test]
+fn an_unreadable_ticket_is_refused_before_it_moves() {
+    let ws = workspace();
+    let rs = ws.tasks.join("RS");
+    let broken = make_unreadable(&rs.join("2.yml"));
+    let refused = |args: &[&str], file: &str| {
+        let mut all = vec!["--format", "json", "task"];
+        all.extend_from_slice(args);
+        let out = lotar(&ws).output_of(&all);
+        assert_eq!(out.status.code(), Some(1), "{args:?}");
+        let body: Value = serde_json::Deserializer::from_slice(&out.stdout).into_iter().next().unwrap().unwrap();
+        assert_eq!(body["failed"].as_array().unwrap().len(), 1, "{body}");
+        assert_eq!(body["failed"][0]["id"], "RS-2", "{body}");
+        let error = body["failed"][0]["error"].as_str().unwrap().to_string();
+        assert!(error.contains(file) && error.contains("can't be read") && error.contains("repair the file first"), "{error}");
+        (body["changed"].clone(), error)
+    };
+
+    let (changed, preview) = refused(&["archive", "RS-2", "--dry-run"], "2.yml");
+    assert_eq!(changed, json!([]));
+    let (changed, error) = refused(&["archive", "RS-2"], "2.yml");
+    assert_eq!(changed, json!([]));
+    assert_eq!(preview, error);
+    assert!(!rs.join("@archive").exists());
+
+    // The readable tickets of the same command are still archived.
+    let (changed, _) = refused(&["archive", "RS-1", "RS-2", "RS-3"], "2.yml");
+    assert_eq!(changed, json!(["RS-1", "RS-3"]));
+    assert_eq!(files(&ws), ["2.yml", "@archive/1.yml", "@archive/3.yml"]);
+    assert_eq!(std::fs::read_to_string(rs.join("2.yml")).unwrap(), broken);
+
+    std::fs::rename(rs.join("2.yml"), rs.join("@archive/2.yml")).unwrap();
+    let (_, preview) = refused(&["unarchive", "RS-2", "--dry-run"], "2.yml");
+    let (changed, error) = refused(&["unarchive", "RS-2", "RS-1"], "2.yml");
+    assert_eq!(changed, json!(["RS-1"]));
+    assert_eq!(preview, error);
+    assert_eq!(files(&ws), ["1.yml", "@archive/2.yml", "@archive/3.yml"]);
+    assert_eq!(std::fs::read_to_string(rs.join("@archive/2.yml")).unwrap(), broken);
+}
+
+#[test]
+fn rest_and_mcp_refuse_an_unreadable_ticket_before_it_moves() {
+    let ws = workspace();
+    let rs = ws.tasks.join("RS");
+    make_unreadable(&rs.join("2.yml"));
+    std::fs::write(
+        ws.tasks.join("automation.yml"),
+        "automation:\n  rules:\n    - name: Note archived work\n      on:\n        archived:\n          run: touch rule-ran\n",
+    )
+    .unwrap();
+    let _env = [
+        EnvVarGuard::set("LOTAR_TASKS_DIR", ws.tasks.to_str().unwrap()),
+        EnvVarGuard::set("LOTAR_IGNORE_HOME_CONFIG", "1"),
+        EnvVarGuard::clear("LOTAR_PROJECT"),
+    ];
+    let mut api = ApiServer::new();
+    lotar::routes::initialize(&mut api);
+    let refused = |verb: &str| {
+        let (status, body) = request(&api, "POST", &format!("/api/tasks/{verb}"), &[], json!({"id": "RS-2"}));
+        assert_eq!(status, 400, "{body}");
+        assert!(body.to_string().contains("can't be read"), "{body}");
+        let line = json!({
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {"name": format!("task_{verb}"), "arguments": {"id": "RS-2"}}
+        });
+        let answer = lotar::mcp::server::handle_json_line(&line.to_string());
+        assert!(answer.contains("can't be read"), "{answer}");
+    };
+
+    refused("archive");
+    assert_eq!(files(&ws), ["1.yml", "2.yml", "3.yml"]);
+    assert!(!rs.join("@archive").exists());
+    let rule_ran = ws.tasks.parent().unwrap().join("rule-ran");
+    assert!(!rule_ran.exists());
+    // The rule does run for a readable ticket.
+    let (status, body) = request(&api, "POST", "/api/tasks/archive", &[], json!({"id": "RS-1"}));
+    assert_eq!(status, 200, "{body}");
+    assert!(rule_ran.exists());
+
+    std::fs::rename(rs.join("2.yml"), rs.join("@archive/2.yml")).unwrap();
+    refused("unarchive");
+    assert_eq!(files(&ws), ["3.yml", "@archive/1.yml", "@archive/2.yml"]);
+}
+
 /// DEV-1405: RS-1 archived, its bytes before any link to it.
 fn archived_target(ws: &Workspace) -> Vec<u8> {
     assert!(lotar(ws).output_of(&["task", "archive", "RS-1"]).status.success());

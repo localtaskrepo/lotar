@@ -2570,18 +2570,32 @@ impl TaskService {
         Ok(TaskUpdateReceipt { dto: Self::with_current_links(storage, dto), changed: outcome.changed, deferred: None, dropped_job: None })
     }
 
+    /// The task that archiving or unarchiving `id` moves, with its current ID
+    /// and project; changes nothing. A file that can't be read is refused:
+    /// moved, it could get no history entry and not be brought back (DEV-2033).
+    pub fn read_for_archive(storage: &Storage, id: &str, project: Option<&str>) -> LoTaRResult<(String, String, Task)> {
+        let (canonical, derived) = Self::ensure_deletable(storage, id, project)?;
+        if let Some(task) = storage.get(&canonical, &derived) {
+            return Ok((canonical, derived, task));
+        }
+        Err(match storage.resolve_task_location(&canonical) {
+            Ok(location) => LoTaRError::ValidationError(format!("Task '{canonical}' can't be read from {}; repair the file first", location.file.display())),
+            Err(_) => LoTaRError::TaskNotFound(canonical),
+        })
+    }
+
     /// Archive a task, or bring it back (`archive == false`), DEV-4: the file
     /// moves into or out of `<project>/@archive/` and an `archived` or
     /// `unarchived` history entry is appended. Status, links and `modified`
     /// stay as they are. Works for soft-deleted tasks too. Bringing a task
     /// back validates its stored values against the current config, like
     /// [`Self::restore`]. Already in the requested place: no-op, unchanged.
+    /// Refuses an unreadable file before anything changes.
     pub fn archive_with_receipt(storage: &mut Storage, id: &str, project: Option<&str>, archive: bool) -> LoTaRResult<TaskUpdateReceipt> {
-        let (canonical, derived) = Self::ensure_deletable(storage, id, project)?;
+        let (canonical, derived, stored) = Self::read_for_archive(storage, id, project)?;
         Self::ensure_instance_config(storage)?;
         if !archive {
             let config = Self::restore_config(storage.root_path.as_path(), &derived)?;
-            let stored = storage.get(&canonical, &derived).ok_or_else(|| LoTaRError::TaskNotFound(canonical.clone()))?;
             if stored.archived {
                 Self::validate_stored_enums(&stored, &config, &canonical, "unarchive")?;
             }
@@ -2589,11 +2603,7 @@ impl TaskService {
 
         // `archived` rules run while the file is still writable (DEV-1038).
         let mut rules_ran = false;
-        if archive
-            && !crate::hooks::task_events_paused()
-            && let Some(stored) = storage.get(&canonical, &derived)
-            && !stored.archived
-        {
+        if archive && !crate::hooks::task_events_paused() && !stored.archived {
             Self::refuse_if_busy(storage, &derived)?;
             let dto = Self::dto_from_task(storage, &canonical, stored);
             crate::hooks::fire_task_event(storage, crate::hooks::TaskEvent::Archived, &dto, None, &[]);

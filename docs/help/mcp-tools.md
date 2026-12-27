@@ -112,7 +112,7 @@ Reports add optional `report: {commits?, checks?, next?}` to plain comments only
 
 ### `task_archive` / `task_unarchive`
 - **Params:** `id` (required) and optional `project`.
-- **Behavior:** moves the task file into its project's `@archive` folder, or back, and appends an `archived`/`unarchived` history entry; status, links and `modified` stay as they are. Archived tasks are left out of `task_list` unless `archived` is `yes` or `all`, are still returned by `task_get`, and are read-only: every tool that writes tasks refuses them unless called with `force_archived: true`. Unarchiving validates stored values against the current project config. Already in place: unchanged.
+- **Behavior:** moves the task file into its project's `@archive` folder, or back, and appends an `archived`/`unarchived` history entry; status, links and `modified` stay as they are. Archived tasks are left out of `task_list` unless `archived` is `yes` or `all`, are still returned by `task_get`, and are read-only: every tool that writes tasks refuses them unless called with `force_archived: true`. Unarchiving validates stored values against the current project config. Already in place: unchanged. A task whose file can't be read fails and its file stays where it is; repair the file first.
 - **Response:** Updated `TaskDTO` (`archived: true` while archived).
 
 ### `task_list`
