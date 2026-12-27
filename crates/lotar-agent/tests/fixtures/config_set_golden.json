@@ -2703,10 +2703,10 @@
   "attachments_dir": {
     "clear": "{\"attachments_dir\":null}",
     "global": {
+      "error: Parse Error: attachments_dir: a relative path cannot contain '..': use an absolute path or a folder inside the tasks directory": ["../escape"],
       "{\"attachments_dir\":\"\"}": ["","  "],
       "{\"attachments_dir\":\"-1\"}": ["-1"],
       "{\"attachments_dir\":\"-2\"}": ["-2"],
-      "{\"attachments_dir\":\"../escape\"}": ["../escape"],
       "{\"attachments_dir\":\"0\"}": ["0"],
       "{\"attachments_dir\":\"2w\"}": ["2w"],
       "{\"attachments_dir\":\"42\"}": ["42"],
@@ -2739,10 +2739,10 @@
       "{\"attachments_dir\":\"{ui: {color: red}}\"}": ["{ui: {color: red}}"]
     },
     "project": {
+      "error: Parse Error: attachments_dir: a relative path cannot contain '..': use an absolute path or a folder inside the tasks directory": ["../escape"],
       "unchanged": ["","  "],
       "{\"attachments_dir\":\"-1\"}": ["-1"],
       "{\"attachments_dir\":\"-2\"}": ["-2"],
-      "{\"attachments_dir\":\"../escape\"}": ["../escape"],
       "{\"attachments_dir\":\"0\"}": ["0"],
       "{\"attachments_dir\":\"2w\"}": ["2w"],
       "{\"attachments_dir\":\"42\"}": ["42"],
@@ -2776,7 +2776,8 @@
     },
     "validate": {
       "error: Parse Error: attachments_dir cannot be empty": ["","  "],
-      "ok": ["inherit","true"," FALSE ","maybe","0","-1","-2","42","70000","unlimited","High","Todo"," a , b ","x,,y","[x, y]","Done, done","feat=Feature; bug:Bug","{ui: {color: red}}","ui=#zzz","{affects: {type: version}}","{fix: claude}","{fix: nope}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}","all","https://lotar.example/","config","2w","@team","status","../escape","theme.css","abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw"]
+      "error: Parse Error: attachments_dir: a relative path cannot contain '..': use an absolute path or a folder inside the tasks directory": ["../escape"],
+      "ok": ["inherit","true"," FALSE ","maybe","0","-1","-2","42","70000","unlimited","High","Todo"," a , b ","x,,y","[x, y]","Done, done","feat=Feature; bug:Bug","{ui: {color: red}}","ui=#zzz","{affects: {type: version}}","{fix: claude}","{fix: nope}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}","all","https://lotar.example/","config","2w","@team","status","theme.css","abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw"]
     }
   },
   "attachments_max_upload_mb": {
@@ -7582,10 +7583,10 @@
   "sync_reports_dir": {
     "clear": "{\"sync_reports_dir\":null}",
     "global": {
+      "error: Parse Error: sync_reports_dir: a relative path cannot contain '..': use an absolute path or a folder inside the tasks directory": ["../escape"],
       "{\"sync_reports_dir\":\"\"}": ["","  "],
       "{\"sync_reports_dir\":\"-1\"}": ["-1"],
       "{\"sync_reports_dir\":\"-2\"}": ["-2"],
-      "{\"sync_reports_dir\":\"../escape\"}": ["../escape"],
       "{\"sync_reports_dir\":\"0\"}": ["0"],
       "{\"sync_reports_dir\":\"2w\"}": ["2w"],
       "{\"sync_reports_dir\":\"42\"}": ["42"],
@@ -7618,10 +7619,10 @@
       "{\"sync_reports_dir\":\"{ui: {color: red}}\"}": ["{ui: {color: red}}"]
     },
     "project": {
+      "error: Parse Error: sync_reports_dir: a relative path cannot contain '..': use an absolute path or a folder inside the tasks directory": ["../escape"],
       "unchanged": ["","  "],
       "{\"sync_reports_dir\":\"-1\"}": ["-1"],
       "{\"sync_reports_dir\":\"-2\"}": ["-2"],
-      "{\"sync_reports_dir\":\"../escape\"}": ["../escape"],
       "{\"sync_reports_dir\":\"0\"}": ["0"],
       "{\"sync_reports_dir\":\"2w\"}": ["2w"],
       "{\"sync_reports_dir\":\"42\"}": ["42"],
@@ -7655,7 +7656,8 @@
     },
     "validate": {
       "error: Parse Error: sync_reports_dir cannot be empty": ["","  "],
-      "ok": ["inherit","true"," FALSE ","maybe","0","-1","-2","42","70000","unlimited","High","Todo"," a , b ","x,,y","[x, y]","Done, done","feat=Feature; bug:Bug","{ui: {color: red}}","ui=#zzz","{affects: {type: version}}","{fix: claude}","{fix: nope}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}","all","https://lotar.example/","config","2w","@team","status","../escape","theme.css","abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw"]
+      "error: Parse Error: sync_reports_dir: a relative path cannot contain '..': use an absolute path or a folder inside the tasks directory": ["../escape"],
+      "ok": ["inherit","true"," FALSE ","maybe","0","-1","-2","42","70000","unlimited","High","Todo"," a , b ","x,,y","[x, y]","Done, done","feat=Feature; bug:Bug","{ui: {color: red}}","ui=#zzz","{affects: {type: version}}","{fix: claude}","{fix: nope}","{gh: {provider: github, repo: o/r}}","{lotar: ~/repo}","all","https://lotar.example/","config","2w","@team","status","theme.css","abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw"]
     }
   },
   "sync_write_reports": {

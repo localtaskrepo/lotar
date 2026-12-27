@@ -5,12 +5,13 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T03:45:07.935322+00:00
-modified: 2026-12-27T03:59:36.736200+00:00
+modified: 2026-12-27T04:27:40.004801+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1967
   - DEV-1969
+  - DEV-1970
 comments:
 - date: 2026-12-27T03:50:46.983735+00:00
   author: claude
@@ -60,6 +61,25 @@ comments:
       result: passed
     next: Merge
   job: job-20261227T035649.050Z-5
+- date: 2026-12-27T04:27:36.316861+00:00
+  author: automation
+  text: "Merged without an agent: `agent/DEV-1968` is in `main`.\n\n- Rebased `agent/DEV-1968` onto `main` (`f59a4f4a8667`): `b885482641cc`\n- The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 26 min on `b885482641cc`: https://github.com/localtaskrepo/lotar/actions/runs/52053856170\nIts first attempt failed, then its failed jobs passed when rerun. The first attempt: Failed: `Smoke Tests`. Its failed jobs' log (`gh run view 52053856170 --log-failed --attempt 1`):\n```\nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:18.6032869Z     ]\nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:18.6033034Z   },\nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:18.6033199Z   {\nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:18.6033368Z     \"page\": \"insights\",\nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:18.6033580Z     \"requests\": 2,\nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:18.6033880Z     \"urls\": [\nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:18.6034280Z       \"/api/insights?project=LSUL&order=desc&period=30d&tz=UTC\",\nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:18.6034885Z       \"/api/insights?project=LSUL&order=desc&period=30d&tz=UTC\"\nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:18.6035292Z     ]\nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:18.6035586Z   }\nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:18.6035822Z ]\nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:18.6035984Z \nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:18.6569355Z  ^[[32m✓^[[39m ^[[30m^[[42m wall-clock ^[[49m^[[39m tests/ui.live-update-requests.smoke.spec.ts ^[[2m(^[[22m^[[2m1 test^[[22m^[[2m)^[[22m^[[33m 7834^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:18.6570834Z    ^[[32m✓^[[39m live task updates on open pages (DEV-1365) ^[[2m(1)^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:18.6571768Z      ^[[33m^[[2m✓^[[22m^[[39m costs each open page at most one small request per task update^[[33m 7832^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:20.1795474Z  ^[[32m✓^[[39m ^[[30m^[[42m wall-clock ^[[49m^[[39m tests/ui.waiting-for-you.smoke.spec.ts ^[[2m(^[[22m^[[2m2 tests^[[22m^[[2m)^[[22m^[[33m 1159^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:20.1796560Z    ^[[32m✓^[[39m UI waiting for you (DEV-1480) ^[[2m(2)^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:20.1798018Z      ^[[33m^[[2m✓^[[22m^[[39m counts my waiting tickets in every project, opens their board and follows changes^[[33m 1038^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:20.1799110Z      ^[[33m^[[2m✓^[[22m^[[39m marks a status blocked only where its project waits in it^[[33m 1157^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:36.6555793Z  ^[[31m❯^[[39m ^[[30m^[[42m wall-clock ^[[49m^[[39m tests/ui.board-agent-filter.smoke.spec.ts ^[[2m(^[[22m^[[2m1 test^[[22m^[[2m | ^[[22m^[[31m1 failed^[[39m^[[2m)^[[22m^[[33m 16135^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:36.6556593Z    ^[[31m❯^[[39m UI board agent filter (DEV-1292) ^[[2m(1)^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:36.6557213Z ^[[31m     ^[[31m×^[[31m shows only the task with a job and drops it when the job ends^[[39m^[[33m 16133^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:36.6630935Z \nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:36.6631930Z ^[[31m⎯⎯⎯⎯⎯⎯⎯^[[39m^[[1m^[[41m Failed Tests 1 ^[[49m^[[22m^[[31m⎯⎯⎯⎯⎯⎯⎯^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:36.6632300Z \nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:36.6635404Z ^[[41m^[[1m FAIL ^[[22m^[[49m ^[[30m^[[42m wall-clock ^[[49m^[[39m tests/ui.board-agent-filter.smoke.spec.ts^[[2m > ^[[22mUI board agent filter (DEV-1292)^[[2m > ^[[22mshows only the task with a job and drops it when the job ends\nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:36.6638674Z ^[[31m^[[1mAssertionError^[[22m: expected 1 to be +0 // Object.is equality^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:36.6639059Z \nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:36.6639259Z ^[[32m- Expected^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:36.6639587Z ^[[31m+ Received^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:36.6639748Z \nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:36.6639892Z ^[[32m- 0^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:36.6640091Z ^[[31m+ 1^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:36.6640375Z \nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:36.6640979Z ^[[36m ^[[2m❯^[[22m tests/ui.board-agent-filter.smoke.spec.ts:^[[2m48:81^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:36.6667753Z     ^[[90m 46|^[[39m                     ^[[35mawait^[[39m gate^[[33m.^[[39m^[[34mrelease^[[39m()^[[33m;^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:36.6668858Z     ^[[90m 47|^[[39m                     ^[[35mawait^[[39m gate^[[33m.^[[39m^[[34mwaitForCompleted^[[39m(^[[32m'filter'^[[39m^[[33m,^[[39m ^[[34m20_000^[[39m)^[[33m;^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:36.6669815Z     ^[[90m 48|^[[39m                     await expect.poll(() => cards.count(), { timeout: …\nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:36.6670731Z     ^[[90m   |^[[39m                                                                                 ^[[31m^^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:36.6671713Z     ^[[90m 49|^[[39m                 })^[[33m;^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:36.6672207Z     ^[[90m 50|^[[39m             } ^[[35mfinally^[[39m {\nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:36.6672781Z ^[[90m ^[[2m❯^[[22m helpers/ui.ts:^[[2m112:20^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:36.6673399Z ^[[90m ^[[2m❯^[[22m withBrowser helpers/ui.ts:^[[2m92:20^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:36.6674142Z ^[[90m ^[[2m❯^[[22m tests/ui.board-agent-filter.smoke.spec.ts:^[[2m36:17^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:36.6674518Z \nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:36.6674905Z ^[[31m^[[1mCaused by: Error^[[22m: Matcher did not succeed in time.^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:36.6675679Z ^[[36m ^[[2m❯^[[22m tests/ui.board-agent-filter.smoke.spec.ts:^[[2m48:21^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:36.6676327Z ^[[90m ^[[2m❯^[[22m helpers/ui.ts:^[[2m112:20^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:36.6676912Z ^[[90m ^[[2m❯^[[22m withBrowser helpers/ui.ts:^[[2m92:20^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:36.6677651Z ^[[90m ^[[2m❯^[[22m tests/ui.board-agent-filter.smoke.spec.ts:^[[2m36:17^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:36.6678031Z \nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:36.6678347Z ^[[31m^[[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:36.6678602Z \nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:36.6679471Z \nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:36.6688782Z ^[[2m Test Files ^[[22m ^[[1m^[[31m1 failed^[[39m^[[22m^[[2m | ^[[22m^[[1m^[[32m145 passed^[[39m^[[22m^[[90m (146)^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:36.6692326Z ^[[2m      Tests ^[[22m ^[[1m^[[31m1 failed^[[39m^[[22m^[[2m | ^[[22m^[[1m^[[32m478 passed^[[39m^[[22m^[[90m (479)^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:36.6692777Z ^[[2m   Start at ^[[22m 04:04:59\nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:36.6696939Z ^[[2m   Duration ^[[22m 277.64s^[[2m (tests 87%, import 11%, setup 1%, transform 1%)^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:36.6708998Z \nSmoke Tests\tRun smoke suite\t2026-12-27T04:09:36.7305409Z ##[error]Process completed with exit code 1.\n```\n- `main` moved on during the checks: rebasing again\n- Rebased `agent/DEV-1968` onto `main` (`7d8d51d05880`): `3ea3d5bf209b`\n- The CI run passed on `b885482641cc`, and the rebase onto `main` was clean: `3ea3d5bf209b` landed without a new run\n- Fast-forwarded `main` to `3ea3d5bf209b`\n- Amended the pending `.tasks` changes into the merged commit: `06b0c1f8d6f3`\n- Pushed 1 commit to `origin/main` (on the second try; the first was refused); the first try printed last:\n```\n     let actual_started_at = record.sprint.actual.as_ref().and_then(|actual| actual.started_at.clone());\n-    // The notifications switch is for reminders; a default that was left out is always reported.\n-    let mut canonical_warnings = warnings;\n-    canonical_warnings.retain(|warning| warnings_enabled || matches!(warning, SprintCanonicalizationWarning::DefaultNotApplied { .. }));\n+    let mut canonical_warnings = if warnings_enabled { warnings } else { Vec::new() };\n \n     match renderer.format {\n         OutputFormat::Json => {\nDiff in /Users/mallox/Development/@localtaskrepo/lotar/crates/lotar-lib/src/cli/handlers/sprint/operations/support.rs:69:\n                 },\n                 sprint: detail,\n                 applied_defaults: applied_defaults.clone(),\n-                warnings: canonical_warnings\n-                    .iter()\n-                    .map(|warning| SprintWarningPayload { code: warning.code(), message: warning.message().to_string() })\n-                    .collect(),\n+                warnings: canonical_warnings.iter().map(|warning| SprintWarningPayload { code: warning.code(), message: warning.message() }).collect(),\n             };\n             renderer.emit_json(&payload);\n         }\nDiff in /Users/mallox/Development/@localtaskrepo/lotar/crates/lotar-lib/src/cli/handlers/sprint/operations/support.rs:138:\n #[derive(Debug, Serialize)]\n struct SprintWarningPayload {\n     code: &'static str,\n-    message: String,\n+    message: &'static str,\n }\n \nFix the findings (formatting: rustfmt --edition 2024 <changed .rs files>, npx prettier --write <changed files>) or bypass once with --no-verify.\nerror: failed to push some refs to 'github.com:localtaskrepo/lotar.git'\n```"
+  report:
+    commits:
+    - hash: 06b0c1f8d
+      what: 'DEV-1968 lotar verify --strict fails without default.project: every prefix ''conflicts with existing prefix'', and real clashes are missed'
+    - hash: cb1c4a347
+      what: DEV-1970 A default sprint length of 0d or -1d is saved on new sprints, so they end on or before their start
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52053856170, on `b885482641cc` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52053856170, on `b885482641cc` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52053856170, on `b885482641cc` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae877ef23ecccfe5fb5f17ae0eb24b78c2f9bbde7669f5a60744fa768421db5ae
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5e9b216b1cc4a12f46bd84c7041db7688ea2aa5754facbcc09771c450afcd2f0
@@ -85,6 +105,7 @@ description: |-
 tags:
 - cli
 - spare
+- live-pending
 history:
 - at: 2026-12-27T03:45:10.836714+00:00
   actor: claude
@@ -175,4 +196,15 @@ history:
   - field: tags
     old: cli, spare, review-passed
     new: cli, spare
+- at: 2026-12-27T04:27:39.573341+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1970"]}'
+- at: 2026-12-27T04:27:40.004801+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, live-pending
 fix_provider: claude

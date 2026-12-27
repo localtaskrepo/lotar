@@ -1,0 +1,61 @@
+title: lotar sprint start warns 'pass --force to proceed' after it already started the sprint, and --force doesn't stop the overlap warning
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T04:26:21.261502+00:00
+modified: 2026-12-27T04:27:52.752889+00:00
+effort: 2.25pt
+relationships:
+  related:
+  - DEV-1977
+description: |-
+  `lotar sprint start` prints two warnings that tell the user to pass `--force`, as if the start had been held back. The sprint is started anyway, and `--force` doesn't do what the overlap warning says. Found in the spare pass DEV-1977 with `0.18.0-next.53` in a scratch project; the code on `main` (`7d8d51d05`) is the same.
+
+  ```text
+  $ lotar sprint start 3 --force
+  ⚠️  Another sprint is still running: #1 (A) is active; #2 (B) is active. Close it before starting another sprint or pass --force if you intend to overlap.
+  ✅ Started sprint #3 (C).
+
+  $ lotar sprint start 4 --at +5d
+  ⚠️  The requested start time 2026-12-31T08:00:00+00:00 is more than 12 hours in the future; pass --force to proceed.
+  ✅ Started sprint #4 (D).
+  ```
+
+  - Overlap: the sprint starts with and without `--force`, and the warning appears both times. Only `--no-warn` hides it.
+  - Start more than 12 hours ahead: the sprint starts without `--force` too; there `--force` only hides the warning.
+  - `docs/help/sprints.md` (`sprint start`) and the option's help say `--force` overrides a recorded start, and `--no-warn` hides the overdue, future and overlap notices. The messages contradict that.
+  - Someone who reads the warning as a refusal and repeats the command with `--force` overwrites the start time just recorded.
+
+  Code: `warn_about_parallel_active_sprints` and `warn_about_future_start` in `crates/lotar-lib/src/cli/handlers/sprint/operations/lifecycle.rs`. The test `sprint_start_warns_about_parallel_active_sprints` in `crates/lotar-lib/tests/cli_sprint_basic_test.rs` expects the wrong text.
+
+  Proposal (claude): keep the documented behaviour, a warning and not a refusal, and correct the messages.
+
+  ## Done when
+
+  - [ ] The overlap warning of `sprint start` names the running sprints, doesn't mention `--force`, and names `--no-warn` as the way to hide it.
+  - [ ] The warning for a start more than 12 hours ahead says the same about `--no-warn` and doesn't ask for `--force` "to proceed".
+  - [ ] `--force` only overrides a recorded start, as documented: with `--force` and without `--no-warn`, both warnings still appear. `--no-warn` hides both, also together with `--force`.
+  - [ ] Unchanged: a start with either warning still starts the sprint and exits 0; a sprint that has a recorded start is still refused without `--force`, with the hint to use it.
+  - [ ] A test per warning, with and without `--force` and `--no-warn`, failing before the fix; `docs/help/sprints.md` agrees.
+tags:
+- cli
+- spare
+history:
+- at: 2026-12-27T04:26:27.633183+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt
+- at: 2026-12-27T04:27:52.312013+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-27T04:27:52.752889+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

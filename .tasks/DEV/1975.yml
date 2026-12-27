@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-27T04:15:39.353027+00:00
-modified: 2026-12-27T04:23:28.931217+00:00
+modified: 2026-12-27T04:27:38.364998+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -42,6 +42,7 @@ comments:
   job: job-20261227T041624.639Z-18
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af8f04e30d363de81cac87eddbeefed0c8f650db5f103990d80379dc41d379002
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8c67a669605fe7f062d23c1b52b47cc7c7808b75b9a8eeed3babfbe9363b0105
 description: |-
   `lotar release list` and `lotar release show` print the UTC day of a release's timestamp. A release marked in the evening west of UTC shows tomorrow's date; east of UTC, one marked just after midnight shows yesterday's. The Releases page, the web calendar and the sprint commands show the local day (DEV-1788 fixed the sprints). Found in spare pass DEV-1974 with `lotar` 0.18.0-next.53.
 
@@ -137,4 +138,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1976"]}'
+- at: 2026-12-27T04:27:38.364998+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8c67a669605fe7f062d23c1b52b47cc7c7808b75b9a8eeed3babfbe9363b0105
 fix_provider: claude

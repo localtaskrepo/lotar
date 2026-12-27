@@ -103,6 +103,7 @@ impl ConfigValidator {
 
         // Validate field formats
         self.validate_field_formats(config, &mut result);
+        self.warn_on_dir_settings(config.attachments_dir.as_deref(), config.sync_reports_dir.as_deref(), &mut result);
 
         // Validate scan.ticket_patterns (if present)
         if let Some(patterns) = &config.scan_ticket_patterns {
@@ -291,6 +292,8 @@ impl ConfigValidator {
             self.validate_ticket_patterns(patterns, &mut result);
         }
 
+        result.merge(self.validate_global_dirs(config));
+
         // Sprint default durations (DEV-111): new values are rejected when
         // set; an already-saved malformed value stays readable and only warns.
         let defaults = &config.sprints.defaults;
@@ -309,6 +312,24 @@ impl ConfigValidator {
         }
 
         result
+    }
+
+    /// The folder settings alone, also for the home config, which gets no
+    /// other field check.
+    pub fn validate_global_dirs(&self, config: &GlobalConfig) -> ValidationResult {
+        let mut result = ValidationResult::new();
+        self.warn_on_dir_settings(Some(&config.attachments_dir), Some(&config.sync_reports_dir), &mut result);
+        result
+    }
+
+    /// New values are refused when set; a saved one still loads and only
+    /// warns (DEV-1969).
+    fn warn_on_dir_settings(&self, attachments: Option<&str>, reports: Option<&str>, result: &mut ValidationResult) {
+        for (field, value) in [("attachments_dir", attachments), ("sync_reports_dir", reports)] {
+            if let Some(problem) = value.and_then(crate::utils::paths::dir_setting_problem) {
+                result.add_error(ValidationError::warning(Some(field.to_string()), problem.to_string()));
+            }
+        }
     }
 
     pub fn validate_resolved_config(&self, config: &ResolvedConfig) -> ValidationResult {

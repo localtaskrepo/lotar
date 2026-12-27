@@ -11,21 +11,7 @@ pub struct SyncReportService;
 
 impl SyncReportService {
     pub fn compute_reports_root(tasks_dir: &Path, config: &ResolvedConfig) -> LoTaRResult<PathBuf> {
-        let raw = config.sync_reports_dir.trim();
-        if raw.is_empty() {
-            return Err(LoTaRError::ValidationError("sync_reports_dir cannot be empty".to_string()));
-        }
-
-        let configured = Path::new(raw);
-        let root = if configured.is_absolute() {
-            configured.to_path_buf()
-        } else {
-            if configured.components().any(|c| matches!(c, Component::ParentDir)) {
-                return Err(LoTaRError::ValidationError("sync_reports_dir cannot contain '..'".to_string()));
-            }
-            tasks_dir.join(configured)
-        };
-        Ok(root)
+        crate::utils::paths::dir_setting_path(tasks_dir, "sync_reports_dir", &config.sync_reports_dir).map_err(LoTaRError::ValidationError)
     }
 
     pub fn resolve_reports_root(tasks_dir: &Path, config: &ResolvedConfig) -> LoTaRResult<PathBuf> {

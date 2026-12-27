@@ -137,6 +137,7 @@ fn config_findings(tasks_dir: &Path) -> Result<Vec<VerifyFinding>, String> {
         add(&mut findings, "global", validator.validate_global_config(&global));
     }
     match crate::config::persistence::load_home_config() {
+        Ok(home) => add(&mut findings, "home", validator.validate_global_dirs(&home)),
         Err(crate::config::types::ConfigError::ParseError(detail)) => {
             findings.push(error("home", "unparsable", format!("Invalid home config (~/.lotar): {detail}")));
         }

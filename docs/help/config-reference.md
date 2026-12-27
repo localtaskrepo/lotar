@@ -35,9 +35,9 @@ CLI > env > project > home > global > defaults (commands without a project skip 
 - custom.field_properties: map of field name to properties (`type`: `text` or `version`), for a project that types inherited fields without its own `custom.fields` list; `config set custom_field_properties` writes it
   - For both lists, `["*"]` allows any value, a named list allows only those values, and `[]` allows none (for example, it turns custom fields off). In project scope a blank `config set` value clears the override, so set an explicit empty list with `lotar config set custom_fields '[]' --project=DEMO`.
 - ui.custom_fields_from: `config`, `scanned` or `both` (default `both`), global or per project. Which custom fields the web UI offers as columns, card fields, filters, **Group by** swimlanes and bulk edit choices: `config` the ones `custom_fields` names, `scanned` the ones the project's tasks use, `both` the named ones first, then the used ones, most used first. Names that differ only in case are one field (the named spelling, else the most used one); `source_repo` and `Source Repo` stay two fields. With the default wildcard, `both` offers the fields the tasks use. Bulk edit offers only names the server accepts: under a named list, only those
-- attachments.dir: string (default "@attachments")
+- attachments.dir: string (default "@attachments"), the folder for uploaded files. Relative paths resolve under the tasks directory and can't contain `..`: `config set` refuses such a value, and a saved one gives a warning in `config validate` and `verify`. For a folder elsewhere, use an absolute path.
 - attachments.max_upload_mb: number (default 10) — `0` disables uploads; `-1` is unlimited (the server still stops at 512 MiB per upload); positive values are MiB
-- sync.reports_dir: string (default "@reports")
+- sync.reports_dir: string (default "@reports"), the folder for sync reports. Same path rules as `attachments.dir`.
 - sync.write_reports: boolean (default true)
 - agent.context_enabled: boolean (default true) — when true, LoTaR stores per-ticket `.context` files to support agent resume/continue; disable for stateless runs. If you don’t want to share context files, add `.context` to `.gitignore`.
 - agent.context_extension: string (default ".context")

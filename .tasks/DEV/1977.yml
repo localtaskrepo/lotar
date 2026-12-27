@@ -1,12 +1,58 @@
 title: 'Spare pass (2026-12-25T07, round 40): repo health and quality for @localtaskrepo/lotar'
-status: InProgress
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-27T04:16:27.943288+00:00
-modified: 2026-12-27T04:23:12.495419+00:00
+modified: 2026-12-27T04:26:52.133961+00:00
 effort: 1.70pt
+relationships:
+  related:
+  - DEV-1979
+  - DEV-123
+  - DEV-1423
+comments:
+- date: 2026-12-27T04:26:33.760771+00:00
+  author: claude
+  text: |-
+    One small bug found and filed; no open security alerts. No code changed, so there is nothing to commit or merge.
+
+    - **DEV-1979** (Low): `lotar sprint start` warns "pass --force to proceed" although it starts the sprint anyway, and `--force` doesn't stop the overlap warning. The docs name `--no-warn` for that.
+    - **How tested:** the installed `lotar` `0.18.0-next.53` in scratch projects: checkboxes, references, dates, effort, archive, move, sprints, releases, changelog, stats, scan, config and about 30 REST calls.
+
+    Looked at, nothing to file:
+    - **Dependencies:** 10 small npm updates, plus `mermaid` 13 and TypeScript 7 (DEV-123), wait for your monthly pass. Outdated Cargo crates weren't listed.
+    - **`repos.ts`:** the three known lines: `AGENTS.md` at its 8 KB limit, `.tasks/DEV/automation.yml` now three commits behind standards, DEV-1423 past its due date.
+    - **Seen, not filed:** `lotar changelog A..B` fails with git's `bad revision 'A..B..HEAD'`; the help only promises a single ref. REST saves a tag `a,b` from a JSON list as one tag, where `lotar add` makes two.
+
+    **Not looked at:** the web UI in a browser, measured test coverage, repeated code (`jscpd`), a full comparison of docs and code, and `scorecard.ts` (it measures agent work). Of the four named skills, `security`, `major-upgrades` and `doc-drift` aren't in the standards `skills` folder; `deslop` works on a code diff, and there was none.
+
+    Filed: DEV-1979
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: GitHub alerts (Dependabot, code scanning, secret scanning)
+      result: passed
+      reason: 0 open
+    - command: npx knip
+      result: failed
+      reason: 8 unused exported types, known from earlier passes
+    - command: node scripts/repos.ts localtaskrepo/lotar
+      result: failed
+      reason: 3 known lines, named in the comment
+    - command: CI on main
+      result: not_run
+      reason: Quality Assurance and Coverage for the newest commit had not finished
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+    next: None here; DEV-1979 waits for the planner
+  job: job-20261227T041630.566Z-20
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7cc52d8e081701da9460ca7e62195a15aee7f6ab9f606064d833753cdc4c4a78
 description: |-
@@ -51,3 +97,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7cc52d8e081701da9460ca7e62195a15aee7f6ab9f606064d833753cdc4c4a78
+- at: 2026-12-27T04:26:22.478684+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1979"]}'
+- at: 2026-12-27T04:26:34.871010+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-1423"]}'
+- at: 2026-12-27T04:26:52.133961+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

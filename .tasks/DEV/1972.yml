@@ -1,11 +1,11 @@
 title: 'lotar --tasks-dir <dir> mcp ignores the folder: tickets are read from and written to the current folder''s .tasks'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T04:01:39.324929+00:00
-modified: 2026-12-27T04:23:59.314084+00:00
+modified: 2026-12-27T04:26:26.144725+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -40,6 +40,20 @@ comments:
       reason: the merge runs the full suites
     next: Review, then merge
   job: job-20261227T040251.815Z-7
+- date: 2026-12-27T04:26:11.925285+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `b8372917c` (only commit on `main..HEAD`, based on `7d8d51d05`), the ticket, DEV-979, `docs/help/precedence.md`, recent commits on main to the touched files (none overlap).
+    - **Done when:** every box holds. `src/main.rs` pins the folder only when `--tasks-dir` is given, so without the flag the variable, the folder search and the DEV-979 job rule behave as before. `pin_for_process` in `crates/lotar-core/src/workspace.rs` replaces serve's `pin_process_tasks_dir`, as the ticket suggested.
+    - **Removing `LOTAR_WORKSPACE_ROOT` on pin:** I checked this. Jobs and `run` rules get the variable again from `build_lotar_env` (`automation_service.rs:2104`), so child processes keep the DEV-979 rule.
+    - **Test failed before the fix:** with main's `src/main.rs`, all 3 tests in `dev1972_mcp_tasks_dir_flag_test.rs` failed. With the fix they pass. The file was put back afterwards.
+    - **Reran:** `cargo nextest run --cargo-profile dev -E 'test(/dev1972_mcp_tasks_dir_flag_test::/) | test(/serve/) | test(/dev979/) | test(/tasks_dir/) | test(/workspace/)'` (485 passed). Also `cargo clippy --all-targets --all-features -D warnings` (clean), `rustfmt --check` and `prettier --check` on the changed files (clean).
+    - **Setup:** `worktree.ts create` ran.
+    - **Not run:** the full suites and smoke tests (the merge runs them). No UI to check.
+    - **Findings:** none. No tickets filed.
+  job: job-20261227T041718.803Z-21
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9ca63c7d6f3ac6175fe9f50d78d56bea6de257e59c62e627224bba02b3113e91
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1330b2f9214acde100a973f56dc39ee4240f86a7333f93b1c3ebc811afa54e5f
@@ -144,4 +158,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1330b2f9214acde100a973f56dc39ee4240f86a7333f93b1c3ebc811afa54e5f
+- at: 2026-12-27T04:26:24.823330+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: mcp, cli, spare
+    new: mcp, cli, spare, review-passed
+- at: 2026-12-27T04:26:26.144725+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: mcp, cli, spare, review-passed
+    new: mcp, cli, spare
 fix_provider: claude

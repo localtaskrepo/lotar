@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T03:45:16.874972+00:00
-modified: 2026-12-27T04:02:21.220456+00:00
+modified: 2026-12-27T04:27:42.459624+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -14,6 +14,7 @@ relationships:
   - DEV-1680
   - DEV-1969
   - DEV-1963
+  - DEV-1968
 comments:
 - date: 2026-12-27T03:58:59.033819+00:00
   author: claude
@@ -70,6 +71,33 @@ comments:
       result: not_run
       reason: merge runs them
   job: job-20261227T035914.546Z-3
+- date: 2026-12-27T04:27:37.870010+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1970` is in `main`.
+
+    - Rebased `agent/DEV-1970` onto `main` (`a7181397ba6a`): `3969e11c7a02`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 16 min on `3969e11c7a02`: https://github.com/localtaskrepo/lotar/actions/runs/52054925884
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1970` onto `main` (`06b0c1f8d6f3`): `cb1c4a3474ef`
+    - The CI run passed on `3969e11c7a02`, and the rebase onto `main` was clean: `cb1c4a3474ef` landed without a new run
+    - Fast-forwarded `main` to `cb1c4a3474ef`
+    - Waited 2 min for the merge of DEV-1968 to push
+    - `main` is already on `origin/main`: nothing to push
+  report:
+    commits:
+    - hash: cb1c4a347
+      what: DEV-1970 A default sprint length of 0d or -1d is saved on new sprints, so they end on or before their start
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52054925884, on `3969e11c7a02` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52054925884, on `3969e11c7a02` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52054925884, on `3969e11c7a02` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A588c72ab5d857e2d153a1c51b63999440741821318eae3a831dca7ea2d2171b9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aceeaaed908ae19303f21c2cb765a25581aa07f5263c67c5584d3d39d20441672
@@ -100,6 +128,7 @@ description: |-
 tags:
 - cli
 - spare
+- live-pending
 history:
 - at: 2026-12-27T03:45:19.904587+00:00
   actor: claude
@@ -170,4 +199,15 @@ history:
   - field: tags
     old: cli, spare, review-passed
     new: cli, spare
+- at: 2026-12-27T04:27:39.574879+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1968"]}'
+- at: 2026-12-27T04:27:42.459624+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, live-pending
 fix_provider: claude

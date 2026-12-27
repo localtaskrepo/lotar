@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-27T04:15:45.720080+00:00
-modified: 2026-12-27T04:23:40.795446+00:00
+modified: 2026-12-27T04:28:06.466843+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -41,6 +41,7 @@ comments:
   job: job-20261227T041626.755Z-19
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A52347e7396feaca3dfee5f1062e76b065d461ff963e13ed39d5f963662140171
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af1b6bbd8a8dc9904484d68e96f7ba324c7a88f3adb4d53463d81eef0a91bb56f
 description: |-
   With `XDG_CONFIG_HOME` set to another folder, `lotar completions install` reports success for fish and elvish but writes to `~/.config`, where neither shell looks. Completions then don't work, and nothing says why. bash, zsh and powershell already follow `XDG_DATA_HOME`. Found in spare pass DEV-1974 with `lotar` 0.18.0-next.53.
 
@@ -117,4 +118,9 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-27T04:28:06.466843+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af1b6bbd8a8dc9904484d68e96f7ba324c7a88f3adb4d53463d81eef0a91bb56f
 fix_provider: claude

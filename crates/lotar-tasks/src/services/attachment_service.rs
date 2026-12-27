@@ -68,21 +68,7 @@ impl std::fmt::Display for UploadFailure {
 
 impl AttachmentService {
     pub fn compute_attachments_root(tasks_dir: &Path, config: &crate::config::types::ResolvedConfig) -> LoTaRResult<PathBuf> {
-        let raw = config.attachments_dir.trim();
-        if raw.is_empty() {
-            return Err(LoTaRError::ValidationError("attachments_dir cannot be empty".to_string()));
-        }
-
-        let configured = Path::new(raw);
-        let root = if configured.is_absolute() {
-            configured.to_path_buf()
-        } else {
-            if configured.components().any(|c| matches!(c, Component::ParentDir)) {
-                return Err(LoTaRError::ValidationError("attachments_dir cannot contain '..'".to_string()));
-            }
-            tasks_dir.join(configured)
-        };
-        Ok(root)
+        crate::utils::paths::dir_setting_path(tasks_dir, "attachments_dir", &config.attachments_dir).map_err(LoTaRError::ValidationError)
     }
 
     pub fn resolve_attachments_root(tasks_dir: &Path, config: &crate::config::types::ResolvedConfig) -> LoTaRResult<PathBuf> {

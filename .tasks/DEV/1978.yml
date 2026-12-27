@@ -1,15 +1,17 @@
 title: lotar add warns 'Global default priority Medium is not in project priority list' when no config sets a default priority
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T04:18:37.989029+00:00
-modified: 2026-12-27T04:20:00.051604+00:00
+modified: 2026-12-27T04:27:39.760268+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1973
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0fe8029e704ba4f2e5f31b7536b0e724e3cb7e5f70cb9ce50018f94bcb17da50
 description: |-
   After `lotar init --priorities P1,P2` (with or without the wizard), every `lotar add` without `--priority` prints a warning about a default nobody set. Found in the review of DEV-1973.
 
@@ -44,3 +46,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T04:27:32.591676+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T04:27:39.760268+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0fe8029e704ba4f2e5f31b7536b0e724e3cb7e5f70cb9ce50018f94bcb17da50

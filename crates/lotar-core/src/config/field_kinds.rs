@@ -268,6 +268,15 @@ pub fn trimmed_text(_field: &str, value: &str) -> Result<String, ConfigError> {
     Ok(value.trim().to_string())
 }
 
+/// A directory, trimmed. Environment variables are set through this parser
+/// without the field's check, so it holds the `..` rule too.
+pub fn dir_text(field: &str, value: &str) -> Result<String, ConfigError> {
+    match crate::utils::paths::dir_setting_problem(value) {
+        Some(problem) => Err(ConfigError::ParseError(format!("{field}: {problem}"))),
+        None => trimmed_text(field, value),
+    }
+}
+
 /// Trimmed; blank unsets it.
 pub fn trimmed_optional_text(_field: &str, value: &str) -> Result<Option<String>, ConfigError> {
     let trimmed = value.trim();
@@ -495,7 +504,7 @@ pub fn check_members(_field: &str, value: &str) -> Result<(), ConfigError> {
     }
 }
 
-/// A directory: not blank, at most `MAX` characters.
+/// A directory: not blank, at most `MAX` characters, no `..` in a relative path.
 pub fn check_dir_within<const MAX: usize>(field: &str, value: &str) -> Result<(), ConfigError> {
     let trimmed = value.trim();
     if trimmed.is_empty() {
@@ -504,7 +513,7 @@ pub fn check_dir_within<const MAX: usize>(field: &str, value: &str) -> Result<()
     if trimmed.len() > MAX {
         return Err(ConfigError::ParseError(format!("{field} is too long")));
     }
-    Ok(())
+    dir_text(field, value).map(drop)
 }
 
 pub fn check_reviewers(_field: &str, value: &str) -> Result<(), ConfigError> {

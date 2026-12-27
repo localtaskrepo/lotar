@@ -431,7 +431,7 @@ const CORE_FIELDS: &[ConfigFieldMeta] = &[
         .both()
         .aliases(&["attachments.dir"])
         .source("attachments.dir")
-        .set(&Setter::new(trimmed_text).global(|g| &mut g.attachments_dir).project(Unset::Blank, Some, Slot::Top(|p| &mut p.attachments_dir)))
+        .set(&Setter::new(dir_text).global(|g| &mut g.attachments_dir).project(Unset::Blank, Some, Slot::Top(|p| &mut p.attachments_dir)))
         .check(With(check_dir_within::<512>)),
     field("attachments_max_upload_mb")
         .both()
@@ -447,7 +447,7 @@ const CORE_FIELDS: &[ConfigFieldMeta] = &[
         .both()
         .aliases(&["sync.reports_dir"])
         .source("sync.reports_dir")
-        .set(&Setter::new(trimmed_text).global(|g| &mut g.sync_reports_dir).project(Unset::Blank, Some, Slot::Top(|p| &mut p.sync_reports_dir)))
+        .set(&Setter::new(dir_text).global(|g| &mut g.sync_reports_dir).project(Unset::Blank, Some, Slot::Top(|p| &mut p.sync_reports_dir)))
         .check(With(check_dir_within::<200>)),
     field("sync_write_reports")
         .both()

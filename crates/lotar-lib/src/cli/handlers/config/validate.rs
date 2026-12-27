@@ -48,6 +48,11 @@ impl ConfigHandler {
         // A home config that does not parse (DEV-883) or can't be read (DEV-1170) is skipped by every load, its agent
         // profiles too.
         match crate::config::persistence::load_home_config() {
+            Ok(home) => {
+                for issue in validator.validate_global_dirs(&home).warnings {
+                    renderer.emit_warning(format_args!("Home config (~/.lotar): {}: {}", issue.field.unwrap_or_default(), issue.message));
+                }
+            }
             Err(crate::config::types::ConfigError::ParseError(detail)) => {
                 renderer.emit_error(format_args!("Invalid home config (~/.lotar): {detail}"));
                 has_errors = true;
