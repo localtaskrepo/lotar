@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-27T08:21:35.980708+00:00
-modified: 2026-12-27T09:24:56.086087+00:00
+modified: 2026-12-27T09:26:51.722188+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -72,6 +72,16 @@ comments:
 - date: 2026-12-27T09:24:56.086087+00:00
   author: automation
   text: 'The queued @fix job didn''t start: DEV-2034 is assigned to @review now.'
+- date: 2026-12-27T09:26:51.194649+00:00
+  author: antigravity
+  text: |-
+    Review: blocking
+
+    - **Same verdict as comment #2** (an unrelated cross-thread FYI re-triggered this review thread without a new commit on `agent/DEV-2034`; `HEAD` is still `af3fa347a`).
+    - **Blocking — `crates/lotar-core/src/config/unknown_keys.rs:110` (on `main` at `71fd9db94`, DEV-2028):** `unknown_keys` parses raw config text with `serde_yaml_ng::from_str::<Value>(content)` and returns `Vec::new()` on parse error. `agent/DEV-2034` (`af3fa347a`) merges cleanly onto current `main` (`ef9fc0769`, including DEV-2028 and DEV-2030), so landing it as-is leaves BOM-prefixed global/project configs getting zero unknown-key warnings from `config validate`, `verify --strict` and `config normalize`, differing from plain files. Fix: rebase onto `main`, replace `serde_yaml_ng::from_str::<Value>(content)` with `crate::utils::yaml::from_str::<Value>(content)` at `crates/lotar-core/src/config/unknown_keys.rs:110`, and add a BOM unknown-key assertion in `crates/lotar-lib/tests/dev2034_bom_test.rs`.
+  report:
+    next: Rebase agent/DEV-2034 onto main (ef9fc0769), switch crates/lotar-core/src/config/unknown_keys.rs:110 to crate::utils::yaml::from_str, and cover unknown-key warnings on a BOM config file in dev2034_bom_test.rs.
+  job: job-20261227T092616.223Z-14
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae8372a349c9367236224ecf754027ebf2cf361ddd6c177730693caf77e56ff52
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa70566c957b70f497db9570e41010269a07a8d40a286a192d9a422d8345ce389
@@ -103,6 +113,7 @@ tags:
 - spare
 - review-returned
 - review-no-verdict
+- review-blocked
 history:
 - at: 2026-12-27T08:21:38.827877+00:00
   actor: claude
@@ -197,4 +208,10 @@ history:
   - field: tags
     old: storage, spare, review-returned
     new: storage, spare, review-returned, review-no-verdict
+- at: 2026-12-27T09:26:51.722188+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: storage, spare, review-returned, review-no-verdict
+    new: storage, spare, review-returned, review-no-verdict, review-blocked
 fix_provider: claude

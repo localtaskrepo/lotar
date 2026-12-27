@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T08:09:44.851131+00:00
-modified: 2026-12-27T09:12:31.733035+00:00
+modified: 2026-12-27T09:27:08.005553+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -94,6 +94,31 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52084533579'
     next: The merge agent takes over in a new session
+- date: 2026-12-27T09:26:53.124977+00:00
+  author: claude
+  text: |-
+    Merged into `main` and pushed as `ef9fc0769`.
+
+    - Rebase onto `71fd9db94` (DEV-2028) conflicted in `config/normalize.rs` and `config/validate.rs`: DEV-2028 added `unknown_keys(...)` next to the global parse, DEV-2030 added `.in_file(path)` to it. Kept both; `unknown_keys` returns nothing on broken YAML, so the order doesn't matter.
+    - Targeted `cargo nextest` (dev2030, dev2028, unknown_key tests): 29 passed locally.
+    - Full checks on CI on rebased `3185c694c`: lint, test:agent, smoke passed.
+    - Fast-forwarded main, amended pending `.tasks` ticket files into the commit, pushed. No rule or config files changed: no `lotar trust` needed.
+    - No follow-up work left (DEV-2035 already tracks the `list --project` finding).
+  report:
+    commits:
+    - hash: ef9fc0769
+      what: DEV-2030 config errors name the file, line and column
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/52086403036 on 3185c694c
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/52086403036 on 3185c694c
+    - command: npm run -s smoke
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/52086403036 on 3185c694c
+  job: job-20261227T083626.295Z-41
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aefb9f5cb3d7fe04f3f308f4b58ecfbcf858607b3c01d8ec832de7520f3f31b69
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9beb80ffbd0c81b382a294bcf96357f6b1a91c944ec0d5e32e6709712f6f7961
@@ -127,6 +152,7 @@ description: |-
 tags:
 - config
 - spare
+- live-pending
 history:
 - at: 2026-12-27T08:09:46.092635+00:00
   actor: claude
@@ -237,4 +263,10 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A341fbfb7d4183f0458e1e4f656b4c42c7c624749b151468395491747ec4fbaf6
+- at: 2026-12-27T09:27:08.005553+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: config, spare
+    new: config, spare, live-pending
 fix_provider: claude

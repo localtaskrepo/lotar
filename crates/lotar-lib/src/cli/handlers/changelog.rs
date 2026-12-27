@@ -9,6 +9,7 @@ use crate::utils::project::existing_project;
 use crate::workspace::TasksDirectoryResolver;
 use serde_json::Value;
 use std::collections::HashMap;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 /// Longest relationships or custom fields (as JSON) the text output shows in full.
@@ -87,29 +88,36 @@ impl CommandHandler for ChangelogHandler {
                 };
                 let scope = project_filter.map_or_else(|| tasks_rel.clone(), |project| tasks_rel.join(project));
 
-                let read_commit = |commit: &str, path: &Path| {
+                // `None`: no file there. A file that can't be read is a
+                // version without a task (DEV-2032).
+                let version = |path: &Path, file: &RelativeTask, task: Option<Task>| Version { file: path.to_path_buf(), archived: file.archived, task };
+                let read_commit = |commit: &str, path: &Path, file: &RelativeTask| {
                     let content = crate::services::git_history::GitHistory::show_file_at(&repo_root, commit, path).ok()?;
-                    parse_task_yaml_tolerant(&content)
+                    Some(version(path, file, parse_task_yaml_tolerant(&content)))
                 };
-                let read_base = |path: &Path| read_commit(since.as_deref().unwrap_or("HEAD"), path);
-                let read_current = |path: &Path| match since {
-                    Some(_) => read_commit("HEAD", path),
-                    None => parse_task_yaml_tolerant(&std::fs::read_to_string(repo_root.join(path)).ok()?),
+                let read_base = |path: &Path, file: &RelativeTask| read_commit(since.as_deref().unwrap_or("HEAD"), path, file);
+                let read_current = |path: &Path, file: &RelativeTask| match since {
+                    Some(_) => read_commit("HEAD", path, file),
+                    None => match std::fs::read_to_string(repo_root.join(path)) {
+                        Ok(content) => Some(version(path, file, parse_task_yaml_tolerant(&content))),
+                        Err(error) if matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory | ErrorKind::IsADirectory) => None,
+                        Err(_) => Some(version(path, file, None)),
+                    },
                 };
 
                 let in_scope = changed.iter().filter(|(path, _)| path.starts_with(&scope));
-                let tickets = pair_moved_files(in_scope.map(|(path, task)| {
-                    let version = |content: Option<Task>| content.map(|content| Version { file: path.clone(), archived: task.archived, task: content });
-                    ChangedTicket { id: task.id(), project: task.project.clone(), base: version(read_base(path)), current: version(read_current(path)) }
+                let tickets = pair_moved_files(in_scope.map(|(path, task)| ChangedTicket {
+                    id: task.id(),
+                    project: task.project.clone(),
+                    base: read_base(path, task),
+                    current: read_current(path, task),
                 }));
                 let earlier = |id: &str| -> EarlierId {
                     let mut files = changed.iter().filter(|(_, task)| aliases_match(&task.id(), id)).peekable();
                     if files.peek().is_none() {
                         return EarlierId::Unchanged;
                     }
-                    files
-                        .find_map(|(path, task)| Some(Version { file: path.clone(), archived: task.archived, task: read_base(path)? }))
-                        .map_or(EarlierId::New, |version| EarlierId::Existed(Box::new(version)))
+                    files.find_map(|(path, task)| read_base(path, task)).map_or(EarlierId::New, |version| EarlierId::Existed(Box::new(version)))
                 };
 
                 struct Item {
@@ -196,17 +204,19 @@ impl CommandHandler for ChangelogHandler {
 struct Version {
     file: PathBuf,
     archived: bool,
-    task: Task,
+    /// `None` when the file is there but holds no readable ticket, such as
+    /// one with merge conflict markers.
+    task: Option<Task>,
 }
 
 impl Version {
     /// The new ID, when the file is the redirect a move leaves behind.
     fn moved_to(&self) -> Option<&str> {
-        self.task.moved_to.as_deref()
+        self.task.as_ref()?.moved_to.as_deref()
     }
 }
 
-/// A ticket ID with changed files: before and after, `None` when absent.
+/// A ticket ID with changed files: before and after, `None` when there is no file.
 struct ChangedTicket {
     id: String,
     project: String,
@@ -232,7 +242,7 @@ fn pair_moved_files(files: impl Iterator<Item = ChangedTicket>) -> Vec<ChangedTi
         added.entry(ticket.id.clone()).or_default().push(index);
     }
     for file in removed {
-        // Neither side holds a readable ticket.
+        // Neither side has the file.
         if file.base.is_none() {
             continue;
         }
@@ -248,25 +258,30 @@ fn pair_moved_files(files: impl Iterator<Item = ChangedTicket>) -> Vec<ChangedTi
 /// before a move.
 fn ticket_changes(ticket: &ChangedTicket, earlier: &dyn Fn(&str) -> EarlierId) -> Vec<FieldChange> {
     let set = |field, value: Value| FieldChange { field, old: Value::Null, new: value };
-    let Some(current) = &ticket.current else {
-        return ticket.base.iter().map(|_| FieldChange::deleted()).collect();
-    };
     let base = ticket.base.as_ref();
+    let Some(current) = &ticket.current else {
+        return base.map(|_| FieldChange::deleted()).into_iter().chain(unreadable_change(base, None)).collect();
+    };
+    // Only what the file's place says is known.
+    let Some(task) = &current.task else {
+        return archive_change(base, current).into_iter().chain(unreadable_change(base, Some(current))).collect();
+    };
 
     // A redirect has none of the ticket's fields; they are on the new ID.
     if let Some(target) = current.moved_to()
         && base.and_then(Version::moved_to) != Some(target)
     {
         let old = base.and_then(Version::moved_to).map_or(Value::Null, Value::from);
-        return vec![FieldChange { field: "moved_to", old, new: Value::from(target) }];
+        let moved = FieldChange { field: "moved_to", old, new: Value::from(target) };
+        return std::iter::once(moved).chain(unreadable_change(base, Some(current))).collect();
     }
 
-    let moved_from = &current.task.moved_from;
+    let moved_from = &task.moved_from;
     let ticket_base = base.filter(|base| base.moved_to().is_none() || current.moved_to().is_some() || moved_from.is_empty());
     let mut changes = Vec::new();
     let mut origin = None;
     if let Some(base) = ticket_base {
-        let gained = moved_from.iter().rev().find(|id| !base.task.moved_from.contains(id));
+        let gained = base.task.as_ref().and_then(|base| moved_from.iter().rev().find(|id| !base.moved_from.contains(id)));
         changes.extend(gained.map(|id| set("moved_from", Value::from(id.as_str()))));
     } else {
         // The ID is new in the range, or was a redirect: compare with the
@@ -290,24 +305,39 @@ fn ticket_changes(ticket: &ChangedTicket, earlier: &dyn Fn(&str) -> EarlierId) -
                 }
             }
         }
-        changes.extend(is_new.then(|| set("created", Value::from(current.task.title.as_str()))));
+        changes.extend(is_new.then(|| set("created", Value::from(task.title.as_str()))));
         changes.extend(from.map(|id| set("moved_from", Value::from(id.as_str()))));
     }
 
     let previous = ticket_base.or(origin.as_deref());
-    match (previous.is_some_and(|previous| previous.archived), current.archived) {
-        (false, true) => changes.push(set("archived", Value::Bool(true))),
-        (true, false) => changes.push(set("unarchived", Value::Bool(true))),
-        _ => {}
-    }
-    match previous {
-        Some(previous) => {
-            changes.extend(field_changes(&previous.task, &current.task));
-            changes.extend(attached_changes(&previous.task, &current.task));
+    changes.extend(archive_change(previous, current));
+    match previous.map(|previous| &previous.task) {
+        Some(Some(previous)) => {
+            changes.extend(field_changes(previous, task));
+            changes.extend(attached_changes(previous, task));
         }
-        None => changes.extend(current.task.deleted_at.is_some().then(FieldChange::deleted)),
+        Some(None) => changes.extend(unreadable_change(previous, Some(current))),
+        None => changes.extend(task.deleted_at.is_some().then(FieldChange::deleted)),
     }
     changes
+}
+
+/// Whether the file moved into or out of the archive.
+fn archive_change(previous: Option<&Version>, current: &Version) -> Option<FieldChange> {
+    let field = match (previous.is_some_and(|previous| previous.archived), current.archived) {
+        (false, true) => "archived",
+        (true, false) => "unarchived",
+        _ => return None,
+    };
+    Some(FieldChange { field, old: Value::Null, new: Value::Bool(true) })
+}
+
+/// The sides on which the ticket's file is there but can't be read: `true`
+/// for each, `None` when there is no such side.
+fn unreadable_change(previous: Option<&Version>, current: Option<&Version>) -> Option<FieldChange> {
+    let side = |version: Option<&Version>| if version.is_some_and(|version| version.task.is_none()) { Value::Bool(true) } else { Value::Null };
+    let (old, new) = (side(previous), side(current));
+    (!old.is_null() || !new.is_null()).then_some(FieldChange { field: "unreadable", old, new })
 }
 
 /// One change in the text output. Long values are a short note, so a ticket

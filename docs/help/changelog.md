@@ -24,6 +24,11 @@ lotar --format json changelog
   - Moved with `lotar task move`: the old ID shows only `moved_to` with the new ID (`ABC-2  moved_to: ∅ → "OTH-1"`), the new ID shows `moved_from` with the old one (`OTH-1  moved_from: ∅ → "ABC-2"`). With one project shown, you see that project's side. After several moves, `moved_from` names the ID the task had at the start. A task created and moved since shows `created` on its new ID.
   - Its other changes follow in the same entry; for a move, on the new ID.
   - A file only put in another folder of its project is left out, unless the task changed too.
+- A task whose file is there but can't be read, such as one with merge conflict markers, shows `unreadable`, with `true` for each side it can't be read on. Its fields can't be compared, so they are not listed:
+  - Unreadable now: `ABC-1  unreadable: ∅ → true`, in JSON `{"field": "unreadable", "old": null, "new": true}`. A new file that can't be read shows the same.
+  - Unreadable before, readable now: `ABC-1  unreadable: true → ∅`.
+  - Unreadable on both sides, with different content: `ABC-1  unreadable: true → true`.
+  - It shows `deleted` too only when the file was removed. `archived`, `unarchived`, `moved_to` and `moved_from` show as for other tasks where they can be told.
 - Text output keeps each task on one line, so long values are a short note: `description: changed`, `acceptance_criteria: changed`, `comments: +1`, `references: -1`, or `comments: changed` when the number stays the same. `relationships`, `custom_fields` and `extra_fields` longer than 80 characters show as `changed` too. JSON output has the full old and new values.
 
 ## JSON Example

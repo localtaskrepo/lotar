@@ -582,6 +582,106 @@ mod git_required {
                 git(root, &["commit", "-m", "old side"]);
                 assert_eq!(lines(root, GLOBAL, None), [r#"OTH-2  moved_from: ∅ → "TEST-1""#]);
             }
+
+            /// A ticket file that is there but can't be read, such as one with
+            /// merge conflict markers, is neither deleted nor new (DEV-2032).
+            mod unreadable {
+                use super::*;
+
+                const CONFLICT: &str = "<<<<<<< HEAD\nassignee: alice\n=======\nassignee: bob\n>>>>>>> other\n";
+                const NOW: &str = "TEST-1  unreadable: ∅ → true";
+                const BEFORE: &str = "TEST-1  unreadable: true → ∅";
+
+                #[test]
+                fn a_file_with_conflict_markers_is_listed_as_unreadable_now() {
+                    let temp = repo("");
+                    let root = temp.path();
+                    write(&root.join(".tasks/TEST/1.yml"), CONFLICT);
+                    assert_lines(root, GLOBAL, &[NOW]);
+                    let found = items(root, None);
+                    assert_eq!(
+                        found,
+                        [json!({
+                            "id": "TEST-1",
+                            "project": "TEST",
+                            "file": ".tasks/TEST/1.yml",
+                            "changes": [{"field": "unreadable", "old": null, "new": true}],
+                        })]
+                    );
+                }
+
+                #[test]
+                fn a_repaired_file_was_unreadable_before() {
+                    let temp = repo(CONFLICT);
+                    let root = temp.path();
+                    write(&root.join(".tasks/TEST/1.yml"), "assignee: alice\n");
+                    assert_lines(root, GLOBAL, &[BEFORE]);
+                    assert_eq!(items(root, None)[0]["changes"], json!([{"field": "unreadable", "old": true, "new": null}]));
+                    // Whether it was deleted before is not known.
+                    write(&root.join(".tasks/TEST/1.yml"), DELETED);
+                    assert_lines(root, GLOBAL, &[BEFORE]);
+                }
+
+                #[test]
+                fn a_file_unreadable_on_both_sides_is_listed() {
+                    let temp = repo(CONFLICT);
+                    let root = temp.path();
+                    write(&root.join(".tasks/TEST/1.yml"), &CONFLICT.replace("bob", "carol"));
+                    assert_lines(root, GLOBAL, &["TEST-1  unreadable: true → true"]);
+                }
+
+                #[test]
+                fn a_new_unreadable_file_is_listed() {
+                    let temp = repo("");
+                    let root = temp.path();
+                    write(&root.join(".tasks/TEST/2.yml"), CONFLICT);
+                    assert_lines(root, GLOBAL, &["TEST-2  unreadable: ∅ → true"]);
+                }
+
+                #[test]
+                fn a_file_that_is_not_text_is_listed() {
+                    let temp = repo("");
+                    let root = temp.path();
+                    fs::write(root.join(".tasks/TEST/1.yml"), [0xff, 0xfe, 0x00]).unwrap();
+                    assert_lines(root, GLOBAL, &[NOW]);
+                }
+
+                #[test]
+                fn a_removed_unreadable_file_is_deleted() {
+                    let temp = repo(CONFLICT);
+                    let root = temp.path();
+                    fs::remove_file(root.join(".tasks/TEST/1.yml")).unwrap();
+                    assert_lines(root, GLOBAL, &["TEST-1  deleted: true → ∅; unreadable: true → ∅"]);
+                }
+
+                #[test]
+                fn an_archived_unreadable_file_is_one_line() {
+                    let temp = repo("");
+                    let root = temp.path();
+                    fs::remove_file(root.join(".tasks/TEST/1.yml")).unwrap();
+                    write(&root.join(".tasks/TEST/@archive/1.yml"), CONFLICT);
+                    assert_lines(root, GLOBAL, &["TEST-1  archived: ∅ → true; unreadable: ∅ → true"]);
+
+                    commit(root);
+                    fs::remove_file(root.join(".tasks/TEST/@archive/1.yml")).unwrap();
+                    write(&root.join(".tasks/TEST/1.yml"), "");
+                    assert_lines(root, GLOBAL, &["TEST-1  unarchived: ∅ → true; unreadable: true → ∅"]);
+                }
+
+                /// The new ID is compared with the old one's unreadable file.
+                #[test]
+                fn a_ticket_repaired_and_moved_does_not_look_created() {
+                    let temp = repo(CONFLICT);
+                    let root = temp.path();
+                    write(&root.join(".tasks/TEST/1.yml"), "");
+                    lotar(root, &["task", "move", "TEST-1", "--to", "OTH"]);
+                    assert_lines(
+                        root,
+                        GLOBAL,
+                        &[r#"OTH-2  moved_from: ∅ → "TEST-1"; unreadable: true → ∅"#, r#"TEST-1  moved_to: ∅ → "OTH-2"; unreadable: true → ∅"#],
+                    );
+                }
+            }
         }
     }
 }
