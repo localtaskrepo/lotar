@@ -1,5 +1,10 @@
 import type { TaskDTO } from '../api/types'
 
+/** A ticket's title as the lists show it. */
+export function taskTitle(task: Pick<TaskDTO, 'title'>): string {
+    return task.title || 'Untitled task'
+}
+
 /**
  * DEV-92 deletion predicate: `deleted_at` PRESENCE decides the tombstone
  * state (mirrors the backend's Option<String>). An empty string is a present

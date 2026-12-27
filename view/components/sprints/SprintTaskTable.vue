@@ -62,12 +62,14 @@
             :key="col"
             :task="task"
             :col="col"
+            :open-label="col === openerColumn ? openTaskLabel(task) : undefined"
             :context-sprint-id="sprintId"
             :multi-sprint="highlightMultiSprint && multiSprintTaskIds.has(task.id)"
             :overdue="isRowOverdue(task)"
             :multi-sprint-tooltip="multiSprintTooltip"
             :sprint-label="sprintLabel"
             :sprint-state-class="sprintStateClass"
+            @open="openTask(task)"
           />
         </tr>
       </tbody>
@@ -110,8 +112,13 @@ const { reorderHint, hideReorderHint } = props.board.hint
 const { sort, ariaSort, sortGlyph, isContainerManual } = props.board.lists
 const { highlightMultiSprint, multiSprintTaskIds, multiSprintTooltip } = props.board.multiSprint
 const { sprintLabel, sprintStateClass } = props.board.sprintWindow
-const { onTaskRowClick } = props.board.taskPanel
+const { onTaskRowClick, openTask, openTaskLabel } = props.board.taskPanel
 const { isRowOverdue } = props.board.taskState
+
+/** The column whose cell holds the button that opens the row's ticket. */
+const openerColumn = computed(
+  () => (['title', 'id'] as const).find((col) => visibleColumns.value.includes(col)) ?? visibleColumns.value[0],
+)
 
 const manual = computed(() => isContainerManual(props.sprintId))
 </script>

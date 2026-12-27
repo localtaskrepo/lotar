@@ -2,7 +2,7 @@ import { computed, type Ref } from 'vue'
 import type { SprintListItem, TaskDTO } from '../../api/types'
 import { projectsOfRecord, recordId } from '../../utils/recordFolders'
 import { normalizeTaskRecord, sprintMembershipMatches } from '../../utils/sprintPlanning'
-import { projectOf } from '../../utils/text'
+import { projectOf, taskTitle } from '../../utils/text'
 import { useTaskPanelController } from '../useTaskPanelController'
 
 /** Opening the task panel from the sprint page: a row's task, or a new one in a sprint or the backlog. */
@@ -80,21 +80,42 @@ export function useSprintTaskPanel(options: {
     }
 
     function onTaskRowClick(task: TaskDTO, event: MouseEvent) {
-        if (!task.id) return
         if (event.defaultPrevented) return
         if (typeof event.button === 'number' && event.button !== 0) return
-        if (draggingTaskId.value) return
         const target = event.target as HTMLElement | null
         if (target && target.closest('button, a, input, textarea, select')) {
             return
         }
+        openTask(task)
+        event.stopPropagation()
+    }
+
+    /** Titles that more than one ticket on the page has. */
+    const sharedTitles = computed(() => {
+        const seen = new Set<string>()
+        const shared = new Set<string>()
+        for (const task of tasks.value) {
+            const title = taskTitle(task)
+            if (seen.has(title)) shared.add(title)
+            seen.add(title)
+        }
+        return shared
+    })
+
+    /** The name of the button that opens a ticket: its title, with the ID when others share the title. */
+    function openTaskLabel(task: TaskDTO): string {
+        const title = taskTitle(task)
+        return sharedTitles.value.has(title) ? `${title} (${task.id})` : title
+    }
+
+    function openTask(task: TaskDTO) {
+        if (!task.id || draggingTaskId.value) return
         const prefix = projectOf(task.id)
         openTaskPanel({
             taskId: task.id,
             initialProject: prefix ? prefix : null,
             onUpdated: handleTaskPanelUpdated,
         })
-        event.stopPropagation()
     }
 
     return {
@@ -104,5 +125,7 @@ export function useSprintTaskPanel(options: {
         openCreateForSprint,
         openCreateForBacklog,
         onTaskRowClick,
+        openTask,
+        openTaskLabel,
     }
 }

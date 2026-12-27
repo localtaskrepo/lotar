@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T13:20:33.583801+00:00
-modified: 2026-12-27T14:17:00.460889+00:00
+modified: 2026-12-27T14:48:55.156997+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -15,6 +15,7 @@ relationships:
   - DEV-2000
   - DEV-2080
   - DEV-2082
+  - DEV-2083
 comments:
 - date: 2026-12-27T14:12:56.720843+00:00
   author: claude
@@ -56,6 +57,34 @@ comments:
     - **Not rerun:** `npm run test:changed` (no UI files changed). The full suites run at the merge.
     - **Findings:** none, and no tickets filed. There are no stray files and no second branch.
   job: job-20261227T141306.372Z-12
+- date: 2026-12-27T14:48:53.313683+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2075` is in `main`.
+
+    - Rebased `agent/DEV-2075` onto `main` (`5a9d8ac4681f`): `79c38a56e44e`
+    - Waited 11 min after CI for the merge of DEV-2083 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 16 min on `79c38a56e44e`: https://github.com/localtaskrepo/lotar/actions/runs/52122135048
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2075` onto `main` (`47ac4d548f59`): `28c765e7f7fc`
+    - The CI run passed on `79c38a56e44e`, and the rebase onto `main` was clean: `28c765e7f7fc` landed without a new run
+    - Fast-forwarded `main` to `28c765e7f7fc`
+    - Amended the pending `.tasks` changes into the merged commit: `816971f33d06`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 816971f33
+      what: 'DEV-2075 Activity feed on a hub: an empty ?project= reads only the server''s own folder'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52122135048, on `79c38a56e44e` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52122135048, on `79c38a56e44e` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52122135048, on `79c38a56e44e` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A412cd78a8332a5826d7f4748eff2f6edd67ba5e601af2234ba42d7ec4f7af135
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acab584a523a0b7d17639e99c7adb193a8884c4ed7edac0b8156ea597ff62ea30
@@ -78,6 +107,7 @@ description: |-
 tags:
 - hub
 - spare
+- live-pending
 history:
 - at: 2026-12-27T13:20:35.039328+00:00
   actor: claude
@@ -158,4 +188,15 @@ history:
   - field: tags
     old: hub, spare, review-passed
     new: hub, spare
+- at: 2026-12-27T14:48:53.579079+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2083"]}'
+- at: 2026-12-27T14:48:55.156997+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: hub, spare
+    new: hub, spare, live-pending
 fix_provider: claude

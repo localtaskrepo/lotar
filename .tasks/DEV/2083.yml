@@ -5,12 +5,13 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T14:06:38.146681+00:00
-modified: 2026-12-27T14:48:40.679726+00:00
+modified: 2026-12-27T14:48:53.579639+00:00
 effort: 1.65pt
 relationships:
   related:
   - DEV-2081
   - DEV-2068
+  - DEV-2075
 comments:
 - date: 2026-12-27T14:19:30.376624+00:00
   author: claude
@@ -187,4 +188,9 @@ history:
   - field: tags
     old: spare, small-diff
     new: spare, small-diff, live-pending
+- at: 2026-12-27T14:48:53.579639+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2075"]}'
 fix_provider: claude

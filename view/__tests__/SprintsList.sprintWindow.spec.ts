@@ -125,10 +125,11 @@ vi.mock('../composables/useSprints', async () => {
     }
 })
 
+const openTaskPanel = vi.fn()
 vi.mock('../composables/useTaskPanelController', () => ({
     useTaskPanelController: () => ({
         state: { open: false },
-        openTaskPanel: vi.fn(),
+        openTaskPanel,
     }),
 }))
 
@@ -330,6 +331,38 @@ describe('SprintsList sprint window', () => {
         expect(badgeIn(1).attributes('aria-label')).toBe('Also assigned to Sprint 2')
 
         wrapper.unmount()
+    })
+
+    it('gives each row one named button that opens its ticket once (DEV-2080)', async () => {
+        const tasks = [
+            makeTask(1, { title: 'Alone', sprints: [1] }),
+            makeTask(2, { title: 'Twin', sprints: [1] }),
+            makeTask(3, { title: 'Twin' }),
+            makeTask(4, { title: '' }),
+        ]
+        const names = ['Alone', 'Twin (PRJ-002)', 'Twin (PRJ-003)', 'Untitled task']
+        for (const [columns, opener] of [
+            [['id', 'title', 'status'], 'title'],
+            [['status', 'id'], 'id'],
+            [['tags', 'sprints'], 'tags'],
+        ] as const) {
+            localStorage.setItem('lotar.sprints.columns', JSON.stringify(columns))
+            sprintsState.sprintsRef!.value = [makeSprint(1)]
+            setSprintTasks(tasks)
+            const wrapper = mount(SprintsList)
+            await flushPromises()
+
+            const buttons = wrapper.findAll('tr.task-row button')
+            expect(buttons.map((button) => button.attributes('aria-label') ?? button.text())).toEqual(names)
+            for (const [index, button] of buttons.entries()) {
+                expect(button.element.closest('td')!.className).toContain(`task-cell--${opener}`)
+                openTaskPanel.mockClear()
+                await button.trigger('click')
+                expect(openTaskPanel).toHaveBeenCalledTimes(1)
+                expect(openTaskPanel.mock.calls[0]![0]).toMatchObject({ taskId: tasks[index]!.id })
+            }
+            wrapper.unmount()
+        }
     })
 
     it('renders sprint chips in sprint tables and a placeholder in the backlog (DEV-115)', async () => {
