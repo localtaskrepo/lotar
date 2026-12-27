@@ -1,0 +1,43 @@
+title: 'lotar scan: Erlang $% and Lisp \; are handled twice once DEV-2128 and DEV-2129 are both merged'
+status: Todo
+priority: Low
+type: Chore
+reporter: claude
+created: 2026-12-27T18:03:37.696955+00:00
+modified: 2026-12-27T18:03:50.247534+00:00
+effort: 1.63pt
+relationships:
+  depends_on:
+  - DEV-2128
+  - DEV-2129
+  related:
+  - DEV-2128
+  - DEV-2129
+description: |-
+  DEV-2128 and DEV-2129 both fix Erlang `$%` and Lisp `\;` in `crates/lotar-core/src/scanner.rs`: DEV-2128 in `starts_comment` (the `"erlang"` part of the Perl arm and the Lisp names in the TeX arm), DEV-2129 in `character_len`, which runs first and reads past these characters. Once both are on main, the DEV-2128 arms never decide anything.
+
+  Found in the review of DEV-2128.
+
+  ## Done when
+
+  - [ ] With both branches on main, Erlang `$%` and Lisp `\;` are handled in one place, and the other copy is removed.
+  - [ ] The tests of both tickets for these cases still pass.
+tags:
+- scan
+- cleanup
+history:
+- at: 2026-12-27T18:03:38.997094+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.63pt
+- at: 2026-12-27T18:03:47.801885+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2128"]}'
+- at: 2026-12-27T18:03:50.247534+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2129"]}'

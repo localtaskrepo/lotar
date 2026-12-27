@@ -1,16 +1,16 @@
 title: 'Web UI: after one failed request, file names in text stay without links and projects show as prefixes until the page is reloaded'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T16:44:01.503186+00:00
-modified: 2026-12-27T18:01:03.932732+00:00
+modified: 2026-12-27T18:06:42.560955+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2119
   - DEV-2117
+  - DEV-1523
 comments:
 - date: 2026-12-27T17:38:47.003047+00:00
   author: claude
@@ -113,6 +113,16 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52147039911, on `048c9a0b4b0e` before a clean rebase'
+- date: 2026-12-27T18:06:35.159473+00:00
+  author: automation
+  text: DEV-2122 is on main (`@localtaskrepo/lotar` at `03f3160ff`, `step lotar` at `135341f06`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 03f3160ff29dba41b4c3b7cfbaa423c9aedd9e0b
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7cca54366b3d486a0c672b6e3ad9b5c994d3680deb9778bd324241adab03eb1d
 - attachment: insights-after-dark-1440.9f2e128e5f9adab60fb2fa8041d8a5fa.png
@@ -140,6 +150,8 @@ references:
 - attachment: task-panel-before-light-1920.fb7836048d9654db1351b6249f198aea.png
 - attachment: task-panel-before-light-390.106ddd448044592ba7deef9249852366.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A82d9c567bb5450545be09cc55a718c6453408ea422b4cac96a56138c39f13c16
+releases:
+- 34
 description: |-
   Found by the spare pass DEV-2119. When one request fails, such as while `lotar serve` restarts, the open tab keeps the failure until the page is reloaded. Reproduced with temporary unit tests (since deleted), not in a browser.
 
@@ -159,7 +171,6 @@ description: |-
 tags:
 - spare
 - ui
-- live-pending
 history:
 - at: 2026-12-27T16:44:02.747956+00:00
   actor: claude
@@ -250,4 +261,37 @@ history:
   - field: tags
     old: spare, ui
     new: spare, ui, live-pending
+- at: 2026-12-27T18:06:34.450307+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T18:06:35.597628+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T18:06:36.377097+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, ui, live-pending
+    new: spare, ui, live-closing
+- at: 2026-12-27T18:06:37.880825+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T18:06:42.127023+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T18:06:42.560955+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, ui, live-closing
+    new: spare, ui
 fix_provider: claude

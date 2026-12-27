@@ -1,0 +1,39 @@
+title: 'lotar scan stops reading a Perl file at its first hash (%h): % opens no string in Perl'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-27T18:06:20.996094+00:00
+modified: 2026-12-27T18:06:28.978303+00:00
+effort: 2.25pt
+relationships:
+  depends_on:
+  - DEV-2129
+  related:
+  - DEV-2129
+description: |-
+  Found in the review of DEV-2129. Perl has no `%` quote operator (Ruby's `%w(...)` has no Perl equivalent): `%` is the hash sigil (`my %h`, `%$ref`) or modulo. The scanner still treats a `%` in Perl code as an ambiguous literal, shared with Ruby (`matches!(extension, "rb" | "perl") && tail.starts_with(['/', '%'])` in `crates/lotar-core/src/scanner.rs`). Almost every Perl file declares a hash, so scan reads it only up to that line and misses every TODO after it. It reports the file as read only in part, so the miss is visible, but nearly useless.
+
+  Reproduced with the DEV-2129 build: `printf 'my %%h = (a => 1); # TODO: one\n# TODO: two\n' > b.pl`, then `lotar scan --dry-run`: no finding, `b.pl:1` read only in part.
+
+  DEV-2129 asked to keep the Perl `%` rule; this ticket proposes dropping it for Perl only.
+
+  ## Done when
+
+  - [ ] A failing test first: in `.pl`, `my %h = (a => 1); # TODO: x`, `%$r` and `$a % 2; # TODO: y` give their findings and the file is not reported as read only in part.
+  - [ ] Ruby `%w(...)` still stops reading.
+  - [ ] `docs/help/scan.md` no longer names `%` as ambiguous in Perl.
+tags:
+- scan
+- lexer
+history:
+- at: 2026-12-27T18:06:25.162786+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt
+- at: 2026-12-27T18:06:28.978303+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2129"]}'

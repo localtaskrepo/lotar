@@ -61,8 +61,8 @@
                 >
                 <span
                   v-else-if="!project && reportPlace(report)"
-                  class="pill pill--muted report-item__status-chip"
-                  :title="report.folder"
+                  class="pill pill--muted report-item__status-chip report-item__place-chip"
+                  :title="report.folder || report.project || undefined"
                   >{{ reportPlace(report) }}</span
                 >
               </div>
@@ -276,8 +276,10 @@ function reportStatusClass(status?: string | null): string {
 
 .report-item__chips {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+  max-width: 100%;
 }
 
 .report-item__date {
@@ -294,6 +296,14 @@ function reportStatusClass(status?: string | null): string {
 
 .report-item__status-chip {
   font-size: 0.7rem;
+}
+
+/* A folder name can be longer than the report is wide. */
+.report-item__place-chip {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .report-item__action-chip {

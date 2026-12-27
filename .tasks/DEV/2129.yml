@@ -1,16 +1,24 @@
 title: 'lotar scan finds no TODO in .kt, .ex, .pl and other files: its list has language names instead of extensions'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T17:49:59.275946+00:00
-modified: 2026-12-27T17:58:40.352147+00:00
+modified: 2026-12-27T18:07:31.797924+00:00
 effort: 2.23pt
 relationships:
+  blocks:
+  - DEV-2134
+  - DEV-2135
+  - DEV-2136
   related:
   - DEV-2127
   - DEV-2128
+  - DEV-2134
+  - DEV-2135
+  - DEV-2136
+  - DEV-2131
 comments:
 - date: 2026-12-27T17:56:47.315081+00:00
   author: claude
@@ -49,8 +57,22 @@ comments:
       reason: the merge runs them
     next: review
   job: job-20261227T175019.190Z-10
+- date: 2026-12-27T18:06:37.604737+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `21170df45` (`scanner.rs`, new `dev2129_scan_extensions_test.rs`, `scan.md`), the ticket, DEV-2127, DEV-2128, DEV-2134, recent `main` commits to both files (none newer than the branch's base for these files).
+    - **Done when:** all six met. `scan_language` maps the extensions; `/* */` nests in `.kt`; `--include kt` / `kotlin` both work through the existing own-or-language filter; strings in `.kt`, `.ex`, `.pl` give no finding; `.m` stays out and is documented.
+    - **Test first:** with `main`'s `scanner.rs` all 5 tests in `dev2129_scan_extensions_test` fail; with the branch they pass (file put back).
+    - **Reran:** `cargo nextest run --cargo-profile dev -E 'test(/^dev2129_scan_extensions_test::/) | test(/scan/)'`: 169 passed. `npm run lint`: passed. `worktree.ts create`: ran fine.
+    - **Built program:** realistic `.kt`, `.ex`, `.erl`, `.clj`, `.fs`, `.pl` files: 14 findings, URLs and `$x` in strings left alone; `.pl` reported read only in part at `my %h`.
+    - **Overlap:** DEV-2128 (Merging) also touches `scanner.rs`; DEV-2134 already tracks the duplicated `$%` / `\;` handling.
+    - **Minor, filed (depend on this one):** DEV-2135 `;; TODO` / `%% TODO` / `## TODO` are missed (pre-existing in `comment_body`, now visible in Lisp and Erlang). DEV-2136 Perl `%h` stops reading the file; `%` opens no literal in Perl (the ticket asked to keep that rule).
+  job: job-20261227T175840.610Z-2
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aba8aa6364f0543f28ebd22cffd767cd7d2787de13e520e18e79bbf66db75e6bb
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7831948beff548332c6376dad5a37114cc39fe8844efc67cdbbf1d8e490f6af0
 description: |-
   `docs/help/scan.md` lists Kotlin as covered "out of the box", but `lotar scan` finds nothing in a `.kt` file and doesn't say that it skipped it. The scanner's list holds the language's name (`kotlin`) where the file extension belongs, so only a file called `x.kotlin` is read. Ten other languages have the same mistake.
 
@@ -160,4 +182,62 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-27T18:02:19.451178+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7831948beff548332c6376dad5a37114cc39fe8844efc67cdbbf1d8e490f6af0
+- at: 2026-12-27T18:03:38.124816+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2134"]}'
+- at: 2026-12-27T18:03:50.247053+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2134"]}'
+- at: 2026-12-27T18:06:19.274340+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2135"]}'
+- at: 2026-12-27T18:06:22.128835+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2136"]}'
+- at: 2026-12-27T18:06:28.150856+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2135"]}'
+- at: 2026-12-27T18:06:28.977857+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2136"]}'
+- at: 2026-12-27T18:06:52.056169+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: scan, spare
+    new: scan, spare, review-passed
+- at: 2026-12-27T18:06:52.471208+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: scan, spare, review-passed
+    new: scan, spare
+- at: 2026-12-27T18:07:31.797924+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2131"]}'
 fix_provider: claude

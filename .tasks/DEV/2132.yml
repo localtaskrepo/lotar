@@ -1,15 +1,18 @@
 title: 'lotar stats --since=-14d is refused: it is read as 14 days ahead, where --until=-14d means 14 days ago'
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-27T18:01:46.516690+00:00
-modified: 2026-12-27T18:01:49.057045+00:00
+modified: 2026-12-27T18:04:40.616511+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-2130
   - DEV-2092
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A42414dc16e4b15e8a25ecd9345e4e9c8bd2128333013bab5568102b39991de32
 description: |-
   `lotar stats … --since=-14d` reads the offset as 14 days **ahead** and refuses it. `--until=-14d` means 14 days ago, and `docs/help/stats.md` uses that form for `--until`. The error shows a date the person never meant.
 
@@ -41,9 +44,32 @@ description: |-
   - [ ] `docs/help/stats.md` says that a minus sign counts back for `--since` too.
 tags:
 - cli
+- spare
 history:
 - at: 2026-12-27T18:01:49.057045+00:00
   actor: claude
   changes:
   - field: effort
     new: 2.25pt
+- at: 2026-12-27T18:02:24.265626+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-27T18:02:24.476787+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T18:04:39.285992+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T18:04:40.616511+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A42414dc16e4b15e8a25ecd9345e4e9c8bd2128333013bab5568102b39991de32

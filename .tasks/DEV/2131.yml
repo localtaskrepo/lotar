@@ -1,15 +1,50 @@
 title: 'lotar verify --staged ignores .lotarignore and the tasks folder''s scope: with --strict it blocks commits over files lotar scan skips'
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
+assignee: '@review'
 created: 2026-12-27T18:01:44.483861+00:00
-modified: 2026-12-27T18:01:46.764265+00:00
+modified: 2026-12-27T18:07:40.867193+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-2130
   - DEV-138
+  - DEV-2128
+  - DEV-2129
+comments:
+- date: 2026-12-27T18:07:31.403707+00:00
+  author: claude
+  text: |-
+    `lotar verify --staged` now skips what `lotar scan` skips, so a `--strict` commit hook no longer blocks on ignored files or files outside the tasks' folder.
+
+    - **Ignore files:** every `.lotarignore`, `.gitignore` and `.ignore` of the index counts, also above the tasks' folder. A change on disk that isn't staged has no effect.
+    - **Folder:** only staged files under the folder that holds `.tasks` are scanned; reported paths stay relative to the repository root.
+    - **Git's own excludes:** I chose to apply `.git/info/exclude` and the global excludes file, as `lotar scan` does. To do that, the temporary copy gets a minimal `.git` folder of its own; your repository isn't touched.
+    - **Limit, in `docs/help/verify.md`:** an ignore file that is untracked, a symbolic link or outside the repository has no effect on `--staged`.
+    - **Tests:** 8 new ones in `dev138_verify_test.rs`, one per row of the table plus the other cases; all 8 failed before the fix. A real pre-commit hook let `vendor/a.js` (ignored) through and blocked `src/a.js`.
+    - **Overlap:** none with `main`. DEV-2128 and DEV-2129 change `scanner.rs`, which this doesn't touch.
+  report:
+    commits:
+    - hash: aa221a80d
+      what: verify --staged follows the ignore files and covers only the tasks folder's parent
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev138_verify_test::/)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: pre-commit hook in a scratch repo
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261227T180223.028Z-3
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aebf3830c85eb3648debcf61584785449b9a1fe4a677bc0a5a0174f1f5e0c6904
 description: |-
   `lotar verify --staged` reports TODO comments in files that `.lotarignore` excludes, and in files outside the folder that holds `.tasks`. `lotar scan` and `lotar verify` without `--staged` skip both. With `--strict` in a commit hook, this blocks a commit for a file nobody wants scanned.
 
@@ -34,19 +69,97 @@ description: |-
 
   ## Done when
 
-  - [ ] Failing tests come first, in `crates/lotar-lib/tests/dev138_verify_test.rs`, one per row of the table.
-  - [ ] All four files are left out of `verify --staged`, with and without `--strict`, also as `partly_read` or `unread` findings.
-  - [ ] A staged TODO in a file that isn't ignored, inside that folder, is still reported, with the same `path:line` as today (relative to the repository root).
-  - [ ] An ignore file changed on disk but not staged has no effect on `--staged`; one staged in the same commit does.
-  - [ ] A root `.lotarignore` still switches off the `.gitignore` fallback, as `docs/help/scan.md` says. "Root" is the folder that holds the tasks directory, as in `lotar scan`.
-  - [ ] Git's own excludes (`.git/info/exclude`, the global excludes file): apply them as `lotar scan` does, or say in `docs/help/verify.md` that `--staged` doesn't.
-  - [ ] Still read-only: no change to the index, the working tree or the tasks.
-  - [ ] `docs/help/verify.md` says that `--staged` follows the ignore files and covers the same folder as the working tree run.
+  - [x] Failing tests come first, in `crates/lotar-lib/tests/dev138_verify_test.rs`, one per row of the table.
+  - [x] All four files are left out of `verify --staged`, with and without `--strict`, also as `partly_read` or `unread` findings.
+  - [x] A staged TODO in a file that isn't ignored, inside that folder, is still reported, with the same `path:line` as today (relative to the repository root).
+  - [x] An ignore file changed on disk but not staged has no effect on `--staged`; one staged in the same commit does.
+  - [x] A root `.lotarignore` still switches off the `.gitignore` fallback, as `docs/help/scan.md` says. "Root" is the folder that holds the tasks directory, as in `lotar scan`.
+  - [x] Git's own excludes (`.git/info/exclude`, the global excludes file): apply them as `lotar scan` does, or say in `docs/help/verify.md` that `--staged` doesn't.
+  - [x] Still read-only: no change to the index, the working tree or the tasks.
+  - [x] `docs/help/verify.md` says that `--staged` follows the ignore files and covers the same folder as the working tree run.
 tags:
 - cli
+- spare
 history:
 - at: 2026-12-27T18:01:46.764265+00:00
   actor: claude
   changes:
   - field: effort
     new: 2.25pt
+- at: 2026-12-27T18:02:22.520756+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-27T18:02:22.752534+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T18:03:07.917205+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T18:03:10.116641+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aebf3830c85eb3648debcf61584785449b9a1fe4a677bc0a5a0174f1f5e0c6904
+- at: 2026-12-27T18:07:28.685768+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T18:07:29.208024+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T18:07:29.606829+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T18:07:29.921121+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T18:07:30.213373+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T18:07:30.508329+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T18:07:30.923291+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T18:07:31.225965+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T18:07:31.798197+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2128","DEV-2129"]}'
+- at: 2026-12-27T18:07:40.867193+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

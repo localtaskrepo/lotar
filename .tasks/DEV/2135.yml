@@ -1,0 +1,38 @@
+title: 'lotar scan misses ;; TODO, %% TODO and ## TODO comments: a doubled comment token hides the signal word'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+created: 2026-12-27T18:06:18.389253+00:00
+modified: 2026-12-27T18:06:28.151184+00:00
+effort: 2.25pt
+relationships:
+  depends_on:
+  - DEV-2129
+  related:
+  - DEV-2129
+description: |-
+  Found in the review of DEV-2129. In Clojure, Scheme, Racket and Common Lisp a line comment is usually written `;;`, in Erlang `%%`. Now that DEV-2129 reads these files, `lotar scan` finds `; TODO: x` but not `;; TODO: x` (or `%% TODO: x` in `.erl`, `## TODO: x` in `.py`, `;; TODO` in `.ini`), and doesn't say it skipped them. `/// TODO` and `--- TODO` are found.
+
+  Cause: `comment_body` in `crates/lotar-core/src/scanner.rs` strips `/`, `!`, `*` and `-` after the token, not a repeated `;`, `%` or `#`.
+
+  Reproduced with the DEV-2129 build: `printf ';; TODO: double\n; TODO: single\n' > a.clj`, then `lotar scan --dry-run` finds only `single`. The installed 0.18.0-next.64 does the same for `x.clojure`.
+
+  ## Done when
+
+  - [ ] A failing test first: `;; TODO: x` in `.clj`, `%% TODO: x` in `.erl` and `## TODO: x` in `.py` are each found, with the key written after the signal word.
+  - [ ] A line such as `;;; TODO` or `%%% TODO` is found too.
+tags:
+- scan
+- lexer
+history:
+- at: 2026-12-27T18:06:21.227582+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt
+- at: 2026-12-27T18:06:28.151184+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2129"]}'
