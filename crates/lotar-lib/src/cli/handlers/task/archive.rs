@@ -1,7 +1,9 @@
 use crate::cli::TaskArchiveArgs;
+use crate::cli::handlers::selection::select_ids;
 use crate::cli::handlers::task::context::TaskCommandContext;
 use crate::errors::LoTaRResult;
 use crate::output::{OutputFormat, OutputRenderer};
+use crate::services::task_list::TaskQueryInput;
 use crate::workspace::TasksDirectoryResolver;
 
 /// `lotar task archive` / `unarchive` (DEV-4): move tasks into the project's
@@ -36,8 +38,7 @@ pub(crate) fn execute(
             search.push_str(&format!("project={} ", ctx.project_prefix_for(Some(prefix))));
         }
         search.push_str(select);
-        let selected = crate::services::task_list::select_ids(&ctx.storage, &ctx.config, ctx.storage_root(), &search).map_err(|e| e.cli_message())?;
-        ids.extend(selected);
+        ids.extend(select_ids(TaskQueryInput::default(), &search, &ctx.storage, &ctx.config, resolver, renderer)?);
     } else if ids.is_empty() {
         return Err(format!("Name the tasks to {verb}: task IDs, or --select '<query>' (e.g. --select 'status:done -recent:30d')").into());
     }

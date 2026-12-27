@@ -5,7 +5,7 @@ type: Bug
 reporter: codex
 assignee: '@merge'
 created: 2026-12-27T11:29:26.276999+00:00
-modified: 2026-12-27T12:36:28.635888+00:00
+modified: 2026-12-27T13:17:13.613553+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -78,6 +78,36 @@ comments:
       reason: merge only
     next: Merge bcda8edab
   job: job-20261227T121442.862Z-36
+- date: 2026-12-27T13:17:11.977222+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2062` is in `main`.
+
+    - Rebased `agent/DEV-2062` onto `main` (`7f99b0364d44`): `72667b00aa52`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 15 min on `72667b00aa52`: https://github.com/localtaskrepo/lotar/actions/runs/52112318008
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2062` onto `main` (`192886af86e7`): `5956cafc1d92`
+    - The CI run passed on `72667b00aa52`, and the rebase onto `main` was clean: `5956cafc1d92` landed without a new run
+    - Fast-forwarded `main` to `5956cafc1d92`
+    - Amended the pending `.tasks` changes into the merged commit: `9e3fd68c2e3a`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[accessibility:task-panel-dialog-role]`
+  report:
+    commits:
+    - hash: 9e3fd68c2
+      what: 'DEV-2062 Task panel: use an element that supports the dialog role'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52112318008, on `72667b00aa52` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52112318008, on `72667b00aa52` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52112318008, on `72667b00aa52` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1d58dad8ed25ed25efb6f2bd324bc47c3db3d5ad4fe5a5572118e064972dee9c
 - attachment: panel-after-dark-1440.fbec85282e4f808505f59f366ebbe51f.png
@@ -117,6 +147,7 @@ tags:
 - ui
 - health
 - spare
+- live-pending
 custom_fields:
   finding: accessibility:task-panel-dialog-role
 history:
@@ -205,4 +236,10 @@ history:
   - field: tags
     old: ui, health, spare, review-passed
     new: ui, health, spare
+- at: 2026-12-27T13:17:13.613553+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, health, spare
+    new: ui, health, spare, live-pending
 fix_provider: claude

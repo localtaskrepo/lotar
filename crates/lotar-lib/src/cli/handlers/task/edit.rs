@@ -1,11 +1,13 @@
 use crate::api_types::describe_job_outcome;
 use crate::cli::TaskEditArgs;
 use crate::cli::handlers::CommandHandler;
+use crate::cli::handlers::selection::select_ids;
 use crate::cli::handlers::task::context::TaskCommandContext;
 use crate::cli::handlers::task::mutation::{LoadedTask, ensure_membership, load_task, plan_auto_populate_members, render_edit_preview};
 use crate::cli::validation::CliValidator;
 use crate::errors::LoTaRResult;
 use crate::services::description_edit::DescriptionEdit;
+use crate::services::task_list::TaskQueryInput;
 use crate::services::task_service::{TaskService, TaskUpdateReceipt};
 use crate::types::custom_value_string;
 use crate::utils::identity::resolve_me_alias_for_project;
@@ -50,7 +52,7 @@ impl CommandHandler for EditHandler {
             search.push_str(&format!("project={} ", ctx.project_prefix_for(Some(prefix))));
         }
         search.push_str(select);
-        ids.extend(crate::services::task_list::select_ids(&ctx.storage, &ctx.config, ctx.storage_root(), &search).map_err(|e| e.cli_message())?);
+        ids.extend(select_ids(TaskQueryInput::default(), &search, &ctx.storage, &ctx.config, resolver, renderer)?);
         drop(ctx);
         let mut seen = std::collections::HashSet::new();
         ids.retain(|id| seen.insert(id.clone()));

@@ -1,10 +1,20 @@
 use crate::cli::args::{AutomationAction, AutomationRunArgs, AutomationSimulateArgs};
+use crate::cli::handlers::selection::{emit_hints, refuse_misspelled};
 use crate::errors::LoTaRResult;
 use crate::output::{OutputFormat, OutputRenderer};
 use crate::services::automation_service::{AutomationEvent, AutomationService};
+use crate::services::task_list::{TaskQuery, TaskQueryInput};
 use crate::workspace::TasksDirectoryResolver;
 
 pub struct AutomationHandler;
+
+/// `search` with the query [`AutomationService::run_manual`] makes of it.
+fn selection_query<'a>(search: &'a str, resolver: &TasksDirectoryResolver) -> Option<(&'a str, TaskQuery)> {
+    let config = crate::config::resolution::load_and_merge_configs(Some(&resolver.path)).ok()?;
+    let mut input = TaskQueryInput::default();
+    input.add_search(&crate::utils::search_syntax::parse(search)).ok()?;
+    Some((search, input.resolve(&config, &resolver.path).ok()?))
+}
 
 impl AutomationHandler {
     pub fn execute(action: AutomationAction, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> LoTaRResult<()> {
@@ -27,7 +37,15 @@ impl AutomationHandler {
                 None => format!("project={prefix}"),
             }
         });
-        let report = AutomationService::run_manual(&mut storage, &args.rules, scoped.as_deref().or(args.select.as_deref()), args.dry_run)?;
+        let search = scoped.as_deref().or(args.select.as_deref()).filter(|search| !search.trim().is_empty());
+        // A query that can't be resolved fails in the run, with its reason.
+        let query = search.and_then(|search| selection_query(search, resolver));
+        // Checked on the tickets the rules run on: a second selection could
+        // find others.
+        let report = AutomationService::run_manual_checked(&mut storage, &args.rules, search, args.dry_run, |tasks| match &query {
+            Some((search, query)) if !tasks.is_empty() => refuse_misspelled(search, query, resolver, renderer),
+            _ => Ok(()),
+        })?;
         let failed = report.entries.iter().filter(|e| e.error.is_some()).count();
         if matches!(renderer.format, OutputFormat::Json) {
             renderer.emit_json(&serde_json::json!({
@@ -37,7 +55,12 @@ impl AutomationHandler {
             }));
         } else {
             // An epic closed by the run (DEV-1063) is an entry without a rule.
-            if report.rules.is_empty() && report.entries.is_empty() {
+            if report.checked == 0 {
+                renderer.emit_info(if search.is_some() { "No ticket matches the selection; nothing to run." } else { "No ticket to check; nothing to run." });
+                if let Some((search, query)) = &query {
+                    emit_hints(search, true, query, resolver, renderer);
+                }
+            } else if report.rules.is_empty() && report.entries.is_empty() {
                 renderer.emit_info(format_args!("No enabled rule has a manual action (on.manual) or an unblocked one; nothing to run."));
             } else if report.entries.is_empty() {
                 renderer.emit_info(format_args!("Checked {} task(s) against {}: none match.", report.checked, report.rules.join(", ")));

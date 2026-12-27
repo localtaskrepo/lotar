@@ -4,9 +4,11 @@ use std::path::Path;
 use serde::Serialize;
 
 use crate::cli::args::sprint::SprintBacklogArgs;
+use crate::cli::handlers::selection::emit_hints;
 use crate::cli::handlers::sprint::shared::{SprintAssignmentIntegrityPayload, build_assignment_integrity, truncate};
 use crate::output::{OutputFormat, OutputRenderer};
 use crate::services::sprint_assignment::{self, SprintBacklogEntry};
+use crate::workspace::{TasksDirectoryResolver, TasksDirectorySource};
 
 use super::context::AssignmentContext;
 
@@ -42,9 +44,8 @@ pub(crate) fn handle_backlog(backlog_args: &SprintBacklogArgs, tasks_root: &Path
         assignee: backlog_args.assignee.clone(),
         ..Default::default()
     };
-    input
-        .add_search(&crate::utils::search_syntax::parse(&[backlog_args.query.join(" "), backlog_args.query_terms.join(" ")].join(" ")))
-        .map_err(|e| e.cli_message())?;
+    let text = [backlog_args.query.join(" "), backlog_args.query_terms.join(" ")].join(" ");
+    input.add_search(&crate::utils::search_syntax::parse(&text)).map_err(|e| e.cli_message())?;
     input.require_project(tasks_root)?;
     let manual_order = input.sort_by.is_none();
     let base = crate::config::resolution::load_and_merge_configs(Some(tasks_root)).map_err(|e| format!("Failed to load config: {e}"))?;
@@ -54,6 +55,7 @@ pub(crate) fn handle_backlog(backlog_args: &SprintBacklogArgs, tasks_root: &Path
         limit: backlog_args.limit,
     };
 
+    let resolver = TasksDirectoryResolver { path: tasks_root.to_path_buf(), source: TasksDirectorySource::CommandLineFlag };
     let result = sprint_assignment::fetch_backlog(&context.storage, &options)?;
     let entries = result.entries;
     let truncated = result.truncated;
@@ -73,6 +75,7 @@ pub(crate) fn handle_backlog(backlog_args: &SprintBacklogArgs, tasks_root: &Path
             }
             _ => renderer.emit_success("No backlog tasks matched the provided filters."),
         }
+        emit_hints(&text, true, &options.query, &resolver, renderer);
         return Ok(());
     }
 
@@ -110,6 +113,7 @@ pub(crate) fn handle_backlog(backlog_args: &SprintBacklogArgs, tasks_root: &Path
             if truncated {
                 renderer.emit_info("Results truncated; raise --limit to see more backlog tasks.");
             }
+            emit_hints(&text, false, &options.query, &resolver, renderer);
         }
     }
 

@@ -8,6 +8,7 @@ use crate::api_types::{
     ReleaseListItem, ReleaseListResponse, ReleaseMutationResponse, ReleaseSelector, ReleaseUpdateRequest,
 };
 use crate::cli::args::release::{ReleaseAction, ReleaseArgs, ReleaseAssignArgs, ReleaseBacklogArgs, ReleaseCreateArgs, ReleaseUpdateArgs};
+use crate::cli::handlers::selection::emit_hints;
 use crate::cli::handlers::{CommandHandler, emit_subcommand_overview};
 use crate::errors::{LoTaRError, LoTaRResult};
 use crate::output::{OutputFormat, OutputRenderer};
@@ -188,7 +189,7 @@ fn assign(args: &ReleaseAssignArgs, project: Option<&str>, action: ReleaseAssign
     let config = crate::config::resolution::load_and_merge_configs(Some(root)).map_err(|e| format!("Failed to load config: {e}"))?;
     let mut tasks = ids.to_vec();
     crate::cli::project::ProjectResolver::new(&resolver)?.resolve_numbers(&mut tasks, project)?;
-    tasks.extend(crate::cli::handlers::sprint::select_task_ids(&args.select, &storage, &resolver, &config)?);
+    tasks.extend(crate::cli::handlers::sprint::select_task_ids(&args.select, &storage, &resolver, &config, renderer)?);
     tasks.sort();
     tasks.dedup();
     crate::services::sprint_assignment::ensure_tasks_chosen(&tasks, args.select.is_active())?;
@@ -239,7 +240,9 @@ fn backlog(args: &ReleaseBacklogArgs, root: &Path, renderer: &OutputRenderer) ->
     input.add_search(&crate::utils::search_syntax::parse(&query)).map_err(|e| e.cli_message())?;
     input.require_project(root)?;
     let config = crate::config::resolution::load_and_merge_configs(Some(root)).map_err(|e| format!("Failed to load config: {e}"))?;
-    let tasks = ReleaseService::backlog(&storage, input, &config).map_err(|e| e.cli_message())?;
+    let resolver = TasksDirectoryResolver { path: root.to_path_buf(), source: TasksDirectorySource::CommandLineFlag };
+    let resolved = ReleaseService::backlog_input(input).resolve(&config, root).map_err(|e| e.cli_message())?;
+    let tasks = ReleaseService::run_backlog(&storage, &resolved);
     let total = tasks.len();
     let mut shown: Vec<_> = tasks.into_iter().take(args.limit).map(|(_, task)| task).collect();
     ReleaseService::show_current_links(&storage.root_path, &mut shown);
@@ -262,6 +265,7 @@ fn backlog(args: &ReleaseBacklogArgs, root: &Path, renderer: &OutputRenderer) ->
         } else {
             "No open ticket without a release matched the query."
         });
+        emit_hints(&query, true, &resolved, &resolver, renderer);
         return Ok(());
     }
     for task in &shown {
@@ -270,6 +274,7 @@ fn backlog(args: &ReleaseBacklogArgs, root: &Path, renderer: &OutputRenderer) ->
     if total > shown.len() {
         renderer.emit_info(format_args!("Showing {} of {total}; raise --limit to see more.", shown.len()));
     }
+    emit_hints(&query, false, &resolved, &resolver, renderer);
     Ok(())
 }
 

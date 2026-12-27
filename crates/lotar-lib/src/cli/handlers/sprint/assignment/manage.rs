@@ -1,5 +1,4 @@
 use crate::errors::LoTaRResult;
-use jiff::Timestamp;
 use std::path::Path;
 
 use serde::Serialize;
@@ -212,7 +211,7 @@ impl Change<'_> {
 
         let (explicit, mut tasks) = split_assignment_inputs(&context.records, self.sprint, self.items, self.select.is_given());
         ProjectResolver::new(&resolver)?.resolve_numbers(&mut tasks, self.project)?;
-        tasks.extend(select_task_ids(self.select, &context.storage, &resolver, &resolved_config)?);
+        tasks.extend(select_task_ids(self.select, &context.storage, &resolver, &resolved_config, renderer)?);
         tasks.sort();
         tasks.dedup();
         sprint_assignment::ensure_tasks_chosen(&tasks, self.select.is_active())?;
@@ -303,11 +302,12 @@ pub(crate) fn select_task_ids(
     storage: &Storage,
     resolver: &TasksDirectoryResolver,
     config: &ResolvedConfig,
+    renderer: &OutputRenderer,
 ) -> LoTaRResult<Vec<String>> {
     if !args.is_active() {
         return Ok(Vec::new());
     }
-    let mut input = TaskQueryInput {
+    let input = TaskQueryInput {
         project: args.project.as_deref().map(|project| resolve_project_input(project, resolver.path.as_path())),
         status: args.status.clone(),
         priority: args.priority.clone(),
@@ -315,9 +315,7 @@ pub(crate) fn select_task_ids(
         tags: args.tag.clone(),
         ..TaskQueryInput::default()
     };
-    input.add_search(&crate::utils::search_syntax::parse(&args.select.join(" "))).map_err(|e| e.cli_message())?;
-    let query = input.resolve(config, resolver.path.as_path()).map_err(|e| e.cli_message())?;
-    Ok(crate::services::task_list::run(storage, &query, Timestamp::now()).into_iter().map(|(id, _)| id).collect())
+    crate::cli::handlers::selection::select_ids(input, &args.select.join(" "), storage, config, resolver, renderer)
 }
 
 #[derive(Debug, Serialize)]

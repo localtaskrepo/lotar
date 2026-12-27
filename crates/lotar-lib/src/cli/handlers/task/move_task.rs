@@ -1,8 +1,10 @@
 use crate::api_types::{TaskMoveRequest, TaskMoveResponse};
+use crate::cli::handlers::selection::select_ids;
 use crate::cli::handlers::task::context::TaskCommandContext;
 use crate::cli::{TaskMoveArgs, TaskRenumberArgs};
 use crate::errors::LoTaRResult;
 use crate::output::{OutputFormat, OutputRenderer};
+use crate::services::task_list::TaskQueryInput;
 use crate::services::task_move::RecordedMove;
 use crate::services::task_service::TaskService;
 use crate::workspace::TasksDirectoryResolver;
@@ -35,8 +37,7 @@ pub(crate) fn execute(args: &TaskMoveArgs, project: Option<&str>, resolver: &Tas
             search.push_str(&format!("project={} ", ctx.project_prefix_for(Some(prefix))));
         }
         search.push_str(select);
-        let selected = crate::services::task_list::select_ids(&ctx.storage, &ctx.config, ctx.storage_root(), &search).map_err(|e| e.cli_message())?;
-        ids.extend(selected);
+        ids.extend(select_ids(TaskQueryInput::default(), &search, &ctx.storage, &ctx.config, resolver, renderer)?);
     } else if ids.is_empty() {
         return Err("Name the tasks to move: task IDs, or --select '<query>' (e.g. --select 'tag:web')".into());
     }

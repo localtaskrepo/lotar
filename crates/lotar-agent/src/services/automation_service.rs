@@ -1151,6 +1151,19 @@ impl AutomationService {
     /// `query` narrows the tasks with the search syntax of `lotar list`.
     /// Each task's own project rules apply; disabled rules never run.
     pub fn run_manual(storage: &mut Storage, rule_names: &[String], query: Option<&str>, dry_run: bool) -> LoTaRResult<ManualRunReport> {
+        Self::run_manual_checked(storage, rule_names, query, dry_run, |_| Ok(()))
+    }
+
+    /// [`Self::run_manual`] on the tasks `check` accepts: it gets the very
+    /// tasks the rules run on, before the first action, and its error stops
+    /// the run (DEV-2063).
+    pub fn run_manual_checked(
+        storage: &mut Storage,
+        rule_names: &[String],
+        query: Option<&str>,
+        dry_run: bool,
+        check: impl FnOnce(&[(String, TaskDTO)]) -> LoTaRResult<()>,
+    ) -> LoTaRResult<ManualRunReport> {
         let tasks_dir = storage.root_path.clone();
         let base = resolve_config_for_project(&tasks_dir, None)?;
         let _least_busy = LeastBusyMemo::new();
@@ -1169,6 +1182,7 @@ impl AutomationService {
             }
             None => TaskService::list(storage, &crate::api_types::TaskListFilter::default()),
         };
+        check(&tasks)?;
         let checked = tasks.len();
         let wanted: Vec<String> = rule_names.iter().map(|name| name.trim().to_lowercase()).filter(|name| !name.is_empty()).collect();
         let active_sprints = compute_active_sprint_ids(storage);

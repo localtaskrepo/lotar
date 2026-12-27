@@ -28,6 +28,7 @@ pub mod priority;
 pub mod relationships;
 pub mod release;
 pub mod scan_handler;
+pub(crate) mod selection;
 pub mod serve_handler;
 pub mod sprint;
 pub mod stats;

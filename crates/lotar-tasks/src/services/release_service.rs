@@ -482,17 +482,7 @@ impl ReleaseService {
         tasks
     }
 
-    /// Open tickets in no release that a task query selects.
-    pub fn backlog(
-        storage: &Storage,
-        input: crate::services::task_list::TaskQueryInput,
-        config: &crate::config::types::ResolvedConfig,
-    ) -> Result<Vec<(String, TaskDTO)>, crate::services::task_list::TaskQueryError> {
-        let query = Self::backlog_input(input).resolve(config, &storage.root_path)?;
-        Ok(Self::run_backlog(storage, &query))
-    }
-
-    /// [`Self::backlog`] for a query resolved from [`Self::backlog_input`].
+    /// Open tickets in no release that a query from [`Self::backlog_input`] selects.
     pub fn run_backlog(storage: &Storage, query: &crate::services::task_list::TaskQuery) -> Vec<(String, TaskDTO)> {
         let mut tasks = crate::services::task_list::run(storage, query, Timestamp::now());
         tasks.retain(|(_, task)| !task.task_state.as_ref().is_some_and(|state| state.is_done));
