@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T18:32:52.722+00:00
-modified: 2026-12-27T19:53:16.176441+00:00
+modified: 2026-12-27T20:10:52.961909+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -67,6 +67,37 @@ comments:
       reason: merge runs them
     next: Merge through the normal gates
   job: job-20261227T183918.502Z-40
+- date: 2026-12-27T20:10:51.492453+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2144` is in `main`.
+
+    - Rebased `agent/DEV-2144` onto `main` (`80332efd3349`): `150956dfa347`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 18 min on `150956dfa347`: https://github.com/localtaskrepo/lotar/actions/runs/52162778210
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2144` onto `main` (`e57fa9d5b069`): `4750040cae37`
+    - The CI run passed on `150956dfa347`, and the rebase onto `main` was clean: `4750040cae37` landed without a new run
+    - Fast-forwarded `main` to `4750040cae37`
+    - Amended the pending `.tasks` changes into the merged commit: `494d902ee6dd`
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/2147.yml
+    ```
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 494d902ee
+      what: 'DEV-2144 MCP bulk tools: a ticket named twice in ids gets the comment or the added description text twice'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52162778210, on `150956dfa347` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52162778210, on `150956dfa347` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52162778210, on `150956dfa347` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad9ec1d1635ee7e8bd63766610d6588c30af5d16b51ddd099b0618ddde700482c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad62445f427c9ceb50872b568a4267d28680420f4e90cfb0f0464a57196148689
@@ -98,7 +129,7 @@ description: |-
 tags:
 - mcp
 - spare
-- job-paused
+- live-pending
 history:
 - at: 2026-12-27T18:32:58.386455+00:00
   actor: claude
@@ -175,4 +206,10 @@ history:
   - field: tags
     old: mcp, spare
     new: mcp, spare, job-paused
+- at: 2026-12-27T20:10:52.961909+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: mcp, spare, job-paused
+    new: mcp, spare, live-pending
 fix_provider: claude

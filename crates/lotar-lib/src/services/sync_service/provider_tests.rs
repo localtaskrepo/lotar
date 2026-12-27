@@ -749,6 +749,120 @@ mod shared_references {
     }
 }
 
+/// DEV-2140: a pull listed the project and checked every task file again for each of its tasks.
+mod read_cost {
+    use super::*;
+    use crate::storage::layout::entries_read;
+    use crate::storage::task_index::file_key_count;
+
+    const TASKS: u64 = 150;
+
+    #[test]
+    fn a_pull_reads_the_project_a_fixed_number_of_times() {
+        let (_temp, resolver, remote) = workspace(SyncProvider::Github);
+        let project = resolver.path.join("TEST");
+        fs::create_dir_all(project.join("@archive")).unwrap();
+        for number in 1..=TASKS {
+            let (folder, extra) = match number % 5 {
+                0 => ("@archive/", ""),
+                1 => ("", "deleted_at: 2026-07-02T00:00:00Z\n"),
+                2 => ("", "deleted_at: 2026-07-02T00:00:00Z\nmoved_to: OPS-1\n"),
+                _ => ("", ""),
+            };
+            let task = format!("title: T\nstatus: Todo\ncreated: 2026-07-01T00:00:00Z\n{extra}references:\n  - github: org/repo#{number}\n");
+            fs::write(project.join(format!("{folder}{number}.yml")), task).unwrap();
+        }
+        fs::create_dir_all(resolver.path.join("OPS")).unwrap();
+        fs::write(resolver.path.join("OPS/1.yml"), "title: Moved\nstatus: Todo\ncreated: 2026-07-01T00:00:00Z\n").unwrap();
+        // One archived, one deleted, one moved and one live task, each linked to an issue.
+        let api = MockApi::start(|_| ok(json!([5, 1, 2, 3].map(|number| json!({"number": number, "title": "T", "state": "open"})))));
+        let mut recorder = recorder(SyncDirection::Pull, true);
+        let mut journal = SyncJournal::open(&resolver.path, true).unwrap();
+
+        let before = (entries_read(), file_key_count());
+        perform_pull(
+            SyncTarget { resolver: &resolver, remote: &remote, task_id: None, dry_run: true },
+            "TEST",
+            None,
+            &api.client(SyncProvider::Github),
+            SyncSinks { recorder: &mut recorder, warnings: &mut Vec::new(), journal: &mut journal },
+        )
+        .unwrap();
+        let (entries, files) = (entries_read() - before.0, file_key_count() - before.1);
+
+        let matched: Vec<_> = recorder.entries.iter().map(|entry| (entry.task_id.as_deref(), entry.message.as_deref())).collect();
+        let expected = [
+            (Some("TEST-5"), Some("Local task is archived; skipped")),
+            (Some("TEST-1"), Some("Local task is deleted; skipped")),
+            (Some("TEST-2"), Some("Local task is deleted; skipped")),
+            (Some("TEST-3"), Some("No changes to apply")),
+        ];
+        assert_eq!(matched, expected);
+        assert!(entries < 10 * TASKS, "{entries} folder entries read for {TASKS} tasks");
+        assert!(files < 10 * TASKS, "{files} task files checked for {TASKS} tasks");
+    }
+
+    /// DEV-183: a moved ticket whose chain leads nowhere stops the pull before it writes.
+    #[test]
+    fn a_pull_stops_at_a_broken_or_looping_move() {
+        const STUB: &str = "title: T\nstatus: Todo\ncreated: 2026-07-01T00:00:00Z\ndeleted_at: 2026-07-02T00:00:00Z\n";
+        for (target, expected) in [(None, "which no longer exists"), (Some("TEST-2"), "loop")] {
+            let (_temp, resolver, mut remote) = workspace(SyncProvider::Github);
+            remote.mapping.insert("title".into(), SyncFieldMapping::Simple("title".into()));
+            for project in ["TEST", "OPS"] {
+                fs::create_dir_all(resolver.path.join(project)).unwrap();
+            }
+            let live = "title: Local title\nstatus: Todo\ncreated: 2026-07-01T00:00:00Z\nreferences:\n  - github: org/repo#1\n";
+            fs::write(resolver.path.join("TEST/1.yml"), live).unwrap();
+            fs::write(resolver.path.join("TEST/2.yml"), format!("{STUB}moved_to: OPS-1\nreferences:\n  - github: org/repo#2\n")).unwrap();
+            if let Some(target) = target {
+                fs::write(resolver.path.join("OPS/1.yml"), format!("{STUB}moved_to: {target}\n")).unwrap();
+            }
+            let api = MockApi::start(|_| ok(json!([1, 2, 3].map(|number| json!({"number": number, "title": "Remote title", "state": "open"})))));
+            let mut recorder = recorder(SyncDirection::Pull, false);
+            let mut journal = SyncJournal::open(&resolver.path, false).unwrap();
+            let error = perform_pull(
+                SyncTarget { resolver: &resolver, remote: &remote, task_id: None, dry_run: false },
+                "TEST",
+                None,
+                &api.client(SyncProvider::Github),
+                SyncSinks { recorder: &mut recorder, warnings: &mut Vec::new(), journal: &mut journal },
+            )
+            .unwrap_err()
+            .to_string();
+            assert!(error.contains("TEST-2") && error.contains(expected), "{error}");
+            assert!(recorder.entries.is_empty(), "{expected}");
+            assert_eq!(fs::read_to_string(resolver.path.join("TEST/1.yml")).unwrap(), live);
+            assert!(!resolver.path.join("TEST/3.yml").exists(), "{expected}");
+        }
+    }
+
+    /// Neither copy can be told to be the issue's task, so the pull changes none.
+    #[test]
+    fn a_pull_refuses_an_id_stored_in_two_workspace_roots() {
+        let (temp, mut resolver, remote) = workspace(SyncProvider::Github);
+        let config = fs::read(crate::utils::paths::global_config_path(temp.path())).unwrap();
+        for root in [".tasks", "nested/.tasks"].map(|root| temp.path().join(root)) {
+            fs::create_dir_all(root.join("TEST")).unwrap();
+            fs::write(crate::utils::paths::global_config_path(&root), &config).unwrap();
+            fs::write(root.join("TEST/1.yml"), "title: T\nstatus: Todo\ncreated: 2026-07-01T00:00:00Z\n").unwrap();
+        }
+        resolver.path = temp.path().join(".tasks");
+        let api = MockApi::start(|_| ok(json!([])));
+        let mut journal = SyncJournal::open(&resolver.path, true).unwrap();
+        let error = perform_pull(
+            SyncTarget { resolver: &resolver, remote: &remote, task_id: None, dry_run: true },
+            "TEST",
+            None,
+            &api.client(SyncProvider::Github),
+            SyncSinks { recorder: &mut recorder(SyncDirection::Pull, true), warnings: &mut Vec::new(), journal: &mut journal },
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(error.contains("TEST-1") && error.contains("multiple storage locations"), "{error}");
+    }
+}
+
 mod entry_points {
     use super::*;
 

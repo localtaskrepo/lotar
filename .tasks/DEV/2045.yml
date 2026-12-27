@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-27T09:00:47.463524+00:00
-modified: 2026-12-27T11:28:14.001448+00:00
+modified: 2026-12-27T20:13:53.674070+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -59,6 +59,9 @@ comments:
       reason: the merge runs them
     next: Review, then merge
   job: job-20261227T105347.677Z-1
+- date: 2026-12-27T20:13:53.674070+00:00
+  author: automation
+  text: 'T3 Code runs the thread https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A317127319ed8df4e128f3d71a63bb19e761374cfed52c21b01d0e3a9dcf34bf9 of the job job-20261227T110711.968Z-8 again, with no lotar job (it resumed a turn a restart or a usage limit cut off, or someone wrote in the thread). lotar takes it over as the job job-20261227T201353.650Z-9: DEV-2045 goes back to @review, and the job''s end rules run when the thread''s run ends.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af99ce38df8ba72bc70a054e2b88d65cb11078dd3eb448c964da3b6cb3abf0a47
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A25f2b6dfdcff2c77c7a6d71d6a4bad28caaa6353a18f3be52df6f8beb8832f4d

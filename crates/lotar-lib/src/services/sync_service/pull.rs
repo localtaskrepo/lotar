@@ -142,12 +142,24 @@ pub(super) fn perform_pull(target: SyncTarget<'_>, project: &str, project_name: 
     // project matches the deleted stub here and is skipped, rather than being
     // imported again or synced into the other project.
     let mut tasks = TaskService::list_with_moved(&storage, &filter);
-    for (id, task) in &mut tasks {
-        task.id = canonical_sync_task_id(&resolver.path, project, &task.id)?;
-        if !matches!(crate::storage::moves::follow(&resolver.path, &task.id), Ok(Some(_))) {
-            *task = TaskService::get_including_deleted(&storage, &task.id, None)?;
+    {
+        // The list just read every task; checking their IDs lists the
+        // project's folders once, not once per task (DEV-2140).
+        let _files = crate::storage::layout::TaskFilesMemo::open();
+        let mut seen = HashSet::new();
+        for (id, task) in &mut tasks {
+            task.id = canonical_sync_task_id(&resolver.path, project, &task.id)?;
+            // The list has an ID stored in two workspace roots twice.
+            if !seen.insert(task.id.clone()) {
+                return Err(match storage.resolve_task_location(&task.id) {
+                    Err(ambiguous) => LoTaRError::ValidationError(ambiguous.to_string()),
+                    Ok(_) => LoTaRError::InvalidTaskId(task.id.clone()),
+                });
+            }
+            // A move that leads nowhere stops the pull before it writes (DEV-183).
+            crate::storage::moves::follow(&resolver.path, &task.id).map_err(|err| LoTaRError::TaskNotFound(err.to_string()))?;
+            id.clone_from(&task.id);
         }
-        id.clone_from(&task.id);
     }
     let mut tasks_by_id: HashMap<String, TaskDTO> = HashMap::new();
     for (_id, task) in &tasks {
