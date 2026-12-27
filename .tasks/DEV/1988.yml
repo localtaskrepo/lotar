@@ -1,15 +1,17 @@
 title: 'Jira select, multi-select, number and components fields don''t sync: a pull skips or deletes the local value, a push sends plain text'
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T05:01:15.510201+00:00
-modified: 2026-12-27T05:01:34.508121+00:00
+modified: 2026-12-27T05:11:55.128168+00:00
 effort: 2.24pt
 relationships:
   related:
   - DEV-1987
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4355318c1b2fa7b161e77c2ddf6426b254b2e85b924c1844237eb4bb8c6e0b36
 description: |-
   A Jira select, multi-select, number or components field in a remote's `mapping` doesn't sync. A pull leaves the value out without a word, and with `when_empty: clear` it deletes the local value although Jira has one. A push sends plain text, which isn't the format Jira documents. Found in DEV-1987 with `0.18.0-next.54` against a fake local Jira server; not tried on a real Jira site.
 
@@ -67,3 +69,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T05:11:53.758162+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T05:11:55.128168+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4355318c1b2fa7b161e77c2ddf6426b254b2e85b924c1844237eb4bb8c6e0b36

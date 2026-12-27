@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T04:33:53.687754+00:00
-modified: 2026-12-27T04:53:25.329286+00:00
+modified: 2026-12-27T05:11:03.838997+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -57,6 +57,30 @@ comments:
     - Not rerun: the fail-before check (the fix agent reports 4 of 5 failed before the fix; that matches the logic) and the full suites, which the merge runs.
     - No minor findings and no tickets filed.
   job: job-20261227T044302.749Z-38
+- date: 2026-12-27T05:11:02.715654+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1982` is in `main`.
+
+    - Rebased `agent/DEV-1982` onto `main` (`3e5b41cd70b5`): `145e77540a5b`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 17 min on `145e77540a5b`: https://github.com/localtaskrepo/lotar/actions/runs/52059398670
+    - Fast-forwarded `main` to `145e77540a5b`
+    - Amended the pending `.tasks` changes into the merged commit: `bf7498783770`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: bf7498783
+      what: DEV-1982 Removing a status, type or priority from the config is refused because of a deleted ticket, which can't be edited
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52059398670'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52059398670'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52059398670'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A26b6eff2242bb971a272015e1d7c6fe5a8c012c0cda6fa4514a2d0160bf07554
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abcd173300c2301c8bd92c8328eaf6805d91a82100af8e3dbed4239f1168d9bb0
@@ -96,7 +120,7 @@ description: |-
   - [x] "Validation & Conflict Detection" in `docs/help/config.md` says archived and deleted tickets don't count
 tags:
 - spare
-- job-paused
+- live-pending
 history:
 - at: 2026-12-27T04:33:58.420397+00:00
   actor: claude
@@ -173,4 +197,10 @@ history:
   - field: tags
     old: spare
     new: spare, job-paused
+- at: 2026-12-27T05:11:03.838997+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, job-paused
+    new: spare, live-pending
 fix_provider: claude

@@ -232,6 +232,19 @@ impl TestEnvironment {
             .stderr(predicate::str::contains(expected_warning));
     }
 
+    /// Helper to create task and expect no warning about the default priority
+    fn create_task_without_priority_warning(&self, project: &str, title: &str) {
+        crate::common::lotar_cmd()
+            .unwrap()
+            .current_dir(self.path())
+            .arg("add")
+            .arg(title)
+            .arg(format!("--project={project}"))
+            .assert()
+            .success()
+            .stderr(predicate::str::contains("default priority").not());
+    }
+
     /// Helper to create task without warnings
     fn create_task(&self, project: &str, title: &str) {
         crate::common::lotar_cmd().unwrap().current_dir(self.path()).arg("add").arg(title).arg(format!("--project={project}")).assert().success();
@@ -278,10 +291,49 @@ mod priority_smart_defaults {
 
         env.init_project("prio-fallback");
         env.set_config("prio-fallback", "issue_priorities", "Critical,High"); // No Medium
-        env.create_task_with_warning("prio-fallback", "Test priority fallback", "Warning: Global default priority 'Medium' is not in project priority list");
+        env.create_task_without_priority_warning("prio-fallback", "Test priority fallback");
 
         // Should fall back to first in list (Critical)
         env.assert_task_priority("prio-fallback", "Critical");
+    }
+
+    /// Only a `default.priority` some config sets is worth a warning, also
+    /// when it equals the built-in default (DEV-1978).
+    #[test]
+    fn test_priority_fallback_warns_only_for_a_configured_default() {
+        const WARNING: &str = "Warning: Global default priority 'Medium' is not in project priority list [P1, P2]";
+        let config = |env: &TestEnvironment, file: &str, extra: &str| {
+            let path = env.path().join(".tasks").join(file);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, extra).unwrap();
+        };
+        let global = "default.project: DEMO\n";
+        let project = "project.name: demo\nissue.priorities: [P1, P2]\n";
+        let set = "default.priority: Medium\n";
+
+        for (global_extra, project_extra) in [("", ""), (set, ""), ("", set)] {
+            let env = TestEnvironment::new();
+            config(&env, "config.yml", &format!("{global}{global_extra}"));
+            config(&env, "DEMO/config.yml", &format!("{project}{project_extra}"));
+            if global_extra.is_empty() && project_extra.is_empty() {
+                env.create_task_without_priority_warning("DEMO", "Built-in default");
+            } else {
+                env.create_task_with_warning("DEMO", "Configured default", WARNING);
+            }
+            env.assert_task_priority("DEMO", "P1");
+        }
+
+        // The environment and `--config` set it too.
+        let env = TestEnvironment::new();
+        config(&env, "config.yml", global);
+        config(&env, "DEMO/config.yml", project);
+        let add = || {
+            let mut cmd = crate::common::lotar_cmd().unwrap();
+            cmd.current_dir(env.path()).args(["add", "Configured default", "--project=DEMO"]);
+            cmd
+        };
+        add().env("LOTAR_DEFAULT_PRIORITY", "Medium").assert().success().stderr(predicate::str::contains(WARNING));
+        add().args(["--config", "default.priority=Medium"]).assert().success().stderr(predicate::str::contains(WARNING));
     }
 
     #[test]
@@ -389,7 +441,7 @@ mod combined_scenarios {
         env.set_config("mixed", "issue_states", "TODO,BLOCKED,DONE");
         env.set_config("mixed", "default_status", "BLOCKED");
 
-        env.create_task_with_warning("mixed", "Test mixed defaults", "Warning: Global default priority 'Medium' is not in project priority list");
+        env.create_task_without_priority_warning("mixed", "Test mixed defaults");
 
         // Should get fallback priority + explicit status
         env.assert_task_priority("mixed", "Critical");
@@ -443,7 +495,7 @@ mod edge_cases {
 
         env.init_project("single-prio");
         env.set_config("single-prio", "issue_priorities", "Critical"); // Only one option
-        env.create_task_with_warning("single-prio", "Test single priority", "Warning: Global default priority 'Medium' is not in project priority list");
+        env.create_task_without_priority_warning("single-prio", "Test single priority");
 
         // Should use the only available priority
         env.assert_task_priority("single-prio", "Critical");
@@ -471,7 +523,7 @@ mod edge_cases {
 
         // Create multiple tasks
         for i in 1..=3 {
-            env.create_task_with_warning("consistent", &format!("Test task {i}"), "Warning: Global default priority 'Medium' is not in project priority list");
+            env.create_task_without_priority_warning("consistent", &format!("Test task {i}"));
         }
 
         // All tasks should have consistent defaults

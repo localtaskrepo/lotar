@@ -186,7 +186,10 @@ impl AddHandler {
         // Priority
         let validated_priority = match args.priority {
             Some(priority) => validator.validate_priority(&priority).map_err(|e| format!("Priority validation failed: {}", e))?,
-            None => crate::utils::task_intel::infer_priority_from_branch(&config).unwrap_or_else(|| Self::get_default_priority(&config)),
+            None => crate::utils::task_intel::infer_priority_from_branch(&config).unwrap_or_else(|| {
+                let is_set = || crate::config::resolution::default_priority_is_set(&resolver.path, effective_project.as_deref());
+                Self::get_default_priority(&config, is_set)
+            }),
         };
 
         // Validate assignee if provided
@@ -729,10 +732,11 @@ impl AddHandler {
     }
 
     /// The priority of a ticket added without one, with a warning when
-    /// `default.priority` isn't in the project's list.
-    fn get_default_priority(config: &ResolvedConfig) -> Priority {
+    /// `default.priority` is set but isn't in the project's list. `is_set`
+    /// tells a configured value from the built-in one.
+    fn get_default_priority(config: &ResolvedConfig, is_set: impl FnOnce() -> bool) -> Priority {
         let Some(priority) = config.effective_default_priority() else { Self::exit_on_empty_list("priority") };
-        if !priority.eq_ignore_case(config.default_priority.as_str()) {
+        if !priority.eq_ignore_case(config.default_priority.as_str()) && is_set() {
             Self::warn_logger().log_warn(format_args!(
                 "Warning: Global default priority '{}' is not in project priority list [{}]. Using first configured value.",
                 config.default_priority,
@@ -773,7 +777,7 @@ pub mod test_support {
 
     /// Expose default priority selection for integration tests
     pub fn default_priority(config: &ResolvedConfig) -> Priority {
-        AddHandler::get_default_priority(config)
+        AddHandler::get_default_priority(config, || true)
     }
 
     /// Expose default status selection for integration tests

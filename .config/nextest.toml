@@ -124,6 +124,7 @@ test(=agent_automation_integration_test::auto_queue_assignment_handles_cancel_ac
 + test(/^services::agent_job_service::merge::tests::(a_push_that_times_out|a_hooks_wait_for|cancelling_the_job_ends_the_push)/)
 + test(=services::agent_job_service::check_lock::tests::the_holder_answers_within_a_few_milliseconds)
 + test(=services::agent_job_service::tests::terminate_child_kills_a_runner_that_ignores_sigterm_with_its_children)
++ test(=dev1753_worker_priority_test::a_background_worker_hands_its_queue_to_the_servers_worker_after_an_upgrade)
 + test(=services::agent_queue_service::tests::a_full_queue_is_looked_at_once_per_change_not_each_poll)
 """
 test-group = 'wall-clock'

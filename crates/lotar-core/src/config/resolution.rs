@@ -768,6 +768,22 @@ fn env_layer_keys(snapshot: &crate::config::env_overrides::EnvOverrideSnapshot) 
     LayerKeys::from_fields(snapshot.applied_fields().iter().copied())
 }
 
+/// Whether any layer sets `default.priority`, also to the built-in value: a
+/// resolved config holds one either way (DEV-1978).
+pub fn default_priority_is_set(tasks_dir: &Path, project: Option<&str>) -> bool {
+    const FIELD: &str = "default_priority";
+    let in_project = || {
+        let config = crate::config::persistence::load_project_config_from_dir(project?, tasks_dir).ok()?;
+        config.default_priority
+    };
+    LayerKeys::from_file(&crate::utils::paths::global_config_path(tasks_dir)).has(FIELD)
+        || in_project().is_some()
+        || home_layer_keys().has(FIELD)
+        || crate::config::instance::layer_keys(tasks_dir).has(FIELD)
+        || env_layer_keys(&crate::config::env_overrides::capture_env_override_snapshot_in(tasks_dir)).has(FIELD)
+        || active_cli_layer().is_some_and(|(_, keys)| keys.has(FIELD))
+}
+
 /// How a layer's field replaces the value below it (DEV-1211): one rule per
 /// kind of field, so a new field is one name in a list, not a hand-written
 /// `if` in each merge. `$layer` is moved from field by field.
