@@ -645,21 +645,22 @@ pub fn config_for_project(tasks_dir: &Path, project: Option<&str>) -> Result<Res
 /// lotar can't read, such as a home config an agent's sandbox denies
 /// (DEV-1170): an edit without its agent profiles rewrites `@profile` values.
 pub fn config_for_project_strict(tasks_dir: &Path, project: Option<&str>) -> Result<ResolvedConfig, ConfigError> {
-    let check = |result: Result<_, ConfigError>, what: &str| match result {
+    // A parse error names the file itself; a read error needs `place`.
+    let check = |result: Result<_, ConfigError>, what: &str, place: &str| match result {
         Ok(_) | Err(ConfigError::FileNotFound(_)) => Ok(()),
         Err(ConfigError::ParseError(detail)) => Err(ConfigError::ParseError(format!("Invalid {what}: {detail}"))),
         Err(ConfigError::Io(err)) => {
-            let detail = format!("Can't read {what}: {err}. Rerun outside the agent's sandbox or fix the file's permissions");
+            let detail = format!("Can't read {what}{place}: {err}. Rerun outside the agent's sandbox or fix the file's permissions");
             Err(ConfigError::Io(std::io::Error::new(err.kind(), detail)))
         }
         Err(err) => Err(ConfigError::ParseError(format!("Invalid {what}: {err}"))),
     };
-    check(crate::config::persistence::load_global_config(Some(tasks_dir)), "global config (.tasks/config.yml)")?;
+    check(crate::config::persistence::load_global_config(Some(tasks_dir)), "global config", " (.tasks/config.yml)")?;
     if let Some(instance) = crate::config::instance::layer_config(tasks_dir) {
-        check(instance, "instance config")?;
+        check(instance, "instance config", "")?;
     }
     if crate::config::persistence::home_config_honored() {
-        check(crate::config::persistence::load_home_config(), "home config (~/.lotar)")?;
+        check(crate::config::persistence::load_home_config(), "home config", " (~/.lotar)")?;
     }
     if let Some(prefix) = project.map(str::trim).filter(|p| !p.is_empty())
         && crate::utils::paths::project_config_path(tasks_dir, prefix).exists()

@@ -1,11 +1,10 @@
 title: A misspelled key in config.yml passes config validate and verify --strict, and the setting silently has no effect
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T08:09:42.629764+00:00
-modified: 2026-12-27T08:53:07.502478+00:00
+modified: 2026-12-27T09:18:49.466376+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -17,6 +16,8 @@ relationships:
   - DEV-2030
   - DEV-2036
   - DEV-2034
+  - DEV-1523
+  - DEV-2041
 comments:
 - date: 2026-12-27T08:25:51.899655+00:00
   author: claude
@@ -76,9 +77,48 @@ comments:
     Overlap with DEV-2034 (`af3fa347a`, files with a byte order mark): the branches merge without conflicts, but `unknown_keys` in `crates/lotar-core/src/config/unknown_keys.rs` parses the raw file text. A config file with the mark would then get no warnings about misspelled keys.
 
     Whichever lands second changes its `serde_yaml_ng::from_str::<Value>(content)` to `crate::utils::yaml::from_str::<Value>(content)`, the helper DEV-2034 adds.
+- date: 2026-12-27T09:12:22.877154+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2028` is in `main`.
+
+    - Rebased `agent/DEV-2028` onto `main` (`fbc794109bf7`): `c7719e48be3a`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `c7719e48be3a`: https://github.com/localtaskrepo/lotar/actions/runs/52084753053
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2028` onto `main` (`c2f06e48ef02`): `bdac4e0bfe6e`
+    - The CI run passed on `c7719e48be3a`, and the rebase onto `main` was clean: `bdac4e0bfe6e` landed without a new run
+    - Fast-forwarded `main` to `bdac4e0bfe6e`
+    - Amended the pending `.tasks` changes into the merged commit: `71fd9db94669`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 71fd9db94
+      what: DEV-2028 A misspelled key in config.yml passes config validate and verify --strict, and the setting silently has no effect
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52084753053, on `c7719e48be3a` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52084753053, on `c7719e48be3a` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52084753053, on `c7719e48be3a` before a clean rebase'
+- date: 2026-12-27T09:16:14.143316+00:00
+  author: automation
+  text: DEV-2028 is on main (`@localtaskrepo/lotar` at `71fd9db94`, `step lotar` at `71fd9db94`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 71fd9db94669088c7bb4669de7a89fb6ce6b09d0
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af236212673627bf592ab68bf3cc61a7b587275d0582b62d36b37a3981b973c0f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af18351a63b4beffa013fea5e93654e540966943eb0b448191d32d16a9d34e754
+releases:
+- 34
 description: |-
   A misspelled key in `.tasks/config.yml` or `.tasks/<PREFIX>/config.yml` is ignored, and no check says so. The setting silently has no effect. Found in the spare pass DEV-2026 with `0.18.0-next.57`.
 
@@ -223,4 +263,48 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2034"]}'
+- at: 2026-12-27T09:12:26.611819+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: config, spare
+    new: config, spare, live-pending
+- at: 2026-12-27T09:16:13.675401+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T09:16:14.543152+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T09:16:15.276648+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: config, spare, live-pending
+    new: config, spare, live-closing
+- at: 2026-12-27T09:16:17.145719+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T09:16:19.843043+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T09:16:20.451468+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: config, spare, live-closing
+    new: config, spare
+- at: 2026-12-27T09:18:49.466376+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2041"]}'
 fix_provider: claude

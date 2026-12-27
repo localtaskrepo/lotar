@@ -422,8 +422,8 @@ fn copy_from_project(tasks_root: &Path, source_prefix: &str, target: &mut Projec
         return Err(format!("Source project '{}' does not exist", source_prefix).into());
     }
     let text = fs::read_to_string(&source_path).map_err(|e| format!("Failed to read {}: {}", source_path.display(), e))?;
-    let parsed =
-        crate::config::normalization::parse_project_from_yaml_str(&target.project_name, &text).map_err(|e| format!("Failed to parse source config: {}", e))?;
+    let parsed = crate::config::normalization::parse_project_from_yaml_str(&target.project_name, &text)
+        .map_err(|e| format!("Failed to parse source config: {}", e.in_file(&source_path)))?;
 
     // Copy everything except identity fields (name, prefix handled by caller).
     builder::copy_statuses(target, &parsed, source_prefix, tasks_root)?;

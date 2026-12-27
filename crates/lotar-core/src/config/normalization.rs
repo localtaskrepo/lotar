@@ -253,7 +253,17 @@ fn refuse_removed_fields(input: &serde_yaml_ng::Mapping) -> Result<(), ConfigErr
 }
 
 fn parse_config<T: DeserializeOwned>(content: &str, defaults: Value) -> Result<T, ConfigError> {
-    let raw: Value = serde_yaml_ng::from_str(content).map_err(|_| ConfigError::ParseError("Invalid config YAML".into()))?;
+    // Only the parser's position: its message may quote credential values.
+    let raw: Value = serde_yaml_ng::from_str(content).map_err(|err| {
+        ConfigError::ParseError(match err.location() {
+            // Its position is where the mapping starts, not the second key.
+            Some(at) if err.to_string().contains("duplicate entry") => {
+                format!("Invalid config YAML at line {} column {}: a key appears twice in the mapping that starts there", at.line(), at.column())
+            }
+            Some(at) => format!("Invalid config YAML at line {} column {}", at.line(), at.column()),
+            None => "Invalid config YAML".into(),
+        })
+    })?;
     let raw = if raw.is_null()
         && content.lines().all(|line| {
             let line = line.trim();

@@ -1,17 +1,71 @@
 title: 'lotar scan skips source files that aren''t UTF-8 without saying so: their TODOs are missing and verify passes'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-shots'
 created: 2026-12-27T08:50:32.627724+00:00
-modified: 2026-12-27T09:09:58.034255+00:00
+modified: 2026-12-27T09:18:57.183270+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2038
+  - DEV-2028
+  - DEV-2042
+comments:
+- date: 2026-12-27T09:18:48.819943+00:00
+  author: claude
+  text: |-
+    Scan now reports every source file it can't read, with the reason, instead of skipping it silently.
+
+    - **Text:** the last line is `3 file(s) could not be read, their TODOs are missing`; `--detailed` lists each, such as `src/latin.js: not valid UTF-8`.
+    - **JSON and REST:** new field `unread_files` with `file` and `reason`. Exit code and `status` don't change. The Scan page shows the same count and list.
+    - **`lotar verify`:** warning `scan/unread` per file; never blocks, also with `--strict`.
+    - **UTF-16 without a byte order mark** is reported too. Plain English text in it counts as valid UTF-8, so `--reanchor` would have removed its tickets' code references; now they stay.
+    - **Also fixed:** `--reanchor` treated files in a folder without access as deleted and removed their references. Those stay now. The locked folder itself is not reported, only files scan can see.
+    - **Tests:** `crates/lotar-lib/tests/dev2041_unread_files_test.rs` (Latin-1, UTF-16, no permission), plus a UI and a smoke case. Docs: `docs/help/scan.md`, `verify.md`, `api-quick-reference.md`.
+    - **Overlap:** rebased onto `71fd9db94` (DEV-2028) without conflicts. DEV-2042 is changing titles and separators in `scanner.rs` and `scan_service.rs`, not file reading; whoever lands second rebases.
+
+    Scan page before (`0.18.0-next.57`) and after, both lists opened:
+
+    - 1920: [before light](attachment:scan-before-light-1920.7a1de234bc8c35775a458d49b73b9d16.png), [after light](attachment:scan-after-light-1920.05ef3c9d4fab13334f1f2f4fb0683f26.png), [before dark](attachment:scan-before-dark-1920.e96c931c383ee2044532fec455ddda04.png), [after dark](attachment:scan-after-dark-1920.ab594cd85011d40927f74ac9a676d86a.png)
+    - 1440: [before light](attachment:scan-before-light-1440.5e54f2d8bac7bc2b18ad01951810b8ab.png), [after light](attachment:scan-after-light-1440.49603241151ab7820303be836e2d33a4.png), [before dark](attachment:scan-before-dark-1440.8516fef332d1e74b517fe05ed2092166.png), [after dark](attachment:scan-after-dark-1440.ccdb3927ae193ac0592727b33df128f0.png)
+    - 390: [before light](attachment:scan-before-light-390.041d9e37502afa3764f9e09d1c3f33be.png), [after light](attachment:scan-after-light-390.2a6d38b6c7aab8ddb3fa2551bef917cd.png), [before dark](attachment:scan-before-dark-390.865791f2ba276df73bad8041ca5e4a76.png), [after dark](attachment:scan-after-dark-390.7f39330226d986fb1f14d516eceb8b04.png)
+
+    No sideways scrolling at 390 px. No durable guidance finding.
+  report:
+    commits:
+    - hash: db8571dd6
+      what: scan, REST, Scan page and verify report files scan can't read
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: 'cargo nextest run --cargo-profile dev (scan, verify, relocation, openapi and contract tests: 218)'
+      result: passed
+    - command: npm run test:changed -- --no-build (after npm run build:smoke; 2118 UI, 13 smoke)
+      result: passed
+    - command: full Rust and smoke suites
+      result: not_run
+      reason: the merge runs them
+    - command: agent-browser snapshot and Lighthouse
+      result: not_run
+      reason: the change adds one native details list, covered by the smoke spec
+    next: Review, then merge
+  job: job-20261227T085105.992Z-50
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A36ac22d9457ff44b9c1e5a341853e6def68708d5263948bd249655087b6f7135
+- attachment: scan-after-dark-1440.ccdb3927ae193ac0592727b33df128f0.png
+- attachment: scan-after-dark-1920.ab594cd85011d40927f74ac9a676d86a.png
+- attachment: scan-after-dark-390.7f39330226d986fb1f14d516eceb8b04.png
+- attachment: scan-after-light-1440.49603241151ab7820303be836e2d33a4.png
+- attachment: scan-after-light-1920.05ef3c9d4fab13334f1f2f4fb0683f26.png
+- attachment: scan-after-light-390.2a6d38b6c7aab8ddb3fa2551bef917cd.png
+- attachment: scan-before-dark-1440.8516fef332d1e74b517fe05ed2092166.png
+- attachment: scan-before-dark-1920.e96c931c383ee2044532fec455ddda04.png
+- attachment: scan-before-dark-390.865791f2ba276df73bad8041ca5e4a76.png
+- attachment: scan-before-light-1440.5e54f2d8bac7bc2b18ad01951810b8ab.png
+- attachment: scan-before-light-1920.7a1de234bc8c35775a458d49b73b9d16.png
+- attachment: scan-before-light-390.041d9e37502afa3764f9e09d1c3f33be.png
 description: |-
   `lotar scan` skips a source file that isn't valid UTF-8 without a word. One Latin-1 `é` in a comment, common in older C, C# or PHP code, hides every TODO in that file, and the scan still says `No TODO comments found` with exit code 0.
 
@@ -25,15 +79,16 @@ description: |-
 
   ## Done when
 
-  - [ ] A supported source file that scan can't read (not UTF-8, or no read permission) is reported, never silently skipped. Text output ends with one line giving the number of such files; `--detailed` lists each path with the reason.
-  - [ ] `lotar --format json scan` and the REST scan list them with path and reason, in a field of their own or in `partial_files`; the Scan page shows them. REST types, `docs/openapi.json` and the web types agree.
-  - [ ] `lotar verify` reports each as a warning that never blocks, like files read only in part.
-  - [ ] The exit code and `status` stay as they are for such a file alone, as for files read only in part. Findings in the other files are processed as before.
-  - [ ] Scan never writes to such a file, and its tickets' code references stay, also with `--reanchor`.
-  - [ ] Files that scan ignores (ignore files, `--exclude`, unsupported types) are not reported.
-  - [ ] Tests cover Latin-1, UTF-16 and an unreadable file (Unix); `docs/help/scan.md` describes the report.
+  - [x] A supported source file that scan can't read (not UTF-8, or no read permission) is reported, never silently skipped. Text output ends with one line giving the number of such files; `--detailed` lists each path with the reason.
+  - [x] `lotar --format json scan` and the REST scan list them with path and reason, in a field of their own or in `partial_files`; the Scan page shows them. REST types, `docs/openapi.json` and the web types agree.
+  - [x] `lotar verify` reports each as a warning that never blocks, like files read only in part.
+  - [x] The exit code and `status` stay as they are for such a file alone, as for files read only in part. Findings in the other files are processed as before.
+  - [x] Scan never writes to such a file, and its tickets' code references stay, also with `--reanchor`.
+  - [x] Files that scan ignores (ignore files, `--exclude`, unsupported types) are not reported.
+  - [x] Tests cover Latin-1, UTF-16 and an unreadable file (Unix); `docs/help/scan.md` describes the report.
 tags:
 - spare
+- ui
 history:
 - at: 2026-12-27T08:50:34.154284+00:00
   actor: claude
@@ -62,3 +117,119 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A36ac22d9457ff44b9c1e5a341853e6def68708d5263948bd249655087b6f7135
+- at: 2026-12-27T09:18:29.545809+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-after-dark-1440.ccdb3927ae193ac0592727b33df128f0.png
+- at: 2026-12-27T09:18:29.702445+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-after-dark-1920.ab594cd85011d40927f74ac9a676d86a.png
+- at: 2026-12-27T09:18:29.858821+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-after-dark-390.7f39330226d986fb1f14d516eceb8b04.png
+- at: 2026-12-27T09:18:30.015422+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-after-light-1440.49603241151ab7820303be836e2d33a4.png
+- at: 2026-12-27T09:18:30.167224+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-after-light-1920.05ef3c9d4fab13334f1f2f4fb0683f26.png
+- at: 2026-12-27T09:18:30.331638+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-after-light-390.2a6d38b6c7aab8ddb3fa2551bef917cd.png
+- at: 2026-12-27T09:18:30.480087+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-before-dark-1440.8516fef332d1e74b517fe05ed2092166.png
+- at: 2026-12-27T09:18:30.688824+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-before-dark-1920.e96c931c383ee2044532fec455ddda04.png
+- at: 2026-12-27T09:18:30.857491+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-before-dark-390.865791f2ba276df73bad8041ca5e4a76.png
+- at: 2026-12-27T09:18:31.041487+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-before-light-1440.5e54f2d8bac7bc2b18ad01951810b8ab.png
+- at: 2026-12-27T09:18:31.218011+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-before-light-1920.7a1de234bc8c35775a458d49b73b9d16.png
+- at: 2026-12-27T09:18:31.433+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-before-light-390.041d9e37502afa3764f9e09d1c3f33be.png
+- at: 2026-12-27T09:18:31.743704+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, ui
+- at: 2026-12-27T09:18:32.045296+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T09:18:32.330646+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T09:18:32.594952+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T09:18:32.867248+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T09:18:33.145082+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T09:18:33.382310+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T09:18:33.726829+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T09:18:49.466760+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2028","DEV-2042"]}'
+- at: 2026-12-27T09:18:57.183270+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+fix_provider: claude

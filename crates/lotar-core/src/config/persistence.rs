@@ -57,8 +57,11 @@ pub fn load_home_config() -> Result<GlobalConfig, ConfigError> {
     warn_insecure_home_config_permissions(&path);
     let mut loaded = load_config_file(&path);
     match &loaded {
-        Err(ConfigError::ParseError(detail)) => warn_ignored_home_config(&path, &format!("{detail}. Run lotar config validate")),
-        Err(ConfigError::Io(detail)) => warn_ignored_home_config(&path, &format!("{detail}. Rerun outside the agent's sandbox or fix the file's permissions")),
+        Err(ConfigError::ParseError(detail)) => warn_ignored_home_config("Home config", &format!("{detail}. Run lotar config validate")),
+        Err(ConfigError::Io(detail)) => warn_ignored_home_config(
+            &format!("Home config {}", path.display()),
+            &format!("{detail}. Rerun outside the agent's sandbox or fix the file's permissions"),
+        ),
         _ => {}
     }
     if let Ok(config) = &mut loaded {
@@ -69,13 +72,13 @@ pub fn load_home_config() -> Result<GlobalConfig, ConfigError> {
 
 /// A home config that does not parse (DEV-883) or can't be read, as in an agent sandbox that denies it (DEV-1170),
 /// is skipped as a whole, its agent profiles too: say so once per run.
-fn warn_ignored_home_config(path: &Path, detail: &str) {
+fn warn_ignored_home_config(what: &str, detail: &str) {
     static WARNED: std::sync::OnceLock<()> = std::sync::OnceLock::new();
     if WARNED.set(()).is_err() || crate::env::test_silent() {
         return;
     }
     let renderer = crate::output::OutputRenderer::new(crate::output::OutputFormat::Text, crate::output::LogLevel::Warn);
-    renderer.emit_warning(format!("Home config {} is ignored: {detail}.", path.display()));
+    renderer.emit_warning(format!("{what} is ignored: {detail}."));
 }
 
 /// Load home configuration with optional path override
@@ -170,7 +173,7 @@ pub fn load_project_config_from_dir(project_name: &str, tasks_dir: &Path) -> Res
     let content = fs::read_to_string(&path).map_err(|e| ConfigError::io("Failed to read project config", &e))?;
 
     // Prefer normalization-aware parse so dotted/nested canonical YAML is supported everywhere
-    crate::config::normalization::parse_project_from_yaml_str(project_name, &content)
+    crate::config::normalization::parse_project_from_yaml_str(project_name, &content).map_err(|err| err.in_file(&path))
 }
 
 /// Load configuration from a specific file path
@@ -182,7 +185,7 @@ fn load_config_file(path: &Path) -> Result<GlobalConfig, ConfigError> {
     })?;
 
     // Prefer normalization-aware parse so dotted/nested canonical YAML is supported everywhere
-    crate::config::normalization::parse_global_from_yaml_str(&content)
+    crate::config::normalization::parse_global_from_yaml_str(&content).map_err(|err| err.in_file(path))
 }
 
 /// Apply environment variable overrides to configuration

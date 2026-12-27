@@ -23,7 +23,8 @@ impl ConfigHandler {
             match std::fs::read_to_string(&global_config_path) {
                 Ok(content) => {
                     unknown_global_keys = unknown_keys(&content, true);
-                    crate::config::normalization::parse_global_from_yaml_str(&content).map_err(|e| format!("Failed to parse global config: {}", e))?
+                    crate::config::normalization::parse_global_from_yaml_str(&content)
+                        .map_err(|e| format!("Failed to parse global config: {}", e.in_file(&global_config_path)))?
                 }
                 Err(e) => {
                     return Err(format!("Failed to read global config file: {}", e).into());
@@ -58,7 +59,7 @@ impl ConfigHandler {
                 }
             }
             Err(crate::config::types::ConfigError::ParseError(detail)) => {
-                renderer.emit_error(format_args!("Invalid home config (~/.lotar): {detail}"));
+                renderer.emit_error(format_args!("Invalid home config: {detail}"));
                 has_errors = true;
             }
             Err(crate::config::types::ConfigError::Io(detail)) => {
@@ -70,12 +71,14 @@ impl ConfigHandler {
 
         // An instance config that doesn't parse fails writes in this folder (DEV-1303).
         if let Some(Err(err)) = crate::config::instance::layer_config(&resolver.path) {
-            let path = crate::config::instance::layer_root(&resolver.path).map(|root| crate::utils::paths::global_config_path(&root));
-            let path = path.map(|path| path.display().to_string()).unwrap_or_default();
             match err {
-                crate::config::types::ConfigError::Io(detail) => renderer.emit_error(format_args!("Can't read instance config ({path}): {detail}")),
-                crate::config::types::ConfigError::ParseError(detail) => renderer.emit_error(format_args!("Invalid instance config ({path}): {detail}")),
-                other => renderer.emit_error(format_args!("Invalid instance config ({path}): {other}")),
+                crate::config::types::ConfigError::Io(detail) => {
+                    let path = crate::config::instance::layer_root(&resolver.path).map(|root| crate::utils::paths::global_config_path(&root));
+                    let path = path.map(|path| path.display().to_string()).unwrap_or_default();
+                    renderer.emit_error(format_args!("Can't read instance config ({path}): {detail}"));
+                }
+                crate::config::types::ConfigError::ParseError(detail) => renderer.emit_error(format_args!("Invalid instance config: {detail}")),
+                other => renderer.emit_error(format_args!("Invalid instance config: {other}")),
             }
             has_errors = true;
         }
@@ -176,7 +179,7 @@ impl ConfigHandler {
                             }
                         }
                         Err(e) => {
-                            renderer.emit_error(format_args!("Could not parse project config YAML: {}", e));
+                            renderer.emit_error(format_args!("Could not parse project config YAML: {}", e.in_file(&project_config_path)));
                             has_errors = true;
                         }
                     },

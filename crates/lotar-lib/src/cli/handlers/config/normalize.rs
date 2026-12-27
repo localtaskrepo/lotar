@@ -28,7 +28,7 @@ impl ConfigHandler {
         let global_path = paths::global_config_path(tasks_dir);
         if (global || project.is_none()) && global_path.exists() {
             let current = read(&global_path)?;
-            let parsed = parse_global_from_yaml_str(&current)?;
+            let parsed = parse_global_from_yaml_str(&current).map_err(|err| err.in_file(&global_path))?;
             let unknown = unknown_keys(&current, true);
             // The same rule as the write: a port the file sets stays, also the default one.
             let options = GlobalYamlOptions { explicit_server_port: crate::config::persistence::global_config_sets_server_port(tasks_dir) };
@@ -59,7 +59,7 @@ impl ConfigHandler {
         for prefix in prefixes {
             let path = paths::project_config_path(tasks_dir, &prefix);
             let current = read(&path)?;
-            let parsed = parse_project_from_yaml_str(&prefix, &current)?;
+            let parsed = parse_project_from_yaml_str(&prefix, &current).map_err(|err| err.in_file(&path))?;
             let canonical = to_canonical_project_yaml(&parsed);
             let unknown = unknown_keys(&current, false);
             files.push(ConfigFile {

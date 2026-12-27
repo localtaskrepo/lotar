@@ -1,0 +1,56 @@
+title: Assigning @ME or @Me gives the ticket to a person named ME, where the list filter reads it as you
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T09:22:16.675860+00:00
+modified: 2026-12-27T09:22:47.701846+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2043
+description: |-
+  `lotar add "Three" --assignee @Me` assigns the ticket to a person named `Me`, not to you. The list filter reads the same word as you: `lotar list assignee:@ME` finds your tickets. So the ticket is missing from your own list, and nothing says so.
+
+  Seen with the installed `0.18.0-next.57` in scratch projects (git user `carol`):
+
+  - `lotar add --assignee @ME`, `lotar assignee 2 @Me` (`carol -> Me`) and `lotar task edit 2 --reporter @ME` store `ME` or `Me`.
+  - `POST /api/tasks/add` and `POST /api/tasks/update` do the same.
+  - `default.assignee: "@ME"` in the config and an automation rule with `set: { assignee: "@ME" }` do the same.
+  - With `strict_members` on, `ME` is also added to the project's `members`. With `auto.populate_members: false` the error names `ME`, which nobody typed.
+
+  Cause: `is_builtin_directive` in `crates/lotar-core/src/utils/member.rs` and `resolve_me_alias_for_project` in `crates/lotar-core/src/utils/identity.rs` compare with `@me` exactly, so `normalize_member_value` strips the `@`. The list (`crates/lotar-tasks/src/services/task_list.rs`), the add preview (`crates/lotar-lib/src/cli/handlers/mod.rs`) and the web task panel (`view/composables/useTaskPanelOwnership.ts`) ignore letter case.
+
+  Not tried: MCP writes, `lotar scan`, `lotar task move --assignee`. By the code they use the same helpers.
+
+  ## Done when
+
+  - [ ] `@me` in any letter case, with spaces around it, is the current user as assignee and as reporter in `lotar add`, `lotar assignee`, `lotar status --assignee`, `lotar task edit`, REST and MCP writes.
+  - [ ] The same holds for `default.assignee` and `default.reporter` in the config, and for an automation rule's `set.assignee` and `set.reporter`; `lotar automation simulate` says so too.
+  - [ ] When no identity is found, `@ME` is refused as `@me` is, and nothing is saved.
+  - [ ] `me` without the `@` stays a person's name.
+  - [ ] An agent profile named `me`, if one is configured, behaves as it does today for `@me`.
+  - [ ] A failing test first, for the CLI, REST and a rule.
+  - [ ] `docs/help/assignee.md` (accepted formats) says that letter case doesn't matter.
+
+  Found in the spare pass DEV-2043.
+tags:
+- spare
+history:
+- at: 2026-12-27T09:22:18.641046+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T09:22:47.481108+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-27T09:22:47.701846+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

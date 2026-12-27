@@ -1,11 +1,11 @@
 title: 'Web UI: the sixth open tab of one browser never loads, because every tab holds its own event stream'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T07:42:03.285030+00:00
-modified: 2026-12-27T09:08:31.959631+00:00
+modified: 2026-12-27T09:14:31.692139+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -99,6 +99,35 @@ comments:
       reason: https://github.com/localtaskrepo/lotar/actions/runs/52081348892 (both attempts)
     next: 'Fix: make the 7 smoke tests pass with the shared worker on CI''s Linux Chromium, then merge again'
   job: job-20261227T081414.629Z-20
+- date: 2026-12-27T09:14:13.758291+00:00
+  author: claude
+  text: |-
+    The 7 smoke tests that stopped the merge pass now. The fault was in how the tests wait, not in the app.
+
+    - **Cause:** it also failed on this Mac, so it isn't only Linux. Playwright sees the shared worker's script request (`eventStreams-*.js`) start but never finish, so `waitForLoadState('networkidle')` waits forever. A probe with the worker switched off went idle in under 1 s; with it on, only that request was still open after 8 s.
+    - **Fix:** the smoke helpers `withBrowser` and `withPage` take `ownEventStream: true`, which gives each tab its own stream. The 5 specs that wait for `networkidle` use it; none of them tests live updates. `ui.many-tabs` still tests the shared worker. App code is unchanged since the last review.
+    - **Why it was missed:** `npm run test:changed` didn't pick these specs. `scripts/changed-tests.mjs` now picks every spec that waits for `networkidle` when a change touches a worker or stream, with a test. `.github/instructions/smoke.instructions.md` names the option.
+    - **Reading the diff:** most lines in 3 specs are only indented further; use `git diff -w`.
+    - **Overlap with main:** none; it merges cleanly.
+    - **Playwright:** a short search of its issues found no report of this. I haven't filed one.
+  report:
+    commits:
+    - hash: d4a639da1
+      what: shared event stream, now with the networkidle smoke specs fixed
+    checks:
+    - command: smoke, the 26 specs test:changed picks (83 tests)
+      result: passed
+    - command: UI unit, the 139 specs test:changed picks (1931 tests)
+      result: passed
+    - command: lint, run in parts
+      result: passed
+    - command: node --test scripts/tests/changed-tests.test.mjs
+      result: passed
+    - command: full smoke and test:agent
+      result: not_run
+      reason: the merge runs them on CI
+    next: Review the changes since 3ad2bdb90, then merge again
+  job: job-20261227T084954.299Z-49
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A04d13cc01e3e9e6764b7091337e5b61d6a6cbbe099711cf77ac969cfadd370d5
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acc3dcc8509af803fd97daab95fc9d17df9a86a66b587192f3cdd4de133461696
@@ -249,4 +278,13 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A459bb009518729cdd86ccf60d717ad0a85601922b4673e6782c76a8fcb3db9ad
+- at: 2026-12-27T09:14:31.692139+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
 fix_provider: claude

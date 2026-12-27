@@ -1,0 +1,73 @@
+title: An automation rule that sets assignee, due_date or tags to null does nothing and passes config validate
+status: InProgress
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T09:22:18.026878+00:00
+modified: 2026-12-27T09:23:02.634686+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2043
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3987f24073b20d4ad06d10b17324247a1216c8e58ec25635fafda7a91498d068
+description: |-
+  A rule with `set: { assignee: null }` leaves the assignee as it is. `lotar config validate --project AB` calls the rules valid, and when the rule runs nothing is printed or commented.
+
+  Null is what a person would write: for `assignee: none` lotar comments "To clear the field on a ticket, send an empty value or null", and `custom_fields: { area: null }` in the same rule does clear the field.
+
+  Seen with the installed `0.18.0-next.57` in scratch projects, with a rule on status `Done`:
+
+  | `set` | Result |
+  | --- | --- |
+  | `assignee: ""`, `due_date: ""`, `effort: ""` | cleared |
+  | `assignee: null`, `reporter: null`, `due_date: null`, `effort: null`, `tags: null` | nothing happens, no message |
+  | `priority: null`, `title: null` | nothing happens, no message |
+  | `custom_fields: { area: null }` | cleared |
+
+  Cause: `AutomationActionSet` in `crates/lotar-agent/src/automation/types.rs` reads each field as `Option<String>`, so null and a missing key are the same.
+
+  Proposal: null does what an empty value does. The rules' own files keep working; only a rule that names a field with null changes.
+
+  ## Done when
+
+  - [ ] `assignee`, `reporter`, `due_date`, `effort`, `description`, `tags` and `labels` with null (also `~` or nothing after the colon) in a rule's `set` do the same as the empty value (`""`, for tags `[]`), in event, job and manual rules.
+  - [ ] `status`, `priority`, `type` and `title`, which a ticket can't be without, with null: `lotar config validate` and `lotar verify` report the rule and the key, and when the rule runs that field is skipped with the same kind of comment as an invalid value; the rule's other actions still run.
+  - [ ] A key that isn't in the rule still changes nothing.
+  - [ ] `lotar automation simulate` shows the cleared field.
+  - [ ] Saving rules through `POST /api/automation/set` and the web UI's rule editor keeps a null as a clear and doesn't add one for a field left unset. Check first what the editor sends for an unset field.
+  - [ ] A failing test first, for a cleared assignee and a null priority.
+  - [ ] `docs/help/automation.md` says how a rule clears a field; `docs/openapi.json` agrees if the request's shape changes.
+
+  Found in the spare pass DEV-2043.
+tags:
+- spare
+history:
+- at: 2026-12-27T09:22:19.354230+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T09:22:49.341376+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-27T09:22:49.531201+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T09:23:01.377604+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T09:23:02.634686+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3987f24073b20d4ad06d10b17324247a1216c8e58ec25635fafda7a91498d068

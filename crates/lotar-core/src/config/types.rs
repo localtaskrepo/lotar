@@ -1002,6 +1002,16 @@ impl std::error::Error for ConfigError {
 }
 
 impl ConfigError {
+    /// The error of a config parsed from `path`, naming that file. A read
+    /// error stays as it is.
+    pub fn in_file(self, path: &std::path::Path) -> Self {
+        match self {
+            ConfigError::ParseError(detail) => ConfigError::ParseError(format!("{detail} ({})", path.display())),
+            ConfigError::PolicyError(detail) => ConfigError::PolicyError(format!("{detail} ({})", path.display())),
+            other => other,
+        }
+    }
+
     /// `err` with what failed in front of its message; its kind stays.
     pub(crate) fn io(context: &str, err: &std::io::Error) -> Self {
         ConfigError::Io(std::io::Error::new(err.kind(), format!("{context}: {err}")))

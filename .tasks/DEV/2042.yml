@@ -1,15 +1,52 @@
 title: lotar scan titles start with ':' or '-' when the comment has its [key=value] block before the colon
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T08:50:33.727089+00:00
-modified: 2026-12-27T08:51:13.465684+00:00
+modified: 2026-12-27T09:19:44.608107+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2038
+  - DEV-2041
+comments:
+- date: 2026-12-27T09:19:35.201682+00:00
+  author: claude
+  text: |-
+    Titles no longer start with the `:` or `-` behind a `[key=value]` block, and the edited line has no gap before the colon.
+
+    - **Titles:** `FIXME [priority=High] [tag=ui]: fix y` gives `fix y`, `TODO [tag=ui] - dash` gives `dash`, `TODO [tag=ui]:` gives `TODO in <file>:<line>`. `lotar scan` and REST share `coerce_entry_title` in `scan_service.rs`.
+    - **Source line:** with `scan.strip_attributes` on it becomes `# FIXME (BE-3): fix y`; off, the blocks stay as written.
+    - **Also changed:** the gap also goes for a `:` or `,` attached to a block inside the text: `fix [tag=ui]: later` becomes `fix: later`, before `fix : later`.
+    - **Also changed:** `TODO: [tag=ui] - dash` now gets the title `dash` too, as a separator behind the leading block.
+    - **Unchanged:** `x - y`, `- x [tag=ui]`, `--strict fails`, `[not metadata]: x`, `arr[0]: x`. Titles in the findings list still show the comment as written, as `docs/help/scan.md` says.
+    - **Test:** 12 comments through CLI and REST, strip on and off, each scanned twice (the second scan changes nothing). It fails without the fix.
+    - **Docs:** `docs/help/scan.md` describes both rules.
+    - **Overlap:** none with `main`. DEV-2041 works on scan too; I told its thread which functions I change.
+  report:
+    commits:
+    - hash: 26e6cd697
+      what: drop the separator behind leading [key=value] blocks from titles, no gap before it in the source
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/scan/)'
+      result: passed
+      reason: 158 tests
+    - command: npm run test:changed
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+  job: job-20261227T085113.802Z-52
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1f32d2d1fe7ae4bd8a14d9f324cf39f696d2bb04ce5e1a14fde76b2e399d327d
 description: |-
   When a TODO comment has its `[key=value]` block between the signal word and the colon, the ticket's title starts with that colon.
 
@@ -27,12 +64,12 @@ description: |-
 
   ## Done when
 
-  - [ ] The three comments above give the expected titles, in `lotar scan` and the REST scan.
-  - [ ] With `scan.strip_attributes` on, the edited line is `# FIXME (BE-3): fix y`, without a space before the colon. With it off, the blocks stay in the source as written and the titles are the same.
-  - [ ] A comment with only a block and a separator (`// TODO [tag=ui]:`) gets the title `TODO in <file>:<line>`.
-  - [ ] Text elsewhere stays: `// TODO: x - y` keeps `x - y`, `[not metadata]` and `arr[0]` stay, and a colon later in the text stays.
-  - [ ] Titles of existing tickets don't change, and a second scan changes nothing.
-  - [ ] Tests cover these cases and fail without the fix; `docs/help/scan.md` still matches.
+  - [x] The three comments above give the expected titles, in `lotar scan` and the REST scan.
+  - [x] With `scan.strip_attributes` on, the edited line is `# FIXME (BE-3): fix y`, without a space before the colon. With it off, the blocks stay in the source as written and the titles are the same.
+  - [x] A comment with only a block and a separator (`// TODO [tag=ui]:`) gets the title `TODO in <file>:<line>`.
+  - [x] Text elsewhere stays: `// TODO: x - y` keeps `x - y`, `[not metadata]` and `arr[0]` stay, and a colon later in the text stays.
+  - [x] Titles of existing tickets don't change, and a second scan changes nothing.
+  - [x] Tests cover these cases and fail without the fix; `docs/help/scan.md` still matches.
 tags:
 - spare
 history:
@@ -52,3 +89,34 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T09:14:54.487836+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T09:14:56.015025+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1f32d2d1fe7ae4bd8a14d9f324cf39f696d2bb04ce5e1a14fde76b2e399d327d
+- at: 2026-12-27T09:18:49.467050+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2041"]}'
+- at: 2026-12-27T09:19:35.040304+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+- at: 2026-12-27T09:19:44.608107+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

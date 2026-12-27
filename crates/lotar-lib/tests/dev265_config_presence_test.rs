@@ -155,7 +155,8 @@ fn a_broken_instance_config_fails_add_without_writing() {
     let text = format!("{}{}", String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr));
     assert!(!output.status.success(), "validate fails too\n{text}");
     let named = hub.canonicalize().unwrap().join("config.yml");
-    assert!(text.contains(&format!("Invalid instance config ({})", named.display())), "names the file\n{text}");
+    let message = text.lines().find(|line| line.contains("Invalid instance config: Invalid config YAML at line ")).expect(&text);
+    assert_eq!(message.matches(&named.display().to_string()).count(), 1, "names the file once\n{text}");
     assert!(!text.contains("No errors in"), "{text}");
 }
 

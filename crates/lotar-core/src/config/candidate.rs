@@ -282,13 +282,20 @@ fn save_project(tasks_dir: &Path, prefix: &str, candidate: &ProjectConfig) -> Re
     crate::config::operations::save_project_config(tasks_dir, prefix, candidate)
 }
 
+fn malformed(what: &str, path: &Path, err: &ConfigError) -> ConfigError {
+    ConfigError::ParseError(match err {
+        ConfigError::Io(_) => format!("Malformed {what} at {} (required for validation): {err}", path.display()),
+        // A parse error names the file itself.
+        _ => format!("Malformed {what} (required for validation): {err}"),
+    })
+}
+
 /// Fail-closed loads of the configuration being modified or consulted.
 /// A missing file is a legitimate default base; a malformed file must block.
 fn load_global_base(tasks_dir: &Path) -> Result<GlobalConfig, ConfigError> {
     let path = crate::utils::paths::global_config_path(tasks_dir);
     if path.exists() {
-        crate::config::persistence::load_global_config(Some(tasks_dir))
-            .map_err(|e| ConfigError::ParseError(format!("Malformed global config {} (required for validation): {}", path.display(), e)))
+        crate::config::persistence::load_global_config(Some(tasks_dir)).map_err(|e| malformed("global config", &path, &e))
     } else {
         Ok(GlobalConfig::default())
     }
@@ -297,8 +304,7 @@ fn load_global_base(tasks_dir: &Path) -> Result<GlobalConfig, ConfigError> {
 fn load_project_base(tasks_dir: &Path, prefix: &str) -> Result<ProjectConfig, ConfigError> {
     let path = crate::utils::paths::project_config_path(tasks_dir, prefix);
     if path.exists() {
-        crate::config::persistence::load_project_config_from_dir(prefix, tasks_dir)
-            .map_err(|e| ConfigError::ParseError(format!("Malformed config for project '{}' at {} (required for validation): {}", prefix, path.display(), e)))
+        crate::config::persistence::load_project_config_from_dir(prefix, tasks_dir).map_err(|e| malformed(&format!("config for project '{prefix}'"), &path, &e))
     } else {
         Ok(ProjectConfig::new(prefix.to_string()))
     }

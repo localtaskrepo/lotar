@@ -1,15 +1,45 @@
 title: lotar stats churn and changed order equal tickets at random, so --limit shows different ones each run
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T08:50:31.526259+00:00
-modified: 2026-12-27T08:51:09.497372+00:00
+modified: 2026-12-27T09:17:37.694760+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2038
+comments:
+- date: 2026-12-27T09:17:27.908509+00:00
+  author: claude
+  text: |-
+    `lotar stats changed`, `churn`, `authors` and `activity` now list equal rows in a fixed order, so `--limit` keeps the same ones every run.
+
+    - Tickets tie by ID (`AL-2` before `AL-10`), using the existing `compare_task_ids`; authors by name, then email; `activity` groups by the name shown. The order before a tie is unchanged.
+    - Changed: the sorts in `services/git_history/activity.rs` and `run_churn` in `stats/history.rs`; `docs/help/stats.md` says how ties are ordered.
+    - `/api/activity/series` uses the same `activity` sort, so its ties are fixed too; its shape is the same.
+    - Five new tests in `stats_git_test.rs`, one per command (`activity` by author and by project), check JSON and text with a limit inside the tie. `--global` and `--project` are both covered, except `activity` by project (`--global` only). All five failed without the fix.
+    - `activity` by day or week has no tie test: two days or weeks can't share the same last commit time.
+    - No overlap: `main` has no newer commits, and no running thread's ticket is about these files.
+  report:
+    commits:
+    - hash: b36e02e84
+      what: ties in stats changed, churn, authors and activity get a fixed order
+    checks:
+    - command: cargo nextest stats_git_test, dev1788_local_days_test, dev1682_project_scope_test (32 tests)
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review
+  job: job-20261227T085110.738Z-51
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5ebdd01884982e8499272054e111512321e44f6e14cc444336ca1ff2b49ab68f
 description: |-
   `lotar stats changed` and `lotar stats churn` list tickets with equal values in a random order that changes from run to run. With `--limit` (default 20) the cut then keeps different tickets each time, so two runs on the same repo disagree.
 
@@ -21,12 +51,12 @@ description: |-
 
   ## Done when
 
-  - [ ] `stats changed`: newest change first as now, equal times by ticket ID (`AL-2` before `AL-10`).
-  - [ ] `stats churn`: most commits first, then newest, as now; the rest by ticket ID in the same order.
-  - [ ] `stats authors` and `stats activity` (every `--group-by`): current order, ties by the name or key shown; authors with the same name by email.
-  - [ ] The order is settled before `--limit` cuts, in text and JSON, with and without `--global`.
-  - [ ] Tests cover ties for all four commands with a limit that cuts through the tie, and fail without the fix.
-  - [ ] `docs/help/stats.md` says how ties are ordered.
+  - [x] `stats changed`: newest change first as now, equal times by ticket ID (`AL-2` before `AL-10`).
+  - [x] `stats churn`: most commits first, then newest, as now; the rest by ticket ID in the same order.
+  - [x] `stats authors` and `stats activity` (every `--group-by`): current order, ties by the name or key shown; authors with the same name by email.
+  - [x] The order is settled before `--limit` cuts, in text and JSON, with and without `--global`.
+  - [x] Tests cover ties for all four commands with a limit that cuts through the tie, and fail without the fix.
+  - [x] `docs/help/stats.md` says how ties are ordered.
 tags:
 - spare
 history:
@@ -46,3 +76,29 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T09:13:10.576275+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T09:13:12.054596+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5ebdd01884982e8499272054e111512321e44f6e14cc444336ca1ff2b49ab68f
+- at: 2026-12-27T09:17:27.636608+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+- at: 2026-12-27T09:17:37.694760+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

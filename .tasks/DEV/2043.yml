@@ -1,12 +1,61 @@
 title: 'Spare pass (2026-12-25T07, round 58): repo health and quality for @localtaskrepo/lotar'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-27T08:51:15.303788+00:00
-modified: 2026-12-27T08:51:17.009492+00:00
+modified: 2026-12-27T09:22:37.695863+00:00
 effort: 1.67pt
+relationships:
+  related:
+  - DEV-2046
+  - DEV-2047
+  - DEV-123
+  - DEV-1423
+comments:
+- date: 2026-12-27T09:22:27.515972+00:00
+  author: claude
+  text: |-
+    Two small bugs filed, about `@ME` and about `null` in automation rules; the security checks are clean. No code changed, so there is nothing to merge.
+
+    - **DEV-2046** (Low): `lotar assignee 2 @Me` gives the ticket to a person named `Me`. The list filter reads `@ME` as you. REST, the config default and automation rules have the same gap.
+    - **DEV-2047** (Low): a rule with `set: { assignee: null }` does nothing, and `lotar config validate` calls it valid. An empty value clears the field.
+    - **How tested:** the installed `0.18.0-next.57` in scratch projects: references and uploads, checkboxes, delete, archive, move, git history, changelog, due dates, effort, custom fields, members and automation rules, plus a few REST calls.
+
+    Looked at, not filed:
+    - **Dependencies:** 10 small npm updates, `tokio` 1.55, `notify` 9.0.1, `ureq` 3.6.1 and `mermaid` 13 wait for your monthly pass; TypeScript 7 is DEV-123.
+    - **`repos.ts`:** `AGENTS.md` at its 8 KB limit, `.tasks/DEV/automation.yml` 4 commits behind standards, DEV-1423 past its due date.
+
+    Not covered: the web UI, MCP calls (my one try failed on my own setup), sync, agent jobs, measured test coverage, a full comparison of docs and code. I didn't run the skills `security`, `major-upgrades` and `doc-drift`; `deslop` needs a code diff.
+
+    Filed: DEV-2046, DEV-2047
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: GitHub alerts (Dependabot, code scanning, secret scanning)
+      result: passed
+      reason: 0 open
+    - command: npx knip
+      result: failed
+      reason: 8 unused exported types, known from earlier passes
+    - command: node scripts/repos.ts lotar
+      result: failed
+      reason: 3 known lines, named in the comment
+    - command: CI on main
+      result: not_run
+      reason: QA and Coverage for the newest commit had not finished; CodeQL passed
+    - command: npm run lint, npm test, npm run smoke, scripts/scorecard.ts
+      result: not_run
+      reason: no code changed
+    next: None here; DEV-2046 and DEV-2047 wait for the planner
+  job: job-20261227T085117.260Z-53
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3e33024534d1fbabb5ae034737e71505fc9e0f2439d6035492bbecb5cc45ea54
 description: |-
   Spare-work pass (repo) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -38,3 +87,38 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T09:18:13.962390+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T09:18:15.647187+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3e33024534d1fbabb5ae034737e71505fc9e0f2439d6035492bbecb5cc45ea54
+- at: 2026-12-27T09:22:17.326046+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2046"]}'
+- at: 2026-12-27T09:22:18.460013+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2047"]}'
+- at: 2026-12-27T09:22:27.800368+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-1423"]}'
+- at: 2026-12-27T09:22:37.695863+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

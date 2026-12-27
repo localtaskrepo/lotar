@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-27T08:33:09.009983+00:00
-modified: 2026-12-27T09:01:00.336151+00:00
+modified: 2026-12-27T09:23:44.608803+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -42,6 +42,7 @@ comments:
   job: job-20261227T083311.047Z-37
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afedb598084d4f19bd750222f752522ab992a026f37b95572c0c6bd5f6983de9d
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab4832cf7c7f1e1a0ba403e0a626460ea0a647ff775c6c8f80cb31ae85df8127e
 description: |-
   An upgrade exit of `lotar serve` that lands just after a job completes drops that job's end rules: no review starts and the ticket stays InProgress on `@fix`.
 
@@ -102,4 +103,9 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-27T09:23:44.608803+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab4832cf7c7f1e1a0ba403e0a626460ea0a647ff775c6c8f80cb31ae85df8127e
 fix_provider: claude
