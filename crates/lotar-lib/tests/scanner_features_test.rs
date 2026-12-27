@@ -539,20 +539,27 @@ mod ticket_titles {
         let source = root.join("main.rs");
         std::fs::write(&source, text).unwrap();
         let count = text.lines().count();
-        if rest {
-            let resolver = TasksDirectoryResolver::resolve(Some(tasks.to_str().unwrap()), None).unwrap();
-            let request = ScanRequest {
-                paths: vec![source.to_string_lossy().to_string()],
-                project: Some("SAFE".into()),
-                strip_attributes: Some(strip),
-                ..Default::default()
-            };
-            let response = ScanService::run(&resolver, request).unwrap();
-            assert_eq!(response.summary.created, count, "{:?}", response.entries);
-        } else {
-            let strip = format!("--strip-attributes={strip}");
-            super::common::lotar_cmd().unwrap().current_dir(&root).args(["scan", "main.rs", &strip]).assert().success();
-        }
+        let run = |created: usize| {
+            if rest {
+                let resolver = TasksDirectoryResolver::resolve(Some(tasks.to_str().unwrap()), None).unwrap();
+                let request = ScanRequest {
+                    paths: vec![source.to_string_lossy().to_string()],
+                    project: Some("SAFE".into()),
+                    strip_attributes: Some(strip),
+                    ..Default::default()
+                };
+                let response = ScanService::run(&resolver, request).unwrap();
+                assert_eq!(response.summary.created, created, "{:?}", response.entries);
+            } else {
+                let strip = format!("--strip-attributes={strip}");
+                super::common::lotar_cmd().unwrap().current_dir(&root).args(["scan", "main.rs", &strip]).assert().success();
+            }
+            let tickets: Vec<_> = (1..=count).map(|n| std::fs::read_to_string(tasks.join(format!("SAFE/{n}.yml"))).unwrap()).collect();
+            assert!(!tasks.join(format!("SAFE/{}.yml", count + 1)).exists());
+            (tickets, std::fs::read_to_string(&source).unwrap())
+        };
+        let first = run(count);
+        assert_eq!(run(0), first, "a second scan changes nothing");
         let storage = Storage::new(&tasks);
         let tasks = (1..=count).map(|n| storage.get(&format!("SAFE-{n}"), "SAFE").unwrap()).collect();
         (tasks, std::fs::read_to_string(&source).unwrap())
@@ -571,6 +578,44 @@ mod ticket_titles {
                 assert!(titles[3].starts_with("TODO in ") && titles[3].ends_with("main.rs:4"), "{case}: {}", titles[3]);
                 assert_eq!(titles[4], "keep  this   spacing", "{case}");
                 assert_eq!(source.contains("[priority=high]"), !strip, "{case}: {source}");
+            }
+        }
+    }
+
+    /// DEV-2042: a separator behind the blocks is no part of the title, and
+    /// the edited line gets no gap before it.
+    #[test]
+    fn scan_titles_leave_out_the_separator_behind_leading_blocks() {
+        // Comment, title, and the edited line without and with its blocks.
+        const CASES: [(&str, &str, &str, &str); 12] = [
+            ("FIXME [priority=High] [tag=ui]: fix y", "fix y", "FIXME KEY: fix y", "FIXME KEY [priority=High] [tag=ui]: fix y"),
+            ("Bug [priority=high]: crashes", "crashes", "Bug KEY: crashes", "Bug KEY [priority=high]: crashes"),
+            ("TODO [tag=ui] - dash", "dash", "TODO KEY - dash", "TODO KEY [tag=ui] - dash"),
+            ("TODO [tag=ui]!: bang", "bang", "TODO KEY!: bang", "TODO KEY [tag=ui]!: bang"),
+            ("TODO [tag=ui]:", "", "TODO KEY:", "TODO KEY [tag=ui]:"),
+            ("TODO [tag=ui]: x: y - z", "x: y - z", "TODO KEY: x: y - z", "TODO KEY [tag=ui]: x: y - z"),
+            ("TODO [tag=ui] --strict fails", "--strict fails", "TODO KEY --strict fails", "TODO KEY [tag=ui] --strict fails"),
+            ("TODO: x - y", "x - y", "TODO KEY: x - y", "TODO KEY: x - y"),
+            ("TODO: - x [tag=ui]", "- x", "TODO KEY: - x", "TODO KEY: - x [tag=ui]"),
+            ("TODO: fix [tag=ui]: later", "fix: later", "TODO KEY: fix: later", "TODO KEY: fix [tag=ui]: later"),
+            ("TODO [not metadata]: x [tag=ui]", "[not metadata]: x", "TODO KEY [not metadata]: x", "TODO KEY [not metadata]: x [tag=ui]"),
+            ("TODO: arr[0]: x", "arr[0]: x", "TODO KEY: arr[0]: x", "TODO KEY: arr[0]: x"),
+        ];
+        let text: String = CASES.iter().map(|case| format!("// {}\n", case.0)).collect();
+        for rest in [false, true] {
+            for strip in [false, true] {
+                let (tasks, source) = scan(rest, strip, &text);
+                for (index, (task, line)) in tasks.iter().zip(source.lines()).enumerate() {
+                    let (comment, title, stripped, kept) = CASES[index];
+                    let case = format!("rest={rest} strip={strip} {comment}");
+                    if title.is_empty() {
+                        assert!(task.title.starts_with("TODO in ") && task.title.ends_with(&format!("main.rs:{}", index + 1)), "{case}: {}", task.title);
+                    } else {
+                        assert_eq!(task.title, title, "{case}");
+                    }
+                    let edited = if strip { stripped } else { kept };
+                    assert_eq!(line, format!("// {}", edited.replace("KEY", &format!("(SAFE-{})", index + 1))), "{case}");
+                }
             }
         }
     }

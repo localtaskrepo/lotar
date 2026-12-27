@@ -1,0 +1,51 @@
+title: A second process exit while a kept job end replays can drop its end rules or outcome
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T11:06:57.984835+00:00
+modified: 2026-12-27T11:07:20.911838+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2045
+  - DEV-1201
+description: |-
+  Found while fixing DEV-2045 (by reading the code, not reproduced):
+
+  - `replay_kept_job_ends` in `automation_service.rs` deletes the kept end's file before its rules run. By then the job's record is gone, so no takeover looks at the job again.
+  - An exit before the rules' checkpoint is saved loses the rules and the outcome. One after it, but before `end_and_take_outcome`, loses the outcome.
+  - It takes two exits: one that left the end behind, one during its replay (or one exit during the replay of an end kept for an unreadable config, DEV-1201).
+
+  Check: in `end_rules_an_exit_cut_off_run_once_in_the_next_process`, cut off the `recover_orphaned_jobs` call too (`exit_after_steps`), then run it again.
+
+  Done when:
+  - [ ] An exit during the replay of a kept job end leaves the rest of its rules and its outcome to the next look, each applied once
+tags:
+- health
+- spare
+custom_fields:
+  finding: serve:exit-during-kept-end-replay
+history:
+- at: 2026-12-27T11:06:58.704976+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1201"]}'
+- at: 2026-12-27T11:06:59.354826+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T11:07:20.733726+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-27T11:07:20.911838+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

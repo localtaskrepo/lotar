@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-27T09:22:16.675860+00:00
-modified: 2026-12-27T10:00:49.224250+00:00
+modified: 2026-12-27T11:01:46.983721+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -42,6 +42,7 @@ comments:
   job: job-20261227T092248.000Z-66
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa769bb7d7b5c51011b3a72f6931ae08d38f08f0cd6ab1f012ca7b584e1debb79
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa946b85c95a11d285b8f000d240e54a48208fdf46d8bd3149eeb70df3e8f7823
 description: |-
   `lotar add "Three" --assignee @Me` assigns the ticket to a person named `Me`, not to you. The list filter reads the same word as you: `lotar list assignee:@ME` finds your tickets. So the ticket is missing from your own list, and nothing says so.
 
@@ -69,6 +70,7 @@ description: |-
   Found in the spare pass DEV-2043.
 tags:
 - spare
+- job-paused
 history:
 - at: 2026-12-27T09:22:18.641046+00:00
   actor: claude
@@ -116,4 +118,15 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-27T11:01:40.600813+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa946b85c95a11d285b8f000d240e54a48208fdf46d8bd3149eeb70df3e8f7823
+- at: 2026-12-27T11:01:46.983721+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, job-paused
 fix_provider: claude

@@ -511,14 +511,15 @@ fn replace_line(
 
 /// The title of a ticket made from a finding, for the CLI and REST: the
 /// comment's text without its `[key=value]` blocks (they set the ticket's
-/// fields), or the finding's place when no text is left.
+/// fields) and the separator behind leading ones (DEV-2042), or the finding's place when no text is left.
 pub(crate) fn coerce_entry_title(title: &str, rel_path: &str, line: usize) -> String {
     let stripped = strip_bracket_attributes(title);
     let text = if stripped == title {
         title.trim().to_string()
     } else {
         // A title that lost a block gets single spaces throughout.
-        stripped.split_whitespace().collect::<Vec<_>>().join(" ")
+        let text = if title.starts_with('[') { scanner::Scanner::strip_title_separator(&stripped) } else { &stripped };
+        text.split_whitespace().collect::<Vec<_>>().join(" ")
     };
     if text.is_empty() { format!("TODO in {}:{}", rel_path, line) } else { text }
 }

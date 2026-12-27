@@ -1,16 +1,50 @@
 title: A mistake inside a sync remote's mapping passes config validate and sync check, and the field silently never syncs
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T09:56:04.078951+00:00
-modified: 2026-12-27T10:53:07.902125+00:00
+modified: 2026-12-27T11:01:32.101868+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2048
   - DEV-2028
+  - DEV-2047
+comments:
+- date: 2026-12-27T11:01:20.030495+00:00
+  author: claude
+  text: |-
+    Mistakes in a sync remote's mapping now get a warning in `config validate --project`, `verify` and `sync check`.
+
+    - **Local field:** a misspelled or undeclared name, with the nearest known one: `remotes.gh.mapping.titel: ... did you mean 'title'?`. Where any custom field is allowed, only near misses warn.
+    - **`values`:** a status, type or priority the project doesn't have. Leaving some out stays fine.
+    - **GitHub state:** anything but `open` or `closed` in `values`, `set` or `default`.
+    - Remotes from the global config are checked against each project, so one mistake there shows once per project in `verify`. A project folder without its own config is checked too.
+    - The Sync page's Validate button counts these warnings when the remote belongs to one project.
+    - A custom field in other letter case than declared (`Fixed_In` for `fixed_in`) warns too, because sync matches the exact spelling.
+    - Push and pull code is unchanged. The check is in `crates/lotar-core/src/config/validation/sync_mapping.rs`, the tests in `dev2052_sync_mapping_validation_test.rs` (6 of 7 failed before the fix).
+    - **Overlap:** none; `main` is one commit ahead (DEV-2047) and merges cleanly.
+  report:
+    commits:
+    - hash: '003504117'
+      what: sync mapping mistakes get a warning
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev2052_/) + test(/sync/) + test(/verify/) + test(/config/) + test(/docs|help/)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites (test:agent, smoke)
+      result: not_run
+      reason: the merge runs them
+    - command: sync check against real GitHub or Jira
+      result: not_run
+      reason: tested with a local stand-in for GitHub
+    next: Review and merge
+  job: job-20261227T095634.943Z-2
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8700eda2f7b7353a87cdce412f7c57e74274ed4a5c97cc3db8e3999facd93813
 description: |-
@@ -37,14 +71,14 @@ description: |-
 
   ## Done when
 
-  - [ ] Failing tests first: a misspelled local field, an unknown local status in `values`, and a GitHub `state` value other than `open` or `closed`.
-  - [ ] A key under `mapping` that is no built-in field (`title`, `description`, `status`, `priority`, `type`, `assignee`, `reporter`, `tags`, and the aliases the sync code accepts) and no custom field the project declares gets a warning with its path and the nearest known name when one is close. Where the project allows any custom field, only a name close to a built-in or declared one gets the warning.
-  - [ ] A local name in `values` of `status`, `type` or `priority` that the project doesn't have gets a warning that names it. Letter case doesn't matter, as in the sync itself.
-  - [ ] On a GitHub remote, a value for `state` (in `values`, `set` or `default`) other than `open` or `closed`, in any letter case, gets a warning that names the two.
-  - [ ] `lotar config validate --project` and `lotar verify` show these warnings, also for a remote inherited from the global config. The exit code of `config validate` stays 0; `verify --strict` blocks on them as on other warnings.
-  - [ ] `lotar sync check <remote>` shows the same warnings for the project it checks, and still succeeds when the connection works.
-  - [ ] A `values` list that leaves some statuses out stays free of warnings: that is allowed.
-  - [ ] What pull and push send doesn't change.
+  - [x] Failing tests first: a misspelled local field, an unknown local status in `values`, and a GitHub `state` value other than `open` or `closed`.
+  - [x] A key under `mapping` that is no built-in field (`title`, `description`, `status`, `priority`, `type`, `assignee`, `reporter`, `tags`, and the aliases the sync code accepts) and no custom field the project declares gets a warning with its path and the nearest known name when one is close. Where the project allows any custom field, only a name close to a built-in or declared one gets the warning.
+  - [x] A local name in `values` of `status`, `type` or `priority` that the project doesn't have gets a warning that names it. Letter case doesn't matter, as in the sync itself.
+  - [x] On a GitHub remote, a value for `state` (in `values`, `set` or `default`) other than `open` or `closed`, in any letter case, gets a warning that names the two.
+  - [x] `lotar config validate --project` and `lotar verify` show these warnings, also for a remote inherited from the global config. The exit code of `config validate` stays 0; `verify --strict` blocks on them as on other warnings.
+  - [x] `lotar sync check <remote>` shows the same warnings for the project it checks, and still succeeds when the connection works.
+  - [x] A `values` list that leaves some statuses out stays free of warnings: that is allowed.
+  - [x] What pull and push send doesn't change.
   - [ ] The examples in `docs/help/sync.md` and the `sync:jira` and `sync:github` scaffolds, uncommented, give no warning; `docs/help/sync.md` says what is checked.
 tags:
 - sync
@@ -78,3 +112,58 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8700eda2f7b7353a87cdce412f7c57e74274ed4a5c97cc3db8e3999facd93813
+- at: 2026-12-27T11:01:18.000404+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T11:01:18.267874+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T11:01:18.572338+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T11:01:18.821337+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T11:01:19.077162+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T11:01:19.319100+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T11:01:19.532558+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T11:01:19.801703+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T11:01:20.346497+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2047"]}'
+- at: 2026-12-27T11:01:32.101868+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

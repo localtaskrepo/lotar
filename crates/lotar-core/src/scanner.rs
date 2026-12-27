@@ -1121,7 +1121,9 @@ impl Scanner {
         self.match_signal_in_body(comment_body(comment)).map(|matched| matched.as_str())
     }
 
-    fn strip_title_separator(rest: &str) -> &str {
+    /// `rest`, the text after a signal word or its `[key=value]` blocks,
+    /// without the separator it starts with.
+    pub fn strip_title_separator(rest: &str) -> &str {
         let trimmed = rest.trim_start();
         let after_sep = if let Some(s) = trimmed.strip_prefix(':') {
             s

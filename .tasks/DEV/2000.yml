@@ -1,13 +1,15 @@
 title: Agent usage has no tokens or cost since all jobs run through T3 Code (2026-12-20)
-status: HelpNeeded
+status: Blocked
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T05:46:59.364099+00:00
-modified: 2026-12-27T10:30:56.138074+00:00
+modified: 2026-12-27T10:57:37.091048+00:00
 effort: 2.23pt
 relationships:
+  depends_on:
+  - harnessmux:HARN-352
   related:
   - DEV-1998
   - DEV-1999
@@ -58,9 +60,28 @@ comments:
     to: 2026-12-27T05:53:54.259350+00:00
     choice:
     - db
+- date: 2026-12-27T10:57:01.604936+00:00
+  author: claude
+  text: |-
+    **Your answer is recorded: harnessmux will read the tokens from T3's database. That work is HARN-352, and this ticket waits for it.** No code changed yet.
+
+    - **Why there:** harnessmux runs the T3 turns and ends each one with empty token counts. lotar only records what it gets.
+    - **HARN-352** has your decision, where the numbers are, and what must happen when the read fails: tokens stay empty, the log says why, the job goes on.
+    - **When it starts:** it is High and unassigned, so the planner starts it. I didn't start an agent on it myself.
+    - **Coverage:** 7,242 of 7,372 completed T3 runs since 2026-12-20 have full counts. The other 130 would stay without tokens.
+    - **Not counted:** tokens of subagents a job starts. T3 gives them without the cache split, so a price would be wrong. About 130 turns since 2026-12-20 had some.
+    - **Older jobs** stay without tokens; this covers new jobs only.
+  report:
+    checks:
+    - command: code checks
+      result: not_run
+      reason: no code changed
+    next: 'When HARN-352 is on harnessmux main: pin it in Cargo.toml, record the cache writes, compare one real job per provider with T3, update docs/help/agent.md'
+  job: job-20261227T105458.690Z-3
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6ff5ff055d2d01a9e88db0c8c5ec58af0c3de1a96453293c332137ab11f5be99
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afbc3cbe84655b5d18ef73791bd702a56d250be5606a89c51f43fbbf85efd02a3
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8afb901f164d9c0e8e80e42dab51bb258c430c75be353c85978c759f8e95fa9c
 description: |-
   Since 2026-12-20 every agent job on this Mac runs through T3 Code (1,632 jobs up to 2026-12-27), and none has token counts or a cost. `lotar agent usage`, Insights → Agents and a ticket's `agent_cost` have been empty since then.
 
@@ -70,19 +91,25 @@ description: |-
   - T3 Code 0.1.18 does record it. In `~/.t3/userdata/statev2.sqlite`, nearly every provider turn has a `turnTokenUsage` with input, cached, cache-creation and output tokens and the model.
   - `t3_thread_read` (view `activity`) doesn't return it, and `t3 usage` lists only `limits`, `tokens` (totals, per model and day) and `cost`. I found no supported way to read it per thread; other T3 tools and its event stream weren't checked for one.
 
-  **Limits:** the database is T3 Code's internal state, so reading it from lotar or harnessmux can break with any T3 update. Ask the owner before relying on it, and before sending T3 a feature request.
+  **Decided (owner, 2026-12-27):** "Answer: db (Yes, read T3's database (Claude, Codex, Antigravity))". No supported per-thread or per-turn reading exists, and T3 declined one (issue 43671, PR 51970). The database is T3 Code's internal format, so an update can break the reading; tokens then go empty again and jobs keep running.
+
+  **Now:** harnessmux HARN-352 does the reading; this ticket waits for it. Then the lotar part below.
 
   ## Done when
-  - [x] The ticket names the source to use, checked against the current T3 Code: a supported per-thread or per-turn reading, the provider's own session files, or none.
-  - [ ] If a supported source exists: a finished T3 job's line in `usage-history.jsonl` has its input, cached, cache-write and output tokens, checked with one real job per provider against T3's own numbers. A thread taken over or continued counts only this job's turns.
-  - [ ] Work needed in harnessmux is a ticket in its own backlog, linked here.
-  - [x] If no supported source exists: the options are put to the owner as one question.
-  - [ ] `docs/help/agent.md` ("T3 Code jobs often report turns only") matches the result.
-
-  **Source (checked 2026-12-26, T3 Code 0.1.18 and its `main`):** no supported per-thread or per-turn reading exists, and T3 declined one (issue 43671, PR 51970). The candidates and their limits are in the comments; the owner picks one.
+  - [x] The ticket names the source to use, checked against the current T3 Code.
+  - [x] The options are put to the owner as one question.
+  - [x] Work needed in harnessmux is a ticket in its own backlog, linked here (HARN-352).
+  - [ ] `Cargo.toml` pins a harnessmux commit with HARN-352, and its CI is green.
+  - [ ] A finished T3 job's line in `usage-history.jsonl` has its input (whole prompt, cache included), cached, cache-write and output tokens. Cache writes come from harnessmux's own field if HARN-352 adds one. A test covers it and fails before the change.
+  - [ ] One real job each on Claude, Codex and Antigravity matches T3's own numbers.
+  - [ ] A thread taken over or continued counts only this job's turns.
+  - [ ] When harnessmux reports no tokens, the job ends as today, without tokens or a list price, never with 0.
+  - [ ] `lotar agent usage` and the ticket's `agent_cost` show the job's tokens, and its list price where the model has a rate.
+  - [ ] `docs/help/agent.md` ("T3 Code jobs often report turns only") matches the result, including that subagents' tokens aren't counted.
 tags:
 - agents
 - spare
+- waits
 history:
 - at: 2026-12-27T05:47:00.504795+00:00
   actor: claude
@@ -174,4 +201,34 @@ history:
   - field: tags
     old: agents, spare, triaged
     new: agents, spare
+- at: 2026-12-27T10:55:01.571786+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-27T10:55:03.267822+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8afb901f164d9c0e8e80e42dab51bb258c430c75be353c85978c759f8e95fa9c
+- at: 2026-12-27T10:57:00.289575+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +12 -7 lines
+  - field: tags
+    old: agents, spare
+    new: agents, spare, waits
+- at: 2026-12-27T10:57:01.270466+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["harnessmux:HARN-352"]}'
+- at: 2026-12-27T10:57:37.091048+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
 fix_provider: claude

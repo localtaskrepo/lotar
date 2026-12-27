@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T09:44:52.676371+00:00
-modified: 2026-12-27T10:49:59.842572+00:00
+modified: 2026-12-27T10:58:13.742007+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -93,6 +93,26 @@ comments:
     - command: agent-browser snapshot -i on /automations and rule dialog
       result: passed
   job: job-20261227T103604.159Z-15
+- date: 2026-12-27T10:58:12.576438+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: rebasing `agent/DEV-2050` onto `main` conflicts in `view/__tests__/AutomationRulesEditor.spec.ts`, `view/components/automation/AutomationRuleActions.vue`; lotar aborted the rebase, `agent/DEV-2050` is unchanged.
+
+    - Rebased `agent/DEV-2050` onto `main` (`1f4227df1aff`): `da767c8512cd`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 17 min on `da767c8512cd`: https://github.com/localtaskrepo/lotar/actions/runs/52096467482
+    - `main` moved on during the checks: rebasing again
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52096467482'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52096467482'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52096467482'
+    next: The merge agent takes over in a new session
 references:
 - file: view/components/automation/AutomationRuleActions.vue
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3514055b57343fb45a84d42041a8e2bf0304535adaf75633327a715459418fcf
@@ -121,6 +141,7 @@ references:
 - attachment: automation-rules-after-light-1920.521c4ea24079adccadab1b6de25ca13b.png
 - attachment: automation-rules-after-light-390.07a53cfb6ec2d279825ee1857a830b4e.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac9958c1fb159c78881d9c1e5bf34c85629d5d7bbddf817beeccd4e7ae11994f8
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afea64c3646d298304d42450be1899f557496183b8a73ec4eacf5c35da1b8b4a1
 description: |-
   On the Automations page every rule has buttons named only "Edit", "Move up", "Move down", "Duplicate" and "Delete". In the rule dialog every action row has "Field to set" and "Remove action". Someone using a screen reader, or an agent reading the page, can't tell which rule or row a button belongs to.
 
@@ -340,4 +361,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2051"]}'
+- at: 2026-12-27T10:58:13.742007+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afea64c3646d298304d42450be1899f557496183b8a73ec4eacf5c35da1b8b4a1
 fix_provider: claude

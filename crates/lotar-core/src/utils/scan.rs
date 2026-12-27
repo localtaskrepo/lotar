@@ -132,7 +132,8 @@ pub fn strip_bracket_attributes(text: &str) -> String {
 /// The comment at `range` of `line` without its parsed metadata blocks, never
 /// touching the surrounding source. A removed block takes the blanks next to it
 /// along: one space stays before following text or the comment's closing token,
-/// none at the line's end (DEV-1772). Malformed blocks and nested source
+/// none at the line's end (DEV-1772) or before a `:` or `,` the block was
+/// attached to (DEV-2042). Malformed blocks and nested source
 /// expressions stay verbatim.
 pub(crate) fn strip_comment_attributes(line: &str, range: std::ops::Range<usize>) -> String {
     const BLANKS: [char; 2] = [' ', '\t'];
@@ -158,7 +159,8 @@ pub(crate) fn strip_comment_attributes(line: &str, range: std::ops::Range<usize>
                 let rest = after.trim_start_matches(BLANKS);
                 let spaced = text_end < out.len() || rest.len() < after.len();
                 out.truncate(text_end);
-                if spaced && (!rest.is_empty() || range.end < line.len()) {
+                let attached = [":", ",", "!:", "?:"].iter().any(|separator| after.starts_with(separator));
+                if spaced && !attached && (!rest.is_empty() || range.end < line.len()) {
                     out.push(' ');
                 }
                 copied = comment.len() - rest.len();

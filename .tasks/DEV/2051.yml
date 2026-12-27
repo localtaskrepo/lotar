@@ -1,11 +1,11 @@
 title: 'Phone: the rule dialog''s bottom bar squeezes the summary into a narrow column and hides the form'
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T09:44:53.543227+00:00
-modified: 2026-12-27T10:53:55.516627+00:00
+modified: 2026-12-27T11:10:32.462305+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -73,6 +73,30 @@ comments:
 - date: 2026-12-27T10:53:55.516627+00:00
   author: automation
   text: 'T3 Code runs the thread https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac1d91a26295f69903a97233e16f40c3c66e60671c63bdd1627eac3ced745c0c2 of the job job-20261227T105019.168Z-22 again, with no lotar job (it resumed a turn a restart or a usage limit cut off, or someone wrote in the thread). lotar takes it over as the job job-20261227T105355.501Z-2: DEV-2051 goes back to @review, and the job''s end rules run when the thread''s run ends.'
+- date: 2026-12-27T11:10:24.762727+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Reviewed `47bb39c7e` against `main` at `10133704e`, both files’ histories, DEV-2047 and DEV-2050. Only the phone footer in `view/components/automation/AutomationRuleDialog.vue:487` and its smoke test changed.
+    - Inspected 24 ticket shots and 12 fresh captures, light and dark at 390, 1440 and 1920 px. Desktop layout stayed intact.
+    - At 390 px, opened Edit directly on each rule card. Reverting the new styles in the browser reproduced the 85 px summary and 16 px form. With the fix the summary spans 292 px above Cancel and Update rule, leaving 536 px for the form. Both scroll independently to the end. Page width stayed 390 px.
+    - Worktree setup, lint, changed tests and both phone smoke tests passed. No findings or follow-ups.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run test:smoke:quick:agent -- smoke/tests/ui.phone-layout.smoke.spec.ts
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: merge runs them
+    next: Merge 47bb39c7e onto main
+  job: job-20261227T110737.718Z-9
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acbb1723afb4359aa587c65669f2b44436b0fab36074f74476819f36260ac8139
 - attachment: automation-rule-dialog-after-dark-1440.9bca6ef0747718f19ece863e3f9de2fb.png
@@ -100,6 +124,7 @@ references:
 - attachment: automation-rule-dialog-long-before-light-1920.19b207fa86b30b370fb8df220d8cde14.png
 - attachment: automation-rule-dialog-long-before-light-390.284986c9f24ec2c055955883a30545ec.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac1d91a26295f69903a97233e16f40c3c66e60671c63bdd1627eac3ced745c0c2
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af9a9cb95b364ca78e8f09dc516b779a222015500136d12cdb6a0fe87575e5263
 description: |-
   At 390 px the bottom bar of the "Edit automation rule" dialog puts the rule's summary in a column about 90 px wide beside the two buttons. A rule with six actions takes 12 lines there, so the bar covers about a third of the dialog and little of the form is visible.
 
@@ -301,5 +326,34 @@ history:
   changes:
   - field: tags
     old: ui, spare
+    new: ui, spare, job-paused
+- at: 2026-12-27T10:54:47.892198+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare, job-paused
+    new: ui, spare, job-paused, review-no-verdict
+- at: 2026-12-27T11:07:41.505671+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af9a9cb95b364ca78e8f09dc516b779a222015500136d12cdb6a0fe87575e5263
+- at: 2026-12-27T11:10:32.204152+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare, job-paused, review-no-verdict
+    new: ui, spare, job-paused, review-no-verdict, review-passed
+- at: 2026-12-27T11:10:32.462305+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, spare, job-paused, review-no-verdict, review-passed
     new: ui, spare, job-paused
 fix_provider: claude
