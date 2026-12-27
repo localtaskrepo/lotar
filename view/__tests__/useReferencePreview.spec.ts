@@ -1,5 +1,5 @@
 import { flushPromises } from '@vue/test-utils'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import { useReferencePreview } from '../composables/useReferencePreview'
 
@@ -42,5 +42,95 @@ describe('useReferencePreview', () => {
         await flushPromises()
         expect(referenceSnippet).toHaveBeenCalledTimes(2)
         expect(preview.hoveredReferenceSnippet.value?.lines[0]?.text).toBe('ONE line')
+    })
+
+    // DEV-2123: a failed "Show earlier/later lines" keeps the loaded lines and can be pressed again.
+    describe('when a request fails', () => {
+        function snippetOf(context: { before: number; after: number }) {
+            const start = 30 - context.before
+            const end = 30 + context.after
+            return {
+                path: 'src/lib.rs',
+                start_line: start,
+                end_line: end,
+                highlight_start: 30,
+                highlight_end: 30,
+                total_lines: 100,
+                lines: Array.from({ length: end - start + 1 }, (_, index) => ({
+                    number: start + index,
+                    text: `line ${start + index}`,
+                })),
+                has_more_before: true,
+                has_more_after: true,
+            }
+        }
+
+        beforeEach(() => {
+            referenceSnippet.mockReset()
+            referenceSnippet.mockImplementation(async (_code, context) =>
+                snippetOf(context as { before: number; after: number }),
+            )
+        })
+
+        it.each([
+            { direction: 'before' as const, range: { before: 10, after: 6 }, lines: [20, 36] },
+            { direction: 'after' as const, range: { before: 6, after: 10 }, lines: [24, 40] },
+        ])('keeps the lines and retries the same range ($direction)', async ({ direction, range, lines }) => {
+            const preview = useReferencePreview()
+            const shown = () => [
+                preview.hoveredReferenceSnippet.value?.start_line,
+                preview.hoveredReferenceSnippet.value?.end_line,
+            ]
+            const canExpand = () =>
+                direction === 'before'
+                    ? preview.hoveredReferenceCanExpandBefore.value
+                    : preview.hoveredReferenceCanExpandAfter.value
+
+            preview.onReferenceEnter('src/lib.rs')
+            await flushPromises()
+
+            referenceSnippet.mockRejectedValueOnce(new Error('Server unavailable'))
+            preview.expandReferenceSnippet('src/lib.rs', direction)
+            await flushPromises()
+            expect(referenceSnippet).toHaveBeenLastCalledWith('src/lib.rs', range, undefined)
+            expect(preview.hoveredReferenceError.value).toBe('Server unavailable')
+            expect(shown()).toEqual([24, 36])
+            expect(canExpand()).toBe(true)
+
+            // Hovering again shows the loaded lines without the old error, and asks for nothing.
+            preview.onReferenceEnter('src/lib.rs')
+            await flushPromises()
+            expect(preview.hoveredReferenceError.value).toBeNull()
+            expect(shown()).toEqual([24, 36])
+            expect(referenceSnippet).toHaveBeenCalledTimes(2)
+
+            referenceSnippet.mockRejectedValueOnce(new Error('Server unavailable'))
+            preview.expandReferenceSnippet('src/lib.rs', direction)
+            await flushPromises()
+            expect(preview.hoveredReferenceError.value).toBe('Server unavailable')
+
+            preview.expandReferenceSnippet('src/lib.rs', direction)
+            await flushPromises()
+            expect(referenceSnippet).toHaveBeenCalledTimes(4)
+            expect(referenceSnippet).toHaveBeenLastCalledWith('src/lib.rs', range, undefined)
+            expect(preview.hoveredReferenceError.value).toBeNull()
+            expect(shown()).toEqual(lines)
+        })
+
+        it('shows a failed first load and tries again on the next hover', async () => {
+            const preview = useReferencePreview()
+            referenceSnippet.mockRejectedValueOnce(new Error('Server unavailable'))
+            preview.onReferenceEnter('src/lib.rs')
+            await flushPromises()
+            expect(preview.hoveredReferenceError.value).toBe('Server unavailable')
+            expect(preview.hoveredReferenceSnippet.value).toBeNull()
+
+            preview.onReferenceEnter('src/lib.rs')
+            await flushPromises()
+            expect(referenceSnippet).toHaveBeenCalledTimes(2)
+            expect(referenceSnippet).toHaveBeenLastCalledWith('src/lib.rs', { before: 6, after: 6 }, undefined)
+            expect(preview.hoveredReferenceError.value).toBeNull()
+            expect(preview.hoveredReferenceSnippet.value?.start_line).toBe(24)
+        })
     })
 })

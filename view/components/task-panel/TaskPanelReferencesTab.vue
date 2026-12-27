@@ -159,10 +159,7 @@
                 Lines {{ hoveredReferenceSnippet.start_line }}–{{ hoveredReferenceSnippet.end_line }}
               </span>
             </div>
-            <p v-if="hoveredReferenceError" class="task-panel__reference-error">
-              {{ hoveredReferenceError }}
-            </p>
-            <UiLoader v-else-if="hoveredReferenceLoading" size="sm">Loading reference…</UiLoader>
+            <UiLoader v-if="hoveredReferenceLoading" size="sm">Loading reference…</UiLoader>
             <template v-else-if="hoveredReferenceSnippet">
               <div class="task-panel__reference-actions" v-if="hoveredReferenceCanExpand">
                 <UiButton
@@ -182,6 +179,10 @@
                   Show later lines
                 </UiButton>
               </div>
+              <!-- Below the buttons, so the one that failed stays under the pointer for a retry. -->
+              <p v-if="hoveredReferenceError" class="task-panel__reference-error">
+                {{ hoveredReferenceError }}
+              </p>
               <div class="task-panel__reference-snippet">
                 <div
                   v-for="line in hoveredReferenceSnippet.lines"
@@ -199,6 +200,9 @@
                 </div>
               </div>
             </template>
+            <p v-else-if="hoveredReferenceError" class="task-panel__reference-error">
+              {{ hoveredReferenceError }}
+            </p>
             <p v-else class="muted">No snippet preview available.</p>
           </div>
         </Transition>

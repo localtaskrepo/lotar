@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T16:25:07.441362+00:00
-modified: 2026-12-27T17:19:55.584994+00:00
+modified: 2026-12-27T17:39:32.703663+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -99,6 +99,37 @@ comments:
     - **Screenshots:** I read the fix agent's before and after shots: no problems. My own Chromium run, with this branch's UI built and comment answers held back, at 1920, 1440 and 390 px in light and dark: in all 6 the text typed while sending stayed in the field. The second comment editor stayed open with its text and Save stayed clickable. Comment 1 was saved. No sideways scroll.
     - No minor findings, no tickets filed.
   job: job-20261227T171438.198Z-9
+- date: 2026-12-27T17:39:31.461702+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2114` is in `main`.
+
+    - Rebased `agent/DEV-2114` onto `main` (`9e842a2244e2`): `7aeb361d8697`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 19 min on `7aeb361d8697`: https://github.com/localtaskrepo/lotar/actions/runs/52144101683
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2114` onto `main` (`a343d1a09ef5`): `03829b03477c`
+    - The CI run passed on `7aeb361d8697`, and the rebase onto `main` was clean: `03829b03477c` landed without a new run
+    - Fast-forwarded `main` to `03829b03477c`
+    - Amended the pending `.tasks` changes into the merged commit: `9f269089be04`
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/2122.yml
+    ```
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 9f269089b
+      what: 'DEV-2114 Task panel: text you type while a comment is being sent or saved is lost when the answer arrives'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52144101683, on `7aeb361d8697` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52144101683, on `7aeb361d8697` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52144101683, on `7aeb361d8697` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac47ec09d375149093b71f3e39c6a774561b7c3e141877a31a086f30f8a20354c
 - attachment: comment-draft-after-dark-1440.2d84bd1cce5bc9a1fe340d2339c6739e.png
@@ -147,6 +178,7 @@ description: |-
 tags:
 - ui
 - spare
+- live-pending
 history:
 - at: 2026-12-27T16:25:10.754403+00:00
   actor: claude
@@ -373,4 +405,10 @@ history:
   - field: tags
     old: ui, spare, review-passed
     new: ui, spare
+- at: 2026-12-27T17:39:32.703663+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, live-pending
 fix_provider: claude

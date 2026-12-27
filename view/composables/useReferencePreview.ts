@@ -284,10 +284,10 @@ export function useReferencePreview(project: () => string | null | undefined = (
             entry.requestedAfter === targetAfter &&
             !entry.loading
         ) {
+            // The error of a failed expand; the lines it kept are still right.
+            entry.error = null
             return
         }
-        entry.requestedBefore = targetBefore
-        entry.requestedAfter = targetAfter
         fetchReferenceSnippet(code, targetBefore, targetAfter)
     }
 
@@ -303,6 +303,8 @@ export function useReferencePreview(project: () => string | null | undefined = (
                 requestedBefore: REFERENCE_SNIPPET_DEFAULT_CONTEXT,
                 requestedAfter: REFERENCE_SNIPPET_DEFAULT_CONTEXT,
             })
+        const loadedBefore = entry.requestedBefore
+        const loadedAfter = entry.requestedAfter
         entry.loading = true
         entry.error = null
         entry.requestedBefore = clampSnippetContext(before)
@@ -318,6 +320,9 @@ export function useReferencePreview(project: () => string | null | undefined = (
             })
             .catch((error: unknown) => {
                 entry.error = errorMessage(error) || 'Failed to load snippet'
+                // Back to the range of the lines still shown, so a retry asks for the same range again.
+                entry.requestedBefore = loadedBefore
+                entry.requestedAfter = loadedAfter
             })
             .finally(() => {
                 entry.loading = false
@@ -368,6 +373,7 @@ export function useReferencePreview(project: () => string | null | undefined = (
             ensureReferencePreview(code)
             return
         }
+        if (entry.loading) return
         const currentBefore = entry.requestedBefore
         const currentAfter = entry.requestedAfter
         let targetBefore = currentBefore

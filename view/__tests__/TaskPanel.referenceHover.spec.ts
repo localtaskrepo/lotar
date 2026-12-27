@@ -271,4 +271,43 @@ describe('TaskPanel reference preview regression', () => {
 
         wrapper.unmount()
     })
+
+    // DEV-2123: the error used to replace the loaded lines and the buttons.
+    it('shows a failed "Show later lines" next to the loaded lines and the button', async () => {
+        apiFixtures.referenceSnippetMock.mockImplementation(async () => ({
+            path: 'src/lib.rs',
+            highlight_start: 10,
+            highlight_end: 12,
+            lines: [{ number: 10, text: 'fn demo() {}' }],
+            has_more_before: false,
+            has_more_after: true,
+            total_lines: 40,
+        }))
+        const wrapper = await mountTaskPanel()
+        await wrapper
+            .findAll('.task-panel__tab')
+            .find((tab) => tab.text().includes('References'))!
+            .trigger('click')
+        await wrapper.findAll('.task-panel__reference-item')[0]!.trigger('mouseenter')
+        await flushPromises()
+
+        // Looked up each time: the stubbed Teleport replaces the element when its target changes.
+        const preview = () => wrapper.get('.task-panel__reference-preview')
+        const laterLines = () =>
+            preview()
+                .findAll('button')
+                .find((button) => button.text() === 'Show later lines')
+        apiFixtures.referenceSnippetMock.mockRejectedValueOnce(new Error('Server unavailable'))
+        await laterLines()!.trigger('click')
+        await flushPromises()
+        expect(preview().get('.task-panel__reference-error').text()).toBe('Server unavailable')
+        expect(preview().text()).toContain('fn demo() {}')
+
+        await laterLines()!.trigger('click')
+        await flushPromises()
+        expect(preview().find('.task-panel__reference-error').exists()).toBe(false)
+        expect(preview().text()).toContain('fn demo() {}')
+
+        wrapper.unmount()
+    })
 })

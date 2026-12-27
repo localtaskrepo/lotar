@@ -3,9 +3,9 @@ status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review-shots'
+assignee: '@review'
 created: 2026-12-27T16:44:01.503186+00:00
-modified: 2026-12-27T17:38:58.099635+00:00
+modified: 2026-12-27T17:39:10.045609+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -68,6 +68,10 @@ comments:
       reason: the merge runs them
     next: Review, then merge
   job: job-20261227T172928.686Z-20
+- date: 2026-12-27T17:39:02.731726+00:00
+  author: automation
+  text: 'Screenshot check passed: 24 shots, 2 views; the review starts (STD-1041)'
+  job: job-20261227T173859.364Z-23
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7cca54366b3d486a0c672b6e3ad9b5c994d3680deb9778bd324241adab03eb1d
 - attachment: insights-after-dark-1440.9f2e128e5f9adab60fb2fa8041d8a5fa.png
@@ -94,6 +98,7 @@ references:
 - attachment: task-panel-before-light-1440.5dc10f9f30b749c07df0cb87948f5517.png
 - attachment: task-panel-before-light-1920.fb7836048d9654db1351b6249f198aea.png
 - attachment: task-panel-before-light-390.106ddd448044592ba7deef9249852366.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A82d9c567bb5450545be09cc55a718c6453408ea422b4cac96a56138c39f13c16
 description: |-
   Found by the spare pass DEV-2119. When one request fails, such as while `lotar serve` restarts, the open tab keeps the failure until the page is reloaded. Reproduced with temporary unit tests (since deleted), not in a browser.
 
@@ -168,4 +173,15 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-shots'
+- at: 2026-12-27T17:39:03.941885+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-27T17:39:10.045609+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A82d9c567bb5450545be09cc55a718c6453408ea422b4cac96a56138c39f13c16
 fix_provider: claude
