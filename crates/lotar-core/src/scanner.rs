@@ -1,6 +1,7 @@
 //! Simple source scanner for TODO-like references in comments across many languages.
 
-// Supported extensions mapped to their single-line comment tokens
+// Supported languages mapped to their single-line comment tokens. Most are
+// named by their extension; `scan_language` maps the extensions of the others.
 const FILE_TYPES: &[(&str, &str)] = &[
     // Single-line comment languages with //
     ("rs", "//"),
@@ -25,6 +26,7 @@ const FILE_TYPES: &[(&str, &str)] = &[
     ("kotlin", "//"),
     ("dart", "//"),
     ("fsharp", "//"),
+    ("pascal", "//"),
     ("scss", "//"),
     ("less", "//"),
     ("lua", "--"),
@@ -48,7 +50,6 @@ const FILE_TYPES: &[(&str, &str)] = &[
     ("hs", "--"),
     ("haskell", "--"),
     ("elm", "--"),
-    ("pascal", "--"),
     ("sql", "--"),
     // Semicolon comment languages
     ("clojure", ";"),
@@ -65,7 +66,8 @@ const FILE_TYPES: &[(&str, &str)] = &[
 use ignore::WalkBuilder;
 
 /// The language a file is scanned as: its lowercase extension, with module
-/// variants mapped to their base language (`.mjs` is JavaScript) and
+/// variants mapped to their base language (`.mjs` is JavaScript), extensions
+/// such as `.kt` to the language's name (DEV-2129), and
 /// well-known extensionless files (Makefile, Dockerfile) included
 /// (DEV-285). `None` when the file has no scannable type.
 pub(crate) fn scan_language(path: &Path) -> Option<String> {
@@ -75,6 +77,16 @@ pub(crate) fn scan_language(path: &Path) -> Option<String> {
             "mjs" | "cjs" => "js",
             "mts" | "cts" => "ts",
             "zsh" | "fish" | "mk" | "dockerfile" | "containerfile" => "sh",
+            "kt" | "kts" => "kotlin",
+            "pl" | "pm" => "perl",
+            "ex" | "exs" => "elixir",
+            "erl" => "erlang",
+            "clj" | "cljs" => "clojure",
+            "fs" => "fsharp",
+            "scm" => "scheme",
+            "rkt" => "racket",
+            "lisp" => "commonlisp",
+            "pas" => "pascal",
             other => other,
         };
         return Some(mapped.to_string());
@@ -322,6 +334,7 @@ impl CommentLexer {
         let (open, close) = Scanner::block_tokens_for(extension);
         let script = matches!(extension, "js" | "ts" | "jsx" | "tsx");
         let rust = matches!(extension, "rs" | "rust");
+        let lisp = is_lisp(extension);
         self.slashes.word_end = None;
         while index < line.len() && self.stopped.is_none() {
             if let Some((open, close, mut depth)) = self.block {
@@ -400,6 +413,10 @@ impl CommentLexer {
                 index += tail.find(')').unwrap_or(tail.len());
                 continue;
             }
+            if let Some(length) = character_len(extension, &line[..index], tail) {
+                index += length;
+                continue;
+            }
             let token = single.filter(|token| tail.starts_with(token) && starts_comment(&line[..index], extension)).or_else(|| {
                 if extension.is_empty() {
                     ["//", "#", "--", ";", "%"].into_iter().find(|token| tail.starts_with(token) && (*token != ";" || line[..index].trim().is_empty()))
@@ -429,6 +446,12 @@ impl CommentLexer {
                 self.slashes.after_literal();
                 continue;
             }
+            if extension == "perl"
+                && let Some(length) = perl_quote_len(&line[..index], tail)
+            {
+                index += length;
+                continue;
+            }
             if (!rust && ["R\"", "@\"", "@'", "$\""].iter().any(|prefix| tail.starts_with(prefix)))
                 || (!rust && !script && tail.starts_with("<<"))
                 || (extension != "py" && ["f\"", "f'", "F\"", "F'"].iter().any(|prefix| tail.starts_with(prefix)))
@@ -438,6 +461,9 @@ impl CommentLexer {
                 || (matches!(extension, "yaml" | "yml") && tail.starts_with(['|', '>']))
                 || (matches!(extension, "rb" | "perl") && tail.starts_with(['/', '%']))
                 || (extension == "r" && tail.starts_with("r\""))
+                || (extension == "perl" && (perl_quote(&line[..index], tail).is_some() || (index == 0 && perl_text_starts(tail))))
+                || (extension == "elixir" && tail.starts_with('~') && tail[1..].starts_with(|c: char| c.is_ascii_alphabetic()))
+                || (extension == "erlang" && tail.starts_with('~'))
             {
                 self.stopped = Some(line_number);
                 break;
@@ -447,20 +473,31 @@ impl CommentLexer {
             };
             // Rust: `'` opens a char literal only when one closes right
             // after it ('x', '\n', '\u{1F600}'); otherwise it is a lifetime
-            // (`<'a>`, `&'static`) and must not open a quote (DEV-261).
-            if ch == '\'' && rust {
+            // (`<'a>`, `&'static`) and must not open a quote (DEV-261). F# is
+            // the same with its type parameters (`'a`).
+            if ch == '\'' && (rust || extension == "fsharp") {
                 index += rust_char_literal_len(tail).unwrap_or(1);
                 continue;
             }
-            if matches!(ch, '\'' | '"' | '`') {
-                let triple = ch != '`' && tail.starts_with(&ch.to_string().repeat(3));
-                let terminator = ch.to_string().repeat(if triple { 3 } else { 1 });
+            // Lisp: `'` and `` ` `` quote the form after them, not a text.
+            if ch == '"' || (matches!(ch, '\'' | '`') && !lisp) {
+                let triple = ch != '`' && !lisp && extension != "pascal" && tail.starts_with(&ch.to_string().repeat(3));
+                let terminator = ch.to_string().repeat(match () {
+                    () if triple => 3,
+                    // An F# name with any text in it: ``it's done``.
+                    () if extension == "fsharp" && tail.starts_with("``") => 2,
+                    () => 1,
+                });
                 let start = index;
                 index += terminator.len();
-                let escapes = !matches!(extension, "html" | "htm" | "xml" | "vue" | "svelte" | "md" | "markdown" | "sql")
+                let escapes = !matches!(extension, "html" | "htm" | "xml" | "vue" | "svelte" | "md" | "markdown" | "sql" | "pascal")
+                    && !(triple && matches!(extension, "kotlin" | "fsharp" | "erlang"))
                     && !(ch == '\'' && matches!(extension, "sh" | "bash" | "toml" | "yaml" | "yml" | "ps1" | "powershell"));
                 let fields: &[&str] = match extension {
-                    _ if !escapes || rust => &[],
+                    "kotlin" => &["${"],
+                    _ if !escapes || rust || lisp => &[],
+                    "elixir" => &["#{"],
+                    "perl" | "erlang" | "fsharp" => &[],
                     "js" | "ts" | "jsx" | "tsx" => {
                         if ch == '`' {
                             &["${"]
@@ -552,6 +589,85 @@ fn ends_command(before: &str, open: char, close: char) -> bool {
         }
     }
     true
+}
+
+fn is_lisp(extension: &str) -> bool {
+    matches!(extension, "clojure" | "scheme" | "commonlisp" | "racket")
+}
+
+/// Length of what stands for one character at the start of `tail`, in a
+/// language that writes it without a closing quote, so a quote in it opens no
+/// string: `?"` in Elixir, `$"` in Erlang, `\"` in Lisp, and Perl's variable `$"`.
+fn character_len(extension: &str, before: &str, tail: &str) -> Option<usize> {
+    let (prefix, escapes) = match extension {
+        // `valid?("x")` is a call.
+        "elixir" if !before.ends_with(|c: char| c.is_alphanumeric() || c == '_') => ('?', true),
+        "erlang" => ('$', true),
+        "perl" if ["$\"", "$'", "$`"].iter().any(|variable| tail.starts_with(variable)) => ('$', false),
+        _ if is_lisp(extension) => ('\\', false),
+        _ => return None,
+    };
+    let rest = tail.strip_prefix(prefix)?;
+    let escape = usize::from(escapes && rest.starts_with('\\'));
+    Some(prefix.len_utf8() + escape + rest[escape..].chars().next().map_or(0, char::len_utf8))
+}
+
+/// The Perl quote operator that starts `tail` (`qw(...)`, `s{...}{...}`), and
+/// where its opening delimiter stands. `None` for a name such as `$s`, `->s`,
+/// `{s}` or `s => 1`, and for the file test `-s`.
+fn perl_quote<'t>(before: &str, tail: &'t str) -> Option<(&'t str, usize)> {
+    let word = &tail[..tail.bytes().take_while(|b| b.is_ascii_alphanumeric() || *b == b'_').count()];
+    if !matches!(word, "q" | "qq" | "qw" | "qr" | "m" | "s" | "tr" | "y")
+        || before.ends_with(|c: char| c.is_alphanumeric() || matches!(c, '_' | '$' | '@' | '%' | '#'))
+        || before.ends_with("->")
+        || (word == "s" && before.ends_with('-'))
+    {
+        return None;
+    }
+    let rest = &tail[word.len()..];
+    let open = rest.trim_start();
+    let spaced = open.len() < rest.len();
+    // After a space `#` starts a comment.
+    let delimits = |c: char| !c.is_alphanumeric() && !matches!(c, '_' | '=' | ',' | ';' | ')' | ']' | '}') && !(spaced && c == '#');
+    open.starts_with(delimits).then(|| (word, tail.len() - open.len()))
+}
+
+/// Length of the Perl quote operator that starts `tail`, when it has one part
+/// and closes on the line.
+fn perl_quote_len(before: &str, tail: &str) -> Option<usize> {
+    let (word, start) = perl_quote(before, tail)?;
+    if matches!(word, "s" | "tr" | "y") {
+        return None;
+    }
+    let mut chars = tail[start..].char_indices();
+    let (_, open) = chars.next()?;
+    let close = match open {
+        '(' => ')',
+        '[' => ']',
+        '{' => '}',
+        '<' => '>',
+        other => other,
+    };
+    let mut depth = 1;
+    while let Some((index, ch)) = chars.next() {
+        if ch == '\\' {
+            chars.next()?;
+        } else if ch == close {
+            depth -= 1;
+            if depth == 0 {
+                return Some(start + index + ch.len_utf8());
+            }
+        } else if ch == open {
+            depth += 1;
+        }
+    }
+    None
+}
+
+/// Whether this Perl line starts documentation (`=pod`) or the data after the
+/// program.
+fn perl_text_starts(line: &str) -> bool {
+    line.strip_prefix('=').is_some_and(|name| name.starts_with(|c: char| c.is_ascii_alphabetic())) || matches!(line.trim_end(), "__END__" | "__DATA__")
 }
 
 /// Python: whether the prefix of the string that starts after `before` makes it

@@ -4,7 +4,7 @@ priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-11T01:11:30.175507+00:00
-modified: 2026-12-11T23:01:10.417684+00:00
+modified: 2026-12-27T19:21:12.386064+00:00
 relationships:
   depends_on:
   - DEV-1325
@@ -15,6 +15,7 @@ relationships:
   - DEV-1341
   - DEV-1335
   - DEV-1321
+  - DEV-2143
 comments:
 - date: 2026-12-11T03:25:02.535694+00:00
   author: claude
@@ -968,3 +969,8 @@ history:
   - field: tags
     old: ui, agent, live-closing
     new: ui, agent
+- at: 2026-12-27T19:21:12.386064+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2143"]}'

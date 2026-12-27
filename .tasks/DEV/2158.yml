@@ -1,0 +1,88 @@
+title: lotar stats and Insights count bob and BOB as two people, where lotar list finds both
+status: InProgress
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T19:17:30.570916+00:00
+modified: 2026-12-27T19:21:49.744355+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-2155
+  - DEV-1930
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A70d8057030c0f190c61ee8c963b0d45c4b0030daa21de01138b7e1fd06441988
+description: |-
+  `lotar stats` counts one person as two when tickets spell the name differently (`bob`, `BOB`). Filters and `members` ignore letter case, so `lotar list assignee:bob` finds both tickets while the stats split them. Found in the spare pass DEV-2155 with `0.18.0-next.65`, in a scratch repository.
+
+  ## What happens
+
+  `lotar add one --assignee bob --effort 2h`, then `lotar add two --assignee BOB --effort 3h`. The second is saved as `BOB`; `members` keeps only `bob`.
+
+  | Command | Output |
+  | --- | --- |
+  | `lotar list assignee:bob` | both tickets |
+  | `lotar stats effort --by assignee` | `3.00h  BOB`, `2.00h  bob` |
+  | `lotar stats distribution --field assignee` | `1  BOB`, `1  bob` |
+
+  `--field reporter` counts `t.reporter` the same way.
+
+  Read in the code, not tried in a browser:
+
+  - My work in Insights compares `task.assignee === me.value` (`view/components/insights/lenses/MyWorkLens.vue`), so a ticket assigned to `BOB` would be missing for `bob`.
+  - The people table in `TeamLens.vue` groups by the exact name.
+  - `lotar stats comments-by-author` counts by the exact name (`stats/comments.rs`).
+
+  ## Cause
+
+  DEV-1930 added `Spellings` (`crates/lotar-lib/src/cli/handlers/stats/common.rs`) for status, priority and type only. For other fields `Spellings::configured` returns `None`, and `distribution.rs` counts assignee and reporter by the raw text.
+
+  ## Fix
+
+  Use `Spellings` for assignee and reporter too, with the names in `members` first. In the web UI, compare and group names without letter case.
+
+  ## Done when
+
+  - [ ] `lotar stats distribution --field assignee|reporter` and `lotar stats effort --by assignee|reporter` count names that differ only in letter case as one, in the spelling of `members`; a name not in `members` takes the spelling of the ticket changed last, as DEV-1930 does.
+  - [ ] `lotar stats comments-by-author` does the same.
+  - [ ] Insights: My work includes tickets whose assignee differs from you only in letter case, and the Team table has one row per person. Checked in a browser.
+  - [ ] Agent names such as `@fix` stay apart from a person named `fix`.
+  - [ ] Ticket files are not rewritten.
+  - [ ] Failing tests come first; `docs/help/stats.md` says how names are counted.
+tags:
+- stats
+- spare
+history:
+- at: 2026-12-27T19:17:33.874308+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1930"]}'
+- at: 2026-12-27T19:17:35.936854+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-27T19:18:31.794982+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: stats
+    new: stats, spare
+- at: 2026-12-27T19:18:32.141555+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T19:21:47.836756+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T19:21:49.744355+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A70d8057030c0f190c61ee8c963b0d45c4b0030daa21de01138b7e1fd06441988

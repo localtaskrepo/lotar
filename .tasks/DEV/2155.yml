@@ -1,0 +1,119 @@
+title: 'Spare pass (2026-12-25T07, round 88): repo health and quality for @localtaskrepo/lotar'
+status: Done
+priority: Low
+type: Chore
+reporter: claude
+created: 2026-12-27T19:10:12.613185+00:00
+modified: 2026-12-27T19:18:05.505236+00:00
+effort: 1.65pt
+relationships:
+  related:
+  - DEV-2158
+  - DEV-2159
+  - DEV-123
+  - DEV-1645
+  - DEV-2131
+comments:
+- date: 2026-12-27T19:17:46.858945+00:00
+  author: claude
+  text: |-
+    Spare pass done: two small bugs filed, no code changed.
+
+    - **DEV-2158:** `lotar stats` counts `bob` and `BOB` as two people, while `lotar list` finds both. The Insights part comes from reading the code, not from a browser.
+    - **DEV-2159:** `lotar task diff --fields` says nothing changed for a commit that archived or moved the ticket.
+    - **Tried:** about 200 `lotar` commands and some REST calls in scratch repositories (relationships, archive, move, history, changelog, stats, members, export).
+    - **Not filed:** titles keep spaces at the start and end. DEV-1645 decided to save such titles unchanged.
+    - **Security:** no open Dependabot, code scanning or secret scanning alerts.
+    - **Dependencies:** 13 npm packages have newer versions, including major versions of mermaid and TypeScript (DEV-123). They wait for the monthly pass. Rust crates weren't checked for newer versions.
+    - **CI on `main`:** QA and Coverage for DEV-2131 were still running at the last look; CodeQL passed.
+    - **Not run:** the skills `security`, `major-upgrades` and `doc-drift` aren't installed here; `deslop` needs a code change.
+
+    Filed: DEV-2158, DEV-2159
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check advisories
+      result: passed
+    - command: node scripts/repos.ts localtaskrepo/lotar
+      result: failed
+      reason: AGENTS.md at its 8.0 KB limit; DEV-1423 past its due date (both known)
+    - command: scorecard.ts
+      result: not_run
+      reason: it reports on sessions and jobs, only its source was read
+    - command: cargo audit
+      result: not_run
+      reason: not installed, cargo deny covers advisories
+    - command: lint, tests, smoke
+      result: not_run
+      reason: no code changed
+    next: the planner picks up DEV-2158 and DEV-2159
+  job: job-20261227T191015.288Z-59
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A554db666542a1b63f9f9d8da741b34c36c31dcd3012ef498bd2a1d663c043bb4
+description: |-
+  Spare-work pass (repo) for `~/Development/@localtaskrepo/lotar` (STD-1255).
+
+  - Reuse existing checks and skills first: `scripts/repos.ts`, `scripts/scorecard.ts`, skills `security`, `major-upgrades`, `doc-drift` and `deslop`.
+  - Look for test gaps, simplify/deslop targets, doc drift, security alerts and dependency freshness.
+  - File up to 3 normal agent tickets (unassigned Todo, clear `## Done when`, no `spare` or `urgent` tag) so they feed the planner.
+  - Do not change code, deploy, publish or send external messages in this pass.
+  - Skip anything already covered by an open ticket.
+  - End your closing comment with `Filed: <ID>, <ID>` (or `Filed: none`), then close this ticket with `lotar status <ID> Done` and `lotar assignee <ID> --clear`.
+tags:
+- spare-pass
+- spare
+custom_fields:
+  finding: spare-pass:2026-12-25T07:repo:@localtaskrepo_lotar:88
+history:
+- at: 2026-12-27T19:10:14.138243+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare-pass
+    new: spare-pass, spare
+- at: 2026-12-27T19:10:14.277942+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.65pt
+- at: 2026-12-27T19:10:14.731392+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T19:10:28.177700+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T19:10:29.613607+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A554db666542a1b63f9f9d8da741b34c36c31dcd3012ef498bd2a1d663c043bb4
+- at: 2026-12-27T19:17:33.225741+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2158"]}'
+- at: 2026-12-27T19:17:36.696221+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2159"]}'
+- at: 2026-12-27T19:17:48.361698+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-1645","DEV-2131"]}'
+- at: 2026-12-27T19:18:05.505236+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

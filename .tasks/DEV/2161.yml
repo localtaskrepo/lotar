@@ -1,0 +1,55 @@
+title: 'Question with --multiple: when two chosen options set tags, only the last option''s tags are saved'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T19:26:50.434679+00:00
+modified: 2026-12-27T19:27:53.518859+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-2160
+description: |-
+  A question that allows several answers (`--multiple`) loses tags: when two chosen options each set `tags`, only the last option's tags reach the ticket. The answer lists both options, and nothing warns.
+
+  Reproduced with `0.18.0-next.65` in scratch projects, on the command line and over REST:
+
+  ```
+  lotar comment 1 --question "Which areas?" --option "x: X" --option "y: Y" --multiple --set "x:tags=foo" --set "y:tags=bar"
+  lotar comment 1 --answer x,y
+  lotar show 1        # Tags: bar   (expected: foo, bar)
+  ```
+
+  Cause (read in the code): `merged_set` in `crates/lotar-tasks/src/services/task_questions.rs` merges the chosen options field by field and lets a later option win. That fits fields with one value; `tags` is a list. `docs/help/comment.md` says neither.
+
+  Proposal: join the tags of the chosen options. An answer still replaces the ticket's earlier tags, as documented.
+
+  ## Done when
+
+  - [ ] Several chosen options that set `tags`: the ticket gets the tags of all of them, in the order of the question's options, each once.
+  - [ ] A chosen option with empty tags (`--set "x:tags="`) next to one with tags: the other option's tags are saved. Only empty ones chosen: the tags are cleared, as today.
+  - [ ] One chosen option, or only one that sets `tags`: as today.
+  - [ ] Other fields (`status`, `assignee`, `priority`, ...) set by several chosen options: the last one in the question's order wins, as today.
+  - [ ] A test that fails before the fix covers the command line; REST and MCP use the same function, one of them is tested too.
+  - [ ] `docs/help/comment.md` says what happens when several chosen options set the same field, for tags and for the others.
+tags:
+- cli
+- spare
+history:
+- at: 2026-12-27T19:26:53.205724+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-27T19:27:53.290374+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-27T19:27:53.518859+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

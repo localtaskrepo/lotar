@@ -1,11 +1,10 @@
 title: 'lotar verify --staged ignores .lotarignore and the tasks folder''s scope: with --strict it blocks commits over files lotar scan skips'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T18:01:44.483861+00:00
-modified: 2026-12-27T18:46:17.622904+00:00
+modified: 2026-12-27T19:17:48.361144+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -14,6 +13,10 @@ relationships:
   - DEV-2128
   - DEV-2129
   - DEV-2126
+  - DEV-2148
+  - DEV-1523
+  - DEV-2150
+  - DEV-2155
 comments:
 - date: 2026-12-27T18:07:31.403707+00:00
   author: claude
@@ -60,9 +63,45 @@ comments:
 - date: 2026-12-27T18:46:17.622904+00:00
   author: claude
   text: 'Stalled since 2026-12-27T18:13Z with no lotar job: the live check restarted the merge after the passed review (lotar rule "Stalled: merge after a passed review"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-27T19:06:08.893617+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2131` is in `main`.
+
+    - Rebased `agent/DEV-2131` onto `main` (`2aa18f2f7b94`): `040792fde1b4`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 18 min on `040792fde1b4`: https://github.com/localtaskrepo/lotar/actions/runs/52154861343
+    - Fast-forwarded `main` to `040792fde1b4`
+    - Amended the pending `.tasks` changes into the merged commit: `608d45002047`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 608d45002
+      what: 'DEV-2131 lotar verify --staged ignores .lotarignore and the tasks folder''s scope: with --strict it blocks commits over files lotar scan skips'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52154861343'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52154861343'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52154861343'
+- date: 2026-12-27T19:10:55.116997+00:00
+  author: automation
+  text: DEV-2131 is on main (`@localtaskrepo/lotar` at `608d45002`, `step lotar` at `608d45002`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 608d450020474227d7438160d5c1d55f28f21438
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aebf3830c85eb3648debcf61584785449b9a1fe4a677bc0a5a0174f1f5e0c6904
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5170ced21188effb0cf0eeb41a4e5ee7cca42fa19bd9261a6abab75d2b5fc5fd
+releases:
+- 34
 description: |-
   `lotar verify --staged` reports TODO comments in files that `.lotarignore` excludes, and in files outside the folder that holds `.tasks`. `lotar scan` and `lotar verify` without `--staged` skip both. With `--strict` in a commit hook, this blocks a commit for a file nobody wants scanned.
 
@@ -218,4 +257,58 @@ history:
   changes:
   - field: assignee
     new: '@merge'
+- at: 2026-12-27T19:06:10.339765+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, live-pending
+- at: 2026-12-27T19:08:00.274468+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2148"]}'
+- at: 2026-12-27T19:10:54.733121+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T19:10:55.458003+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T19:10:55.965445+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-pending
+    new: cli, spare, live-closing
+- at: 2026-12-27T19:10:57.321927+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T19:10:59.267543+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T19:10:59.575254+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-closing
+    new: cli, spare
+- at: 2026-12-27T19:12:07.454306+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2150"]}'
+- at: 2026-12-27T19:17:48.361144+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2155"]}'
 fix_provider: claude

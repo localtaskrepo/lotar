@@ -1,0 +1,170 @@
+title: lotar sprint start --at -8d and lotar stats --since -14d are refused as unknown options, though the sprint help lists -1d as a date
+status: Reviewing
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@review'
+created: 2026-12-27T19:09:06.995122+00:00
+modified: 2026-12-27T19:28:52.398809+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-2151
+  - DEV-1760
+  - DEV-2132
+comments:
+- date: 2026-12-27T19:19:54.914841+00:00
+  author: claude
+  text: |-
+    `lotar sprint start 1 --at -8d` and `lotar stats changed --since -14d --until -7d` now work without `=`.
+
+    - Fix: `route_negative_dates` in `crates/lotar-lib/src/cli/dash_text.rs` (was `route_negative_due`, DEV-1760) now also covers the date options of `lotar sprint` and `lotar stats`, and several in one command.
+    - Only a dash followed by a digit counts as a date. `--at --force` still says the value is missing, and misspelled options are still refused.
+    - `-1x` gives the date error and saves nothing.
+    - `lotar due-date 1 -1d` and `--due -1d` work as before (the DEV-1760 tests pass unchanged).
+    - Tests: `dev2154_negative_date_options_test.rs` covers all eight sprint cases and all seven stats commands. All five tests failed before the fix.
+    - Help: one example each in `docs/help/sprints.md` and `docs/help/stats.md`.
+    - **Two commits on the branch:** DEV-2132 is still in the merge queue, and `--since -14d` needs it, so its reviewed commit sits below mine.
+    - Overlap: `agent/DEV-2147` also edits `docs/help/sprints.md`, and `agent/DEV-2141` edits `time.rs`; both merge cleanly with this branch. No guidance changes.
+  report:
+    commits:
+    - hash: 9123984c9
+      what: DEV-2132's reviewed commit, unchanged; the rebase drops it once DEV-2132 is on main
+    - hash: 5f17e0912
+      what: sprint and stats date options take -8d without =, with tests and help
+    checks:
+    - command: npm run lint (its parts run separately)
+      result: passed
+    - command: 'cargo nextest: the new tests plus dash, sprint, stats, help and time tests (399)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review 5f17e0912, then merge after DEV-2132
+  job: job-20261227T191011.283Z-58
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A37ecd7c8e81fded8f1fef2d867693b2684013867f35d314345a6af081b83f8cf
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A551ce6e2f49b59b57cf465854bf1027e8a0fab8710b4c7209f9f86cd41618881
+description: |-
+  `docs/help/sprints.md` lists `-1d` among the dates sprint options take, but the command reads it as an unknown option. The same happens with `--since` and `--until` of `lotar stats`. Found in the spare pass DEV-2151 with `0.18.0-next.65`, in scratch projects.
+
+  DEV-1760 fixed this for due dates (`lotar due-date 1 -1d`, `lotar add X --due -1d`), which work.
+
+  ## What happens
+
+  ```text
+  lotar sprint start 1 --at -8d                 error: unexpected argument '-8' found
+  lotar sprint create --starts-at -8d           the same
+  lotar sprint create --ends-at -1d             the same
+  lotar sprint update 1 --starts-at -1d         the same
+  lotar sprint close --at -9d                   the same
+  lotar stats changed --since -14d              the same, also stats effort --since -7d
+  lotar stats changed --until -1d               the same
+  ```
+
+  - With `=` the sprint options work: `--at=-8d`, `--starts-at=-8d`.
+  - The tip in some errors, `use '-- -8'`, leads nowhere: it drops the `d`, and a value after `--` is no longer the option's.
+  - `--since=-14d` is refused for another reason, which DEV-2132 fixes (being merged). Build on that.
+
+  ## Cause
+
+  `route_negative_due` in `crates/lotar-lib/src/cli/dash_text.rs` attaches a dash followed by a digit to its option, but only for `--due`/`-d` and `due-date`. DEV-1760 tried `allow_hyphen_values` first and dropped it: `--due --title x` then took `--title` as the date.
+
+  ## Scope
+
+  - `sprint create` and `update`: `--starts-at`, `--ends-at`. `sprint update`: also `--actual-started-at`, `--actual-closed-at`. `sprint start` and `close`: `--at`.
+  - `--since` and `--until` of every `lotar stats` command that has them.
+  - Not `release release --at` and `lotar usage --since`: they take only a day or a timestamp.
+
+  ## Done when
+
+  - [x] Each sprint option above takes `-8d`, `-2w` and `"-1 day"` without `=` and saves the same date as the `=` form.
+  - [x] `lotar stats <command> --since -14d --until -7d` gives the same rows as with `=`, for `changed`, `churn`, `authors`, `activity`, `time-in-status`, `status` and `effort --transitions`.
+  - [x] A value the date parser doesn't know (`-1x`) gives the date error, and nothing is saved.
+  - [x] `lotar sprint start --at --force` still says that the value of `--at` is missing, and a misspelled option is still refused.
+  - [x] `lotar due-date 1 -1d` and `lotar add X --due -1d` work as before.
+  - [x] Failing tests first, for one sprint option and one stats option.
+  - [x] `docs/help/sprints.md` and `docs/help/stats.md` show one example each with a negative offset and no `=`.
+tags:
+- cli
+- spare
+history:
+- at: 2026-12-27T19:09:08.408175+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-27T19:10:10.657355+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-27T19:10:10.946420+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T19:13:16.591796+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T19:13:17.861276+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A37ecd7c8e81fded8f1fef2d867693b2684013867f35d314345a6af081b83f8cf
+- at: 2026-12-27T19:19:52.686455+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T19:19:52.971355+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T19:19:53.231663+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T19:19:53.531063+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T19:19:53.819197+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T19:19:54.051001+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T19:19:54.318931+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T19:20:08.781385+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T19:28:52.398809+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A551ce6e2f49b59b57cf465854bf1027e8a0fab8710b4c7209f9f86cd41618881
+fix_provider: claude

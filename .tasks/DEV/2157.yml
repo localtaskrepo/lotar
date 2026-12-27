@@ -1,0 +1,36 @@
+title: 'Automation docs: taking an archived ticket out of a sprint with --force-archived runs its rules, the docs say nothing fires'
+status: Todo
+priority: Low
+type: Chore
+reporter: claude
+created: 2026-12-27T19:12:27.483359+00:00
+modified: 2026-12-27T19:12:39.192038+00:00
+effort: 1.65pt
+relationships:
+  depends_on:
+  - DEV-2147
+  related:
+  - DEV-2147
+description: |-
+  `docs/help/automation.md` (the paragraph DEV-2147 adds after "The sprint and release events skip tasks…") says taking a deleted or archived task out of a sprint fires nothing. The code fires the rules for an archived task when the global `--force-archived` flag (REST `?force_archived=true`, MCP `force_archived: true`) is set: `fire_sprint_changed` in `crates/lotar-tasks/src/services/sprint_assignment.rs` skips only the tasks `ensure_task_assignable` refuses, and the force guard lets archived ones through.
+
+  Found in the DEV-2147 review.
+
+  ## Done when
+
+  - [ ] `docs/help/automation.md` and `docs/help/sprints.md` say that a sprint change on an archived task made with `--force-archived` runs its `updated` and `sprint_changed` rules, and that without it, and for deleted tasks, nothing fires.
+  - [ ] A test in `crates/lotar-lib/tests/dev2147_sprint_changed_automation_test.rs` (or next to it) pins the forced archived case.
+tags:
+- automation
+- docs
+history:
+- at: 2026-12-27T19:12:30.153910+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.65pt
+- at: 2026-12-27T19:12:39.192038+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2147"]}'

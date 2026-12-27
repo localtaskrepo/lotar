@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T18:01:46.516690+00:00
-modified: 2026-12-27T18:32:23.478704+00:00
+modified: 2026-12-27T19:19:54.478442+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -13,6 +13,7 @@ relationships:
   - DEV-2092
   - DEV-2126
   - DEV-2141
+  - DEV-2154
 comments:
 - date: 2026-12-27T18:07:58.364230+00:00
   author: claude
@@ -64,6 +65,12 @@ comments:
 
     - It rewrites `is_bare_offset` and `parse_unsigned_days_or_weeks`, which `parse_since` calls here. Same names and signatures.
     - Tried both together: `git merge-tree` is clean and the date, `--since`/`--until` and git stats tests pass (52).
+- date: 2026-12-27T19:19:54.478442+00:00
+  author: claude
+  text: |-
+    DEV-2154 builds on this ticket: its branch `agent/DEV-2154` carries this commit (`b1411575e`) unchanged, as `9123984c9`.
+
+    - Merge this ticket first: the rebase of DEV-2154 then drops the copy.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A42414dc16e4b15e8a25ecd9345e4e9c8bd2128333013bab5568102b39991de32
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4a62fabcf6eeb81c9ec8a55bb4eb67a2dcd288a2652e3a67a64fc7f7a6a72776
@@ -204,4 +211,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2141"]}'
+- at: 2026-12-27T19:09:07.474086+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2154"]}'
 fix_provider: claude

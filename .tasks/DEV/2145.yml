@@ -1,11 +1,11 @@
 title: lotar push reads the ticket folder again for each task, as pull did
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-27T18:34:16.562560+00:00
-modified: 2026-12-27T19:04:50.138404+00:00
+modified: 2026-12-27T19:21:55.334363+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -71,9 +71,54 @@ comments:
       reason: reviewed recorded timings and ran mock tests
     next: Skip untagged project tasks before canonicalization and cover an untagged file disappearing during push.
   job: job-20261227T185357.896Z-48
+- date: 2026-12-27T19:10:49.460268+00:00
+  author: claude
+  text: |-
+    Fixed the review's finding: a private ticket deleted during a push no longer stops the push.
+
+    - **Cause:** the push still checked the file of every untagged ticket before looking at its tags, as the review said.
+    - **Fix (`push.rs`):** a project push now skips an untagged ticket before it touches its file. A named ticket still gets its "Not tagged for push" message, and the tags are still checked again after rereading.
+    - **Test (`provider_tests.rs`):** the first PATCH now also deletes an untagged ticket, and a later public ticket must still go out. It failed before the fix with `InvalidTaskId("TEST-4")` and passes now.
+  report:
+    commits:
+    - hash: bcb945b42
+      what: push finds task files from one folder listing and looks again only at the tasks it sends
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: 'cargo nextest: sync, push and related ticket tests (265)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches these files
+    - command: dry-run timing on DEV
+      result: not_run
+      reason: not repeated after this change
+    - command: push against real GitHub
+      result: not_run
+      reason: the tests use a mock API
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261227T190450.396Z-54
+- date: 2026-12-27T19:21:44.006164+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read `bcb945b42` (HEAD, no newer ticket branch) against `main`: only `push.rs` and `provider_tests.rs` change; `main` has not touched the sync service or `layout.rs` since the branch point.
+    - `push.rs:43-47` now skips untagged tasks before `canonical_sync_task_id`, as the last review asked. A named task still gets "Not tagged for push", and tags are checked again after the reread (`get_without_progress`).
+    - `TaskFilesMemo` checks that remembered files still exist and falls back to disk, so a moved or edited task is still found.
+    - With `main`'s `push.rs` restored, both `push_read_cost` tests fail. With HEAD they pass.
+    - Reran: `cargo nextest run --cargo-profile dev -E 'test(/sync_service::/)'` (143 passed) and `npm run lint` (passed). Tree clean.
+    - DEV timings (26.4 s to about 1.5 s) are in comment 1. I did not redo them.
+    - No minor findings filed.
+  job: job-20261227T191058.327Z-60
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A674456c7b35ad289bfbfab1a59c0761855e8de0c8633c38aa811c7f25715f353
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A75fd8944d5a3ba2213196aa70b93912ee9eb3df95573371a7297b5b5fe465666
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4dfde9065cde5766af1ddc5517c25b95e000031ef3e88902b6dc49d8c1c5a074
 description: |-
   A project push in `crates/lotar-lib/src/services/sync_service/push.rs` lists the tasks, then calls `canonical_sync_task_id` and `TaskService::get` for each one. Each call lists the project's folders again, and `get` also rescans every ticket for epic progress. The time grows with the square of the ticket count.
 
@@ -165,5 +210,43 @@ history:
     new: '@fix'
   - field: tags
     old: health, spare, review-blocked
+    new: health, spare, review-returned
+- at: 2026-12-27T19:09:05.152948+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-27T19:10:58.056723+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T19:19:36.746175+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4dfde9065cde5766af1ddc5517c25b95e000031ef3e88902b6dc49d8c1c5a074
+- at: 2026-12-27T19:21:55.073154+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare, review-returned
+    new: health, spare, review-returned, review-passed
+- at: 2026-12-27T19:21:55.334363+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-returned, review-passed
     new: health, spare, review-returned
 fix_provider: claude

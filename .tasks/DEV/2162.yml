@@ -1,0 +1,73 @@
+title: Restoring a deleted answer after the question was answered again leaves two answers on one question
+status: InProgress
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T19:26:52.742400+00:00
+modified: 2026-12-27T19:28:15.215799+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-2160
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab32c792076e4117f88c352ca64e95f0e9daae61141b387338ee591379f89a2fa
+description: |-
+  "A question is answered once" (`docs/help/comment.md`), but restoring a deleted answer after the question was answered again leaves two live answers.
+
+  Reproduced with `0.18.0-next.65` on the command line, in a scratch project:
+
+  ```
+  lotar comment 1 --question "Q1" --option "a: A" --option "b: B" --set "a:status=Done" --set "b:effort=2d"
+  lotar comment 1 --answer b
+  lotar comment 1 --delete 2     # the question is open again
+  lotar comment 1 --answer a     # status Done
+  lotar comment 1 --restore 2    # succeeds
+  lotar show 1                   # #2 "Answer: b (B)" and #3 "Answer: a (A)"
+  ```
+
+  From reading the code, not tried in a browser: the Comments tab shows only the first answer under a question (`answerTo` in `view/utils/questions.ts`) and leaves every other answer to it out of the list (`TaskPanelCommentsTab.vue`). So it would show the old answer `b` and hide `a`, the one given last.
+
+  Cause: `set_comment_deleted` in `crates/lotar-tasks/src/services/task_service.rs` restores any comment without looking at the other answers.
+
+  Proposal: refuse the restore, as a second `--answer` is refused.
+
+  ## Done when
+
+  - [ ] Restoring a deleted answer whose question has another live answer is refused on the command line (exit 1), over REST (400) and MCP. The message names the live answer's number and says to delete that one first. Nothing is written.
+  - [ ] Still works: restoring an answer whose question is open, restoring a question, restoring a plain comment.
+  - [ ] Restoring an answer whose question is itself deleted follows the same rule: refused only when another live answer to it exists.
+  - [ ] The web UI shows the refusal's message when Restore is clicked on such an answer.
+  - [ ] Tickets that already hold two live answers still load and can be changed; deleting one of the answers works.
+  - [ ] A test that fails before the fix, and the rule in `docs/help/comment.md` under "Edit, delete and restore".
+tags:
+- cli
+- spare
+history:
+- at: 2026-12-27T19:26:57.026823+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-27T19:27:55.851173+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-27T19:27:56.204750+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T19:28:13.855630+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T19:28:15.215799+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab32c792076e4117f88c352ca64e95f0e9daae61141b387338ee591379f89a2fa

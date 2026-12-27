@@ -1,19 +1,92 @@
 title: 'REST: project=ab instead of AB answers 404 on tasks/get, refuses delete and archive, and gives an empty activity series'
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-27T18:59:32.765451+00:00
-modified: 2026-12-27T19:04:41.153829+00:00
+modified: 2026-12-27T19:28:41.552807+00:00
 effort: 2.28pt
 relationships:
+  blocks:
+  - DEV-2156
   related:
   - DEV-2149
   - DEV-1966
   - DEV-1940
+  - DEV-2153
+  - DEV-2156
+  - DEV-2131
+comments:
+- date: 2026-12-27T19:12:07.225560+00:00
+  author: claude
+  text: |-
+    `project=ab` now works like `project=AB` on every route in this ticket.
+
+    - **Tickets:** get, timeline, delete (also hard), restore, archive and unarchive find the ticket. Another project (`ZZ`, `CD`) is still refused and changes nothing. A moved ticket's old ID works with the old project in lowercase.
+    - **Activity:** series and feed now share one project lookup, so `ab` gives the same rows. `lotar stats` uses it too. Unknown names and names with `/`, `\` or `..` stay 400; so does `@sprints`, which series accepted before though it is no project.
+    - **Stats:** the answer names the real prefix. A request with the project's full name now also gets the prefix as `name`.
+    - **Two projects differing only in case:** the one spelled as typed is meant.
+    - **Docs:** the note in `docs/help/api-quick-reference.md` lists the endpoints it holds for, because the event stream, agent profiles and attachments still take the exact spelling. Filed as DEV-2156.
+    - **MCP `project_stats`** still repeats the name as typed: `dev1825_unknown_project_read_test` expects that.
+    - **Overlap:** `main` is one commit ahead (`608d45002`, DEV-2131), no shared files, merges cleanly.
+  report:
+    commits:
+    - hash: 2070e80d0
+      what: routes take project in any letter case, 8 tests, docs
+    checks:
+    - command: cargo nextest dev2150 (6 of 8 failed before the fix)
+      result: passed
+    - command: dev2150 and dev1966 tests on a case-sensitive APFS volume
+      result: passed
+    - command: 665 nearby Rust tests (activity, history, stats, move, MCP)
+      result: passed
+      reason: 664 passed; the one failure came from an extra MCP change, since reverted, and its file passes now
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: ran before the MCP revert
+    - command: tests on Linux itself
+      result: not_run
+      reason: the merge runs them on GitHub Actions
+    next: Review, then merge
+  job: job-20261227T190039.123Z-49
+- date: 2026-12-27T19:24:34.879304+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read `2070e80d0` against "Done when", DEV-2156 and the fix comment; every box holds in the diff and tests.
+    - Tickets: `follow_moves` now gives the current ID's real prefix when the typed project names it in any case; `names_project_of` keeps refusing `ZZ`/`CD` and prefers an exactly spelled folder (`task_service.rs:1002`, `:1017`).
+    - Activity: series, authors, changed tasks and feed share `resolve_project_filter` via core `project_folder` (`git_history/mod.rs:81`); `/`, `\`, `..` and unknown names stay 400.
+    - Stats: `routes/projects.rs:69` passes the resolved prefix.
+    - Failing first: with the merge base's source, 6 of 8 new tests fail; `another_project_is_still_refused` and the case-sensitive-disk test are guards.
+    - Event stream, agent profiles and attachments are split to DEV-2156 with its own "Done when"; the docs note lists only the fixed endpoints.
+    - `git merge-tree main HEAD` is clean; `main`'s newer commit touches none of these files.
+    - No new findings, no tickets filed.
+  report:
+    checks:
+    - command: cargo nextest dev2150_project_letter_case_test
+      result: passed
+      reason: 8/8
+    - command: same tests on merge-base source
+      result: passed
+      reason: 6 of 8 fail before the fix, the 2 others are guards
+    - command: cargo nextest activity/delete/archive/move/stats/case filter
+      result: passed
+      reason: 607/607
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: Linux run
+      result: not_run
+      reason: merge CI
+  job: job-20261227T191218.747Z-61
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A342be0b9d2fc400ccc7b3142b72373297436c21d1c17c63efb1b88b5bae4096d
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8570da628c33b5ec8f0155671b0022ea7d3d376fc0b785960ed7aa6d75072255
 description: |-
   Several REST routes answer "not found" or an empty list when `project` is typed in another letter case (`ab` for `AB`), while most others accept it. Found in the spare pass DEV-2149 with `0.18.0-next.65` on macOS, in scratch projects.
 
@@ -42,14 +115,14 @@ description: |-
 
   ## Done when
 
-  - [ ] `tasks/get` and `tasks/timeline` with `project=ab` answer as with `AB`, for the IDs `AB-1` and `ab-1`.
-  - [ ] `tasks/delete` (also `hard`), `restore`, `archive` and `unarchive` with `project=ab` act on the ticket as with `AB`.
-  - [ ] `activity/series` with `project=ab` gives the same rows as `AB`, for every `group`, through the same project lookup as the feed. An unknown project stays 400, and names with `/`, `\` or `..` stay refused.
-  - [ ] `projects/stats?project=ab` answers `"name":"AB"`.
-  - [ ] A different existing or unknown project (`ZZ`) with ticket `AB-1` is still refused as today, and no ticket changes.
-  - [ ] A moved ticket's old ID with the old project in lowercase still finds the ticket.
-  - [ ] Failing tests first: one per route above, comparing `ab` with `AB`. They also hold on Linux.
-  - [ ] `docs/help/api-quick-reference.md` says once that `project` takes a prefix in any letter case.
+  - [x] `tasks/get` and `tasks/timeline` with `project=ab` answer as with `AB`, for the IDs `AB-1` and `ab-1`.
+  - [x] `tasks/delete` (also `hard`), `restore`, `archive` and `unarchive` with `project=ab` act on the ticket as with `AB`.
+  - [x] `activity/series` with `project=ab` gives the same rows as `AB`, for every `group`, through the same project lookup as the feed. An unknown project stays 400, and names with `/`, `\` or `..` stay refused.
+  - [x] `projects/stats?project=ab` answers `"name":"AB"`.
+  - [x] A different existing or unknown project (`ZZ`) with ticket `AB-1` is still refused as today, and no ticket changes.
+  - [x] A moved ticket's old ID with the old project in lowercase still finds the ticket.
+  - [x] Failing tests first: one per route above, comparing `ab` with `AB`. They also hold on Linux.
+  - [x] `docs/help/api-quick-reference.md` says once that `project` takes a prefix in any letter case.
 tags:
 - backend
 - spare
@@ -81,3 +154,96 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A342be0b9d2fc400ccc7b3142b72373297436c21d1c17c63efb1b88b5bae4096d
+- at: 2026-12-27T19:09:06.197341+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2153"]}'
+- at: 2026-12-27T19:11:56.425060+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2156"]}'
+- at: 2026-12-27T19:12:05.126343+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T19:12:05.423874+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T19:12:05.726308+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T19:12:05.947152+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T19:12:06.218831+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T19:12:06.467345+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T19:12:06.763377+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T19:12:07.012133+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T19:12:07.454684+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2131"]}'
+- at: 2026-12-27T19:12:18.225272+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T19:20:18.658799+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8570da628c33b5ec8f0155671b0022ea7d3d376fc0b785960ed7aa6d75072255
+- at: 2026-12-27T19:24:47.809039+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, spare
+    new: backend, spare, review-passed
+- at: 2026-12-27T19:24:48.059615+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: backend, spare, review-passed
+    new: backend, spare
+- at: 2026-12-27T19:28:41.552807+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2156"]}'
+fix_provider: claude

@@ -5,14 +5,17 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T18:11:40.328965+00:00
-modified: 2026-12-27T18:28:06.111572+00:00
+modified: 2026-12-27T19:19:45.372740+00:00
 effort: 2.25pt
 relationships:
+  blocks:
+  - DEV-2159
   related:
   - DEV-2133
   - DEV-1666
   - DEV-2138
   - DEV-2032
+  - DEV-2159
 comments:
 - date: 2026-12-27T18:20:29.789681+00:00
   author: claude
@@ -193,4 +196,14 @@ history:
   - field: tags
     old: cli, spare, review-passed
     new: cli, spare
+- at: 2026-12-27T19:17:37.855472+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2159"]}'
+- at: 2026-12-27T19:19:45.372740+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2159"]}'
 fix_provider: claude

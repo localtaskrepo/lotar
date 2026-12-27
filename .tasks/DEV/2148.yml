@@ -1,16 +1,17 @@
 title: 'Automation: a condition effort: 16h never matches, because the ticket stores 16.00h: a refusal rule lets the change through'
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T18:41:22.458251+00:00
-modified: 2026-12-27T19:02:05.134340+00:00
+modified: 2026-12-27T19:08:14.140926+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-2146
   - DEV-2147
+  - DEV-2131
 comments:
 - date: 2026-12-27T19:01:53.811809+00:00
   author: claude
@@ -41,8 +42,34 @@ comments:
       reason: the merge runs them
     next: Review
   job: job-20261227T184156.407Z-43
+- date: 2026-12-27T19:07:59.412267+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read `git diff main...HEAD` (`4c0f31334`), the ticket's Done when, the fix comment, DEV-2146/DEV-2147 and recent main commits to the touched files.
+    - `automation_matching.rs`: stored efforts become `AutomationValue::Effort`, so `equals`/`in`/plain/list and `any`/`all`/`none` use `same_effort` (whole values, saved two-decimal form); `exists`, `matches`, `starts_with`, `contains` still test the text. `changes` `from`/`to` get the same via `capture_change`. Every Done when box holds.
+    - `automation_condition_names.rs`: warns about unreadable effort values in `when`, nested groups and `changes` sides; reaches `config validate`, `verify` and saving through `validate_file`.
+    - `dev2148_effort_conditions_test.rs` covers each case and checks run, dry run, `simulate` and event rules agree; the text compare on main can't pass them.
+    - `docs/help/automation.md`: new "Effort conditions" section; anchors `#validation` and `#effort-conditions` resolve.
+    - `main` gained `608d45002` (DEV-2131) since the branch started; `git merge-tree` merges cleanly, no overlap.
+    - Not UI work: no screenshots needed. No stray files. Findings: none.
+  report:
+    checks:
+    - command: cargo nextest run (dev2148_effort_conditions_test, effort, condition-name tests; 79 tests)
+      result: passed
+    - command: cargo clippy -p lotar-agent -p lotar-core -p lotar --all-targets
+      result: passed
+      reason: no warnings
+    - command: rustfmt --check and prettier --check on changed files
+      result: passed
+    - command: npm test / npm run smoke
+      result: not_run
+      reason: merge runs them
+  job: job-20261227T190205.468Z-52
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa23bfdfc3218ecef0e47b75be5b12893a388a68ffe67f79c6654ae0947676aad
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A45c465b5817719ae6116d196be0a32f2d779afcf3f6412a986d8d99ee15b00f4
 description: |-
   A rule condition on `effort` compares text. LoTaR saves time efforts in hours with two decimals (`lotar effort 2 16h` stores `16.00h`), so `effort: 16h` in a rule never matches, and nothing warns. A refusal rule then lets through the change it should stop.
 
@@ -133,4 +160,32 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-27T19:06:27.989312+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A45c465b5817719ae6116d196be0a32f2d779afcf3f6412a986d8d99ee15b00f4
+- at: 2026-12-27T19:08:00.274856+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2131"]}'
+- at: 2026-12-27T19:08:13.596206+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: automation, spare
+    new: automation, spare, review-passed
+- at: 2026-12-27T19:08:14.140926+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: automation, spare, review-passed
+    new: automation, spare
 fix_provider: claude

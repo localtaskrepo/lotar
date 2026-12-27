@@ -1,0 +1,205 @@
+title: 'A project name in another letter case starts a second project: lotar add -p beta creates BETA-1 instead of a ticket in Beta (BB)'
+status: Merging
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-27T19:09:05.667924+00:00
+modified: 2026-12-27T19:28:34.385381+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-2151
+  - DEV-1940
+  - DEV-1694
+  - DEV-2150
+comments:
+- date: 2026-12-27T19:18:47.456647+00:00
+  author: claude
+  text: |-
+    `lotar add -p beta` now creates the ticket in `Beta` (`BB`) instead of starting a second project.
+
+    - **Fix:** `find_project_in` in `crates/lotar-core/src/utils/project.rs`, which CLI, REST and MCP all use. Order as in the ticket: prefix, exact name, name in any letter case.
+    - **One addition, not in the ticket:** a new project no longer gets a prefix that is another project's name. Next to `Beta` (`BB`), `lotar add -p Betamax` used to start `BETA`, and then `-p Beta` no longer found `BB`. It now starts `BETA2`. `lotar init` and the web UI already refused such a prefix.
+    - **Tests, failing before the fix:** `lotar add`, `LOTAR_PROJECT`, REST, MCP, `list`, `config show`, `task move`, `été`/`Été`, two names that differ only in case, and `Betamax`.
+    - **Help:** `add.md`, `config.md`, `task.md`, `mcp-tools.md`, and `list.md` too.
+    - **Overlap:** none with `main`; no running thread works on these files.
+  report:
+    commits:
+    - hash: 9f17beec4
+      what: project names match in any letter case
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: 'cargo nextest run (project, prefix, sprint, hub, scan, config, move tests: 1369)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full Rust, UI and smoke suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261227T191009.586Z-57
+- date: 2026-12-27T19:28:22.106471+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** commit `9f17beec4` (one commit, only `main..HEAD`), the ticket's Done when, the fix comment, DEV-1694 and DEV-1940, and the recent commits to `crates/lotar-core/src/utils/project.rs` on `main` (`65ca1fa7a`, `d42ce7f9a`). Nothing on `main` conflicts.
+    - **Fix:** `find_project_in` checks the prefix first, then the exact name, then the name in any letter case (`to_lowercase`, so `été` finds `Été`). That is the order the ticket asks for. CLI, `LOTAR_PROJECT`, REST and MCP all go through it.
+    - **Tests:** they cover every Done when line. `dev1694_unknown_project_prefix_test` covers add, env, MCP, `list -p`, `project:`, `config show`, `task move`, the case where both `Beta` and `BETA` exist, and the `AUTH`/`AUTHOR` prefix rule. `dev1940_create_project_name_test` adds `delta`/`DELTA` for REST body, REST query and MCP.
+    - **Failed before the fix:** I put the old `project.rs` back in a detached scratch worktree. All 4 changed tests failed there, then I removed the scratch worktree.
+    - **Reran on HEAD:** `cargo nextest run --cargo-profile dev -E` with the two test files plus `test(/project/)`: 395 passed. `cargo clippy --all-targets -D warnings` passed. `rustfmt --check` and `prettier --check` on the changed files passed.
+    - **The extra change** (a new project's prefix can't be another project's name, so `Betamax` next to `Beta` gets `BETA2`): this bug existed before the fix too. The change matches what `lotar init` and the web UI already do, and the docs say so. I accept it; it's not an owner decision.
+    - **Docs:** `add.md`, `config.md`, `task.md`, `mcp-tools.md` and `list.md` all say that letter case doesn't matter.
+    - **Not run:** full suites and smoke (the merge runs them). No UI changes.
+  job: job-20261227T191901.041Z-67
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A78f42f56a6e7d6849000c08a13f97202cf8caa3df9b9f0680cb1a57c3b799663
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A66ecc73f19cff4755cd30d57e8de2abba231c4478760a8dd5a072272c629dcd7
+description: |-
+  A project's name is only recognised in its exact spelling. Typed in another letter case, it silently starts a second project, and the ticket lands there. Afterwards the exact name points to the new project too, so the first project's tickets seem to be gone. Found in the spare pass DEV-2151 with `0.18.0-next.65` on macOS, in scratch projects.
+
+  ## What happens
+
+  One project: prefix `BB`, name `Beta`, one ticket `BB-1`.
+
+  ```text
+  lotar -p Beta add "exact"      Created task: BB-2      (right)
+  lotar -p beta add "lower"      Created task: BETA-1    (new project, no warning)
+  lotar list -p Beta             only the BETA tickets, BB is no longer found by its name
+  ```
+
+  - `-p BETA` and `LOTAR_PROJECT=beta` with `lotar add` do the same.
+  - REST `POST /api/tasks/add` with `"project":"beta"` and MCP `task_create` answer `BETA-<n>` too.
+  - Commands that only read or move refuse the name before the second project exists: `lotar list -p beta`, `list project:beta` and `config show --project beta` say `Project 'beta' not found`, `task move --to beta` says it does not exist.
+  - A name such as `Web Shop` with prefix `WS` hides the bug: `web shop` gives the same generated prefix.
+
+  Prefixes already work in any letter case (`-p bb`).
+
+  ## Cause (read in the code, not debugged)
+
+  `find_project_in` in `crates/lotar-core/src/utils/project.rs` compares the configured name with `name == input`, and the prefix ignoring case. `resolve_project_input` then generates the prefix `BETA`, which no folder has. Its later check, for a folder that has the generated prefix, does ignore case.
+
+  ## Order when several match
+
+  1. Prefix, exact, then in any letter case (as today).
+  2. Configured name, exact.
+  3. Configured name in any letter case. If several projects match only this way, the first by folder order, as for prefixes.
+
+  So a workspace that already has both `BB` (`Beta`) and `BETA` keeps its answers: `beta` stays `BETA`. Merging such projects is not part of this ticket.
+
+  ## Done when
+
+  - [x] With only `BB` (`Beta`), `lotar add -p beta`, `-p BETA`, `LOTAR_PROJECT=beta`, REST `tasks/add` and MCP `task_create` create the ticket in `BB`, and no new folder appears.
+  - [x] `lotar list -p beta`, `list project:beta`, `config show --project beta` and `task move --to beta` find `BB`.
+  - [x] With names `Beta` and `BETA` on two projects (prefixes `BB` and `CC`), each exact spelling still finds its own project.
+  - [x] A prefix still wins over a name, and `-p AUTHOR` next to a project `AUTH` still gets its own prefix (DEV-1694).
+  - [x] Names with letters outside ASCII work too (`été` finds `Été`).
+  - [x] A name no project has still starts a new project with `lotar add`, and is still refused by the commands that only read.
+  - [x] Failing tests first: `lotar add`, REST and MCP.
+  - [x] `docs/help/add.md`, `config.md`, `task.md` (move) and `mcp-tools.md` say that the letter case of a project name doesn't matter.
+tags:
+- backend
+- spare
+history:
+- at: 2026-12-27T19:09:07.589136+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-27T19:10:09.003876+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend
+    new: backend, spare
+- at: 2026-12-27T19:10:09.255415+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T19:12:48.785427+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T19:12:50.099623+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A78f42f56a6e7d6849000c08a13f97202cf8caa3df9b9f0680cb1a57c3b799663
+- at: 2026-12-27T19:18:40.204693+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T19:18:42.374163+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T19:18:43.596862+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T19:18:44.433039+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T19:18:45.239430+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T19:18:45.911093+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T19:18:46.406115+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T19:18:46.947447+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T19:19:00.421958+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T19:25:14.473341+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A66ecc73f19cff4755cd30d57e8de2abba231c4478760a8dd5a072272c629dcd7
+- at: 2026-12-27T19:28:33.820807+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, spare
+    new: backend, spare, review-passed
+- at: 2026-12-27T19:28:34.385381+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: backend, spare, review-passed
+    new: backend, spare
+fix_provider: claude

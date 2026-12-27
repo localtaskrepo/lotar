@@ -1,16 +1,19 @@
 title: 'Automation: sprint_changed rules never run: adding, moving or removing a ticket in a sprint fires nothing'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T18:41:19.434194+00:00
-modified: 2026-12-27T19:01:20.839134+00:00
+modified: 2026-12-27T19:12:52.297930+00:00
 effort: 2.28pt
 relationships:
+  blocks:
+  - DEV-2157
   related:
   - DEV-2146
   - DEV-2148
+  - DEV-2157
 comments:
 - date: 2026-12-27T19:01:05.636859+00:00
   author: claude
@@ -46,8 +49,22 @@ comments:
       reason: the merge runs the full suites
     next: Merge
   job: job-20261227T184153.204Z-42
+- date: 2026-12-27T19:12:39.501141+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `c4f778cd5` against `main` (merges cleanly, no newer `main` commits to the touched files), the ticket's Done when, the fix comment, DEV-2146/DEV-2148, `docs/help/automation.md`.
+    - **Code:** `sprint_assignment.rs` `fire_sprint_changed` runs `task_saved` after `txn.commit()` with the old sprint orders, once per modified ticket. It is shared by CLI, REST and MCP, and skipped under `TaskEventsPaused`, which `apply_sprint_action` now holds. `task_service.rs` passes the pre-update sprint order into `after_update`, so updates that set `sprints` now see a difference.
+    - **Claims hold:** `rule_changes` is collected globally in `api_server.rs`/`lib.rs` (CLI, REST). MCP lists none for releases either.
+    - **Reran:** `cargo nextest run --cargo-profile dev -E 'test(/dev2147_sprint_changed_automation_test::/) | test(/sprint/) | test(/automation/)'`: 535 passed. `npm run lint`: passed. `worktree.ts create`: ok.
+    - **Not rerun:** I did not check that the tests failed before the fix. The fix comment says 8 of 9 did, and the code agrees: there was no hook in `apply_assignment` before.
+    - **Minor, filed:** DEV-2157. The new docs paragraph says taking an archived ticket out of a sprint fires nothing, but with `--force-archived` it does. DEV-2157 depends on this ticket.
+    - No UI changes and no stray files; only `.tasks` noise from the base.
+  job: job-20261227T190121.762Z-51
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A919f9933eee710e1d227e4ef78e308476e4d9779e224e1522781b4cdcec7ae8d
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A05ed22020aa9905d4b24d70f2fe05b67917d31c3d765b0c9b537cb108e00a258
 description: |-
   Automation rules with `on: sprint_changed` never run when a ticket joins, changes or leaves a sprint. `docs/help/automation.md` ("Actions (`on`)") says the event fires "when the task's sprint memberships change", and `lotar automation simulate --event sprint_changed` shows the rule as matching. The same rule with `release_changed` runs.
 
@@ -137,4 +154,37 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-27T19:06:05.703752+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A05ed22020aa9905d4b24d70f2fe05b67917d31c3d765b0c9b537cb108e00a258
+- at: 2026-12-27T19:12:28.227307+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2157"]}'
+- at: 2026-12-27T19:12:39.191828+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2157"]}'
+- at: 2026-12-27T19:12:51.976295+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: automation, spare
+    new: automation, spare, review-passed
+- at: 2026-12-27T19:12:52.297930+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: automation, spare, review-passed
+    new: automation, spare
 fix_provider: claude

@@ -161,7 +161,22 @@ Shapes that match:
 - `WORD (ABC-123): message` – captures an existing ID so only the anchor is updated.
 - `WORD: message [assignee=@me] [priority=high] [tags=infra,login]`
 
-LoTaR understands any language that uses common comment tokens (`//`, `#`, `--`, `;`, `%`, `/* */`, `<!-- -->`). Out of the box it covers Rust, JS/TS (including JSX/TSX), HTML/XML/Vue/Svelte, CSS/SCSS/LESS, Python, Java, C/C++, Go, Kotlin, Scala, C#, Swift, Groovy, Dart, Shell, SQL, Terraform/HCL, YAML/TOML/INI, and more.
+LoTaR understands any language that uses common comment tokens (`//`, `#`, `--`, `;`, `%`, `/* */`, `<!-- -->`). Out of the box it reads files with these extensions, in any letter case:
+
+| Comments | Extensions |
+| --- | --- |
+| `//` and `/* */` | `.rs`, `.go`, `.java`, `.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.mts`, `.cts`, `.tsx`, `.c`, `.h`, `.cpp`, `.cc`, `.cxx`, `.hpp`, `.cs`, `.scala`, `.groovy`, `.swift`, `.dart`, `.kt`, `.kts` (Kotlin), `.scss`, `.less` |
+| `/* */` | `.css` |
+| `//` | `.php`, `.fs` (F#), `.pas` (Pascal) |
+| `#` | `.py`, `.rb`, `.sh`, `.bash`, `.zsh`, `.fish`, `.mk`, `.dockerfile`, `.containerfile`, `.pl`, `.pm` (Perl), `.r`, `.ex`, `.exs` (Elixir), `.ps1`, `.nim`, `.yaml`, `.yml`, `.toml`, `.hcl`, `.tf`, and the files Makefile, Dockerfile, Containerfile and Justfile |
+| `--` | `.lua`, `.hs`, `.elm`, `.sql` |
+| `;` | `.clj`, `.cljs` (Clojure), `.scm` (Scheme), `.rkt` (Racket), `.lisp` (Common Lisp), `.ini` |
+| `%` | `.erl` (Erlang), `.tex` |
+| `<!-- -->` | `.html`, `.htm`, `.xml`, `.vue`, `.svelte`, `.md`, `.markdown` |
+
+`.m` is not supported: it is both MATLAB and Objective-C, whose comments differ. Scan doesn't mention files it doesn't support.
+
+`--include` and `--exclude` take an extension from the table, or for these languages also the name, which stands for all their extensions: `kotlin`, `perl`, `elixir`, `erlang`, `clojure`, `fsharp`, `scheme`, `racket`, `commonlisp`, `pascal`.
 
 In most languages a comment token outside a string starts a comment anywhere, also right after code (`x = 1#TODO: y` in Python, Ruby and TOML). In these it depends on what stands before the token:
 
@@ -185,6 +200,11 @@ Discovery and edits share a conservative, quote-aware lexical recognizer, not a 
 - **Rust:** a string may run over several lines, and `${`, `$(`, `#{` and `\(` in it are plain text. A `'` only opens a char literal (`'x'`, `'\n'`); lifetimes such as `<'a>` and `&'static` do not.
 - **JS/TS `/`:** after a name, a number, `)` or `]` it is a division. Where an expression starts (after `=`, `(`, `,`, `=>`, a keyword such as `return`, or the head of an `if (...)`) it opens a regex, which scan reads past when it closes on its line. Anywhere else, such as after `}`, `x++`, `x!` or in a JSX tag, it is ambiguous.
 - **JS/TS template literals** are read as strings when each `${...}` field ends on its line. A field may hold strings, regexes and other template literals, but no comment.
+- **Kotlin:** a `"""` string has no escapes. A string with a `${...}` field is ambiguous; one with `$name` is not.
+- **Perl:** `q`, `qq`, `qw`, `qr` and `m` with their own delimiters are read past when they close on their line. `/` and `%` in code, `s`, `tr` and `y`, `=pod` and `__END__` are ambiguous.
+- **Elixir and Erlang:** `?"` and `$"` are characters and open no string. Sigils (`~s(...)`) and `#{...}` fields in Elixir strings are ambiguous.
+- **Clojure, Scheme, Racket, Common Lisp:** only `"` opens a string, and `\"` is a character.
+- **F#:** `'` opens only a character (`'x'`), not a type parameter such as `'a`.
 - **Python f-strings** are read as strings when each `{...}` field ends on its line and holds no quote or backslash.
 
 Other or ambiguous literal forms (including other interpolation, heredocs, regexes that don't close on their line, and unterminated ordinary quotes) stop further discovery in that source (in Vue, Svelte and HTML: in that block) rather than risk changing executable literals. This can miss later real comments; scan [reports those files](#files-read-only-in-part).
@@ -238,7 +258,7 @@ scan:
 
 | Symptom | Fix |
 | --- | --- |
-| Comments are ignored | See whether the file was [read only in part](#files-read-only-in-part) or [not at all](#files-scan-cant-read) with `--detailed`. Confirm the file type is supported: `--include` only narrows the scan to supported types, it can't add new ones. Module variants (`.mjs`, `.cjs`, `.mts`, `.cts`), `.zsh`, `.fish`, `.mk`, Makefile, Dockerfile and Justfile are supported. |
+| Comments are ignored | See whether the file was [read only in part](#files-read-only-in-part) or [not at all](#files-scan-cant-read) with `--detailed`. Confirm the file type is [supported](#signal-words--supported-files): `--include` only narrows the scan to supported types, it can't add new ones. |
 | Anchors stay stale after refactors | Run `lotar scan --reanchor` from the repo root so LoTaR can locate renamed files and drop anchors that no longer point at a mention. |
 | Inline attributes remain in code | Set `--strip-attributes=true` or enable `scan.strip_attributes` in config. |
 | Scan feels slow on huge monorepos | Provide explicit paths (e.g., `lotar scan packages/auth`) and keep the default limit of languages by pairing `--include` filters with `.lotarignore`. |

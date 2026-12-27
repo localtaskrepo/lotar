@@ -1,0 +1,137 @@
+title: 'Event stream, agent profiles and attachments take project only as the folder spells it: project=ab gets no events of AB'
+status: Blocked
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T19:11:56.083924+00:00
+modified: 2026-12-27T19:28:50.181298+00:00
+effort: 2.28pt
+relationships:
+  depends_on:
+  - DEV-2150
+  related:
+  - DEV-2150
+comments:
+- date: 2026-12-27T19:28:42.160456+00:00
+  author: claude
+  text: |-
+    The fix is done; one line of docs waits for DEV-2150 to land.
+
+    - **Why it waits:** the `project` note in `docs/help/api-quick-reference.md` comes with DEV-2150. That passed review, but its merge is queued behind several others.
+    - **Event stream:** `project=ab` gets the same events as `AB`. The first event of a `ready=1` stream names the project as its folder does.
+    - **Agent profiles and attachments:** `ab` uses `AB`'s config, also on a disk that tells letter case apart. `attachments/info` shares the code, so it is fixed too. Profiles answer with the real prefix.
+    - **Unknown project:** answers as before.
+    - **Two projects differing only in case:** the one spelled as typed is meant. Agent job events went to both before; now only to that one.
+    - **Overlap:** none with `main`; it also merges cleanly with `agent/DEV-2150`.
+  report:
+    commits:
+    - hash: bc859c005
+      what: event stream, agent profiles and attachments take project in any letter case, with tests
+    checks:
+    - command: new tests before the fix
+      result: passed
+      reason: 3 of 4 failed as the ticket describes on a case-sensitive APFS volume, 2 of 4 on the normal disk; the 4th guards the case with two projects
+    - command: event stream, web API, serve, agent profile and attachment tests
+      result: passed
+      reason: 102 on each disk type; after a small cleanup, 83 again on the case-sensitive one
+    - command: openapi_contract_test and dev82 tests
+      result: passed
+    - command: npm run lint
+      result: passed
+      reason: before the last edit, a description in docs/openapi.json
+    - command: npm run test:changed
+      result: passed
+      reason: before that same edit
+    - command: tests on Linux itself
+      result: not_run
+      reason: the merge runs them on GitHub Actions
+    next: 'When DEV-2150 is on main: rebase, add /api/events, /api/agents/profiles and /api/attachments/* to the project note in docs/help/api-quick-reference.md, amend, tick the last box, untag waits, set small-diff only if it fits, hand off to review'
+  job: job-20261227T191238.158Z-62
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad28dd63aef9771ec9bd40e92f0190716ffafb58001a1145fa66df8fa1ec36c49
+description: |-
+  Found while fixing DEV-2150, read in the code, not run.
+
+  - `crates/lotar-lib/src/web_server/sse.rs`: the `project` filter compares `project_changed` names and sync `project` values with `==`, so a client with `?project=ab` misses every event of project `AB`.
+  - `crates/lotar-lib/src/routes/agents.rs` (`GET /api/agents/profiles`) and `attachments_root` in `routes/attachments.rs` load the config of the name as typed. On a disk that tells letter case apart (Linux), `ab` should give the global config instead of `AB`'s.
+
+  `project_folder` in `crates/lotar-core/src/utils/project.rs` gives a prefix its real spelling.
+
+  ## Done when
+
+  - [x] The event stream with `project=ab` sends the same events as with `AB`.
+  - [x] `agents/profiles`, `attachments/get` and `attachments/h` with `project=ab` answer as with `AB`, also on Linux.
+  - [x] An unknown project answers as today.
+  - [x] If two projects differ only in letter case, the one spelled as typed is meant.
+  - [ ] Failing tests first. The list of endpoints in the `project` note of `docs/help/api-quick-reference.md` includes these.
+tags:
+- backend
+- spare
+- waits
+history:
+- at: 2026-12-27T19:11:57.227794+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-27T19:12:37.476485+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend
+    new: backend, spare
+- at: 2026-12-27T19:12:37.801032+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T19:20:52.509417+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T19:20:54.207577+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad28dd63aef9771ec9bd40e92f0190716ffafb58001a1145fa66df8fa1ec36c49
+- at: 2026-12-27T19:28:40.368958+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T19:28:40.690739+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T19:28:40.984645+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T19:28:41.220353+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T19:28:41.553102+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2150"]}'
+- at: 2026-12-27T19:28:41.948150+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, spare
+    new: backend, spare, waits
+- at: 2026-12-27T19:28:50.181298+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+fix_provider: claude

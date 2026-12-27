@@ -1,0 +1,118 @@
+title: lotar task diff --fields says 'No field-level changes' for a commit that archived or moved the ticket
+status: Blocked
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T19:17:35.290707+00:00
+modified: 2026-12-27T19:19:51.129813+00:00
+effort: 2.28pt
+relationships:
+  depends_on:
+  - DEV-2137
+  related:
+  - DEV-2155
+  - DEV-2137
+comments:
+- date: 2026-12-27T19:19:45.958394+00:00
+  author: claude
+  text: |-
+    Not started: waits for DEV-2137, which is still `Merging` and not on `main` (`608d45002`).
+
+    - The ticket says to start after that merge. Its commit `97da6dec0` changes the same places: `task_field_diff.rs`, `changelog_integration_test.rs` and the `--fields` line in `docs/help/history.md`
+    - No code changed and no checks run
+
+    Plan once it lands (from reading the code, not tried yet):
+    - Rebase onto `main`, write the failing tests first
+    - Move `archive_change` and the "gained `moved_from`" lookup from `cli/handlers/changelog.rs` to `services/task_field_diff.rs`; the changelog and `handle_diff` in `cli/handlers/task/history.rs` both call them
+    - `handle_diff` gets the archived state from the paths of the two commits (`parse_relative`, relative to the tasks folder)
+    - Keep the entries out of `field_changes` itself: the edit preview in `cli/handlers/task/mutation.rs` uses it too
+  job: job-20261227T191834.884Z-65
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9727c42bb03145a836a351b881bf4c19e462d82a849daee436a0c99bd4633ef1
+description: |-
+  `lotar task diff <ID> --fields` answers `No field-level changes detected between these commits.` for a commit that archived or moved the ticket. `lotar changelog` names the change for the same commit. Found in the spare pass DEV-2155 with `0.18.0-next.65`, in a scratch repository.
+
+  ## What happens
+
+  Commit a ticket, run `lotar task archive APP-1`, commit again:
+
+  | Command | Output |
+  | --- | --- |
+  | `lotar changelog HEAD~1` | `APP-1  archived: ∅ → true` |
+  | `lotar task diff APP-1 --fields` | `No field-level changes detected between these commits.` |
+
+  After `lotar task move` and a commit, the diff of that commit says the same, while the changelog shows `moved_to` on the old ID and `moved_from` on the new one.
+
+  ## Cause
+
+  `field_changes` in `crates/lotar-lib/src/services/task_field_diff.rs` skips `archived`, `moved_to` and `moved_from`, because the changelog lists them itself (`archive_change` and `ticket_changes` in `cli/handlers/changelog.rs`). `handle_diff` in `cli/handlers/task/history.rs` calls only `field_changes`. It already knows the file's path in both commits, which tells whether the ticket was archived.
+
+  `docs/help/history.md` doesn't list these fields for `--fields`, so the list is documented, but the message is wrong for such a commit.
+
+  ## Fix
+
+  Share the changelog's archive and move entries with `task diff --fields` instead of writing them a second time. DEV-2137 changes the same file (`deleted: ∅ → true`); start after it is merged.
+
+  ## Done when
+
+  - [ ] `lotar task diff <ID> --fields` shows `archived` or `unarchived` for a commit that archived the ticket or brought it back, and `moved_from` for one that moved it, in text and JSON, with the same values as `lotar changelog`.
+  - [ ] Other field changes in the same commit are still listed.
+  - [ ] A file only put in another folder of its project still counts as no change.
+  - [ ] `lotar changelog` output stays as it is.
+  - [ ] Failing tests come first; `docs/help/history.md` names the added entries.
+tags:
+- cli
+- spare
+- waits
+history:
+- at: 2026-12-27T19:17:37.855751+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2137"]}'
+- at: 2026-12-27T19:17:39.372431+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-27T19:18:33.878226+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-27T19:18:34.313135+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T19:19:17.036156+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T19:19:24.724257+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9727c42bb03145a836a351b881bf4c19e462d82a849daee436a0c99bd4633ef1
+- at: 2026-12-27T19:19:45.373011+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2137"]}'
+- at: 2026-12-27T19:19:45.746690+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, waits
+- at: 2026-12-27T19:19:51.129813+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+fix_provider: claude
