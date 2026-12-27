@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-27T16:25:07.441362+00:00
-modified: 2026-12-27T16:44:34.408587+00:00
+modified: 2026-12-27T16:51:57.493009+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -84,6 +84,9 @@ comments:
   author: automation
   text: 'Screenshot check passed: 24 shots, 2 views; the review starts (STD-1041)'
   job: job-20261227T163505.920Z-33
+- date: 2026-12-27T16:51:57.493009+00:00
+  author: claude
+  text: 'DEV-2120 (`f866b2d22` on `agent/DEV-2120`) also changes `useTaskComments.ts` and `useTaskPanelState.ts`: comment answers are merged instead of replacing the form. Merges without conflict; your tests pass with both.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac47ec09d375149093b71f3e39c6a774561b7c3e141877a31a086f30f8a20354c
 - attachment: comment-draft-after-dark-1440.2d84bd1cce5bc9a1fe340d2339c6739e.png

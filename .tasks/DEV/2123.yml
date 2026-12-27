@@ -1,17 +1,74 @@
 title: 'References tab: after "Show later lines" fails once, the code preview shows only the error, also on the next hover'
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-shots'
 created: 2026-12-27T16:44:02.661721+00:00
-modified: 2026-12-27T16:44:45.888981+00:00
+modified: 2026-12-27T16:51:19.907567+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2119
+  - DEV-2107
+comments:
+- date: 2026-12-27T16:51:10.399917+00:00
+  author: claude
+  text: |-
+    A failed "Show later lines" or "Show earlier lines" now keeps the code visible, with the error under the buttons, and the button works again.
+
+    - **Retry:** asks for the same range as the failed request; success removes the error and shows the added lines.
+    - **Next hover:** shows the loaded lines without the old error, and sends no request. A failed first load still tries again on the next hover.
+    - **Error below the buttons:** the pressed button stays under the pointer, so a second click retries.
+    - **Also:** a second expand is ignored while one is loading, so two answers can't mix.
+    - **Files:** `view/composables/useReferencePreview.ts`, `view/components/task-panel/TaskPanelReferencesTab.vue`
+    - **Tests:** both directions in `useReferencePreview.spec.ts`, the panel in `TaskPanel.referenceHover.spec.ts`; they failed before the fix.
+    - **Browser (Chromium):** "Show later lines" with a simulated 503, then retry, leave, hover and success, at all three widths, light and dark. "Show earlier lines" is covered by the unit test only.
+    - **Overlap:** `b04d427da` (DEV-2107) also changed `TaskPanelReferencesTab.vue` on main; it merges without a conflict, so I didn't rebase.
+
+    Screenshots after the failed request, before and after the fix:
+
+    - [after, light, 1920](attachment:reference-preview-failed-after-light-1920.d698c9af297c678ec5f701e78eac4afd.png)
+    - [after, light, 1440](attachment:reference-preview-failed-after-light-1440.5ac1ed2aac06f085062a0c3700c49c64.png)
+    - [after, light, 390](attachment:reference-preview-failed-after-light-390.ebbca05f81cb504057560afe30b48865.png)
+    - [after, dark, 1920](attachment:reference-preview-failed-after-dark-1920.5bd1b516b2463f5c512acecc8dfc0505.png)
+    - [after, dark, 1440](attachment:reference-preview-failed-after-dark-1440.ce45badd45752d510ec96e7a5e8be828.png)
+    - [after, dark, 390](attachment:reference-preview-failed-after-dark-390.93a64a627f13403ab2abe2a2b2001f9b.png)
+    - [before, light, 1920](attachment:reference-preview-failed-before-light-1920.d8e4dbcc06fd1fe44a4c6fbddcd2c9de.png)
+    - [before, light, 1440](attachment:reference-preview-failed-before-light-1440.acf26482011568140f7f32acb92afef3.png)
+    - [before, light, 390](attachment:reference-preview-failed-before-light-390.f7078a57d380e59e12bae19a701a8acc.png)
+    - [before, dark, 1920](attachment:reference-preview-failed-before-dark-1920.fd1eb44dc9bfeafe6545569a5ff121b5.png)
+    - [before, dark, 1440](attachment:reference-preview-failed-before-dark-1440.9652f17c86f90cb17155beee0232c6f5.png)
+    - [before, dark, 390](attachment:reference-preview-failed-before-dark-390.ad3adc7d5cc01a38b7d6549f6f833425.png)
+  report:
+    commits:
+    - hash: 33a274a43
+      what: failed expand keeps the lines and can be retried
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 211 UI unit tests, perf.budgets smoke
+    - command: full test and smoke suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261227T164432.240Z-43
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A722779ee42d259aae45cf14c8cdb035a71ea0c7aaa837d92016859e4022662ef
+- attachment: reference-preview-failed-after-dark-1440.ce45badd45752d510ec96e7a5e8be828.png
+- attachment: reference-preview-failed-after-dark-1920.5bd1b516b2463f5c512acecc8dfc0505.png
+- attachment: reference-preview-failed-after-dark-390.93a64a627f13403ab2abe2a2b2001f9b.png
+- attachment: reference-preview-failed-after-light-1440.5ac1ed2aac06f085062a0c3700c49c64.png
+- attachment: reference-preview-failed-after-light-1920.d698c9af297c678ec5f701e78eac4afd.png
+- attachment: reference-preview-failed-after-light-390.ebbca05f81cb504057560afe30b48865.png
+- attachment: reference-preview-failed-before-dark-1440.9652f17c86f90cb17155beee0232c6f5.png
+- attachment: reference-preview-failed-before-dark-1920.fd1eb44dc9bfeafe6545569a5ff121b5.png
+- attachment: reference-preview-failed-before-dark-390.ad3adc7d5cc01a38b7d6549f6f833425.png
+- attachment: reference-preview-failed-before-light-1440.acf26482011568140f7f32acb92afef3.png
+- attachment: reference-preview-failed-before-light-1920.d8e4dbcc06fd1fe44a4c6fbddcd2c9de.png
+- attachment: reference-preview-failed-before-light-390.f7078a57d380e59e12bae19a701a8acc.png
 description: |-
   Found by the spare pass DEV-2119. In the task panel's References tab, hover a code reference and press "Show later lines" (or "Show earlier lines"). If that request fails, the error replaces the lines and the buttons. Hovering the reference again shows the same error and sends no request, until the panel's previews are reset, such as by opening another ticket. Reproduced with a temporary unit test (since deleted), not in a browser.
 
@@ -21,12 +78,12 @@ description: |-
 
   ## Done when
 
-  - [ ] After a failed "Show later lines" or "Show earlier lines", the lines loaded before stay visible, with the error next to them, and the button can be pressed again.
-  - [ ] Pressing it again asks for the same range as the failed request, not a larger one; hovering the reference again doesn't show the old error.
-  - [ ] A successful retry removes the error and shows the added lines.
-  - [ ] A first load that fails shows its error, and the next hover tries again, as now.
-  - [ ] A loaded preview without an error is not requested again on hover, as now.
-  - [ ] `view/__tests__/useReferencePreview.spec.ts` covers the failed expand in both directions and fails before the fix.
+  - [x] After a failed "Show later lines" or "Show earlier lines", the lines loaded before stay visible, with the error next to them, and the button can be pressed again.
+  - [x] Pressing it again asks for the same range as the failed request, not a larger one; hovering the reference again doesn't show the old error.
+  - [x] A successful retry removes the error and shows the added lines.
+  - [x] A first load that fails shows its error, and the next hover tries again, as now.
+  - [x] A loaded preview without an error is not requested again on hover, as now.
+  - [x] `view/__tests__/useReferencePreview.spec.ts` covers the failed expand in both directions and fails before the fix.
 tags:
 - ui
 - spare
@@ -58,3 +115,108 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A722779ee42d259aae45cf14c8cdb035a71ea0c7aaa837d92016859e4022662ef
+- at: 2026-12-27T16:50:51.926204+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:reference-preview-failed-after-dark-1440.ce45badd45752d510ec96e7a5e8be828.png
+- at: 2026-12-27T16:50:52.086008+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:reference-preview-failed-after-dark-1920.5bd1b516b2463f5c512acecc8dfc0505.png
+- at: 2026-12-27T16:50:52.253656+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:reference-preview-failed-after-dark-390.93a64a627f13403ab2abe2a2b2001f9b.png
+- at: 2026-12-27T16:50:52.403914+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:reference-preview-failed-after-light-1440.5ac1ed2aac06f085062a0c3700c49c64.png
+- at: 2026-12-27T16:50:52.578792+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:reference-preview-failed-after-light-1920.d698c9af297c678ec5f701e78eac4afd.png
+- at: 2026-12-27T16:50:52.766581+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:reference-preview-failed-after-light-390.ebbca05f81cb504057560afe30b48865.png
+- at: 2026-12-27T16:50:52.947999+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:reference-preview-failed-before-dark-1440.9652f17c86f90cb17155beee0232c6f5.png
+- at: 2026-12-27T16:50:53.129066+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:reference-preview-failed-before-dark-1920.fd1eb44dc9bfeafe6545569a5ff121b5.png
+- at: 2026-12-27T16:50:53.308491+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:reference-preview-failed-before-dark-390.ad3adc7d5cc01a38b7d6549f6f833425.png
+- at: 2026-12-27T16:50:53.479005+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:reference-preview-failed-before-light-1440.acf26482011568140f7f32acb92afef3.png
+- at: 2026-12-27T16:50:53.639561+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:reference-preview-failed-before-light-1920.d8e4dbcc06fd1fe44a4c6fbddcd2c9de.png
+- at: 2026-12-27T16:50:53.810606+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:reference-preview-failed-before-light-390.f7078a57d380e59e12bae19a701a8acc.png
+- at: 2026-12-27T16:51:03.630375+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T16:51:03.926040+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T16:51:04.213981+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T16:51:04.456728+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T16:51:04.687487+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T16:51:04.952568+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T16:51:10.627979+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2107"]}'
+- at: 2026-12-27T16:51:19.907567+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+fix_provider: claude

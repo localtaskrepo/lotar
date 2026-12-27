@@ -1,17 +1,78 @@
 title: 'Task panel: a title or description typed while a comment is being sent is lost when the answer arrives'
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-shots'
 created: 2026-12-27T16:34:37.706121+00:00
-modified: 2026-12-27T16:44:58.903711+00:00
+modified: 2026-12-27T16:52:07.847771+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2114
+comments:
+- date: 2026-12-27T16:51:57.105535+00:00
+  author: claude
+  text: |-
+    A title, description or other field you change while a comment is being sent now keeps your text when the answer arrives.
+
+    - **Covers** a new, edited, deleted or restored comment, and an answered question. Fields you didn't touch take the answer's values, relationships too.
+    - **Changed elsewhere meanwhile:** the usual "Reload theirs / Keep mine" choice shows.
+    - **How:** `useTaskComments.ts` merges the answer with `mergeServerTask`, as references and archiving do. `useTaskPanelComments.ts` only passed calls on, so it is removed.
+    - **Also fixed:** the server leaves emptied fields (assignee, due date, effort, reporter, description) out of its answer, so the panel remembered the old value and could show a false conflict later. Fixed in `applyTaskSnapshot` (`view/utils/text.ts`).
+    - **Tests:** `view/__tests__/TaskPanel.commentFieldRace.spec.ts`, 9 tests with held-back answers; 7 failed before the change, the emptied-field one failed until its own fix.
+    - **In Chromium**, with the answer held back: the old build lost the typed title in all 12 shots, the new one kept it in all 12. No sideways scroll at 390 px. Shots are scrolled to the panel's top, in a 1400 px high window.
+    - **Overlap:** DEV-2114 (`99f4503eb`, in review, not on `main`) also changes `useTaskComments.ts` and `useTaskPanelState.ts`. It merges without conflict; with its patch applied, all 347 task panel tests pass, including its `TaskPanel.commentDraftRace.spec.ts`. Nothing on `main` (up to `b04d427da`) touches the changed files.
+    - No guidance problem found.
+
+    Screenshots:
+
+    - comment-title, before: [light 1920](attachment:comment-title-before-light-1920.43ed6e0a328cc235a1d87ac6361d6ae7.png) [light 1440](attachment:comment-title-before-light-1440.ff44c68bf7d0548798d41ec88395c3f5.png) [light 390](attachment:comment-title-before-light-390.2615e5429cbd8d9cfefe644389b9d5e1.png) [dark 1920](attachment:comment-title-before-dark-1920.23e651db67d13c6f44e0c9c7609d7ac7.png) [dark 1440](attachment:comment-title-before-dark-1440.505290719ecc7df2b0f4385f43d10a2d.png) [dark 390](attachment:comment-title-before-dark-390.0af55550db7e3de8fbb0085de53a3677.png)
+    - comment-title, after: [light 1920](attachment:comment-title-after-light-1920.8e231e8b42d957d53984681cc113b537.png) [light 1440](attachment:comment-title-after-light-1440.958e625c6fc352afe308baff95422a71.png) [light 390](attachment:comment-title-after-light-390.13fa350835bf9994de465839cf3b52fd.png) [dark 1920](attachment:comment-title-after-dark-1920.5db7fc03ca0d130a2e1bd36cc5a0dcee.png) [dark 1440](attachment:comment-title-after-dark-1440.974f3b9d220ba69fec7b1b61636f6d47.png) [dark 390](attachment:comment-title-after-dark-390.fc9f118197bc18e1993308a58d6825c9.png)
+    - comment-conflict, before: [light 1920](attachment:comment-conflict-before-light-1920.158b308d097eee57aacf5a82455c1a13.png) [light 1440](attachment:comment-conflict-before-light-1440.13e20b10e95795b4a09d7c9034c7e552.png) [light 390](attachment:comment-conflict-before-light-390.9ad5d229b33a3e8791d1a39aea7dd210.png) [dark 1920](attachment:comment-conflict-before-dark-1920.551543e475b7dc0b0ac84667754adb33.png) [dark 1440](attachment:comment-conflict-before-dark-1440.020be88914c0775f321263c9159e1276.png) [dark 390](attachment:comment-conflict-before-dark-390.90af33f964c460dbb435a02c4906aec6.png)
+    - comment-conflict, after: [light 1920](attachment:comment-conflict-after-light-1920.4a52d7b8703e4137368f22a33cc1e628.png) [light 1440](attachment:comment-conflict-after-light-1440.40ca74aefb61754337a7d85ff97254ab.png) [light 390](attachment:comment-conflict-after-light-390.314e18dfa08602419e9c1082fa633ffb.png) [dark 1920](attachment:comment-conflict-after-dark-1920.189256aec7e50f0d67a323e1f443fe59.png) [dark 1440](attachment:comment-conflict-after-dark-1440.d0d42c2ea3abe71af8a544e9643b238d.png) [dark 390](attachment:comment-conflict-after-dark-390.af3cc31670dad44f6a589bcabbb46f27.png)
+  report:
+    commits:
+    - hash: f866b2d22
+      what: keep unsaved fields when a comment answer arrives
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: task panel tests with DEV-2114's patch applied
+      result: passed
+    - command: full suites (npm test, npm run smoke)
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261227T163516.590Z-34
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae5bbe1c1c4118ef2103fdf2e98465398a10e903f417662fc066fa763f9f7c8fd
+- attachment: comment-conflict-after-dark-1440.d0d42c2ea3abe71af8a544e9643b238d.png
+- attachment: comment-conflict-after-dark-1920.189256aec7e50f0d67a323e1f443fe59.png
+- attachment: comment-conflict-after-dark-390.af3cc31670dad44f6a589bcabbb46f27.png
+- attachment: comment-conflict-after-light-1440.40ca74aefb61754337a7d85ff97254ab.png
+- attachment: comment-conflict-after-light-1920.4a52d7b8703e4137368f22a33cc1e628.png
+- attachment: comment-conflict-after-light-390.314e18dfa08602419e9c1082fa633ffb.png
+- attachment: comment-conflict-before-dark-1440.020be88914c0775f321263c9159e1276.png
+- attachment: comment-conflict-before-dark-1920.551543e475b7dc0b0ac84667754adb33.png
+- attachment: comment-conflict-before-dark-390.90af33f964c460dbb435a02c4906aec6.png
+- attachment: comment-conflict-before-light-1440.13e20b10e95795b4a09d7c9034c7e552.png
+- attachment: comment-conflict-before-light-1920.158b308d097eee57aacf5a82455c1a13.png
+- attachment: comment-conflict-before-light-390.9ad5d229b33a3e8791d1a39aea7dd210.png
+- attachment: comment-title-after-dark-1440.974f3b9d220ba69fec7b1b61636f6d47.png
+- attachment: comment-title-after-dark-1920.5db7fc03ca0d130a2e1bd36cc5a0dcee.png
+- attachment: comment-title-after-dark-390.fc9f118197bc18e1993308a58d6825c9.png
+- attachment: comment-title-after-light-1440.958e625c6fc352afe308baff95422a71.png
+- attachment: comment-title-after-light-1920.8e231e8b42d957d53984681cc113b537.png
+- attachment: comment-title-after-light-390.13fa350835bf9994de465839cf3b52fd.png
+- attachment: comment-title-before-dark-1440.505290719ecc7df2b0f4385f43d10a2d.png
+- attachment: comment-title-before-dark-1920.23e651db67d13c6f44e0c9c7609d7ac7.png
+- attachment: comment-title-before-dark-390.0af55550db7e3de8fbb0085de53a3677.png
+- attachment: comment-title-before-light-1440.ff44c68bf7d0548798d41ec88395c3f5.png
+- attachment: comment-title-before-light-1920.43ed6e0a328cc235a1d87ac6361d6ae7.png
+- attachment: comment-title-before-light-390.2615e5429cbd8d9cfefe644389b9d5e1.png
 description: |-
   Found while fixing DEV-2114; reproduced with a temporary unit test (since deleted), not in a browser.
 
@@ -23,11 +84,11 @@ description: |-
 
   ## Done when
 
-  - [ ] Title, description or another field changed and not yet saved while a comment request runs keeps the user's value when the answer arrives.
-  - [ ] Unchanged fields take the answer's values, as now.
-  - [ ] A field changed by the user and also different in the answer shows the usual conflict choice (DEV-263).
-  - [ ] The new comment, edit or answer shows at once, as now, and `view/__tests__/TaskPanel.commentDraftRace.spec.ts` and `TaskPanel.switchRace.spec.ts` pass.
-  - [ ] A unit test with a held-back answer fails before the fix.
+  - [x] Title, description or another field changed and not yet saved while a comment request runs keeps the user's value when the answer arrives.
+  - [x] Unchanged fields take the answer's values, as now.
+  - [x] A field changed by the user and also different in the answer shows the usual conflict choice (DEV-263).
+  - [x] The new comment, edit or answer shows at once, as now, and `view/__tests__/TaskPanel.commentDraftRace.spec.ts` and `TaskPanel.switchRace.spec.ts` pass.
+  - [x] A unit test with a held-back answer fails before the fix.
 tags:
 - ui
 - spare
@@ -59,3 +120,23 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae5bbe1c1c4118ef2103fdf2e98465398a10e903f417662fc066fa763f9f7c8fd
+- at: 2026-12-27T16:51:56.578317+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:comment-conflict-after-dark-1440.d0d42c2ea3abe71af8a544e9643b238d.png, attachment:comment-conflict-after-dark-1920.189256aec7e50f0d67a323e1f443fe59.png, attachment:comment-conflict-after-dark-390.af3cc31670dad44f6a589bcabbb46f27.png, attachment:comment-conflict-after-light-1440.40ca74aefb61754337a7d85ff97254ab.png, attachment:comment-conflict-after-light-1920.4a52d7b8703e4137368f22a33cc1e628.png, attachment:comment-conflict-after-light-390.314e18dfa08602419e9c1082fa633ffb.png, attachment:comment-conflict-before-dark-1440.020be88914c0775f321263c9159e1276.png, attachment:comment-conflict-before-dark-1920.551543e475b7dc0b0ac84667754adb33.png, attachment:comment-conflict-before-dark-390.90af33f964c460dbb435a02c4906aec6.png, attachment:comment-conflict-before-light-1440.13e20b10e95795b4a09d7c9034c7e552.png, attachment:comment-conflict-before-light-1920.158b308d097eee57aacf5a82455c1a13.png, attachment:comment-conflict-before-light-390.9ad5d229b33a3e8791d1a39aea7dd210.png, attachment:comment-title-after-dark-1440.974f3b9d220ba69fec7b1b61636f6d47.png, attachment:comment-title-after-dark-1920.5db7fc03ca0d130a2e1bd36cc5a0dcee.png, attachment:comment-title-after-dark-390.fc9f118197bc18e1993308a58d6825c9.png, attachment:comment-title-after-light-1440.958e625c6fc352afe308baff95422a71.png, attachment:comment-title-after-light-1920.8e231e8b42d957d53984681cc113b537.png, attachment:comment-title-after-light-390.13fa350835bf9994de465839cf3b52fd.png, attachment:comment-title-before-dark-1440.505290719ecc7df2b0f4385f43d10a2d.png, attachment:comment-title-before-dark-1920.23e651db67d13c6f44e0c9c7609d7ac7.png, attachment:comment-title-before-dark-390.0af55550db7e3de8fbb0085de53a3677.png, attachment:comment-title-before-light-1440.ff44c68bf7d0548798d41ec88395c3f5.png, attachment:comment-title-before-light-1920.43ed6e0a328cc235a1d87ac6361d6ae7.png, attachment:comment-title-before-light-390.2615e5429cbd8d9cfefe644389b9d5e1.png
+- at: 2026-12-27T16:51:56.848448+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -5 lines
+- at: 2026-12-27T16:52:07.847771+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+fix_provider: claude

@@ -1,11 +1,10 @@
 title: 'Task panel: switching quickly to a ticket of another project can offer the first project''s sync remotes'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T15:50:57.001153+00:00
-modified: 2026-12-27T16:29:05.584414+00:00
+modified: 2026-12-27T16:51:10.627597+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -13,6 +12,8 @@ relationships:
   - DEV-2109
   - DEV-2103
   - DEV-2106
+  - DEV-1523
+  - DEV-2123
 comments:
 - date: 2026-12-27T15:58:37.974949+00:00
   author: claude
@@ -63,6 +64,40 @@ comments:
     - **Setup:** `worktree.ts create` ran without errors.
     - **Findings:** none new. The "+" over "Timeline" at 390 px is already DEV-2109.
   job: job-20261227T161844.350Z-9
+- date: 2026-12-27T16:49:47.697794+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2107` is in `main`.
+
+    - Rebased `agent/DEV-2107` onto `main` (`9fc3577abf34`): `44fb2021ccf1`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 16 min on `44fb2021ccf1`: https://github.com/localtaskrepo/lotar/actions/runs/52138372599
+    - Fast-forwarded `main` to `44fb2021ccf1`
+    - Amended the pending `.tasks` changes into the merged commit: `b04d427da889`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: b04d427da
+      what: 'DEV-2107 Task panel: switching quickly to a ticket of another project can offer the first project''s sync remotes'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52138372599'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52138372599'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52138372599'
+- date: 2026-12-27T16:50:54.018450+00:00
+  author: automation
+  text: DEV-2107 is on main (`@localtaskrepo/lotar` at `b04d427da`, `step lotar` at `b04d427da`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: b04d427da88918fc430fe9b0956ad5e6f1e16e43
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A118eb3e5e0a2a6eff52275e69f7aa4e27da45ddf2f1a92ab10f1034a3c9bc361
 - attachment: ticket-panel-after-dark-1440.90e4dfc9a786f2e277078802c13390c1.png
@@ -90,6 +125,8 @@ references:
 - attachment: ticket-references-before-light-1920.8113c88b2a8b4b7a1fd2d8446550c997.png
 - attachment: ticket-references-before-light-390.fe81fa7711d3b23227da4cfafbcd3a56.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac885653d2aad98af51d236279a9fbe7ba220ce4d2f49158a760b9d3f23ea2012
+releases:
+- 34
 description: |-
   In the task panel, going quickly from a ticket of one project to a ticket of another can leave the first project's sync settings on the second ticket. It then shows "Sync issue" and offers a remote its project doesn't have. Found in spare pass DEV-2105 (2026-12-27).
 
@@ -200,4 +237,48 @@ history:
   - field: tags
     old: ui, spare, review-passed
     new: ui, spare
+- at: 2026-12-27T16:49:49.189655+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, live-pending
+- at: 2026-12-27T16:50:53.707480+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T16:50:54.240852+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T16:50:54.635184+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-pending
+    new: ui, spare, live-closing
+- at: 2026-12-27T16:50:55.730925+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T16:50:57.692399+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T16:50:57.956310+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-closing
+    new: ui, spare
+- at: 2026-12-27T16:51:10.627597+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2123"]}'
 fix_provider: claude

@@ -167,6 +167,7 @@ export function useSprintDialogs(options: {
     }
 
     function closeModal() {
+        if (submitting.value) return
         modal.open = false
         modal.sprintId = null
         resetForm()
@@ -198,16 +199,18 @@ export function useSprintDialogs(options: {
                     response.warnings.forEach((warning) => showToast(`Warning: ${warning}`))
                 }
             }
-            closeModal()
-            await refreshAll(true)
         } catch (error: unknown) {
+            submitting.value = false
             showToast(
                 errorMessage(error) ||
                     (modal.mode === 'create' ? 'Failed to create sprint' : 'Failed to update sprint'),
             )
-        } finally {
-            submitting.value = false
+            return
         }
+        // The save is over: a form opened during the refresh can be closed and saved.
+        submitting.value = false
+        closeModal()
+        await refreshAll(true)
     }
 
     onUnmounted(removeModalListeners)
