@@ -190,6 +190,8 @@ describe('ReleasesList', () => {
         for (const method of ['releaseAdd', 'releaseMove', 'releaseRemove'] as const) vi.mocked(api[method]).mockReset()
         vi.mocked(api.releaseMarkReleased).mockReset()
         vi.mocked(api.releaseCreate).mockReset()
+        vi.mocked(api.releaseUpdate).mockReset()
+        vi.mocked(api.releaseDelete).mockReset()
     })
 
     it('lists releases newest first, planned before released, with states, dates, counts and tickets', async () => {
@@ -369,6 +371,124 @@ describe('ReleasesList', () => {
         form.dispatchEvent(new Event('submit'))
         await flushPromises()
         expect(api.releaseCreate).toHaveBeenCalledWith({ version: 'v0.12.0', planned_date: '2026-12-01' }, undefined)
+    })
+
+    describe('while a form saves and an earlier refresh still runs (DEV-2113)', () => {
+        const formVersion = () => document.querySelector<HTMLInputElement>('[data-testid="release-form-version"]')
+        const button = (id: string) => document.querySelector<HTMLButtonElement>(`[data-testid="${id}"]`)
+        const saved = (id: number, version: string) => ({
+            status: 'ok' as const,
+            release: release(id, version),
+            changed: true,
+        })
+
+        function held<T>() {
+            let resolve!: (value: T) => void
+            let reject!: (error: Error) => void
+            const promise = new Promise<T>((done, fail) => {
+                resolve = done
+                reject = fail
+            })
+            return { promise, resolve, reject }
+        }
+
+        async function fillAndSubmit(version: string) {
+            const input = formVersion()!
+            input.value = version
+            input.dispatchEvent(new Event('input'))
+            document.querySelector('[data-testid="release-form"]')!.dispatchEvent(new Event('submit'))
+            await flushPromises()
+        }
+
+        async function tryToClose() {
+            document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+            document.querySelector<HTMLElement>('.ui-modal__overlay')?.click()
+            document.querySelector<HTMLElement>('[aria-label="Close dialog"]')?.click()
+            await flushPromises()
+        }
+
+        /** Saves a first release and holds back the refresh that follows. */
+        async function saveWithRefreshHeld() {
+            const wrapper = await mountPage()
+            const list = held<Awaited<ReturnType<typeof api.releaseList>>>()
+            vi.mocked(api.releaseList).mockReturnValueOnce(list.promise)
+            vi.mocked(api.releaseCreate).mockResolvedValueOnce(saved(4, '0.12.0'))
+            await wrapper.get('[data-testid="release-create"]').trigger('click')
+            await flushPromises()
+            await fillAndSubmit('0.12.0')
+            expect(formVersion()).toBeNull()
+            const endRefresh = async () => {
+                list.resolve({ status: 'ok', total: 3, releases: RELEASES })
+                await flushPromises()
+            }
+            return { wrapper, endRefresh }
+        }
+
+        it('keeps the second form locked until its own save is answered, then closes it and refreshes', async () => {
+            const { wrapper, endRefresh } = await saveWithRefreshHeld()
+            const update = held<Awaited<ReturnType<typeof api.releaseUpdate>>>()
+            vi.mocked(api.releaseUpdate).mockReturnValue(update.promise)
+            await groupOf(wrapper, 2).get('[aria-label="Edit 0.11.0"]').trigger('click')
+            await flushPromises()
+            await fillAndSubmit('0.11.1')
+
+            await endRefresh()
+            expect(button('release-form-submit')!.disabled).toBe(true)
+            await tryToClose()
+            expect(formVersion()?.value).toBe('0.11.1')
+            await fillAndSubmit('0.11.1')
+            expect(api.releaseUpdate).toHaveBeenCalledTimes(1)
+
+            vi.mocked(api.releaseList).mockClear()
+            update.resolve(saved(2, '0.11.1'))
+            await flushPromises()
+            expect(formVersion()).toBeNull()
+            expect(api.releaseList).toHaveBeenCalled()
+        })
+
+        it('keeps the form, its values and the error after a failed save, and can then be closed', async () => {
+            const { wrapper, endRefresh } = await saveWithRefreshHeld()
+            const update = held<Awaited<ReturnType<typeof api.releaseUpdate>>>()
+            vi.mocked(api.releaseUpdate).mockReturnValue(update.promise)
+            await groupOf(wrapper, 2).get('[aria-label="Edit 0.11.0"]').trigger('click')
+            await flushPromises()
+            await fillAndSubmit('0.11.1')
+            update.reject(new Error('Disk full'))
+            await flushPromises()
+            await endRefresh()
+
+            expect(formVersion()?.value).toBe('0.11.1')
+            expect(document.querySelector('.release-form__error')?.textContent).toBe('Disk full')
+            expect(button('release-form-submit')!.disabled).toBe(false)
+            await tryToClose()
+            expect(formVersion()).toBeNull()
+        })
+
+        it('keeps the delete dialog locked until its own request is answered', async () => {
+            const wrapper = await mountPage()
+            const list = held<Awaited<ReturnType<typeof api.releaseList>>>()
+            const second = held<Awaited<ReturnType<typeof api.releaseDelete>>>()
+            vi.mocked(api.releaseList).mockReturnValueOnce(list.promise)
+            vi.mocked(api.releaseDelete)
+                .mockResolvedValueOnce({} as Awaited<ReturnType<typeof api.releaseDelete>>)
+                .mockReturnValueOnce(second.promise)
+            const confirm = () => button('release-delete-confirm')
+            for (const id of [2, 1]) {
+                await groupOf(wrapper, id).get('[data-testid="release-delete"]').trigger('click')
+                await flushPromises()
+                confirm()!.click()
+                await flushPromises()
+            }
+            list.resolve({ status: 'ok', total: 3, releases: RELEASES })
+            await flushPromises()
+
+            expect(confirm()?.disabled).toBe(true)
+            await tryToClose()
+            expect(confirm()).not.toBeNull()
+            second.resolve({} as Awaited<ReturnType<typeof api.releaseDelete>>)
+            await flushPromises()
+            expect(confirm()).toBeNull()
+        })
     })
 
     it('narrows the tickets and counts to the project picked (DEV-464)', async () => {

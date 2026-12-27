@@ -1014,14 +1014,15 @@ async function submitDialog() {
         showToast(`Saved ${response.release.display_name}`)
       }
     }
-    dialog.submitting = false
-    dialog.open = false
-    await refreshAll()
   } catch (error: unknown) {
-    dialog.error = errorMessage(error) || 'Failed to save the release'
-  } finally {
     dialog.submitting = false
+    dialog.error = errorMessage(error) || 'Failed to save the release'
+    return
   }
+  // The save is over: the refresh must not touch a form opened while it runs.
+  dialog.submitting = false
+  dialog.open = false
+  await refreshAll()
 }
 
 // --- Delete ---
@@ -1046,14 +1047,15 @@ async function confirmDelete() {
   try {
     await api.releaseDelete({ release: deleteDialog.id })
     showToast(`Deleted ${deleteDialog.name}`)
-    deleteDialog.submitting = false
-    deleteDialog.open = false
-    await refreshAll()
   } catch (error: unknown) {
-    showToast(errorMessage(error) || 'Failed to delete the release')
-  } finally {
     deleteDialog.submitting = false
+    showToast(errorMessage(error) || 'Failed to delete the release')
+    return
   }
+  // As in submitDialog: the refresh must not touch a dialog opened while it runs.
+  deleteDialog.submitting = false
+  deleteDialog.open = false
+  await refreshAll()
 }
 
 // --- Live updates ---

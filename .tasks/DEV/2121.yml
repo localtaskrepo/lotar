@@ -1,21 +1,71 @@
 title: 'Sync page: the "SOME FAILED" report pill wraps onto two lines in the paper theme at 1440 px'
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-shots'
 created: 2026-12-27T16:38:12.801675+00:00
-modified: 2026-12-27T16:38:55.995160+00:00
+modified: 2026-12-27T16:57:08.344168+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2094
+comments:
+- date: 2026-12-27T16:56:58.523592+00:00
+  author: claude
+  text: |-
+    Sync report pills now stay on one line in every theme at 1920, 1440 and 390 px.
+
+    - **Cause:** the pill text was allowed to break, and the row of pills was not. With my test data "SOME FAILED" broke at 1440 px in all nine themes, not only paper.
+    - **Fix:** pill text never breaks; when the pills don't fit, the last one moves to a second row (`view/components/sync/sync-pills.css`, `SyncReportsCard.vue`). The same pill style is used for the remotes and "Dry run" on that page.
+    - **Also:** a very long project or folder name used to break over up to 7 lines. It is now cut off with "…"; hovering shows the full project name or the folder path.
+    - **Test:** new `smoke/tests/ui.sync-report-pills.smoke.spec.ts` checks every theme at the three widths, light mode only (the modes share fonts and sizes).
+    - **Overlap with main:** none.
+
+    Screenshots (paper theme, invented data, scrolled to the last report):
+
+    - light: [1920 before](attachment:sync-before-light-1920.fa56ef089bb9e31044c50d1389e4d3fc.png), [1920 after](attachment:sync-after-light-1920.fa56ef089bb9e31044c50d1389e4d3fc.png), [1440 before](attachment:sync-before-light-1440.724ebdde4fccc1df436fcc63d4d64f23.png), [1440 after](attachment:sync-after-light-1440.ecc6477f8dc4bcf995ddb40bd49da9d3.png), [390 before](attachment:sync-before-light-390.d0baf40acb91adff1222362149d721cc.png), [390 after](attachment:sync-after-light-390.d0baf40acb91adff1222362149d721cc.png)
+    - dark: [1920 before](attachment:sync-before-dark-1920.e28f6584eeb37a1e021b19064c2f9a94.png), [1920 after](attachment:sync-after-dark-1920.e28f6584eeb37a1e021b19064c2f9a94.png), [1440 before](attachment:sync-before-dark-1440.048f3e6c95ef814023ddb1ee58ec5922.png), [1440 after](attachment:sync-after-dark-1440.084d77646c100b05bdb1ab9e2c3503a8.png), [390 before](attachment:sync-before-dark-390.1e2cebf42f4bfdaa4a5cf9a8db1097f6.png), [390 after](attachment:sync-after-dark-390.1e2cebf42f4bfdaa4a5cf9a8db1097f6.png)
+    - Before and after are the same image at 1920 and 390, light and dark: the pills already fitted there.
+  report:
+    commits:
+    - hash: dc9f42009
+      what: sync pills never wrap their text; the row of pills wraps instead
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: its parts run side by side; after the last edit (spec file only) frontend, js, format and gates again
+    - command: npm run test:changed -- --no-build
+      result: passed
+      reason: on a fresh build; the new spec was edited afterwards and rerun alone
+    - command: smoke ui.sync-report-pills
+      result: passed
+      reason: fails on the old UI
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261227T163856.236Z-38
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A09fd820830deeb3b294c5e4516a4ba37d88c97a6b7449a40887f22c3bbadde64
+- attachment: sync-before-dark-1440.048f3e6c95ef814023ddb1ee58ec5922.png
+- attachment: sync-before-dark-1920.e28f6584eeb37a1e021b19064c2f9a94.png
+- attachment: sync-before-dark-390.1e2cebf42f4bfdaa4a5cf9a8db1097f6.png
+- attachment: sync-before-light-1440.724ebdde4fccc1df436fcc63d4d64f23.png
+- attachment: sync-before-light-1920.fa56ef089bb9e31044c50d1389e4d3fc.png
+- attachment: sync-before-light-390.d0baf40acb91adff1222362149d721cc.png
+- attachment: sync-after-dark-1440.084d77646c100b05bdb1ab9e2c3503a8.png
+- attachment: sync-after-dark-1920.e28f6584eeb37a1e021b19064c2f9a94.png
+- attachment: sync-after-dark-390.1e2cebf42f4bfdaa4a5cf9a8db1097f6.png
+- attachment: sync-after-light-1440.ecc6477f8dc4bcf995ddb40bd49da9d3.png
+- attachment: sync-after-light-1920.fa56ef089bb9e31044c50d1389e4d3fc.png
+- attachment: sync-after-light-390.d0baf40acb91adff1222362149d721cc.png
 description: |-
   On the Sync page, the "SOME FAILED" status pill of a sync report breaks onto two lines inside its pill in the paper theme (serif font) at 1440 px, so the pill is twice as tall as its neighbours. Seen in the DEV-2094 screenshots (`sync-before-light-1440`, `sync-after-light-1440`): it is there before that change too. Retro at the same width keeps it on one line.
 
   ## Done when
 
-  - [ ] Sync report status pills stay on one line (or wrap the row, not the pill text) in every theme at 1920, 1440 and 390 px.
+  - [x] Sync report status pills stay on one line (or wrap the row, not the pill text) in every theme at 1920, 1440 and 390 px.
 tags:
 - ui
 - spare
@@ -36,3 +86,89 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T16:52:29.087242+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T16:52:30.407904+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A09fd820830deeb3b294c5e4516a4ba37d88c97a6b7449a40887f22c3bbadde64
+- at: 2026-12-27T16:56:45.887540+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-before-dark-1440.048f3e6c95ef814023ddb1ee58ec5922.png
+- at: 2026-12-27T16:56:46.041889+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-before-dark-1920.e28f6584eeb37a1e021b19064c2f9a94.png
+- at: 2026-12-27T16:56:46.193934+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-before-dark-390.1e2cebf42f4bfdaa4a5cf9a8db1097f6.png
+- at: 2026-12-27T16:56:46.343644+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-before-light-1440.724ebdde4fccc1df436fcc63d4d64f23.png
+- at: 2026-12-27T16:56:46.490196+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-before-light-1920.fa56ef089bb9e31044c50d1389e4d3fc.png
+- at: 2026-12-27T16:56:46.636976+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-before-light-390.d0baf40acb91adff1222362149d721cc.png
+- at: 2026-12-27T16:56:46.782019+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-after-dark-1440.084d77646c100b05bdb1ab9e2c3503a8.png
+- at: 2026-12-27T16:56:46.921607+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-after-dark-1920.e28f6584eeb37a1e021b19064c2f9a94.png
+- at: 2026-12-27T16:56:47.063189+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-after-dark-390.1e2cebf42f4bfdaa4a5cf9a8db1097f6.png
+- at: 2026-12-27T16:56:47.214001+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-after-light-1440.ecc6477f8dc4bcf995ddb40bd49da9d3.png
+- at: 2026-12-27T16:56:47.361146+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-after-light-1920.fa56ef089bb9e31044c50d1389e4d3fc.png
+- at: 2026-12-27T16:56:47.504389+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sync-after-light-390.d0baf40acb91adff1222362149d721cc.png
+- at: 2026-12-27T16:56:58.330239+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T16:57:08.344168+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+fix_provider: claude
