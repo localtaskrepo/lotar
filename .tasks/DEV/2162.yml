@@ -5,12 +5,14 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T19:26:52.742400+00:00
-modified: 2026-12-27T19:34:13.924146+00:00
+modified: 2026-12-27T21:09:09.881072+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-2160
   - DEV-2161
+  - DEV-2046
+  - DEV-2143
 comments:
 - date: 2026-12-27T19:31:49.744920+00:00
   author: claude
@@ -52,6 +54,34 @@ comments:
     - Reran: `cargo nextest run --cargo-profile dev -E 'test(/^dev809_comment_delete_test::/)'` (10 passed), `npm run test:changed` (comments smoke, 4 passed), `npm run lint` (exit 0). `worktree.ts create` ran.
     - No UI code changed, so no screenshots are needed. No stray files. No minor findings filed.
   job: job-20261227T193206.990Z-78
+- date: 2026-12-27T21:09:08.563836+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2162` is in `main`.
+
+    - Rebased `agent/DEV-2162` onto `main` (`8f6c9698744e`): `9d845894228e`
+    - Waited 8 min after CI for the merge of DEV-2046, then DEV-2143 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 24 min on `9d845894228e`: https://github.com/localtaskrepo/lotar/actions/runs/52168058636
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2162` onto `main` (`53f5abdd39b4`): `faa1cf918f34`
+    - The CI run passed on `9d845894228e`, and the rebase onto `main` was clean: `faa1cf918f34` landed without a new run
+    - Fast-forwarded `main` to `faa1cf918f34`
+    - Amended the pending `.tasks` changes into the merged commit: `af32038fe654`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: af32038fe
+      what: DEV-2162 Restoring a deleted answer after the question was answered again leaves two answers on one question
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52168058636, on `9d845894228e` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52168058636, on `9d845894228e` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52168058636, on `9d845894228e` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab32c792076e4117f88c352ca64e95f0e9daae61141b387338ee591379f89a2fa
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aae7bce130cbfa8599e2c47766260e2bdc22b15f25d1a8554ffe27c193232223c
@@ -86,6 +116,7 @@ description: |-
 tags:
 - cli
 - spare
+- live-pending
 history:
 - at: 2026-12-27T19:26:57.026823+00:00
   actor: claude
@@ -181,4 +212,15 @@ history:
   - field: tags
     old: cli, spare, review-passed
     new: cli, spare
+- at: 2026-12-27T21:09:08.795155+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2046","DEV-2143"]}'
+- at: 2026-12-27T21:09:09.881072+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, live-pending
 fix_provider: claude

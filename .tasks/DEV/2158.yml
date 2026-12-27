@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-27T19:17:30.570916+00:00
-modified: 2026-12-27T19:32:35.293233+00:00
+modified: 2026-12-27T21:08:45.935165+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -110,6 +110,7 @@ references:
 - attachment: team-before-light-1440.e1af5a876a19ed639f2547043275c645.png
 - attachment: team-before-light-1920.f030227f3b31febda076817019ee0c9c.png
 - attachment: team-before-light-390.6219bae3059353a121ce8d85ca1c1664.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afb4ee759ba17f2936ba4092230a7be61ddff4f7d03ed14f040114dbccd78bcc5
 description: |-
   `lotar stats` counts one person as two when tickets spell the name differently (`bob`, `BOB`). Filters and `members` ignore letter case, so `lotar list assignee:bob` finds both tickets while the stats split them. Found in the spare pass DEV-2155 with `0.18.0-next.65`, in a scratch repository.
 
@@ -217,4 +218,9 @@ history:
   - field: assignee
     old: '@review-shots'
     new: '@review'
+- at: 2026-12-27T21:08:45.935165+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afb4ee759ba17f2936ba4092230a7be61ddff4f7d03ed14f040114dbccd78bcc5
 fix_provider: claude

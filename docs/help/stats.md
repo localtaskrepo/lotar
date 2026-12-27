@@ -39,6 +39,7 @@ Options:
 Example:
 ```bash
 lotar stats changed --since 14d
+lotar stats changed --since -14d --until -7d
 lotar --format json stats changed --since 7d --author alice
 ```
 

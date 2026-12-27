@@ -1,6 +1,6 @@
 //! A title or comment that starts with a dash (DEV-1677), as in
 //! `lotar comment AB-1 "- bullet one"`, which Clap alone reads as an option.
-//! So does a due date such as `-1d` (DEV-1760), and the value of a text option
+//! So does a date such as `-1d` (DEV-1760, DEV-2154), and the value of a text option
 //! or of `config set`, as in `--notes "- first"` (DEV-1943).
 
 use clap::error::ErrorKind;
@@ -100,28 +100,50 @@ fn named_command<'c, 'a>(cli: &'c Command, args: &'a [String]) -> Option<(&'c Co
     Some((command, path, idx + 1))
 }
 
-/// Attach a due date such as `-1d` to its option (`--due=-1d`), or pass it to
+/// The command `args` run, a subcommand such as `sprint start` included, with
+/// the name of its group (else its own) and the index after its words.
+fn leaf_command<'c>(cli: &'c Command, args: &[String]) -> Option<(&'c str, &'c Command, usize)> {
+    let (command, _, idx) = named_command(cli, args)?;
+    let group = command.get_name();
+    if !command.has_subcommands() {
+        return Some((group, command, idx));
+    }
+    let word = next_word(command, args, idx)?;
+    Some((group, command.find_subcommand(&args[word])?, word + 1))
+}
+
+/// The ids of the options that take a date with an offset such as `-1d`.
+fn date_options(group: &str) -> &'static [&'static str] {
+    match group {
+        "sprint" => &["starts_at", "ends_at", "actual_started_at", "actual_closed_at", "at"],
+        "stats" => &["since", "until"],
+        _ => &["due"],
+    }
+}
+
+/// Attach a date such as `-1d` to its option (`--due=-1d`), or pass it to
 /// `due-date` after `--`. No option starts with a digit, so everything else
 /// with a dash in front keeps Clap's reading and errors.
-pub fn route_negative_due(mut args: Vec<String>) -> Vec<String> {
+pub fn route_negative_dates(mut args: Vec<String>) -> Vec<String> {
     let is_offset = |arg: &String| arg.strip_prefix('-').is_some_and(|rest| rest.starts_with(|first: char| first.is_ascii_digit()));
     // Every run comes through here: build the command tree only when it is needed.
     if !args.iter().skip(1).take_while(|arg| *arg != "--").any(is_offset) {
         return args;
     }
     let cli = built_cli();
-    let Some((command, _, mut idx)) = named_command(&cli, &args) else {
+    let Some((group, command, mut idx)) = leaf_command(&cli, &args) else {
         return args;
     };
+    let dates = date_options(group);
     while let Some(arg) = args.get(idx).filter(|arg| *arg != "--") {
         if takes_next(command, arg, args.get(idx + 1)) {
-            if is_due_option(command, arg) && args.get(idx + 1).is_some_and(is_offset) {
+            if is_one_of(command, arg, dates) && args.get(idx + 1).is_some_and(is_offset) {
                 let offset = args.remove(idx + 1);
                 let equals = if args[idx].starts_with("--") { "=" } else { "" };
                 args[idx] = format!("{}{equals}{offset}", args[idx]);
-                return args;
+            } else {
+                idx += 1;
             }
-            idx += 1;
         } else if command.get_name() == "due-date" && is_offset(arg) {
             let offset = args.remove(idx);
             if !args[idx..].iter().any(|arg| arg == "--") {
@@ -158,19 +180,9 @@ pub fn route_dash_values(mut args: Vec<String>) -> Vec<String> {
         return args;
     }
     let cli = built_cli();
-    let Some((mut command, _, mut idx)) = named_command(&cli, &args) else {
+    let Some((group, command, mut idx)) = leaf_command(&cli, &args) else {
         return args;
     };
-    let group = command.get_name();
-    if command.has_subcommands() {
-        let Some(word) = next_word(command, &args, idx) else {
-            return args;
-        };
-        let Some(subcommand) = command.find_subcommand(&args[word]) else {
-            return args;
-        };
-        (command, idx) = (subcommand, word + 1);
-    }
     if (group, command.get_name()) == ("config", "set") {
         return route_config_value(command, args, idx);
     }
@@ -248,12 +260,12 @@ fn reads_as_option(command: &Command, arg: &str) -> bool {
     }
 }
 
-fn is_due_option(command: &Command, arg: &str) -> bool {
+fn is_one_of(command: &Command, arg: &str, ids: &[&str]) -> bool {
     let option = match arg.strip_prefix("--") {
         Some(name) => long_option(command, name),
         None => short_option(command, arg).map(|(option, _)| option),
     };
-    option.is_some_and(|option| option.get_id() == "due")
+    option.is_some_and(|option| ids.contains(&option.get_id().as_str()))
 }
 
 /// The argument that is, or was meant as, the title or comment; `None` when
