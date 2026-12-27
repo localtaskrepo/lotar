@@ -146,7 +146,7 @@ fn is_jira_text_field(local_key: &str, remote_field: &str, sent: &JsonValue, det
         "issuetype" | "priority" | "assignee" | "reporter" | "labels" | "fixversions" | "versions" | "components" => false,
         _ => {
             let is_name = local_key == "tags" || (is_scalar_local_field(local_key) && !matches!(local_key, "title" | "description"));
-            !is_name && detail.values.is_empty() && sent.is_string()
+            !is_name && detail.values.is_empty() && (sent.is_string() || is_jira_document(sent))
         }
     }
 }
@@ -342,7 +342,7 @@ pub(super) fn filter_jira_payload_against_issue(issue: &JsonValue, payload: &mut
                 .and_then(|user| user.get("accountId"))
                 .and_then(|v| v.as_str())
                 .map(|id| FieldValue::String(id.to_string()))
-        } else if field.eq_ignore_ascii_case("description") {
+        } else if field.eq_ignore_ascii_case("description") || is_jira_document(value) {
             // Through ADF and back, as the pulled text goes in a push, so
             // spacing that ADF doesn't keep is no difference.
             read_jira_field(issue, field).map(|text| FieldValue::String(jira_adf_to_text(&jira_text_to_adf(&text.to_string_value().unwrap_or_default()))))

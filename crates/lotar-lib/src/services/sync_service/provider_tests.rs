@@ -1672,6 +1672,8 @@ mod jira_field_kinds {
             {"id": "customfield_6", "name": "Marks", "schema": {"type": "array", "items": "string"}},
             {"id": "customfield_7", "name": "Start", "schema": {"type": "date"}},
             {"id": "customfield_8", "name": "Epic Link", "schema": {"type": "any", "custom": "com.pyxis.greenhopper.jira:gh-epic-link"}},
+            {"id": "customfield_9", "name": "Story", "schema": {"type": "string", "custom": "com.atlassian.jira.plugin.system.customfieldtypes:textarea"}},
+            {"id": "environment", "name": "Environment", "schema": {"type": "string", "system": "environment"}},
             {"id": "components", "name": "Components", "schema": {"type": "array", "items": "component", "system": "components"}},
         ])
     }
@@ -1935,5 +1937,87 @@ mod jira_field_kinds {
         setup.detail("notes").field = Some("customfield_8".into());
         let sent = json!({"customfield_7": "2026-12-26", "customfield_8": "ENG-1"});
         assert_eq!(setup.push(&site(json!({}), ok(field_list()))), (sent, Vec::new()));
+    }
+
+    const PARAGRAPHS: [(&str, &str); 2] = [("notes", "customfield_9"), ("owner", "environment")];
+
+    /// `notes` maps to a paragraph custom field, `owner` to `environment`; both hold `text`.
+    fn paragraphs(when_empty: Option<&SyncWhenEmpty>, text: Option<&str>) -> Setup {
+        let values: Vec<_> = PARAGRAPHS.iter().filter_map(|(local, _)| Some((*local, json!(text?)))).collect();
+        let mut setup = Setup::new(when_empty, &values);
+        for (local, field) in PARAGRAPHS {
+            setup.detail(local).field = Some(field.into());
+        }
+        setup
+    }
+
+    fn both(value: &JsonValue) -> JsonValue {
+        json!({"customfield_9": value, "environment": value})
+    }
+
+    /// DEV-1993: Jira takes and returns its document format for these.
+    #[test]
+    fn a_push_sends_paragraph_text_as_a_document() {
+        let text = "Intro\n\n- one\n- two";
+        let setup = paragraphs(None, Some(text));
+        let api = site(both(&JsonValue::Null), ok(field_list()));
+        let paragraph = |text: &str| json!({"type": "paragraph", "content": [{"type": "text", "text": text}]});
+        let item = |text: &str| json!({"type": "listItem", "content": [paragraph(text)]});
+        let document = json!({"type": "doc", "version": 1, "content": [
+            paragraph("Intro"), {"type": "bulletList", "content": [item("one"), item("two")]},
+        ]});
+        assert_eq!(setup.push(&api), (both(&document), Vec::new()));
+        setup.assert_push_has_nothing_to_send(&api);
+        assert_eq!(setup.run(&api, SyncDirection::Pull).0, "No changes to apply");
+
+        let api = site(both(&jira_text_to_adf(&text.to_uppercase())), ok(field_list()));
+        assert_eq!(setup.push(&api).0, both(&document), "a change of case counts, as in a description");
+    }
+
+    #[test]
+    fn a_pull_reads_paragraph_text_and_a_push_then_has_nothing_to_send() {
+        // The trailing blanks and the empty paragraph don't survive the way through text.
+        let document = json!({"type": "doc", "version": 1, "content": [
+            {"type": "heading", "attrs": {"level": 2}, "content": [{"type": "text", "text": "Steps"}]},
+            {"type": "paragraph", "content": []},
+            {"type": "paragraph", "content": [
+                {"type": "text", "text": "Open ", "marks": [{"type": "strong"}]}, {"type": "text", "text": "it  "}, {"type": "hardBreak"}, {"type": "text", "text": "now"},
+            ]},
+        ]});
+        let text = jira_adf_to_text(&document);
+        for (when_empty, local) in [(None, None), (Some(&SyncWhenEmpty::Clear), Some("old"))] {
+            let setup = paragraphs(when_empty, local);
+            let api = site(both(&document), ok(field_list()));
+            assert_eq!(setup.pull(&api), (json!({"notes": text, "owner": text}), Vec::new()));
+            assert_eq!(setup.run(&api, SyncDirection::Pull).0, "No changes to apply");
+            setup.assert_push_has_nothing_to_send(&api);
+        }
+    }
+
+    #[test]
+    fn empty_paragraph_text_clears_the_other_side_only_with_clear() {
+        let clear = Some(&SyncWhenEmpty::Clear);
+        let blank = json!({"type": "doc", "version": 1, "content": [{"type": "paragraph", "content": []}]});
+        for empty in [JsonValue::Null, blank] {
+            let api = site(both(&empty), ok(field_list()));
+            assert_eq!(paragraphs(clear, Some("old")).pull(&api), (json!({}), Vec::new()));
+            assert_eq!(paragraphs(None, Some("old")).pull(&api), (json!({"notes": "old", "owner": "old"}), Vec::new()));
+            paragraphs(clear, None).assert_push_has_nothing_to_send(&api);
+        }
+
+        let api = site(both(&jira_text_to_adf("old")), ok(field_list()));
+        paragraphs(None, None).assert_push_has_nothing_to_send(&api);
+        let setup = paragraphs(clear, None);
+        assert_eq!(setup.push(&api), (both(&JsonValue::Null), Vec::new()));
+        setup.assert_push_has_nothing_to_send(&api);
+    }
+
+    #[test]
+    fn a_document_with_only_an_image_is_not_empty() {
+        let image = json!({"type": "doc", "version": 1, "content": [{"type": "mediaSingle", "content": [{"type": "media", "attrs": {"id": "1"}}]}]});
+        let setup = paragraphs(Some(&SyncWhenEmpty::Clear), Some("old"));
+        let (fields, warnings) = setup.pull(&site(both(&image), ok(field_list())));
+        assert_eq!(fields, json!({"notes": "old", "owner": "old"}));
+        assert_eq!(warnings.len(), 2, "{warnings:?}");
     }
 }

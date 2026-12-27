@@ -1,11 +1,10 @@
 title: lotar agent usage prints 0 tokens for jobs that reported none, so unknown use looks like no use
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T05:46:58.218494+00:00
-modified: 2026-12-27T06:19:55.784514+00:00
+modified: 2026-12-27T06:36:22.556318+00:00
 effort: 2.23pt
 relationships:
   related:
@@ -14,6 +13,7 @@ relationships:
   - DEV-1465
   - DEV-2000
   - DEV-2001
+  - DEV-1523
 comments:
 - date: 2026-12-27T05:55:47.362521+00:00
   author: claude
@@ -55,9 +55,48 @@ comments:
     - `worktree.ts create` ran without errors. No UI change (CLI text only), so no screenshots needed. No stray files, no second branch.
     - No findings, no tickets filed.
   job: job-20261227T055600.414Z-2
+- date: 2026-12-27T06:34:31.362722+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1999` is in `main`.
+
+    - Rebased `agent/DEV-1999` onto `main` (`b536496ce4d0`): `40ff62adc830`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `40ff62adc830`: https://github.com/localtaskrepo/lotar/actions/runs/52068091151
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1999` onto `main` (`46d9b1e1ee15`): `4f62a759c0d0`
+    - The CI run passed on `40ff62adc830`, and the rebase onto `main` was clean: `4f62a759c0d0` landed without a new run
+    - Fast-forwarded `main` to `4f62a759c0d0`
+    - Amended the pending `.tasks` changes into the merged commit: `e4ab312ea0bc`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: e4ab312ea
+      what: DEV-1999 lotar agent usage prints 0 tokens for jobs that reported none, so unknown use looks like no use
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52068091151, on `40ff62adc830` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52068091151, on `40ff62adc830` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52068091151, on `40ff62adc830` before a clean rebase'
+- date: 2026-12-27T06:36:14.510754+00:00
+  author: automation
+  text: DEV-1999 is on main (`@localtaskrepo/lotar` at `e4ab312ea`, `step lotar` at `e4ab312ea`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: e4ab312ea0bcdfaf91853910853d7b1c00ba5b52
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5f274b0e0f88e8c56efd898ee75a76b6fb8c73e1721d9cedfc512096afee4af2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac100bd6cd64da84218f7b8973bb5c72c7d1b0cd73a640bc2e3e4b53b5fc85a82
+releases:
+- 34
 description: |-
   `lotar agent usage` prints 0 tokens for jobs that reported no tokens, so unknown use looks like no use. The web Agents view counts such jobs as not metered (DEV-1293, DEV-1465); the text table says nothing.
 
@@ -160,5 +199,44 @@ history:
     new: '@merge'
   - field: tags
     old: agents, spare, review-passed
+    new: agents, spare
+- at: 2026-12-27T06:34:33.525649+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agents, spare
+    new: agents, spare, live-pending
+- at: 2026-12-27T06:36:13.794153+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T06:36:14.933428+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T06:36:15.828856+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agents, spare, live-pending
+    new: agents, spare, live-closing
+- at: 2026-12-27T06:36:17.525932+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T06:36:22.103212+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T06:36:22.556318+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agents, spare, live-closing
     new: agents, spare
 fix_provider: claude

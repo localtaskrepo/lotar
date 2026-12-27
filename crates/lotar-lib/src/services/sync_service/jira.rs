@@ -154,6 +154,11 @@ pub(super) fn jira_text_to_adf(text: &str) -> JsonValue {
     super::adf::text_to_adf(text)
 }
 
+/// Whether a field value is a document in Jira's own text format.
+pub(super) fn is_jira_document(value: &JsonValue) -> bool {
+    value.get("type").and_then(|v| v.as_str()) == Some("doc")
+}
+
 pub(super) fn jira_user_value(
     value: &str,
     field: &str,
@@ -357,6 +362,8 @@ pub(super) fn jira_resolve_project_id(client: &SyncClient, project: &str) -> LoT
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum JiraFieldKind {
     Text,
+    /// Text of several lines, which Jira takes as a document.
+    Paragraphs,
     /// A date, or a date and time.
     Date,
     Number,
@@ -370,6 +377,7 @@ impl JiraFieldKind {
     fn from_schema(schema: &JsonValue) -> Result<Self, String> {
         let text = |key: &str| schema.get(key).and_then(|v| v.as_str()).unwrap_or_default();
         match (text("type"), text("items")) {
+            ("string", _) if text("custom").ends_with(":textarea") || text("system") == "environment" => Ok(Self::Paragraphs),
             ("string", _) => Ok(Self::Text),
             // Jira gives the epic link no type; it takes the epic's key.
             ("any", _) if text("custom").ends_with(":gh-epic-link") => Ok(Self::Text),
@@ -404,8 +412,10 @@ impl JiraFieldKind {
                 items.pop().unwrap_or_default()
             }
         };
-        if self == Self::Text {
-            return Ok(JsonValue::String(text));
+        match self {
+            Self::Text => return Ok(JsonValue::String(text)),
+            Self::Paragraphs => return Ok(jira_text_to_adf(&text)),
+            _ => {}
         }
         let text = text.trim();
         if text.is_empty() {

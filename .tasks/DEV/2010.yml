@@ -1,0 +1,66 @@
+title: lotar scan reports every known TODO as updated in JSON when nothing changed, and moves a ticket's code reference without saying so in text
+status: InProgress
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T06:34:32.415179+00:00
+modified: 2026-12-27T06:38:59.938854+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2009
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2bab1de264cf181559b304b03fbbfd3e272ececa604e36614b6190d4bd78b833
+description: |-
+  `lotar scan` doesn't say what it changed for comments that already have a ticket. JSON calls every one of them `updated`, on every run, even when no ticket changed. Text output is the opposite: it moves a ticket's code reference to the comment's new line without a word.
+
+  **Steps** (scratch project, `0.18.0-next.55`; the code on main is the same), `src/a.rs` holds `// TODO (TST-1): fix me`:
+  - `lotar scan --format json`, run again with nothing changed: `"updated":1` and `"status":"updated"`. `git status` stays clean.
+  - The same with `--dry-run`: `"updated":1`, `Dry run: would refresh reference`.
+  - Put three lines above the comment, then `lotar scan --dry-run`: only `Found 1 TODO comment(s)`. `lotar scan`: the same line, but the ticket's reference went from `src/a.rs#2` to `src/a.rs#4`.
+
+  So a script or person can't tell a scan that would edit tickets from one that wouldn't.
+
+  **Cause:** `update_task_code_reference` (`crates/lotar-lib/src/services/scan_service.rs`) returns whether the ticket changed, and its callers drop the answer: two in that file (findings and plain mentions, used by REST and the Scan page) and `update_reference` in `crates/lotar-lib/src/cli/handlers/scan_handler.rs`. Both dry runs report `updated` without comparing. The Scan page's "update" count comes from the same summary (`view/pages/ScanView.vue`); read in the code, not checked in a browser.
+
+  ## Done when
+
+  - [ ] Tests that fail today cover an unchanged and a moved comment, as CLI JSON, CLI text and REST, each with and without `--dry-run` (REST: `dry_run`).
+  - [ ] A comment whose ticket already has the right reference counts as `skipped`, with a message that says it is up to date, and keeps its ticket ID in the entry. `updated` counts only tickets that change.
+  - [ ] A dry run gives the same status per comment as the real run after it, and writes nothing.
+  - [ ] Text output names each reference that moved, with ticket, old and new place; a dry run says it would move. Nothing extra is printed when nothing moved.
+  - [ ] Plain mentions of a ticket ID follow the same rule in REST. An old ID of a moved ticket still refreshes the ticket it became.
+  - [ ] Created and failed comments, and comments with an unknown ticket ID, report as they do now. No JSON field is removed or renamed.
+  - [ ] `docs/help/scan.md` (JSON output) says what `updated` and `skipped` mean.
+tags:
+- cli
+- spare
+history:
+- at: 2026-12-27T06:34:36.639458+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T06:34:54.571972+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-27T06:34:54.813295+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T06:38:58.671916+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T06:38:59.938854+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2bab1de264cf181559b304b03fbbfd3e272ececa604e36614b6190d4bd78b833

@@ -1,12 +1,51 @@
 title: 'Spare pass (2026-12-25T07, round 49): repo health and quality for @localtaskrepo/lotar'
-status: InProgress
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-27T06:24:40.179758+00:00
-modified: 2026-12-27T06:32:12.287611+00:00
+modified: 2026-12-27T06:34:52.131307+00:00
 effort: 1.70pt
+relationships:
+  related:
+  - DEV-2010
+  - DEV-123
+  - DEV-1423
+comments:
+- date: 2026-12-27T06:34:42.441811+00:00
+  author: claude
+  text: |-
+    One small bug found and filed; no open security alerts. No code changed, so there is nothing to merge.
+
+    - **DEV-2010** (Low): `lotar scan --format json` calls every known TODO `updated`, also when nothing changed. In text it moves a ticket's code reference without saying so.
+    - **How tested:** the installed `0.18.0-next.55` in scratch projects: scan, changelog, due dates, effort, comments, list, stats, config, sprints, relationships and `git hooks install`.
+
+    Looked at, not filed:
+    - **Dependencies:** small npm and Cargo updates wait for the monthly pass, as does `mermaid` 13. TypeScript 7 is DEV-123.
+    - **`scripts/repos.ts`:** `AGENTS.md` at its 8 KB limit, `.tasks/DEV/automation.yml` 3 commits behind standards, DEV-1423 past its due date. Its own daily run reports these.
+    - **Repeated code:** `jscpd` finds 8 longer repeats (0.1 % of lines) outside the tests; not read one by one.
+    - **`lotar git hooks install`** still asks for `--force` when `core.hooksPath` is `./.githooks` or the full path of the same folder. Round 47 saw it too; rare and harmless.
+
+    Not covered: the web UI in a browser, test coverage, a full comparison of docs and code. The skills `security`, `major-upgrades` and `doc-drift` aren't in this session.
+
+    Filed: DEV-2010
+  report:
+    checks:
+    - command: gh Dependabot and code scanning alerts
+      result: passed
+      reason: 0 open
+    - command: npm audit
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: node scripts/repos.ts @localtaskrepo/lotar
+      result: failed
+      reason: 3 known findings, named above
+    - command: scripts/scorecard.ts, knip, lint, tests, smoke
+      result: not_run
+      reason: no code changed
+    next: None here; DEV-2010 waits for the planner
+  job: job-20261227T062441.599Z-17
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3501e027fc83d9bfd7d27d6ef4f3ef17ab0bb8b98d0d54f4bbda7b21a813c921
 description: |-
@@ -51,3 +90,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3501e027fc83d9bfd7d27d6ef4f3ef17ab0bb8b98d0d54f4bbda7b21a813c921
+- at: 2026-12-27T06:34:34.129518+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2010"]}'
+- at: 2026-12-27T06:34:42.874904+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-1423"]}'
+- at: 2026-12-27T06:34:52.131307+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

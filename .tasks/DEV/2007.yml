@@ -1,17 +1,90 @@
 title: Changing one custom field records all of them as raw YAML in the ticket's history, and lotar task timeline prints it over several lines
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-shots'
 created: 2026-12-27T06:24:02.581454+00:00
-modified: 2026-12-27T06:25:50.319388+00:00
+modified: 2026-12-27T06:40:39.162474+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2006
+comments:
+- date: 2026-12-27T06:40:21.546135+00:00
+  author: claude
+  text: |-
+    Changing one custom field now records only that field, and `lotar task timeline` prints it on one line: `foo qux → zzz`.
+
+    - **History:** one change per field, stored as `field:<name>`. A first value has no old one, a removal no new one. Lists are stored as JSON. `task move` uses the same code (`custom_field_history.rs`).
+    - **Same text, new type:** `"3"` to the number 3 is recorded as `"3" → 3`, so the change is visible.
+    - **Old entries:** `custom_fields` entries stay as written in the file; the timeline prints them on one line too.
+    - **Web:** the task panel's timeline and the Activity window show the field's own name.
+    - **Also fixed in the Activity window:** a removed value looked like a set one (`n 3`), now `n 3 → (cleared)`, for every field. Long text was cut off at 390 px, now it wraps.
+    - **Dry run:** output is identical to the installed build's for a change, a removal and a first value.
+    - **Tests:** `dev2007_custom_field_history_test.rs` (4 tests, all failed before the fix) covers CLI, REST, a rule with a `changes` condition and an old entry. MCP has no test of its own; it goes through the same update code.
+    - **Overlap:** merges cleanly with main and with `agent/DEV-1986`, which also changes `task_service.rs`.
+    - **Guidance:** no durable finding.
+
+    Screenshots (before = installed next.55). No two are identical, and no page scrolls sideways at 390 px. No controls changed, so no Lighthouse run.
+
+    - task-timeline light 1920: [before](attachment:task-timeline-before-light-1920.0595e4a055b519831f851a6abd2f2286.png), [after](attachment:task-timeline-after-light-1920.3b1a53ffb00ada125bad92df0e387e2e.png)
+    - task-timeline light 1440: [before](attachment:task-timeline-before-light-1440.bab7c423daa67d444f266c4c8add70e6.png), [after](attachment:task-timeline-after-light-1440.339e8bdd4bb1760674c44d9b033ee9c1.png)
+    - task-timeline light 390: [before](attachment:task-timeline-before-light-390.57d6431de0f03415d84a8cdc7676ba95.png), [after](attachment:task-timeline-after-light-390.e7ee68471b71d783072bdbfc99d17390.png)
+    - task-timeline dark 1920: [before](attachment:task-timeline-before-dark-1920.d83277c42a3e6245f5cf905a9b17b9bd.png), [after](attachment:task-timeline-after-dark-1920.b4aefab8602e538f1d7cf998a6dbf44e.png)
+    - task-timeline dark 1440: [before](attachment:task-timeline-before-dark-1440.13d09188c3fdaff26ddaff42b03f47ce.png), [after](attachment:task-timeline-after-dark-1440.2b3d46f58a6b64c20cb4d566e7b88fcf.png)
+    - task-timeline dark 390: [before](attachment:task-timeline-before-dark-390.f85c165bea1ec8c0d2dd47f788337f56.png), [after](attachment:task-timeline-after-dark-390.72b3970b95d9af424dcd64f426eea0b4.png)
+    - activity-drawer light 1920: [before](attachment:activity-drawer-before-light-1920.55acf1ed162d1d731670887dd743158f.png), [after](attachment:activity-drawer-after-light-1920.c841b64c2ab486958f238b7b9876757b.png)
+    - activity-drawer light 1440: [before](attachment:activity-drawer-before-light-1440.42b73f25729ae562b9d1141bd7494b38.png), [after](attachment:activity-drawer-after-light-1440.70975bc507575552221f1c2b856fbee5.png)
+    - activity-drawer light 390: [before](attachment:activity-drawer-before-light-390.2efd57212f285068143b24327291755d.png), [after](attachment:activity-drawer-after-light-390.8ac6b5e85084eb2d5f87fcb71a97d314.png)
+    - activity-drawer dark 1920: [before](attachment:activity-drawer-before-dark-1920.d3ba40e90d4f0c92cd6f830dd6531dfb.png), [after](attachment:activity-drawer-after-dark-1920.abcc1a1acb89ba32354e7017e8ca48e7.png)
+    - activity-drawer dark 1440: [before](attachment:activity-drawer-before-dark-1440.b0b0f6af7ca4ef470d04d0fb048fcb36.png), [after](attachment:activity-drawer-after-dark-1440.4271bace2f9ff45efc8f56cb619d4202.png)
+    - activity-drawer dark 390: [before](attachment:activity-drawer-before-dark-390.19403fce243cd8e6fb61ce707695c47f.png), [after](attachment:activity-drawer-after-dark-390.92311b28f8f72e70112df4c8372008e5.png)
+  report:
+    commits:
+    - hash: 1dae1509d
+      what: history, timeline, web, docs and tests
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: run in parts; the JS parts again after the last web edit
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest run (652 related tests)
+      result: passed
+    - command: vitest smoke ui.task-timeline
+      result: passed
+    - command: full npm test and npm run smoke
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge agent/DEV-2007
+  job: job-20261227T062436.604Z-15
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acf12cb07d748cd2f61b93fcd28593cc5cc00ec4abbb48fdb3cfa7b325e3a8354
+- attachment: activity-drawer-after-dark-1440.4271bace2f9ff45efc8f56cb619d4202.png
+- attachment: activity-drawer-after-dark-1920.abcc1a1acb89ba32354e7017e8ca48e7.png
+- attachment: activity-drawer-after-dark-390.92311b28f8f72e70112df4c8372008e5.png
+- attachment: activity-drawer-after-light-1440.70975bc507575552221f1c2b856fbee5.png
+- attachment: activity-drawer-after-light-1920.c841b64c2ab486958f238b7b9876757b.png
+- attachment: activity-drawer-after-light-390.8ac6b5e85084eb2d5f87fcb71a97d314.png
+- attachment: activity-drawer-before-dark-1440.b0b0f6af7ca4ef470d04d0fb048fcb36.png
+- attachment: activity-drawer-before-dark-1920.d3ba40e90d4f0c92cd6f830dd6531dfb.png
+- attachment: activity-drawer-before-dark-390.19403fce243cd8e6fb61ce707695c47f.png
+- attachment: activity-drawer-before-light-1440.42b73f25729ae562b9d1141bd7494b38.png
+- attachment: activity-drawer-before-light-1920.55acf1ed162d1d731670887dd743158f.png
+- attachment: activity-drawer-before-light-390.2efd57212f285068143b24327291755d.png
+- attachment: task-timeline-after-dark-1440.2b3d46f58a6b64c20cb4d566e7b88fcf.png
+- attachment: task-timeline-after-dark-1920.b4aefab8602e538f1d7cf998a6dbf44e.png
+- attachment: task-timeline-after-dark-390.72b3970b95d9af424dcd64f426eea0b4.png
+- attachment: task-timeline-after-light-1440.339e8bdd4bb1760674c44d9b033ee9c1.png
+- attachment: task-timeline-after-light-1920.3b1a53ffb00ada125bad92df0e387e2e.png
+- attachment: task-timeline-after-light-390.e7ee68471b71d783072bdbfc99d17390.png
+- attachment: task-timeline-before-dark-1440.13d09188c3fdaff26ddaff42b03f47ce.png
+- attachment: task-timeline-before-dark-1920.d83277c42a3e6245f5cf905a9b17b9bd.png
+- attachment: task-timeline-before-dark-390.f85c165bea1ec8c0d2dd47f788337f56.png
+- attachment: task-timeline-before-light-1440.bab7c423daa67d444f266c4c8add70e6.png
+- attachment: task-timeline-before-light-1920.0595e4a055b519831f851a6abd2f2286.png
+- attachment: task-timeline-before-light-390.57d6431de0f03415d84a8cdc7676ba95.png
 description: |-
   Changing one custom field records the ticket's whole custom field map, before and after, as raw YAML in its history. `lotar task timeline` prints it over several lines, so the change is hard to find and blank lines break the list.
 
@@ -35,15 +108,16 @@ description: |-
 
   ## Done when
 
-  - [ ] An edit of custom fields (CLI, REST, MCP, automation `set.custom_fields`) records one history change per field that changed, with only that field's old and new value; unchanged fields are not in the entry. A field set for the first time has no old value, a removed one no new value.
-  - [ ] `lotar task timeline` prints each such change on the entry's one line, such as `foo qux → zzz`, also when a value is a list or has line breaks.
-  - [ ] Older history entries with `custom_fields` YAML stay readable as they are in the file (no rewrite), and the timeline prints them on one line too.
-  - [ ] The web task panel's timeline names the custom field and shows its old and new value, for new entries; checked in a browser.
-  - [ ] `lotar task edit --dry-run` keeps its present output, and automation conditions under `changes` on custom fields still match.
-  - [ ] A test that fails before the fix covers an edit of one of three fields, a first value, a removal and an old-style entry.
-  - [ ] `docs/help/task.md` (history paragraph) says what a custom field change records.
+  - [x] An edit of custom fields (CLI, REST, MCP, automation `set.custom_fields`) records one history change per field that changed, with only that field's old and new value; unchanged fields are not in the entry. A field set for the first time has no old value, a removed one no new value.
+  - [x] `lotar task timeline` prints each such change on the entry's one line, such as `foo qux → zzz`, also when a value is a list or has line breaks.
+  - [x] Older history entries with `custom_fields` YAML stay readable as they are in the file (no rewrite), and the timeline prints them on one line too.
+  - [x] The web task panel's timeline names the custom field and shows its old and new value, for new entries; checked in a browser.
+  - [x] `lotar task edit --dry-run` keeps its present output, and automation conditions under `changes` on custom fields still match.
+  - [x] A test that fails before the fix covers an edit of one of three fields, a first value, a removal and an old-style entry.
+  - [x] `docs/help/task.md` (history paragraph) says what a custom field change records.
 tags:
 - spare
+- ui
 history:
 - at: 2026-12-27T06:24:03.658529+00:00
   actor: claude
@@ -72,3 +146,87 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acf12cb07d748cd2f61b93fcd28593cc5cc00ec4abbb48fdb3cfa7b325e3a8354
+- at: 2026-12-27T06:40:08.447438+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, ui
+- at: 2026-12-27T06:40:09.009032+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:activity-drawer-after-dark-1440.4271bace2f9ff45efc8f56cb619d4202.png, attachment:activity-drawer-after-dark-1920.abcc1a1acb89ba32354e7017e8ca48e7.png, attachment:activity-drawer-after-dark-390.92311b28f8f72e70112df4c8372008e5.png, attachment:activity-drawer-after-light-1440.70975bc507575552221f1c2b856fbee5.png, attachment:activity-drawer-after-light-1920.c841b64c2ab486958f238b7b9876757b.png, attachment:activity-drawer-after-light-390.8ac6b5e85084eb2d5f87fcb71a97d314.png, attachment:activity-drawer-before-dark-1440.b0b0f6af7ca4ef470d04d0fb048fcb36.png, attachment:activity-drawer-before-dark-1920.d3ba40e90d4f0c92cd6f830dd6531dfb.png, attachment:activity-drawer-before-dark-390.19403fce243cd8e6fb61ce707695c47f.png, attachment:activity-drawer-before-light-1440.42b73f25729ae562b9d1141bd7494b38.png, attachment:activity-drawer-before-light-1920.55acf1ed162d1d731670887dd743158f.png, attachment:activity-drawer-before-light-390.2efd57212f285068143b24327291755d.png, attachment:task-timeline-after-dark-1440.2b3d46f58a6b64c20cb4d566e7b88fcf.png, attachment:task-timeline-after-dark-1920.b4aefab8602e538f1d7cf998a6dbf44e.png, attachment:task-timeline-after-dark-390.72b3970b95d9af424dcd64f426eea0b4.png, attachment:task-timeline-after-light-1440.339e8bdd4bb1760674c44d9b033ee9c1.png, attachment:task-timeline-after-light-1920.3b1a53ffb00ada125bad92df0e387e2e.png, attachment:task-timeline-after-light-390.e7ee68471b71d783072bdbfc99d17390.png, attachment:task-timeline-before-dark-1440.13d09188c3fdaff26ddaff42b03f47ce.png, attachment:task-timeline-before-dark-1920.d83277c42a3e6245f5cf905a9b17b9bd.png, attachment:task-timeline-before-dark-390.f85c165bea1ec8c0d2dd47f788337f56.png, attachment:task-timeline-before-light-1440.bab7c423daa67d444f266c4c8add70e6.png, attachment:task-timeline-before-light-1920.0595e4a055b519831f851a6abd2f2286.png, attachment:task-timeline-before-light-390.57d6431de0f03415d84a8cdc7676ba95.png
+- at: 2026-12-27T06:40:21.391181+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -7 lines
+- at: 2026-12-27T06:40:27.960039+00:00
+  actor: claude
+  changes:
+  - field: comment#1
+    old: |-
+      Changing one custom field now records only that field, and `lotar task timeline` prints it on one line: `foo qux → zzz`.
+
+      - **History:** one change per field, stored as `field:<name>`. A first value has no old one, a removal no new one. Lists are stored as JSON. `task move` uses the same code (`custom_field_history.rs`).
+      - **Same text, new type:** `"3"` to the number 3 is recorded as `"3" → 3`, so the change is visible.
+      - **Old entries:** `custom_fields` entries stay as written in the file; the timeline prints them on one line too.
+      - **Web:** the task panel's timeline and the Activity window show the field's own name.
+      - **Also fixed in the Activity window:** a removed value looked like a set one (`n 3`), now `n 3 → (cleared)`, for every field. Long text was cut off at 390 px, now it wraps.
+      - **Dry run:** output is identical to the installed build's for a change, a removal and a first value.
+      - **Tests:** `dev2007_custom_field_history_test.rs` (4 tests, all failed before the fix) covers CLI, REST, a rule with a `changes` condition and an old entry. MCP has no test of its own; it goes through the same update code.
+      - **Overlap:** merges cleanly with main and with `agent/DEV-1986`, which also changes `task_service.rs`.
+      - **Guidance:** no durable finding.
+
+      Screenshots (before = installed next.55). No two are identical, and no page scrolls sideways at 390 px. No controls changed, so no Lighthouse run.
+
+      - task-timeline light 1920: [before](attachment:task-timeline-before-light-1920.72267b0a8db9aaabf61ed22c9d4c29ae.png), [after](attachment:task-timeline-after-light-1920.c95b97a55cc28d33d955126949ffd956.png)
+      - task-timeline light 1440: [before](attachment:task-timeline-before-light-1440.a3310daaae7bc36a20d8b0a98f8ed1b9.png), [after](attachment:task-timeline-after-light-1440.dd8f0471cef0cbe328f803f817781b4c.png)
+      - task-timeline light 390: [before](attachment:task-timeline-before-light-390.54549a0f38f566e7e0db25ccbf2ab4c1.png), [after](attachment:task-timeline-after-light-390.62610cf56cd4e761e85f81f9db3e523f.png)
+      - task-timeline dark 1920: [before](attachment:task-timeline-before-dark-1920.ffb23f8b5626ede8a7ba17e01f915594.png), [after](attachment:task-timeline-after-dark-1920.e463cdbbaa0f960db79dc6c0ae099699.png)
+      - task-timeline dark 1440: [before](attachment:task-timeline-before-dark-1440.4ed1feaf4555612c9b6c89a7d5cd20fc.png), [after](attachment:task-timeline-after-dark-1440.b2060531a11c1154c68770abd6b3be51.png)
+      - task-timeline dark 390: [before](attachment:task-timeline-before-dark-390.71e8fab9685f00e32fd238dde7ad2659.png), [after](attachment:task-timeline-after-dark-390.958d2964cdbdb1a09b377fedc73e4d54.png)
+      - activity-drawer light 1920: [before](attachment:activity-drawer-before-light-1920.51ae13e20f5f545256d6f5cee89ab659.png), [after](attachment:activity-drawer-after-light-1920.dfb656f088cfe7b60233827cff63dc64.png)
+      - activity-drawer light 1440: [before](attachment:activity-drawer-before-light-1440.56969997824d27797a3069f39156d62c.png), [after](attachment:activity-drawer-after-light-1440.04d06bd43f0029b968012bfe1186da3a.png)
+      - activity-drawer light 390: [before](attachment:activity-drawer-before-light-390.262acab9cb86d1119a1deb0c1ded15ca.png), [after](attachment:activity-drawer-after-light-390.5e4ceed13cafcc1155b964933f4efc95.png)
+      - activity-drawer dark 1920: [before](attachment:activity-drawer-before-dark-1920.04e610a39d7f7618ed418cffe70dc428.png), [after](attachment:activity-drawer-after-dark-1920.02afb5ccf957cf5fe50ad73c1f1d3cd4.png)
+      - activity-drawer dark 1440: [before](attachment:activity-drawer-before-dark-1440.149a4da48185dd39761d4751c53b2232.png), [after](attachment:activity-drawer-after-dark-1440.0085c4eabf7d18e1a4a036aeef0fcf92.png)
+      - activity-drawer dark 390: [before](attachment:activity-drawer-before-dark-390.957684843a2898cd380ef0deca3ead6e.png), [after](attachment:activity-drawer-after-dark-390.65282198dfa9141ac024a13c69fdb00b.png)
+    new: |-
+      Changing one custom field now records only that field, and `lotar task timeline` prints it on one line: `foo qux → zzz`.
+
+      - **History:** one change per field, stored as `field:<name>`. A first value has no old one, a removal no new one. Lists are stored as JSON. `task move` uses the same code (`custom_field_history.rs`).
+      - **Same text, new type:** `"3"` to the number 3 is recorded as `"3" → 3`, so the change is visible.
+      - **Old entries:** `custom_fields` entries stay as written in the file; the timeline prints them on one line too.
+      - **Web:** the task panel's timeline and the Activity window show the field's own name.
+      - **Also fixed in the Activity window:** a removed value looked like a set one (`n 3`), now `n 3 → (cleared)`, for every field. Long text was cut off at 390 px, now it wraps.
+      - **Dry run:** output is identical to the installed build's for a change, a removal and a first value.
+      - **Tests:** `dev2007_custom_field_history_test.rs` (4 tests, all failed before the fix) covers CLI, REST, a rule with a `changes` condition and an old entry. MCP has no test of its own; it goes through the same update code.
+      - **Overlap:** merges cleanly with main and with `agent/DEV-1986`, which also changes `task_service.rs`.
+      - **Guidance:** no durable finding.
+
+      Screenshots (before = installed next.55). No two are identical, and no page scrolls sideways at 390 px. No controls changed, so no Lighthouse run.
+
+      - task-timeline light 1920: [before](attachment:task-timeline-before-light-1920.0595e4a055b519831f851a6abd2f2286.png), [after](attachment:task-timeline-after-light-1920.3b1a53ffb00ada125bad92df0e387e2e.png)
+      - task-timeline light 1440: [before](attachment:task-timeline-before-light-1440.bab7c423daa67d444f266c4c8add70e6.png), [after](attachment:task-timeline-after-light-1440.339e8bdd4bb1760674c44d9b033ee9c1.png)
+      - task-timeline light 390: [before](attachment:task-timeline-before-light-390.57d6431de0f03415d84a8cdc7676ba95.png), [after](attachment:task-timeline-after-light-390.e7ee68471b71d783072bdbfc99d17390.png)
+      - task-timeline dark 1920: [before](attachment:task-timeline-before-dark-1920.d83277c42a3e6245f5cf905a9b17b9bd.png), [after](attachment:task-timeline-after-dark-1920.b4aefab8602e538f1d7cf998a6dbf44e.png)
+      - task-timeline dark 1440: [before](attachment:task-timeline-before-dark-1440.13d09188c3fdaff26ddaff42b03f47ce.png), [after](attachment:task-timeline-after-dark-1440.2b3d46f58a6b64c20cb4d566e7b88fcf.png)
+      - task-timeline dark 390: [before](attachment:task-timeline-before-dark-390.f85c165bea1ec8c0d2dd47f788337f56.png), [after](attachment:task-timeline-after-dark-390.72b3970b95d9af424dcd64f426eea0b4.png)
+      - activity-drawer light 1920: [before](attachment:activity-drawer-before-light-1920.55acf1ed162d1d731670887dd743158f.png), [after](attachment:activity-drawer-after-light-1920.c841b64c2ab486958f238b7b9876757b.png)
+      - activity-drawer light 1440: [before](attachment:activity-drawer-before-light-1440.42b73f25729ae562b9d1141bd7494b38.png), [after](attachment:activity-drawer-after-light-1440.70975bc507575552221f1c2b856fbee5.png)
+      - activity-drawer light 390: [before](attachment:activity-drawer-before-light-390.2efd57212f285068143b24327291755d.png), [after](attachment:activity-drawer-after-light-390.8ac6b5e85084eb2d5f87fcb71a97d314.png)
+      - activity-drawer dark 1920: [before](attachment:activity-drawer-before-dark-1920.d3ba40e90d4f0c92cd6f830dd6531dfb.png), [after](attachment:activity-drawer-after-dark-1920.abcc1a1acb89ba32354e7017e8ca48e7.png)
+      - activity-drawer dark 1440: [before](attachment:activity-drawer-before-dark-1440.b0b0f6af7ca4ef470d04d0fb048fcb36.png), [after](attachment:activity-drawer-after-dark-1440.4271bace2f9ff45efc8f56cb619d4202.png)
+      - activity-drawer dark 390: [before](attachment:activity-drawer-before-dark-390.19403fce243cd8e6fb61ce707695c47f.png), [after](attachment:activity-drawer-after-dark-390.92311b28f8f72e70112df4c8372008e5.png)
+- at: 2026-12-27T06:40:39.162474+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+fix_provider: claude

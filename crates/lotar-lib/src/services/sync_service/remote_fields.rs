@@ -102,8 +102,8 @@ pub(super) fn read_github_field(issue: &JsonValue, field: &str) -> Option<FieldV
     }
 }
 
-/// Text, a number, a select option, a component, or a list of those. `None` for
-/// null and for a value that holds something else.
+/// Text, a document, a number, a select option, a component, or a list of
+/// those. `None` for null and for a value that holds something else.
 fn read_jira_value(value: &JsonValue) -> Option<FieldValue> {
     let scalar = |value: &JsonValue| match value {
         JsonValue::Number(number) => Some(plain_number(number)),
@@ -114,6 +114,13 @@ fn read_jira_value(value: &JsonValue) -> Option<FieldValue> {
     };
     match value {
         JsonValue::String(_) => read_generic_field(Some(value)),
+        _ if is_jira_document(value) => {
+            let text = jira_adf_to_text(value);
+            // Without text, only empty paragraphs are empty: an image is a value.
+            let mut blocks = value.get("content").and_then(|v| v.as_array()).into_iter().flatten();
+            let is_readable = !text.is_empty() || blocks.all(|block| block.get("type").and_then(|v| v.as_str()) == Some("paragraph"));
+            is_readable.then_some(FieldValue::String(text))
+        }
         JsonValue::Array(items) => items.iter().filter(|item| !item.is_null()).map(scalar).collect::<Option<Vec<_>>>().map(FieldValue::List),
         _ => scalar(value).map(FieldValue::String),
     }

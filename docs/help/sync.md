@@ -209,6 +209,7 @@ Besides the fields named above, these kinds of Jira field sync, custom fields in
 | Jira field | In the task | Notes |
 | --- | --- | --- |
 | Text (single line), URL | text | |
+| Paragraph text (several lines), Environment | Markdown-style text | Converted like a description: see [Jira and GitHub notes](#jira-and-github-notes) for what is kept. |
 | Number | number | `5` and `5.0` are the same number. |
 | Date, date and time | text | Write it the way Jira does, such as `2026-12-26`. |
 | Select, radio buttons | the option's name | |
@@ -221,17 +222,15 @@ Besides the fields named above, these kinds of Jira field sync, custom fields in
 
 A push asks Jira which kind each mapped field is and sends the value in that field's format. It leaves a field out with a warning, and still sends the others, when Jira doesn't list the field, when it is another kind (such as a user picker or a cascading select), or when the value doesn't fit, such as `abc` for a number or two values for a select.
 
-A pull leaves the task's value alone, with a warning, when the Jira field holds something it can't read, such as a user, a cascading select with two levels or paragraph text in a custom field. `when_empty: clear` clears only when the Jira field is really empty.
-
-Don't map a custom field with paragraph text (several lines) for push: Jira wants its own rich text format there, and LoTaR sends plain text.
+A pull leaves the task's value alone, with a warning, when the Jira field holds something it can't read, such as a user, a cascading select with two levels or a paragraph text field with only an image. `when_empty: clear` clears only when the Jira field is really empty.
 
 ## Jira and GitHub notes
 
 **Jira**
 
 - Pulls never turn task IDs mentioned in remote text into `related` links: `ENG-2` in a Jira description is a Jira key, not your local task `ENG-2`.
-- Descriptions become Markdown-style text on pull: blank lines between paragraphs, `- ` and `1. ` lists, `#` headings, fenced code, `> ` quotes and `[text](url)` links. Mentions, emoji, dates and status labels become plain text. A push turns the text back into Jira's format. Lists, headings, quotes and code blocks (fenced with three backticks or `~~~`, or indented by 4 spaces) need no blank line before them, except where Markdown needs one too. A list item can hold more paragraphs, lists and code blocks, indented below its marker.
-- When you edit a description locally and push it, these are lost in Jira:
+- Descriptions and paragraph text fields become Markdown-style text on pull: blank lines between paragraphs, `- ` and `1. ` lists, `#` headings, fenced code, `> ` quotes and `[text](url)` links. Mentions, emoji, dates and status labels become plain text. A push turns the text back into Jira's format. Lists, headings, quotes and code blocks (fenced with three backticks or `~~~`, or indented by 4 spaces) need no blank line before them, except where Markdown needs one too. A list item can hold more paragraphs, lists and code blocks, indented below its marker.
+- When you edit such a text locally and push it, these are lost in Jira:
   - Formatting the text doesn't carry: bold, colors, mention links, images, tables and panels made in Jira.
   - Markdown that Jira gets as you typed it: `**bold**`, `` `code` ``, tables, images, `[ ]` checkboxes, headings underlined with `---` or `===`, bullets with `+` and numbers like `1)`.
   - Headings, quotes and rules inside a list item or a quote. Jira doesn't allow them there, so they stay text.
