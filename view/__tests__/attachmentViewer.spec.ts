@@ -187,7 +187,7 @@ describe('AttachmentViewer', () => {
         await flushPromises()
         const panelListener = vi.fn()
         window.addEventListener('keydown', panelListener)
-        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
         window.removeEventListener('keydown', panelListener)
         expect(panelListener).not.toHaveBeenCalled()
         expect(wrapper.emitted('close')).toHaveLength(1)

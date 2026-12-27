@@ -2,9 +2,11 @@
   <Teleport to="body">
     <div
       v-if="current"
+      ref="dialog"
       class="attachment-viewer"
       role="dialog"
       aria-modal="true"
+      tabindex="-1"
       :aria-label="`Attachment ${current.name}`"
       @click.self="close"
     >
@@ -34,7 +36,7 @@
           ><IconGlyph name="external"
         /></a>
         <UiButton
-          ref="closeButton"
+          data-autofocus
           variant="ghost"
           icon-only
           class="attachment-viewer__action"
@@ -124,7 +126,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
+import { useModalStack } from '../composables/useModalStack'
 import AttachmentTile from './AttachmentTile.vue'
 import IconGlyph from './IconGlyph.vue'
 import UiButton from './UiButton.vue'
@@ -163,8 +166,8 @@ const actualSize = ref(false)
 const natural = ref<{ width: number; height: number } | null>(null)
 const textContent = ref<string | null>(null)
 const textLoading = ref(false)
-const closeButton = ref<{ $el: HTMLElement } | null>(null)
-let returnFocus: HTMLElement | null = null
+const dialog = ref<HTMLElement | null>(null)
+useModalStack({ open: () => current.value !== null, overlay: dialog, dialog, onClose: close })
 
 const imageSrc = computed(() => {
   const view = current.value
@@ -221,14 +224,10 @@ watch(
     textContent.value = null
     if (view) void loadText(view)
     if (view && !previous) {
-      returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
       window.addEventListener('keydown', onKeydown, true)
-      void nextTick(() => closeButton.value?.$el?.focus())
     }
     if (!view && previous) {
       window.removeEventListener('keydown', onKeydown, true)
-      returnFocus?.focus()
-      returnFocus = null
     }
   },
   { immediate: true },
@@ -248,12 +247,7 @@ function step(delta: number) {
 }
 
 function onKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape') {
-    // Close only the viewer, not the task panel underneath.
-    event.preventDefault()
-    event.stopImmediatePropagation()
-    close()
-  } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+  if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
     // Arrow keys still seek inside a focused video or audio player.
     if (event.target instanceof Element && event.target.closest('video, audio')) return
     event.preventDefault()

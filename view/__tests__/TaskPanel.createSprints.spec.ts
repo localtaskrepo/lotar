@@ -396,7 +396,8 @@ describe('TaskPanel create-mode sprint destination (DEV-104)', () => {
 
         expect(document.querySelector('[data-testid="sprint-assign-dialog"]')).toBeNull()
         expect(document.activeElement).toBe(trigger)
-        expect(document.body.style.overflow).toBe('')
+        // The panel itself is still open.
+        expect(document.body.style.overflow).toBe('hidden')
         expect((wrapper.vm as any).form.sprints).toEqual([101])
         expect((wrapper.vm as any).form.title).toBe('Draft title')
         expect((wrapper.vm as any).form.description).toBe('Draft description')

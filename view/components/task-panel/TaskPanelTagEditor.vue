@@ -32,13 +32,14 @@
     <Teleport to="body">
       <div
         v-if="tagDialogOpen"
+        ref="tagDialogRef"
         class="task-panel-dialog__overlay task-panel__tag-dialog"
         role="dialog"
         aria-modal="true"
+        tabindex="-1"
         aria-label="Manage tags"
         data-testid="tag-dialog"
         @click.self="closeTagDialog"
-        @keydown.esc.stop.prevent="closeTagDialog"
       >
         <UiCard class="task-panel-dialog__card">
           <form class="task-panel-dialog__form" @submit.prevent="handleTagDialogSubmit">
@@ -150,6 +151,7 @@ import IconGlyph from '../IconGlyph.vue'
 import UiButton from '../UiButton.vue'
 import UiCard from '../UiCard.vue'
 import UiInput from '../UiInput.vue'
+import { useModalStack } from '../../composables/useModalStack'
 import { useSuggestList } from '../../composables/useSuggestList'
 
 const props = defineProps<{
@@ -238,6 +240,14 @@ function removeTag(tag: string) {
   emit('update:tags', next)
   tagActiveIndex.value = tagSuggestionList.value.length ? 0 : -1
 }
+
+const tagDialogRef = ref<HTMLElement | null>(null)
+useModalStack({
+  open: () => tagDialogOpen.value,
+  overlay: tagDialogRef,
+  dialog: tagDialogRef,
+  onClose: closeTagDialog,
+})
 
 function openTagDialog() {
   if (tagDialogOpen.value) return

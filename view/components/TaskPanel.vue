@@ -3,6 +3,7 @@
     <Transition name="task-panel" appear>
       <div
         v-if="open"
+        ref="overlayRef"
         class="task-panel__overlay"
         :class="{ 'task-panel__overlay--large': largeView }"
         @click.self="requestClose()"
@@ -12,6 +13,7 @@
           class="task-panel"
           role="dialog"
           aria-modal="true"
+          tabindex="-1"
           :aria-label="mode === 'create' ? 'Create task' : `Task ${form.id || ''}`"
           :class="{
             'task-panel--drag-active': attachmentsDragActive,
@@ -518,6 +520,7 @@ import TaskPanelTagEditor from './task-panel/TaskPanelTagEditor.vue'
 import TaskPanelReleasesSection from './task-panel/TaskPanelReleasesSection.vue'
 import TaskMoveDialog from './TaskMoveDialog.vue'
 import { showToast } from './toast'
+import { useModalStack } from '../composables/useModalStack'
 
 const props = defineProps<{
   open: boolean
@@ -858,6 +861,14 @@ watch(panelRef, (element) => {
   panelWidth.value = element.clientWidth
 })
 onUnmounted(() => panelObserver?.disconnect())
+const overlayRef = ref<HTMLElement | null>(null)
+useModalStack({
+  open: () => props.open,
+  overlay: overlayRef,
+  dialog: panelRef,
+  onClose: () => requestClose('escape'),
+  focusDialog: true,
+})
 const splitLayout = computed(() => largeView.value && panelWidth.value >= SPLIT_MIN_WIDTH)
 
 // -- DEV-263: closing never drops typing silently ----------------------------
@@ -970,6 +981,7 @@ watch(
   display: flex;
   flex-direction: column;
   position: relative;
+  outline: none;
   box-shadow: var(--shadow-dialog);
   border-left: 1px solid var(--color-border, var(--border));
 }

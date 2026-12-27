@@ -10,7 +10,6 @@ import { useTaskPanelComments } from './task-panel/useTaskPanelComments'
 import { useTaskPanelCustomFields } from './task-panel/useTaskPanelCustomFields'
 import { useTaskPanelExternalSync } from './task-panel/useTaskPanelExternalSync'
 import { useTaskPanelFormLifecycle } from './task-panel/useTaskPanelFormLifecycle'
-import { useTaskPanelHotkeys } from './task-panel/useTaskPanelHotkeys'
 import { useTaskPanelPersistence, type TaskPanelFormState } from './task-panel/useTaskPanelPersistence'
 import { useTaskPanelSprints } from './task-panel/useTaskPanelSprints'
 import { useTaskPanelTags } from './task-panel/useTaskPanelTags'
@@ -708,11 +707,6 @@ export function useTaskPanelState(props: Readonly<TaskPanelProps>, emit: TaskPan
     preserveUnsavedImpl = externalSync.preserveUnsaved
     mergeServerTaskImpl = externalSync.mergeServerTask
     resetExternalSync = externalSync.resetExternalSync
-
-    useTaskPanelHotkeys({
-        isOpen: () => props.open,
-        onClose: () => requestClose('escape'),
-    })
 
     startTagWatchers()
 

@@ -162,6 +162,14 @@ describe('UiModal accessibility contract (DEV-69)', () => {
         expect(document.activeElement).toBe(document.body)
     })
 
+    it('leaves toasts usable over an open dialog', async () => {
+        const toasts = document.createElement('div')
+        toasts.setAttribute('data-above-modals', '')
+        document.body.append(toasts)
+        await openModal()
+        expect(toasts.hasAttribute('inert')).toBe(false)
+    })
+
     it('makes new background siblings inert while open', async () => {
         const { wrapper } = await openModal()
         const sibling = document.createElement('button')

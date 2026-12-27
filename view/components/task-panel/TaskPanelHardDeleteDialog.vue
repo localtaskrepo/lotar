@@ -2,9 +2,11 @@
   <Teleport to="body">
     <div
       v-if="hardDeleteDialogOpen"
+      ref="dialog"
       class="task-panel-dialog__overlay"
       role="dialog"
       aria-modal="true"
+      tabindex="-1"
       aria-label="Delete permanently"
       @click.self="hardDeleteDialogOpen = false"
     >
@@ -55,6 +57,8 @@
 </template>
 
 <script setup lang="ts">
+import { ref } from 'vue'
+import { useModalStack } from '../../composables/useModalStack'
 import type { useTaskPanelLifecycle } from '../../composables/task-panel/useTaskPanelLifecycle'
 import IconGlyph from '../IconGlyph.vue'
 import UiButton from '../UiButton.vue'
@@ -63,4 +67,15 @@ import UiCard from '../UiCard.vue'
 const props = defineProps<{ state: ReturnType<typeof useTaskPanelLifecycle> }>()
 
 const { task, hardDeleteDialogOpen, hardDeleteSubmitting, hardDeleteConfirmed, submitHardDelete } = props.state
+
+const dialog = ref<HTMLElement | null>(null)
+useModalStack({
+  open: () => hardDeleteDialogOpen.value,
+  overlay: dialog,
+  dialog,
+  onClose: () => {
+    hardDeleteDialogOpen.value = false
+  },
+  dismissible: () => !hardDeleteSubmitting.value,
+})
 </script>

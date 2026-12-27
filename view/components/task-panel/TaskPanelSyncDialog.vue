@@ -2,9 +2,11 @@
   <Teleport to="body">
     <div
       v-if="syncDialogOpen"
+      ref="dialog"
       class="task-panel-dialog__overlay task-panel__sync-dialog"
       role="dialog"
       aria-modal="true"
+      tabindex="-1"
       aria-label="Sync issue"
       @click.self="closeSyncDialog"
     >
@@ -61,6 +63,8 @@
 </template>
 
 <script setup lang="ts">
+import { ref } from 'vue'
+import { useModalStack } from '../../composables/useModalStack'
 import type { useTaskPanelSync } from '../../composables/task-panel/useTaskPanelSync'
 import IconGlyph from '../IconGlyph.vue'
 import UiButton from '../UiButton.vue'
@@ -79,6 +83,9 @@ const {
   closeSyncDialog,
   submitSyncDialog,
 } = props.state
+
+const dialog = ref<HTMLElement | null>(null)
+useModalStack({ open: () => syncDialogOpen.value, overlay: dialog, dialog, onClose: () => closeSyncDialog() })
 </script>
 
 <style scoped>

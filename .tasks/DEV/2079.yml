@@ -1,15 +1,17 @@
 title: Charts keep the old theme's colours when the page switches between light and dark
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T13:53:23.898471+00:00
-modified: 2026-12-27T13:53:56.400787+00:00
+modified: 2026-12-27T13:59:14.407035+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2077
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4e5176f5b23ea5fc16fee263736fd6fe432d28a15f170c6197167a2e54caf13c
 description: |-
   Pie charts in comments and the sprint burndown keep the light colours after the page turns dark (also when the system does it by itself in the evening), until the page is loaded again. The pie keeps white lines between slices on a dark page; the burndown keeps light grid lines.
 
@@ -53,3 +55,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T13:59:10.358374+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T13:59:14.407035+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4e5176f5b23ea5fc16fee263736fd6fe432d28a15f170c6197167a2e54caf13c

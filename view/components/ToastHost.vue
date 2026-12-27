@@ -1,15 +1,18 @@
 <template>
-  <TransitionGroup name="toast" tag="div" class="toast-host">
-    <div v-for="t in toasts" :key="t.id" class="card toast-card" role="status">
-      <strong v-if="t.title">{{ t.title }}</strong>
-      <div class="toast-card__body">
-        <span>{{ t.message }}</span>
-        <button v-if="t.action" type="button" class="toast-card__action" @click="runAction(t.id, t.action.run)">
-          {{ t.action.label }}
-        </button>
+  <!-- On body, where an open dialog leaves its actions usable. -->
+  <Teleport to="body">
+    <TransitionGroup name="toast" tag="div" class="toast-host" data-above-modals>
+      <div v-for="t in toasts" :key="t.id" class="card toast-card" role="status">
+        <strong v-if="t.title">{{ t.title }}</strong>
+        <div class="toast-card__body">
+          <span>{{ t.message }}</span>
+          <button v-if="t.action" type="button" class="toast-card__action" @click="runAction(t.id, t.action.run)">
+            {{ t.action.label }}
+          </button>
+        </div>
       </div>
-    </div>
-  </TransitionGroup>
+    </TransitionGroup>
+  </Teleport>
 </template>
 <script setup lang="ts">
 import { dismissToast, toasts } from './toast'

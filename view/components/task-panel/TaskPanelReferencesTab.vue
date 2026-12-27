@@ -1,5 +1,5 @@
 <template>
-  <div class="task-panel__tab-panel">
+  <div ref="rootRef" class="task-panel__tab-panel">
     <div class="task-panel__tab-actions">
       <UiButton
         v-if="mode === 'edit'"
@@ -140,7 +140,8 @@
           </li>
         </ul>
       </div>
-      <Teleport to="body">
+      <!-- In the panel, which keeps focus and the pointer inside itself. -->
+      <Teleport :to="previewTarget">
         <Transition name="fade">
           <div
             v-if="hoveredReferenceCode"
@@ -206,6 +207,7 @@
       <Teleport to="body">
         <div
           v-if="addReferenceDialogOpen"
+          ref="addReferenceDialogRef"
           :class="[
             'task-panel-dialog__overlay',
             'task-panel__references-dialog',
@@ -216,6 +218,7 @@
           ]"
           role="dialog"
           aria-modal="true"
+          tabindex="-1"
           aria-label="Add reference"
           data-testid="references-add-dialog"
           @click.self="closeAddReferenceDialog"
@@ -414,6 +417,7 @@ import UiButton from '../UiButton.vue'
 import UiCard from '../UiCard.vue'
 import UiInput from '../UiInput.vue'
 import UiLoader from '../UiLoader.vue'
+import { useModalStack } from '../../composables/useModalStack'
 import { useFileProject, useFileViewer } from '../../composables/useFileViewer'
 import { parseFileLocation } from '../../utils/fileReferences'
 import { projectPrefixOfTaskId } from '../../utils/text'
@@ -603,6 +607,14 @@ function closeAddReferenceDialog() {
   if (addReferenceSubmitting.value) return
   addReferenceDialogOpen.value = false
 }
+
+const addReferenceDialogRef = ref<HTMLElement | null>(null)
+useModalStack({
+  open: () => addReferenceDialogOpen.value,
+  overlay: addReferenceDialogRef,
+  dialog: addReferenceDialogRef,
+  onClose: closeAddReferenceDialog,
+})
 
 function selectAddReferenceTab(tab: 'link' | 'code' | 'file') {
   addReferenceTab.value = tab
@@ -1122,6 +1134,8 @@ const previewTitle = computed(() => {
   return 'Reference'
 })
 
+const rootRef = ref<HTMLElement | null>(null)
+const previewTarget = computed<HTMLElement | string>(() => rootRef.value?.closest<HTMLElement>('.task-panel') ?? 'body')
 const previewElement = ref<HTMLElement | null>(null)
 
 watch(previewElement, (element) => {
