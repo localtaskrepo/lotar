@@ -705,10 +705,10 @@ fn release_lists_and_change_answers_show_the_current_id_of_moved_links() {
     assert!(history.contains("DEV-1"), "{history}");
 }
 
-/// DEV-2014: rules compare a link as the file stores it, though the answer
-/// to the change names the moved ticket's current ID.
+/// DEV-2014, DEV-2027: a rule that names a moved ticket's earlier ID still
+/// matches, though the answer to the change names the current one.
 #[test]
-fn rules_still_match_the_stored_id_of_a_moved_link() {
+fn rules_still_match_the_earlier_id_of_a_moved_link() {
     let ws = workspace();
     std::fs::write(
         ws.tasks.join("automation.yml"),
