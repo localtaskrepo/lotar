@@ -1,15 +1,17 @@
 title: lotar scan files a duplicate ticket on every run when the project prefix is one letter, starts with a digit or has a non-English letter (A, 2FA, ÉTÉ)
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T12:40:55.978168+00:00
-modified: 2026-12-27T12:41:31.268501+00:00
+modified: 2026-12-27T12:56:57.609981+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2070
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acb8eabb7c68eef685ee343bb5e90f87fb76f0db8576446fd04f98a51b377e088
 description: |-
   In a project whose prefix has one letter, starts with a digit or has a non-English letter, `lotar scan` doesn't recognise the key it wrote itself. Every run files another ticket for the same comment and changes the source again.
 
@@ -58,3 +60,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T12:56:56.245769+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T12:56:57.609981+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acb8eabb7c68eef685ee343bb5e90f87fb76f0db8576446fd04f98a51b377e088

@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-27T11:43:19.445875+00:00
-modified: 2026-12-27T12:50:57.004519+00:00
+modified: 2026-12-27T12:58:44.162148+00:00
 effort: 2.22pt
 relationships:
   blocks:
@@ -112,6 +112,8 @@ comments:
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7f4c33bca5f68bca3510b6655add18006adf51550cfd553740dbfbdf46158a70
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae0106892c35779afd524c56df102f956a27ab7b161eb8b28bb7579e49343f9b2
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab9e46c87fce3364067e8e03aa9ad30ca101310e77a290244b40052143ac6b30f
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A76e8fe8ea4591b5fde07121f13d5d914fa7011702c49bc69a80004ef7cb00bd9
 description: |-
   `lotar list` warns when an excluded filter is misspelled (DEV-1644, DEV-1957). Commands that change tickets with `--select` take the same query but say nothing, and the misspelled word leaves nothing out. Found in the spare pass DEV-2059 with `0.18.0-next.59`, in a scratch project with three tickets, one assigned to bob:
 
@@ -143,6 +145,7 @@ description: |-
 tags:
 - spare
 - review-returned
+- job-paused
 history:
 - at: 2026-12-27T11:43:20.278784+00:00
   actor: claude
@@ -245,4 +248,20 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-27T12:54:51.180533+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab9e46c87fce3364067e8e03aa9ad30ca101310e77a290244b40052143ac6b30f
+- at: 2026-12-27T12:58:32.977776+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, review-returned
+    new: spare, review-returned, job-paused
+- at: 2026-12-27T12:58:44.162148+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A76e8fe8ea4591b5fde07121f13d5d914fa7011702c49bc69a80004ef7cb00bd9
 fix_provider: claude

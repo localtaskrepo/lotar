@@ -1,16 +1,17 @@
 title: A question option that sets assignee, due_date or tags to null leaves the field as it is, without a message
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T09:44:51.614647+00:00
-modified: 2026-12-27T10:48:04.746127+00:00
+modified: 2026-12-27T12:56:13.779569+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2047
   - DEV-2055
+  - DEV-2050
+  - DEV-1523
 comments:
 - date: 2026-12-27T10:43:23.332652+00:00
   author: claude
@@ -49,10 +50,54 @@ comments:
     - **Done when:** all five criteria are met. `null_as_empty` on `OptionSet` handles rules, REST, MCP and YAML consistently: `null` clears `assignee`, `reporter`, `due_date`, `effort` and `tags`; `status`, `priority` and `type` are refused with the same error as `""` (including in `lotar config validate`); omitted keys stay `None`; help docs and schemas agree; tooltip follow-up is filed as `DEV-2055`.
     - **Checks rerun (all passed, worktree clean):** `node ~/Development/standards/scripts/worktree.ts create`, `npm run lint`, `npm run test:changed`, and `cargo nextest run --cargo-profile dev -E 'test(/^(dev488|dev852|dev949)/) or test(/question|openapi|mcp/)'`.
   job: job-20261227T104334.857Z-18
+- date: 2026-12-27T12:55:32.739289+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2049` is in `main`.
+
+    - Rebased `agent/DEV-2049` onto `main` (`9d09f28a0d38`): `9a1accdf0aa9`
+    - Waited 111 min after CI for the merge of DEV-2050 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 17 min on `9a1accdf0aa9`: https://github.com/localtaskrepo/lotar/actions/runs/52097196515
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2049` onto `main` (`5468750a7d0b`): `02ac4d40e2d4`
+    - The CI run passed on `9a1accdf0aa9`, and the rebase onto `main` was clean: `02ac4d40e2d4` landed without a new run
+    - Fast-forwarded `main` to `02ac4d40e2d4`
+    - Amended the pending `.tasks` changes into the merged commit: `83a7070a5a32`
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/2050.yml
+    ```
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 83a7070a5
+      what: DEV-2049 A question option that sets assignee, due_date or tags to null leaves the field as it is, without a message
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52097196515, on `9a1accdf0aa9` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52097196515, on `9a1accdf0aa9` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52097196515, on `9a1accdf0aa9` before a clean rebase'
+- date: 2026-12-27T12:56:04.494791+00:00
+  author: automation
+  text: DEV-2049 is on main (`@localtaskrepo/lotar` at `83a7070a5`, `step lotar` at `83a7070a5`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 83a7070a5a32a5848ea66fc9c4341f2cd8b67282
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - file: crates/lotar-core/src/types.rs
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adf338beb5405b1c6ecfee6bee22058379c76076e077ffa738d83b83c90f4e8d4
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2706663bfa9c9dd719b4da6fe427cc11a0c9a5d04da22577084abb514c183635
+releases:
+- 34
 description: |-
   An option of a question can set ticket fields when it is chosen. With `set: { assignee: null, priority: High }` lotar saves the question with only `priority: High`: choosing the option leaves the assignee as it is, without a message. `assignee: ''` is kept.
 
@@ -171,5 +216,49 @@ history:
     new: '@merge'
   - field: tags
     old: agent, spare, review-passed
+    new: agent, spare
+- at: 2026-12-27T12:55:33.044900+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2050"]}'
+- at: 2026-12-27T12:55:35.061100+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent, spare
+    new: agent, spare, live-pending
+- at: 2026-12-27T12:56:04.242962+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T12:56:04.744270+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T12:56:05.197217+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, spare, live-pending
+    new: agent, spare, live-closing
+- at: 2026-12-27T12:56:06.496377+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T12:56:13.543921+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T12:56:13.779569+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, spare, live-closing
     new: agent, spare
 fix_provider: claude

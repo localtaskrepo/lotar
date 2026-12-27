@@ -39,6 +39,18 @@ pub struct RecordedMove {
 impl TaskService {
     /// Move a task to another project; see the module documentation.
     pub fn move_task(storage: &mut Storage, request: &TaskMoveRequest) -> LoTaRResult<TaskMoveResponse> {
+        Self::move_past(storage, request, 0)
+    }
+
+    /// What [`Self::move_task`] would do once the moves in `previewed`, to
+    /// the same project, were made. Always a dry run.
+    pub fn preview_move(storage: &mut Storage, request: &TaskMoveRequest, previewed: &[TaskMoveResponse]) -> LoTaRResult<TaskMoveResponse> {
+        let promised = previewed.iter().filter_map(|m| TaskId::parse(&m.to).ok()).map(|id| id.number).max().unwrap_or(0);
+        Self::move_past(storage, &TaskMoveRequest { dry_run: true, ..request.clone() }, promised)
+    }
+
+    /// [`Self::move_task`], where a new number is also above `promised`.
+    fn move_past(storage: &mut Storage, request: &TaskMoveRequest, promised: u64) -> LoTaRResult<TaskMoveResponse> {
         let root = storage.root_path.clone();
         let named = request.project.trim();
         let target = find_project(named, &root)
@@ -70,8 +82,8 @@ impl TaskService {
         // tries once more, as an update does (DEV-1112).
         let check = crate::hooks::get().prepare_move_check(storage, &from, &target);
         let check = check.as_deref();
-        match Self::move_checked(storage, request, &source, &target, check) {
-            Err(_) if check.is_some_and(|check| check.ask_git(storage)) => Self::move_checked(storage, request, &source, &target, check),
+        match Self::move_checked(storage, request, &source, &target, promised, check) {
+            Err(_) if check.is_some_and(|check| check.ask_git(storage)) => Self::move_checked(storage, request, &source, &target, promised, check),
             result => result,
         }
     }
@@ -82,6 +94,7 @@ impl TaskService {
         request: &TaskMoveRequest,
         source: &TaskId,
         target: &str,
+        promised: u64,
         check: Option<&dyn crate::hooks::UpdateCheck>,
     ) -> LoTaRResult<TaskMoveResponse> {
         let root = storage.root_path.clone();
@@ -115,7 +128,7 @@ impl TaskService {
                 None => (number, stub, None),
             },
             None => {
-                let number = crate::storage::operations::StorageOperations::get_current_id(&target_dir) + 1;
+                let number = crate::storage::operations::StorageOperations::get_current_id(&target_dir).max(promised) + 1;
                 let folder = if file.archived { target_dir.join(layout::ARCHIVE_DIR) } else { target_dir.clone() };
                 (number, folder.join(format!("{number}.yml")), None)
             }

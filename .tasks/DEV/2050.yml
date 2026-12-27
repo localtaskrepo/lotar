@@ -1,11 +1,11 @@
 title: 'Automations page: every rule''s Edit, Move and Delete buttons have the same name for screen readers and agents'
-status: HelpNeeded
+status: Todo
 priority: Low
 type: Bug
 reporter: claude
-assignee: mallox
+assignee: '@fix'
 created: 2026-12-27T09:44:52.676371+00:00
-modified: 2026-12-27T12:54:45.619213+00:00
+modified: 2026-12-27T12:56:43.920651+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -18,6 +18,7 @@ relationships:
   - DEV-2055
   - DEV-2057
   - DEV-2060
+  - DEV-2049
 comments:
 - date: 2026-12-27T09:51:26.627916+00:00
   author: claude
@@ -149,6 +150,26 @@ comments:
       label: Land it when merges are quieter
     recommended: ff
   job: job-20261227T104131.640Z-17
+- date: 2026-12-27T12:56:32.951243+00:00
+  author: triage
+  text: |-
+    Answer: retry (Rebase, run CI again and retry)
+
+    Rebase and rerun CI on the commit to land.
+
+    - DEV-2049 moved `main` to `83a7070a5`. It can no longer fast-forward to `8f3146a3a`. The last pass covered `c73a6bc62` (comment 5).
+    - Owner decisions in Standards apply here, `docs/decisions/2026-11-15-inbox-triage.md` for retries and `docs/decisions/2026-12-07-ci-merges.md` for CI before landing.
+    - Cancel the retry before landing or revert the DEV-2050 commit afterward.
+  answer:
+    to: 2026-12-27T12:54:27.105168+00:00
+    choice:
+    - retry
+    note: |-
+      Rebase and rerun CI on the commit to land.
+
+      - DEV-2049 moved `main` to `83a7070a5`. It can no longer fast-forward to `8f3146a3a`. The last pass covered `c73a6bc62` (comment 5).
+      - Owner decisions in Standards apply here, `docs/decisions/2026-11-15-inbox-triage.md` for retries and `docs/decisions/2026-12-07-ci-merges.md` for CI before landing.
+      - Cancel the retry before landing or revert the DEV-2050 commit afterward.
 references:
 - file: view/components/automation/AutomationRuleActions.vue
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3514055b57343fb45a84d42041a8e2bf0304535adaf75633327a715459418fcf
@@ -178,6 +199,7 @@ references:
 - attachment: automation-rules-after-light-390.07a53cfb6ec2d279825ee1857a830b4e.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac9958c1fb159c78881d9c1e5bf34c85629d5d7bbddf817beeccd4e7ae11994f8
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afea64c3646d298304d42450be1899f557496183b8a73ec4eacf5c35da1b8b4a1
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad3ddab2a303f1242e14b2994c56cfc23ddabb278bce333aa1eb21b1e9d6fc027
 description: |-
   On the Automations page every rule has buttons named only "Edit", "Move up", "Move down", "Duplicate" and "Delete". In the rule dialog every action row has "Field to set" and "Remove action". Someone using a screen reader, or an agent reading the page, can't tell which rule or row a button belongs to.
 
@@ -191,7 +213,7 @@ description: |-
 tags:
 - ui
 - spare
-- triage-start
+- retry-fix
 history:
 - at: 2026-12-27T09:44:53.042036+00:00
   actor: claude
@@ -440,4 +462,50 @@ history:
   - field: tags
     old: ui, spare
     new: ui, spare, triage-start
+- at: 2026-12-27T12:54:45.930814+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: ui, spare, triage-start
+    new: ui, spare
+- at: 2026-12-27T12:55:33.045477+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2049"]}'
+- at: 2026-12-27T12:55:44.468297+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, triaged
+- at: 2026-12-27T12:55:45.806346+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad3ddab2a303f1242e14b2994c56cfc23ddabb278bce333aa1eb21b1e9d6fc027
+- at: 2026-12-27T12:56:33.454735+00:00
+  actor: triage
+  changes:
+  - field: tags
+    old: ui, spare, triaged
+    new: ui, spare, triaged, retry-fix
+- at: 2026-12-27T12:56:42.978027+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Todo
+  - field: assignee
+    old: '@triage'
+    new: '@fix'
+- at: 2026-12-27T12:56:43.920651+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, spare, triaged, retry-fix
+    new: ui, spare, retry-fix
 fix_provider: claude

@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-27T11:21:55.867100+00:00
-modified: 2026-12-27T12:51:12.430996+00:00
+modified: 2026-12-27T12:59:33.022584+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -109,10 +109,36 @@ comments:
     - Keep `register_read(...)` with its parameter list from here.
     - Drop the `resolve_repo_tasks_paths()` line below it in `/api/activity/series`: DEV-2069 reads the folders in `read_folders`.
     - `docs/openapi.json` and `docs/help/api-quick-reference.md` merge cleanly.
+- date: 2026-12-27T12:58:31.544631+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Reviewed `ee20db731` against `main` at `83a7070a5`, the related tickets, callers, `docs/openapi.json` and `docs/help/api-quick-reference.md`. No findings or follow-ups. `git merge-tree` is clean.
+    - Confirmed the pre-fix failures. On a two-folder hub, `/api/tasks/get?task_id=1` and `/api/tasks/history?id=1&porject=SECOND` now name the typo before routing. A valid bare ID still gets the routing error.
+    - Checked `crates/lotar-lib/src/api_server.rs`, `web_server/http.rs` and route registrations against `dev2058_unknown_query_params_test.rs`. Fixed reads reject unknown names, documented parameters pass and all six task-filter reads stay exempt.
+    - Setup, lint, targeted Rust runs and changed specs passed. Full suites stay with merge.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev (targeted)
+      result: passed
+      reason: 851, 585 and 158 tests in overlapping runs
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: merge only
+    next: Merge ee20db731. If DEV-2069 lands first, keep register_read and its parameters alongside read_folders in activity.rs.
+  job: job-20261227T123529.410Z-45
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A920a5fbf8122e7ed32b0e3f70311b0c95e06d1b6b49bed84d64f95b83fb1ea43
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A15326d4beff9ec5f4d81d76177f8908930c4ea5f2379837eea17e1be312b3eee
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A17173d22222be42d1da181df90c65657bea524c65b3217334e30c2c7a38f1a50
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acfc1454e970c2569e50765ec853d8c5c234fd1fc34d48f89b350e811f0aab9c2
 description: |-
   Several REST read endpoints ignore a query parameter they don't know. A misspelled `project` then returns every project's data with a 200. Found in the spare pass DEV-2054 with `0.18.0-next.59`, in a scratch workspace with projects AB and CD:
 
@@ -139,6 +165,7 @@ description: |-
 tags:
 - spare
 - review-returned
+- job-paused
 history:
 - at: 2026-12-27T11:21:57.054258+00:00
   actor: claude
@@ -246,4 +273,15 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A17173d22222be42d1da181df90c65657bea524c65b3217334e30c2c7a38f1a50
+- at: 2026-12-27T12:58:36.769709+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, review-returned
+    new: spare, review-returned, job-paused
+- at: 2026-12-27T12:59:33.022584+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acfc1454e970c2569e50765ec853d8c5c234fd1fc34d48f89b350e811f0aab9c2
 fix_provider: claude

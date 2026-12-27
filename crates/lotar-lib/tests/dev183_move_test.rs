@@ -775,3 +775,57 @@ fn a_list_searches_the_folders_once_however_many_links_it_shows() {
     };
     assert_eq!(cost_of(&archived[..1]), cost_of(&archived), "folder entries read for 1 and for 40 links");
 }
+
+/// DEV-2065: every preview of one command promised the same next number.
+#[test]
+fn a_dry_run_of_several_tasks_shows_the_ids_the_move_gives() {
+    let ws = workspace();
+    // WEB-2 goes to DEV-4, so moving it back takes the number 2 again.
+    write_task(&ws.tasks.join("WEB/2.yml"), "Returning", "Backlog");
+    ok(&ws, &["task", "move", "WEB-2", "--to", "DEV", "--status", "Todo"]);
+    // WEB has no field `zone`, so DEV-2 can't move.
+    let refused = ws.tasks.join("DEV/2.yml");
+    let content = std::fs::read_to_string(&refused).unwrap();
+    std::fs::write(&refused, format!("{content}custom_fields:\n  zone: north\n")).unwrap();
+
+    let answer = |args: &[&str]| -> Value {
+        let out = lotar(&ws).args(["--format", "json", "task", "move", "--to", "WEB"]).args(args).output().unwrap();
+        assert!(!out.status.success(), "DEV-2 is refused");
+        let text = String::from_utf8(out.stdout).unwrap();
+        serde_json::from_str(text.lines().find(|line| line.starts_with('{')).unwrap()).unwrap()
+    };
+    let named = ["DEV-1", "DEV-2", "DEV-4", "DEV-3"];
+    let selected = ["--select", "project=DEV"];
+    let before = files(&ws);
+    let preview = answer(&[&named[..], &["--dry-run"]].concat());
+    let preview_selected = answer(&[&selected[..], &["--dry-run"]].concat());
+    let text = fails(&ws, &[&["task", "move", "--to", "WEB", "--dry-run"], &named[..]].concat());
+    assert!(files(&ws) == before, "a dry run writes nothing");
+
+    let ids = |answer: &Value| -> Vec<(String, String)> {
+        let id = |value: &Value| value.as_str().unwrap().to_string();
+        answer["moved"].as_array().unwrap().iter().map(|m| (id(&m["from"]), id(&m["to"]))).collect()
+    };
+    let expected = [("DEV-1", "WEB-3"), ("DEV-4", "WEB-2"), ("DEV-3", "WEB-4")].map(|(from, to)| (from.to_string(), to.to_string()));
+    assert_eq!(ids(&preview), expected);
+    for (from, to) in &expected {
+        assert!(text.contains(&format!("DRY RUN: Would move {from} to {to}")), "{text}");
+    }
+    assert!(text.contains("Cannot move DEV-2: "), "{text}");
+
+    // The real command, on a copy of the same files for each way to name them.
+    let moved = answer(&named);
+    assert_eq!(ids(&moved), expected);
+    assert_eq!(moved["failed"], preview["failed"]);
+    std::fs::remove_dir_all(&ws.tasks).unwrap();
+    for (path, content) in &before {
+        if path.extension().is_some_and(|ext| ext == "yml") {
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, content).unwrap();
+        }
+    }
+    let moved = answer(&selected);
+    assert_eq!(ids(&moved).len(), 3);
+    assert_eq!(ids(&moved), ids(&preview_selected));
+    assert_eq!(moved["failed"], preview_selected["failed"]);
+}
