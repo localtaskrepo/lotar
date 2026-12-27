@@ -142,7 +142,7 @@ CLI > env > project > home > global > defaults (commands without a project skip 
 - auto.branch_infer_priority: boolean (default true)
 - auto.populate_members: boolean (default true)
 - branch.type_aliases / branch.status_aliases / branch.priority_aliases: maps of branch token to configured label (default empty)
-- sprints.defaults.length: optional positive duration in days or weeks (`14d`, `2w`, `3 weeks`); sprints.defaults.overdue_after: optional grace period of zero or more hours, days or weeks (`12h`, `1d`). Both are capped at ten years; see the recipes below
+- sprints.defaults.length: optional positive duration in days or weeks (`14d`, `2w`, `3 weeks`); sprints.defaults.overdue_after: optional grace period of zero or more hours, days or weeks (`12h`, `1d`). Both are capped at ten years; see the recipes below. `config set` refuses another value; one saved in a config file gives a warning in `config validate`, and `sprint create` leaves it out with a warning
 - sprints.defaults.capacity_points / capacity_hours: optional nonnegative numbers
 - sprints.notifications.enabled: boolean (default true; global only)
 - web_ui_path: optional global-only path (top-level spelling), for an external web bundle

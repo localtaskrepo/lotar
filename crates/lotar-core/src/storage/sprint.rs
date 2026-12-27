@@ -8,26 +8,47 @@ use std::path::{Path, PathBuf};
 
 use crate::types::TaskChangeLogEntry;
 
-/// Warning raised during sprint canonicalization.
+/// Warning raised while a sprint is created or canonicalized.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum SprintCanonicalizationWarning {
     /// `plan.length` was provided together with `plan.ends_at`; `plan.length` was dropped.
     LengthDiscardedInFavorOfEndsAt,
+    /// A configured default can't be used, so the new sprint goes without it (DEV-1970).
+    DefaultNotApplied { message: String },
 }
 
+/// How every [`SprintCanonicalizationWarning::DefaultNotApplied`] message starts.
+const DEFAULT_SETTING_PREFIX: &str = "sprints.defaults.";
+
 impl SprintCanonicalizationWarning {
+    /// The default `sprints.defaults.<key>` is not applied; `reason` names its
+    /// value and what is accepted.
+    pub fn default_not_applied(key: &str, reason: &str) -> Self {
+        Self::DefaultNotApplied { message: format!("{DEFAULT_SETTING_PREFIX}{key} is not applied: {reason}") }
+    }
+
+    /// The warning with this [`Self::message`], as a running instance sends it.
+    pub fn from_message(message: &str) -> Option<Self> {
+        if message.starts_with(DEFAULT_SETTING_PREFIX) {
+            return Some(Self::DefaultNotApplied { message: message.to_string() });
+        }
+        Some(Self::LengthDiscardedInFavorOfEndsAt).filter(|warning| warning.message() == message)
+    }
+
     /// Stable machine-readable identifier for the warning variant.
     pub fn code(&self) -> &'static str {
         match self {
             SprintCanonicalizationWarning::LengthDiscardedInFavorOfEndsAt => "length_discarded_in_favor_of_ends_at",
+            SprintCanonicalizationWarning::DefaultNotApplied { .. } => "default_not_applied",
         }
     }
 
     /// Human-friendly explanation suitable for CLI output.
-    pub fn message(&self) -> &'static str {
+    pub fn message(&self) -> &str {
         match self {
             SprintCanonicalizationWarning::LengthDiscardedInFavorOfEndsAt => "plan.length was ignored because plan.ends_at was provided.",
+            SprintCanonicalizationWarning::DefaultNotApplied { message } => message,
         }
     }
 }

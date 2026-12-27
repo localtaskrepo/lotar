@@ -114,8 +114,7 @@ fn written_record(storage: &Storage, id: u32) -> LoTaRResult<SprintRecord> {
 
 /// The warnings the instance names, as the service here returns them.
 fn canonical_warnings(messages: &[String]) -> Vec<SprintCanonicalizationWarning> {
-    let known = [SprintCanonicalizationWarning::LengthDiscardedInFavorOfEndsAt];
-    messages.iter().filter_map(|message| known.iter().find(|warning| warning.message() == message).cloned()).collect()
+    messages.iter().filter_map(|message| SprintCanonicalizationWarning::from_message(message)).collect()
 }
 
 fn create_request(create_args: &SprintCreateArgs) -> SprintCreateRequest {

@@ -162,6 +162,20 @@ fn sprint_and_release_writes_go_through_the_running_instance() {
     assert!(String::from_utf8_lossy(&out.stderr).contains("Sprint not found: 7"), "{}", String::from_utf8_lossy(&out.stderr));
 }
 
+/// DEV-1970: the warning about a default the instance left out reaches the CLI.
+#[test]
+fn a_refused_sprint_default_is_reported_through_the_running_instance() {
+    let ws = workspace();
+    std::fs::write(ws.fixtures.tasks_root.join("config.yml"), "default:\n  project: TEST\nsprints:\n  defaults:\n    length: 0d\n").unwrap();
+    let (local, _) = verbose_json(&ws, &["sprint", "create", "--label", "Alone"]);
+    let _server = serve(&ws);
+    let (forwarded, stderr) = verbose_json(&ws, &["sprint", "create", "--label", "Forwarded"]);
+    assert!(stderr.contains(NOTE), "{stderr}");
+    assert_eq!(forwarded["warnings"].as_array().map(Vec::len), Some(1), "{forwarded}");
+    assert_eq!(forwarded["warnings"], local["warnings"]);
+    assert_eq!(forwarded["applied_defaults"], serde_json::json!([]));
+}
+
 /// DEV-1669: the instance refuses an archived ticket like the CLI alone, and
 /// `--force-archived` reaches it.
 #[test]

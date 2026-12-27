@@ -53,7 +53,9 @@ pub(super) fn render_operation_response(
     let summary = SprintSummary::from_record(&record, &lifecycle);
     let detail = SprintDetail::from_record(&record, &summary, &lifecycle);
     let actual_started_at = record.sprint.actual.as_ref().and_then(|actual| actual.started_at.clone());
-    let mut canonical_warnings = if warnings_enabled { warnings } else { Vec::new() };
+    // The notifications switch is for reminders; a default that was left out is always reported.
+    let mut canonical_warnings = warnings;
+    canonical_warnings.retain(|warning| warnings_enabled || matches!(warning, SprintCanonicalizationWarning::DefaultNotApplied { .. }));
 
     match renderer.format {
         OutputFormat::Json => {
@@ -67,7 +69,10 @@ pub(super) fn render_operation_response(
                 },
                 sprint: detail,
                 applied_defaults: applied_defaults.clone(),
-                warnings: canonical_warnings.iter().map(|warning| SprintWarningPayload { code: warning.code(), message: warning.message() }).collect(),
+                warnings: canonical_warnings
+                    .iter()
+                    .map(|warning| SprintWarningPayload { code: warning.code(), message: warning.message().to_string() })
+                    .collect(),
             };
             renderer.emit_json(&payload);
         }
@@ -133,5 +138,5 @@ struct SprintOperationResponse {
 #[derive(Debug, Serialize)]
 struct SprintWarningPayload {
     code: &'static str,
-    message: &'static str,
+    message: String,
 }

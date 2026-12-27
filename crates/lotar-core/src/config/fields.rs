@@ -476,13 +476,13 @@ const CORE_FIELDS: &[ConfigFieldMeta] = &[
     field("sprints_defaults_length")
         .global()
         .source("sprints.defaults.length")
-        .set(&Setter::global_only(trimmed_optional_text, |g| &mut g.sprints.defaults.length))
-        .check(With(check_sprint_length)),
+        .set(&Setter::global_only(sprint_length, |g| &mut g.sprints.defaults.length))
+        .check(Parse),
     field("sprints_defaults_overdue_after")
         .global()
         .source("sprints.defaults.overdue_after")
-        .set(&Setter::global_only(trimmed_optional_text, |g| &mut g.sprints.defaults.overdue_after))
-        .check(With(check_sprint_overdue_after)),
+        .set(&Setter::global_only(sprint_overdue_after, |g| &mut g.sprints.defaults.overdue_after))
+        .check(Parse),
     field("sprints_notifications_enabled")
         .global()
         .source("sprints.notifications.enabled")

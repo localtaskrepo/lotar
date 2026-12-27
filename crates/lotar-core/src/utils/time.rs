@@ -323,7 +323,7 @@ fn parse_sprint_duration(input: &str, allow_hours: bool, allow_zero: bool) -> Re
         SprintDurationUnit::Weeks => count.checked_mul(24 * 7),
     };
     match hours {
-        Some(0) if !allow_zero => Err(format!("'{}' must be longer than zero", input.trim())),
+        Some(0) if !allow_zero => Err(format!("'{}' must be longer than zero; use a whole number with {}", input.trim(), units)),
         Some(hours) if hours <= max_hours => Ok(match unit {
             SprintDurationUnit::Hours => Span::new().hours(count),
             SprintDurationUnit::Days => Span::new().days(count),

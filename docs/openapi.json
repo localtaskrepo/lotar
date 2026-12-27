@@ -4665,7 +4665,7 @@
     "/api/sprints/create": {
       "post": {
         "summary": "Create a sprint",
-        "description": "Creates a sprint from the provided fields. Unless skip_defaults is true, configured sprint defaults (capacity_points, capacity_hours, length, overdue_after) fill unset fields; applied_defaults lists every default that fired. A new sprint without dates starts in the pending state.",
+        "description": "Creates a sprint from the provided fields. Unless skip_defaults is true, configured sprint defaults (capacity_points, capacity_hours, length, overdue_after) fill unset fields; applied_defaults lists every default that fired. A default length or overdue_after that is not a valid duration is left out, and warnings names the setting, its value and what is accepted. A new sprint without dates starts in the pending state.",
         "parameters": [{ "$ref": "#/components/parameters/HubFolder" }],
         "requestBody": {
           "required": true,

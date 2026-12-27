@@ -169,7 +169,7 @@ or journal data. Unavailable locks and pending recovery are reported explicitly.
 
 ### `sprint_create`
 - **Params:** `label`, `goal`, `plan_length`, `starts_at`, `ends_at`, `capacity_points`, `capacity_hours`, `overdue_after`, `notes`, `skip_defaults` (boolean, default `false`; explicit `null` is rejected). Capacity values are non-negative integers, not fractions.
-- **Response:** JSON with `status`, created `sprint`, plus any warnings/defaults applied.
+- **Response:** JSON with `status`, created `sprint`, plus any warnings/defaults applied. A configured default length or grace period that can't be used is left out, with a warning.
 
 ### `sprint_update`
 - **Params:** `sprint`/`sprint_id`, as for `sprint_get` (keywords included), plus any fields to update (supports clearing capacity/actual timestamps via `null`).

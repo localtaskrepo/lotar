@@ -106,7 +106,7 @@ fn check_actual_order(sprint: &Sprint) -> LoTaRResult<()> {
 }
 
 /// Check every date and duration of a sprint about to be created, before the
-/// configured defaults are added: a bad default only warns (DEV-111).
+/// configured defaults are added: a bad default only warns (DEV-1970).
 fn check_new_sprint(sprint: &mut Sprint) -> LoTaRResult<()> {
     if let Some(plan) = sprint.plan.as_mut() {
         check_date("starts_at", &mut plan.starts_at)?;
@@ -343,8 +343,8 @@ impl SprintService {
 
     pub fn create(storage: &mut Storage, mut sprint: Sprint, defaults: Option<&SprintDefaultsConfig>) -> LoTaRResult<SprintOperationOutcome> {
         check_new_sprint(&mut sprint)?;
-        let applied_defaults = defaults.map(|defaults| apply_sprint_defaults(&mut sprint, defaults)).unwrap_or_default();
-        let warnings = sprint.canonicalize();
+        let (applied_defaults, mut warnings) = defaults.map(|defaults| apply_sprint_defaults(&mut sprint, defaults)).unwrap_or_default();
+        warnings.extend(sprint.canonicalize());
         let now = time::now_rfc3339();
         if sprint.created.is_none() {
             sprint.created = Some(now.clone());
@@ -682,8 +682,12 @@ impl SprintService {
     }
 }
 
-fn apply_sprint_defaults(sprint: &mut Sprint, defaults: &SprintDefaultsConfig) -> Vec<String> {
+/// Fill the unset fields of a new sprint: the names of the defaults applied,
+/// and a warning for each length or grace period its parser refuses, which
+/// stays unset (DEV-1970).
+fn apply_sprint_defaults(sprint: &mut Sprint, defaults: &SprintDefaultsConfig) -> (Vec<String>, Vec<SprintCanonicalizationWarning>) {
     let mut applied = BTreeSet::new();
+    let mut warnings = Vec::new();
     let plan = sprint.plan.get_or_insert_with(SprintPlan::default);
 
     if let Some(points) = defaults.capacity_points {
@@ -702,21 +706,23 @@ fn apply_sprint_defaults(sprint: &mut Sprint, defaults: &SprintDefaultsConfig) -
         }
     }
 
-    if let Some(length) = defaults.length.as_ref()
-        && plan.length.is_none()
-    {
-        plan.length = Some(length.clone());
-        applied.insert("length".to_string());
+    for (key, slot, default, parse) in [
+        ("length", &mut plan.length, &defaults.length, time::parse_sprint_length as fn(&str) -> Result<jiff::Span, String>),
+        ("overdue_after", &mut plan.overdue_after, &defaults.overdue_after, time::parse_sprint_overdue_after),
+    ] {
+        let Some(value) = default.as_ref().filter(|value| slot.is_none() && !value.trim().is_empty()) else {
+            continue;
+        };
+        match parse(value) {
+            Ok(_) => {
+                *slot = Some(value.clone());
+                applied.insert(key.to_string());
+            }
+            Err(reason) => warnings.push(SprintCanonicalizationWarning::default_not_applied(key, &reason)),
+        }
     }
 
-    if let Some(overdue_after) = defaults.overdue_after.as_ref()
-        && plan.overdue_after.is_none()
-    {
-        plan.overdue_after = Some(overdue_after.clone());
-        applied.insert("overdue_after".to_string());
-    }
-
-    applied.into_iter().collect()
+    (applied.into_iter().collect(), warnings)
 }
 
 // -- Request and response mapping shared by the REST API, MCP and CLI --------

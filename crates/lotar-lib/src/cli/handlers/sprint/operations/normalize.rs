@@ -118,7 +118,7 @@ pub(crate) fn handle_normalize(normalize_args: &SprintNormalizeArgs, tasks_root:
         if !warnings.is_empty() {
             if is_json {
                 for warning in &warnings {
-                    warning_payloads.push(SprintNormalizeWarningPayload { sprint_id, code: warning.code(), message: warning.message() });
+                    warning_payloads.push(SprintNormalizeWarningPayload { sprint_id, code: warning.code(), message: warning.message().to_string() });
                 }
             } else {
                 for warning in warnings {
@@ -226,7 +226,7 @@ struct SprintNormalizeResponse {
 struct SprintNormalizeWarningPayload {
     sprint_id: u32,
     code: &'static str,
-    message: &'static str,
+    message: String,
 }
 
 #[derive(Debug, Serialize)]

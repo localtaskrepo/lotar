@@ -553,19 +553,20 @@ pub fn check_sprint_capacity(_field: &str, value: &str) -> Result<(), ConfigErro
 }
 
 /// Empty clears the default; anything else must use the sprint grammar
-/// (DEV-111). Already-saved values are only warned about on read.
-pub fn check_sprint_length(_field: &str, value: &str) -> Result<(), ConfigError> {
-    if value.trim().is_empty() {
-        return Ok(());
+/// (DEV-111). A value already in a config file is not read through this: it
+/// loads, and `sprint create` leaves it out (DEV-1970).
+pub fn sprint_length(field: &str, value: &str) -> Result<Option<String>, ConfigError> {
+    let text = trimmed_optional_text(field, value)?;
+    if let Some(text) = &text {
+        crate::utils::time::parse_sprint_length(text).map_err(|err| ConfigError::ParseError(format!("Invalid sprint length: {err}")))?;
     }
-    crate::utils::time::parse_sprint_length(value).map(drop).map_err(|err| ConfigError::ParseError(format!("Invalid sprint length: {err}")))
+    Ok(text)
 }
 
-pub fn check_sprint_overdue_after(_field: &str, value: &str) -> Result<(), ConfigError> {
-    if value.trim().is_empty() {
-        return Ok(());
+pub fn sprint_overdue_after(field: &str, value: &str) -> Result<Option<String>, ConfigError> {
+    let text = trimmed_optional_text(field, value)?;
+    if let Some(text) = &text {
+        crate::utils::time::parse_sprint_overdue_after(text).map_err(|err| ConfigError::ParseError(format!("Invalid sprint overdue grace period: {err}")))?;
     }
-    crate::utils::time::parse_sprint_overdue_after(value)
-        .map(drop)
-        .map_err(|err| ConfigError::ParseError(format!("Invalid sprint overdue grace period: {err}")))
+    Ok(text)
 }
