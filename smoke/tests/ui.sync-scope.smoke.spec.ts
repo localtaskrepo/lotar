@@ -234,7 +234,7 @@ describe('UI sync scope isolation (DEV-67)', () => {
                     // The stub saw exactly one scoped, authenticated search.
                     const searches = stub.searchRequests();
                     expect(searches.length).toBe(1);
-                    expect(searches[0]!.query.jql).toBe('project = JAA');
+                    expect(searches[0]!.query.jql).toBe('project = "JAA"');
                     expect(searches[0]!.authorization?.startsWith('Basic ')).toBe(true);
 
                     // Other scopes see neither the remote nor the report.
@@ -290,7 +290,7 @@ describe('UI sync scope isolation (DEV-67)', () => {
                     const search = await stubAlpha.waitForRequest(
                         (request) => request.path === '/rest/api/3/search/jql',
                     );
-                    expect(search.query.jql).toBe('project = JAA');
+                    expect(search.query.jql).toBe('project = "JAA"');
 
                     await expect.poll(() => pillText(page, 'shared-jira'), { timeout: 15_000 }).toBe('Running');
                     await expect

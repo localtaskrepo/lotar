@@ -85,7 +85,7 @@ remotes:
     provider: jira
     project: ENG
     auth_profile: jira.default
-    filter: "project = ENG AND status != Done" # the filter replaces the default `project = ENG` JQL
+    filter: "project = ENG AND status != Done" # the filter replaces the default `project = "ENG"` JQL
     mapping:
       title: summary
       description:

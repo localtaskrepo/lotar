@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T05:01:15.510201+00:00
-modified: 2026-12-27T05:26:35.018681+00:00
+modified: 2026-12-27T05:46:41.399204+00:00
 effort: 2.24pt
 relationships:
   blocks:
@@ -61,6 +61,33 @@ comments:
     - **Not run:** `npm run lint` in full, `npm test`, smoke (the merge runs them), and a real Jira site. `worktree.ts create` ran without errors.
     - **Findings:** none blocking, no new tickets.
   job: job-20261227T052012.849Z-11
+- date: 2026-12-27T05:46:40.141129+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1988` is in `main`.
+
+    - Rebased `agent/DEV-1988` onto `main` (`3bd1b73cd0a1`): `c6d5764cd11d`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 19 min on `c6d5764cd11d`: https://github.com/localtaskrepo/lotar/actions/runs/52062862293
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1988` onto `main` (`e80fda61cb94`): `00ceee40a5af`
+    - The CI run passed on `c6d5764cd11d`, and the rebase onto `main` was clean: `00ceee40a5af` landed without a new run
+    - Fast-forwarded `main` to `00ceee40a5af`
+    - Amended the pending `.tasks` changes into the merged commit: `e017bd572288`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: e017bd572
+      what: 'DEV-1988 Jira select, multi-select, number and components fields don''t sync: a pull skips or deletes the local value, a push sends plain text'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52062862293, on `c6d5764cd11d` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52062862293, on `c6d5764cd11d` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52062862293, on `c6d5764cd11d` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4355318c1b2fa7b161e77c2ddf6426b254b2e85b924c1844237eb4bb8c6e0b36
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2e9b8eb09d97517b5cf6ab3406d64c30d54eabac42d868af61fd7b99263eef0f
@@ -104,6 +131,7 @@ description: |-
 tags:
 - sync
 - spare
+- live-pending
 history:
 - at: 2026-12-27T05:01:18.512140+00:00
   actor: claude
@@ -189,4 +217,10 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1993"]}'
+- at: 2026-12-27T05:46:41.399204+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: sync, spare
+    new: sync, spare, live-pending
 fix_provider: claude

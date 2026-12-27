@@ -13,7 +13,9 @@ pub(super) fn jira_query_for_remote(remote: &SyncRemoteConfig) -> LoTaRResult<St
     .or_else(|| {
         remote.project.as_ref().and_then(|project| {
             let trimmed = project.trim();
-            if trimmed.is_empty() { None } else { Some(format!("project = {}", trimmed)) }
+            // Quoted, because Jira reserves words that can be project keys, such as DATE (DEV-1990).
+            let escaped = trimmed.replace('\\', r"\\").replace('"', r#"\""#);
+            if trimmed.is_empty() { None } else { Some(format!("project = \"{escaped}\"")) }
         })
     })
     .ok_or_else(|| LoTaRError::ValidationError("Jira remote requires filter or project".to_string()))?;

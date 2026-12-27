@@ -1,12 +1,59 @@
 title: 'Spare pass (2026-12-25T07, round 46): repo health and quality for @localtaskrepo/lotar'
-status: InProgress
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-27T05:37:34.106825+00:00
-modified: 2026-12-27T05:41:55.315171+00:00
+modified: 2026-12-27T05:47:20.814745+00:00
 effort: 1.70pt
+relationships:
+  related:
+  - DEV-1999
+  - DEV-2000
+  - DEV-2001
+  - DEV-1423
+  - DEV-1825
+comments:
+- date: 2026-12-27T05:47:11.282916+00:00
+  author: claude
+  text: |-
+    **The repo is healthy; I filed three tickets, the main one about missing agent token counts. No code changed.**
+
+    - **DEV-2000 (Medium):** `lotar agent usage` and Insights have shown no tokens or cost since 2026-12-20, when all agent jobs moved to T3 Code. T3 records the numbers internally, but I found no supported way to read them per job.
+    - **DEV-1999 (Low):** `lotar agent usage` prints 0 tokens for jobs that reported none, which looks like no use.
+    - **DEV-2001 (Low):** the text output of `lotar agent plan`, `usage`, `queue` and `queue holds` has no tests.
+
+    Looked at, not filed:
+    - An unknown project gives empty lists over REST and MCP: kept on purpose in DEV-1825. MCP `task_list` and `sprint_backlog` then also name it under `enumHints.projects`; minor.
+    - `scripts/repos.ts` has four remarks: `AGENTS.md` is at its 8 KB limit, main had an unpushed commit, `automation.yml` is 3 commits behind the standards copy, and DEV-1423 is past its due date (2026-12-24).
+    - Small dependency updates are left to the monthly pass.
+
+    Not covered: the web UI in a browser, a full comparison of docs and code, and the skills `security`, `major-upgrades` and `doc-drift` (not available in this session).
+
+    Filed: DEV-2000, DEV-1999, DEV-2001
+  report:
+    checks:
+    - command: npm audit --omit=dev
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: GitHub Dependabot, code scanning and secret alerts
+      result: passed
+    - command: npx knip
+      result: failed
+      reason: 8 unused exported types, the number the gate allows
+    - command: node scripts/repos.ts localtaskrepo/lotar
+      result: failed
+      reason: the four remarks above
+    - command: node scripts/scorecard.ts --weeks 1
+      result: passed
+    - command: lint, npm test, smoke
+      result: not_run
+      reason: no code changed
+    next: none; the filed tickets are in Todo
+  job: job-20261227T053737.520Z-23
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A833c1f3ddf42af4ea6ae88ddad3e57e8eb4ce7eca5ad39a241e8119a4f5ab4a5
 description: |-
@@ -51,3 +98,32 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A833c1f3ddf42af4ea6ae88ddad3e57e8eb4ce7eca5ad39a241e8119a4f5ab4a5
+- at: 2026-12-27T05:46:58.537538+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1999"]}'
+- at: 2026-12-27T05:46:59.685410+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2000"]}'
+- at: 2026-12-27T05:47:00.710790+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2001"]}'
+- at: 2026-12-27T05:47:11.559364+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1423","DEV-1825"]}'
+- at: 2026-12-27T05:47:20.814745+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

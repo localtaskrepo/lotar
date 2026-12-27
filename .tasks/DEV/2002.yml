@@ -1,0 +1,54 @@
+title: 'Web create panel preselects priority Medium when the project''s list lacks it: Create task does nothing until you pick one'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T05:47:32.920816+00:00
+modified: 2026-12-27T05:50:15.610988+00:00
+effort: 2.23pt
+relationships:
+  related:
+  - DEV-1997
+  - DEV-1978
+description: |-
+  In a project whose priorities don't include `Medium` and with no `default.priority` set, the web create panel opens with an empty priority. "Create task" is enabled, but a click saves nothing: the browser only says "Please select an item in the list." Found while testing DEV-1997.
+
+  **Steps:** project config `issue: { priorities: [Low, High] }`, nothing else. Open the web UI, New task, type a title, click "Create task".
+
+  `lotar add x` in the same project works: it takes the first listed priority, `Low` (DEV-1978).
+
+  ## Cause
+
+  `lotar config show` and the API answer the built-in `default_priority: Medium`. `applyConfig` in `view/composables/useConfig.ts` uses it without checking the list, so the fallback to the first priority never applies.
+
+  ## Done when
+
+  - [ ] A test fails today: a project without `Medium` and without a set default creates a task in the panel without touching the priority.
+  - [ ] The panel preselects the default priority when the project's list has it, else the first listed one, as `lotar add` does.
+  - [ ] The same is checked for the default status; the ticket says what was found.
+tags:
+- web-ui
+- spare
+history:
+- at: 2026-12-27T05:47:33.446918+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1978"]}'
+- at: 2026-12-27T05:47:33.992537+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.23pt
+- at: 2026-12-27T05:50:15.466333+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui
+    new: web-ui, spare
+- at: 2026-12-27T05:50:15.610988+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

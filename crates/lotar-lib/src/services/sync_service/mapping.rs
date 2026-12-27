@@ -434,18 +434,26 @@ mod sync_mapping_tests {
     }
 
     #[test]
-    fn jira_query_for_remote_uses_project_when_no_filter() {
-        let remote = SyncRemoteConfig {
-            provider: SyncProvider::Jira,
-            project: Some("DEMO".to_string()),
-            repo: None,
-            filter: None,
-            push_tags: Vec::new(),
-            auth_profile: None,
-            mapping: std::collections::BTreeMap::new(),
-        };
-        let jql = jira_query_for_remote(&remote).expect("jql should build");
-        assert_eq!(jql, "project = DEMO");
+    fn jira_query_for_remote_quotes_the_project_when_no_filter() {
+        // DEV-1990: Jira wants quotes around reserved words such as DATE.
+        for (project, sent) in [
+            ("DEMO", r#"project = "DEMO""#),
+            (" DATE ", r#"project = "DATE""#),
+            (r#"A" OR project = "B"#, r#"project = "A\" OR project = \"B""#),
+            (r"A\", r#"project = "A\\""#),
+        ] {
+            let remote = SyncRemoteConfig {
+                provider: SyncProvider::Jira,
+                project: Some(project.to_string()),
+                repo: None,
+                filter: None,
+                push_tags: Vec::new(),
+                auth_profile: None,
+                mapping: std::collections::BTreeMap::new(),
+            };
+            let jql = jira_query_for_remote(&remote).expect("jql should build");
+            assert_eq!(jql, sent, "project {project}");
+        }
     }
 
     #[test]

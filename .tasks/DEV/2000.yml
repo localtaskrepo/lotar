@@ -1,0 +1,50 @@
+title: Agent usage has no tokens or cost since all jobs run through T3 Code (2026-12-20)
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T05:46:59.364099+00:00
+modified: 2026-12-27T05:47:29.971716+00:00
+effort: 2.23pt
+relationships:
+  related:
+  - DEV-1998
+  - DEV-1999
+description: |-
+  Since 2026-12-20 every agent job on this Mac runs through T3 Code (1,632 jobs up to 2026-12-27), and none has token counts or a cost. `lotar agent usage`, Insights → Agents and a ticket's `agent_cost` have been empty since then.
+
+  **Found**
+  - `.tasks/@agent-logs/usage-history.jsonl`: 0 of 2,444 lines with `runner: t3` have output tokens; `claude` has 706 of 976, `codex` 85 of 85.
+  - harnessmux's t3 backend always ends a turn with an empty usage: `finished` in `src/backend/t3.rs` (`f702c7a`, the revision lotar pins). Its README says "T3 Code shows no token usage".
+  - T3 Code 0.1.18 does record it. In `~/.t3/userdata/statev2.sqlite`, nearly every provider turn has a `turnTokenUsage` with input, cached, cache-creation and output tokens and the model.
+  - `t3_thread_read` (view `activity`) doesn't return it, and `t3 usage` lists only `limits`, `tokens` (totals, per model and day) and `cost`. I found no supported way to read it per thread; other T3 tools and its event stream weren't checked for one.
+
+  **Limits:** the database is T3 Code's internal state, so reading it from lotar or harnessmux can break with any T3 update. Ask the owner before relying on it, and before sending T3 a feature request.
+
+  ## Done when
+  - [ ] The ticket names the source to use, checked against the current T3 Code: a supported per-thread or per-turn reading, the provider's own session files, or none.
+  - [ ] If a supported source exists: a finished T3 job's line in `usage-history.jsonl` has its input, cached, cache-write and output tokens, checked with one real job per provider against T3's own numbers. A thread taken over or continued counts only this job's turns.
+  - [ ] Work needed in harnessmux is a ticket in its own backlog, linked here.
+  - [ ] If no supported source exists: the options are put to the owner as one question.
+  - [ ] `docs/help/agent.md` ("T3 Code jobs often report turns only") matches the result.
+tags:
+- agents
+- spare
+history:
+- at: 2026-12-27T05:47:00.504795+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.23pt
+- at: 2026-12-27T05:47:29.844171+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agents
+    new: agents, spare
+- at: 2026-12-27T05:47:29.971716+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

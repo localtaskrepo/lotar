@@ -4,13 +4,15 @@ priority: High
 type: Bug
 reporter: claude
 created: 2026-12-19T19:28:01.607105+00:00
-modified: 2026-12-21T08:04:31.986501+00:00
+modified: 2026-12-27T05:47:00.985616+00:00
 effort: 2.19pt
 relationships:
   related:
   - DEV-1466
   - DEV-1464
   - DEV-1410
+  - DEV-1999
+  - DEV-2001
 comments:
 - date: 2026-12-19T19:46:07.733575+00:00
   author: claude
@@ -841,4 +843,14 @@ history:
   - field: releases
     old: '#21'
     new: '#34'
+- at: 2026-12-27T05:46:58.928144+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1999"]}'
+- at: 2026-12-27T05:47:00.985616+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2001"]}'
 fix_provider: claude

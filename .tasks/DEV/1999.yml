@@ -1,0 +1,71 @@
+title: lotar agent usage prints 0 tokens for jobs that reported none, so unknown use looks like no use
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T05:46:58.218494+00:00
+modified: 2026-12-27T05:47:33.698773+00:00
+effort: 2.23pt
+relationships:
+  related:
+  - DEV-1998
+  - DEV-1293
+  - DEV-1465
+  - DEV-2000
+  - DEV-2001
+description: |-
+  `lotar agent usage` prints 0 tokens for jobs that reported no tokens, so unknown use looks like no use. The web Agents view counts such jobs as not metered (DEV-1293, DEV-1465); the text table says nothing.
+
+  **Reproduced** on `0.18.0-next.54` with this Mac's history: `lotar agent usage --by day --since 2026-12-12`
+  ```
+  DAY         JOBS  FAILED  TOKENS IN  CACHED     OUT      LIST PRICE  REPORTED
+  2026-12-19  123   0       15151601   13686443   124255   $10.87      $10.90
+  2026-12-20  229   4       0          0          0        -           -
+  TOTAL       2335  63      303379323  286563701  1593946  $115.48     $80.77
+  ```
+  All 1,632 T3 Code jobs since 2026-12-20 report no tokens. The TOTAL row doesn't say that it covers only some of its jobs.
+
+  **Where:** `usage` in `crates/lotar-lib/src/cli/handlers/agent/queue.rs`. LIST PRICE already prints `-` when no job has a price. The report already counts `metered_jobs` and `agent_jobs`.
+
+  ## Done when
+  - [ ] A row without a job that reported tokens shows `-` under TOKENS IN, CACHED and OUT; a reported 0 stays 0.
+  - [ ] When only some agent jobs reported tokens, the text output says how many of how many did.
+  - [ ] `--format json` keeps its fields and values.
+  - [ ] A test that fails before the fix covers a period with metered and unmetered jobs, in text.
+  - [ ] `docs/help/agent.md` says what `-` means here.
+tags:
+- agents
+- spare
+history:
+- at: 2026-12-27T05:46:58.929072+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1293","DEV-1465"]}'
+- at: 2026-12-27T05:46:59.449822+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.23pt
+- at: 2026-12-27T05:46:59.685524+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2000"]}'
+- at: 2026-12-27T05:47:00.710910+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2001"]}'
+- at: 2026-12-27T05:47:33.548215+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agents
+    new: agents, spare
+- at: 2026-12-27T05:47:33.698773+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

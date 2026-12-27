@@ -1,0 +1,57 @@
+title: Tests for the text output of lotar agent plan, usage, queue and queue holds
+status: Todo
+priority: Low
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T05:47:00.433114+00:00
+modified: 2026-12-27T05:47:34.904363+00:00
+effort: 1.70pt
+relationships:
+  related:
+  - DEV-1998
+  - DEV-1999
+  - DEV-1465
+description: |-
+  The text output of four agent commands is never run by a test, so a wrong column or a missing line would go unnoticed. `crates/lotar-lib/src/cli/handlers/agent/queue.rs` has 55 % line coverage (161 of 358 lines missed, CI coverage run 52047014847). The existing tests mostly read `--format json`.
+
+  **Not covered**
+  - `lotar agent plan` with a configured planner (only "No budget planner is set up" is tested in text)
+  - `lotar agent usage`: the table, its TOTAL row, and `-` instead of `$0.00` for a missing price (DEV-1465)
+  - `lotar agent queue holds`: the rows and the message without holds
+  - `lotar agent queue`: the lines for load supervisor, check lock, pause, disk gate and "Waiting for prerequisites"
+
+  **Reuse:** the planner setup in `dev1457_budget_planner_test.rs`, the holds in `dev623_memory_gate_test.rs`, the queue rows in `dev592` and `dev786`.
+
+  The ticket "lotar agent usage prints 0 tokens…" (see Related) changes the usage table: do it first, or adapt the test to it.
+
+  ## Done when
+  - [ ] Each command above has a test that runs it without `--format json` and checks its values, not only its header.
+  - [ ] The branches named above are run; `queue.rs` coverage before and after is in the closing comment.
+  - [ ] Tests use temporary workspaces and existing fixtures, and don't depend on the machine's load or on wall-clock time.
+  - [ ] No change to the output, unless a test finds a bug: fix that here with the test and name it in the comment.
+tags:
+- tests
+- spare
+history:
+- at: 2026-12-27T05:47:00.986573+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1465"]}'
+- at: 2026-12-27T05:47:01.550156+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.70pt
+- at: 2026-12-27T05:47:34.766094+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: tests
+    new: tests, spare
+- at: 2026-12-27T05:47:34.904363+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
