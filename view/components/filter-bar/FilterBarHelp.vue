@@ -51,7 +51,7 @@ const helpDescriptions: Record<string, string> = {
   project: 'Project prefixes.',
   assignee: 'Member name, @me for yourself, or __none__ for unassigned tasks.',
   parent: 'Task IDs: their children, e.g. parent:DEV-1 or parent:DEV-1,DEV-2.',
-  tags: 'Existing tags, or a tag you type.',
+  tags: 'Existing tags, or part of a tag; tag:=ui finds the tag ui only, not guide.',
   due: 'today, soon (the next 7 days), later, or overdue (before today and not done).',
   recent: 'Days or weeks (7d, 30d, 2w): changed within that time. -recent:30d: not changed for 30 days.',
   needs: 'effort, due or both: tasks missing every listed field.',

@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T23:18:20.982390+00:00
-modified: 2026-12-27T23:32:00.126230+00:00
+modified: 2026-12-28T00:54:11.988386+00:00
 effort: 2.28pt
 relationships:
   blocks:
@@ -14,6 +14,7 @@ relationships:
   - DEV-2191
   - DEV-1997
   - DEV-2199
+  - DEV-2193
 comments:
 - date: 2026-12-27T23:26:33.085639+00:00
   author: claude
@@ -60,6 +61,34 @@ comments:
       result: passed
       reason: (30 UI unit specs, 4 smoke tests)
   job: job-20261227T232655.824Z-31
+- date: 2026-12-28T00:54:10.144423+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2194` is in `main`.
+
+    - Rebased `agent/DEV-2194` onto `main` (`a5847a81ce7d`): `11e2b468a620`
+    - Waited 4 min after CI for the merge of DEV-2193 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 22 min on `11e2b468a620`: https://github.com/localtaskrepo/lotar/actions/runs/52194975541
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2194` onto `main` (`815b9bec9465`): `8a96912c7af6`
+    - The CI run passed on `11e2b468a620`, and the rebase onto `main` was clean: `8a96912c7af6` landed without a new run
+    - Fast-forwarded `main` to `8a96912c7af6`
+    - Amended the pending `.tasks` changes into the merged commit: `90e84df9b548`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 90e84df9b
+      what: 'DEV-2194 Web ticket panel: changing a field back while its first save still runs loses the change back'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52194975541, on `11e2b468a620` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52194975541, on `11e2b468a620` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52194975541, on `11e2b468a620` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae4716af482989c4f0849eab5a028591b6a75cd3dc402066deaa2de24f813ddb2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae9ff84324cc6738bee0216c10f4cafeb0166d4a9a7b1015de326fb514677e155
@@ -91,6 +120,7 @@ description: |-
 tags:
 - web-ui
 - spare
+- live-pending
 history:
 - at: 2026-12-27T23:18:22.194082+00:00
   actor: claude
@@ -171,4 +201,15 @@ history:
   - field: tags
     old: web-ui, spare, review-passed
     new: web-ui, spare
+- at: 2026-12-28T00:54:10.385194+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2193"]}'
+- at: 2026-12-28T00:54:11.988386+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: web-ui, spare
+    new: web-ui, spare, live-pending
 fix_provider: claude

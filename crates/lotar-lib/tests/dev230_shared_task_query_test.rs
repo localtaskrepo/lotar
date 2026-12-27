@@ -299,6 +299,37 @@ fn every_interface_finds_children_by_a_parent_id_in_any_letter_case() {
     }
 }
 
+/// DEV-2190: `tag:=ui` finds the tag `ui` only, in any letter case, and
+/// `tag:ui` still finds every tag with `ui` in it.
+#[test]
+fn every_interface_finds_a_whole_tag_after_an_equals_sign() {
+    let fx = Fixture::new();
+    fx.task(1, "Whole", "Medium", "tags: [ui]\n");
+    fx.task(2, "Inside", "Medium", "tags: [guide]\n");
+    fx.task(3, "Upper case", "Medium", "tags: [docs, UI]\n");
+    fx.task(4, "Separator", "Medium", "tags: [u-i]\n");
+    fx.task(5, "Accent", "Medium", "tags: [Öl]\n");
+    fx.task(6, "Untagged", "Medium", "");
+    let _guard = EnvVarGuard::set("LOTAR_TASKS_DIR", fx.tasks_dir.to_string_lossy().as_ref());
+    let api = api();
+
+    let cases: [(&str, &[u32], &[u32]); 6] = [
+        ("ui", &[4, 3, 2, 1], &[6, 5]),
+        ("=ui", &[3, 1], &[6, 5, 4, 2]),
+        ("=öl", &[5], &[6, 4, 3, 2, 1]),
+        ("=ui,gui", &[3, 2, 1], &[6, 5, 4]),
+        ("=gui", &[], &[6, 5, 4, 3, 2, 1]),
+        ("=", &[], &[6, 5, 4, 3, 2, 1]),
+    ];
+    for (tags, expected, others) in cases {
+        let term = format!("tag:{tags}");
+        assert_every_interface(&fx, &api, Case { name: &term, cli: &[&term], rest: &[("tags", tags)], mcp: json!({"tags": tags}), expected });
+        let exclusion = format!("-{term}");
+        let mcp = json!({"query": exclusion.as_str()});
+        assert_every_interface(&fx, &api, Case { name: &exclusion, cli: &[&exclusion], rest: &[("query", &exclusion)], mcp, expected: others });
+    }
+}
+
 /// DEV-1961: `none` and `unassigned` mean `__none__` in the assignee filter,
 /// and all three also find old tickets that hold such a word as their
 /// assignee. `@none` stays the agent profile of that name.

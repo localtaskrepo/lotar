@@ -537,7 +537,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "CSV of tags."
+            "description": "CSV of tags. A value matches part of a tag; with a leading = it is the whole tag in any letter case (`=ui`)."
           },
           {
             "name": "q",
@@ -1236,7 +1236,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "CSV of tags"
+            "description": "CSV of tags. A value matches part of a tag; with a leading = it is the whole tag in any letter case (`=ui`)."
           },
           {
             "name": "sprints",
@@ -4223,7 +4223,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "CSV of tags (alias: tag)"
+            "description": "CSV of tags (alias: tag). A value matches part of a tag; with a leading = it is the whole tag in any letter case (`=ui`)."
           },
           {
             "name": "assignee",
@@ -4406,7 +4406,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "CSV of tags."
+            "description": "CSV of tags. A value matches part of a tag; with a leading = it is the whole tag in any letter case (`=ui`)."
           },
           {
             "name": "q",

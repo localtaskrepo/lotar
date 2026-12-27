@@ -25,6 +25,15 @@ pub fn fuzzy_contains(haystack: &str, needle: &str) -> bool {
     !n.is_empty() && h.contains(&n)
 }
 
+/// Whether a tag meets a tag filter value: `=ui` is the whole tag, ignoring
+/// letter case only, and `ui` any tag that contains it.
+pub fn tag_matches(tag: &str, wanted: &str) -> bool {
+    match wanted.strip_prefix('=') {
+        Some(whole) => tag.to_lowercase() == whole.trim().to_lowercase(),
+        None => fuzzy_contains(tag, wanted),
+    }
+}
+
 /// Utility for fuzzy set matching: returns true if any value in `values` matches any in `allowed`.
 pub fn fuzzy_set_match(values: &[String], allowed: &[String]) -> bool {
     for v in values {

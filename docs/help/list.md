@@ -41,7 +41,7 @@ The query uses the web search-box syntax. Values come from your configuration, s
 | `status:todo,inprogress` | any of these statuses | `state:` | `status` |
 | `priority:high` | any of these priorities | `prio:` | `priority` |
 | `type:bug` | any of these types | `kind:`, `tasktype:` | `type` |
-| `tag:ui,api` | any of these tags | `tags:` | `tags` (MCP also `tag`) |
+| `tag:ui,api`, `tag:=ui` | any of these tags. A value matches part of a tag, ignoring letter case, `-` and `_`: `tag:ui` also finds `guide`. With `=` in front it is the whole tag in any letter case: `tag:=ui` finds `ui` and `UI` only | `tags:` | `tags` (MCP also `tag`) |
 | `sprint:3,4` | in any of these sprints | `sprints:` | `sprints` |
 | `release:0.15`, `release:#3`, `release:none`, `release>=0.15` | in a [release](./releases.md#finding-tickets-by-release) by version, ID, label or version range, or in none | `releases:` | `releases` |
 | `project:AUTH` | one project | `projectkey:` | `project` |

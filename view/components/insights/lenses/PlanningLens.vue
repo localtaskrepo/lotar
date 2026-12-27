@@ -54,7 +54,7 @@
         :rows="openByTag"
         label="Open tasks per tag"
         clickable
-        @select="(key) => key !== 'No tag' && openTasks({ tags: key }, true)"
+        @select="(key) => key !== 'No tag' && openTasks({ tags: `=${key}` }, true)"
       />
     </ChartCard>
     <ChartCard

@@ -385,6 +385,51 @@ describe.concurrent('UI Insights (DEV-91)', () => {
         }
     });
 
+    it('opens exactly the tickets a tag row counts, not those with a longer tag (DEV-2190)', async ({ expect }) => {
+        const workspace = await SmokeWorkspace.create();
+        try {
+            for (const tag of ['ui', 'guide']) {
+                const { filePath } = await seedTask(workspace, { project: 'ROWS', title: `Tagged ${tag}` });
+                const yaml = parse(await fs.readFile(filePath, 'utf8')) as Record<string, unknown>;
+                await fs.writeFile(filePath, stringify({ ...yaml, tags: [tag] }));
+            }
+            const server = await startLotarServer(workspace);
+            try {
+                await withPage(`${server.url}/insights?project=ROWS`, async (page) => {
+                    const titles = ['Tagged ui', 'Tagged guide'];
+                    const listed = async () => {
+                        const counts = await Promise.all(titles.map((title) => page.getByText(title).count()));
+                        return titles.filter((_, index) => counts[index]);
+                    };
+                    const openRow = async (list: string) => {
+                        const row = page
+                            .getByRole('list', { name: list })
+                            .locator('.bar-list__item')
+                            .filter({ has: page.getByText('ui', { exact: true }) });
+                        await expect.poll(() => row.innerText().then((text) => text.replace(/\s+/g, ' '))).toBe('ui 1');
+                        await row.click();
+                        await page.waitForURL((url) => url.pathname !== '/insights');
+                        await expect.poll(listed).toEqual(['Tagged ui']);
+                        await page.goBack();
+                    };
+                    await expect.poll(() => tileValue(page, 'Open')).toBe('2');
+                    await page.getByTestId('insights-open-dimension').selectOption('tag');
+                    await openRow('Open tasks by tag');
+                    await page.getByTestId('insights-tab-planning').click();
+                    await openRow('Open tasks per tag');
+
+                    // A typed tag still finds every tag that contains it.
+                    await page.goto(`${server.url}/?project=ROWS&tags=ui`);
+                    await expect.poll(listed).toEqual(['Tagged ui', 'Tagged guide']);
+                });
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
+
     it('remembers the chosen view and period', async ({ expect }) => {
         const workspace = await SmokeWorkspace.create();
         try {

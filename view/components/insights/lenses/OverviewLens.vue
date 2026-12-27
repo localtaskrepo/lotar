@@ -259,6 +259,8 @@ const openByDimension = computed<BarRow[]>(() => {
   }
 })
 function openDimensionRow(key: string) {
-  openTasks({ [DIMENSION_FILTER[openDimension.value]]: key }, true)
+  // `=ui` is the whole tag; `ui` would also open tickets tagged `guide` (DEV-2190).
+  const value = openDimension.value === 'tag' ? `=${key}` : key
+  openTasks({ [DIMENSION_FILTER[openDimension.value]]: value }, true)
 }
 </script>

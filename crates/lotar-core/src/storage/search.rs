@@ -358,7 +358,7 @@ impl StorageSearch {
         // Check tag filters (OR logic - match any of the specified tags)
         if !filter.tags.is_empty() {
             let task_has_matching_tag =
-                filter.tags.iter().any(|filter_tag| task.tags.iter().any(|task_tag| crate::utils::fuzzy_match::fuzzy_contains(task_tag, filter_tag)));
+                filter.tags.iter().any(|filter_tag| task.tags.iter().any(|task_tag| crate::utils::fuzzy_match::tag_matches(task_tag, filter_tag)));
             if !task_has_matching_tag {
                 return false;
             }

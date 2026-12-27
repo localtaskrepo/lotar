@@ -645,6 +645,19 @@ describe('ProjectInsights', () => {
         expect(routerPush).toHaveBeenLastCalledWith({ path: '/', query: { ...page, has: 'tag,on_hold,open' } })
     })
 
+    it('opens the whole tag of a row, not tags that contain it (DEV-2190)', async () => {
+        api.insights.mockResolvedValue(answer({ open: [open('A-1', { tags: ['ui'] })] }))
+        await mountInsights()
+        const query = { tags: '=ui', has: 'open' }
+        await wrapper!.get('[data-testid="insights-open-dimension"]').setValue('tag')
+        await wrapper!.get('[aria-label="Open tasks by tag"] button').trigger('click')
+        expect(routerPush).toHaveBeenLastCalledWith({ path: '/', query })
+        routerPush.mockClear()
+        await openLens('planning')
+        await wrapper!.get('[aria-label="Open tasks per tag"] button').trigger('click')
+        expect(routerPush).toHaveBeenLastCalledWith({ path: '/', query })
+    })
+
     it('names the setting when no task is a bug (DEV-1875)', async () => {
         api.insights.mockResolvedValue(answer({ open: [open('A-1', { task_type: 'Bug' })] }))
         await mountInsights()

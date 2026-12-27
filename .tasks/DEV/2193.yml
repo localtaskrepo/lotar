@@ -5,11 +5,12 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T23:09:02.752306+00:00
-modified: 2026-12-28T00:52:33.191705+00:00
+modified: 2026-12-28T00:54:10.384710+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-2189
+  - DEV-2194
 comments:
 - date: 2026-12-27T23:19:04.683259+00:00
   author: claude
@@ -183,4 +184,9 @@ history:
   - field: tags
     old: health, spare
     new: health, spare, live-pending
+- at: 2026-12-28T00:54:10.384710+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2194"]}'
 fix_provider: claude

@@ -820,7 +820,7 @@ fn dto_matches_list_filter<T: task_query::TaskQueryView>(storage: &Storage, id: 
             return false;
         }
     }
-    if !filter.tags.is_empty() && !filter.tags.iter().any(|wanted| task.tags().iter().any(|tag| crate::utils::fuzzy_match::fuzzy_contains(tag, wanted))) {
+    if !filter.tags.is_empty() && !filter.tags.iter().any(|wanted| task.tags().iter().any(|tag| crate::utils::fuzzy_match::tag_matches(tag, wanted))) {
         return false;
     }
     for (name, allowed) in &filter.custom_fields {
