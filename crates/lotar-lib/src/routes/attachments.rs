@@ -2,7 +2,7 @@ use super::*;
 use crate::services::attachment_previews;
 
 pub(super) fn register(api_server: &mut ApiServer) {
-    api_server.register_handler("GET", "/api/attachments/get", |req: &HttpRequest| {
+    api_server.register_read("/api/attachments/get", &["path", "project", "download"], |req: &HttpRequest| {
         let rel = match req.query.get("path") {
             Some(v) if !v.trim().is_empty() => v.trim().to_string(),
             _ => return bad_request("Missing attachment path".into()),
@@ -42,7 +42,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
     // GET /api/attachments/h/<hash>/<filename>
     // This is primarily for browser "Save Link As" and copy-link ergonomics.
 
-    api_server.register_prefix_handler("GET", "/api/attachments/h/{hash}/{filename}", |req: &HttpRequest| {
+    api_server.register_prefix_read("/api/attachments/h/{hash}/{filename}", &["project", "download", "w"], |req: &HttpRequest| {
         let download = wants_download(req);
 
         let raw_path = req.path.trim_end_matches('/');

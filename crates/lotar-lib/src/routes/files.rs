@@ -28,7 +28,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
     });
 
     // GET /api/files/content?path=<repo path>[&download=1]
-    api_server.register_handler("GET", "/api/files/content", |req: &HttpRequest| {
+    api_server.register_read("/api/files/content", &["path", "project", "download"], |req: &HttpRequest| {
         let path = match req.query.get("path") {
             Some(v) if !v.trim().is_empty() => v.trim().to_string(),
             _ => return bad_request("Missing file path".into()),

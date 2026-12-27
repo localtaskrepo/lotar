@@ -6,7 +6,7 @@ fn named_project(project: Option<&str>) -> Option<&str> {
 }
 
 pub(super) fn register(api_server: &mut ApiServer) {
-    api_server.register_handler("GET", "/api/automation/show", |req: &HttpRequest| {
+    api_server.register_read("/api/automation/show", &["project"], |req: &HttpRequest| {
         let resolver = try_response!(resolve_tasks_dir());
         // By prefix or full name, as the save below finds it.
         let project =

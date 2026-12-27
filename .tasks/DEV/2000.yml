@@ -1,11 +1,11 @@
 title: Agent usage has no tokens or cost since all jobs run through T3 Code (2026-12-20)
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T05:46:59.364099+00:00
-modified: 2026-12-27T13:02:38.858243+00:00
+modified: 2026-12-27T13:26:44.613826+00:00
 effort: 2.23pt
 relationships:
   depends_on:
@@ -79,6 +79,45 @@ comments:
       reason: no code changed
     next: 'When HARN-352 is on harnessmux main: pin it in Cargo.toml, record the cache writes, compare one real job per provider with T3, update docs/help/agent.md'
   job: job-20261227T105458.690Z-3
+- date: 2026-12-27T13:26:33.595344+00:00
+  author: claude
+  text: |-
+    **T3 Code jobs now record their tokens, and a list price where the model has a rate. Only the live check on Codex is open.**
+
+    - **Changed:** lotar uses the harnessmux version that reads T3's database (HARN-352) and takes cache writes from its new field. A ticket's `agent_cost` now also has the token counts. `docs/help/agent.md` says where the numbers come from and that subagents' tokens aren't counted.
+    - **Live check:** 5 Claude Haiku jobs and 1 Antigravity job (Claude Sonnet) equal T3's own input, cached, cache-write and output numbers exactly. A job that continued a thread counted only its own turn (74,535 tokens in, not the first turn's 103,806 as well).
+    - **No tokens from T3** (failed read, failed job): the job ends as before, with no tokens or price, never 0.
+    - **Most jobs will still show no price:** a check with this Mac's settings gave no list price for `claude-opus-5-6`, `gpt-6.3-astra` and `gemini-4-neon`. `claude-opus-5-5` and `claude-sonnet-5-5` have one. Reports price again when read, so rates added later also cover these jobs.
+    - **Build:** harnessmux now brings in SQLite (`rusqlite`), so building lotar from source needs a C compiler.
+    - **Older T3 jobs** stay without tokens.
+  report:
+    commits:
+    - hash: b16008c0944ae7bd39d8b3b3b3b19e0f3ac5b715
+      what: DEV-2000 record T3 jobs' tokens and list price
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest run (T3, usage and docs tests, 264)
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: live job on Claude, new and continued thread
+      result: passed
+    - command: live job on Antigravity (Claude Sonnet 5.5)
+      result: passed
+    - command: live job on Codex
+      result: not_run
+      reason: its 5-hour limit is used up until 2026-12-27 16:06 UTC
+    - command: live job on Antigravity with a Gemini model
+      result: not_run
+      reason: its weekly limit is used up until 2026-12-27 20:13 UTC
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: 'After 2026-12-27 16:07 UTC and with this change installed: compare one finished Codex job''s line in usage-history.jsonl with turnTokenUsage of its thread in T3''s database, tick the last box, remove the tag continues; Add list prices for claude-opus-5-6, gpt-6.3-astra and gemini-4-neon to agent.model_prices (owner''s settings), rates looked up at the vendors'
+  job: job-20261227T122700.053Z-42
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6ff5ff055d2d01a9e88db0c8c5ec58af0c3de1a96453293c332137ab11f5be99
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afbc3cbe84655b5d18ef73791bd702a56d250be5606a89c51f43fbbf85efd02a3
@@ -101,16 +140,17 @@ description: |-
   - [x] The ticket names the source to use, checked against the current T3 Code.
   - [x] The options are put to the owner as one question.
   - [x] Work needed in harnessmux is a ticket in its own backlog, linked here (HARN-352).
-  - [ ] `Cargo.toml` pins a harnessmux commit with HARN-352, and its CI is green.
-  - [ ] A finished T3 job's line in `usage-history.jsonl` has its input (whole prompt, cache included), cached, cache-write and output tokens. Cache writes come from harnessmux's own field if HARN-352 adds one. A test covers it and fails before the change.
+  - [x] `Cargo.toml` pins a harnessmux commit with HARN-352, and its CI is green.
+  - [x] A finished T3 job's line in `usage-history.jsonl` has its input (whole prompt, cache included), cached, cache-write and output tokens. Cache writes come from harnessmux's own field if HARN-352 adds one. A test covers it and fails before the change.
   - [ ] One real job each on Claude, Codex and Antigravity matches T3's own numbers.
-  - [ ] A thread taken over or continued counts only this job's turns.
-  - [ ] When harnessmux reports no tokens, the job ends as today, without tokens or a list price, never with 0.
-  - [ ] `lotar agent usage` and the ticket's `agent_cost` show the job's tokens, and its list price where the model has a rate.
-  - [ ] `docs/help/agent.md` ("T3 Code jobs often report turns only") matches the result, including that subagents' tokens aren't counted.
+  - [x] A thread taken over or continued counts only this job's turns.
+  - [x] When harnessmux reports no tokens, the job ends as today, without tokens or a list price, never with 0.
+  - [x] `lotar agent usage` and the ticket's `agent_cost` show the job's tokens, and its list price where the model has a rate.
+  - [x] `docs/help/agent.md` ("T3 Code jobs often report turns only") matches the result, including that subagents' tokens aren't counted.
 tags:
 - agents
 - spare
+- continues
 history:
 - at: 2026-12-27T05:47:00.504795+00:00
   actor: claude
@@ -251,4 +291,21 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2072"]}'
+- at: 2026-12-27T13:26:33.394990+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+  - field: tags
+    old: agents, spare
+    new: agents, spare, continues
+- at: 2026-12-27T13:26:44.613826+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
 fix_provider: claude

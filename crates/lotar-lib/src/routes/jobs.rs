@@ -6,6 +6,10 @@ use crate::services::{agent_job_service::AgentJobService, agent_queue_service::A
 use lotar_agent::errors::AgentResult;
 use std::path::Path;
 
+/// The query parameters of `GET /api/jobs`, read by [`JobQuery::parse`].
+const JOB_PARAMS: &[&str] =
+    &["ticket_id", "children", "project", "provider", "model", "since", "threads", "status", "active", "agent", "q", "limit", "before", "order", "tickets"];
+
 pub(super) fn register(api_server: &mut ApiServer) {
     api_server.register_handler("POST", "/api/jobs", |req: &HttpRequest| {
         let resolver = try_response!(resolve_tasks_dir());
@@ -25,7 +29,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
     // GET /api/jobs -> list agent jobs, with the ones only the job logs hold (DEV-518),
     // and the agent queue of every process (DEV-771)
 
-    api_server.register_handler("GET", "/api/jobs", |req: &HttpRequest| {
+    api_server.register_read("/api/jobs", JOB_PARAMS, |req: &HttpRequest| {
         let query = match JobQuery::parse(req) {
             Ok(query) => query,
             Err(response) => return response,
@@ -78,11 +82,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
     // GET /api/agent-usage?group=&split=&project=&ticket=&since=&until= -> ended jobs' usage summed from the usage
     // history (DEV-1293)
 
-    api_server.register_handler("GET", "/api/agent-usage", |req: &HttpRequest| {
-        const PARAMS: [&str; 6] = ["group", "split", "project", "ticket", "since", "until"];
-        if let Some(other) = req.query.keys().find(|key| !PARAMS.contains(&key.as_str())) {
-            return bad_request(format!("Unknown parameter '{other}': use {}", PARAMS.join(", ")));
-        }
+    api_server.register_read("/api/agent-usage", &["group", "split", "project", "ticket", "since", "until"], |req: &HttpRequest| {
         let resolver = try_response!(resolve_tasks_dir());
         let param = |name: &str| req.query.get(name).map(String::as_str);
         let mut query =
@@ -98,10 +98,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
 
     // GET /api/usage -> each provider window's newest usage reading, as `lotar usage` lists it (DEV-1475)
 
-    api_server.register_handler("GET", "/api/usage", |req: &HttpRequest| {
-        if let Some(other) = req.query.keys().next() {
-            return bad_request(format!("Unknown parameter '{other}': GET /api/usage takes none"));
-        }
+    api_server.register_read("/api/usage", &[], |_req: &HttpRequest| {
         let resolver = try_response!(resolve_tasks_dir());
         match crate::services::provider_usage::readings(&crate::services::provider_registry::ProviderRegistry::for_tasks_dir(Some(&resolver.path))) {
             Ok(readings) => data_json(
@@ -114,7 +111,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
 
     // GET /api/jobs/get -> fetch agent job status
 
-    api_server.register_handler("GET", "/api/jobs/get", |req: &HttpRequest| {
+    api_server.register_read("/api/jobs/get", &["id"], |req: &HttpRequest| {
         let id = match req.query.get("id") {
             Some(v) if !v.trim().is_empty() => v.clone(),
             _ => return bad_request("Missing job id".into()),
@@ -127,7 +124,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
 
     // GET /api/jobs/logs -> fetch agent job logs
 
-    api_server.register_handler("GET", "/api/jobs/logs", |req: &HttpRequest| {
+    api_server.register_read("/api/jobs/logs", &["id"], |req: &HttpRequest| {
         let id = match req.query.get("id") {
             Some(v) if !v.trim().is_empty() => v.clone(),
             _ => return bad_request("Missing job id".into()),
@@ -140,7 +137,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
 
     // GET /api/jobs/inputs -> the prompt and settings a job's run started with (DEV-767)
 
-    api_server.register_handler("GET", "/api/jobs/inputs", |req: &HttpRequest| {
+    api_server.register_read("/api/jobs/inputs", &["id"], |req: &HttpRequest| {
         let id = match req.query.get("id") {
             Some(v) if !v.trim().is_empty() => v.clone(),
             _ => return bad_request("Missing job id".into()),
@@ -155,10 +152,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
     // GET /api/jobs/transcript -> a job's conversation from its harnessmux event log, a page at a time (DEV-909).
     // It takes a job id only: the job's log names the session, never the caller.
 
-    api_server.register_handler("GET", "/api/jobs/transcript", |req: &HttpRequest| {
-        if let Some(other) = req.query.keys().find(|key| !matches!(key.as_str(), "id" | "after" | "limit")) {
-            return bad_request(format!("Unknown parameter '{other}': the transcript takes id, after and limit"));
-        }
+    api_server.register_read("/api/jobs/transcript", &["id", "after", "limit"], |req: &HttpRequest| {
         let id = match req.query.get("id") {
             Some(v) if !v.trim().is_empty() => v.clone(),
             _ => return bad_request("Missing job id".into()),
@@ -182,7 +176,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
 
     // GET /api/jobs/t3-thread -> a t3 job's T3 Code thread and its state now (DEV-849)
 
-    api_server.register_handler("GET", "/api/jobs/t3-thread", |req: &HttpRequest| {
+    api_server.register_read("/api/jobs/t3-thread", &["id"], |req: &HttpRequest| {
         let id = match req.query.get("id") {
             Some(v) if !v.trim().is_empty() => v.clone(),
             _ => return bad_request("Missing job id".into()),

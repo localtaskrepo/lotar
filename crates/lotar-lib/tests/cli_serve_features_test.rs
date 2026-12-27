@@ -183,7 +183,7 @@ impl ServeChild {
         panic!("{message}\nstderr:\n{}", self.stderr_snapshot());
     }
 
-    fn connect(&self) -> TcpStream {
+    pub(super) fn connect(&self) -> TcpStream {
         TcpStream::connect((self.host.as_str(), self.port)).unwrap_or_else(|e| panic!("connect to {}:{} failed: {e}", self.host, self.port))
     }
 

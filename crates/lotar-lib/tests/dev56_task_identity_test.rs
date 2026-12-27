@@ -231,7 +231,7 @@ fn hyphenated_prefix_reference_and_sprint_boundaries() {
     assert!(modified.len() == 2, "both hyphenated ids assigned: {modified:?}");
 
     // Sprint listing still resolves hyphenated members to their tasks.
-    let resp = api.handle_request(&mk_req("GET", "/api/sprints/list", &[("include_tasks", "true")], json!({})));
+    let resp = api.handle_request(&mk_req("GET", "/api/sprints/list", &[], json!({})));
     assert_eq!(resp.status, 200, "sprint list");
 }
 

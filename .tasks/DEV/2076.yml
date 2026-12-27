@@ -1,0 +1,59 @@
+title: 'Sync, Releases and task panel: each row''s Pull, Edit, Delete, Reopen and Remove buttons have the same name for screen readers and agents'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T13:29:52.862620+00:00
+modified: 2026-12-27T13:30:16.957002+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2050
+  - DEV-2064
+  - DEV-2074
+description: |-
+  Several lists repeat buttons whose names don't say which row they act on. Someone using a screen reader, or an agent reading the page, hears "Pull, Push, Check, Edit" once per remote and can't tell them apart. DEV-2064 fixed this on the Sprints page, DEV-2050 covers the Automations page; these places are left:
+
+  - Sync page, each remote: "Pull", "Push", "Check", "Edit" (`view/components/sync/SyncRemotesCard.vue`).
+  - Releases page, each release: "Mark released", "Reopen" (`view/pages/ReleasesList.vue`). Edit and Delete there already name the release.
+  - Task panel, each comment: "Edit", "Delete" or "Withdraw", the answer's "Delete", and "Restore" on deleted comments (`view/components/task-panel/TaskPanelCommentsTab.vue`).
+  - Task panel, each custom field: "Remove", and its two inputs, which have only a placeholder ("Field name", "Value") (`view/components/task-panel/TaskPanelCustomFieldsSection.vue`).
+  - Task panel, each kind of relationship: "Add" (`view/components/task-panel/TaskPanelRelationshipsTab.vue`).
+
+  Found by reading the code in DEV-2074, not in a browser.
+
+  ## Done when
+
+  - [ ] Sync: each remote's four buttons name the remote ("Pull jira-main").
+  - [ ] Releases: "Mark released" and "Reopen" name the release ("Mark released: 1.0", "Reopen 1.0").
+  - [ ] Comments: each button names its comment by author and time, or by number, so two comments by one author differ. A question's "Withdraw" and an answer's "Delete" say what they remove.
+  - [ ] Custom fields: "Remove" and both inputs name the field. The row for a new field has its own names ("New field name", "New field value").
+  - [ ] Relationships: "Add" names the kind and differs from the name of the text box next to it, which is "Add depends on" today (such as "Add as depends on").
+  - [ ] The accessible names contain the visible text (WCAG 2.5.3, Label in Name), and the visible text and layout stay as they are.
+  - [ ] Tests find the buttons by these names, with two rows in each list; existing specs that look for the old names are updated.
+tags:
+- ui
+- spare
+history:
+- at: 2026-12-27T13:29:53.766873+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2074"]}'
+- at: 2026-12-27T13:29:54.535965+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T13:30:16.740307+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-27T13:30:16.957002+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

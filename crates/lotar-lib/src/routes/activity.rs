@@ -3,7 +3,7 @@ use crate::utils::time;
 use jiff::Timestamp;
 
 pub(super) fn register(api_server: &mut ApiServer) {
-    api_server.register_handler("GET", "/api/activity/feed", |req: &HttpRequest| {
+    api_server.register_read("/api/activity/feed", &["since", "until", "project", "limit"], |req: &HttpRequest| {
         let (since, until) = match activity_window(req) {
             Ok(window) => window,
             Err(response) => return response,
@@ -20,7 +20,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
 
     // GET /api/activity/series?group=author|day|week|project[&since=ISO][&until=ISO][&project=PREFIX]
 
-    api_server.register_handler("GET", "/api/activity/series", |req: &HttpRequest| {
+    api_server.register_read("/api/activity/series", &["group", "since", "until", "project"], |req: &HttpRequest| {
         let (repo_root, tasks_rel) = try_response!(resolve_repo_tasks_paths());
         // Parse group
         let gb = match req.query.get("group").map(|s| s.as_str()) {

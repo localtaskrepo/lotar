@@ -227,7 +227,8 @@ fn broken_config_fails_the_sprint_reports() {
 
     let api = server();
     for report in ["summary", "burndown", "velocity"] {
-        let resp = api.handle_request(&req_query("GET", &format!("/api/sprints/{report}"), &[("sprint", "1")], json!({})));
+        let query: &[(&str, &str)] = if report == "velocity" { &[] } else { &[("sprint", "1")] };
+        let resp = api.handle_request(&req_query("GET", &format!("/api/sprints/{report}"), query, json!({})));
         assert_error(&resp, 500, "INTERNAL", "Failed to load config");
 
         let arguments = if report == "velocity" { json!({}) } else { json!({"sprint": 1}) };

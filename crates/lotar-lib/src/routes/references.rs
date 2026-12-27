@@ -1,7 +1,7 @@
 use super::*;
 
 pub(super) fn register(api_server: &mut ApiServer) {
-    api_server.register_handler("GET", "/api/references/snippet", |req: &HttpRequest| {
+    api_server.register_read("/api/references/snippet", &["code", "context", "before", "after", "project"], |req: &HttpRequest| {
         let code = match req.query.get("code") {
             Some(v) if !v.trim().is_empty() => v.trim().to_string(),
             _ => return bad_request("Missing code reference".into()),
@@ -22,7 +22,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
 
     // GET /api/references/files?q=TEXT[&limit=N]
 
-    api_server.register_handler("GET", "/api/references/files", |req: &HttpRequest| {
+    api_server.register_read("/api/references/files", &["q", "limit", "project"], |req: &HttpRequest| {
         let limit = try_response!(query_limit(req, None)).unwrap_or(20).min(200);
         let q = req.query.get("q").cloned().unwrap_or_default();
         let q = q.trim().to_string();

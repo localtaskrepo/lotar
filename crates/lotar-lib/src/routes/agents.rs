@@ -2,7 +2,7 @@ use super::*;
 use crate::config::AgentConfigExt;
 
 pub(super) fn register(api_server: &mut ApiServer) {
-    api_server.register_handler("GET", "/api/agents/profiles", |req: &HttpRequest| {
+    api_server.register_read("/api/agents/profiles", &["project"], |req: &HttpRequest| {
         let resolver = try_response!(resolve_tasks_dir());
         // Without a project, use the default project: agent profiles usually
         // live in a project's config rather than the global one. One without a

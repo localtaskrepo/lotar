@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-27T11:53:01.297914+00:00
-modified: 2026-12-27T12:49:23.813723+00:00
+modified: 2026-12-27T13:26:16.428352+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -118,6 +118,7 @@ references:
 - attachment: panel-tags-before-light-1440.de39f7163a2b7fe9b901f86557351c84.png
 - attachment: panel-tags-before-light-1920.882eed44b5d8a3926ef24e5cbbd33e35.png
 - attachment: panel-tags-before-light-390.a95af661804a686d6531b23d2a55224e.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A699f1ad2a1aac44c75fc338806ae87a2017a7688a8f8f93de191bb766c692702
 description: |-
   The task panel says `aria-modal="true"`, but the keyboard can leave it. Opening a task doesn't move focus into the panel, and Tab goes on through the page behind it. Found in DEV-2062, the same on main before that change.
 
@@ -534,4 +535,9 @@ history:
   - field: assignee
     old: '@review-shots'
     new: '@review'
+- at: 2026-12-27T13:26:16.428352+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A699f1ad2a1aac44c75fc338806ae87a2017a7688a8f8f93de191bb766c692702
 fix_provider: claude

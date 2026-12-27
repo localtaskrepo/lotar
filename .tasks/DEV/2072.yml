@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T12:40:55.978168+00:00
-modified: 2026-12-27T13:04:50.850903+00:00
+modified: 2026-12-27T13:26:11.725561+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -57,6 +57,37 @@ comments:
     - **Not run:** I didn't re-check that the tests fail without the fix; the fix agent reports 5 of 6 do. Full suites and smoke: the merge runs them.
     - **Findings:** none blocking, none minor; no tickets filed.
   job: job-20261227T130249.054Z-11
+- date: 2026-12-27T13:26:10.739845+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2072` is in `main`.
+
+    - Rebased `agent/DEV-2072` onto `main` (`7f99b0364d44`): `810501ac52eb`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 21 min on `810501ac52eb`: https://github.com/localtaskrepo/lotar/actions/runs/52112828582
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2072` onto `main` (`aebd179e2f03`): `b5123d6e9b0b`
+    - The CI run passed on `810501ac52eb`, and the rebase onto `main` was clean: `b5123d6e9b0b` landed without a new run
+    - Fast-forwarded `main` to `b5123d6e9b0b`
+    - Amended the pending `.tasks` changes into the merged commit: `65ca1fa7ad3d`
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/2063.yml
+    ```
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 65ca1fa7a
+      what: DEV-2072 lotar scan files a duplicate ticket on every run when the project prefix is one letter, starts with a digit or has a non-English letter (A, 2FA, ÉTÉ)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52112828582, on `810501ac52eb` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52112828582, on `810501ac52eb` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52112828582, on `810501ac52eb` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acb8eabb7c68eef685ee343bb5e90f87fb76f0db8576446fd04f98a51b377e088
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5a8ab8ad64a5efba9555f1d6767635c8d11c0eb0bfe641df8d08b9ec3673fd20
@@ -91,6 +122,7 @@ description: |-
   - [x] `docs/help/scan.md` says which keys are recognised without a custom pattern.
 tags:
 - spare
+- live-pending
 history:
 - at: 2026-12-27T12:40:59.232668+00:00
   actor: claude
@@ -166,4 +198,10 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-27T13:26:11.725561+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
 fix_provider: claude

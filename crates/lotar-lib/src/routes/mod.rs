@@ -109,6 +109,17 @@ pub(super) fn bad_request(msg: String) -> HttpResponse {
     error_json(400, "INVALID_ARGUMENT", msg)
 }
 
+/// 400 for a query parameter outside `known`, so a misspelled filter doesn't
+/// answer as if none was given (DEV-2058). Reads that take task filters don't
+/// use it: an unknown name is a custom field there.
+pub(crate) fn known_params(query: &std::collections::HashMap<String, String>, known: &[&str]) -> Result<(), HttpResponse> {
+    let Some(other) = query.keys().filter(|key| !known.contains(&key.as_str())).min() else {
+        return Ok(());
+    };
+    let usage = if known.is_empty() { "this endpoint takes none".to_string() } else { format!("use {}", known.join(", ")) };
+    Err(bad_request(format!("Unknown parameter '{other}': {usage}")))
+}
+
 /// The request's `limit`: a count from 1 to `max` (no upper bound when
 /// `None`). Absent or empty is `None`; anything else is a 400, not a silent
 /// default or an empty answer (DEV-1819).

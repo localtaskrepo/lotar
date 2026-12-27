@@ -5,7 +5,7 @@ use super::*;
 pub(super) fn register(api_server: &mut ApiServer) {
     // GET /api/tasks/history?id=ID[&limit=N]
 
-    api_server.register_handler("GET", "/api/tasks/history", |req: &HttpRequest| {
+    api_server.register_read("/api/tasks/history", &["id", "limit", "project"], |req: &HttpRequest| {
         let id = match req.query.get("id") {
             Some(v) if !v.is_empty() => v.clone(),
             _ => return bad_request("Missing id".into()),
@@ -38,7 +38,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
 
     // GET /api/tasks/timeline?id=ID[&threads=true] -> changes, comments, commits and agent jobs (DEV-518)
 
-    api_server.register_handler("GET", "/api/tasks/timeline", |req: &HttpRequest| {
+    api_server.register_read("/api/tasks/timeline", &["id", "project", "threads"], |req: &HttpRequest| {
         let id = match req.query.get("id") {
             Some(v) if !v.is_empty() => v.clone(),
             _ => return bad_request("Missing id".into()),

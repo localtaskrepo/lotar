@@ -1,7 +1,7 @@
 use super::*;
 
 pub(super) fn register(api_server: &mut ApiServer) {
-    api_server.register_handler("GET", "/api/config/show", |req: &HttpRequest| {
+    api_server.register_read("/api/config/show", &["project"], |req: &HttpRequest| {
         let resolver = try_response!(resolve_tasks_dir());
         let scope = match ConfigService::read_scope(&resolver.path, req.query.get("project").map(String::as_str)) {
             Ok(scope) => scope,
@@ -15,7 +15,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
 
     // GET /api/config/inspect
 
-    api_server.register_handler("GET", "/api/config/inspect", |req: &HttpRequest| {
+    api_server.register_read("/api/config/inspect", &["project"], |req: &HttpRequest| {
         let resolver = try_response!(resolve_tasks_dir());
         let scope = match ConfigService::read_scope(&resolver.path, req.query.get("project").map(String::as_str)) {
             Ok(scope) => scope,

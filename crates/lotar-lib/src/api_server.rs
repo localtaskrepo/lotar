@@ -36,6 +36,8 @@ pub struct HttpResponse {
 type HandlerFn = dyn Fn(&HttpRequest) -> HttpResponse + Send + Sync + 'static;
 
 struct ApiHandler {
+    /// The query parameters a read takes; `None` where any name may come.
+    params: Option<&'static [&'static str]>,
     callback: Box<HandlerFn>,
 }
 
@@ -43,7 +45,7 @@ struct ApiPrefixHandler {
     method: String,
     prefix: String,
     template: String,
-    callback: Box<HandlerFn>,
+    handler: ApiHandler,
 }
 
 pub struct ApiServer {
@@ -67,28 +69,36 @@ impl ApiServer {
     where
         F: Fn(&HttpRequest) -> HttpResponse + Send + Sync + 'static,
     {
-        let key = Self::normalize_key(method, path);
-        self.handlers.insert(key, ApiHandler { callback: Box::new(callback) });
+        self.handlers.insert(Self::normalize_key(method, path), ApiHandler { params: None, callback: Box::new(callback) });
     }
 
-    /// Register a prefix-matching handler using the route's OpenAPI-style
+    /// Register a GET that takes only the query parameters `params`:
+    /// [`Self::check_params`] refuses any other.
+    pub fn register_read<F>(&mut self, path: &str, params: &'static [&'static str], callback: F)
+    where
+        F: Fn(&HttpRequest) -> HttpResponse + Send + Sync + 'static,
+    {
+        self.handlers.insert(Self::normalize_key("GET", path), ApiHandler { params: Some(params), callback: Box::new(callback) });
+    }
+
+    /// Register a prefix-matching [`Self::register_read`] using the route's OpenAPI-style
     /// TEMPLATE (e.g. `/api/attachments/h/{hash}/{filename}`). The
     /// dispatch prefix is derived from the template's static head (up to
     /// the first `{`), and the full template is kept so route
     /// introspection (`registered_routes`) surfaces the same shape the
     /// spec documents — prefix handlers are part of the public contract,
     /// not hidden from it.
-    pub fn register_prefix_handler<F>(&mut self, method: &str, template: &str, callback: F)
+    pub fn register_prefix_read<F>(&mut self, template: &str, params: &'static [&'static str], callback: F)
     where
         F: Fn(&HttpRequest) -> HttpResponse + Send + Sync + 'static,
     {
         let normalized_template = template.trim_end_matches('/').to_lowercase();
         let prefix = normalized_template.split_once('{').map(|(head, _)| head).unwrap_or(&normalized_template).trim_end_matches('/');
         self.prefix_handlers.push(ApiPrefixHandler {
-            method: method.to_uppercase(),
+            method: "GET".to_string(),
             prefix: prefix.to_string(),
             template: normalized_template.clone(),
-            callback: Box::new(callback),
+            handler: ApiHandler { params: Some(params), callback: Box::new(callback) },
         });
     }
 
@@ -123,21 +133,31 @@ impl ApiServer {
         response
     }
 
+    /// The 400 for a query parameter the read doesn't take. A hub asks before
+    /// it picks the folder, whose errors would hide the misspelled name.
+    pub(crate) fn check_params(&self, req: &HttpRequest) -> Result<(), HttpResponse> {
+        self.find(req).and_then(|handler| handler.params).map_or(Ok(()), |params| crate::routes::known_params(&req.query, params))
+    }
+
+    fn find(&self, req: &HttpRequest) -> Option<&ApiHandler> {
+        self.handlers.get(&Self::normalize_key(&req.method, &req.path)).or_else(|| {
+            let path = req.path.trim_end_matches('/').to_lowercase();
+            self.prefix_handlers
+                .iter()
+                .find(|route| route.method.eq_ignore_ascii_case(&req.method) && (path == route.prefix || path.starts_with(&format!("{}/", route.prefix))))
+                .map(|route| &route.handler)
+        })
+    }
+
     fn dispatch(&self, req: &HttpRequest) -> HttpResponse {
-        let key = Self::normalize_key(&req.method, &req.path);
-        if let Some(handler) = self.handlers.get(&key) {
+        if let Some(handler) = self.find(req) {
+            if let Err(response) = self.check_params(req) {
+                return response;
+            }
             (handler.callback)(req)
         } else {
             let path = req.path.trim_end_matches('/').to_lowercase();
             let method = req.method.to_uppercase();
-            for handler in &self.prefix_handlers {
-                if handler.method != method {
-                    continue;
-                }
-                if path == handler.prefix || path.starts_with(&format!("{}/", handler.prefix)) {
-                    return (handler.callback)(req);
-                }
-            }
             // A known path asked with another method is a 405 naming the
             // methods it takes, not a 404 (DEV-276).
             let allowed: Vec<String> = self

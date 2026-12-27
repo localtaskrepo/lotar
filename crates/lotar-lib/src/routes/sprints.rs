@@ -2,7 +2,7 @@ use super::*;
 use jiff::Timestamp;
 
 pub(super) fn register(api_server: &mut ApiServer) {
-    api_server.register_handler("GET", "/api/sprints/backlog/order", |req: &HttpRequest| {
+    api_server.register_read("/api/sprints/backlog/order", &["folder", "project"], |req: &HttpRequest| {
         let mut response = crate::api_types::TaskOrderResponse { status: "ok".to_string(), tasks: Vec::new(), changed: false, sprint_id: None };
         let hub = hub::unscoped();
         for (resolver, _) in try_response!(hub::record_folders(req)) {
@@ -23,7 +23,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
             Err(error) => map_lotar_error(error),
         }
     });
-    api_server.register_handler("GET", "/api/sprints/list", |req: &HttpRequest| {
+    api_server.register_read("/api/sprints/list", &["project", "folder", "limit", "offset", "page_size", "per_page"], |req: &HttpRequest| {
         let page = match crate::utils::pagination::parse_page(&req.query, 200, 500) {
             Ok(v) => v,
             Err(msg) => return bad_request(msg),
@@ -290,7 +290,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
 
     // GET /api/sprints/summary
 
-    api_server.register_handler("GET", "/api/sprints/summary", |req: &HttpRequest| {
+    api_server.register_read("/api/sprints/summary", &["sprint", "folder", "project"], |req: &HttpRequest| {
         let sprint_id = match req.query.get("sprint").and_then(|value| value.parse::<u32>().ok()) {
             Some(id) if id > 0 => id,
             _ => {
@@ -319,7 +319,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
 
     // GET /api/sprints/burndown
 
-    api_server.register_handler("GET", "/api/sprints/burndown", |req: &HttpRequest| {
+    api_server.register_read("/api/sprints/burndown", &["sprint", "folder", "project"], |req: &HttpRequest| {
         let sprint_id = match req.query.get("sprint").and_then(|value| value.parse::<u32>().ok()) {
             Some(id) if id > 0 => id,
             _ => {
@@ -383,7 +383,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
 
     // GET /api/sprints/velocity
 
-    api_server.register_handler("GET", "/api/sprints/velocity", |req: &HttpRequest| {
+    api_server.register_read("/api/sprints/velocity", &["limit", "include_active", "metric", "folder", "project"], |req: &HttpRequest| {
         let limit = try_response!(query_limit(req, None)).unwrap_or(DEFAULT_VELOCITY_WINDOW);
         let resolver = try_response!(resolve_tasks_dir());
 

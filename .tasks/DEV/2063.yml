@@ -3,9 +3,8 @@ status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T11:43:19.445875+00:00
-modified: 2026-12-27T13:25:56.101139+00:00
+modified: 2026-12-27T13:26:00.108708+00:00
 effort: 2.22pt
 relationships:
   blocks:
@@ -198,7 +197,6 @@ description: |-
   - [x] `docs/help/list.md`, `task.md`, `sprints.md`, `releases.md` and `automation.md` say it where they describe `--select`.
 tags:
 - spare
-- live-closing
 history:
 - at: 2026-12-27T11:43:20.278784+00:00
   actor: claude
@@ -368,4 +366,15 @@ history:
   - field: status
     old: Merging
     new: Done
+- at: 2026-12-27T13:25:59.783960+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T13:26:00.108708+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
 fix_provider: claude

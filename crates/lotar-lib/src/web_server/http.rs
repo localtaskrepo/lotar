@@ -2,12 +2,11 @@
 
 use super::*;
 
-fn write_forbidden(mut stream: &TcpStream, body: &str) {
+pub(super) fn write_json_error(mut stream: &TcpStream, status: u16, body: &str) {
     let response = format!(
-        "HTTP/1.1 403 Forbidden\r\nContent-Type: application/json\r\n{}Content-Length: {}\r\nConnection: close\r\n\r\n{}",
-        SECURITY_HEADERS,
-        body.len(),
-        body
+        "HTTP/1.1 {status} {}\r\nContent-Type: application/json\r\n{SECURITY_HEADERS}Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        reason_phrase(status),
+        body.len()
     );
     let _ = stream.write_all(response.as_bytes());
     let _ = stream.flush();
@@ -238,10 +237,22 @@ fn handle_connection(
     if let Some(host) = header_value(&headers, "Host")
         && !host_is_allowed(host, &config.allowed_hosts)
     {
-        write_forbidden(
+        write_json_error(
             stream,
+            403,
             "{\"error\":{\"code\":\"FORBIDDEN\",\"message\":\"Host not allowed. Open the server through localhost or an IP address, or start it with --allow-host <name>.\"}}",
         );
+        return;
+    }
+
+    // The two reads answered here instead of by a route.
+    let takes: Option<&[&str]> = match path.as_str() {
+        "/api/events" => Some(&["debounce_ms", "kinds", "topic", "project", "ready"]),
+        "/api/openapi.json" => Some(&[]),
+        _ => None,
+    };
+    if let Some(Err(rejection)) = takes.map(|known| crate::routes::known_params(&query, known)) {
+        write_json_error(stream, rejection.status, &String::from_utf8_lossy(&rejection.body));
         return;
     }
 
@@ -289,7 +300,7 @@ fn handle_connection(
         if is_mutating_method(&method)
             && let Err(rejection) = validate_request_origin(&headers)
         {
-            write_forbidden(stream, &rejection);
+            write_json_error(stream, 403, &rejection);
             return;
         }
 
@@ -300,7 +311,7 @@ fn handle_connection(
         let req = HttpRequest { method: if head { "GET".to_string() } else { method }, path: path.clone(), query, headers, body };
         let dispatch = || api_server.handle_request(&req);
         let mut resp = match &config.hub {
-            Some(hub) => hub.dispatch(&req, dispatch),
+            Some(hub) => api_server.check_params(&req).map_or_else(|response| response, |()| hub.dispatch(&req, dispatch)),
             None => dispatch(),
         };
         resp.headers.push(("Access-Control-Allow-Methods".into(), "GET,POST,OPTIONS".into()));

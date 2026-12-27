@@ -26,7 +26,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
 
     // GET /api/projects/list
 
-    api_server.register_handler("GET", "/api/projects/list", |req: &HttpRequest| {
+    api_server.register_read("/api/projects/list", &["limit", "offset", "page_size", "per_page"], |req: &HttpRequest| {
         let resolver = try_response!(resolve_tasks_dir());
 
         let page = match crate::utils::pagination::parse_page(&req.query, 200, 500) {
@@ -55,7 +55,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
 
     // GET /api/projects/stats?project=PREFIX
 
-    api_server.register_handler("GET", "/api/projects/stats", |req: &HttpRequest| {
+    api_server.register_read("/api/projects/stats", &["project"], |req: &HttpRequest| {
         let name = match req.query.get("project") {
             Some(v) if !v.is_empty() => v.clone(),
             _ => return bad_request("Missing project".into()),

@@ -1,11 +1,11 @@
 title: 'Automations page: every rule''s Edit, Move and Delete buttons have the same name for screen readers and agents'
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T09:44:52.676371+00:00
-modified: 2026-12-27T12:56:43.920651+00:00
+modified: 2026-12-27T13:30:20.685357+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -19,6 +19,8 @@ relationships:
   - DEV-2057
   - DEV-2060
   - DEV-2049
+  - DEV-2076
+  - DEV-2074
 comments:
 - date: 2026-12-27T09:51:26.627916+00:00
   author: claude
@@ -200,6 +202,7 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac9958c1fb159c78881d9c1e5bf34c85629d5d7bbddf817beeccd4e7ae11994f8
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afea64c3646d298304d42450be1899f557496183b8a73ec4eacf5c35da1b8b4a1
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad3ddab2a303f1242e14b2994c56cfc23ddabb278bce333aa1eb21b1e9d6fc027
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A649317b3b72806e13d8af20f460656ae96cbf438100f51d5511d74f69967ef33
 description: |-
   On the Automations page every rule has buttons named only "Edit", "Move up", "Move down", "Duplicate" and "Delete". In the rule dialog every action row has "Field to set" and "Remove action". Someone using a screen reader, or an agent reading the page, can't tell which rule or row a button belongs to.
 
@@ -508,4 +511,25 @@ history:
   - field: tags
     old: ui, spare, triaged, retry-fix
     new: ui, spare, retry-fix
+- at: 2026-12-27T13:29:53.366642+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2076"]}'
+- at: 2026-12-27T13:30:02.464224+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2074"]}'
+- at: 2026-12-27T13:30:18.996492+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T13:30:20.685357+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A649317b3b72806e13d8af20f460656ae96cbf438100f51d5511d74f69967ef33
 fix_provider: claude

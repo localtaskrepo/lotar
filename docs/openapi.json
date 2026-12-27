@@ -3,7 +3,7 @@
   "info": {
     "title": "LoTaR API",
     "version": "1.0.0",
-    "description": "REST API for LoTaR task management. A body field a write does not know returns 400 INVALID_ARGUMENT naming it and changes nothing, on every POST route except some of those for agents and automation (DEV-1824). JSON responses of 1 KB or more are gzip-compressed when the request's Accept-Encoding allows gzip (DEV-692). Includes task CRUD, projects, config, and realtime events via SSE. Archived tasks (DEV-4) are read-only: any request that would change one is refused with 400 unless it passes the query parameter force_archived=true. Task/sprint domain failures use the existing error envelope: invalid input/identity/safety refusals return 400 INVALID_ARGUMENT, missing resources return 404 NOT_FOUND, and I/O/serialization/index failures return 500 INTERNAL. A request may name its author in the X-Lotar-Actor header: the CLI and MCP server send it when they write through a running instance (DEV-1030), and the change's comment author and history actor are that name instead of the server's own identity. A command an agent job runs also sends X-Lotar-Agent-Job-Id, X-Lotar-Ticket-Id and X-Lotar-Automation-Event (its LOTAR_AGENT_JOB_ID, LOTAR_TICKET_ID and LOTAR_AUTOMATION_EVENT), so the change counts as that job's, as it would in the command itself."
+    "description": "REST API for LoTaR task management. A body field a write does not know returns 400 INVALID_ARGUMENT naming it and changes nothing, on every POST route except some of those for agents and automation (DEV-1824). A query parameter a GET does not know returns 400 INVALID_ARGUMENT naming it and the ones it takes (DEV-2058); a GET that takes task filters reads it as a custom field instead (/api/tasks/list, /api/tasks/export, /api/insights, /api/relationships/graph, /api/sprints/backlog, /api/releases/backlog). JSON responses of 1 KB or more are gzip-compressed when the request's Accept-Encoding allows gzip (DEV-692). Includes task CRUD, projects, config, and realtime events via SSE. Archived tasks (DEV-4) are read-only: any request that would change one is refused with 400 unless it passes the query parameter force_archived=true. Task/sprint domain failures use the existing error envelope: invalid input/identity/safety refusals return 400 INVALID_ARGUMENT, missing resources return 404 NOT_FOUND, and I/O/serialization/index failures return 500 INTERNAL. A request may name its author in the X-Lotar-Actor header: the CLI and MCP server send it when they write through a running instance (DEV-1030), and the change's comment author and history actor are that name instead of the server's own identity. A command an agent job runs also sends X-Lotar-Agent-Job-Id, X-Lotar-Ticket-Id and X-Lotar-Automation-Event (its LOTAR_AGENT_JOB_ID, LOTAR_TICKET_ID and LOTAR_AUTOMATION_EVENT), so the change counts as that job's, as it would in the command itself."
   },
   "servers": [
     {
@@ -48,7 +48,7 @@
               "type": "object", "properties": { "data": { "$ref": "#/components/schemas/RelationshipCheckResponse" } }, "required": ["data"]
             } } }
           },
-          "400": { "description": "Invalid scope or unavailable safe snapshot" },
+          "400": { "description": "Unknown parameter, invalid scope or unavailable safe snapshot" },
           "500": { "description": "Storage or serialization failure" }
         }
       }
@@ -57,7 +57,7 @@
       "get": {
         "summary": "Read tasks in other repos that relationships name",
         "description": "Resolves each repo:ID reference (DEV-386) against the other repo's LoTaR now, as the CLI's task relationships does: its status, title, done state and link, or why it is unresolved. Only repos registered in the global repos setting are read; nothing is written. The response is keyed by each reference as requested.",
-        "parameters": [ { "name": "refs", "in": "query", "description": "Comma-separated repo:ID references, at most 100", "schema": { "type": "string" } } ],
+        "parameters": [ { "name": "refs", "in": "query", "description": "Comma-separated repo:ID references, at most 100", "schema": { "type": "string" } }, { "name": "project", "in": "query", "required": false, "schema": { "type": "string" }, "description": "On a hub, reads the served folder that holds this project. Ignored outside a hub." }],
         "responses": {
           "200": {
             "description": "One entry per requested reference",
@@ -65,7 +65,7 @@
               "type": "object", "properties": { "data": { "type": "object", "additionalProperties": { "$ref": "#/components/schemas/CrossRepoTask" } } }, "required": ["data"]
             } } }
           },
-          "400": { "description": "More than 100 references" },
+          "400": { "description": "Unknown parameter, or more than 100 references" },
           "500": { "description": "Tasks directory unavailable" }
         }
       }
@@ -810,6 +810,7 @@
               }
             }
           },
+          "400": { "$ref": "#/components/responses/BadRequest" },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
@@ -844,6 +845,7 @@
               }
             }
           },
+          "400": { "$ref": "#/components/responses/BadRequest" },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
@@ -1653,6 +1655,7 @@
               }
             }
           },
+          "400": { "$ref": "#/components/responses/BadRequest" },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
@@ -1742,7 +1745,8 @@
               "minimum": 1
             },
             "description": "Maximum number of commits to include, newest first; all commits when unset. Values that are not a number of 1 or more return 400."
-          }
+          },
+          { "name": "project", "in": "query", "required": false, "schema": { "type": "string" }, "description": "On a hub, reads the served folder that holds this project. Ignored outside a hub." }
         ],
         "responses": {
           "200": {
@@ -2450,7 +2454,9 @@
               "minimum": 0,
               "default": 0
             }
-          }
+          },
+          { "name": "page_size", "in": "query", "required": false, "schema": { "type": "integer", "format": "int32", "minimum": 1 }, "description": "Another name for `limit`." },
+          { "name": "per_page", "in": "query", "required": false, "schema": { "type": "integer", "format": "int32", "minimum": 1 }, "description": "Another name for `limit`." }
         ],
         "responses": {
           "200": {
@@ -2491,6 +2497,7 @@
               }
             }
           },
+          "400": { "$ref": "#/components/responses/BadRequest" },
           "500": {
             "$ref": "#/components/responses/InternalError"
           }
@@ -2506,12 +2513,14 @@
           {
             "name": "release",
             "in": "query",
-            "required": true,
+            "required": false,
             "schema": {
               "type": "string"
             },
-            "description": "Release id (3), '#3', version (0.15.0 or v0.15.0) or label."
-          }
+            "description": "Release id (3), '#3', version (0.15.0 or v0.15.0) or label. Without it and without `id` the answer is 400."
+          },
+          { "name": "id", "in": "query", "required": false, "schema": { "type": "string" }, "description": "Another name for `release`, which wins when both are given." },
+          { "name": "project", "in": "query", "required": false, "schema": { "type": "string" }, "description": "On a hub, reads the served folder that holds this project. Ignored outside a hub." }
         ],
         "responses": {
           "200": {
@@ -2973,7 +2982,9 @@
               "minimum": 0,
               "default": 0
             }
-          }
+          },
+          { "name": "page_size", "in": "query", "required": false, "schema": { "type": "integer", "format": "int32", "minimum": 1 }, "description": "Another name for `limit`." },
+          { "name": "per_page", "in": "query", "required": false, "schema": { "type": "integer", "format": "int32", "minimum": 1 }, "description": "Another name for `limit`." }
         ],
         "responses": {
           "200": {
@@ -3072,6 +3083,7 @@
               }
             }
           },
+          "400": { "$ref": "#/components/responses/BadRequest" },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
@@ -3140,6 +3152,7 @@
               }
             }
           },
+          "400": { "$ref": "#/components/responses/BadRequest" },
           "500": {
             "$ref": "#/components/responses/InternalError"
           }
@@ -3500,7 +3513,8 @@
               "format": "int32"
             },
             "description": "Sprint identifier (positive integer)."
-          }
+          },
+          { "name": "project", "in": "query", "required": false, "schema": { "type": "string" }, "description": "On a hub, reads the served folder that holds this project. Ignored outside a hub." }
         ],
         "responses": {
           "200": {
@@ -3540,7 +3554,8 @@
               "format": "int32"
             },
             "description": "Sprint identifier (positive integer)."
-          }
+          },
+          { "name": "project", "in": "query", "required": false, "schema": { "type": "string" }, "description": "On a hub, reads the served folder that holds this project. Ignored outside a hub." }
         ],
         "responses": {
           "200": {
@@ -3607,7 +3622,8 @@
               "default": "points"
             },
             "description": "Velocity metric to use (tasks, points, or hours)."
-          }
+          },
+          { "name": "project", "in": "query", "required": false, "schema": { "type": "string" }, "description": "On a hub, reads the served folder that holds this project. Ignored outside a hub." }
         ],
         "responses": {
           "200": {
@@ -3803,7 +3819,8 @@
               "type": "boolean"
             },
             "description": "When true and LOTAR_SSE_READY=1 is set, emit a one-time ready event after subscription"
-          }
+          },
+          { "name": "topic", "in": "query", "required": false, "schema": { "type": "string" }, "description": "Another name for `kinds`." }
         ],
         "responses": {
           "200": {
@@ -3816,7 +3833,8 @@
                 }
               }
             }
-          }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" }
         }
       }
     },
@@ -3833,7 +3851,8 @@
                 }
               }
             }
-          }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" }
         }
       }
     },
@@ -3841,6 +3860,9 @@
       "get": {
         "summary": "Status feed of this instance",
         "description": "A read-only snapshot of this instance's running jobs, queue, waiting tickets, configured hosts, 24-hour job and question counts and runaway agent work. All links are absolute. See docs/help/serve.md#status-feed.",
+        "parameters": [
+          { "name": "project", "in": "query", "required": false, "schema": { "type": "string" }, "description": "On a hub, reads the served folder that holds this project. Ignored outside a hub." }
+        ],
         "responses": {
           "200": {
             "description": "The status feed",
@@ -3854,6 +3876,7 @@
               }
             }
           },
+          "400": { "$ref": "#/components/responses/BadRequest" },
           "500": {
             "$ref": "#/components/responses/InternalError"
           }
@@ -3864,6 +3887,9 @@
       "get": {
         "summary": "Tickets waiting for the server's user",
         "description": "The count and configured waiting statuses the `waiting_for_you` SSE event sends, without the stream (DEV-1487). See docs/help/sse.md.",
+        "parameters": [
+          { "name": "project", "in": "query", "required": false, "schema": { "type": "string" }, "description": "On a hub, reads the served folder that holds this project. Ignored outside a hub." }
+        ],
         "responses": {
           "200": {
             "description": "The count of tickets waiting for the server's user",
@@ -3877,6 +3903,7 @@
               }
             }
           },
+          "400": { "$ref": "#/components/responses/BadRequest" },
           "500": {
             "$ref": "#/components/responses/InternalError"
           }
@@ -3899,7 +3926,8 @@
                 }
               }
             }
-          }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" }
         }
       }
     },
@@ -3922,6 +3950,7 @@
               }
             }
           },
+          "400": { "$ref": "#/components/responses/BadRequest" },
           "500": {
             "$ref": "#/components/responses/InternalError"
           }
@@ -3977,6 +4006,7 @@
               }
             }
           },
+          "400": { "$ref": "#/components/responses/BadRequest" },
           "500": {
             "$ref": "#/components/responses/InternalError"
           }
@@ -4093,6 +4123,7 @@
               }
             }
           },
+          "400": { "$ref": "#/components/responses/BadRequest" },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
@@ -4118,7 +4149,8 @@
         "summary": "Read the global active backlog order",
         "description": "Projects .tasks/@sprints/backlog.yml onto currently eligible tasks and appends unlisted IDs by project, then number. Missing metadata is an implicit default, not a write. Does not return a filtered/page replacement list or change task files.",
         "parameters": [
-          { "$ref": "#/components/parameters/HubReadFolder" }
+          { "$ref": "#/components/parameters/HubReadFolder" },
+          { "name": "project", "in": "query", "required": false, "schema": { "type": "string" }, "description": "On a hub, reads the served folder that holds this project. Ignored outside a hub." }
         ],
         "responses": {
           "200": {"description": "Full active backlog sequence", "content": {"application/json": {"schema": {"type": "object", "properties": {"data": {"$ref": "#/components/schemas/TaskOrderResponse"}}, "required": ["data"]}}}},
@@ -5009,6 +5041,7 @@
               }
             }
           },
+          "400": { "$ref": "#/components/responses/BadRequest" },
           "500": {
             "$ref": "#/components/responses/InternalError"
           }
@@ -5029,7 +5062,8 @@
               "enum": ["logo", "logo-dark", "icon", "theme.css"]
             },
             "description": "theme.css serves the repository skin reduced to theme variables (an empty stylesheet without one)."
-          }
+          },
+          { "name": "v", "in": "query", "required": false, "schema": { "type": "string" }, "description": "Any value: a new one gets past the browser's cache." }
         ],
         "responses": {
           "200": {
@@ -5046,6 +5080,7 @@
           "304": {
             "description": "Not Modified"
           },
+          "400": { "$ref": "#/components/responses/BadRequest" },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },

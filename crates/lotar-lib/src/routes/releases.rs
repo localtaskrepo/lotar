@@ -13,7 +13,7 @@ use crate::storage::release::Release;
 const MAX_BACKLOG_IDS: usize = 100;
 
 pub(super) fn register(api_server: &mut ApiServer) {
-    api_server.register_handler("GET", "/api/releases/list", |req: &HttpRequest| {
+    api_server.register_read("/api/releases/list", &["project", "folder"], |req: &HttpRequest| {
         let mut releases = Vec::new();
         for (resolver, folder) in try_response!(hub::record_folders(req)) {
             match ReleaseService::list_items(&Storage { root_path: resolver.path }) {
@@ -25,7 +25,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
         ok_json(200, json!({"data": payload}))
     });
 
-    api_server.register_handler("GET", "/api/releases/get", |req: &HttpRequest| {
+    api_server.register_read("/api/releases/get", &["release", "id", "folder", "project"], |req: &HttpRequest| {
         let Some(reference) = req.query.get("release").or_else(|| req.query.get("id")) else {
             return bad_request("Missing release parameter".to_string());
         };

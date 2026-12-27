@@ -143,7 +143,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
 
     // GET /api/tasks/values[?project=PREFIX]
 
-    api_server.register_handler("GET", "/api/tasks/values", |req: &HttpRequest| {
+    api_server.register_read("/api/tasks/values", &["project"], |req: &HttpRequest| {
         let resolver = try_response!(resolve_tasks_dir());
         let project = match req.query.get("project").map(|v| v.trim()).filter(|v| !v.is_empty()) {
             Some(name) => {
@@ -221,7 +221,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
 
     // GET /api/tasks/get?id=ID[&project=PREFIX][&include_deleted=true]
 
-    api_server.register_handler("GET", "/api/tasks/get", |req: &HttpRequest| {
+    api_server.register_read("/api/tasks/get", &["id", "project", "include_deleted"], |req: &HttpRequest| {
         let id = match req.query.get("id") {
             Some(v) if !v.is_empty() => v.clone(),
             _ => return bad_request("Missing id".into()),
@@ -256,7 +256,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
 
     // GET /api/tasks/suggest?q=TEXT[&project=PREFIX][&limit=N]
 
-    api_server.register_handler("GET", "/api/tasks/suggest", |req: &HttpRequest| {
+    api_server.register_read("/api/tasks/suggest", &["q", "project", "limit"], |req: &HttpRequest| {
         let limit = try_response!(query_limit(req, None)).unwrap_or(20);
         let resolver = try_response!(resolve_tasks_dir());
         let storage = read_storage(&resolver);

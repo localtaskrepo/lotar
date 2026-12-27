@@ -5,14 +5,14 @@ use crate::services::branding_service::{self, BrandingFileError, BrandingImage};
 pub(super) fn register(api_server: &mut ApiServer) {
     // GET /api/branding -> what the UI should show, with URLs for the images
     // that can actually be served and the reason for those that cannot.
-    api_server.register_handler("GET", "/api/branding", |_req: &HttpRequest| {
+    api_server.register_read("/api/branding", &[], |_req: &HttpRequest| {
         let resolver = try_response!(resolve_tasks_dir());
         let config = try_response!(load_merged_config(&resolver));
         ok_json(200, json!({"data": branding_response(&resolver, &config)}))
     });
 
     // GET /api/branding/{image} -> the configured logo, dark logo or icon.
-    api_server.register_prefix_handler("GET", "/api/branding/{image}", |req: &HttpRequest| {
+    api_server.register_prefix_read("/api/branding/{image}", &["v"], |req: &HttpRequest| {
         let slug = req.path.trim_end_matches('/').rsplit('/').next().unwrap_or_default();
         if slug == "theme.css" {
             return serve_skin(req);

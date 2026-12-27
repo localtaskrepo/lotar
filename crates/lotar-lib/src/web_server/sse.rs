@@ -8,12 +8,7 @@ pub(super) fn handle_sse_connection(mut stream: &TcpStream, query: &HashMap<Stri
     // A prefix two served folders hold fails closed, as every hub request does.
     if let Some(conflict) = hub.as_ref().and_then(|hub| hub.conflict()) {
         let body = serde_json::json!({"error": {"code": "CONFLICT", "message": conflict}}).to_string();
-        let response = format!(
-            "HTTP/1.1 409 Conflict\r\nContent-Type: application/json\r\n{SECURITY_HEADERS}Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
-            body.len()
-        );
-        let _ = stream.write_all(response.as_bytes());
-        let _ = stream.flush();
+        write_json_error(stream, 409, &body);
         return;
     }
 

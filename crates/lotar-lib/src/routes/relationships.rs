@@ -79,7 +79,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
         }
     });
 
-    api_server.register_handler("GET", "/api/relationships/check", |req| {
+    api_server.register_read("/api/relationships/check", &["project"], |req| {
         let project = match query_text(req, "project") {
             Ok(project) => project,
             Err(response) => return response,
@@ -95,7 +95,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
     });
 
     // Tasks in other repos (DEV-386) for the task panel, read now.
-    api_server.register_handler("GET", "/api/relationships/cross-repo", |req| {
+    api_server.register_read("/api/relationships/cross-repo", &["refs", "project"], |req| {
         let refs: Vec<String> =
             req.query.get("refs").map(|raw| raw.split(',').map(str::trim).filter(|value| !value.is_empty()).map(str::to_string).collect()).unwrap_or_default();
         if refs.len() > MAX_CROSS_REPO_REFS {
