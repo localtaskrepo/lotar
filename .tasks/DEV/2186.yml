@@ -5,12 +5,14 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T22:51:39.016854+00:00
-modified: 2026-12-27T23:18:30.527589+00:00
+modified: 2026-12-28T00:10:55.973787+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-2185
   - DEV-2169
+  - DEV-2182
+  - DEV-2187
 comments:
 - date: 2026-12-27T22:56:44.871741+00:00
   author: claude
@@ -68,6 +70,31 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-2186` onto `main` conflicts in `docs/help/sprints.md`; lotar aborted the rebase, `agent/DEV-2186` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-28T00:10:52.866293+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `7f99c15bc` on `main`.
+
+    - **Conflict** in `docs/help/sprints.md`, one sentence: main (DEV-2182) reworded the `move` clause, the branch the `--cleanup-missing` clause. Kept both edits.
+    - **Main moved** (DEV-2187) during the first CI run; rebased again, reran CI on the new commit `2d75a5fff`: all jobs passed (https://github.com/localtaskrepo/lotar/actions/runs/52188902585). `merge/DEV-2186` deleted.
+    - **Lotar files:** the main checkout's `.tasks` changes amended into the merge commit, as the merge steps say.
+    - **Trust:** not needed; no rules or config changed.
+    - **Pushed:** `826cc5970..7f99c15bc`. No follow-up work left.
+  report:
+    commits:
+    - hash: 7f99c15bc
+      what: sprint delete names the tasks it takes out; help fixed
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/52188902585
+    - command: npm run -s test:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/52188902585
+    - command: npm run -s smoke
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/52188902585
+  job: job-20261227T230418.765Z-7
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3bcaa07dc9f12a8e8a230246f7a27eaecefaf2b6b40ee984db44606ad0743a22
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af0b68010ad42331fed38ba45fb6e057751241b94d86f1b23a3559a0b9f3d1d18
@@ -181,4 +208,9 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3ebbe258eb95f3fcfc2f2832f82a494a6d115f548b0ba91840726e3782ddcca8
+- at: 2026-12-28T00:10:55.973787+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2182","DEV-2187"]}'
 fix_provider: claude

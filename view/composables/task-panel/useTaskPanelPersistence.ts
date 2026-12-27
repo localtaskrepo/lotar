@@ -492,6 +492,8 @@ export function useTaskPanelPersistence(options: UseTaskPanelPersistenceOptions)
                     options.form.title = options.task.title
                     return
                 }
+                // A stored title can have outer spaces: left as it is, it is no edit (DEV-2191).
+                if (options.form.title === options.task.title) return
                 if (options.form.title.trim() === options.task.title) return
                 patch.title = options.form.title.trim()
                 break
@@ -513,12 +515,11 @@ export function useTaskPanelPersistence(options: UseTaskPanelPersistenceOptions)
                 if (options.form.assignee.trim() === (options.task.assignee || '')) return
                 patch.assignee = options.form.assignee.trim() || null
                 break
-            case 'due_date': {
-                const due = fromDateInputValue(options.form.due_date)
-                if (due === (options.task.due_date || null)) return
-                patch.due_date = due
+            case 'due_date':
+                // The input shows only the day of a stored due date with a time (DEV-2191).
+                if (options.form.due_date === toDateInputValue(options.task.due_date)) return
+                patch.due_date = fromDateInputValue(options.form.due_date)
                 break
-            }
             case 'effort':
                 if ((options.form.effort || '') === (options.task.effort || '')) return
                 patch.effort = options.form.effort || null

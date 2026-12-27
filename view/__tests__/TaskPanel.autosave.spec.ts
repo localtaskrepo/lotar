@@ -637,3 +637,70 @@ describe('TaskPanel no-op mutation guards (DEV-102)', () => {
         wrapper.unmount()
     })
 })
+
+describe('TaskPanel due date and title left without an edit (DEV-2191)', () => {
+    async function open(extra: Record<string, unknown>) {
+        currentTask = task('A-1', 'A-1', extra)
+        const wrapper = panel('A-1')
+        await flushPromises()
+        api.updateTask.mockClear()
+        return wrapper
+    }
+
+    async function visit(wrapper: VueWrapper, selector: string, value?: string) {
+        const input = wrapper.get(selector)
+        await input.trigger('focus')
+        if (value !== undefined) await input.setValue(value)
+        await input.trigger('blur')
+        await flushPromises()
+        return input.element as HTMLInputElement
+    }
+
+    const due = 'input[aria-label="Due date"]'
+    const title = 'input[placeholder="Title"]'
+
+    // The UI tests run in America/Los_Angeles (view/vitest.config.ts).
+    it.each([
+        ['UTC', '2026-12-30T15:04:05+00:00', '2026-12-30'],
+        ['UTC, a day later than the local day', '2026-12-30T03:00:00Z', '2026-12-29'],
+        ['an offset', '2026-12-30T15:04:05+02:00', '2026-12-30'],
+        ['an offset, a day later than the local day', '2026-12-30T08:00:00+09:00', '2026-12-29'],
+        ['no time', '2026-12-30', '2026-12-30'],
+    ])('sends nothing for a due date with %s', async (_name, stored, shown) => {
+        const wrapper = await open({ due_date: stored })
+        const input = await visit(wrapper, due)
+        expect(input.value).toBe(shown)
+        expect(api.updateTask).not.toHaveBeenCalled()
+    })
+
+    it.each([
+        ['another day', '2026-12-31', '2026-12-31'],
+        ['no day', '', null],
+    ])('saves %s picked over a due date with a time', async (_name, picked, saved) => {
+        const wrapper = await open({ due_date: '2026-12-30T15:04:05+00:00' })
+        await visit(wrapper, due, picked)
+        expect(api.updateTask).toHaveBeenCalledExactlyOnceWith('A-1', { due_date: saved })
+    })
+
+    it('sends nothing for a stored title with outer spaces', async () => {
+        const wrapper = await open({ title: '  Spaced  ' })
+        await visit(wrapper, title)
+        expect(api.updateTask).not.toHaveBeenCalled()
+    })
+
+    it.each([
+        ['  Edited  ', 'Edited'],
+        ['Spaced', 'Spaced'],
+    ])('saves the title edited to "%s" trimmed', async (typed, saved) => {
+        const wrapper = await open({ title: '  Spaced  ' })
+        await visit(wrapper, title, typed)
+        expect(api.updateTask).toHaveBeenCalledExactlyOnceWith('A-1', { title: saved })
+    })
+
+    it('puts the stored title back when it is emptied', async () => {
+        const wrapper = await open({ title: '  Spaced  ' })
+        const input = await visit(wrapper, title, '   ')
+        expect(input.value).toBe('  Spaced  ')
+        expect(api.updateTask).not.toHaveBeenCalled()
+    })
+})

@@ -127,7 +127,8 @@ export function useTaskPanelExternalSync(options: UseTaskPanelExternalSyncOption
         const form = options.form
         switch (field) {
             case 'title':
-                return (form.title || '').trim()
+                // A stored title can have outer spaces: left as it is, it is no edit (DEV-2191).
+                return form.title === options.task.title ? form.title : (form.title || '').trim()
             case 'description':
                 return form.description || ''
             case 'reporter':

@@ -165,6 +165,17 @@ describe('TaskPanel outside edits (DEV-263)', () => {
         expect(vm.form.title).toBe('Original title')
     })
 
+    it('takes an outside title while the stored one with outer spaces is untouched (DEV-2191)', async () => {
+        server = { ...server, title: '  Spaced  ' }
+        const wrapper = await openPanel()
+        const vm = wrapper.vm as any
+
+        await outsideEdit({ title: 'Renamed by CLI' })
+
+        expect(vm.form.title).toBe('Renamed by CLI')
+        expect(wrapper.find('[data-testid="task-panel-conflict"]').exists()).toBe(false)
+    })
+
     it('holds a conflicting edit back and keeps it when asked', async () => {
         const wrapper = await openPanel()
         const vm = wrapper.vm as any
