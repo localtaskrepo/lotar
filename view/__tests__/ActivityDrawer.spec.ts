@@ -64,6 +64,20 @@ describe('ActivityDrawer', () => {
         wrapper.unmount()
     })
 
+    it('names a changed custom field without its history prefix, and says when it was removed (DEV-2007)', async () => {
+        const changes = [
+            { kind: 'custom', field: 'field:foo_bar', old: 'qux', new: 'zzz' },
+            { kind: 'custom', field: 'field:n', old: '3' },
+        ]
+        const item = { ...feedItem('a', 'DEV-1', 'edit'), history: [{ at: '2026-09-13T10:00:00Z', changes }] }
+        feedMock.mockResolvedValue([item])
+        const wrapper = mountDrawer()
+        await flushPromises()
+        expect(wrapper.findAll('.change-label').map((label) => label.text())).toEqual(['foo_bar', 'n'])
+        expect(wrapper.findAll('.change-values').map((values) => values.text())).toEqual(['qux → zzz', '3 → (cleared)'])
+        wrapper.unmount()
+    })
+
     it('does not fetch while closed', async () => {
         feedMock.mockResolvedValue([])
         const wrapper = mountDrawer(false)

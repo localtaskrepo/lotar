@@ -208,6 +208,12 @@ repairs preserve the retained spelling, and missing-mirror repairs do not normal
 other entries in that field. Batch repair may perform combined normalization.
 If inputs changed, obtain and review a fresh preview.
 
+A custom field change is recorded per field, as `field:<name>` with that
+field's old and new value only: a field set for the first time has no old
+value, a removed one no new value. `lotar task timeline` shows it as
+`foo qux → zzz`. Older entries named `custom_fields` hold all of the ticket's
+custom fields before and after the edit, and stay as written.
+
 Relationship history stores only the added and removed values, and description
 history only a line count such as `+3 -1 lines`: `lotar task diff` and
 `lotar task at` show the full texts from git. A batch repair also previews and

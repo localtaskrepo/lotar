@@ -67,7 +67,7 @@
                   class="change"
                 >
                   <span class="change-kind" :class="'change-kind--' + change.kind">{{ formatKind(change.kind) }}</span>
-                  <span class="change-label">{{ change.field }}</span>
+                  <span class="change-label">{{ customFieldOfChange(change.field) ?? change.field }}</span>
                   <span v-if="change.old || change.new" class="change-values">
                     <template v-if="change.old && change.new"
                       >{{ change.old }} → <strong>{{ change.new }}</strong></template
@@ -75,7 +75,7 @@
                     <template v-else-if="change.new"
                       ><strong>{{ change.new }}</strong></template
                     >
-                    <template v-else>{{ change.old }}</template>
+                    <template v-else>{{ change.old }} → (cleared)</template>
                   </span>
                 </li>
               </ul>
@@ -96,7 +96,7 @@ import IconGlyph from './IconGlyph.vue'
 import ReloadButton from './ReloadButton.vue'
 import UiButton from './UiButton.vue'
 import UiModal from './UiModal.vue'
-import { titleCase } from '../utils/text'
+import { customFieldOfChange, titleCase } from '../utils/text'
 
 const props = defineProps<{ open: boolean }>()
 defineEmits<{ (e: 'close'): void }>()
@@ -333,6 +333,8 @@ watch(
 }
 
 .change-values {
+  min-width: 0;
+  overflow-wrap: anywhere;
   color: var(--color-muted);
 }
 

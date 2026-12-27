@@ -595,10 +595,13 @@ pub struct TaskChange {
 }
 
 impl std::fmt::Display for TaskChange {
-    /// "status Todo → Done", "assignee → ana", "assignee ana → (cleared)".
+    /// "status Todo → Done", "assignee → ana", "assignee ana → (cleared)", on
+    /// one line whatever the values hold. A custom field (`field:<name>`) goes
+    /// by its name.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let field = &self.field;
-        match (self.old.as_deref(), self.new.as_deref()) {
+        let one_line = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
+        let field = one_line(self.field.strip_prefix("field:").unwrap_or(&self.field));
+        match (self.old.as_deref().map(one_line), self.new.as_deref().map(one_line)) {
             (Some(old), Some(new)) => write!(f, "{field} {old} → {new}"),
             (None, Some(new)) => write!(f, "{field} → {new}"),
             (Some(old), None) => write!(f, "{field} {old} → (cleared)"),

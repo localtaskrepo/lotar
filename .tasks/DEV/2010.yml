@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T06:34:32.415179+00:00
-modified: 2026-12-27T06:59:27.014062+00:00
+modified: 2026-12-27T07:22:19.562415+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -81,6 +81,33 @@ comments:
       result: passed
     next: Merge
   job: job-20261227T065514.699Z-5
+- date: 2026-12-27T07:22:18.229683+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2010` is in `main`.
+
+    - Rebased `agent/DEV-2010` onto `main` (`1336991d0051`): `68218ef11f2d`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 22 min on `68218ef11f2d`: https://github.com/localtaskrepo/lotar/actions/runs/52072117052
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2010` onto `main` (`92e1b23b6647`): `ab9260f76280`
+    - The CI run passed on `68218ef11f2d`, and the rebase onto `main` was clean: `ab9260f76280` landed without a new run
+    - Fast-forwarded `main` to `ab9260f76280`
+    - Amended the pending `.tasks` changes into the merged commit: `a5dd92759d83`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: a5dd92759
+      what: DEV-2010 lotar scan reports every known TODO as updated in JSON when nothing changed, and moves a ticket's code reference without saying so in text
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52072117052, on `68218ef11f2d` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52072117052, on `68218ef11f2d` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52072117052, on `68218ef11f2d` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2bab1de264cf181559b304b03fbbfd3e272ececa604e36614b6190d4bd78b833
 - attachment: scan-after-dark-1440.601c5f279209cc48df9e367bb1ccb7fa.png
@@ -121,6 +148,7 @@ tags:
 - cli
 - spare
 - ui
+- live-pending
 history:
 - at: 2026-12-27T06:34:36.639458+00:00
   actor: claude
@@ -258,4 +286,10 @@ history:
   - field: tags
     old: cli, spare, ui, review-passed
     new: cli, spare, ui
+- at: 2026-12-27T07:22:19.562415+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare, ui
+    new: cli, spare, ui, live-pending
 fix_provider: claude

@@ -361,17 +361,8 @@ impl TaskService {
             .then(|| task.custom_fields.iter().filter(|(key, _)| key.trim().is_empty()).map(|(key, value)| (key.clone(), value.clone())).collect());
         let resolved = validation::resolve_custom_fields(&fields, config, nameless.as_ref())
             .map_err(|err| LoTaRError::ValidationError(format!("{err} Set or drop it for the move (CLI: --field name=value, or --field name= to drop it).")))?;
-        let show = |value: Option<&crate::types::CustomFieldValue>| {
-            value.map(|value| match value.as_str() {
-                Some(text) => text.to_string(),
-                None => serde_json::to_string(value).unwrap_or_default(),
-            })
-        };
-        let mut keys: Vec<&String> = task.custom_fields.keys().chain(resolved.keys()).collect();
-        keys.sort();
-        keys.dedup();
-        for key in keys {
-            note(&format!("field:{key}"), show(task.custom_fields.get(key)), show(resolved.get(key)));
+        for change in super::custom_field_history::changes(&task.custom_fields, &resolved) {
+            note(&change.field, change.old, change.new);
         }
         task.custom_fields = resolved;
         Ok(changes)

@@ -25,8 +25,7 @@ const SHOWN_CHARS: usize = 300;
 impl std::fmt::Display for RuleChange {
     /// "Automation rule 'x' changed DEV-1: status Todo → Done", on one line.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let change = self.change.to_string();
-        let mut shown = change.split_whitespace().collect::<Vec<_>>().join(" ");
+        let mut shown = self.change.to_string();
         if let Some((end, _)) = shown.char_indices().nth(SHOWN_CHARS) {
             shown.truncate(end);
             shown.push('…');

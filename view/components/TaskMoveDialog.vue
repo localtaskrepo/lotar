@@ -81,6 +81,7 @@ import { computed, ref, watch } from 'vue'
 import { api } from '../api/client'
 import type { TaskMoveRequest, TaskMoveResponse } from '../api/types'
 import { formatProjectLabel } from '../utils/projectLabels'
+import { customFieldOfChange } from '../utils/text'
 import IconGlyph from './IconGlyph.vue'
 import UiButton from './UiButton.vue'
 import UiModal from './UiModal.vue'
@@ -125,7 +126,8 @@ function projectLabel(project: { prefix: string; name?: string | null }) {
 }
 
 function fieldLabel(field: string) {
-  if (field.startsWith('field:')) return field.slice('field:'.length)
+  const customField = customFieldOfChange(field)
+  if (customField !== null) return customField
   return field === 'type' ? 'Type' : field.charAt(0).toUpperCase() + field.slice(1)
 }
 

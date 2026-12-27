@@ -101,4 +101,31 @@ describe.concurrent('Task timeline (DEV-518)', () => {
             await workspace.dispose();
         }
     });
+
+    it('names the custom field an edit changed, with its old and new value (DEV-2007)', async ({ expect }) => {
+        const workspace = await SmokeWorkspace.create({ name: 'ui-custom-field-history-' });
+        try {
+            const created = await workspace.addTask('Custom field fixture', {
+                args: ['--field', 'foo_bar=qux', '--field', 'n=3'],
+            });
+            await workspace.runLotar(['task', 'edit', created.id, '--field', 'foo_bar=zzz']);
+
+            const server = await startLotarServer(workspace);
+            try {
+                await withPage('about:blank', async (page) => {
+                    await page.goto(`${server.url}/task/${created.id}`);
+                    await page.getByRole('tab', { name: 'Timeline', exact: true }).click();
+                    const change = page.locator('.task-panel__history-change', { hasText: 'zzz' });
+                    await expect.poll(() => change.count()).toBe(1);
+                    expect(await change.locator('strong').textContent()).toBe('foo_bar');
+                    expect(await change.locator('.task-panel__history-old').textContent()).toBe('qux');
+                    expect(await change.locator('.task-panel__history-new').textContent()).toBe('zzz');
+                });
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
 });

@@ -2,6 +2,7 @@ pub mod attachment_metadata;
 pub mod attachment_previews;
 pub mod attachment_service;
 pub mod completion;
+pub mod custom_field_history;
 pub mod description_edit;
 pub mod epic;
 pub mod external_tasks;

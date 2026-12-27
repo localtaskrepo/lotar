@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T07:01:17.947969+00:00
-modified: 2026-12-27T07:20:40.245630+00:00
+modified: 2026-12-27T07:22:58.749499+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -34,11 +34,11 @@ description: |-
 
   ## Done when
 
-  - [ ] The window of a closed sprint in `lotar sprint list` ends at its recorded close; the close wins over the planned end
-  - [ ] Open, overdue, pending and reopened sprints show the same window as today
-  - [ ] The JSON of `lotar sprint list` gives the close time in a new field, left out while the sprint is open; `ends_at` and `computed_end` keep their meaning
-  - [ ] Tests cover a sprint closed early, one closed late and a reopened one, in text and JSON
-  - [ ] `docs/help/sprints.md` says which end the list shows; `docs/openapi.json` and `view/api/types.ts` match if a REST answer changes
+  - [x] The window of a closed sprint in `lotar sprint list` ends at its recorded close; the close wins over the planned end
+  - [x] Open, overdue, pending and reopened sprints show the same window as today
+  - [x] The JSON of `lotar sprint list` gives the close time in a new field, left out while the sprint is open; `ends_at` and `computed_end` keep their meaning
+  - [x] Tests cover a sprint closed early, one closed late and a reopened one, in text and JSON
+  - [x] `docs/help/sprints.md` says which end the list shows; `docs/openapi.json` and `view/api/types.ts` match if a REST answer changes
 tags:
 - cli
 - spare
@@ -75,3 +75,28 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2016"]}'
+- at: 2026-12-27T07:22:57.609085+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T07:22:57.880905+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T07:22:58.143428+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T07:22:58.460583+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T07:22:58.749499+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines

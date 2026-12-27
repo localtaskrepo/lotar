@@ -58,6 +58,11 @@ export function foldText(text: string): string {
     return out
 }
 
+/** The custom field a history change names (`field:<name>`), or null for a built-in field. */
+export function customFieldOfChange(field: string): string | null {
+    return field.startsWith('field:') ? field.slice('field:'.length) : null
+}
+
 /** Capitalize the first character of a string. */
 export function titleCase(value: string): string {
     return value ? value.charAt(0).toUpperCase() + value.slice(1) : value

@@ -37,6 +37,9 @@ pub struct ActivityFeedItem {
 }
 
 fn classify_change(field: &str) -> &'static str {
+    if field.starts_with("field:") {
+        return "custom";
+    }
     let lower = field.to_lowercase();
     if lower == "created" {
         return "created";
@@ -947,4 +950,12 @@ fn feed_values_are_cut_only_when_longer_than_the_limit() {
     assert_eq!(feed_value(value(199)), value(199));
     assert_eq!(feed_value(value(200)), value(200));
     assert_eq!(feed_value(value(201)), Some(format!("{}…", "é".repeat(199))));
+}
+
+#[cfg(test)]
+#[test]
+fn a_custom_field_is_custom_whatever_its_name() {
+    for name in ["field:foo", "field:due", "field:status", "custom_fields"] {
+        assert_eq!(classify_change(name), "custom", "{name}");
+    }
 }

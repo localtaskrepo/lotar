@@ -3,7 +3,7 @@ import { formatDateTime } from '../../utils/date'
 import { onScopeDispose, ref } from 'vue'
 import { api } from '../../api/client'
 import { errorMessage } from '../../utils/errors'
-import { titleCase } from '../../utils/text'
+import { customFieldOfChange, titleCase } from '../../utils/text'
 
 export interface CommitEntry {
     commit: string
@@ -73,6 +73,9 @@ export function useTaskPanelActivity(): TaskPanelActivityApi {
 
     const formatFieldName = (value: string) => {
         if (!value) return ''
+        // A custom field shows its name as it is written (DEV-2007).
+        const customField = customFieldOfChange(value)
+        if (customField !== null) return customField
         return value
             .split(/[_\s]+/)
             .filter(Boolean)

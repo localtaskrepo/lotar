@@ -1999,9 +1999,7 @@ impl TaskService {
         if let Some(v) = parsed.custom_fields
             && t.custom_fields != v
         {
-            let old_yaml = serde_yaml_ng::to_string(&t.custom_fields).ok();
-            let new_yaml = serde_yaml_ng::to_string(&v).ok();
-            record_change(&mut changes, "custom_fields", old_yaml, new_yaml.clone());
+            changes.extend(super::custom_field_history::changes(&t.custom_fields, &v));
             t.custom_fields = v;
         }
 
