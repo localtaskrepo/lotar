@@ -1,11 +1,11 @@
 title: lotar list assignee:none finds no unassigned tickets, and -assignee:none doesn't leave them out
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T03:16:15.842510+00:00
-modified: 2026-12-27T03:31:16.581208+00:00
+modified: 2026-12-27T03:34:53.498362+00:00
 effort: 2.25pt
 relationships:
   depends_on:
@@ -54,6 +54,29 @@ comments:
       reason: the merge runs them
     next: Review, then merge
   job: job-20261227T032624.428Z-13
+- date: 2026-12-27T03:34:34.219879+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Read `1ab299d4b` (`main..HEAD`, 13 files) against DEV-1961, DEV-1954 and recent `main` commits (`335b289d7`).
+    - All "Done when" items hold: `is_unassigned` in `crates/lotar-core/src/utils/member.rs` reuses `names_nobody`, leaves `@none` for agent profiles, and is used in both `TaskQueryInput::resolve_as` (`crates/lotar-tasks/src/services/task_list.rs`) and `TaskService::filter_assignees` (`crates/lotar-tasks/src/services/task_service.rs`) so CLI, REST, CSV export, MCP, exclusions (`-assignee:none`) and old `none`/`unassigned` tickets all match.
+    - Docs and tool help agree (`docs/help/list.md`, `docs/help/mcp-tools.md`, `docs/openapi.json`, API quick references, MCP `task_list`, CLI `--assignee`).
+    - Reran targeted Rust nextest, UI unit specs, Playwright smoke specs (`smoke/tests/ui.assignee-none.smoke.spec.ts`, `ui.filter-autocomplete.smoke.spec.ts`) and all lint checks; all passed with a clean working tree.
+    - Findings: none. Tickets filed: none.
+  report:
+    checks:
+    - command: worktree.ts create
+      result: passed
+    - command: cargo nextest run (dev230, dev231, member, assignee, openapi, task_list, graph)
+      result: passed
+    - command: 'vitest view (useFilterGrammar, useFilterBuilder, SmartListChips, docLinks: 270 tests)'
+      result: passed
+    - command: 'vitest smoke (ui.assignee-none, ui.filter-autocomplete: 3 tests)'
+      result: passed
+    - command: lint (frontend, oxlint, eslint, fmt, clippy, workflows, gates)
+      result: passed
+  job: job-20261227T033058.967Z-15
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab2f862d12620e45046b36bbc6319866016808c5b56751ce558f76a3286b2677e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaef2ae0b6baf5de4c22fd9c6631b9942db81c9943d402d6800924fe0d74d4ee4
@@ -189,4 +212,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaef2ae0b6baf5de4c22fd9c6631b9942db81c9943d402d6800924fe0d74d4ee4
+- at: 2026-12-27T03:34:35.580244+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, review-passed
+- at: 2026-12-27T03:34:53.498362+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, spare, review-passed
+    new: cli, spare
 fix_provider: claude

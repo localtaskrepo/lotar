@@ -11,9 +11,11 @@ use crate::services::task_list::{FieldSum, QueryFolder, TaskQueryInput, sum_fiel
 use crate::storage::DeletionFilter;
 use crate::storage::layout::ArchiveFilter;
 use crate::utils::project::{existing_project, find_project_here_or_nested};
+use crate::utils::search_syntax::UnknownKey;
 use crate::utils::text_search::{SearchQuery, Searchable};
 use crate::workspace::{TasksDirectoryResolver, TasksDirectorySource};
 use jiff::Timestamp;
+use std::collections::BTreeSet;
 
 /// Handler for `lotar list`: maps the flags onto the shared task query
 /// (DEV-230), then pages and prints the result.
@@ -49,12 +51,22 @@ impl CommandHandler for SearchHandler {
         renderer.log_debug("list: executing search");
         let tasks = crate::services::task_list::run(&ctx.storage, &query, Timestamp::now());
         let rows: Vec<ListRow> = tasks.into_iter().map(|(id, task)| ListRow { repo: None, id, task }).collect();
-        Self::warn_missing_ids(query.options.search.as_ref(), &rows, renderer, |input| {
+        let find = |input: TaskQueryInput| -> LoTaRResult<Vec<ListRow>> {
             let query = input.resolve(&ctx.config, resolver.path.as_path()).map_err(|e| e.cli_message())?;
             let tasks = crate::services::task_list::run(&ctx.storage, &query, Timestamp::now());
             Ok(tasks.into_iter().map(|(id, task)| ListRow { repo: None, id, task }).collect())
-        });
-        Self::print_page(&args, project, resolver, renderer, rows, &[&query.config], None)
+        };
+        Self::warn_missing_ids(query.options.search.as_ref(), &rows, renderer, find);
+        let mut hints = Self::unknown_filter_hints(&args, renderer, &[&query.config], rows.is_empty());
+        let scope = query.filter.project.as_deref();
+        hints.extend(Self::absent_field_hints(
+            &args,
+            renderer,
+            rows.is_empty(),
+            || scope_configs(scope, resolver),
+            |input| find(TaskQueryInput { project: scope.map(str::to_string), ..input }),
+        ));
+        Self::print_page(&args, project, resolver, renderer, rows, hints, None)
     }
 }
 
@@ -109,8 +121,10 @@ impl SearchHandler {
         let search = input.text.as_deref().map(SearchQuery::parse);
         // Every repo again, also those a `project` filter left out.
         Self::warn_missing_ids(search.as_ref(), &rows, renderer, |input| rows_of(&AllRepos::open(resolver, None)?, &input));
+        let mut hints = Self::unknown_filter_hints(&args, renderer, &repos.configs(), rows.is_empty());
+        hints.extend(Self::absent_field_hints(&args, renderer, rows.is_empty(), || repos.project_configs(), |input| rows_of(&repos, &input)));
         let warnings = std::mem::take(&mut repos.warnings);
-        Self::print_page(&args, project, resolver, renderer, rows, &repos.configs(), Some(warnings))
+        Self::print_page(&args, project, resolver, renderer, rows, hints, Some(warnings))
     }
 
     /// Name the IDs of an `id:A,B` list that no task has (DEV-1627). `find`
@@ -156,7 +170,7 @@ impl SearchHandler {
         resolver: &TasksDirectoryResolver,
         renderer: &crate::output::OutputRenderer,
         rows: Vec<ListRow>,
-        configs: &[&ResolvedConfig],
+        hints: Vec<String>,
         warnings: Option<Vec<String>>,
     ) -> LoTaRResult<()> {
         let total_matching = rows.len();
@@ -166,7 +180,6 @@ impl SearchHandler {
         let (offset, limit) = Self::resolve_pagination(args)?;
         let (start, end) = crate::utils::pagination::slice_bounds(total_matching, offset, limit);
         let page = rows.into_iter().skip(start).take(end - start).collect();
-        let hints = Self::unknown_filter_hints(args, renderer, configs, total_matching == 0);
         let any_word = if total_matching == 0 && hints.is_empty() { Self::any_word_command(args, project, resolver) } else { None };
         Self::render_results(renderer, page, total_matching, offset, limit, args.details, &Extras { sums, warnings, any_word });
         for hint in hints {
@@ -182,18 +195,70 @@ impl SearchHandler {
         if matches!(renderer.format, crate::output::OutputFormat::Json) {
             return Vec::new();
         }
-        let fields: Vec<&str> = configs.iter().flat_map(|config| &config.custom_fields.values).map(String::as_str).filter(|name| *name != "*").collect();
-        crate::utils::search_syntax::unknown_keys(&Self::query_text(args), &fields)
+        crate::utils::search_syntax::unknown_keys(&Self::query_text(args), &Self::declared_fields(configs))
             .into_iter()
-            .filter(|unknown| nothing_found || (unknown.excluded && unknown.closest.is_some()))
-            .map(|unknown| {
-                let advice = match unknown.closest {
-                    Some(closest) => format!("Did you mean \"{closest}\"?"),
-                    None => "See the filters: lotar help list".to_string(),
-                };
-                format!("\"{}:\" is no filter, so it was searched as text. {advice}", unknown.key)
-            })
+            .filter(|unknown| Self::is_worth_a_hint(unknown, nothing_found))
+            .map(|unknown| format!("\"{}:\" is no filter, so it was searched as text. {}", unknown.key, Self::filter_advice(&unknown)))
             .collect()
+    }
+
+    /// What to say about `key=value` words whose key no ticket has as a
+    /// field, in the cases of [`Self::unknown_filter_hints`] (DEV-1957).
+    /// `configs` loads the configurations of every listed project, `find`
+    /// answers a query over their tickets. When one fails, the listing still
+    /// stands.
+    fn absent_field_hints(
+        args: &TaskSearchArgs,
+        renderer: &crate::output::OutputRenderer,
+        nothing_found: bool,
+        configs: impl FnOnce() -> LoTaRResult<Vec<ResolvedConfig>>,
+        find: impl FnOnce(TaskQueryInput) -> LoTaRResult<Vec<ListRow>>,
+    ) -> Vec<String> {
+        let text = Self::query_text(args);
+        let undeclared = |fields: &[&str]| {
+            let mut found = crate::utils::search_syntax::undeclared_fields(&text, fields);
+            found.retain(|unknown| nothing_found || unknown.excluded);
+            found
+        };
+        if matches!(renderer.format, crate::output::OutputFormat::Json) || undeclared(&[]).is_empty() {
+            return Vec::new();
+        }
+        let absent = || -> LoTaRResult<Vec<UnknownKey>> {
+            let configs = configs()?;
+            let mut absent = undeclared(&Self::declared_fields(&configs.iter().collect::<Vec<_>>()));
+            absent.retain(|unknown| Self::is_worth_a_hint(unknown, nothing_found));
+            if !absent.is_empty() {
+                // Deleted and archived tickets too: a field only they have isn't misspelled.
+                let rows = find(TaskQueryInput { deletion: DeletionFilter::All, archived: ArchiveFilter::All, ..TaskQueryInput::default() })?;
+                let used: BTreeSet<String> = rows.iter().flat_map(|row| row.task.custom_fields.keys()).map(|name| name.to_lowercase()).collect();
+                absent.retain(|unknown| !used.contains(&unknown.key));
+            }
+            Ok(absent)
+        };
+        match absent() {
+            Ok(absent) => absent.iter().map(|unknown| format!("No ticket here has a field \"{}\". {}", unknown.key, Self::filter_advice(unknown))).collect(),
+            Err(err) => {
+                renderer.log_debug(format_args!("list: could not check the fields of the query: {err}"));
+                Vec::new()
+            }
+        }
+    }
+
+    fn declared_fields<'a>(configs: &[&'a ResolvedConfig]) -> Vec<&'a str> {
+        configs.iter().flat_map(|config| &config.custom_fields.values).map(String::as_str).filter(|name| *name != "*").collect()
+    }
+
+    /// After an empty result every unknown key, else an excluded one that
+    /// looks misspelled, which leaves nothing out.
+    fn is_worth_a_hint(unknown: &UnknownKey, nothing_found: bool) -> bool {
+        nothing_found || (unknown.excluded && unknown.closest.is_some())
+    }
+
+    fn filter_advice(unknown: &UnknownKey) -> String {
+        match &unknown.closest {
+            Some(closest) => format!("Did you mean \"{closest}\"?"),
+            None => "See the filters: lotar help list".to_string(),
+        }
     }
 
     /// The shared query input: the value flags, then the search text in the

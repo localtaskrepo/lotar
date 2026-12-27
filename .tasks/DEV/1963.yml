@@ -1,11 +1,11 @@
 title: lotar stats --until <past day> without --since fails with 'since must be <= until'
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T03:23:55.763648+00:00
-modified: 2026-12-27T03:30:58.691453+00:00
+modified: 2026-12-27T03:34:20.672340+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -40,6 +40,29 @@ comments:
       reason: the merge runs them
     next: Review
   job: job-20261227T032501.702Z-12
+- date: 2026-12-27T03:34:04.014075+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `4728af1cd` on `agent/DEV-1963` against `main` (`335b289d7`), touching `crates/lotar-core/src/utils/time.rs`, `crates/lotar-lib/src/cli/args/stats.rs`, `crates/lotar-lib/tests/dev1788_local_days_test.rs`, and `docs/help/stats.md`, plus `DEV-1963` and related tickets `DEV-1962` and `DEV-1959`.
+    - **Correctness:** `parse_since_until` covers all 7 `lotar stats` subcommands with `--until` (`changed`, `churn`, `authors`, `activity`, `effort --transitions`, `time-in-status`, `status --time-in-status`). Whole-day `--until` spans 30 calendar days including across DST changes; clock-time `--until` shifts 30 calendar days back; neither/since-only/both behave as before; reversed ranges name both flags and local dates; out-of-range early `--until` returns an error without crashing.
+    - **Docs & tests:** `docs/help/stats.md` and `--help` strings in `crates/lotar-lib/src/cli/args/stats.rs` match the behavior; unit and CLI tests cover all `Done when` items.
+    - **Findings:** none; no follow-up tickets filed.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/utils::time|dev1788_local_days_test|stats/)'
+      result: passed
+      reason: 66 passed
+    - command: npm run test:changed
+      result: passed
+      reason: 4 passed in docLinks.spec.ts
+    next: Merge
+  job: job-20261227T033016.633Z-14
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa06449b1d7594054ed99cdcc85425c75945ebe806c8eff7f51b67157d37dfd71
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad0e61f7c174eb55cf27a4f9635c80c37aa305cb3c7b51f1830a337219a342f47
@@ -122,4 +145,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad0e61f7c174eb55cf27a4f9635c80c37aa305cb3c7b51f1830a337219a342f47
+- at: 2026-12-27T03:34:20.421445+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, review-passed
+- at: 2026-12-27T03:34:20.672340+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, spare, review-passed
+    new: cli, spare
 fix_provider: claude

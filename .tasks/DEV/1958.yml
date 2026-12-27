@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T02:50:00.772532+00:00
-modified: 2026-12-27T03:16:05.491472+00:00
+modified: 2026-12-27T03:33:49.638505+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -92,6 +92,33 @@ comments:
     - command: live UI after screenshots & interactive remove (1440/390, light/dark)
       result: passed
   job: job-20261227T031119.142Z-11
+- date: 2026-12-27T03:33:48.272521+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1958` is in `main`.
+
+    - Rebased `agent/DEV-1958` onto `main` (`bf03a94288ef`): `06d77ce9208f`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 16 min on `06d77ce9208f`: https://github.com/localtaskrepo/lotar/actions/runs/52049475452
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1958` onto `main` (`335b289d7bf8`): `4499f454f6bf`
+    - The CI run passed on `06d77ce9208f`, and the rebase onto `main` was clean: `4499f454f6bf` landed without a new run
+    - Fast-forwarded `main` to `4499f454f6bf`
+    - Amended the pending `.tasks` changes into the merged commit: `4bd8dcaba957`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 4bd8dcaba
+      what: 'DEV-1958 Link references: a javascript: address with a tab in it passes the check, and the task panel uses stored links unchecked'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52049475452, on `06d77ce9208f` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52049475452, on `06d77ce9208f` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52049475452, on `06d77ce9208f` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A344c1782db9ee80a486e8fb2f2942f849ca5b4d3113546717c16ce9ed83cfe44
 - attachment: panel-attachments-after-dark-1440.fbbe6004a07421ad9233956fa60483b3.png
@@ -139,6 +166,7 @@ description: |-
 tags:
 - spare
 - ui
+- live-pending
 history:
 - at: 2026-12-27T02:50:16.101256+00:00
   actor: claude
@@ -218,4 +246,10 @@ history:
   - field: tags
     old: spare, ui, review-passed
     new: spare, ui
+- at: 2026-12-27T03:33:49.638505+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, ui
+    new: spare, ui, live-pending
 fix_provider: claude

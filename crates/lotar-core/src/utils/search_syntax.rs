@@ -12,7 +12,8 @@
 //! Both parsers are checked against the shared
 //! cases in `tests/fixtures/search_syntax_cases.json`, so keep them in step.
 
-use super::custom_fields::FINDING_FIELD;
+use super::custom_fields::{FINDING_BUNDLE_FIELD, FINDING_FIELD, FINDING_SEEN_FIELD};
+use super::fields::is_reserved_field;
 use super::text_search::{SearchQuery, fold, typo_distance};
 use std::collections::BTreeMap;
 
@@ -563,7 +564,8 @@ pub fn any_word_query(input: &str) -> Option<String> {
     (parse(&query) == expected && SearchQuery::validate(&expected.text).is_ok()).then_some(query)
 }
 
-/// A `key:value` word whose key is no filter, so it is search text.
+/// A `key:value` word whose key is no filter, so it is search text, or a
+/// `key=value` whose key names an undeclared custom field.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UnknownKey {
     pub key: String,
@@ -604,6 +606,29 @@ pub fn unknown_keys(input: &str, custom_fields: &[&str]) -> Vec<UnknownKey> {
         }
         if !found.iter().any(|known| known.excluded == excluded && known.key.eq_ignore_ascii_case(key)) {
             found.push(UnknownKey { key: key.to_string(), excluded, closest: closest_filter(key, excluded, custom_fields) });
+        }
+    }
+    found
+}
+
+/// The keys of `key=value` filters in `input`, each once, that are no filter,
+/// no built-in field and none of the declared `custom_fields` (DEV-1957).
+/// Where any custom field is allowed, they match only tickets that have one.
+pub fn undeclared_fields(input: &str, custom_fields: &[&str]) -> Vec<UnknownKey> {
+    let own = [FINDING_FIELD, FINDING_SEEN_FIELD, FINDING_BUNDLE_FIELD];
+    // Built-in, but no `key:value` filter.
+    let candidates: Vec<&str> = custom_fields.iter().copied().chain(["reporter"]).collect();
+    let mut found: Vec<UnknownKey> = Vec::new();
+    for filter in parse(input).filters.into_keys() {
+        let term = filter.strip_prefix('-').unwrap_or(&filter);
+        let excluded = term.len() < filter.len();
+        if UNNEGATABLE_KEYS.contains(&term) || SEARCH_KEYS.iter().any(|meta| meta.key == term) {
+            continue;
+        }
+        let key = term.strip_prefix("field:").unwrap_or(term);
+        let known = is_reserved_field(key).is_some() || own.iter().chain(custom_fields).any(|name| name.to_lowercase() == key);
+        if !known && !found.iter().any(|other| other.excluded == excluded && other.key == key) {
+            found.push(UnknownKey { key: key.to_string(), excluded, closest: closest_filter(key, excluded, &candidates) });
         }
     }
     found
@@ -705,6 +730,25 @@ mod tests {
         assert_eq!(unknown_keys("-asignee:bob -asignee:eve", &[]), [excluded("asignee", Some("assignee:"))]);
         // `-archived=` is an error, so it is not proposed.
         assert_eq!(unknown_keys("-archived:all", &[]), [excluded("archived", None)]);
+    }
+
+    #[test]
+    fn undeclared_fields_name_the_closest_filter() {
+        let field = |key: &str, excluded: bool, closest: Option<&str>| UnknownKey { key: key.to_string(), excluded, closest: closest.map(str::to_string) };
+        for (input, expected) in [
+            ("Assigne=bob hub", field("assigne", false, Some("assignee:"))),
+            ("assigne=bob field:assigne=eve", field("assigne", false, Some("assignee:"))),
+            ("-assigne=bob -assigne=eve", field("assigne", true, Some("assignee:"))),
+            ("owner=bob", field("owner", false, Some("owner:"))),
+            ("reportr=bob", field("reportr", false, Some("reporter="))),
+            ("iteraton=w2", field("iteraton", false, Some("Iteration="))),
+            ("q=hub zone=x", field("zone", false, None)),
+        ] {
+            assert_eq!(undeclared_fields(input, &["Iteration"]), [expected], "{input}");
+        }
+        for input in ["hub asignee:bob", "status=todo -mine:no order=asc", "reporter=bob created=x", "iteration=w2 finding_seen=x", "field:\"due\"=friday"] {
+            assert_eq!(undeclared_fields(input, &["Iteration"]), [], "{input}");
+        }
     }
 
     #[test]
