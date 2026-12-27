@@ -49,7 +49,7 @@ A ticket's assignee and reporter take the same values, in the CLI, REST, MCP, qu
 
 - Username, with or without `@`: `john_doe`, `@john_doe` (letters, numbers, underscore, dash and period)
 - Email: `john.doe@example.com`
-- `@me` (resolved to your detected identity; refused when none is found)
+- `@me`, in any letter case (`@Me`, `@ME`): resolved to your detected identity; refused when none is found. `me` without the `@` is a username
 - `@<agent profile>`: `@fix`
 - Any other name lotar already knows, such as `Sam Example`: your own resolved name, a name in the project's `members`, its default assignee or reporter, or the ticket's present assignee or reporter. Case doesn't matter.
 

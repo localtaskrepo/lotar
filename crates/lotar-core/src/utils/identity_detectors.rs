@@ -67,7 +67,7 @@ impl IdentityDetector for ConfigDefaultReporterDetector {
             let t = s.trim().to_string();
             // "@me" is a self-referential placeholder, never a usable identity,
             // and "none" means no default
-            if t.is_empty() || t.eq_ignore_ascii_case("@me") || super::member::names_nobody(&t) { None } else { Some(t) }
+            if t.is_empty() || super::member::is_builtin_directive(&t) || super::member::names_nobody(&t) { None } else { Some(t) }
         };
         // The person running lotar is a per-process fact: a CLI override or
         // LOTAR_DEFAULT_REPORTER outranks a project's committed default.reporter,

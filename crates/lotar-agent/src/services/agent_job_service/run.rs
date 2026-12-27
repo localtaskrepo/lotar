@@ -932,7 +932,7 @@ fn waiting_thread_question() -> crate::types::CommentQuestion {
 fn waiting_ticket_person(tasks_dir: &std::path::Path, config: &ResolvedConfig) -> Option<String> {
     let person = |name: &String| {
         let name = name.trim();
-        !name.is_empty() && !name.eq_ignore_ascii_case("@me") && !crate::utils::member::names_nobody(name) && !is_agent_identity(name, config)
+        !name.is_empty() && !crate::utils::member::is_builtin_directive(name) && !crate::utils::member::names_nobody(name) && !is_agent_identity(name, config)
     };
     crate::utils::identity::resolve_current_user(Some(tasks_dir))
         .filter(person)

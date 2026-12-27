@@ -327,7 +327,7 @@ impl AddHandler {
             let mut consider = |value: Option<&String>| {
                 if let Some(raw) = value {
                     let trimmed = raw.trim();
-                    if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("@me") {
+                    if trimmed.is_empty() || crate::utils::member::is_builtin_directive(trimmed) {
                         return;
                     }
                     let lower = trimmed.to_ascii_lowercase();

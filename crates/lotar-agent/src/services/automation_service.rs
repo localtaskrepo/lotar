@@ -23,6 +23,7 @@ use crate::storage::manager::Storage;
 use crate::trust::{SkippedRun, TrustService};
 use crate::types::{Priority, TaskChange, TaskStatus, TaskType};
 use crate::utils::identity::resolve_me_alias;
+use crate::utils::member::is_builtin_directive;
 use crate::utils::tags::normalize_tags;
 use crate::utils::time;
 use jiff::SignedDuration;
@@ -1497,7 +1498,7 @@ fn describe_action(
         }
         if let Some(value) = set.assignee.as_ref() {
             let value = preview.expand(value);
-            let resolved = if value == "@me" {
+            let resolved = if is_builtin_directive(&value) {
                 "current user".to_string()
             } else if value == "@reporter" {
                 current.reporter.clone().unwrap_or_else(|| "reporter".to_string())
@@ -1512,12 +1513,13 @@ fn describe_action(
         if let Some(value) = set.title.as_ref().map(|value| preview.expand(value)).filter(|value| !value.trim().is_empty()) {
             push(&mut actions, "set_title", format!("Set title to '{value}'"));
         }
-        for (value, action, label) in [
-            (&set.reporter, "set_reporter", "reporter"),
-            (&set.description, "set_description", "description"),
-            (&set.due_date, "set_due_date", "due date"),
-            (&set.effort, "set_effort", "effort"),
-        ] {
+        if let Some(value) = set.reporter.as_ref().map(|value| preview.expand(value)) {
+            let description = if is_builtin_directive(&value) { "Set reporter to current user".to_string() } else { set_or_clear("reporter", &value) };
+            push(&mut actions, "set_reporter", description);
+        }
+        for (value, action, label) in
+            [(&set.description, "set_description", "description"), (&set.due_date, "set_due_date", "due date"), (&set.effort, "set_effort", "effort")]
+        {
             if let Some(value) = value.as_ref().map(|value| preview.expand(value)) {
                 push(&mut actions, action, set_or_clear(label, &value));
             }

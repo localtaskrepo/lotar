@@ -11,17 +11,18 @@
 //! like `@alice` (where `alice` is *not* a directive) is silently normalized
 //! to `alice`.
 
-/// Built-in directives that are always preserved with their `@` prefix.
-const BUILTIN_DIRECTIVES: &[&str] = &["@me"];
+/// The built-in directive for the current user, as it is written back.
+const ME: &str = "@me";
 
-/// Returns `true` when `value` is a recognised built-in directive.
+/// Whether `value` is the built-in directive `@me`, in any letter case and
+/// with spaces around it (DEV-2046).
 pub fn is_builtin_directive(value: &str) -> bool {
-    BUILTIN_DIRECTIVES.contains(&value)
+    value.trim().eq_ignore_ascii_case(ME)
 }
 
 /// Normalize a member value (assignee / reporter) for **storage**.
 ///
-/// * Built-in directives (`@me`) → returned as-is (resolved elsewhere).
+/// * The built-in directive, such as `@ME` → `@me` (resolved elsewhere).
 /// * Agent profile names (`@copilot`) → returned as-is (directive).
 /// * Any other `@name` → the `@` is stripped (backward-compat normalization).
 /// * Bare usernames, emails → returned as-is.
@@ -33,9 +34,9 @@ pub fn normalize_member_value(value: &str, is_agent_profile: impl Fn(&str) -> bo
         return trimmed.to_string();
     }
 
-    // Built-in directives are always kept.
+    // The built-in directive is always kept.
     if is_builtin_directive(trimmed) {
-        return trimmed.to_string();
+        return ME.to_string();
     }
 
     let name = &trimmed[1..];
@@ -110,9 +111,13 @@ mod tests {
 
     #[test]
     fn builtin_directives() {
-        assert!(is_builtin_directive("@me"));
+        for me in ["@me", "@ME", "@Me", " @mE "] {
+            assert!(is_builtin_directive(me), "{me}");
+            assert_eq!(normalize_member_value(me, |name| name.eq_ignore_ascii_case("me")), "@me");
+        }
         assert!(!is_builtin_directive("@alice"));
         assert!(!is_builtin_directive("me"));
+        assert!(!is_builtin_directive("ME"));
     }
 
     #[test]

@@ -161,7 +161,7 @@ impl TaskService {
                 if let Some(mut set) = option.set.clone() {
                     // `@me` is whoever answers: the answer checks it.
                     for person in [&mut set.assignee, &mut set.reporter] {
-                        person.take_if(|name| name.trim() == "@me");
+                        person.take_if(|name| crate::utils::member::is_builtin_directive(name));
                     }
                     check_option_people(&option.key, &set, &people_of(task, &config, &root, &project))?;
                 }

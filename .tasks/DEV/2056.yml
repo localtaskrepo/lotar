@@ -1,11 +1,11 @@
 title: A second process exit while a kept job end replays can drop its end rules or outcome
-status: Blocked
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T11:06:57.984835+00:00
-modified: 2026-12-27T11:28:21.419+00:00
+modified: 2026-12-27T20:50:52.648349+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -47,7 +47,6 @@ description: |-
 tags:
 - health
 - spare
-- waits
 custom_fields:
   finding: serve:exit-during-kept-end-replay
 history:
@@ -100,4 +99,13 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-27T20:50:52.648349+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: health, spare, waits
+    new: health, spare
 fix_provider: claude

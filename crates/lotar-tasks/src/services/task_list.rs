@@ -363,7 +363,7 @@ impl TaskQueryInput {
             if crate::utils::member::is_unassigned(raw) {
                 filter.assignee_none = true;
             } else {
-                let name = if raw.eq_ignore_ascii_case("@me") {
+                let name = if crate::utils::member::is_builtin_directive(raw) {
                     crate::utils::identity::resolve_current_user_for_project(Some(tasks_root), filter.project.as_deref()).ok_or(TaskQueryError::UnresolvedMe)?
                 } else {
                     raw.to_string()

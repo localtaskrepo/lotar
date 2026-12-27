@@ -130,7 +130,7 @@ pub fn resolve_current_user_explain_for_project(tasks_root: Option<&Path>, proje
 /// Why `@me` is refused where someone named it and no identity is found.
 pub const UNRESOLVED_ME: &str = "Could not resolve @me: no identity configured (default_reporter, git user.name, or USER env)";
 
-/// Resolve "@me" alias to the actual current user if present, otherwise
+/// Resolve "@me" alias (in any letter case) to the actual current user if present, otherwise
 /// return the input unchanged. Returns None if resolving @me fails.
 pub fn resolve_me_alias(input: &str, tasks_root: Option<&Path>) -> Option<String> {
     resolve_me_alias_for_project(input, tasks_root, None)
@@ -138,7 +138,7 @@ pub fn resolve_me_alias(input: &str, tasks_root: Option<&Path>) -> Option<String
 
 /// Expand @me in the same project scope as the task or query using it.
 pub fn resolve_me_alias_for_project(input: &str, tasks_root: Option<&Path>, project: Option<&str>) -> Option<String> {
-    if input == "@me" { resolve_current_user_for_project(tasks_root, project) } else { Some(input.to_string()) }
+    if super::member::is_builtin_directive(input) { resolve_current_user_for_project(tasks_root, project) } else { Some(input.to_string()) }
 }
 
 /// Invalidate cached identity (clear all entries; conservative and safe)
