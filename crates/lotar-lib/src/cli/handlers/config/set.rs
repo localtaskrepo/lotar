@@ -1,4 +1,5 @@
 use super::ConfigHandler;
+use super::validate::render_finding;
 use crate::config::ConfigManager;
 use crate::config::candidate::{self, ConfigScope, ConfigSetRequest};
 use crate::config::operations::canonicalize_field_name;
@@ -56,14 +57,14 @@ impl ConfigHandler {
         )
         .map_err(|e| format!("Configuration change rejected: {}", e))?;
 
-        let warnings: Vec<String> = result.validation.warnings.iter().map(|w| w.to_string()).collect();
+        let warnings = &result.validation.warnings;
 
         if dry_run {
             renderer.emit_info(format_args!("DRY RUN: Would set {} = {}", canonical, value));
             if !warnings.is_empty() {
                 renderer.emit_warning("Validation warnings this change would carry:");
-                for warning in &warnings {
-                    renderer.emit_warning(warning);
+                for warning in warnings {
+                    renderer.emit_raw_stderr(render_finding(renderer, warning));
                 }
             }
             renderer.emit_success("Dry run completed. Use the same command without --dry-run to apply.");
@@ -74,8 +75,8 @@ impl ConfigHandler {
             // DEV-134: no-op requests skip the write; say so instead of
             // claiming an update.
             renderer.emit_info(format_args!("{} is already set to {}; nothing changed", canonical, value));
-            for warning in &warnings {
-                renderer.emit_warning(warning);
+            for warning in warnings {
+                renderer.emit_raw_stderr(render_finding(renderer, warning));
             }
             return Ok(());
         }
@@ -90,7 +91,7 @@ impl ConfigHandler {
         if !warnings.is_empty() {
             renderer.emit_warning("Validation warnings detected after applying the change:");
             for warning in warnings {
-                renderer.emit_warning(&warning);
+                renderer.emit_raw_stderr(render_finding(renderer, warning));
             }
         }
         Ok(())

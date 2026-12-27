@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T01:31:39.077996+00:00
-modified: 2026-12-27T02:21:35.450098+00:00
+modified: 2026-12-27T02:38:10.867310+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -130,6 +130,33 @@ comments:
       reason: passed on db646c438 (160 UI unit specs, 66 smoke tests); only a Rust test file changed since
     next: Merge on GitHub Actions CI (verifies Linux and ticks the first Done-when box)
   job: job-20261227T021858.661Z-21
+- date: 2026-12-27T02:38:08.152435+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1940` is in `main`.
+
+    - Rebased `agent/DEV-1940` onto `main` (`adedea90dfa7`): `62d5b9f2683e`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 15 min on `62d5b9f2683e`: https://github.com/localtaskrepo/lotar/actions/runs/52043810499
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1940` onto `main` (`25f466747dbc`): `4ff802f62965`
+    - The CI run passed on `62d5b9f2683e`, and the rebase onto `main` was clean: `4ff802f62965` landed without a new run
+    - Fast-forwarded `main` to `4ff802f62965`
+    - Amended the pending `.tasks` changes into the merged commit: `d42ce7f9a729`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: d42ce7f9a
+      what: 'DEV-1940 REST and MCP create a ticket under the project exactly as typed: de gives de-2, which its sprint can''t find, and a project name starts a second project'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52043810499, on `62d5b9f2683e` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52043810499, on `62d5b9f2683e` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52043810499, on `62d5b9f2683e` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab664347e2db8568d6203083d41fd67f43b41d9f87dbc7804dfcd77e0ed0b8f68
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af1ac79569e62b4d840e34dcaa8fbec9faea208a6d94ad372bfb3ebfa4089be49
@@ -164,7 +191,7 @@ description: |-
 tags:
 - api
 - spare
-- review-returned
+- live-pending
 history:
 - at: 2026-12-27T01:31:42.155155+00:00
   actor: claude
@@ -280,4 +307,10 @@ history:
   - field: tags
     old: api, spare, review-returned, review-passed
     new: api, spare, review-returned
+- at: 2026-12-27T02:38:10.867310+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: api, spare, review-returned
+    new: api, spare, live-pending
 fix_provider: claude

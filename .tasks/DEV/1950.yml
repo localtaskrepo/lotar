@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-27T02:26:05.221027+00:00
-modified: 2026-12-27T02:33:31.532031+00:00
+modified: 2026-12-27T02:38:10.660635+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -40,6 +40,7 @@ comments:
   job: job-20261227T022705.124Z-16
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa9d2d7ad963baa9effa27393c398b622ba18171ca904243db3bbb14944a466b2
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa5eb92e4bfb52e0dad4a097e6c537c7646eb3a4544f08f883c00ea262b449baa
 description: |-
   The search filter `parent:` only finds a ticket's children when the ID is typed in its exact letter case. In lowercase it finds nothing and gives no hint, and `-parent:` leaves the children in. `id:` ignores letter case, so the two filters disagree.
 
@@ -107,4 +108,9 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-27T02:38:10.660635+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa5eb92e4bfb52e0dad4a097e6c537c7646eb3a4544f08f883c00ea262b449baa
 fix_provider: claude

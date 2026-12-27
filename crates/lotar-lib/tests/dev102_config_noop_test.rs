@@ -381,3 +381,34 @@ fn dev134_cli_same_value_reports_no_change() {
     assert!(!second.contains("Successfully updated"), "{second}");
     assert_eq!(file_state(&path), before, "no-op must not rewrite the file");
 }
+
+/// DEV-1945: each validation warning has one sign in text and none inside a JSON message, for a dry run, a saved
+/// change and one that changes nothing.
+#[test]
+fn dev1945_config_set_shows_each_warning_with_one_sign() {
+    for scope in ["--global", "--project=ENG"] {
+        for json in [false, true] {
+            let tmp = TempDir::new().unwrap();
+            let tasks_dir = ensure_tasks_dir(tmp.path());
+            fs::create_dir_all(tasks_dir.join("ENG")).unwrap();
+            fs::write(tasks_dir.join("ENG/config.yml"), "project:\n  name: Eng\n").unwrap();
+            for (case, dry_run) in [("dry run", true), ("saved", false), ("nothing changed", false)] {
+                let mut args = vec!["config", "set", "default.priority", "nope", scope];
+                args.extend(dry_run.then_some("--dry-run"));
+                args.extend(json.then_some("--format=json"));
+                let output = silent_in(tmp.path()).args(&args).output().unwrap();
+                assert!(output.status.success(), "{args:?}: {output:?}");
+                let stderr = String::from_utf8_lossy(&output.stderr);
+                let shown = if json {
+                    stderr.lines().filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok()).any(|item| {
+                        item["status"] == "warning"
+                            && item["message"].as_str().is_some_and(|text| text.starts_with("default_priority: ") && text.contains("\nSuggestion: "))
+                    })
+                } else {
+                    stderr.lines().any(|line| line.starts_with("⚠️  default_priority: ")) && stderr.contains("💡 Suggestion: ")
+                };
+                assert!(shown && !stderr.contains("⚠️  ⚠️"), "{scope} {case}, json {json}: {stderr}");
+            }
+        }
+    }
+}
