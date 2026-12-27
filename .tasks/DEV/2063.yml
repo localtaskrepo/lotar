@@ -1,11 +1,11 @@
 title: 'lotar task edit --select ''-asignee:bob'' changes every ticket, bob''s too: a misspelled excluded filter in --select leaves nothing out, without a message'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T11:43:19.445875+00:00
-modified: 2026-12-27T13:20:30.288234+00:00
+modified: 2026-12-27T13:25:56.101139+00:00
 effort: 2.22pt
 relationships:
   blocks:
@@ -19,6 +19,7 @@ relationships:
   - DEV-2065
   - DEV-1992
   - DEV-2072
+  - DEV-1523
 comments:
 - date: 2026-12-27T12:09:25.328076+00:00
   author: claude
@@ -150,11 +151,23 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52112391092, on `73c44471c43e` before a clean rebase'
+- date: 2026-12-27T13:25:54.204174+00:00
+  author: automation
+  text: DEV-2063 is on main (`@localtaskrepo/lotar` at `6ebe31853`, `step lotar` at `aebd179e2`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 6ebe318534adedb5435b3bc4279fd5867f5d19ae
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7f4c33bca5f68bca3510b6655add18006adf51550cfd553740dbfbdf46158a70
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae0106892c35779afd524c56df102f956a27ab7b161eb8b28bb7579e49343f9b2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab9e46c87fce3364067e8e03aa9ad30ca101310e77a290244b40052143ac6b30f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A76e8fe8ea4591b5fde07121f13d5d914fa7011702c49bc69a80004ef7cb00bd9
+releases:
+- 34
 description: |-
   `lotar list` warns when an excluded filter is misspelled (DEV-1644, DEV-1957). Commands that change tickets with `--select` take the same query but say nothing, and the misspelled word leaves nothing out. Found in the spare pass DEV-2059 with `0.18.0-next.59`, in a scratch project with three tickets, one assigned to bob:
 
@@ -185,7 +198,7 @@ description: |-
   - [x] `docs/help/list.md`, `task.md`, `sprints.md`, `releases.md` and `automation.md` say it where they describe `--select`.
 tags:
 - spare
-- live-pending
+- live-closing
 history:
 - at: 2026-12-27T11:43:20.278784+00:00
   actor: claude
@@ -333,4 +346,26 @@ history:
   - field: tags
     old: spare, review-returned, job-paused
     new: spare, live-pending
+- at: 2026-12-27T13:25:53.867722+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T13:25:54.431466+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T13:25:54.839661+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-27T13:25:56.101139+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
 fix_provider: claude

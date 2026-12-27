@@ -16,6 +16,7 @@ use crate::config::validation::sync_mapping::validate_sync_mappings;
 use crate::config::validation::{ConfigValidator, ValidationSeverity};
 use crate::storage::TaskId;
 use crate::storage::identity::TaskLookupError;
+use crate::utils::project::workspace_prefixes;
 use serde::Serialize;
 use std::collections::{BTreeMap, HashSet};
 use std::io::{BufRead, BufReader, Read, Write};
@@ -88,7 +89,7 @@ pub fn verify(tasks_dir: &Path, mode: VerifyMode, strict: bool) -> Result<Verify
         VerifyMode::WorkingTree => {
             let source_root = tasks_dir.parent().map(Path::to_path_buf).unwrap_or_else(|| PathBuf::from("."));
             let mut findings = task_findings(tasks_dir)?;
-            findings.extend(scan_findings(tasks_dir, &source_root, &source_root, None)?);
+            findings.extend(scan_findings(tasks_dir, &workspace_prefixes(tasks_dir), &source_root, &source_root, None)?);
             findings
         }
         VerifyMode::Staged => staged_findings(tasks_dir)?,
@@ -287,8 +288,9 @@ fn relationship_findings(tasks_dir: &Path) -> Result<Vec<VerifyFinding>, String>
 /// relative to it): one without a task key would become a new task in
 /// `lotar scan`, and a key of a local project should name an existing task.
 /// Both are warnings; `--strict` makes them block. A file read only in part
-/// or not at all is a warning that never blocks.
-fn scan_findings(tasks_dir: &Path, scan_root: &Path, display_root: &Path, files: Option<&[String]>) -> Result<Vec<VerifyFinding>, String> {
+/// or not at all is a warning that never blocks. Keys of `projects` count
+/// whatever their prefix looks like.
+fn scan_findings(tasks_dir: &Path, projects: &[String], scan_root: &Path, display_root: &Path, files: Option<&[String]>) -> Result<Vec<VerifyFinding>, String> {
     if files.is_some_and(<[String]>::is_empty) {
         return Ok(Vec::new());
     }
@@ -303,6 +305,7 @@ fn scan_findings(tasks_dir: &Path, scan_root: &Path, display_root: &Path, files:
     let words = crate::utils::scan::merge_signal_words(&scan_cfg.signal_words, &scan_cfg.issue_type_words);
     let mut scanner = crate::scanner::Scanner::new(scan_root.to_path_buf())
         .with_issue_type_words(&scan_cfg.issue_type_words)
+        .with_projects(projects)
         .with_ticket_detection(scan_cfg.ticket_patterns.as_deref(), scan_cfg.enable_ticket_words);
     if !words.is_empty() {
         scanner = scanner.with_signal_words(&words);
@@ -421,7 +424,9 @@ fn staged_findings(tasks_dir: &Path) -> Result<Vec<VerifyFinding>, String> {
         item.pre_existing = baseline.contains(&(item.check, item.code.clone(), item.location.clone(), item.message.clone()));
     }
     findings.extend(staged);
-    findings.extend(scan_findings(&staged_tasks, &sources, &sources, Some(&changed_sources))?);
+    // A comment's key counts too when its project's tickets aren't staged.
+    let projects = [workspace_prefixes(&staged_tasks), workspace_prefixes(tasks_dir)].concat();
+    findings.extend(scan_findings(&staged_tasks, &projects, &sources, &sources, Some(&changed_sources))?);
     Ok(findings)
 }
 

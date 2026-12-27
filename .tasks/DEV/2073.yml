@@ -1,11 +1,11 @@
 title: lotar task diff and task at fail, and history-by-field and time-in-status show nothing, when the ticket's path has a non-English letter (Bücher/)
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T12:40:58.079661+00:00
-modified: 2026-12-27T12:49:05.182254+00:00
+modified: 2026-12-27T13:24:37.021942+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -50,8 +50,22 @@ comments:
       reason: the merge runs the full suites
     next: Review, then merge
   job: job-20261227T124134.520Z-49
+- date: 2026-12-27T13:24:25.255871+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `f5e6bcb12` (`git diff main...HEAD`: `git_history/commits.rs`, `merge.rs`, two test files), the ticket, its Done when, the fix comment, DEV-2070, recent main commits to the touched files.
+    - **Fix:** `-c core.quotepath=off` on the `git log --follow --name-status` in `list_commits_for_file`, as the ticket's cause says. `merge.rs` conflict list and `lockfile_changed` now use `-z`; `git()` trims only whitespace, so the NUL split holds.
+    - **Failing first:** with main's `commits.rs` put back, both new history tests fail with the ticket's `git show failed ... "B\303\274cher/..."` error (and `\303\211T\303\211` for `ÉTÉ`); restored after.
+    - **Coverage:** the tests compare `task diff`, `task at`, `history-by-field` and `time-in-status` in `Bücher/` and `ÉTÉ` with an English path, for an archived ticket. A ticket moved between projects isn't tested, but it goes through the same fixed call.
+    - **Other line-by-line git calls:** I grepped for `--name-only`, `--name-status`, `ls-files`, `status --porcelain`. The rest use `-z`, only check for empty output, or only show the path in a message, as the fix comment lists.
+    - **Reran:** `cargo nextest` on `task_history_git_test`, `dev605_merge_without_agent_test` and the lockfile test: 102 passed. `npm run lint` passed. `npm run test:changed`: 76 passed. Setup: `worktree.ts create` passed. No UI changes.
+    - **No findings, no tickets filed.**
+  job: job-20261227T132152.895Z-18
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3ecb5e58b1f665efe740eb8f9b436e6b92c949e6793a97eca2ad6fb5706f3d6c
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae91c21cdab097f666a6de7d63f9ac6498b836469619788ec9c6dc5dc6d45e3f8
 description: |-
   When the path of a ticket file has a non-English letter, the commands that read its old versions from git fail or show nothing. This affects every project in a folder such as `Bücher/` inside a repo, and projects with a prefix such as `ÉTÉ`.
 
@@ -130,4 +144,27 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-27T13:21:56.437357+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae91c21cdab097f666a6de7d63f9ac6498b836469619788ec9c6dc5dc6d45e3f8
+- at: 2026-12-27T13:24:36.786629+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-27T13:24:37.021942+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
 fix_provider: claude

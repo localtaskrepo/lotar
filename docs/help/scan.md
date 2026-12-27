@@ -186,8 +186,17 @@ Tweak the vocabulary via:
 
 - `LOTAR_SCAN_SIGNAL_WORDS="TODO,FIXME,DEBT"`
 - `scan.signal_words` in `.tasks/config.yml`, `.tasks/<PROJECT>/config.yml`, or `~/.lotar`
-- `scan.ticket_patterns` to add regex capture groups for custom ticket IDs. The built-in detector recognizes uppercase keys matching the canonical ID grammar, including full hyphenated prefixes (`ABC-OPS-12`, never just the `OPS-12` slice); configure custom patterns for lower-case, Unicode, or digit-leading key styles.
+- `scan.ticket_patterns` to add regex capture groups for custom ticket IDs. [Keys recognized without a pattern](#recognized-ticket-keys) don't need one; add patterns for the keys of another tracker that look different (`#123`, `abc-12`).
 - `scan.enable_ticket_words` / `scan.enable_mentions` to control triggers and bare-key mentions: ticket keys never create tasks, and with mentions enabled (default) bare known-ID comments only anchor existing tasks
+
+### Recognized ticket keys
+
+A comment that carries a ticket key gets no new ticket. Without `scan.ticket_patterns`, `lotar scan` and `lotar verify` recognize:
+
+- **The keys of every project in the workspace**, whatever its prefix looks like: `A-1`, `2FA-1`, `ÉTÉ-1`, `MY_APP-1`. The letter case must match the project's prefix. A match inside longer text is not a key: with a project `2026`, the date `2026-12-27` isn't one.
+- **Any key with two or more uppercase letters and digits before the number**, starting with a letter, whether or not the project exists here: `PL-1`, `ABC-OPS-12` (the full hyphenated prefix, never just `OPS-12`). Keys of another tracker are left alone this way.
+
+Other text, such as `3-4` or `X-1` without a project `X`, is not a key. `[ticket=KEY]` takes the same keys, in any letter case. If a comment holds several keys, `[ticket=KEY]` wins, then the first key from the list above, then `scan.ticket_patterns`.
 
 ## Configuration cheat sheet
 

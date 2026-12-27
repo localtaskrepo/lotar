@@ -222,6 +222,17 @@ pub fn find_project(input: &str, tasks_dir: &std::path::Path) -> Option<String> 
     find_project_in(input, tasks_dir, &project_folders(tasks_dir))
 }
 
+/// The prefixes of the projects that task IDs in this workspace can name: those
+/// in `tasks_dir` and in the sibling workspaces task lookup reads too.
+pub fn workspace_prefixes(tasks_dir: &std::path::Path) -> Vec<String> {
+    let mut prefixes: Vec<String> =
+        crate::storage::locator::StorageLocator::candidate_task_roots(tasks_dir).iter().flat_map(|root| project_folders(root)).collect();
+    prefixes.retain(|name| crate::storage::safety::is_valid_project_prefix(name));
+    prefixes.sort();
+    prefixes.dedup();
+    prefixes
+}
+
 fn project_folders(tasks_dir: &std::path::Path) -> Vec<String> {
     crate::utils::filesystem::list_visible_subdirs(tasks_dir).into_iter().map(|(name, _)| name).collect()
 }

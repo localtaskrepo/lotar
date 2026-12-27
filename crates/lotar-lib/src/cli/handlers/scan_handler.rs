@@ -186,7 +186,9 @@ impl CommandHandler for ScanHandler {
             None => ScanConfigSnapshot::cli_fallback(),
         };
         let final_words = merge_signal_words(&scan_cfg.signal_words, &scan_cfg.issue_type_words);
-        let line_scanner = configured_line_scanner(scan_cfg.ticket_patterns.as_deref(), scan_cfg.enable_ticket_words, &final_words, &scan_cfg.issue_type_words);
+        let projects = crate::utils::project::workspace_prefixes(&_resolver.path);
+        let line_scanner =
+            configured_line_scanner(&projects, scan_cfg.ticket_patterns.as_deref(), scan_cfg.enable_ticket_words, &final_words, &scan_cfg.issue_type_words);
 
         let mut all_results = Vec::new();
         let mut all_mentions = Vec::new();
@@ -204,6 +206,7 @@ impl CommandHandler for ScanHandler {
             }
             scanner = scanner
                 .with_issue_type_words(&scan_cfg.issue_type_words)
+                .with_projects(&projects)
                 .with_ticket_detection(scan_cfg.ticket_patterns.as_deref(), scan_cfg.enable_ticket_words);
             let (mut results, mut mentions) = scanner.scan_with_mentions();
             all_results.append(&mut results);
@@ -427,7 +430,9 @@ impl ScanHandler {
             Ok(ctx) => ctx,
             Err(_) => return Ok(()),
         };
-        let line_scanner = configured_line_scanner(ctx.config.scan_ticket_patterns.as_deref(), ctx.config.scan_enable_ticket_words, &[], &[]);
+        // Listed again: the scan may have started a project.
+        let projects = crate::utils::project::workspace_prefixes(&resolver.path);
+        let line_scanner = configured_line_scanner(&projects, ctx.config.scan_ticket_patterns.as_deref(), ctx.config.scan_enable_ticket_words, &[], &[]);
         let repo_root = std::env::current_dir().ok().and_then(|cwd| crate::utils::git::find_repo_root(&cwd));
         let report = run_anchor_pass(
             writer,

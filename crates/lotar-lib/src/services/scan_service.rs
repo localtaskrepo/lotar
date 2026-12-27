@@ -167,6 +167,8 @@ impl ScanService {
 
         let final_words = merge_signal_words(&scan_config.signal_words, &scan_config.issue_type_words);
 
+        let projects = crate::utils::project::workspace_prefixes(&resolver.path);
+
         let mut all_results = Vec::new();
         let mut all_mentions = Vec::new();
         let mut partial_files = Vec::new();
@@ -184,6 +186,7 @@ impl ScanService {
 
             scan = scan
                 .with_issue_type_words(&scan_config.issue_type_words)
+                .with_projects(&projects)
                 .with_ticket_detection(scan_config.ticket_patterns.as_deref(), scan_config.enable_ticket_words);
             let (results, mentions) = scan.scan_with_mentions();
             all_results.extend(results);
@@ -203,8 +206,16 @@ impl ScanService {
         all_results.sort_by(|a, b| a.file_path.cmp(&b.file_path).then(a.line_number.cmp(&b.line_number)));
         all_mentions.sort_by(|a, b| a.file_path.cmp(&b.file_path).then(a.line_number.cmp(&b.line_number)));
 
-        let line_scanner =
-            configured_line_scanner(scan_config.ticket_patterns.as_deref(), scan_config.enable_ticket_words, &final_words, &scan_config.issue_type_words);
+        let line_scanner_for = |projects: &[String]| {
+            configured_line_scanner(
+                projects,
+                scan_config.ticket_patterns.as_deref(),
+                scan_config.enable_ticket_words,
+                &final_words,
+                &scan_config.issue_type_words,
+            )
+        };
+        let line_scanner = line_scanner_for(&projects);
 
         let check = FindingCheck::new(&line_scanner, &resolver.path, &project_name, strip_attributes);
 
@@ -447,6 +458,8 @@ impl ScanService {
         // scan only refreshes anchors at the findings it processed.
         if reanchor {
             let repo_root = crate::utils::git::find_repo_root(&resolver.path);
+            // Listed again: the scan may have started a project.
+            let line_scanner = line_scanner_for(&crate::utils::project::workspace_prefixes(&resolver.path));
             // Tasks may exist by now: the response still lists them.
             match run_anchor_pass(
                 &mut writer,

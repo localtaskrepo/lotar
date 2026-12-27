@@ -1,11 +1,11 @@
 title: 'MCP and REST sprint_add, release_add and automation run change every ticket for query ''-asignee:bob'': a misspelled excluded filter leaves nothing out, without a message'
-status: Blocked
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T11:59:11.987015+00:00
-modified: 2026-12-27T12:04:39.353968+00:00
+modified: 2026-12-27T13:25:57.960861+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -49,7 +49,6 @@ description: |-
   - [ ] `docs/help/mcp-tools.md` and `docs/openapi.json` say it.
 tags:
 - spare
-- waits
 history:
 - at: 2026-12-27T11:59:19.511148+00:00
   actor: claude
@@ -101,4 +100,13 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-27T13:25:57.960861+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: spare, waits
+    new: spare
 fix_provider: claude

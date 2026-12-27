@@ -1,16 +1,16 @@
 title: 'Sprints page: every sprint''s Edit, Delete, Start, Complete and Insights buttons have the same name for screen readers and agents'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T11:43:20.819820+00:00
-modified: 2026-12-27T12:39:55.499125+00:00
+modified: 2026-12-27T13:25:52.662385+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2059
   - DEV-2050
+  - DEV-1523
 comments:
 - date: 2026-12-27T12:03:40.912505+00:00
   author: claude
@@ -73,6 +73,43 @@ comments:
       reason: merge only
     next: Merge 896cd50ef
   job: job-20261227T121931.947Z-38
+- date: 2026-12-27T13:21:50.916739+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2064` is in `main`.
+
+    - Rebased `agent/DEV-2064` onto `main` (`7f99b0364d44`): `7344ba775445`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 19 min on `7344ba775445`: https://github.com/localtaskrepo/lotar/actions/runs/52112524245
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2064` onto `main` (`6ebe318534ad`): `7588e412c32d`
+    - The CI run passed on `7344ba775445`, and the rebase onto `main` was clean: `7588e412c32d` landed without a new run
+    - Fast-forwarded `main` to `7588e412c32d`
+    - Amended the pending `.tasks` changes into the merged commit: `aebd179e2f03`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: aebd179e2
+      what: 'DEV-2064 Sprints page: every sprint''s Edit, Delete, Start, Complete and Insights buttons have the same name for screen readers and agents'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52112524245, on `7344ba775445` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52112524245, on `7344ba775445` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52112524245, on `7344ba775445` before a clean rebase'
+- date: 2026-12-27T13:25:48.775265+00:00
+  author: automation
+  text: DEV-2064 is on main (`@localtaskrepo/lotar` at `aebd179e2`, `step lotar` at `aebd179e2`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: aebd179e2f030046bd64a89b7f894b6518ca98c1
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0ed9d76e23101e244b10c240c6ccf2035912508faabec4d1d3cbca4a0c386a83
 - attachment: config-aliases-after-dark-1440.8382af6acb1f99380beadab7c9b4a568.png
@@ -124,6 +161,8 @@ references:
 - attachment: task-references-before-light-1920.765fb5e9fdc55dbe32fda7d737a9e96b.png
 - attachment: task-references-before-light-390.8afa63e533d838216472fb05880943e0.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab1edaa3f492b004134bd6736986acbc87327c4a0b4efdd063476784d606afde2
+releases:
+- 34
 description: |-
   On the Sprints page each sprint has buttons named only "Edit sprint", "Delete sprint", "Manual order", "Complete", "Reopen" and "Insights". With several sprints on the page, someone using a screen reader, or an agent reading the page, can't tell which sprint a button belongs to. One of them deletes the sprint.
 
@@ -221,5 +260,44 @@ history:
     new: '@merge'
   - field: tags
     old: ui, spare, review-passed
+    new: ui, spare
+- at: 2026-12-27T13:21:52.176121+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, live-pending
+- at: 2026-12-27T13:25:48.507252+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T13:25:48.996945+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T13:25:49.415396+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-pending
+    new: ui, spare, live-closing
+- at: 2026-12-27T13:25:50.502743+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T13:25:52.402389+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T13:25:52.662385+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-closing
     new: ui, spare
 fix_provider: claude

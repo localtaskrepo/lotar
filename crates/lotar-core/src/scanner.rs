@@ -759,6 +759,28 @@ struct FileScan {
     failed: Option<String>,
 }
 
+/// The project prefixes recognised in any workspace: two or more uppercase
+/// letters and digits, starting with a letter; may hold hyphens (`ABC-OPS`),
+/// consistent with the canonical ID grammar.
+const GENERIC_PREFIX: &str = "[A-Z][A-Z0-9]+(?:-[A-Z0-9]+)*";
+
+/// Whether the project key at `range` isn't part of longer text, such as
+/// `2026-12` in `2026-12-27` or `A-1` in `x-A-1`.
+fn is_whole_key(line: &str, range: std::ops::Range<usize>) -> bool {
+    let word = |c: char| c.is_alphanumeric() || c == '_';
+    let mut before = line[..range.start].chars().rev();
+    let mut after = line[range.end..].chars();
+    let joined_before = match before.next() {
+        Some('-') => before.next().is_some_and(word),
+        other => other.is_some_and(word),
+    };
+    let joined_after = match after.next() {
+        Some('-') => after.next().is_some_and(|c| c.is_ascii_digit()),
+        other => other.is_some_and(word),
+    };
+    !joined_before && !joined_after
+}
+
 pub struct Scanner {
     path: PathBuf,
     partial_files: Vec<PartialFile>,
@@ -767,6 +789,7 @@ pub struct Scanner {
     signal_regex: Regex,
     ticket_attr_regex: Regex,                      // [ticket=KEY]
     ticket_key_regex: Regex,                       // DEMO-123 style
+    project_key_regex: Option<Regex>,              // keys of the workspace's projects, whatever their prefix
     include_ext: Option<Vec<String>>,              // lowercase extensions without dot
     exclude_ext: Option<Vec<String>>,              // lowercase extensions without dot
     signal_words: Vec<String>,                     // lowercase tokens like todo, fixme
@@ -782,7 +805,7 @@ impl Scanner {
         // Default signal words (case-insensitive)
         let default_words = vec!["todo".to_string(), "fixme".to_string(), "hack".to_string(), "bug".to_string(), "note".to_string()];
         let signal_regex = Self::build_signal_regex(&default_words);
-        let (ticket_attr_regex, ticket_key_regex) = Self::build_ticket_regexes();
+        let (ticket_attr_regex, ticket_key_regex) = (Self::build_ticket_attr_regex(GENERIC_PREFIX), Self::build_ticket_key_regex());
 
         Self {
             path,
@@ -796,6 +819,7 @@ impl Scanner {
             issue_type_words: Vec::new(),
             ticket_attr_regex,
             ticket_key_regex,
+            project_key_regex: None,
             custom_ticket_key_regexes: None,
             enable_ticket_words: false,
             track_mentions: false,
@@ -877,6 +901,24 @@ impl Scanner {
         self
     }
 
+    /// Recognise the keys of these projects too. The generic key pattern leaves
+    /// out valid prefixes such as `A`, `2FA`, `ÉTÉ` or `MY_APP`, because text
+    /// such as `3-4` looks like one until a project has that name (DEV-2072).
+    pub fn with_projects(mut self, prefixes: &[String]) -> Self {
+        if prefixes.is_empty() {
+            return self;
+        }
+        // Longest first: the first alternative that matches wins.
+        let mut prefixes: Vec<&str> = prefixes.iter().map(String::as_str).collect();
+        prefixes.sort_unstable_by(|a, b| b.len().cmp(&a.len()).then(a.cmp(b)));
+        let known = prefixes.into_iter().map(regex::escape).collect::<Vec<_>>().join("|");
+        if let Ok(regex) = Regex::new(&format!("(?:{known})-[0-9]+")) {
+            self.project_key_regex = Some(regex);
+            self.ticket_attr_regex = Self::build_ticket_attr_regex(&format!("{GENERIC_PREFIX}|{known}"));
+        }
+        self
+    }
+
     /// Enable collection of bare known-ticket mentions: comment lines that carry a
     /// ticket key but no signal word. Mentions never create tasks or edit source;
     /// consumers must only use them to anchor already-existing tasks.
@@ -885,16 +927,22 @@ impl Scanner {
         self
     }
 
-    fn build_ticket_regexes() -> (Regex, Regex) {
-        // [ticket=DEMO-123] or [ticket = DEMO-123]; keys may contain hyphenated
-        // prefixes (ABC-OPS-12) consistent with the canonical ID grammar.
-        let ticket_attr_regex = Regex::new(r"(?i)\[\s*ticket\s*=\s*([A-Z][A-Z0-9]+(?:-[A-Z0-9]+)*-\d+)\s*\]")
-            .unwrap_or_else(|_| Regex::new(r"\[ticket=([A-Z]+-\d+)\]").expect("regex compile fallback"));
-        // Generic key like DEMO-123; capture the FULL hyphenated key
-        // (ABC-OPS-12, ABC-OPS-12-3) instead of the trailing slice (OPS-12).
-        let ticket_key_regex =
-            Regex::new(r"\b([A-Z][A-Z0-9]+(?:-[A-Z0-9]+)*-\d+)\b").unwrap_or_else(|_| Regex::new(r"([A-Z]+-\d+)").expect("regex compile fallback"));
-        (ticket_attr_regex, ticket_key_regex)
+    /// `[ticket=DEMO-123]` or `[ticket = DEMO-123]`, with a key whose prefix
+    /// matches `prefix`.
+    fn build_ticket_attr_regex(prefix: &str) -> Regex {
+        Regex::new(&format!(r"(?i)\[\s*ticket\s*=\s*((?:{prefix})-\d+)\s*\]"))
+            .unwrap_or_else(|_| Regex::new(r"\[ticket=([A-Z]+-\d+)\]").expect("regex compile fallback"))
+    }
+
+    /// Generic key like DEMO-123; captures the FULL hyphenated key
+    /// (ABC-OPS-12, ABC-OPS-12-3) instead of the trailing slice (OPS-12).
+    fn build_ticket_key_regex() -> Regex {
+        Regex::new(&format!(r"\b({GENERIC_PREFIX}-\d+)\b")).unwrap_or_else(|_| Regex::new(r"([A-Z]+-\d+)").expect("regex compile fallback"))
+    }
+
+    /// The keys of the workspace's projects in `line`, by [`Self::with_projects`].
+    fn project_keys<'t>(&'t self, line: &'t str) -> impl Iterator<Item = regex::Match<'t>> {
+        self.project_key_regex.iter().flat_map(move |regex| regex.find_iter(line)).filter(move |found| is_whole_key(line, found.range()))
     }
 
     pub fn scan(&mut self) -> Vec<Reference> {
@@ -1303,13 +1351,16 @@ impl Scanner {
     }
 
     /// Extract an existing ticket key from the given line, if present.
-    /// Order: [ticket=KEY] takes precedence, then generic KEY like DEMO-123.
+    /// Order: `[ticket=KEY]` takes precedence, then the first generic key like
+    /// DEMO-123 or key of a workspace project, then the configured patterns.
     pub fn extract_ticket_key_from_line(&self, line: &str) -> Option<String> {
         if let Some(c) = self.ticket_attr_regex.captures(line) {
             return c.get(1).map(|m| m.as_str().to_string());
         }
-        if let Some(c) = self.ticket_key_regex.captures(line) {
-            return c.get(1).map(|m| m.as_str().to_string());
+        let generic = self.ticket_key_regex.captures(line).and_then(|c| c.get(1));
+        // Where both start at one place, the longer is the whole key.
+        if let Some(key) = generic.into_iter().chain(self.project_keys(line).next()).min_by_key(|m| (m.start(), std::cmp::Reverse(m.end()))) {
+            return Some(key.as_str().to_string());
         }
         if let Some(list) = &self.custom_ticket_key_regexes {
             for re in list {
@@ -1330,6 +1381,7 @@ impl Scanner {
             .into_iter()
             .chain(custom)
             .any(|regex| regex.captures_iter(line).any(|found| found.get(1).is_some_and(|m| m.as_str() == key)))
+            || self.project_keys(line).any(|found| found.as_str() == key)
     }
 
     /// Where `contents` mentions `key`, using the same quote-aware lexer as
