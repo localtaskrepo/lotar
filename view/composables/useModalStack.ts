@@ -25,12 +25,15 @@ interface ModalStackOptions {
 
 /** Elements on `body` that stay usable over an open dialog, such as toasts. */
 const ABOVE_MODALS = '[data-above-modals], [role="tooltip"]'
+/** The ones whose buttons the keyboard reaches too, with Tab from the dialog's edge. */
+const TAB_ABOVE_MODALS = '[data-above-modals]'
 
 // Shared ownership prevents a nested dialog from unlocking or dismissing its parent.
 const modalStack: ModalEntry[] = []
 const inertBefore = new Map<HTMLElement, boolean>()
 let bodyOverflow: { value: string; priority: string } | null = null
 let bodyObserver: MutationObserver | null = null
+let aboveObserver: MutationObserver | null = null
 
 function topModal() {
     return modalStack[modalStack.length - 1]
@@ -64,10 +67,33 @@ function focusEntry(entry: ModalEntry) {
     target.focus({ preventScroll: true })
 }
 
+/** The toast host or the like that holds `element`. */
+function hostAbove(element: Element | null): Element | null {
+    return element?.closest(TAB_ABOVE_MODALS) ?? null
+}
+
+/** Gives focus back to the dialog once the focused control above it is gone, such as an expired toast's. */
+function watchAbove(host: Element) {
+    aboveObserver = new MutationObserver(() => {
+        const entry = topModal()
+        if (entry && (!document.activeElement || document.activeElement === document.body)) focusEntry(entry)
+    })
+    aboveObserver.observe(host, { childList: true, subtree: true })
+}
+
+function stopWatchingAbove() {
+    aboveObserver?.disconnect()
+    aboveObserver = null
+}
+
 function handleModalFocus(event: FocusEvent) {
     const entry = topModal()
     if (!entry) return
-    if (event.target instanceof HTMLElement && entry.dialog.contains(event.target)) {
+    stopWatchingAbove()
+    const host = event.target instanceof Element ? hostAbove(event.target) : null
+    if (host) {
+        watchAbove(host)
+    } else if (event.target instanceof HTMLElement && entry.dialog.contains(event.target)) {
         entry.lastFocus = event.target
     } else {
         focusEntry(entry)
@@ -90,11 +116,15 @@ function handleModalKeydown(event: KeyboardEvent) {
         event.stopImmediatePropagation()
         entry.close()
     } else if (event.key === 'Tab') {
+        const active = document.activeElement
         const controls = focusable(entry.dialog)
-        if (!tabLeaves(entry.dialog, controls, document.activeElement, event.shiftKey)) return
+        if (!tabLeaves(entry.dialog, controls, active, event.shiftKey)) return
         event.preventDefault()
-        const target = event.shiftKey ? controls[controls.length - 1] : controls[0]
-        ;(target || entry.dialog).focus()
+        // Controls above the dialog come between its last and its first one.
+        const above = Array.from(document.querySelectorAll<HTMLElement>(TAB_ABOVE_MODALS)).flatMap(focusable)
+        const ring = event.shiftKey ? [...above.reverse(), ...controls.reverse()] : [...above, ...controls]
+        const position = ring.findIndex((control) => control === active && hostAbove(control))
+        ;(ring[position + 1] || entry.dialog).focus()
     }
 }
 
@@ -168,6 +198,7 @@ export function useModalStack(options: ModalStackOptions) {
         active.focusObserver = new MutationObserver(() => {
             if (topModal() !== active || !active.dialog.isConnected) return
             const focused = document.activeElement
+            if (hostAbove(focused)) return
             if (!(focused instanceof HTMLElement) || !active.dialog.contains(focused) || !eligible(focused))
                 focusEntry(active)
         })
@@ -197,6 +228,7 @@ export function useModalStack(options: ModalStackOptions) {
         if (!modalStack.length) {
             bodyObserver?.disconnect()
             bodyObserver = null
+            stopWatchingAbove()
             document.removeEventListener('focusin', handleModalFocus, true)
             document.removeEventListener('keydown', handleModalKeydown)
             if (bodyOverflow?.value)

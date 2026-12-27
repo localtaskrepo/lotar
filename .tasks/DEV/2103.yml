@@ -3,8 +3,9 @@ status: Todo
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-27T15:36:31.660351+00:00
-modified: 2026-12-27T15:36:32.981372+00:00
+modified: 2026-12-27T15:37:09.998341+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -38,9 +39,21 @@ description: |-
   - [ ] Tests that fail before the fix cover each point: palette in `view/__tests__/keyboardShortcuts.spec.ts`, rule dialog next to its existing specs.
 tags:
 - ui
+- spare
 history:
 - at: 2026-12-27T15:36:32.981372+00:00
   actor: claude
   changes:
   - field: effort
     new: 2.22pt
+- at: 2026-12-27T15:37:09.681626+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-27T15:37:09.998341+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

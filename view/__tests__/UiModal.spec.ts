@@ -170,6 +170,31 @@ describe('UiModal accessibility contract (DEV-69)', () => {
         expect(toasts.hasAttribute('inert')).toBe(false)
     })
 
+    it('puts toast buttons into the Tab loop and takes focus back when they go (DEV-2078)', async () => {
+        const toasts = document.createElement('div')
+        toasts.setAttribute('data-above-modals', '')
+        toasts.innerHTML = '<p><button>Undo one</button></p><p><button>Undo two</button></p>'
+        document.body.append(toasts)
+        const { dialog } = await openModal()
+        const last = dialog.querySelectorAll<HTMLButtonElement>('button')[1]!
+        last.focus()
+        const tab = (shiftKey = false) => {
+            key(document.activeElement!, 'Tab', shiftKey)
+            return document.activeElement?.textContent
+        }
+        expect([tab(), tab(), tab()]).toEqual(['Undo one', 'Undo two', 'First'])
+        expect([tab(true), tab(true), tab(true)]).toEqual(['Undo two', 'Undo one', 'Last'])
+
+        // A change in the dialog leaves focus on the toast; the toast going returns it to where it was.
+        tab()
+        dialog.append(document.createElement('span'))
+        await nextTick()
+        expect(document.activeElement?.textContent).toBe('Undo one')
+        toasts.replaceChildren()
+        await nextTick()
+        expect(document.activeElement).toBe(last)
+    })
+
     it('makes new background siblings inert while open', async () => {
         const { wrapper } = await openModal()
         const sibling = document.createElement('button')

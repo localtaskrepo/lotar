@@ -118,4 +118,69 @@ describe('UI task panel keyboard focus', () => {
             await workspace.dispose();
         }
     });
+
+    // DEV-2078: the panel hides a removed attachment and offers Undo in a toast, which lies outside the panel.
+    it('reaches the Undo toast with Tab after removing an attachment', async ({ expect }) => {
+        const workspace = await SmokeWorkspace.create();
+        try {
+            const task = await workspace.addTask('Keyboard undo task', { args: ['--project=PFO'] });
+            const server = await startLotarServer(workspace);
+            try {
+                const uploaded = await fetch(`${server.url}/api/tasks/attachments/upload`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        id: task.id,
+                        filename: 'notes.txt',
+                        content_base64: Buffer.from('notes').toString('base64'),
+                    }),
+                });
+                expect(uploaded.ok).toBe(true);
+
+                await withPage(`${server.url}/?taskPanel=${task.id}`, async (page) => {
+                    const panel = page.locator('.task-panel');
+                    const remove = panel.getByRole('button', { name: 'Remove attachment notes.txt' });
+                    const undo = page.getByRole('button', { name: 'Undo' });
+                    const undoFocused = () => undo.evaluate((el) => el === document.activeElement);
+                    await remove.waitFor({ timeout: 20_000 });
+                    // The toast stays until the test moves the clock, however slow the machine is.
+                    await page.clock.install();
+                    await page.clock.pauseAt(Date.now() + 60_000);
+                    const removeWithKeyboard = async () => {
+                        await remove.focus();
+                        await page.keyboard.press('Enter');
+                        await undo.waitFor();
+                        await remove.waitFor({ state: 'detached' });
+                        await expect.poll(() => focusIn(page, '.task-panel')).toBe(true);
+                    };
+
+                    await removeWithKeyboard();
+                    await page.keyboard.press('Tab');
+                    expect(await undoFocused()).toBe(true);
+                    await page.keyboard.press('Tab');
+                    expect(await focusIn(page, '.task-panel')).toBe(true);
+                    await page.keyboard.press('Shift+Tab');
+                    expect(await undoFocused()).toBe(true);
+                    await page.keyboard.press('Enter');
+                    await remove.waitFor();
+                    await page.clock.runFor(1_000);
+                    await undo.waitFor({ state: 'detached' });
+                    await expect.poll(() => focusIn(page, '.task-panel')).toBe(true);
+
+                    // The toast runs out while Undo has focus: the panel gets the keyboard back.
+                    await removeWithKeyboard();
+                    await page.keyboard.press('Tab');
+                    expect(await undoFocused()).toBe(true);
+                    await page.clock.runFor(7_000);
+                    await undo.waitFor({ state: 'detached' });
+                    await expect.poll(() => focusIn(page, '.task-panel')).toBe(true);
+                    await expect.poll(() => workspace.readTaskYaml(task.id)).toContain('field: reference_removed');
+                });
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
 });
