@@ -11,6 +11,7 @@
 //! other direction: finding history, commits and code comments that still
 //! use an old ID.
 
+use std::borrow::Cow;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::fmt;
@@ -177,14 +178,20 @@ pub fn current_id(root: &Path, raw: &str) -> String {
 
 /// Resolve many references against one tasks root, reading each stored ID
 /// at most once. Meant for one request or command: create it, use it, drop it.
+#[derive(Debug, Clone)]
 pub struct MoveResolver<'a> {
-    root: &'a Path,
+    root: Cow<'a, Path>,
     cache: RefCell<HashMap<String, String>>,
 }
 
 impl<'a> MoveResolver<'a> {
     pub fn new(root: &'a Path) -> Self {
-        Self { root, cache: RefCell::new(HashMap::new()) }
+        Self { root: Cow::Borrowed(root), cache: RefCell::new(HashMap::new()) }
+    }
+
+    /// A resolver that keeps its own copy of `root`.
+    pub fn owned(root: PathBuf) -> MoveResolver<'static> {
+        MoveResolver { root: Cow::Owned(root), cache: RefCell::new(HashMap::new()) }
     }
 
     /// See [`current_id`].
@@ -192,7 +199,7 @@ impl<'a> MoveResolver<'a> {
         if let Some(hit) = self.cache.borrow().get(raw) {
             return hit.clone();
         }
-        let resolved = current_id(self.root, raw);
+        let resolved = current_id(&self.root, raw);
         self.cache.borrow_mut().insert(raw.to_string(), resolved.clone());
         resolved
     }
@@ -245,7 +252,7 @@ pub fn current_relationships_in_list<'r>(
     page: impl IntoIterator<Item = &'r mut crate::types::TaskRelationships>,
 ) {
     let _files = crate::storage::layout::TaskFilesMemo::open();
-    let moves = MoveResolver { root, cache: RefCell::new(live.into_iter().map(|id| (id.clone(), id)).collect()) };
+    let moves = MoveResolver { root: Cow::Borrowed(root), cache: RefCell::new(live.into_iter().map(|id| (id.clone(), id)).collect()) };
     for relationships in page {
         current_relationships(&moves, relationships);
     }

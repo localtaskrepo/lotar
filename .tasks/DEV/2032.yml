@@ -1,16 +1,17 @@
 title: lotar changelog lists a ticket with an unreadable file, such as merge conflict markers, as deleted
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T08:21:26.963127+00:00
-modified: 2026-12-27T08:53:08.160482+00:00
+modified: 2026-12-27T09:31:22.240716+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2031
   - DEV-2034
+  - DEV-2030
+  - DEV-1523
 comments:
 - date: 2026-12-27T08:37:28.835789+00:00
   author: claude
@@ -64,9 +65,53 @@ comments:
       reason: merge runs full suites
     next: Merge
   job: job-20261227T083743.338Z-44
+- date: 2026-12-27T09:27:26.653124+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2032` is in `main`.
+
+    - Rebased `agent/DEV-2032` onto `main` (`fbc794109bf7`): `cabf6fea7957`
+    - Waited 10 min after CI for the merge of DEV-2030 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 15 min on `cabf6fea7957`: https://github.com/localtaskrepo/lotar/actions/runs/52085239595
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2032` onto `main` (`ef9fc076915d`): `56667249603c`
+    - The CI run passed on `cabf6fea7957`, and the rebase onto `main` was clean: `56667249603c` landed without a new run
+    - Fast-forwarded `main` to `56667249603c`
+    - Amended the pending `.tasks` changes into the merged commit: `bb7c00f98748`
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/2034.yml
+    ```
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: bb7c00f98
+      what: DEV-2032 lotar changelog lists a ticket with an unreadable file, such as merge conflict markers, as deleted
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52085239595, on `cabf6fea7957` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52085239595, on `cabf6fea7957` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52085239595, on `cabf6fea7957` before a clean rebase'
+- date: 2026-12-27T09:31:14.952428+00:00
+  author: automation
+  text: DEV-2032 is on main (`@localtaskrepo/lotar` at `bb7c00f98`, `step lotar` at `bb7c00f98`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: bb7c00f987484234b3087a36e732146cd0c8a69a
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3a2383a4c432b8d8f500983e02999b14bfc13a0dd9f913dc6e64a8d9567f38ef
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5133868f03866fc10062e5385006237b3b13fd4168685e772f7d2e4ac755f151
+releases:
+- 34
 description: |-
   `lotar changelog` lists a ticket whose file can't be read, such as one with merge conflict markers, as deleted. The ticket is still there. Found in the spare pass DEV-2031 with `0.18.0-next.57`.
 
@@ -161,4 +206,48 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2034"]}'
+- at: 2026-12-27T09:27:26.999706+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2030"]}'
+- at: 2026-12-27T09:27:28.871635+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, live-pending
+- at: 2026-12-27T09:31:14.459759+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T09:31:15.384411+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T09:31:16.250191+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-pending
+    new: cli, spare, live-closing
+- at: 2026-12-27T09:31:17.913471+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T09:31:21.676543+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T09:31:22.240716+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-closing
+    new: cli, spare
 fix_provider: claude

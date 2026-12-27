@@ -1,11 +1,10 @@
 title: A YAML mistake in config.yml stops every command with 'Invalid config YAML', without the line and mostly without the file
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T08:09:44.851131+00:00
-modified: 2026-12-27T09:27:08.005553+00:00
+modified: 2026-12-27T09:31:29.358695+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -13,6 +12,8 @@ relationships:
   - DEV-2034
   - DEV-2035
   - DEV-2028
+  - DEV-2032
+  - DEV-1523
 comments:
 - date: 2026-12-27T08:24:17.117523+00:00
   author: claude
@@ -119,10 +120,22 @@ comments:
       result: passed
       reason: CI https://github.com/localtaskrepo/lotar/actions/runs/52086403036 on 3185c694c
   job: job-20261227T083626.295Z-41
+- date: 2026-12-27T09:31:24.253217+00:00
+  author: automation
+  text: DEV-2030 is on main (`@localtaskrepo/lotar` at `ef9fc0769`, `step lotar` at `bb7c00f98`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: ef9fc076915dde0bdc6bdc42b34f38d132a5d518
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aefb9f5cb3d7fe04f3f308f4b58ecfbcf858607b3c01d8ec832de7520f3f31b69
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9beb80ffbd0c81b382a294bcf96357f6b1a91c944ec0d5e32e6709712f6f7961
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A341fbfb7d4183f0458e1e4f656b4c42c7c624749b151468395491747ec4fbaf6
+releases:
+- 34
 description: |-
   When a `config.yml` has a YAML mistake, every command stops with `Invalid config YAML`. The message gives no line, and most commands don't name the file either. Found in the spare pass DEV-2026 with `0.18.0-next.57`.
 
@@ -152,7 +165,6 @@ description: |-
 tags:
 - config
 - spare
-- live-pending
 history:
 - at: 2026-12-27T08:09:46.092635+00:00
   actor: claude
@@ -269,4 +281,42 @@ history:
   - field: tags
     old: config, spare
     new: config, spare, live-pending
+- at: 2026-12-27T09:27:26.998952+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2032"]}'
+- at: 2026-12-27T09:31:23.763747+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T09:31:24.994635+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T09:31:25.655555+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: config, spare, live-pending
+    new: config, spare, live-closing
+- at: 2026-12-27T09:31:26.851960+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T09:31:29.104876+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T09:31:29.358695+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: config, spare, live-closing
+    new: config, spare
 fix_provider: claude

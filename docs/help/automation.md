@@ -150,7 +150,7 @@ when: { release: { version: '>=0.15 <0.16' } }           # in a release in that 
 
 ### Relationship conditions
 
-`depends_on`, `blocks`, `related`, `children`, `fixes`, `parent` and `duplicate_of` check the ticket's [relationships](./task.md#relationships) as they are now, like `sprint:`. A value is a ticket ID as the relationship stores it (`DEV-12`, `lotar:DEV-374`). Links set when the ticket is created (`lotar add --depends-on`) are in place for the `created` rules. A declared custom field of the same name is checked instead.
+`depends_on`, `blocks`, `related`, `children`, `fixes`, `parent` and `duplicate_of` check the ticket's [relationships](./task.md#relationships) as they are now, like `sprint:`. A value is a ticket ID (`DEV-12`), or `<repo>:<ID>` for a ticket in another repo, as the relationship stores it (`lotar:DEV-374`). For a ticket that [moved](./task.md#move), a rule may name its current ID or any earlier one, whichever the relationship stores; `starts_with`, `matches` and other text that isn't a whole ID compare its current ID. Events, `lotar automation run` and `simulate` match alike. Links set when the ticket is created (`lotar add --depends-on`) are in place for the `created` rules. A declared custom field of the same name is checked instead.
 
 ```yaml
 when: { status: Blocked, depends_on: { exists: true } }   # waits for another ticket

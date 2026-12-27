@@ -1,15 +1,33 @@
 title: A process exit while a job's end rules run drops the outcome recorded during the job; one before job_paused rules drops those rules
-status: Todo
+status: Blocked
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T09:00:47.463524+00:00
-modified: 2026-12-27T09:01:11.379052+00:00
+modified: 2026-12-27T09:28:38.454640+00:00
 effort: 2.22pt
 relationships:
+  depends_on:
+  - DEV-2039
   related:
   - DEV-2039
+comments:
+- date: 2026-12-27T09:28:32.364708+00:00
+  author: claude
+  text: |-
+    Waits for DEV-2039; nothing changed yet.
+
+    - **Why:** the code to fix (`release_held_job_end`, `hold_job_end`) exists only in DEV-2039's commit `f69a17265`. It isn't on `main` and its review is still running, so it may change.
+    - **First gap, confirmed by reading that commit:** once the end rules' checkpoint exists, `release_held_job_end` only calls `unregister`, which deletes the recorded outcome.
+    - **Second gap, confirmed the same way:** `hold_job_end` skips `job_paused`, because `is_job_end` covers only completed, failed and cancelled.
+    - **Plan:** save the outcome before the record goes and apply it once after the resumed rules, through `without_agent_reporter_hand_back`. Hold paused ends too, without their outcome. Extend DEV-2039's test `end_rules_an_exit_cut_off_run_once_in_the_next_process` with both cut-off points, failing first.
+    - **Not run:** no test reproduces either gap yet.
+  report:
+    next: Continue here once DEV-2039 is on main
+  job: job-20261227T090111.615Z-58
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af99ce38df8ba72bc70a054e2b88d65cb11078dd3eb448c964da3b6cb3abf0a47
 description: |-
   Found while fixing DEV-2039 (by reading the code, not reproduced):
 
@@ -24,6 +42,7 @@ description: |-
 tags:
 - health
 - spare
+- waits
 custom_fields:
   finding: serve:exit-during-end-rules-drops-outcome
 history:
@@ -43,3 +62,32 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T09:28:07.072836+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T09:28:08.905452+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af99ce38df8ba72bc70a054e2b88d65cb11078dd3eb448c964da3b6cb3abf0a47
+- at: 2026-12-27T09:28:31.576105+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2039"]}'
+- at: 2026-12-27T09:28:32.120964+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, waits
+- at: 2026-12-27T09:28:38.454640+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+fix_provider: claude

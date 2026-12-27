@@ -1,7 +1,11 @@
 use crate::api_types::TaskDTO;
-use crate::automation::types::{AutomationCommentCondition, AutomationConditionGroup, AutomationFieldCondition, AutomationJobCondition, AutomationRule};
+use crate::automation::types::{
+    AutomationCommentCondition, AutomationConditionGroup, AutomationFieldCondition, AutomationFieldConditionMap, AutomationJobCondition, AutomationRule,
+};
 use crate::config::AgentConfigExt;
 use crate::config::types::ResolvedConfig;
+use crate::storage::TaskId;
+use crate::storage::moves::MoveResolver;
 use crate::utils::custom_fields::find_value;
 use crate::utils::tags::normalize_tags;
 use crate::utils::time;
@@ -320,20 +324,19 @@ fn is_top_level_custom(field: &str) -> bool {
 
 /// What conditions look at besides the task: the active sprints and the
 /// releases (DEV-393).
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub(crate) struct MatchState {
     pub active_sprints: Vec<u32>,
     pub releases: Vec<crate::services::release_service::ReleaseRecord>,
     /// How `work` conditions learn whether the ticket's work landed.
     pub work_landed: WorkLanded,
+    /// Finds the ticket an ID in a relationship means today (DEV-2027).
+    pub moves: MoveResolver<'static>,
 }
 
 /// Where a `work: { landed }` condition gets its answer (DEV-955).
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub(crate) enum WorkLanded {
-    /// Nobody can say: the condition doesn't match.
-    #[default]
-    Unknown,
     /// Ask git in this tasks directory's repository.
     Ask(std::path::PathBuf),
     /// Found out before the task locks were taken, as git must not run
@@ -424,7 +427,6 @@ fn matches_group(
     // Last: it asks git (DEV-955).
     if let Some(landed) = group.work.as_ref().and_then(|work| work.landed)
         && match &state.work_landed {
-            WorkLanded::Unknown => None,
             WorkLanded::Ask(tasks_dir) => crate::services::agent_job_service::ticket_work_landed(tasks_dir, config, &current.id, &current.comments),
             WorkLanded::Known(known) => *known,
         } != Some(landed)
@@ -569,7 +571,7 @@ fn matches_field_map(
                 // (DEV-494), unless a custom field of that name is declared.
                 let declared = config.custom_fields.values.iter().any(|value| value.eq_ignore_ascii_case(key));
                 if !declared && let Some(links) = relationship_value(field_key.as_str(), current) {
-                    if matches_value_condition(condition, links.as_ref()) {
+                    if matches_links(condition, links, &state.moves) {
                         continue;
                     }
                     return false;
@@ -626,6 +628,29 @@ fn relationship_value(field: &str, current: &TaskDTO) -> Option<Option<Automatio
         "duplicate_of" => Some(rels.duplicate_of.clone().map(AutomationValue::String)),
         _ => None,
     }
+}
+
+/// Compare links by the ticket they mean today: the condition and the link may
+/// each name any ID a moved ticket had (DEV-2027). Text that is no whole ID,
+/// such as a pattern, is compared with the ticket's current ID.
+fn matches_links(condition: &AutomationFieldCondition, links: Option<AutomationValue>, moves: &MoveResolver) -> bool {
+    let current = |id: String| if TaskId::parse(id.trim()).is_ok() { moves.current(&id) } else { id };
+    let all_current = |ids: Vec<String>| ids.into_iter().map(current).collect::<Vec<_>>();
+    let links = links.map(|links| match links {
+        AutomationValue::String(id) => AutomationValue::String(current(id)),
+        AutomationValue::List(ids) => AutomationValue::List(all_current(ids)),
+    });
+    let map = condition.as_map();
+    let condition = AutomationFieldConditionMap {
+        equals: map.equals.map(current),
+        contains: map.contains.map(current),
+        r#in: map.r#in.map(all_current),
+        any: map.any.map(all_current),
+        all: map.all.map(all_current),
+        none: map.none.map(all_current),
+        ..map
+    };
+    matches_value_condition(&AutomationFieldCondition::Map(Box::new(condition)), links.as_ref())
 }
 
 fn matches_custom_fields(fields: &BTreeMap<String, AutomationFieldCondition>, current: &TaskDTO, changes: &ChangeSet, mode: MatchMode) -> bool {
@@ -922,7 +947,7 @@ fn past_moment(field: &str, task: &TaskDTO) -> Option<Option<String>> {
 /// `older_than` and `within` count back from now (`within: 7d` means in the
 /// last seven days); `before` compares with a date; `exists` checks presence.
 /// Other operators never match a moment.
-fn matches_past_moment(value: Option<&str>, map: &crate::automation::types::AutomationFieldConditionMap) -> bool {
+fn matches_past_moment(value: Option<&str>, map: &AutomationFieldConditionMap) -> bool {
     let has_time_operator = map.before.is_some() || map.within.is_some() || map.older_than.is_some();
     if let Some(exists) = map.exists
         && value.is_some() != exists
@@ -992,7 +1017,7 @@ pub(crate) enum SpanOperator {
 }
 
 /// Evaluate date-specific conditions (before, within, older_than) against a value.
-fn matches_date_conditions(value: &AutomationValue, map: &crate::automation::types::AutomationFieldConditionMap) -> bool {
+fn matches_date_conditions(value: &AutomationValue, map: &AutomationFieldConditionMap) -> bool {
     let date_str = match value {
         AutomationValue::String(v) => v.as_str(),
         AutomationValue::List(_) => return false,

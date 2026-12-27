@@ -1,11 +1,11 @@
 title: Ticket and config files saved with a UTF-8 byte order mark, as some Windows tools do, can't be read
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T08:21:35.980708+00:00
-modified: 2026-12-27T09:26:51.722188+00:00
+modified: 2026-12-27T09:37:45.871010+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -14,6 +14,7 @@ relationships:
   - DEV-2035
   - DEV-2028
   - DEV-2032
+  - DEV-2033
 comments:
 - date: 2026-12-27T08:53:07.807131+00:00
   author: claude
@@ -82,9 +83,59 @@ comments:
   report:
     next: Rebase agent/DEV-2034 onto main (ef9fc0769), switch crates/lotar-core/src/config/unknown_keys.rs:110 to crate::utils::yaml::from_str, and cover unknown-key warnings on a BOM config file in dev2034_bom_test.rs.
   job: job-20261227T092616.223Z-14
+- date: 2026-12-27T09:35:06.189345+00:00
+  author: claude
+  text: |-
+    The review's finding is fixed: a config file with a byte order mark now gets the same warnings about misspelled keys as a plain one.
+
+    - **Fix:** rebased onto main (`bb7c00f98`, with DEV-2028 and DEV-2030). `unknown_keys` in `crates/lotar-core/src/config/unknown_keys.rs` now parses with `crate::utils::yaml::from_str`. No other config or ticket reader that landed since needs it.
+    - **New test:** `misspelled_config_keys_are_named_in_marked_files_too` compares `config validate` (global and project), `verify --strict` and `config normalize` on plain and marked files. It fails with the old parse.
+    - **Weak test data, also fixed:** my config files in `dev2034_bom_test.rs` began with a comment, and there the mark does no harm, so the earlier tests didn't really cover config. They now begin with a key. With the helper switched off, all six tests fail, and the global, project and home config are among what breaks.
+    - **Overlap:** merges cleanly with main and DEV-2033. DEV-2035 conflicts in `docs/help/config.md` only; noted on that ticket.
+    - **Instructions:** no durable finding.
+  report:
+    commits:
+    - hash: 27a71f573
+      what: read YAML files with a byte order mark
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run (dev2034_bom_test and related, 1578 tests)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test and npm run smoke, full suites
+      result: not_run
+      reason: the merge runs them
+    - command: Windows
+      result: not_run
+      reason: no Windows machine here, the tests write the mark themselves
+    next: Review again, then merge
+  job: job-20261227T092716.061Z-15
+- date: 2026-12-27T09:37:27.419995+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Prior finding fixed (`27a71f573`, rebased on `main` `bb7c00f98`):** `unknown_keys` in `crates/lotar-core/src/config/unknown_keys.rs:110` now parses with `crate::utils::yaml::from_str`.
+    - **Tests strengthened:** `crates/lotar-lib/tests/dev2034_bom_test.rs` fixtures now start with keys (not comments) so global/project/home configs are genuinely exercised, and `misspelled_config_keys_are_named_in_marked_files_too` verifies `config validate`, `verify --strict` and `config normalize` match between plain and BOM-prefixed configs.
+    - **Full diff check:** audited all 27 changed files and remaining `serde_yaml_ng::from_` call sites across `crates/`; single shared helper in `crates/lotar-core/src/utils/yaml.rs`, all ticket/config/automation/sprint/release/git readers and preserving writers covered, no stray files or scope creep.
+    - **Checks rerun:** `node ~/Development/standards/scripts/worktree.ts create`, `cargo nextest run --cargo-profile dev -E 'test(/^dev2034_bom_test::/) | test(utils::yaml::)'` (7 tests), `npm run -s lint:agent`, and `npm run test:changed` (1 UI unit spec / 4 tests + 9 smoke specs / 76 tests) all passed; worktree clean.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev2034_bom_test::/) | test(utils::yaml::)'
+      result: passed
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run test:changed
+      result: passed
+  job: job-20261227T093515.951Z-16
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae8372a349c9367236224ecf754027ebf2cf361ddd6c177730693caf77e56ff52
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa70566c957b70f497db9570e41010269a07a8d40a286a192d9a422d8345ce389
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1047ae56a9398a972a49a0ab3c26efb4b8af3c8a76acda6f90d555fd5b420bf9
 description: |-
   A ticket or config file saved as UTF-8 with a byte order mark (BOM) can't be read. Some Windows tools add those three invisible bytes, for example Windows PowerShell 5.1 with `Set-Content -Encoding utf8`. Nothing in the message points at them. Found in the spare pass DEV-2031 with `0.18.0-next.57` on macOS, by adding the BOM (`EF BB BF`) by hand.
 
@@ -112,8 +163,7 @@ tags:
 - storage
 - spare
 - review-returned
-- review-no-verdict
-- review-blocked
+- review-returned-twice
 history:
 - at: 2026-12-27T08:21:38.827877+00:00
   actor: claude
@@ -214,4 +264,56 @@ history:
   - field: tags
     old: storage, spare, review-returned, review-no-verdict
     new: storage, spare, review-returned, review-no-verdict, review-blocked
+- at: 2026-12-27T09:27:11.787578+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: storage, spare, review-returned, review-no-verdict, review-blocked
+    new: storage, spare, review-returned, review-returned-twice
+- at: 2026-12-27T09:27:23.710109+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-27T09:35:06.411316+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2033"]}'
+- at: 2026-12-27T09:35:14.879314+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T09:35:20.148154+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1047ae56a9398a972a49a0ab3c26efb4b8af3c8a76acda6f90d555fd5b420bf9
+- at: 2026-12-27T09:37:27.750217+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: storage, spare, review-returned, review-returned-twice
+    new: storage, spare, review-returned, review-returned-twice, review-passed
+- at: 2026-12-27T09:37:45.871010+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: storage, spare, review-returned, review-returned-twice, review-passed
+    new: storage, spare, review-returned, review-returned-twice
 fix_provider: claude

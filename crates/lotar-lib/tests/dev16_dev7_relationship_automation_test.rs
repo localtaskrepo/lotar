@@ -180,3 +180,71 @@ fn rest_updates_and_comments_link_mentions() {
     let body = post("/api/tasks/comment", json!({"id": "RL-1", "text": "and RL-3"}));
     assert_eq!(ids(&body["data"]["relationships"]["related"]), ["RL-2", "RL-3"], "{body}");
 }
+
+/// DEV-2027: a relationship condition may name any ID a moved ticket had,
+/// whichever one the link stores, in event rules, manual runs and simulate.
+#[test]
+fn relationship_conditions_match_every_id_of_a_moved_ticket() {
+    let tmp = workspace(3);
+    let dir = tmp.path();
+    let run = |args: &[&str]| -> String {
+        let (ok, out) = silent_in(dir).text(args);
+        assert!(ok, "{args:?}: {out}");
+        out
+    };
+    for project in ["MA", "MB"] {
+        run(&["add", "First", "-p", project]);
+    }
+    run(&["task", "move", "RL-1", "--to", "MA"]);
+    run(&["task", "move", "MA-2", "--to", "MB"]);
+
+    // The rules' names say whether they match a link to the moved ticket.
+    let conditions = [
+        ("yes-first", "{ related: RL-1 }"),
+        ("yes-between", "{ related: { in: [MA-2] } }"),
+        ("yes-now", "{ related: [MB-2] }"),
+        ("yes-all", "{ related: { all: [RL-1, MB-2] } }"),
+        ("yes-parent", "{ parent: { contains: RL-1 } }"),
+        ("yes-pattern", "{ related: { starts_with: MB- } }"),
+        ("no-none", "{ related: { none: [RL-1] } }"),
+        ("no-not", "{ not: { related: MA-2 } }"),
+        ("no-other", "{ related: MA-1 }"),
+        ("no-old-pattern", "{ parent: { matches: '^RL-' } }"),
+    ];
+    let mut rules = "automation:\n  rules:\n".to_string();
+    for (name, when) in conditions {
+        rules.push_str(&format!(
+            "    - name: {name}\n      when: {when}\n      on:\n        updated: {{ add: {{ tags: [updated-{name}] }} }}\n        commented: {{ add: {{ tags: [commented-{name}] }} }}\n        manual: {{ add: {{ tags: [manual-{name}] }} }}\n"
+        ));
+    }
+    std::fs::write(dir.join(".tasks/automation.yml"), rules).unwrap();
+    let expected: Vec<&str> = conditions.iter().map(|(name, _)| *name).filter(|name| name.starts_with("yes")).collect();
+
+    let file = dir.join(".tasks/RL/2.yml");
+    let plain = std::fs::read_to_string(&file).unwrap();
+    for stored in ["RL-1", "MA-2", "MB-2"] {
+        let linked = format!("{plain}relationships:\n  related: [{stored}]\n  parent: {stored}\n");
+        for (event, args) in [
+            ("updated", &["task", "edit", "RL-2", "--title", "Renamed"][..]),
+            ("commented", &["comment", "RL-2", "-m", "Said"]),
+            // Links the mentioned ticket, then reads the ticket again.
+            ("commented", &["comment", "RL-2", "-m", "See RL-3"]),
+            ("manual", &["automation", "run", "--select", "id:RL-2"]),
+        ] {
+            std::fs::write(&file, &linked).unwrap();
+            run(args);
+            let shown: Value = serde_json::from_str(run(&["--format", "json", "show", "RL-2"]).trim()).unwrap();
+            let prefix = format!("{event}-");
+            let mut matched: Vec<String> = ids(&shown["tags"]).iter().filter_map(|tag| tag.strip_prefix(&prefix).map(str::to_string)).collect();
+            matched.sort_by_key(|name| conditions.iter().position(|(rule, _)| rule == name));
+            assert_eq!(matched, expected, "{args:?} with {stored} stored");
+        }
+        std::fs::write(&file, &linked).unwrap();
+        for event in ["updated", "commented", "manual"] {
+            let out = run(&["automation", "simulate", "--ticket", "RL-2", "--event", event]);
+            for (name, _) in conditions {
+                assert_eq!(out.contains(&format!("{event}-{name}")), name.starts_with("yes"), "{event} {name} with {stored} stored: {out}");
+            }
+        }
+    }
+}

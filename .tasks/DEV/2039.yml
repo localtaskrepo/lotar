@@ -1,13 +1,15 @@
 title: An upgrade exit right after a job completes drops its end rules, so the ticket stalls without a review
-status: Reviewing
+status: Merging
 priority: High
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T08:33:09.009983+00:00
-modified: 2026-12-27T09:23:44.608803+00:00
+modified: 2026-12-27T09:29:07.937499+00:00
 effort: 2.22pt
 relationships:
+  blocks:
+  - DEV-2045
   related:
   - DEV-2025
   - DEV-2045
@@ -40,6 +42,32 @@ comments:
       reason: the test cuts the end off in-process
     next: Review
   job: job-20261227T083311.047Z-37
+- date: 2026-12-27T09:28:43.840896+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Reviewed commit `f69a17265` on `agent/DEV-2039` (`crates/lotar-agent/src/services/agent_job_service/{api.rs,finalize.rs,orphans.rs,process.rs,tests/output.rs}`, `crates/lotar-agent/src/services/automation_service.rs`, `docs/help/agent.md`) against DEV-2039's Done when, related tickets `DEV-2025` and `DEV-2045`, and recent `main` history (`git merge-tree --write-tree main HEAD` is clean).
+    - Both Done when items hold: holding the job's end in `end-actions-*/jobs/<hash>.held` before `write_status_with_usage` and releasing it in `release_held_job_end` (with its recorded outcome and under the kept-ends lock) ensures cut-off `completed`, `failed`, and `cancelled` jobs run their end rules and outcome once in the next process; normal ends drop the `.held` file once the checkpoint is saved (or on `apply_job_end_rules` / `RunningJobSlot::drop` / `drop_waiting_job`), so rules don't run twice.
+    - Moving `record_fix_author` before `write_status_with_usage` keeps `fix_provider` from being lost on the same exit, and `replay_kept_job_ends` still tags review verdicts (`tag_kept_review_verdict`) and restores the outcome before rule evaluation (`DEV-1914`).
+    - Notes (non-blocking): `docs/help/agent.md:385` still carries the older bullet saying a job whose log already has its end leaves its rules and ticket as they are, three lines below the new bullet at `docs/help/agent.md:382` (can be folded together when `DEV-2045` updates that section); `DEV-2045` references `release_held_job_end` from this branch and currently has `related` rather than `depends-on` `DEV-2039`.
+    - Reran `worktree.ts create`, targeted `cargo nextest` (375 tests), `npm run lint`, and `npm run test:changed` (1 UI unit spec + 9 smoke specs, 76 tests); all passed and the worktree is clean.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent -E 'test(/agent_job_service::|automation_service::|agent_active_jobs::/)'
+      result: passed
+      reason: 375 tests
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 1 UI unit spec, 9 smoke specs (76 tests)
+    - command: full suites
+      result: not_run
+      reason: merge runs them
+  job: job-20261227T090100.606Z-57
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afedb598084d4f19bd750222f752522ab992a026f37b95572c0c6bd5f6983de9d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab4832cf7c7f1e1a0ba403e0a626460ea0a647ff775c6c8f80cb31ae85df8127e
@@ -108,4 +136,27 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab4832cf7c7f1e1a0ba403e0a626460ea0a647ff775c6c8f80cb31ae85df8127e
+- at: 2026-12-27T09:28:31.575915+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2045"]}'
+- at: 2026-12-27T09:28:44.410347+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: health
+    new: health, review-passed
+- at: 2026-12-27T09:29:07.937499+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, review-passed
+    new: health
 fix_provider: claude

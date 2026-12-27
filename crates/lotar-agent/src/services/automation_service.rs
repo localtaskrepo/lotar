@@ -1163,7 +1163,6 @@ impl AutomationService {
             None => TaskService::list(storage, &crate::api_types::TaskListFilter::default()),
         };
         let checked = tasks.len();
-        let moves = crate::storage::moves::MoveResolver::new(&tasks_dir);
         let wanted: Vec<String> = rule_names.iter().map(|name| name.trim().to_lowercase()).filter(|name| !name.is_empty()).collect();
         let active_sprints = compute_active_sprint_ids(storage);
         let mut rules_seen: Vec<String> = Vec::new();
@@ -1187,7 +1186,7 @@ impl AutomationService {
                 if task.deleted_at.is_some() {
                     continue;
                 }
-                crate::storage::moves::current_relationships(&moves, &mut task.relationships);
+                crate::storage::moves::current_relationships(&active_sprints.moves, &mut task.relationships);
             }
             let mut changed = false;
             let project = crate::storage::TaskId::parse(&task.id).map(|parsed| parsed.project).unwrap_or_default();
@@ -2004,6 +2003,7 @@ fn compute_active_sprint_ids(storage: &Storage) -> MatchState {
         },
         releases: crate::services::release_service::ReleaseService::list(&storage.root_path).unwrap_or_default(),
         work_landed: WorkLanded::Ask(storage.root_path.clone()),
+        moves: crate::storage::moves::MoveResolver::owned(storage.root_path.clone()),
     }
 }
 
