@@ -1,8 +1,8 @@
 import type { TaskDTO } from '../api/types'
 import type { ColKey } from '../composables/useColumns'
 import { findCustomValue } from './customFields'
-import { itemAt, required } from './lookup'
-import { projectOf } from './text'
+import { itemAt } from './lookup'
+import { foldText, projectOf } from './text'
 import { compareVersions, lowestVersion } from './versions'
 
 /**
@@ -16,7 +16,9 @@ import { compareVersions, lowestVersion } from './versions'
  * The comparator mirrors the backend field-by-field, including where missing
  * values land (missing effort and due dates sort last in both orders;
  * missing assignees and reporters sort first; missing tags/sprints compare
- * as empty vectors, which sort first in `asc`). Version custom fields
+ * as empty vectors, which sort first in `asc`). Titles compare without
+ * letter case and Latin accents; custom fields list numbers by value before
+ * other text (DEV-1931). Version custom fields
  * (DEV-373) sort by their lowest version, like the backend; the comparator
  * knows them only from the `versionFields` option.
  *
@@ -308,15 +310,18 @@ export function compareTaskIds(a: string, b: string): number {
 
 /** Code-point order, like Rust's `str::cmp` (UTF-16 order differs above U+FFFF). */
 function cmpCodePoints(a: string, b: string): number {
-    const codePoint = (char: string) => required(char.codePointAt(0), 'code point')
-    const left = Array.from(a, codePoint)
-    const right = Array.from(b, codePoint)
-    for (const [index, code] of left.entries()) {
-        const other = right[index]
-        if (other === undefined) break
-        if (code !== other) return code - other
+    const length = Math.min(a.length, b.length)
+    for (let i = 0; i < length; i += 1) {
+        const left = a.charCodeAt(i)
+        const right = b.charCodeAt(i)
+        if (left !== right) return codeUnitRank(left) - codeUnitRank(right)
     }
-    return left.length - right.length
+    return a.length - b.length
+}
+
+/** Surrogates spell the characters above U+FFFF, so they rank after every other code unit. */
+function codeUnitRank(unit: number): number {
+    return unit >= 0xd800 && unit <= 0xdfff ? unit + 0x10000 : unit
 }
 
 // ---------------------------------------------------------------------------
@@ -463,7 +468,15 @@ export function customFieldValue(fields: Record<string, unknown> | null | undefi
     return value === undefined ? null : (customValueItems(value)[0] ?? null)
 }
 
-/** Rust `Option<String>` ordering for custom values: missing < present. */
+const NUMBER_RE = /^\p{White_Space}*([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)\p{White_Space}*$/iu
+
+/** The backend's `finite_number`: what Rust reads as a finite `f64`, so not `0x10`, `inf` or `NaN`. */
+function finiteNumber(value: string): number | null {
+    const number = Number(NUMBER_RE.exec(value)?.[1] ?? Number.NaN)
+    return Number.isFinite(number) ? number : null
+}
+
+/** Mirrors the backend's `compare_custom_values`: missing first, then blank, numbers by value and other text. */
 function cmpCustomField(
     a: Record<string, unknown> | null | undefined,
     b: Record<string, unknown> | null | undefined,
@@ -474,7 +487,12 @@ function cmpCustomField(
     if (av === null && bv === null) return 0
     if (av === null) return -1
     if (bv === null) return 1
-    return cmpStr(av, bv)
+    const an = finiteNumber(av)
+    const bn = finiteNumber(bv)
+    if (an !== null && bn !== null) return an - bn
+    const group = (text: string, number: number | null) =>
+        number !== null ? 1 : /^\p{White_Space}*$/u.test(text) ? 0 : 2
+    return group(av, an) - group(bv, bn) || cmpCodePoints(av, bv)
 }
 
 /** Version fields sort by their lowest version; a value without one sorts first, as in the backend. */
@@ -537,7 +555,7 @@ function compareAscending(
         case 'id':
             return compareTaskIds(a.id, b.id)
         case 'title':
-            return cmpStr(a.title, b.title)
+            return cmpCodePoints(foldText(a.title), foldText(b.title))
         case 'tags':
             return cmpVec(a.tags, b.tags, cmpStr)
         case 'sprints':

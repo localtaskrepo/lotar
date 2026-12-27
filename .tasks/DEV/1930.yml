@@ -1,11 +1,10 @@
 title: lotar stats distribution counts a priority saved as high apart from High
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-26T23:58:20.034254+00:00
-modified: 2026-12-27T00:33:37.984605+00:00
+modified: 2026-12-27T01:02:54.242869+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -13,6 +12,7 @@ relationships:
   - DEV-1921
   - DEV-1927
   - DEV-1928
+  - DEV-1523
 comments:
 - date: 2026-12-27T00:17:25.540310+00:00
   author: claude
@@ -56,9 +56,45 @@ comments:
     - **Setup:** `worktree.ts create` ran without output or errors.
     - **Findings:** none; no tickets filed.
   job: job-20261227T001740.664Z-13
+- date: 2026-12-27T00:58:33.584217+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1930` is in `main`.
+
+    - Rebased `agent/DEV-1930` onto `main` (`ac72f3200734`): `c5b1d238fccd`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 15 min on `c5b1d238fccd`: https://github.com/localtaskrepo/lotar/actions/runs/52033171955
+    - Fast-forwarded `main` to `c5b1d238fccd`
+    - Amended the pending `.tasks` changes into the merged commit: `cefbd0d0542a`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: cefbd0d05
+      what: DEV-1930 lotar stats distribution counts a priority saved as high apart from High
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52033171955'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52033171955'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52033171955'
+- date: 2026-12-27T01:02:36.922539+00:00
+  author: automation
+  text: DEV-1930 is on main (`@localtaskrepo/lotar` at `cefbd0d05`, `step lotar` at `cefbd0d05`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: cefbd0d0542a102f79b35aa321ba8970314f963d
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A622b90ba28ca2246b1b133ef13328fe25caee744e29c4634e9d08531c43940ec
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A187415b2b7e4808d84d75008e3fee72a2914248f4d204a6bfa690f0d6a8ee7bc
+releases:
+- 34
 description: |-
   `lotar stats distribution --field priority` (also status and type) counts a ticket saved as `high` apart from `High`. Found in the DEV-1924 review. DEV-1924 stops new tickets from being saved that way and makes filters ignore letter case, but tickets saved earlier (or edited by hand) still split the counts.
 
@@ -141,5 +177,44 @@ history:
     new: '@merge'
   - field: tags
     old: stats, spare, review-passed
+    new: stats, spare
+- at: 2026-12-27T00:58:35.841789+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: stats, spare
+    new: stats, spare, live-pending
+- at: 2026-12-27T01:02:35.897101+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T01:02:40.238949+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T01:02:43.306442+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: stats, spare, live-pending
+    new: stats, spare, live-closing
+- at: 2026-12-27T01:02:46.247410+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T01:02:53.389603+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T01:02:54.242869+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: stats, spare, live-closing
     new: stats, spare
 fix_provider: claude

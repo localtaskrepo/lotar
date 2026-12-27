@@ -1,26 +1,90 @@
 title: 'Dependencies page: Sort by is blank when the URL sorts by a custom field'
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-shots'
 created: 2026-12-27T00:52:31.913973+00:00
-modified: 2026-12-27T00:53:21.617573+00:00
+modified: 2026-12-27T01:05:32.968355+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1936
+comments:
+- date: 2026-12-27T01:05:23.104498+00:00
+  author: claude
+  text: |-
+    "Sort by" on the Dependencies page now always names the active sort, and the project's custom fields can be chosen there.
+
+    - `/dependencies?sort_by=field:affects` shows "Affects"; before, the box was blank. Choosing a field writes `sort_by=custom:<name>`, as the Tasks page does.
+    - The seven existing options stay, then the project's fields. Another active sort (such as `effort`) is added to the list while it is in use.
+    - Aliases such as `due-date` were blank too and now show their field. A sort the server refuses shows as written.
+    - The box is as wide as its longest option, so a long field name widens it. Tried with "Customer reported environment name": no sideways scroll at 390 px, where the two buttons move to the next line.
+    - Tests first: 8 cases in `Dependencies.spec.ts` failed before the fix; they and one added later pass now.
+    - Browser check on a sample project: showing and choosing a field sort works. Lighthouse's agent check has no findings.
+    - No overlap with `main`. DEV-1936 (in review) changes the same two files and merges cleanly with this.
+
+    Screenshots (sorted by `field:affects`):
+
+    - [dependencies-after-dark-1440](attachment:dependencies-after-dark-1440.bc987b5d016c86612723f82fea0029fe.png)
+    - [dependencies-after-dark-1920](attachment:dependencies-after-dark-1920.d568f4fb8e4e9a35361eef99409ce4a1.png)
+    - [dependencies-after-dark-390](attachment:dependencies-after-dark-390.78a68cb1ca468780a06589b34c5941a3.png)
+    - [dependencies-after-light-1440](attachment:dependencies-after-light-1440.a67698d46becd458552eaa3dad5e8543.png)
+    - [dependencies-after-light-1920](attachment:dependencies-after-light-1920.e22eed97829150e611a3707e802e94ad.png)
+    - [dependencies-after-light-390](attachment:dependencies-after-light-390.38ea6147db06f2478715e819a85fa8c5.png)
+    - [dependencies-before-dark-1440](attachment:dependencies-before-dark-1440.47fd08feb0b539bafd7eefb589953a75.png)
+    - [dependencies-before-dark-1920](attachment:dependencies-before-dark-1920.25fc0146e97f6095730afaa26dd76d45.png)
+    - [dependencies-before-dark-390](attachment:dependencies-before-dark-390.a57e2ea173e5749e01bac35354863c7e.png)
+    - [dependencies-before-light-1440](attachment:dependencies-before-light-1440.b1a8df44625c3a8adbc5ff89e4534513.png)
+    - [dependencies-before-light-1920](attachment:dependencies-before-light-1920.5b51d26b4108f05d38d9485bc40a3c8f.png)
+    - [dependencies-before-light-390](attachment:dependencies-before-light-390.af29aab9ab35dfac8d2f9fc48eda69c4.png)
+  report:
+    commits:
+    - hash: 87cb6d189
+      what: Sort by names the active sort and offers custom fields
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261227T005321.971Z-51
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A610d24284b3c1316f71faf247db2cd2fecbf1c2e40443373cfb46ebdbcd6bcb0
+- attachment: dependencies-after-dark-1440.bc987b5d016c86612723f82fea0029fe.png
+- attachment: dependencies-after-dark-1920.d568f4fb8e4e9a35361eef99409ce4a1.png
+- attachment: dependencies-after-dark-390.78a68cb1ca468780a06589b34c5941a3.png
+- attachment: dependencies-after-light-1440.a67698d46becd458552eaa3dad5e8543.png
+- attachment: dependencies-after-light-1920.e22eed97829150e611a3707e802e94ad.png
+- attachment: dependencies-after-light-390.38ea6147db06f2478715e819a85fa8c5.png
+- attachment: dependencies-before-dark-1440.47fd08feb0b539bafd7eefb589953a75.png
+- attachment: dependencies-before-dark-1920.25fc0146e97f6095730afaa26dd76d45.png
+- attachment: dependencies-before-dark-390.a57e2ea173e5749e01bac35354863c7e.png
+- attachment: dependencies-before-light-1440.b1a8df44625c3a8adbc5ff89e4534513.png
+- attachment: dependencies-before-light-1920.5b51d26b4108f05d38d9485bc40a3c8f.png
+- attachment: dependencies-before-light-390.af29aab9ab35dfac8d2f9fc48eda69c4.png
 description: |-
   Seen in the browser during DEV-1936: `/dependencies?sort_by=field:affects&order=asc` sorts the graph by the field, but the "Sort by" box shows nothing. Its options in `view/pages/Dependencies.vue` are a fixed list (ID, Title, Priority, Status, Due date, Created, Updated), so a custom field sort works only from the URL or a saved filter.
 
   ## Done when
 
-  - [ ] "Sort by" shows the active sort, also for a custom field (`field:<name>`) and any other sort key the server accepts.
-  - [ ] Sorts by the project's custom fields can be chosen there; the seven existing options stay.
-  - [ ] A failing test in `Dependencies.spec.ts` comes first.
+  - [x] "Sort by" shows the active sort, also for a custom field (`field:<name>`) and any other sort key the server accepts.
+  - [x] Sorts by the project's custom fields can be chosen there; the seven existing options stay.
+  - [x] A failing test in `Dependencies.spec.ts` comes first.
+
+  ## Cases
+
+  - The box matches a sort as the server reads it: `field:` and `custom:` are the same, a field name ignores case, and aliases (`due-date`, `best-match`, `release`) show their field.
+  - A sort outside the seven and the project's fields (such as `effort`, or a field of another project) is added to the list while it is active.
+  - A key the server refuses shows as written; the graph shows the server's error as before.
+  - While the config loads or fails, the box still names the active sort.
 tags:
 - web-ui
 - spare
+- ui
 history:
 - at: 2026-12-27T00:52:34.128230+00:00
   actor: claude
@@ -38,3 +102,97 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T00:59:14.667391+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T00:59:20.733780+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A610d24284b3c1316f71faf247db2cd2fecbf1c2e40443373cfb46ebdbcd6bcb0
+- at: 2026-12-27T01:00:12.026669+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -0 lines
+- at: 2026-12-27T01:05:13.515216+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-after-dark-1440.bc987b5d016c86612723f82fea0029fe.png
+- at: 2026-12-27T01:05:13.642638+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-after-dark-1920.d568f4fb8e4e9a35361eef99409ce4a1.png
+- at: 2026-12-27T01:05:13.759218+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-after-dark-390.78a68cb1ca468780a06589b34c5941a3.png
+- at: 2026-12-27T01:05:13.897873+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-after-light-1440.a67698d46becd458552eaa3dad5e8543.png
+- at: 2026-12-27T01:05:14.031080+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-after-light-1920.e22eed97829150e611a3707e802e94ad.png
+- at: 2026-12-27T01:05:14.172482+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-after-light-390.38ea6147db06f2478715e819a85fa8c5.png
+- at: 2026-12-27T01:05:14.300587+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-before-dark-1440.47fd08feb0b539bafd7eefb589953a75.png
+- at: 2026-12-27T01:05:14.419222+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-before-dark-1920.25fc0146e97f6095730afaa26dd76d45.png
+- at: 2026-12-27T01:05:14.538083+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-before-dark-390.a57e2ea173e5749e01bac35354863c7e.png
+- at: 2026-12-27T01:05:14.664735+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-before-light-1440.b1a8df44625c3a8adbc5ff89e4534513.png
+- at: 2026-12-27T01:05:14.794477+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-before-light-1920.5b51d26b4108f05d38d9485bc40a3c8f.png
+- at: 2026-12-27T01:05:14.910757+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-before-light-390.af29aab9ab35dfac8d2f9fc48eda69c4.png
+- at: 2026-12-27T01:05:22.893055+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +3 -3 lines
+  - field: tags
+    old: web-ui, spare
+    new: web-ui, spare, ui
+- at: 2026-12-27T01:05:32.968355+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+fix_provider: claude

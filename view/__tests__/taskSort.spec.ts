@@ -14,6 +14,7 @@ import {
     parseRfc3339Instant,
     sortByToColKey,
     sortTasks,
+    type TaskSortBy,
 } from '../utils/taskSort'
 
 function task(overrides: Partial<TaskDTO>): TaskDTO {
@@ -385,6 +386,27 @@ describe('sortTasks', () => {
         const snapshot = tasks.map((t) => t.id)
         sortTasks(tasks, 'id', 'asc')
         expect(tasks.map((t) => t.id)).toEqual(snapshot)
+    })
+})
+
+describe('number fields and titles (DEV-1931)', () => {
+    // The server sort (crates/lotar-tasks/src/services/task_query.rs) runs the same cases.
+    const cases = JSON.parse(
+        readFileSync(resolve(__dirname, '../../crates/lotar-tasks/tests/fixtures/sort_cases.json'), 'utf8'),
+    ) as Array<{
+        name: string
+        sort_by: TaskSortBy
+        tasks: Array<Partial<TaskDTO>>
+        asc: string[]
+        desc: string[]
+    }>
+
+    it.each(cases)('$name', ({ sort_by, tasks: rows, asc, desc }) => {
+        const tasks = rows.map(task)
+        for (const list of [tasks, [...tasks].reverse()]) {
+            expect(sortTasks(list, sort_by, 'asc').map((t) => t.id)).toEqual(asc)
+            expect(sortTasks(list, sort_by, 'desc').map((t) => t.id)).toEqual(desc)
+        }
     })
 })
 

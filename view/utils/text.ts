@@ -22,6 +22,42 @@ export function applyTaskSnapshot(target: TaskDTO, source: Partial<TaskDTO> | nu
     if (!source.archived) target.archived = undefined
 }
 
+/** Latin letters that Unicode doesn't split into a letter and its accent. */
+const UNSPLIT_LATIN: Record<string, string> = {
+    æ: 'ae',
+    đ: 'd',
+    ð: 'd',
+    ħ: 'h',
+    ı: 'i',
+    ĳ: 'ij',
+    ŀ: 'l',
+    ł: 'l',
+    ø: 'o',
+    œ: 'oe',
+    ß: 'ss',
+    ŧ: 't',
+    þ: 'th',
+}
+
+/**
+ * Lowercase text without Latin accents, as the server's `fold` (crates/lotar-core/src/utils/text_search.rs) writes it.
+ * Marks on letters outside Latin stay: `й` is another letter than `и`.
+ */
+export function foldText(text: string): string {
+    if (/^\p{ASCII}*$/u.test(text)) return text.toLowerCase()
+    let out = ''
+    // Letter by letter: lowercasing a whole word writes a final Greek sigma differently.
+    for (const char of text) {
+        for (const lower of char.toLowerCase()) {
+            const base = lower.normalize('NFD').charAt(0)
+            const plain = UNSPLIT_LATIN[base] ?? (/[a-z]/.test(base) ? base : null)
+            if (plain !== null) out += plain
+            else if (!/[\u0300-\u036f]/.test(lower) || !/[a-z]$/.test(out)) out += lower
+        }
+    }
+    return out
+}
+
 /** Capitalize the first character of a string. */
 export function titleCase(value: string): string {
     return value ? value.charAt(0).toUpperCase() + value.slice(1) : value

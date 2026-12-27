@@ -1,11 +1,11 @@
 title: sprint list, calendar, velocity and backlog leave their list out of the JSON when it is empty
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T00:27:49.975059+00:00
-modified: 2026-12-27T00:56:33.361695+00:00
+modified: 2026-12-27T00:58:34.179029+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -40,6 +40,28 @@ comments:
       reason: the merge runs them
     next: Review
   job: job-20261227T003044.800Z-25
+- date: 2026-12-27T00:58:25.680703+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Reviewed `418f2ffee`, DEV-1932 and recent main history. No overlapping changes or findings. No follow-ups filed.
+    - All five tests in `dev1935_empty_sprint_lists_test.rs` failed before the fix per the run log. They now pass for four CLI commands and three REST routes, including omitted empty extras.
+    - Rust, `docs/openapi.json` and `view/api/types.ts` agree. Traced MCP velocity to the shared serializer in `sprint_velocity.rs`. No separate empty MCP velocity test.
+    - `npm run test:changed` passed 2,067 UI tests and one smoke test. No page or style changes.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run (296 targeted tests)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: merge runs them
+    next: Merge
+  job: job-20261227T004632.651Z-45
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3aedb243a9550dd3d212d9646f3646ea382be4ec1a7104fefd8da57119a6198a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A31c58a1e632b75d1228f99f42b997b486ce211be2aedbcb2bb3f2248a97216aa
@@ -126,4 +148,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A31c58a1e632b75d1228f99f42b997b486ce211be2aedbcb2bb3f2248a97216aa
+- at: 2026-12-27T00:58:33.839448+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, review-passed
+- at: 2026-12-27T00:58:34.179029+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, spare, review-passed
+    new: cli, spare
 fix_provider: claude

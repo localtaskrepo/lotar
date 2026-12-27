@@ -3,9 +3,9 @@ status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review-shots'
+assignee: '@review'
 created: 2026-12-27T00:33:16.897496+00:00
-modified: 2026-12-27T00:52:46.666627+00:00
+modified: 2026-12-27T00:58:55.982867+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -64,6 +64,10 @@ comments:
       reason: the merge runs them
     next: Review, then merge
   job: job-20261227T003414.573Z-30
+- date: 2026-12-27T00:58:53.151748+00:00
+  author: automation
+  text: 'Screenshot check passed: 24 shots, 2 views; the review starts (STD-1041)'
+  job: job-20261227T005247.181Z-50
 references:
 - file: view/components/DependencyGraph.vue
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A593061664dcad88aa170a98d0d7ce42d2f4597a1233e9b47760be7d09c5675aa
@@ -171,4 +175,10 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-shots'
+- at: 2026-12-27T00:58:55.982867+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
 fix_provider: claude

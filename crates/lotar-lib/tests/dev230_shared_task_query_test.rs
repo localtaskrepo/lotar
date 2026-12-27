@@ -198,15 +198,64 @@ fn every_interface_runs_the_same_query() {
     ];
 
     for case in cases {
-        let expected = ids(case.expected);
-        let cli = cli_ids(&fx.tasks_dir, case.cli).unwrap_or_else(|e| panic!("{}: cli {e}", case.name));
-        let rest = rest_ids(&api, case.rest).unwrap_or_else(|e| panic!("{}: rest {e}", case.name));
-        let export = export_ids(&api, case.rest);
-        let mcp = mcp_ids(case.mcp).unwrap_or_else(|e| panic!("{}: mcp {e}", case.name));
-        assert_eq!(cli, expected, "{}: cli", case.name);
-        assert_eq!(rest, expected, "{}: rest", case.name);
-        assert_eq!(export, expected, "{}: export", case.name);
-        assert_eq!(mcp, expected, "{}: mcp", case.name);
+        assert_every_interface(&fx, &api, case);
+    }
+}
+
+fn assert_every_interface(fx: &Fixture, api: &ApiServer, case: Case<'_>) {
+    let expected = ids(case.expected);
+    let cli = cli_ids(&fx.tasks_dir, case.cli).unwrap_or_else(|e| panic!("{}: cli {e}", case.name));
+    let rest = rest_ids(api, case.rest).unwrap_or_else(|e| panic!("{}: rest {e}", case.name));
+    let export = export_ids(api, case.rest);
+    let mcp = mcp_ids(case.mcp).unwrap_or_else(|e| panic!("{}: mcp {e}", case.name));
+    assert_eq!(cli, expected, "{}: cli", case.name);
+    assert_eq!(rest, expected, "{}: rest", case.name);
+    assert_eq!(export, expected, "{}: export", case.name);
+    assert_eq!(mcp, expected, "{}: mcp", case.name);
+}
+
+/// DEV-1931: numbers sort by value, whether the YAML quotes them or not, and
+/// titles ignoring letter case and accents.
+#[test]
+fn every_interface_sorts_number_fields_and_titles_alike() {
+    let fx = Fixture::new();
+    for (num, title, points) in [
+        (1, "Zeta one", Some("10")),
+        (2, "beta two", Some("2")),
+        (3, "Ünder three", Some("'9'")),
+        (4, "four", None),
+        (5, "apple", Some("abc")),
+        (6, "Banana", Some("'10.0'")),
+    ] {
+        fx.task(num, title, "Medium", &points.map(|value| format!("custom_fields:\n  Points: {value}\n")).unwrap_or_default());
+    }
+    let _guard = EnvVarGuard::set("LOTAR_TASKS_DIR", fx.tasks_dir.to_string_lossy().as_ref());
+    let api = api();
+    let cases = [
+        Case {
+            name: "number field ascending",
+            cli: &["--sort-by", "field:Points", "--reverse"],
+            rest: &[("sort_by", "field:Points"), ("order", "asc")],
+            mcp: json!({"sort_by": "field:Points", "order": "asc"}),
+            expected: &[4, 2, 3, 1, 6, 5],
+        },
+        Case {
+            name: "number field descending",
+            cli: &["--sort-by", "custom:Points"],
+            rest: &[("sort_by", "custom:Points")],
+            mcp: json!({"sort_by": "custom:Points"}),
+            expected: &[5, 1, 6, 3, 2, 4],
+        },
+        Case {
+            name: "title ascending",
+            cli: &["--sort-by", "title", "--reverse"],
+            rest: &[("sort_by", "title"), ("order", "asc")],
+            mcp: json!({"sort_by": "title", "order": "asc"}),
+            expected: &[5, 6, 2, 4, 3, 1],
+        },
+    ];
+    for case in cases {
+        assert_every_interface(&fx, &api, case);
     }
 }
 

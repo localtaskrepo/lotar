@@ -22,7 +22,7 @@
 //!   `now - N days` (inclusive lower bound).
 
 use crate::api_types::TaskDTO;
-use crate::utils::text_search::{SearchQuery, Searchable};
+use crate::utils::text_search::{SearchQuery, Searchable, fold};
 use crate::utils::time;
 use crate::utils::time::{parse_stored_datetime_to_utc, parse_stored_due};
 use jiff::Timestamp;
@@ -843,6 +843,22 @@ fn project_prefix_of(id: &str) -> String {
     crate::storage::TaskId::parse(id).map(|parsed| parsed.project).unwrap_or_default()
 }
 
+/// Missing values first, then blank ones, numbers by value and other text
+/// (DEV-1931).
+fn compare_custom_values(a: Option<&str>, b: Option<&str>) -> Ordering {
+    let number = |value: Option<&str>| value.and_then(crate::utils::custom_fields::finite_number);
+    if let (Some(x), Some(y)) = (number(a), number(b)) {
+        return x.partial_cmp(&y).unwrap_or(Ordering::Equal);
+    }
+    let group = |value: Option<&str>| match value {
+        None => 0,
+        Some(text) if text.trim().is_empty() => 1,
+        Some(_) if number(value).is_some() => 2,
+        Some(_) => 3,
+    };
+    group(a).cmp(&group(b)).then_with(|| a.cmp(&b))
+}
+
 /// Compare two tasks by the resolved sort spec, in the requested order.
 fn compare_by_spec<T: TaskSortFields + ?Sized>(id_a: &str, a: &T, id_b: &str, b: &T, spec: &SortSpec, order: SortOrder, ranks: &SortRanks) -> Ordering {
     let ascending = match spec {
@@ -855,7 +871,7 @@ fn compare_by_spec<T: TaskSortFields + ?Sized>(id_a: &str, a: &T, id_b: &str, b:
             SortKey::Modified => compare_parsed_instant(a.modified(), b.modified()),
             SortKey::Assignee => a.assignee().cmp(&b.assignee()),
             SortKey::Reporter => a.reporter().cmp(&b.reporter()),
-            SortKey::Title => a.title_str().cmp(b.title_str()),
+            SortKey::Title => fold(a.title_str()).cmp(&fold(b.title_str())),
             SortKey::Tags => a.tags().to_vec().cmp(&b.tags().to_vec()),
             SortKey::Sprints => a.sprints().cmp(&b.sprints()),
             SortKey::Releases => release_positions(&ranks.releases, a.releases()).cmp(&release_positions(&ranks.releases, b.releases())),
@@ -865,7 +881,7 @@ fn compare_by_spec<T: TaskSortFields + ?Sized>(id_a: &str, a: &T, id_b: &str, b:
             // Needs the search query; see `sort_by_relevance`.
             SortKey::Relevance => Ordering::Equal,
         },
-        SortSpec::Custom(name) => a.custom_field_value(name).cmp(&b.custom_field_value(name)),
+        SortSpec::Custom(name) => compare_custom_values(a.custom_field_value(name).as_deref(), b.custom_field_value(name).as_deref()),
         SortSpec::Version(name) => match (a.custom_field_version(name), b.custom_field_version(name)) {
             (Some(va), Some(vb)) => va.sort_cmp(&vb),
             (a, b) => a.is_some().cmp(&b.is_some()),
@@ -1175,6 +1191,51 @@ mod tests {
         assert_eq!(tasks.iter().map(|(id, _)| id.clone()).collect::<Vec<_>>(), cases.desc);
     }
 
+    /// Number fields and titles, also checked by the web UI comparator (DEV-1931).
+    #[test]
+    fn sort_tasks_orders_custom_fields_and_titles_like_the_shared_cases() {
+        #[derive(serde::Deserialize)]
+        struct Case {
+            name: String,
+            sort_by: String,
+            tasks: Vec<CaseTask>,
+            asc: Vec<String>,
+            desc: Vec<String>,
+        }
+        #[derive(serde::Deserialize)]
+        struct CaseTask {
+            id: String,
+            #[serde(default)]
+            title: String,
+            #[serde(default)]
+            custom_fields: crate::types::CustomFields,
+        }
+        let cases: Vec<Case> = serde_json::from_str(include_str!("../../tests/fixtures/sort_cases.json")).unwrap();
+        for case in cases {
+            let spec = parse_sort_by(&case.sort_by).unwrap();
+            let mut tasks: Vec<(String, TaskDTO)> = case
+                .tasks
+                .into_iter()
+                .map(|row| {
+                    let mut task = dto(&row.id, "2026-01-01T00:00:00Z");
+                    task.title = row.title;
+                    task.custom_fields = row.custom_fields;
+                    (row.id, task)
+                })
+                .collect();
+            for (order, expected) in [(SortOrder::Asc, &case.asc), (SortOrder::Desc, &case.desc)] {
+                // The result must not depend on the order the tasks were read in.
+                for shift in 0..tasks.len() {
+                    let mut read = tasks.clone();
+                    read.rotate_left(shift);
+                    sort_tasks(&mut read, &spec, order);
+                    assert_eq!(&read.iter().map(|(id, _)| id.clone()).collect::<Vec<_>>(), expected, "{} {order:?}, read from {shift}", case.name);
+                }
+                tasks.reverse();
+            }
+        }
+    }
+
     #[test]
     fn sort_tasks_modified_desc_is_default_shape() {
         let mut tasks = vec![
@@ -1251,8 +1312,7 @@ mod tests {
         ];
         sort_tasks(&mut tasks, &SortSpec::Builtin(SortKey::Title), SortOrder::Asc);
         let ids: Vec<&str> = tasks.iter().map(|(id, _)| id.as_str()).collect();
-        // Case-sensitive lexical: "Beta" < "alpha" (B < a in ASCII).
-        assert_eq!(ids, vec!["A-1", "B-1"]);
+        assert_eq!(ids, vec!["B-1", "A-1"], "letter case does not matter");
 
         sort_tasks(&mut tasks, &SortSpec::Builtin(SortKey::Reporter), SortOrder::Asc);
         let ids: Vec<&str> = tasks.iter().map(|(id, _)| id.as_str()).collect();

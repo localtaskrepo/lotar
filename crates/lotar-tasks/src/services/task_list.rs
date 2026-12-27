@@ -965,13 +965,13 @@ pub fn sum_field(tasks: &[&TaskDTO], field: &str) -> Result<FieldSum, String> {
         let value = crate::utils::custom_fields::extract_value_strings(&task.custom_fields, name)
             .and_then(|values| values.into_iter().next())
             .filter(|v| !v.trim().is_empty());
-        match value.map(|v| v.trim().parse::<f64>()) {
+        match value.map(|v| crate::utils::custom_fields::finite_number(&v)) {
             None => sum.missing += 1,
-            Some(Ok(n)) if n.is_finite() => {
+            Some(Some(n)) => {
                 crate::utils::effort::add_capped(sum.total.get_or_insert_default(), n);
                 sum.counted += 1;
             }
-            Some(_) => sum.invalid += 1,
+            Some(None) => sum.invalid += 1,
         }
     }
     Ok(sum)

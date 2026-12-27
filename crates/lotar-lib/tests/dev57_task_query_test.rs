@@ -640,8 +640,8 @@ fn new_sort_keys_cover_title_reporter_tags_sprints() {
         ids
     };
 
-    // Title is a case-sensitive scalar: "Beta" < "Gamma" < "alpha".
-    assert_ids(&sorted("title", "asc"), &ids_prefixed("PK", &[1, 3, 2]));
+    // Title ignores letter case (DEV-1931): "alpha" < "Beta" < "Gamma".
+    assert_ids(&sorted("title", "asc"), &ids_prefixed("PK", &[2, 1, 3]));
 
     // Reporter mirrors assignee: None first ascending.
     assert_ids(&sorted("reporter", "asc"), &ids_prefixed("PK", &[2, 3, 1]));

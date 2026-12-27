@@ -419,6 +419,9 @@ fn compile_pattern(pattern: &str) -> Result<regex::Regex, String> {
 /// as-is (phrase matching collapses them separately). Marks on letters outside
 /// Latin stay: `й` is another letter than `и`.
 pub fn fold(text: &str) -> String {
+    if text.is_ascii() {
+        return text.to_ascii_lowercase();
+    }
     let mut out = String::with_capacity(text.len());
     for c in text.chars() {
         for lower in c.to_lowercase() {

@@ -103,6 +103,12 @@ pub fn extract_value_strings(fields: &CustomFields, name: &str) -> Option<Vec<St
     fields.iter().find(|(key, _)| key.to_ascii_lowercase() == target).map(|(_, value)| custom_value_items(value))
 }
 
+/// The number a custom field value holds, for totals and sorting: `10` and
+/// `'10'` alike. `inf` and `NaN` are text.
+pub fn finite_number(value: &str) -> Option<f64> {
+    value.trim().parse::<f64>().ok().filter(|number| number.is_finite())
+}
+
 /// The entry for a custom field, by name ignoring case; the exact spelling
 /// wins.
 pub fn find_value<'a, V>(fields: &'a BTreeMap<String, V>, name: &str) -> Option<&'a V> {
