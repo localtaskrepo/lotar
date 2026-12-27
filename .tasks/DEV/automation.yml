@@ -695,18 +695,48 @@ automation:
           set:
             assignee: "@review-shots-retry"
             status: Reviewing
+    # Every review, screenshot and docs-only check shows as Reviewing, except on a ticket set Blocked while its job was
+    # queued: LOCA-1629 lost the Blocked of the owner's answer to this status a second later (STD-1496). The three
+    # lifecycle rules drop the tags of an earlier check either way.
+    - name: "Review started: Reviewing, unless Blocked"
+      when:
+        all:
+          - assignee: { matches: '^@review(-|$)' }
+          - not: { status: Blocked }
+      on:
+        job_started:
+          set:
+            status: Reviewing
     - name: "Screenshot check lifecycle"
       when:
         assignee: { matches: '^@review-shots(-retry)?$' }
       on:
         job_started:
-          set:
-            status: Reviewing
           remove:
             tags: [shots-missing]
+    # A ticket still Blocked when its review, screenshot or docs-only check ends waits, whatever the verdict: no merge,
+    # rework or new review starts (LOCA-1629, whose work the owner had declined, STD-1497). Each end rule below has
+    # *not-blocked for it. Unassigned, or its reviewer would do the continued work and merge it unreviewed (STD-207):
+    # "Prerequisites done" starts @fix, then the work is reviewed again. A Blocked set while the job runs is applied
+    # after these rules, so they look at it as job: { status } (STD-1500). Set here too: lotar drops a recorded status
+    # that comes with an agent name as assignee (claude) when a rule sets the assignee.
+    - name: "Review ended on a Blocked ticket: it waits unassigned"
+      when:
+        all:
+          - assignee: { matches: '^@review(-|$)' }
+          - any: &blocked [{ status: Blocked }, { job: { status: Blocked } }]
+      on:
+        job_completed: &park-blocked
+          set:
+            status: Blocked
+            assignee: ""
+          remove:
+            tags: [review-blocked, review-passed, review-no-verdict, review-start-retried, shots-missing, shots-returned]
+        job_failed: *park-blocked
     - name: "Screenshot check: back to @fix"
       when:
         all:
+          - &not-blocked { not: { any: *blocked } }
           - assignee: "@review-shots"
           - tags: { any: [shots-missing] }
           - not: { tags: { any: [shots-returned] } }
@@ -736,6 +766,7 @@ automation:
     - name: "Screenshot check: back to @fix-retry"
       when:
         all:
+          - *not-blocked
           - assignee: "@review-shots-retry"
           - tags: { any: [shots-missing] }
           - not: { tags: { any: [shots-returned] } }
@@ -749,6 +780,7 @@ automation:
     - name: "Screenshot check done: review"
       when:
         all:
+          - *not-blocked
           - assignee: "@review-shots"
           - any: [{ not: { tags: { any: [shots-missing] } } }, { tags: { any: [shots-returned] } }]
       on:
@@ -762,6 +794,7 @@ automation:
     - name: "Screenshot check done: review the retry"
       when:
         all:
+          - *not-blocked
           - assignee: "@review-shots-retry"
           - any: [{ not: { tags: { any: [shots-missing] } } }, { tags: { any: [shots-returned] } }]
       on:
@@ -773,7 +806,9 @@ automation:
           agent: *review
     - name: "Screenshot check failed: review"
       when:
-        assignee: "@review-shots"
+        all:
+          - *not-blocked
+          - assignee: "@review-shots"
       on:
         job_failed:
           set:
@@ -784,7 +819,9 @@ automation:
           agent: *review
     - name: "Screenshot check failed: review the retry"
       when:
-        assignee: "@review-shots-retry"
+        all:
+          - *not-blocked
+          - assignee: "@review-shots-retry"
       on:
         job_failed:
           set:
@@ -874,8 +911,6 @@ automation:
         assignee: &reviewers { matches: '^@review(-retry|-light)?(-after-(claude|codex|antigravity))?$|^@review-(claude|gemini)$' }
       on:
         job_started:
-          set:
-            status: Reviewing
           # A pass counts only from this job (STD-567). The screenshot round ends with any review start, also one by
           # "Answered in the thread" or the stall recovery, so the next round's partial set goes back once (STD-1121).
           remove:
@@ -893,6 +928,7 @@ automation:
     - name: "Review passed: merge"
       when:
         all:
+          - *not-blocked
           - assignee: *reviewers
           - tags: { any: [review-passed] }
           - not: { tags: { any: [review-blocked] } }
@@ -999,14 +1035,13 @@ automation:
         assignee: &docs-check { matches: '^@review-docs(-after-(claude|codex|antigravity))?$' }
       on:
         job_started:
-          set:
-            status: Reviewing
           remove:
             tags: [review-passed]
     # No reviewer session to continue: the merge starts its own.
     - name: "Docs-only check passed: merge"
       when:
         all:
+          - *not-blocked
           - assignee: *docs-check
           - tags: { any: [review-passed] }
       on:
@@ -1021,6 +1056,7 @@ automation:
     - name: "Docs-only check failed: review"
       when:
         all:
+          - *not-blocked
           - assignee: *docs-check
           - not: { tags: { any: [review-passed] } }
       on:
@@ -1039,6 +1075,7 @@ automation:
     - name: "Review without a verdict: review once more"
       when:
         all:
+          - *not-blocked
           - assignee: *reviewers
           - not: { tags: { any: [review-passed, review-blocked, review-no-verdict] } }
           - not: { type: Research }
@@ -1053,6 +1090,7 @@ automation:
     - name: "Source check without a verdict: check once more"
       when:
         all:
+          - *not-blocked
           - assignee: *reviewers
           - not: { tags: { any: [review-passed, review-blocked, review-no-verdict] } }
           - type: Research
@@ -1067,6 +1105,7 @@ automation:
     - name: "Review without a verdict again: hand to mallox"
       when:
         all:
+          - *not-blocked
           - assignee: *reviewers
           - not: { tags: { any: [review-passed, review-blocked] } }
           - tags: { any: [review-no-verdict] }
@@ -1090,6 +1129,7 @@ automation:
     - name: "Source check without a verdict again: hand to mallox"
       when:
         all:
+          - *not-blocked
           - assignee: *reviewers
           - not: { tags: { any: [review-passed, review-blocked] } }
           - tags: { any: [review-no-verdict] }
@@ -1116,6 +1156,7 @@ automation:
     - name: "Review session did not start: start it once more"
       when:
         all:
+          - *not-blocked
           - assignee: *reviewers
           - not: { tags: { any: [review-blocked, review-start-retried] } }
           - job: &no-session-start { error: { matches: 'did not start its session' } }
@@ -1129,6 +1170,7 @@ automation:
     - name: "Source check session did not start: start it once more"
       when:
         all:
+          - *not-blocked
           - assignee: *reviewers
           - not: { tags: { any: [review-blocked, review-start-retried] } }
           - job: *no-session-start
@@ -1145,6 +1187,7 @@ automation:
     - name: "Review failed: hand to mallox"
       when:
         all:
+          - *not-blocked
           - assignee: *reviewers
           - not: { tags: { any: [review-blocked] } }
           - any: &check-crashed
@@ -1170,6 +1213,7 @@ automation:
     - name: "Source check failed: hand to mallox"
       when:
         all:
+          - *not-blocked
           - assignee: *reviewers
           - not: { tags: { any: [review-blocked] } }
           - any: *check-crashed
@@ -1197,6 +1241,7 @@ automation:
     - name: "Review blocked: back to @fix"
       when:
         all:
+          - *not-blocked
           - any:
               - assignee: { matches: '^@review(-after-(claude|codex|antigravity))?$' }
               - all: [{ assignee: { matches: '^@review-light(-after-(claude|codex|antigravity))?$' } }, { tags: { any: [small-diff] } }]
@@ -1253,6 +1298,7 @@ automation:
     - name: "Review blocked: back to @fix-retry"
       when:
         all:
+          - *not-blocked
           - assignee: { matches: '^@review-retry(-after-(claude|codex|antigravity))?$|^@review-claude$' }
           - tags: { any: [review-blocked] }
           - not: { tags: { any: [review-returned] } }
@@ -1267,6 +1313,7 @@ automation:
     - name: "Review blocked: back to @fix-light"
       when:
         all:
+          - *not-blocked
           - assignee: { matches: '^@review-light(-after-(claude|codex|antigravity))?$' }
           - tags: { any: [review-blocked] }
           - not: { tags: { any: [review-returned] } }
@@ -1285,6 +1332,7 @@ automation:
     - name: "Research check blocked: back to @research"
       when:
         all:
+          - *not-blocked
           - assignee: { matches: '^@review-light(-after-(claude|codex|antigravity))?$' }
           - tags: { any: [review-blocked] }
           - not: { tags: { any: [review-returned] } }
@@ -1324,6 +1372,7 @@ automation:
     - name: "Review blocked again: rework on @fix"
       when:
         all:
+          - *not-blocked
           - any:
               - assignee: { matches: '^@review(-after-(claude|codex|antigravity))?$' }
               - all: [{ assignee: { matches: '^@review-light(-after-(claude|codex|antigravity))?$' } }, { tags: { any: [small-diff] } }]
@@ -1342,6 +1391,7 @@ automation:
     - name: "Review blocked again: rework on @fix-retry"
       when:
         all:
+          - *not-blocked
           - assignee: { matches: '^@review-retry(-after-(claude|codex|antigravity))?$|^@review-claude$' }
           - tags: { any: [review-blocked] }
           - tags: { any: [review-returned] }
@@ -1357,6 +1407,7 @@ automation:
     - name: "Review blocked again: rework on @fix-light"
       when:
         all:
+          - *not-blocked
           - assignee: { matches: '^@review-light(-after-(claude|codex|antigravity))?$' }
           - tags: { any: [review-blocked] }
           - tags: { any: [review-returned] }
@@ -1374,6 +1425,7 @@ automation:
     - name: "Research check blocked again: rework on @research"
       when:
         all:
+          - *not-blocked
           - assignee: { matches: '^@review-light(-after-(claude|codex|antigravity))?$' }
           - tags: { any: [review-blocked] }
           - tags: { any: [review-returned] }
@@ -1396,6 +1448,7 @@ automation:
     - name: "Review blocked a third time: escalate to @fix-fable"
       when:
         all:
+          - *not-blocked
           - assignee: *reviewers
           - tags: { any: [review-blocked] }
           - tags: { any: [review-returned-twice] }
@@ -1453,6 +1506,7 @@ automation:
     - name: "Review blocked a fourth time: land or split on @fix-fable"
       when:
         all:
+          - *not-blocked
           - assignee: *reviewers
           - tags: { any: [review-blocked] }
           - tags: { any: [review-returned-thrice] }
@@ -1475,6 +1529,7 @@ automation:
     - name: "Review blocked after escalation: stuck"
       when:
         all:
+          - *not-blocked
           - assignee: *reviewers
           - tags: { any: [review-blocked] }
           - any:
@@ -2700,8 +2755,8 @@ automation:
             # stalled fix agent, most without prerequisites, and the list came out empty (STD-17, 2026-12-15).
             message: &continue-message |
               Ticket ${{ticket.id}} ("${{ticket.title}}") continues where its agent stopped: its job stalled or ended,
-              or it waited for prerequisites that are done now (lotar task relationships ${{ticket.id}} lists them;
-              none is fine). Read the ticket and its comments: what is left to do and what done looks like.
+              or it waited for its due date or for prerequisites that are done now (lotar task relationships
+              ${{ticket.id}} lists them; none is fine). Read the ticket and its comments: what is left to do and what done looks like.
               Comments in short markdown, for the owner reading on his phone: a one-line outcome, then bullets for
               findings or evidence, with paths, commands and hashes in backticks.
               - If this ticket only asks for a check and its date or event has not arrived, comment what it waits for,
@@ -2725,6 +2780,26 @@ automation:
               ask one question comment per decision, with options: lotar comment ${{ticket.id}} --question
               "<under 300 characters>" --option "<key>: <label>" per choice --recommend <key> (background in a comment
               before it, never prose questions); set the status to HelpNeeded, assign the ticket to mallox and stop.
+    # An unassigned Blocked ticket without depends_on whose due date has passed: no unblocked event ever comes and lotar
+    # skips it in the replay, so repos.ts runs this (STD-1502). One on a fix agent takes the rule above.
+    - name: "Due date passed: start the waiting ticket"
+      when:
+        all:
+          - status: Blocked
+          - not: { assignee: "@any" }
+          - not: { tags: { any: [proposal, owner, live-pending, stuck, parked] } }
+          - depends_on: { exists: false }
+          - due_date: { older_than: 0d }
+      on:
+        manual:
+          set:
+            status: InProgress
+            assignee: "@fix"
+          remove: *waits
+          agent:
+            model: "${{ticket.field:model}}"
+            provider: "${{ticket.field:provider}}"
+            prompt: *continue-message
     # scripts/live.ts runs it after delivering a ticket tagged continues: its merged commit was one step and its Done when
     # is still open, so it goes back to @fix instead of Done. QIS-269 closed after a commit that only recorded R1's
     # start date and released QIS-270 early (STD-1189).
