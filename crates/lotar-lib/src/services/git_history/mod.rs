@@ -135,6 +135,8 @@ impl GitHistory {
         pathspecs: &[PathBuf],
     ) -> Result<String, String> {
         let mut cmd = crate::utils::git::git_command(repo_root);
+        // Without this git quotes and escapes names with non-ASCII letters.
+        cmd.args(["-c", "core.quotepath=off"]);
         cmd.arg("log");
         cmd.arg("--no-merges");
         if let Some(s) = since {
@@ -197,6 +199,18 @@ impl GitHistory {
         let rel = file_rel.strip_prefix(tasks_rel).ok()?;
         let task = crate::storage::layout::parse_relative(rel)?;
         Some((task.id(), task.project))
+    }
+
+    /// Project of a repo-relative `.yml` path: the first folder below the tasks
+    /// folder, for tickets and other files such as its config. `None` for files
+    /// of no project (the global config, `@sprints` and other `@` folders).
+    fn project_from_path(tasks_rel: &Path, file_rel: &Path) -> Option<String> {
+        if !file_rel.extension()?.eq_ignore_ascii_case("yml") {
+            return None;
+        }
+        let folders = file_rel.strip_prefix(tasks_rel).ok()?.parent()?;
+        let project = folders.iter().next()?.to_str()?;
+        crate::storage::safety::is_valid_project_prefix(project).then(|| project.to_string())
     }
 
     /// Every task file under the tasks folder (or one project), archive

@@ -765,11 +765,8 @@ impl GitHistory {
 
             if matches!(group_by, GroupBy::Project) {
                 // collect project from file path lines
-                let rel_path = std::path::Path::new(trimmed);
-                if rel_path.extension().and_then(|e| e.to_str()) == Some("yml")
-                    && let Some(project) = rel_path.parent().and_then(|p| p.file_name()).and_then(|s| s.to_str())
-                {
-                    touched_projects.insert(project.to_string());
+                if let Some(project) = Self::project_from_path(tasks_rel, Path::new(trimmed)) {
+                    touched_projects.insert(project);
                 }
             }
         }

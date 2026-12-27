@@ -73,6 +73,8 @@ Defaults: `--group-by day`, `--limit 20`.
 
 Days and ISO weeks (`2026-W51`) are local, in the time zone of the machine the command runs on (`TZ` when set), whatever zone a commit was made in.
 
+With `--group-by project`, a project's count is the commits that touch a `.yml` file in its folder: its tickets, also archived ones and those in subfolders, and its `config.yml`. A commit counts once per project it touches. Files outside the project folders (`.tasks/config.yml`, `@sprints`, `@releases` and other `@` folders) count for no project.
+
 Examples:
 ```bash
 # Group by day in the last 60 days
