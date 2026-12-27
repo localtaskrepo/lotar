@@ -201,7 +201,7 @@ Discovery and edits share a conservative, quote-aware lexical recognizer, not a 
 - **JS/TS `/`:** after a name, a number, `)` or `]` it is a division. Where an expression starts (after `=`, `(`, `,`, `=>`, a keyword such as `return`, or the head of an `if (...)`) it opens a regex, which scan reads past when it closes on its line. Anywhere else, such as after `}`, `x++`, `x!` or in a JSX tag, it is ambiguous.
 - **JS/TS template literals** are read as strings when each `${...}` field ends on its line. A field may hold strings, regexes and other template literals, but no comment.
 - **Kotlin:** a `"""` string has no escapes. A string with a `${...}` field is ambiguous; one with `$name` is not.
-- **Perl:** `q`, `qq`, `qw`, `qr` and `m` with their own delimiters are read past when they close on their line. `/` and `%` in code, `s`, `tr` and `y`, `=pod` and `__END__` are ambiguous.
+- **Perl:** `q`, `qq`, `qw`, `qr` and `m` with their own delimiters are read past when they close on their line. `/` in code, `s`, `tr` and `y`, `=pod` and `__END__` are ambiguous.
 - **Elixir and Erlang:** `?"` and `$"` are characters and open no string. Sigils (`~s(...)`) and `#{...}` fields in Elixir strings are ambiguous.
 - **Clojure, Scheme, Racket, Common Lisp:** only `"` opens a string, and `\"` is a character.
 - **F#:** `'` opens only a character (`'x'`), not a type parameter such as `'a`.

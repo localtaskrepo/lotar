@@ -1,19 +1,69 @@
 title: 'Automation docs: taking an archived ticket out of a sprint with --force-archived runs its rules, the docs say nothing fires'
-status: InProgress
+status: Merging
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-27T19:12:27.483359+00:00
-modified: 2026-12-27T21:33:52.306540+00:00
+modified: 2026-12-27T21:39:31.079344+00:00
 effort: 1.65pt
 relationships:
   depends_on:
   - DEV-2147
   related:
   - DEV-2147
+  - DEV-2158
+comments:
+- date: 2026-12-27T21:36:44.163512+00:00
+  author: claude
+  text: |-
+    The docs now say that a forced sprint change of an archived ticket runs its rules, and a test pins it.
+
+    - `docs/help/automation.md`, `docs/help/sprints.md`: forced changes of an archived ticket run `updated` and `sprint_changed`. Without force, taking it out of a sprint runs nothing; a deleted ticket never runs any.
+    - New test `forced_changes_of_an_archived_ticket_fire_once`: CLI add, move and remove, MCP `sprint_add`, REST remove, with a deleted ticket beside it.
+    - The older test for unforced removal now also checks that no rule left a comment; before, it only looked at `rule_changes`.
+    - Found: MCP `sprint_remove` refuses `force_archived` (`release_remove` takes it), so rules can't be forced there. The docs say so; behaviour unchanged.
+    - No code change outside the test. No overlap with `main` (`9016ed2fc`, DEV-2158, touches other files).
+  report:
+    commits:
+    - hash: 6f7fbba17
+      what: docs say when sprint changes of archived tasks run rules, plus a test
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest run (dev2147 module, help and docs tests)
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261227T213337.636Z-19
+- date: 2026-12-27T21:39:12.014231+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Reviewed `6f7fbba17` against `DEV-2157`, `DEV-2147`, `crates/lotar-tasks/src/services/sprint_assignment.rs` (`fire_sprint_changed`) and `crates/lotar-lib/src/mcp/server/tools/mod.rs` (`FORCE_ARCHIVED_TOOLS`).
+    - `docs/help/automation.md` and `docs/help/sprints.md` match the implementation: forced sprint changes on an archived ticket (`--force-archived`, `?force_archived=true`, MCP `force_archived: true` where supported) run `updated` and `sprint_changed`; unforced removal of an archived ticket and any removal of a deleted ticket fire nothing. Confirmed MCP `sprint_remove` is absent from `FORCE_ARCHIVED_TOOLS`.
+    - `crates/lotar-lib/tests/dev2147_sprint_changed_automation_test.rs` pins forced CLI add/move/remove, MCP `sprint_add`, and REST remove with a deleted ticket alongside, and tightens the unforced removal test to check file comments directly.
+    - Reran `node ~/Development/standards/scripts/worktree.ts create`, `npm run lint`, `npm run test:changed` (`view/__tests__/docLinks.spec.ts`, 4/4), and `cargo nextest run --cargo-profile dev -E 'test(/^dev2147_sprint_changed_automation_test::/)'` (10/10); all passed, worktree clean.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest run (dev2147_sprint_changed_automation_test)
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: merge runs them
+  job: job-20261227T213655.027Z-21
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab3c61354e4e3c3f12bd6effcc011583b15336830b890c5971b45f3374673d4d2
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaf63641c580a782824669f8c0e7f0189cabf47f0bc1910867ac628f385ee1ed8
 description: |-
   `docs/help/automation.md` (the paragraph DEV-2147 adds after "The sprint and release events skip tasks…") says taking a deleted or archived task out of a sprint fires nothing. The code fires the rules for an archived task when the global `--force-archived` flag (REST `?force_archived=true`, MCP `force_archived: true`) is set: `fire_sprint_changed` in `crates/lotar-tasks/src/services/sprint_assignment.rs` skips only the tasks `ensure_task_assignable` refuses, and the force guard lets archived ones through.
 
@@ -21,8 +71,8 @@ description: |-
 
   ## Done when
 
-  - [ ] `docs/help/automation.md` and `docs/help/sprints.md` say that a sprint change on an archived task made with `--force-archived` runs its `updated` and `sprint_changed` rules, and that without it, and for deleted tasks, nothing fires.
-  - [ ] A test in `crates/lotar-lib/tests/dev2147_sprint_changed_automation_test.rs` (or next to it) pins the forced archived case.
+  - [x] `docs/help/automation.md` and `docs/help/sprints.md` say that a sprint change on an archived task made with `--force-archived` runs its `updated` and `sprint_changed` rules, and that without it, and for deleted tasks, nothing fires.
+  - [x] A test in `crates/lotar-lib/tests/dev2147_sprint_changed_automation_test.rs` (or next to it) pins the forced archived case.
 tags:
 - automation
 - docs
@@ -60,3 +110,46 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab3c61354e4e3c3f12bd6effcc011583b15336830b890c5971b45f3374673d4d2
+- at: 2026-12-27T21:36:43.958227+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+- at: 2026-12-27T21:36:44.399659+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2158"]}'
+- at: 2026-12-27T21:36:54.047588+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T21:36:58.861126+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaf63641c580a782824669f8c0e7f0189cabf47f0bc1910867ac628f385ee1ed8
+- at: 2026-12-27T21:39:12.249159+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: automation, docs, spare
+    new: automation, docs, spare, review-passed
+- at: 2026-12-27T21:39:31.079344+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: automation, docs, spare, review-passed
+    new: automation, docs, spare
+fix_provider: claude

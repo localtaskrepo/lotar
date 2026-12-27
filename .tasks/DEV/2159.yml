@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T19:17:35.290707+00:00
-modified: 2026-12-27T20:26:05.835305+00:00
+modified: 2026-12-27T21:35:45.168439+00:00
 effort: 2.28pt
 relationships:
   depends_on:
@@ -31,6 +31,7 @@ comments:
   job: job-20261227T191834.884Z-65
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9727c42bb03145a836a351b881bf4c19e462d82a849daee436a0c99bd4633ef1
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abaeeab560747bdbcdaa7b64d373bc78992952be35e8e67813acd7c0db6f5a842
 description: |-
   `lotar task diff <ID> --fields` answers `No field-level changes detected between these commits.` for a commit that archived or moved the ticket. `lotar changelog` names the change for the same commit. Found in the spare pass DEV-2155 with `0.18.0-next.65`, in a scratch repository.
 
@@ -129,4 +130,9 @@ history:
   - field: tags
     old: cli, spare, waits
     new: cli, spare
+- at: 2026-12-27T21:35:45.168439+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abaeeab560747bdbcdaa7b64d373bc78992952be35e8e67813acd7c0db6f5a842
 fix_provider: claude

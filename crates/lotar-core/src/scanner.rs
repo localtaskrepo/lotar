@@ -460,7 +460,9 @@ impl CommentLexer {
                 || (extension == "lua" && (tail.starts_with("[[") || tail.starts_with("[=")))
                 || (extension == "sql" && (tail.starts_with('$') || tail.starts_with("E'") || tail.starts_with("e'")))
                 || (matches!(extension, "yaml" | "yml") && tail.starts_with(['|', '>']))
-                || (matches!(extension, "rb" | "perl") && tail.starts_with(['/', '%']))
+                || (matches!(extension, "rb" | "perl") && tail.starts_with('/'))
+                // Ruby's `%w(...)`; in Perl `%` is a hash or modulo.
+                || (extension == "rb" && tail.starts_with('%'))
                 || (extension == "r" && tail.starts_with("r\""))
                 || (extension == "perl" && (perl_quote(&line[..index], tail).is_some() || (index == 0 && perl_text_starts(tail))))
                 || (extension == "elixir" && tail.starts_with('~') && tail[1..].starts_with(|c: char| c.is_ascii_alphabetic()))

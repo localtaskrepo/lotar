@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T19:17:30.570916+00:00
-modified: 2026-12-27T21:14:09.938403+00:00
+modified: 2026-12-27T21:36:44.399828+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -13,6 +13,7 @@ relationships:
   - DEV-1930
   - DEV-2132
   - DEV-2150
+  - DEV-2157
 comments:
 - date: 2026-12-27T19:30:09.706634+00:00
   author: claude
@@ -110,6 +111,33 @@ comments:
       result: passed
     next: Merge 5732fba76 onto main
   job: job-20261227T210839.712Z-2
+- date: 2026-12-27T21:35:33.792403+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2158` is in `main`.
+
+    - Rebased `agent/DEV-2158` onto `main` (`5cd73bab2e7a`): `4bdafd1f2069`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 21 min on `4bdafd1f2069`: https://github.com/localtaskrepo/lotar/actions/runs/52172492559
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2158` onto `main` (`abcffc01c988`): `629c3485e821`
+    - The CI run passed on `4bdafd1f2069`, and the rebase onto `main` was clean: `629c3485e821` landed without a new run
+    - Fast-forwarded `main` to `629c3485e821`
+    - Amended the pending `.tasks` changes into the merged commit: `9016ed2fc36b`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 9016ed2fc
+      what: DEV-2158 lotar stats and Insights count bob and BOB as two people, where lotar list finds both
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52172492559, on `4bdafd1f2069` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52172492559, on `4bdafd1f2069` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52172492559, on `4bdafd1f2069` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A70d8057030c0f190c61ee8c963b0d45c4b0030daa21de01138b7e1fd06441988
 - attachment: mywork-after-dark-1440.2916dc57d47da000c7abaaa5b7d3a4bc.png
@@ -178,6 +206,7 @@ tags:
 - stats
 - spare
 - ui
+- live-pending
 history:
 - at: 2026-12-27T19:17:33.874308+00:00
   actor: claude
@@ -267,4 +296,15 @@ history:
   - field: tags
     old: stats, spare, ui, review-passed
     new: stats, spare, ui
+- at: 2026-12-27T21:35:34.989166+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: stats, spare, ui
+    new: stats, spare, ui, live-pending
+- at: 2026-12-27T21:36:44.399828+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2157"]}'
 fix_provider: claude

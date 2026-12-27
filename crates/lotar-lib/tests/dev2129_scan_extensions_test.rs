@@ -86,6 +86,22 @@ fn strings_are_read_past() {
     }
 }
 
+/// DEV-2136: `%` in Perl is a hash or modulo, never a string.
+#[test]
+fn perl_hashes_and_modulo_are_read_past() {
+    let source = "my %h = (a => 1); # TODO: hash\n\
+        my @k = keys %$r; # TODO: reference\n\
+        my %s = (%{$r}, %y); # TODO: named like a quote\n\
+        $a % 2; # TODO: modulo\n\
+        $a %= 2; # TODO: assignment\n\
+        $a %$#b; # TODO: last index\n\
+        # TODO: after\n";
+    let titles = ["hash", "reference", "named like a quote", "modulo", "assignment", "last index", "after"];
+    for name in ["x.pl", "x.pm", "x.perl"] {
+        assert_eq!(scan(name, source), found(&titles), "{name}");
+    }
+}
+
 /// What can't be told from a string gives no finding and is reported.
 #[test]
 fn unreadable_literals_stop_reading() {
@@ -97,7 +113,7 @@ fn unreadable_literals_stop_reading() {
         ("x.exs", "a = ~S\"\"\"\n# TODO: no\n\"\"\"\n"),
         ("x.erl", "a() -> ~s(% TODO: no).\n"),
         ("x.pl", "$a =~ /# TODO: no/;\n"),
-        ("x.pl", "%a = (); # TODO: missed\n"),
+        ("x.rb", "a = %w(# TODO: no)\n"),
         ("x.pl", "$a =~ s{a}{# TODO: no};\n"),
         ("x.pl", "$a = qw(\n# TODO: no\n);\n"),
         ("x.pl", "$a = <<E;\n# TODO: no\nE\n"),
