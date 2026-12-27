@@ -269,12 +269,17 @@
                   <div v-if="entry.existing_key" class="scan-entry__hint muted">
                     Existing key: {{ entry.existing_key }}
                   </div>
-                  <div v-if="entry.task_id" class="scan-entry__hint muted">Created: {{ entry.task_id }}</div>
+                  <div v-if="entry.task_id && !entry.existing_key" class="scan-entry__hint muted">
+                    Created: {{ entry.task_id }}
+                  </div>
                   <div v-if="entry.updated_line && entry.updated_line !== entry.original_line" class="scan-entry__diff">
                     <div class="scan-entry__diff-line">- {{ entry.original_line }}</div>
                     <div class="scan-entry__diff-line scan-entry__diff-line--add">+ {{ entry.updated_line }}</div>
                   </div>
-                  <div v-if="entry.message && !isDryRunMessage(entry)" class="scan-entry__message">
+                  <div
+                    v-if="entry.message && !isDryRunMessage(entry)"
+                    :class="entry.status === 'skipped' ? 'scan-entry__hint muted' : 'scan-entry__message'"
+                  >
                     {{ entry.message }}
                   </div>
                 </div>

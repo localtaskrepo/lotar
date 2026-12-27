@@ -583,6 +583,49 @@ describe('ScanView targeted apply (DEV-264)', () => {
         expect(listed()).toEqual(['src/a.ts:12', 'src/App.vue:3, 40'])
     })
 
+    it('says Created only for a ticket the scan created (DEV-2010)', async () => {
+        const known = { existing_key: 'TEST-1', task_id: 'TEST-1' }
+        ;(api.scanRun as any).mockResolvedValueOnce({
+            status: 'ok',
+            dry_run: true,
+            summary: { created: 1, updated: 1, skipped: 1, failed: 0 },
+            warnings: [],
+            info: [],
+            entries: [
+                entry(1, { task_id: 'TEST-9' }),
+                entry(2, {
+                    ...known,
+                    status: 'updated',
+                    action: 'refresh',
+                    message: 'Dry run: would refresh reference',
+                }),
+                entry(3, { ...known, status: 'skipped', action: 'skip', message: 'Reference is up to date' }),
+            ],
+        })
+        const router = createRouter({
+            history: createMemoryHistory(),
+            routes: [{ path: '/scan', component: ScanView }],
+        })
+        await router.push('/scan')
+        await router.isReady()
+        const wrapper = mount(ScanView, { global: { plugins: [router], stubs } })
+        await flushPromises()
+        const button = (text: string) => wrapper.findAll('button').find((node) => node.text() === text)!
+        await button('Dry run').trigger('click')
+        await flushPromises()
+
+        const [created, moved, current] = wrapper.findAll('.scan-entry').map((node) => node.text())
+        expect(created).toContain('Created: TEST-9')
+        expect(moved).toContain('Existing key: TEST-1')
+        expect(moved).not.toContain('Created:')
+        expect(moved).toContain('Apply')
+        expect(current).toContain('Reference is up to date')
+        // Red is for failures only.
+        expect(wrapper.find('.scan-entry__message').exists()).toBe(false)
+        expect(current).not.toContain('Created:')
+        expect(current).not.toContain('Apply')
+    })
+
     it('keeps the other findings and their Apply buttons after applying one', async () => {
         ;(api.scanRun as any).mockResolvedValueOnce({
             status: 'ok',

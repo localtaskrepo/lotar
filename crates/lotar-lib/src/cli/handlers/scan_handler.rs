@@ -7,8 +7,9 @@ use crate::errors::LoTaRResult;
 use crate::output::OutputRenderer;
 use crate::project;
 use crate::scanner;
+use crate::services::scan_anchor_service::{AnchorPassOptions, AnchorWriter, DEFAULT_RELOCATION_WINDOW, moved_message, run_anchor_pass};
 use crate::services::scan_service::{
-    EXTERNAL_KEY, FindingCheck, STATUS_CREATED, STATUS_FAILED, STATUS_SKIPPED, STATUS_UPDATED, local_task_exists, update_summary, update_task_code_reference,
+    EXTERNAL_KEY, FindingCheck, STATUS_CREATED, STATUS_FAILED, STATUS_SKIPPED, local_task_exists, refresh_status, update_summary,
 };
 use crate::utils::scan::{
     ScanConfigSnapshot, configured_line_scanner, merge_signal_words, replace_line_contents, scan_config_from_manager, validate_source_write, write_source,
@@ -39,7 +40,7 @@ struct FindingRun<'a> {
 impl FindingRun<'_> {
     /// Create or refresh the task of one finding. An error concerns this
     /// line only and leaves neither a task nor a changed source.
-    fn apply(&self, entry: &scanner::Reference) -> Result<FindingOutcome, String> {
+    fn apply(&self, writer: &mut AnchorWriter, entry: &scanner::Reference) -> Result<FindingOutcome, String> {
         let json = matches!(self.renderer.format, crate::output::OutputFormat::Json);
         let contents = std::fs::read_to_string(&entry.file_path).map_err(|err| err.to_string())?;
         let (line, comment) = self.check.comment(&entry.file_path, &contents, entry.line_number)?;
@@ -49,7 +50,7 @@ impl FindingRun<'_> {
             if self.args.detailed && !json {
                 self.renderer.emit_raw_stdout(format_args!("  📄 {}:{}\n      {}", entry.file_path.display(), entry.line_number, line));
             }
-            return self.refresh(entry, &contents, key);
+            return self.refresh(writer, entry, &contents, key);
         }
 
         let attrs = self.check.attributes(&entry.file_path, &contents, entry.line_number, comment)?;
@@ -83,9 +84,7 @@ impl FindingRun<'_> {
             explain: false,
         };
         let task_id = AddHandler::execute(add_args, self.project, self.resolver, self.renderer).map_err(|err| err.to_string())?;
-        let new_line = self
-            .link_source(entry, &contents, &task_id, &format!("{rel}#{}", entry.line_number))
-            .map_err(|err| rollback_created_task(self.resolver, &task_id, err))?;
+        let new_line = self.link_source(writer, entry, &contents, &task_id).map_err(|err| rollback_created_task(self.resolver, &task_id, err))?;
         if !json {
             self.renderer.emit_raw_stdout(self.patch(entry, &contents, &new_line));
         }
@@ -94,8 +93,8 @@ impl FindingRun<'_> {
 
     /// Reference the source line from the new task, then write the task's
     /// key into it. Returns the new line.
-    fn link_source(&self, entry: &scanner::Reference, contents: &str, task_id: &str, code_ref: &str) -> Result<String, String> {
-        self.update_reference(task_id, code_ref, &scanner::KeyMentions::default())?;
+    fn link_source(&self, writer: &mut AnchorWriter, entry: &scanner::Reference, contents: &str, task_id: &str) -> Result<String, String> {
+        writer.refresh(self.check.line_scanner, &entry.file_path, contents, task_id, entry.line_number).map_err(|err| err.to_string())?;
         let (new_line, updated) = self.keyed_source(entry, contents, task_id)?;
         write_source(&entry.file_path, contents, &updated).map_err(|err| format!("Failed to write {}: {err}", entry.file_path.display()))?;
         Ok(new_line)
@@ -115,7 +114,7 @@ impl FindingRun<'_> {
 
     /// Movement/relocation resilience: the task of an existing key keeps a
     /// code reference for this file and line.
-    fn refresh(&self, entry: &scanner::Reference, contents: &str, key: String) -> Result<FindingOutcome, String> {
+    fn refresh(&self, writer: &mut AnchorWriter, entry: &scanner::Reference, contents: &str, key: String) -> Result<FindingOutcome, String> {
         let skipped = |reason: &str| Ok(FindingOutcome { status: STATUS_SKIPPED, task_id: None, message: Some(reason.to_string()) });
         if !local_task_exists(&self.resolver.path, &key) {
             return skipped(EXTERNAL_KEY);
@@ -123,18 +122,12 @@ impl FindingRun<'_> {
         if !self.enable_mentions {
             return skipped("No changes");
         }
-        if self.args.dry_run {
-            return Ok(FindingOutcome { status: STATUS_UPDATED, task_id: None, message: Some("Dry run: would refresh reference".to_string()) });
+        let (task_id, refresh) = writer.refresh(self.check.line_scanner, &entry.file_path, contents, &key, entry.line_number).map_err(|err| err.to_string())?;
+        for (old, new) in &refresh.moved {
+            self.renderer.emit_info(moved_message(self.args.dry_run, &task_id, old, new));
         }
-        let rel = crate::utils::paths::repo_relative_display(&entry.file_path);
-        let mentions = self.check.line_scanner.key_mentions(&entry.file_path, contents, &key);
-        self.update_reference(&key, &format!("{rel}#{}", entry.line_number), &mentions)?;
-        Ok(FindingOutcome { status: STATUS_UPDATED, task_id: Some(key), message: None })
-    }
-
-    fn update_reference(&self, task_id: &str, code_ref: &str, mentions: &scanner::KeyMentions) -> Result<(), String> {
-        let mut storage = crate::storage::manager::Storage::new(&self.resolver.path);
-        update_task_code_reference(&mut storage, task_id, code_ref, mentions).map(drop).map_err(|err| err.to_string())
+        let (status, message) = refresh_status(refresh.changed, self.args.dry_run);
+        Ok(FindingOutcome { status, task_id: Some(key), message })
     }
 
     fn patch(&self, entry: &scanner::Reference, contents: &str, new_line: &str) -> String {
@@ -226,6 +219,7 @@ impl CommandHandler for ScanHandler {
         let json = matches!(renderer.format, crate::output::OutputFormat::Json);
         let mut findings: Vec<serde_json::Value> = Vec::new();
         let mut summary = ScanSummary::default();
+        let mut writer = AnchorWriter::new(&_resolver.path, args.dry_run);
         if all_results.is_empty() {
             if !json {
                 renderer.emit_success("No TODO comments found.");
@@ -254,7 +248,7 @@ impl CommandHandler for ScanHandler {
             // A failed line is reported and the run goes on: earlier lines
             // already have their tasks (DEV-1628).
             for entry in &all_results {
-                let outcome = run.apply(entry).unwrap_or_else(|reason| {
+                let outcome = run.apply(&mut writer, entry).unwrap_or_else(|reason| {
                     if !json {
                         renderer.emit_error(format_args!("{}:{}: {reason}", entry.file_path.display(), entry.line_number));
                     }
@@ -277,7 +271,7 @@ impl CommandHandler for ScanHandler {
         // Do not mutate existing tasks before new source edits are done. A
         // scan without findings still relocates the anchors of existing tasks.
         let mut warnings = Vec::new();
-        if let Err(err) = Self::maintain_anchors(_resolver, renderer, &args, &anchor_scope) {
+        if let Err(err) = Self::reanchor_with_before_apply(_resolver, renderer, &mut writer, &anchor_scope, args.reanchor, |_| Ok(())) {
             warnings.push(format!("Anchor maintenance failed: {err}"));
         }
         if !args.dry_run && summary.created > 0 && !json {
@@ -287,8 +281,8 @@ impl CommandHandler for ScanHandler {
         // Safe known-ticket mention path: bare known-ID comment mentions never
         // create tasks and never edit source; they only anchor existing tasks.
         // Runs after the create loop so tasks created in this run are anchored too.
-        if !args.dry_run && scan_cfg.enable_mentions && !all_mentions.is_empty() {
-            warnings.extend(Self::refresh_bare_mentions(_resolver, renderer, &line_scanner, &all_mentions));
+        if scan_cfg.enable_mentions && !all_mentions.is_empty() {
+            warnings.extend(Self::refresh_bare_mentions(_resolver, renderer, &mut writer, &line_scanner, &all_mentions));
         }
 
         let failed = summary.failed;
@@ -368,6 +362,7 @@ impl ScanHandler {
     fn refresh_bare_mentions(
         resolver: &TasksDirectoryResolver,
         renderer: &OutputRenderer,
+        writer: &mut AnchorWriter,
         line_scanner: &scanner::Scanner,
         mentions: &[scanner::Reference],
     ) -> Vec<String> {
@@ -382,69 +377,53 @@ impl ScanHandler {
             let Ok(contents) = std::fs::read_to_string(&entry.file_path) else {
                 continue;
             };
-            let mentions = line_scanner.key_mentions(&entry.file_path, &contents, task_id);
-            if !mentions.read.contains(&entry.line_number) {
+            if !line_scanner.key_mentions(&entry.file_path, &contents, task_id).read.contains(&entry.line_number) {
                 // Source changed since discovery; only live mentions are anchored.
                 continue;
             }
-            let rel = crate::utils::paths::repo_relative_display(&entry.file_path);
-            let code_ref = format!("{}#{}", rel, entry.line_number);
-            let mut storage = crate::storage::manager::Storage::new(&resolver.path);
-            match update_task_code_reference(&mut storage, task_id, &code_ref, &mentions) {
-                Ok(_) => anchored += 1,
+            match writer.refresh(line_scanner, &entry.file_path, &contents, task_id, entry.line_number) {
+                Ok((task_id, refresh)) => {
+                    for (old, new) in &refresh.moved {
+                        renderer.emit_info(moved_message(writer.dry_run(), &task_id, old, new));
+                    }
+                    anchored += usize::from(refresh.changed && refresh.moved.is_empty());
+                }
                 Err(err) => failures.push(format!("{}:{}: {err}", entry.file_path.display(), entry.line_number)),
             }
         }
         if anchored > 0 {
-            renderer.emit_info(format_args!("Anchored {} bare mention(s).", anchored));
+            renderer.emit_info(format_args!("{} {anchored} bare mention(s).", if writer.dry_run() { "Would anchor" } else { "Anchored" }));
         }
         failures
     }
 
     /// Anchor maintenance after a scan (DEV-119): relocation runs on every
-    /// non-dry-run scan; `--reanchor` additionally removes dead anchors and
-    /// also previews its changes during `--dry-run`.
-    fn maintain_anchors(
-        resolver: &crate::workspace::TasksDirectoryResolver,
-        renderer: &crate::output::OutputRenderer,
-        args: &ScanArgs,
-        scope: &[PathBuf],
-    ) -> LoTaRResult<()> {
-        if args.dry_run && !args.reanchor {
-            return Ok(());
-        }
-        Self::reanchor_with_before_apply(resolver, renderer, scope, args.reanchor, args.dry_run, |_| Ok(()))
-    }
-
-    /// Same anchor pass with a seam fired after planning and immediately
-    /// before each task write: the callback can simulate a concurrent editor
-    /// landing between the search snapshot and the updated references.
+    /// scan, `prune_dead` (`--reanchor`) additionally removes dead anchors.
+    /// `before_apply` fires after planning and immediately before each task
+    /// write: the callback can simulate a concurrent editor landing between
+    /// the search snapshot and the updated references.
     fn reanchor_with_before_apply(
         resolver: &crate::workspace::TasksDirectoryResolver,
         renderer: &crate::output::OutputRenderer,
+        writer: &mut AnchorWriter,
         scope: &[PathBuf],
         prune_dead: bool,
-        dry_run: bool,
         before_apply: impl FnMut(&str) -> LoTaRResult<()>,
     ) -> LoTaRResult<()> {
-        use crate::services::scan_anchor_service::{AnchorPassOptions, DEFAULT_RELOCATION_WINDOW, run_anchor_pass};
-        let mut ctx = match TaskCommandContext::new_read_only(resolver, None, None) {
+        let ctx = match TaskCommandContext::for_reading(resolver, None, None) {
             Ok(ctx) => ctx,
             Err(_) => return Ok(()),
         };
         let line_scanner = configured_line_scanner(ctx.config.scan_ticket_patterns.as_deref(), ctx.config.scan_enable_ticket_words, &[], &[]);
         let repo_root = std::env::current_dir().ok().and_then(|cwd| crate::utils::git::find_repo_root(&cwd));
         let report = run_anchor_pass(
-            &mut ctx.storage,
+            writer,
             &line_scanner,
             repo_root.as_deref(),
-            &AnchorPassOptions { scope, prune_dead, dry_run, window: DEFAULT_RELOCATION_WINDOW },
+            &AnchorPassOptions { scope, prune_dead, window: DEFAULT_RELOCATION_WINDOW },
             before_apply,
         )?;
-        for (task, old, new) in &report.relocated {
-            renderer.log_debug(format_args!("reanchor: {task} {old} -> {new}"));
-        }
-        for message in report.messages(dry_run) {
+        for message in report.messages(writer.dry_run()) {
             renderer.emit_info(format_args!("{}", message));
         }
         Ok(())
@@ -453,7 +432,7 @@ impl ScanHandler {
 
 #[cfg(test)]
 mod reanchor_tests {
-    use super::ScanHandler;
+    use super::{AnchorWriter, ScanHandler};
     use crate::errors::LoTaRResult;
     use crate::output::{LogLevel, OutputFormat, OutputRenderer};
     use crate::types::ReferenceEntry;
@@ -495,7 +474,8 @@ mod reanchor_tests {
             let original_cwd = std::env::current_dir().unwrap();
             std::env::set_current_dir(self.temp.path()).unwrap();
             let renderer = OutputRenderer::new(OutputFormat::Text, LogLevel::Error);
-            let result = ScanHandler::reanchor_with_before_apply(&self.resolver, &renderer, &[], false, false, before_apply);
+            let mut writer = AnchorWriter::new(&self.tasks_dir(), false);
+            let result = ScanHandler::reanchor_with_before_apply(&self.resolver, &renderer, &mut writer, &[], false, before_apply);
             std::env::set_current_dir(&original_cwd).unwrap();
             result
         }

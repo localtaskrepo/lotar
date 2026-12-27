@@ -1,15 +1,18 @@
 title: lotar sprint list shows a closed sprint's planned end instead of the day it was closed, and its JSON has no close time
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T07:01:17.947969+00:00
-modified: 2026-12-27T07:01:54.498058+00:00
+modified: 2026-12-27T07:20:40.245630+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2013
+  - DEV-2016
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4f4a206e620283e20ed4b743f8691ad276b97b1f68c59bf71cfec53b0fcc2314
 description: |-
   `lotar sprint list` shows a closed sprint with its planned end, so a sprint closed two weeks early looks as if it ran to the end. `lotar sprint calendar` shows the real close.
 
@@ -56,3 +59,19 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T07:16:58.202682+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T07:16:59.493449+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4f4a206e620283e20ed4b743f8691ad276b97b1f68c59bf71cfec53b0fcc2314
+- at: 2026-12-27T07:20:40.245630+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2016"]}'

@@ -185,6 +185,14 @@ fn is_metadata_block(value: &str) -> bool {
     })
 }
 
+/// What [`refresh_code_reference`] did to a ticket's references.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct CodeReferenceRefresh {
+    pub changed: bool,
+    /// Each anchor that moved: its old and its new place.
+    pub moved: Vec<(String, String)>,
+}
+
 /// Refresh only stale anchors in this source file. Preserve live repeated hits and
 /// all metadata on mixed reference entries, including when anchors converge.
 /// `mentions` are those in `code_ref`'s file.
@@ -193,11 +201,11 @@ pub fn refresh_code_reference(
     code_ref: &str,
     mentions: &crate::scanner::KeyMentions,
     history: &[crate::types::TaskChangeLogEntry],
-) -> bool {
+) -> CodeReferenceRefresh {
     let file = code_ref.rsplit_once('#').map(|(file, _)| file).unwrap_or(code_ref);
     let mut occupied: std::collections::HashSet<String> = references.iter().filter_map(|reference| reference.code.clone()).collect();
     let mut replacements = std::collections::HashMap::new();
-    let mut changed = false;
+    let mut refresh = CodeReferenceRefresh::default();
     for reference in references.iter_mut() {
         if let Some(code) = reference.code.as_ref()
             && let Some((path, anchor)) = code.rsplit_once('#')
@@ -222,18 +230,23 @@ pub fn refresh_code_reference(
                 continue;
             };
             occupied.insert(replacement.clone());
+            let step = (code.clone(), replacement.clone());
+            // Mixed entries may share the anchor; it moves once.
+            if !refresh.moved.contains(&step) {
+                refresh.moved.push(step);
+            }
             reference.code = Some(replacement);
-            changed = true;
+            refresh.changed = true;
         }
     }
     if !references.iter().any(|r| r.code.as_deref() == Some(code_ref)) {
         references.push(crate::types::ReferenceEntry { code: Some(code_ref.to_string()), ..Default::default() });
-        changed = true;
+        refresh.changed = true;
     }
     if dedupe_code_references(references) {
-        changed = true;
+        refresh.changed = true;
     }
-    changed
+    refresh
 }
 
 /// Drop plain code references (nothing but `code`) that repeat an earlier

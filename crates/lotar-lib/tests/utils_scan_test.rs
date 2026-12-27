@@ -48,7 +48,7 @@ mod reference_mutation_tests {
                 assert_eq!(response.summary.failed, 0);
                 assert_eq!(response.entries.len(), 1);
                 assert_eq!(response.entries[0].task_id.as_deref(), Some("SAFE-1"));
-                assert_eq!(response.summary.created + response.summary.updated, 1);
+                assert_eq!(response.summary.created + response.summary.updated + response.summary.skipped, 1);
             }
         }
     }
@@ -177,7 +177,9 @@ mod scan_utils_tests {
             ReferenceEntry { code: Some("main.rs#2".into()), github: Some("example/repo#1".into()), ..Default::default() },
         ];
         let live = lotar::scanner::KeyMentions { read: vec![1, 4], unread: vec![] };
-        assert!(refresh_code_reference(&mut references, "main.rs#1", &live, &[]));
+        let refresh = refresh_code_reference(&mut references, "main.rs#1", &live, &[]);
+        assert!(refresh.changed);
+        assert_eq!(refresh.moved, [("main.rs#2".to_string(), "main.rs#4".to_string())]);
         assert_eq!(references.len(), 3);
         assert_eq!(references[0].code.as_deref(), Some("main.rs#1"));
         assert_eq!(references[1].code.as_deref(), Some("main.rs#4"));
@@ -185,7 +187,7 @@ mod scan_utils_tests {
         assert_eq!(references[2].code.as_deref(), Some("main.rs#4"));
         assert_eq!(references[2].github.as_deref(), Some("example/repo#1"));
         let before = references.clone();
-        assert!(!refresh_code_reference(&mut references, "main.rs#4", &live, &[]));
+        assert_eq!(refresh_code_reference(&mut references, "main.rs#4", &live, &[]), Default::default());
         assert_eq!(references, before);
     }
 

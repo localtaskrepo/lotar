@@ -4,15 +4,15 @@ use crate::config::manager::ConfigManager;
 use crate::config::types::ResolvedConfig;
 use crate::errors::{LoTaRError, LoTaRResult};
 use crate::scanner;
+use crate::services::scan_anchor_service::{AnchorPassOptions, AnchorWriter, DEFAULT_RELOCATION_WINDOW, run_anchor_pass};
 use crate::services::task_service::TaskService;
 use crate::storage::manager::Storage;
 use crate::types::{CustomFields, custom_value_string};
 use crate::utils::paths::repo_relative_display;
 use crate::utils::scan::{
-    InlineAttrs, ScanConfigSnapshot, configured_line_scanner, merge_signal_words, parse_inline_attributes, refresh_code_reference, replace_line_contents,
-    scan_config_from_manager, strip_bracket_attributes, validate_source_write, write_source,
+    InlineAttrs, ScanConfigSnapshot, configured_line_scanner, merge_signal_words, parse_inline_attributes, replace_line_contents, scan_config_from_manager,
+    strip_bracket_attributes, validate_source_write, write_source,
 };
-use crate::utils::time;
 use crate::workspace::TasksDirectoryResolver;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -27,6 +27,16 @@ const ACTION_REFRESH: &str = "refresh";
 const ACTION_SKIP: &str = "skip";
 
 pub(crate) const EXTERNAL_KEY: &str = "External ticket mention: no local task";
+
+/// Status and message of a comment whose ticket exists, by whether its refresh
+/// changed the ticket.
+pub(crate) fn refresh_status(changed: bool, dry_run: bool) -> (&'static str, Option<String>) {
+    match (changed, dry_run) {
+        (false, _) => (STATUS_SKIPPED, Some("Reference is up to date".to_string())),
+        (true, true) => (STATUS_UPDATED, Some("Dry run: would refresh reference".to_string())),
+        (true, false) => (STATUS_UPDATED, None),
+    }
+}
 
 /// Whether a finding can become a ticket, judged before anything is written,
 /// so the CLI and REST scans refuse the same lines, previewed or applied.
@@ -196,6 +206,15 @@ impl ScanService {
 
         let mut entries = Vec::new();
         let mut storage = if dry_run { None } else { Some(Storage::new(&resolver.path.clone())) };
+        let mut writer = AnchorWriter::new(&resolver.path, dry_run);
+        // An entry's status, action and message after refreshing the ticket `key` names.
+        let mut refresh = |path: &Path, source: &str, key: &str, line: usize| match writer.refresh(&line_scanner, path, source, key, line) {
+            Ok((_, refresh)) => {
+                let (status, message) = refresh_status(refresh.changed, dry_run);
+                (status, if refresh.changed { ACTION_REFRESH } else { ACTION_SKIP }, message)
+            }
+            Err(err) => (STATUS_FAILED, ACTION_REFRESH, Some(err.to_string())),
+        };
 
         for entry in all_results {
             let rel_path = repo_relative_display(&entry.file_path);
@@ -244,41 +263,15 @@ impl ScanService {
 
             let skip_reason = if external { EXTERNAL_KEY } else { "No changes" };
 
-            if dry_run {
-                let (status, message, updated_line) = match action {
-                    ACTION_CREATE => match check.attributes(&entry.file_path, &source, entry.line_number, &comment) {
-                        Ok(_) => {
-                            let placeholder_id = format!("{}-NEW", project_name);
-                            let proposed =
-                                line_scanner.suggest_source_insertion(&entry.file_path, &source, entry.line_number, &placeholder_id, strip_attributes);
-                            (STATUS_CREATED, Some("Dry run: would create task".to_string()), proposed)
-                        }
-                        Err(reason) => (STATUS_FAILED, Some(reason), None),
-                    },
-                    ACTION_REFRESH => (STATUS_UPDATED, Some("Dry run: would refresh reference".to_string()), None),
-                    _ => (STATUS_SKIPPED, Some(skip_reason.to_string()), None),
-                };
-
-                let scan_entry = ScanEntry {
-                    status: status.to_string(),
-                    action: action.to_string(),
-                    file: rel_path.clone(),
-                    line: entry.line_number,
-                    title: entry.title.clone(),
-                    annotation: entry.annotation.clone(),
-                    code_reference: format!("{}#{}", rel_path, entry.line_number),
-                    existing_key: existing_key.clone(),
-                    task_id: None,
-                    original_line: Some(original_line.clone()),
-                    updated_line,
-                    message,
-                };
-                update_summary(&mut summary, status);
-                entries.push(scan_entry);
-                continue;
-            }
-
-            let status_result = match action {
+            let (status, action, task_id, updated_line, message) = match action {
+                ACTION_CREATE if dry_run => match check.attributes(&entry.file_path, &source, entry.line_number, &comment) {
+                    Ok(_) => {
+                        let placeholder_id = format!("{}-NEW", project_name);
+                        let proposed = line_scanner.suggest_source_insertion(&entry.file_path, &source, entry.line_number, &placeholder_id, strip_attributes);
+                        (STATUS_CREATED, action, None, proposed, Some("Dry run: would create task".to_string()))
+                    }
+                    Err(reason) => (STATUS_FAILED, action, None, None, Some(reason)),
+                },
                 ACTION_CREATE => {
                     let mut task_id = None;
                     let mut updated_line = None;
@@ -326,10 +319,11 @@ impl ScanService {
 
                     match created {
                         Ok(created_id) => {
-                            let code_ref = format!("{}#{}", rel_path, entry.line_number);
                             let applied = (|| -> Result<(), String> {
-                                let storage = storage.as_mut().ok_or("Storage unavailable")?;
-                                update_task_code_reference(storage, &created_id, &code_ref, &scanner::KeyMentions::default()).map_err(|e| e.to_string())?;
+                                let (status, _, message) = refresh(&entry.file_path, &source, &created_id, entry.line_number);
+                                if status == STATUS_FAILED {
+                                    return Err(message.unwrap_or_default());
+                                }
 
                                 let proposed =
                                     line_scanner.suggest_source_insertion(&entry.file_path, &source, entry.line_number, &created_id, strip_attributes);
@@ -340,7 +334,7 @@ impl ScanService {
                                 Ok(())
                             })();
                             match applied {
-                                Ok(()) => (STATUS_CREATED, task_id, updated_line, None),
+                                Ok(()) => (STATUS_CREATED, action, task_id, updated_line, None),
                                 Err(error) => {
                                     let project = created_id.rsplit_once('-').map(|(p, _)| p).unwrap_or("");
                                     let rollback = storage
@@ -348,35 +342,22 @@ impl ScanService {
                                         .ok_or_else(|| LoTaRError::ValidationError("Storage unavailable".to_string()))
                                         .and_then(|storage| storage.delete(&created_id, project));
                                     match rollback {
-                                        Ok(true) => (STATUS_FAILED, None, None, Some(error)),
-                                        result => (STATUS_FAILED, task_id, None, Some(format!("{error}; rollback of {created_id} failed: {result:?}"))),
+                                        Ok(true) => (STATUS_FAILED, action, None, None, Some(error)),
+                                        result => (STATUS_FAILED, action, task_id, None, Some(format!("{error}; rollback of {created_id} failed: {result:?}"))),
                                     }
                                 }
                             }
                         }
-                        Err(err) => (STATUS_FAILED, task_id, None, Some(err.to_string())),
+                        Err(err) => (STATUS_FAILED, action, task_id, None, Some(err.to_string())),
                     }
                 }
                 ACTION_REFRESH => {
-                    if let Some(task_id) = existing_key.as_deref() {
-                        let code_ref = format!("{}#{}", rel_path, entry.line_number);
-                        let mentions = line_scanner.key_mentions(&entry.file_path, &source, task_id);
-                        let updated = storage
-                            .as_mut()
-                            .ok_or_else(|| LoTaRError::ValidationError("Storage unavailable".to_string()))
-                            .and_then(|storage| update_task_code_reference(storage, task_id, &code_ref, &mentions));
-                        match updated {
-                            Ok(_) => (STATUS_UPDATED, Some(task_id.to_string()), None, None),
-                            Err(err) => (STATUS_FAILED, Some(task_id.to_string()), None, Some(err.to_string())),
-                        }
-                    } else {
-                        (STATUS_SKIPPED, None, None, Some("No existing key".to_string()))
-                    }
+                    let key = existing_key.clone().unwrap_or_default();
+                    let (status, action, message) = refresh(&entry.file_path, &source, &key, entry.line_number);
+                    (status, action, Some(key), None, message)
                 }
-                _ => (STATUS_SKIPPED, None, None, Some(skip_reason.to_string())),
+                _ => (STATUS_SKIPPED, action, None, None, Some(skip_reason.to_string())),
             };
-
-            let (status, task_id, updated_line, message) = status_result;
 
             let scan_entry = ScanEntry {
                 status: status.to_string(),
@@ -434,22 +415,9 @@ impl ScanService {
                 continue;
             }
 
-            if dry_run {
-                let scan_entry = ScanEntry {
-                    status: STATUS_UPDATED.to_string(),
-                    task_id: Some(task_id.clone()),
-                    message: Some("Dry run: would refresh reference".to_string()),
-                    ..scan_entry
-                };
-                update_summary(&mut summary, STATUS_UPDATED);
-                entries.push(scan_entry);
-                continue;
-            }
-
             // Only live mentions are anchored; source may have changed since discovery.
-            let live = std::fs::read_to_string(&mention.file_path)
-                .map(|contents| line_scanner.key_mentions(&mention.file_path, &contents, &task_id))
-                .unwrap_or_default();
+            let contents = std::fs::read_to_string(&mention.file_path).unwrap_or_default();
+            let live = line_scanner.key_mentions(&mention.file_path, &contents, &task_id);
             if !live.read.contains(&mention.line_number) {
                 let scan_entry = ScanEntry {
                     status: STATUS_SKIPPED.to_string(),
@@ -462,16 +430,8 @@ impl ScanService {
                 continue;
             }
 
-            let code_ref = format!("{}#{}", rel_path, mention.line_number);
-            let updated = storage
-                .as_mut()
-                .ok_or_else(|| LoTaRError::ValidationError("Storage unavailable".to_string()))
-                .and_then(|storage| update_task_code_reference(storage, &task_id, &code_ref, &live));
-            let (status, task_id, message) = match updated {
-                Ok(_) => (STATUS_UPDATED, Some(task_id.clone()), None),
-                Err(err) => (STATUS_FAILED, Some(task_id.clone()), Some(err.to_string())),
-            };
-            let scan_entry = ScanEntry { status: status.to_string(), task_id, message, ..scan_entry };
+            let (status, action, message) = refresh(&mention.file_path, &contents, &task_id, mention.line_number);
+            let scan_entry = ScanEntry { status: status.to_string(), action: action.to_string(), task_id: Some(task_id), message, ..scan_entry };
             update_summary(&mut summary, status);
             entries.push(scan_entry);
         }
@@ -480,15 +440,13 @@ impl ScanService {
         // remove dead ones within the requested paths. Without it the REST
         // scan only refreshes anchors at the findings it processed.
         if reanchor {
-            use crate::services::scan_anchor_service::{AnchorPassOptions, DEFAULT_RELOCATION_WINDOW, run_anchor_pass};
-            let mut anchor_storage = Storage::new(&resolver.path.clone());
             let repo_root = crate::utils::git::find_repo_root(&resolver.path);
             // Tasks may exist by now: the response still lists them.
             match run_anchor_pass(
-                &mut anchor_storage,
+                &mut writer,
                 &line_scanner,
                 repo_root.as_deref(),
-                &AnchorPassOptions { scope: &anchor_scope, prune_dead: true, dry_run, window: DEFAULT_RELOCATION_WINDOW },
+                &AnchorPassOptions { scope: &anchor_scope, prune_dead: true, window: DEFAULT_RELOCATION_WINDOW },
                 |_| Ok(()),
             ) {
                 Ok(report) => info.extend(report.messages(dry_run)),
@@ -543,25 +501,6 @@ fn replace_line(
         .ok_or_else(|| format!("Line {} is out of range (max {})", line_number, contents.lines().count()))?;
     source_writer(path, contents, &updated).map_err(|e| format!("Failed to write {}: {}", path.display(), e))?;
     Ok(())
-}
-
-pub(crate) fn update_task_code_reference(storage: &mut Storage, task_id: &str, code_ref: &str, mentions: &scanner::KeyMentions) -> LoTaRResult<bool> {
-    // A comment naming an old ID anchors the task it became (DEV-183).
-    let current = crate::storage::moves::current_id(&storage.root_path, task_id);
-    let task_id = current.as_str();
-    let derived = crate::storage::TaskId::parse(task_id).map_err(|err| LoTaRError::InvalidTaskId(format!("{task_id}: {err}")))?.project;
-
-    // Preserve lookup errors without publishing the possibly stale lookup result.
-    storage.get(task_id, &derived).ok_or_else(|| LoTaRError::TaskNotFound(task_id.to_string()))?;
-
-    let outcome = storage.mutate_task(task_id, |fresh| {
-        let changed = refresh_code_reference(&mut fresh.references, code_ref, mentions, &fresh.history);
-        if changed {
-            fresh.modified = time::now_rfc3339();
-        }
-        Ok(changed)
-    })?;
-    Ok(outcome.changed)
 }
 
 /// The title of a ticket made from a finding, for the CLI and REST: the
@@ -919,7 +858,7 @@ mod reference_mutation_tests {
                 assert_eq!(response.summary.failed, 0);
                 assert_eq!(response.entries.len(), 1);
                 assert_eq!(response.entries[0].task_id.as_deref(), Some("SAFE-1"));
-                assert_eq!(response.summary.created + response.summary.updated, 1);
+                assert_eq!(response.summary.created + response.summary.updated + response.summary.skipped, 1);
             }
         }
     }

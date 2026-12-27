@@ -20,11 +20,14 @@
 //! When scan targets specific paths, only anchors under those paths are
 //! considered, so a narrow scan never edits tasks anchored elsewhere.
 
-use crate::errors::LoTaRResult;
-use crate::storage::TaskFilter;
+use crate::errors::{LoTaRError, LoTaRResult};
+use crate::scanner::Scanner;
 use crate::storage::manager::Storage;
+use crate::storage::task::Task;
+use crate::storage::{TaskFilter, TaskId, moves};
 use crate::types::ReferenceEntry;
-use crate::utils::scan::{dedupe_code_references, is_user_attached};
+use crate::utils::paths::repo_relative_display;
+use crate::utils::scan::{CodeReferenceRefresh, dedupe_code_references, is_user_attached, refresh_code_reference};
 use crate::utils::time;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -37,9 +40,93 @@ pub struct AnchorPassOptions<'a> {
     pub scope: &'a [PathBuf],
     /// Remove anchors whose file is gone or no longer mentions the ID.
     pub prune_dead: bool,
-    /// Plan only; never write task files.
-    pub dry_run: bool,
     pub window: usize,
+}
+
+/// Changes the anchors of tasks. A dry run keeps the changed tasks here
+/// instead of writing them, so each later step of the run judges what a real
+/// run would find (DEV-2010).
+pub struct AnchorWriter {
+    storage: Storage,
+    /// The tasks a dry run would have changed; `None` writes for real.
+    planned: Option<HashMap<String, Task>>,
+}
+
+impl AnchorWriter {
+    pub fn new(tasks_root: &Path, dry_run: bool) -> Self {
+        Self { storage: Storage::open_read_only(tasks_root), planned: dry_run.then(HashMap::new) }
+    }
+
+    pub fn dry_run(&self) -> bool {
+        self.planned.is_some()
+    }
+
+    /// Movement/relocation resilience: the task `key` names keeps a code
+    /// reference for the comment at `line`. Returns the task's current ID and
+    /// what changed.
+    pub fn refresh(&mut self, line_scanner: &Scanner, path: &Path, contents: &str, key: &str, line: usize) -> LoTaRResult<(String, CodeReferenceRefresh)> {
+        // A comment naming an old ID anchors the task it became (DEV-183).
+        let task_id = moves::current_id(&self.storage.root_path, key);
+        let task = self.task(&task_id)?;
+        let mut mentions = line_scanner.key_mentions(path, contents, key);
+        // Comments naming the task's other IDs keep their anchors too.
+        for other in std::iter::once(&task_id).chain(&task.moved_from).filter(|other| *other != key) {
+            mentions.merge(line_scanner.key_mentions(path, contents, other));
+        }
+        let code_ref = format!("{}#{line}", repo_relative_display(path));
+        let mut refresh = CodeReferenceRefresh::default();
+        self.mutate(&task_id, |fresh| {
+            refresh = refresh_code_reference(&mut fresh.references, &code_ref, &mentions, &fresh.history);
+            refresh.changed
+        })?;
+        Ok((task_id, refresh))
+    }
+
+    fn task(&self, task_id: &str) -> LoTaRResult<Task> {
+        if let Some(task) = self.planned.as_ref().and_then(|planned| planned.get(task_id)) {
+            return Ok(task.clone());
+        }
+        let project = TaskId::parse(task_id).map_err(|err| LoTaRError::InvalidTaskId(format!("{task_id}: {err}")))?.project;
+        self.storage.get(task_id, &project).ok_or_else(|| LoTaRError::TaskNotFound(task_id.to_string()))
+    }
+
+    fn tasks(&self) -> Vec<(String, Task)> {
+        let mut tasks = self.storage.search(&TaskFilter::default());
+        if let Some(planned) = &self.planned {
+            for (task_id, task) in &mut tasks {
+                if let Some(changed) = planned.get(task_id) {
+                    *task = changed.clone();
+                }
+            }
+        }
+        tasks
+    }
+
+    /// Apply `change`, which returns whether it changed the task, to the
+    /// task's freshest state.
+    fn mutate(&mut self, task_id: &str, change: impl FnOnce(&mut Task) -> bool) -> LoTaRResult<bool> {
+        if self.dry_run() {
+            let mut task = self.task(task_id)?;
+            let changed = change(&mut task);
+            if let Some(planned) = self.planned.as_mut().filter(|_| changed) {
+                planned.insert(task_id.to_string(), task);
+            }
+            return Ok(changed);
+        }
+        let outcome = self.storage.mutate_task(task_id, |fresh| {
+            let changed = change(fresh);
+            if changed {
+                fresh.modified = time::now_rfc3339();
+            }
+            Ok(changed)
+        })?;
+        Ok(outcome.changed)
+    }
+}
+
+/// How a scan tells that a task's reference moved, or would in a dry run.
+pub fn moved_message(dry_run: bool, task_id: &str, old: &str, new: &str) -> String {
+    format!("{} reference of {task_id}: {old} → {new}", if dry_run { "Would move" } else { "Moved" })
 }
 
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -53,18 +140,11 @@ pub struct AnchorPassReport {
 }
 
 impl AnchorPassReport {
-    /// Human-readable summary lines for CLI output and REST `info`.
+    /// One line per moved or removed anchor, for CLI output and REST `info`.
     pub fn messages(&self, dry_run: bool) -> Vec<String> {
-        let mut out = Vec::new();
-        let (relocate_verb, prune_verb) = if dry_run { ("Would re-anchor", "Would remove dead anchor") } else { ("Re-anchored", "Removed dead anchor") };
-        if !self.relocated.is_empty() {
-            let tasks: std::collections::BTreeSet<_> = self.relocated.iter().map(|(task, _, _)| task).collect();
-            out.push(format!("{} {} task(s).", relocate_verb, tasks.len()));
-        }
-        for (task, anchor) in &self.pruned {
-            out.push(format!("{} {} from {}.", prune_verb, anchor, task));
-        }
-        out
+        let prune_verb = if dry_run { "Would remove dead anchor" } else { "Removed dead anchor" };
+        let moved = self.relocated.iter().map(|(task, old, new)| moved_message(dry_run, task, old, new));
+        moved.chain(self.pruned.iter().map(|(task, anchor)| format!("{prune_verb} {anchor} from {task}."))).collect()
     }
 }
 
@@ -76,14 +156,14 @@ enum AnchorChange {
 /// Run the anchor pass over every task. `before_apply` fires after planning
 /// and right before each task write (a test seam for concurrent editors).
 pub fn run_anchor_pass(
-    storage: &mut Storage,
-    line_scanner: &crate::scanner::Scanner,
+    writer: &mut AnchorWriter,
+    line_scanner: &Scanner,
     repo_root: Option<&Path>,
     options: &AnchorPassOptions<'_>,
     mut before_apply: impl FnMut(&str) -> LoTaRResult<()>,
 ) -> LoTaRResult<AnchorPassReport> {
     let mut report = AnchorPassReport::default();
-    let tasks = storage.search(&TaskFilter::default());
+    let tasks = writer.tasks();
     if tasks.is_empty() {
         return Ok(report);
     }
@@ -152,7 +232,7 @@ pub fn run_anchor_pass(
                 }
                 continue;
             }
-            let rel = crate::utils::paths::repo_relative_display(&file);
+            let rel = repo_relative_display(&file);
             if let Some(line) = orig_line
                 && candidates.contains(&line)
             {
@@ -196,19 +276,8 @@ pub fn run_anchor_pass(
                 AnchorChange::Remove => report.pruned.push((task_id.clone(), old.clone())),
             }
         }
-        if options.dry_run {
-            report.updated_tasks += 1;
-            continue;
-        }
-        before_apply(&task_id).map_err(|error| crate::errors::LoTaRError::ValidationError(error.to_string()))?;
-        let outcome = storage.mutate_task(&task_id, |fresh| {
-            let changed = apply_plan(&mut fresh.references, &plan);
-            if changed {
-                fresh.modified = time::now_rfc3339();
-            }
-            Ok(changed)
-        })?;
-        if outcome.changed {
+        before_apply(&task_id).map_err(|error| LoTaRError::ValidationError(error.to_string()))?;
+        if writer.mutate(&task_id, |fresh| apply_plan(&mut fresh.references, &plan))? {
             report.updated_tasks += 1;
         }
     }

@@ -1,15 +1,47 @@
 title: Docs and --help say lotar sprint add refuses a ticket that is in another sprint without --force; it adds it to both
-status: Todo
+status: Reviewing
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@review-light'
 created: 2026-12-27T07:01:20.025105+00:00
-modified: 2026-12-27T07:01:56.756896+00:00
+modified: 2026-12-27T07:20:50.385485+00:00
 effort: 1.69pt
 relationships:
   related:
   - DEV-2013
+  - DEV-2015
+comments:
+- date: 2026-12-27T07:20:40.018180+00:00
+  author: claude
+  text: |-
+    Docs and `--help` now say what `sprint add` does: the ticket stays in its other sprints; with force it moves and the answer names the sprints it left.
+
+    - Corrected: `docs/help/sprints.md`, `--force` help in `args/sprint.rs`, `POST /api/sprints/add` in `docs/openapi.json`
+    - The search found two more unclear texts, also corrected: "force reassignments" in `docs/help/mcp-tools.md`, "single-membership/force rules" in `docs/architecture-decisions.md`
+    - Tests renamed, assertions unchanged: `sprint_add_keeps_other_sprints_and_force_moves`, `sprint_assignment_keeps_other_sprints_and_force_replaces_them`
+    - No code changed, so `sprint add` does and prints the same
+    - No overlap with `main`. DEV-2015 is running and may touch `sprints.md` and `openapi.json` in other places; I told its thread
+  report:
+    commits:
+    - hash: a69516fd5
+      what: texts on sprint add's force option corrected, two tests renamed
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run (cli_sprint_basic_test, sprint_single_membership_test, openapi and help tests, 95)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: prettier --check on the changed docs
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Light review, then merge
+  job: job-20261227T070157.474Z-5
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab65b46e3f7e2d3dd9a676317e4d54a1525d177f1d9eb3f7ed58c35c63d635e09
 description: |-
   The docs say adding a ticket that is already in another sprint is an error without `--force`. It isn't: the ticket is then in both sprints, and both count it. The command doesn't mention the other sprint.
 
@@ -27,13 +59,14 @@ description: |-
 
   ## Done when
 
-  - [ ] The three texts say: without force the ticket is added and stays in its other sprints; with it, the ticket moves and the answer names the sprints it left
-  - [ ] A search for `force_single`, `--force` and "exclusive" in `docs/` and the sprint help finds no other text that says otherwise
-  - [ ] The two tests whose names say "requires force" are renamed to what they check; what they assert stays
-  - [ ] No change in what `sprint add` does or prints
+  - [x] The three texts say: without force the ticket is added and stays in its other sprints; with it, the ticket moves and the answer names the sprints it left
+  - [x] A search for `force_single`, `--force` and "exclusive" in `docs/` and the sprint help finds no other text that says otherwise
+  - [x] The two tests whose names say "requires force" are renamed to what they check; what they assert stays
+  - [x] No change in what `sprint add` does or prints
 tags:
 - docs
 - spare
+- small-diff
 history:
 - at: 2026-12-27T07:01:22.396822+00:00
   actor: claude
@@ -51,3 +84,37 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T07:18:09.736617+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T07:18:11.374472+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab65b46e3f7e2d3dd9a676317e4d54a1525d177f1d9eb3f7ed58c35c63d635e09
+- at: 2026-12-27T07:20:39.864819+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +4 -4 lines
+  - field: tags
+    old: docs, spare
+    new: docs, spare, small-diff
+- at: 2026-12-27T07:20:40.245753+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2015"]}'
+- at: 2026-12-27T07:20:50.385485+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light'
+fix_provider: claude

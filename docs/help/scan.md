@@ -65,6 +65,14 @@ Sample text output (`--dry-run`):
     + // FIXME (AUTH-NEW): This function is too complex, needs refactoring
 ```
 
+When a comment moved, scan names the ticket's reference with its old and new place. Nothing is printed for references that are up to date:
+
+```
+ℹ️  Moved reference of AUTH-12: app/main.rs#42 → app/main.rs#57
+```
+
+With `--dry-run` the line starts with `Would move reference of`.
+
 ### Failed lines and exit code
 
 A TODO comment scan can't process (an attribute the project doesn't allow, a read-only file) stays unchanged and gets no task. Scan reports its file, line and reason, then goes on with the other comments, moved references and mentions:
@@ -94,10 +102,21 @@ Where scan can't tell code from a string or a regex, it stops reading that file 
 | `status` | `ok`, or `partial` when a line or reference update failed |
 | `dry_run` | `true` for a preview that wrote nothing |
 | `count` | Number of findings |
-| `summary` | Findings `created`, `updated`, `skipped` and `failed` |
-| `findings` | One entry per TODO comment: `file`, `line`, `title`, `key` (the ticket key already on the line, or `null`), `annotation`, `status` (`created`, `updated`, `skipped` or `failed`), `task_id` (the created or refreshed task, or `null`) and `message` (why it failed or was skipped, or `null`) |
+| `summary` | How many findings have each `status`: `created`, `updated`, `skipped` and `failed` |
+| `findings` | One entry per TODO comment: `file`, `line`, `title`, `key` (the ticket key already on the line, or `null`), `annotation`, `status` ([below](#finding-status)), `task_id` (the created task or the existing one, or `null`) and `message` (why it failed or was skipped, or `null`) |
 | `warnings` | Reference updates that failed after the findings were processed |
 | `partial_files` | One entry per [file read only in part](#files-read-only-in-part): `file` and `lines`, the line numbers where reading stopped. The REST scan leaves the field out when there are none |
+
+#### Finding status
+
+| `status` | Meaning |
+| --- | --- |
+| `created` | The comment got a new ticket |
+| `updated` | The comment names a ticket and that ticket's code reference changed: it was added or moved to the comment's line |
+| `skipped` | Nothing changed. The ticket's reference is up to date (`task_id` names the ticket, `message` is `Reference is up to date`), the key has no local ticket, or `scan.enable_mentions` is off |
+| `failed` | The comment could not be processed; `message` says why |
+
+With `--dry-run` each comment gets the status the real run would give it, and nothing is written. The REST scan uses the same statuses, also for plain mentions of a ticket key, which it lists as entries of their own.
 
 ## Inline metadata and anchor hygiene
 
@@ -108,8 +127,8 @@ Where scan can't tell code from a string or a regex, it stops reading that file 
 - `--strip-attributes <true|false>` overrides `scan.strip_attributes` to decide whether parsed `[key=value]` blocks stay in the matched comment after LoTaR injects the new ID. Brackets in surrounding source syntax are not metadata and are preserved. A removed block takes the spaces next to it along: one space stays before following text or a closing `*/` or `-->`, none at the line's end.
 - Each task receives a bidirectional reference entry: `code` anchors look like `path/to/file.rs#118`. Existing anchors are refreshed whenever scan spots a known ID, even if no new TODOs are added.
 - With `scan.enable_mentions` on (the default), bare known-ID mentions in comments — lines carrying an existing ticket key without any signal word — are tracked through the same anchor refresh. Mentions never create tasks: unknown or external ticket keys are skipped, mention tracking never rewrites source text, and keys inside quoted strings or executable code do not count because discovery shares the same quote-aware comment recognizer.
-- Anchor refresh replaces stale locations only within the intended file, retaining repeated live hits, other-file references, links, and metadata on mixed reference entries. Every non-dry-run CLI scan repairs drifted anchors (moved lines, simple git renames); when scan paths are given, only anchors under those paths are touched.
-- `--reanchor` additionally removes dead anchors: the anchored file no longer exists (and was not renamed) or no longer mentions the task ID in any comment. Anchors at live mentions in any file are kept, and links, repository files, attachments and Jira/GitHub references are never removed; on a mixed reference entry only the `code` value is cleared. With `--dry-run`, scan lists what it would re-anchor or remove without writing. The REST scan (`POST /api/scan/run`) applies the same pass only when `reanchor: true`.
+- Anchor refresh replaces stale locations only within the intended file, retaining repeated live hits, other-file references, links, and metadata on mixed reference entries. Every CLI scan repairs drifted anchors (moved lines, simple git renames), and `--dry-run` lists them without writing; when scan paths are given, only anchors under those paths are touched.
+- `--reanchor` additionally removes dead anchors: the anchored file no longer exists (and was not renamed) or no longer mentions the task ID in any comment. Anchors at live mentions in any file are kept, and links, repository files, attachments and Jira/GitHub references are never removed; on a mixed reference entry only the `code` value is cleared. With `--dry-run`, scan also lists what it would remove. The REST scan (`POST /api/scan/run`) applies the same pass only when `reanchor: true`.
 - In a file scan reads only in part (it stops at a [literal it can't parse](#signal-words--supported-files)), an anchor stays as it is while the unread rest contains the task ID, in a comment or not. It moves only when a comment scan did read mentions the ID nearer to the anchor and has no anchor yet. When the unread rest doesn't contain the ID either, the rules above apply. This holds for every scan, `--reanchor` or not, and for the REST scan.
 - Only scan-managed anchors (single-line `path#N` entries that scan wrote) are moved or removed. Code references attached on purpose (with `lotar task reference add code`, the REST/MCP reference tools, or the task panel) are never relocated or pruned: ranges (`path#A-B`), path-only references, and any reference with a `reference_added` history record stay exactly as written.
 - Source edits are validated before creating a task and written by atomic replacement, preserving file permissions. Read-only files and symlinks are rejected. If a source write or reverse-reference update fails, scan reports that line as failed and attempts to remove the newly created task; rollback failures are included in the error. Completed earlier entries are not rolled back, and task-creation side effects such as configuration or automation are not transactional.
