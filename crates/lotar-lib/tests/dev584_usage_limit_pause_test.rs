@@ -243,16 +243,66 @@ fn lotar_usage_lists_the_readings_from_any_directory() {
     std::fs::create_dir_all(&queue).unwrap();
     std::fs::write(
         queue.join("usage.json"),
-        r#"{"readings":[{"provider":"claude","account":null,"window":"seven_day","status":"allowed_warning","used_percent":26.0,"resets_at":"2026-12-01T16:00:00.000Z","read_at":"2026-11-25T12:00:00Z","job_id":"j1"}]}"#,
+        r#"{"readings":[{"provider":"claude","account":null,"window":"seven_day","status":"allowed_warning","used_percent":26.0,"resets_at":"2099-12-01T16:00:00.000Z","read_at":"2026-11-25T12:00:00Z","job_id":"j1"}]}"#,
     )
     .unwrap();
     let text = usage(&["usage"]);
     let text = String::from_utf8_lossy(&text.stdout);
-    assert!(text.contains("PROVIDER") && text.contains("seven_day  26%   allowed_warning  2026-12-01T16:00:00.000Z"), "{text}");
+    assert!(text.contains("PROVIDER") && text.contains("seven_day  26%   allowed_warning  2099-12-01T16:00:00.000Z"), "{text}");
 
     std::fs::write(queue.join("usage.json"), "not json").unwrap();
     let broken = usage(&["usage"]);
     assert!(!broken.status.success() && String::from_utf8_lossy(&broken.stderr).contains("usage.json"), "{broken:?}");
+}
+
+/// A reading whose reset has passed says nothing about the window now: the
+/// table shows it as not read, while JSON and `--history` keep what was read
+/// (DEV-2008).
+#[test]
+fn dev2008_lotar_usage_shows_a_window_that_reset_as_not_read() {
+    let dir = tempfile::tempdir().unwrap();
+    let queue = dir.path().join("queue");
+    std::fs::create_dir_all(&queue).unwrap();
+    let usage = |args: &[&str]| {
+        let out = Command::new(common::lotar_bin()).current_dir(dir.path()).env("LOTAR_AGENT_QUEUE_DIR", &queue).args(args).output().unwrap();
+        assert!(out.status.success(), "{out:?}");
+        String::from_utf8(out.stdout).unwrap()
+    };
+    let (passed, ahead, read) = ("2026-12-04T02:24:33Z", "2099-12-04T02:24:33Z", "2026-12-04T01:59:33Z");
+    // Provider, status, used %, reset; then the used % and status the table shows.
+    let cases = [
+        ("a-rejected", "rejected", Some(100.0), Some(passed), "-", "not read"),
+        ("b-allowed", "allowed", Some(40.0), Some(passed), "-", "not read"),
+        ("c-warning", "allowed_warning", None, Some(passed), "-", "not read"),
+        ("d-ahead", "rejected", Some(100.0), Some(ahead), "100%", "rejected"),
+        ("e-no-reset", "rejected", Some(100.0), None, "100%", "rejected"),
+        ("f-no-date", "allowed", Some(40.0), Some("soon"), "40%", "allowed"),
+    ];
+    let readings = cases.map(|(provider, status, used, resets_at, ..)| {
+        serde_json::json!({
+            "provider": provider, "account": null, "window": "five_hour", "status": status,
+            "used_percent": used, "resets_at": resets_at, "read_at": read, "job_id": null
+        })
+    });
+    std::fs::write(queue.join("usage.json"), serde_json::json!({ "readings": readings }).to_string()).unwrap();
+    std::fs::write(queue.join("usage-readings.jsonl"), readings.each_ref().map(|reading| format!("{reading}\n")).concat()).unwrap();
+
+    // Each line's cells, apart by the two spaces between columns.
+    let rows = |text: &str| -> Vec<Vec<String>> {
+        text.lines().skip(1).map(|line| line.split("  ").map(str::trim).filter(|cell| !cell.is_empty()).map(str::to_string).collect()).collect()
+    };
+    let shown = cases.map(|(provider, _, _, resets_at, used, status)| [provider, "-", "five_hour", used, status, resets_at.unwrap_or("-"), read]);
+    assert_eq!(rows(&usage(&["usage"])), shown);
+
+    let stored = cases.map(|(provider, status, used, resets_at, ..)| {
+        let used = used.map_or_else(|| "-".to_string(), |used| format!("{used}%"));
+        [provider, "-", "five_hour", &used, status, resets_at.unwrap_or("-"), read].map(str::to_string)
+    });
+    assert_eq!(rows(&usage(&["usage", "--history"])), stored);
+    for args in [&["usage", "--format", "json"][..], &["usage", "--history", "--format", "json"]] {
+        let json: serde_json::Value = serde_json::from_str(&usage(args)).unwrap();
+        assert_eq!(json["readings"], serde_json::json!(readings), "{args:?}");
+    }
 }
 
 /// `lotar usage --history` lists each stored change, filtered by provider
@@ -340,7 +390,7 @@ fn lotar_usage_refresh_prints_error_and_shows_rest_when_agy_fails() {
     std::fs::create_dir_all(&queue).unwrap();
     std::fs::write(
         queue.join("usage.json"),
-        r#"{"readings":[{"provider":"claude","account":null,"window":"seven_day","status":"allowed_warning","used_percent":26.0,"resets_at":"2026-12-01T16:00:00.000Z","read_at":"2026-11-25T12:00:00Z","job_id":"j1"}]}"#,
+        r#"{"readings":[{"provider":"claude","account":null,"window":"seven_day","status":"allowed_warning","used_percent":26.0,"resets_at":"2099-12-01T16:00:00.000Z","read_at":"2026-11-25T12:00:00Z","job_id":"j1"}]}"#,
     )
     .unwrap();
     let fake_agy = dir.path().join("fake-agy-fail");

@@ -5,6 +5,7 @@
 use crate::errors::LoTaRResult;
 use crate::output::{OutputFormat, OutputRenderer};
 use crate::services::provider_usage::{self, UsageReading};
+use jiff::Timestamp;
 
 pub struct UsageHandler;
 
@@ -42,7 +43,15 @@ impl UsageHandler {
             }
             return Ok(());
         }
-        let rows: Vec<[String; 7]> = readings.iter().map(row).collect();
+        let mut rows: Vec<[String; 7]> = readings.iter().map(row).collect();
+        // The history lists what was read at the time; the newest readings say how it is now.
+        if history.is_none() {
+            let now = Timestamp::now();
+            for (row, _) in rows.iter_mut().zip(&readings).filter(|(_, reading)| has_reset(reading, now)) {
+                row[3] = "-".to_string();
+                row[4] = "not read".to_string();
+            }
+        }
         let header = ["PROVIDER", "ACCOUNT", "WINDOW", "USED", "STATUS", "RESETS AT", "READ AT"].map(str::to_string);
         let widths: Vec<usize> =
             (0..header.len()).map(|column| rows.iter().chain([&header]).map(|row| row[column].chars().count()).max().unwrap_or(0)).collect();
@@ -52,6 +61,12 @@ impl UsageHandler {
         }
         Ok(())
     }
+}
+
+/// Whether the reading's window has reset since: it says nothing about the
+/// new one, as on the Agents page (`view/features/agents/providerUsage.ts`).
+fn has_reset(reading: &UsageReading, now: Timestamp) -> bool {
+    reading.resets_at.as_deref().and_then(|at| at.parse::<Timestamp>().ok()).is_some_and(|resets| resets <= now)
 }
 
 fn row(reading: &UsageReading) -> [String; 7] {

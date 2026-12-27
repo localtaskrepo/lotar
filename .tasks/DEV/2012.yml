@@ -5,9 +5,11 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-27T06:44:05.844208+00:00
-modified: 2026-12-27T07:00:06.524752+00:00
+modified: 2026-12-27T07:11:16.827101+00:00
 effort: 2.22pt
 relationships:
+  blocks:
+  - DEV-2014
   related:
   - DEV-2011
   - DEV-2014
@@ -56,6 +58,7 @@ comments:
   job: job-20261227T064438.862Z-26
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A79c83117c7a87a8fa651fef3214076b0c67330528ef192733f325665b81286f4
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A72420d24f52214db5369fbd6a6c4ae0f67360ca601c586ec2732013cafda68dc
 description: |-
   After a ticket moves to another project, tickets linked to it show its new ID in some places and its old ID in others. Seen in `0.18.0-next.55` (DEV-2011). The old ID still opens the moved ticket, so nothing is lost, but a script or agent that compares IDs sees two different tickets.
 
@@ -146,4 +149,14 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-27T07:11:00.043480+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2014"]}'
+- at: 2026-12-27T07:11:16.827101+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A72420d24f52214db5369fbd6a6c4ae0f67360ca601c586ec2732013cafda68dc
 fix_provider: claude

@@ -17,7 +17,10 @@ It reads one file for the whole machine, so it works in any directory, with no t
 PROVIDER  ACCOUNT  WINDOW     USED  STATUS           RESETS AT                 READ AT
 claude    -        five_hour  -     allowed          2026-11-26T03:00:00.000Z  2026-11-25T23:40:12Z
 claude    -        seven_day  26%   allowed_warning  2026-12-01T16:00:00.000Z  2026-11-25T23:40:12Z
+codex     -        five_hour  -     not read         2026-11-24T18:00:00Z      2026-11-24T15:10:03Z
 ```
+
+`not read` in the table means the window has reset since its last reading (`RESETS AT` has passed), so that reading says nothing about the new window: its used % shows `-`, whatever its status was. `--format json` and `--history` keep the status and used % as they were read.
 
 ## What is recorded
 
@@ -66,5 +69,5 @@ Both need `--history`. The history grows only when a job, `--refresh` or a Codex
 
 ## Limits
 
-- A reading is only as new as the last job or Codex session that ran on that provider: with nothing running, nothing updates it. Compare `resets_at` with the time now: a reset that has passed means a new window.
+- A reading is only as new as the last job or Codex session that ran on that provider: with nothing running, nothing updates it. Once its window has reset, the table shows it as `not read`; a script that reads the JSON compares `resets_at` with the time now.
 - No file yet, or no readings: `lotar usage` says so and exits 0 (JSON: an empty `readings`). A file that can't be read or parsed is an error naming the file, exit 1.

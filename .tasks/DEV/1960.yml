@@ -1,11 +1,10 @@
 title: README and homepage screenshots show the old navigation and the old burndown
-status: Merging
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T03:00:58.254361+00:00
-modified: 2026-12-27T06:24:29.291876+00:00
+modified: 2026-12-27T07:10:56.433022+00:00
 effort: 1.70pt
 relationships:
   depends_on:
@@ -63,6 +62,36 @@ comments:
 - date: 2026-12-27T06:24:08.753297+00:00
   author: automation
   text: 'T3 Code runs the thread https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1d0e15e3695b2caff4e5f91e55010e04d46e1328be4334383846a1613f682b80 of the job job-20261227T040204.515Z-12 again, with no lotar job (it resumed a turn a restart or a usage limit cut off, or someone wrote in the thread). lotar takes it over as the job job-20261227T062408.728Z-11: DEV-1960 goes back to @review-light, and the job''s end rules run when the thread''s run ends.'
+- date: 2026-12-27T07:10:27.506788+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1960` is in `main`.
+
+    - Rebased `agent/DEV-1960` onto `main` (`e109e00c05cd`): `2df20bf8a6f4`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 17 min on `2df20bf8a6f4`: https://github.com/localtaskrepo/lotar/actions/runs/52071578373
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1960` onto `main` (`1336991d0051`): `eb4057e60657`
+    - The CI run passed on `2df20bf8a6f4`, and the rebase onto `main` was clean: `eb4057e60657` landed without a new run
+    - Fast-forwarded `main` to `eb4057e60657`
+    - Amended the pending `.tasks` changes into the merged commit: `b306637f5f75`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: b306637f5
+      what: DEV-1960 README and homepage screenshots show the old navigation and the old burndown
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52071578373, on `2df20bf8a6f4` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52071578373, on `2df20bf8a6f4` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52071578373, on `2df20bf8a6f4` before a clean rebase'
+- date: 2026-12-27T07:10:49.244706+00:00
+  author: automation
+  text: DEV-1960 is on main (`@localtaskrepo/lotar` at `b306637f5`) and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac34b79b5974b782338369a3e5c6976d29b6e95562d489fa1d251dbe17e8e3bd3
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1d0e15e3695b2caff4e5f91e55010e04d46e1328be4334383846a1613f682b80
@@ -76,7 +105,6 @@ description: |-
 tags:
 - spare
 - small-diff
-- job-paused
 history:
 - at: 2026-12-27T03:00:59.393898+00:00
   actor: claude
@@ -163,4 +191,33 @@ history:
   - field: tags
     old: spare, small-diff, job-paused, review-passed
     new: spare, small-diff, job-paused
+- at: 2026-12-27T07:10:28.813304+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, small-diff, job-paused
+    new: spare, small-diff, live-pending
+- at: 2026-12-27T07:10:49.660818+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, small-diff, live-pending
+    new: spare, small-diff, live-closing
+- at: 2026-12-27T07:10:50.643417+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T07:10:56.097709+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T07:10:56.433022+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, small-diff, live-closing
+    new: spare, small-diff
 fix_provider: claude

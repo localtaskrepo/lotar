@@ -1,15 +1,29 @@
 title: After a ticket moves, the release lists and the answers to ticket changes still show its old ID in links
-status: Todo
+status: Blocked
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T06:58:16.413599+00:00
-modified: 2026-12-27T06:58:38.684975+00:00
+modified: 2026-12-27T07:11:06.019838+00:00
 effort: 2.22pt
 relationships:
+  depends_on:
+  - DEV-2012
   related:
   - DEV-2012
+comments:
+- date: 2026-12-27T07:11:00.583956+00:00
+  author: claude
+  text: |-
+    Waits for DEV-2012, which is still in review; no code changed yet.
+
+    - The shared lookup this fix uses (`current_relationships_in_list`) and the tests it extends (`dev183_move_test.rs`) are only on `agent/DEV-2012` (`c950ffc3d`), not on `main`.
+    - Building on that branch now would carry an unreviewed commit into this ticket's merge; a second copy of the lookup would conflict with it.
+    - When DEV-2012 is done, this continues: rebase onto `main`, then the release lists, release detail, change answers and update events, with a test for each read.
+  job: job-20261227T065838.972Z-2
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5273e4b85d30c2e043ab0b0464d3d28e552373a0f8ec681ad6cc5075591da3f9
 description: |-
   DEV-2012 made the task lists and `lotar task relationships` show a moved ticket's current ID. These reads still show the stored old one. The old ID still opens the moved ticket, so nothing is lost, but a script that compares IDs sees two tickets.
 
@@ -41,6 +55,7 @@ description: |-
 tags:
 - cli
 - spare
+- waits
 history:
 - at: 2026-12-27T06:58:18.627912+00:00
   actor: claude
@@ -64,3 +79,32 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T07:10:41.596912+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T07:10:42.935524+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5273e4b85d30c2e043ab0b0464d3d28e552373a0f8ec681ad6cc5075591da3f9
+- at: 2026-12-27T07:11:00.043679+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2012"]}'
+- at: 2026-12-27T07:11:00.403037+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, waits
+- at: 2026-12-27T07:11:06.019838+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+fix_provider: claude
