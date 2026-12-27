@@ -5,9 +5,9 @@ Endpoints with quick examples. For full schema see [OpenAPI](../openapi.json).
 Any answer but a GET's has `rule_changes` (`[{ id, rule, field, old?, new? }]`) next to `data` when automation rules changed a ticket while the request ran ([details](automation.md#what-a-commands-rules-changed)).
 
 - POST /api/tasks/add (TaskCreate) -> { data: TaskDTO, similar?: [{ id, title }] }; with `finding` (and `bundle`) -> { data: TaskDTO, finding: { created, state, id }, similar? } (201 created, 200 already reported or bundled; see [Findings](add.md#findings), [Similar open tickets](add.md#similar-open-tickets))
-- GET  /api/tasks/list[?include=history][&ids=A-1,A-2] -> { data: { total, limit, offset, tasks?, positions? } }; `tasks` is a
-  `TaskListRow[]` page and is omitted when the page is empty (treat missing as `[]`); empty page:
-  `{ "data": { "total": 0, "limit": 50, "offset": 0 } }`, populated page:
+- GET  /api/tasks/list[?include=history][&ids=A-1,A-2] -> { data: { total, limit, offset, tasks, positions? } }; `tasks` is a
+  `TaskListRow[]` page and `[]` when the page is empty; empty page:
+  `{ "data": { "total": 0, "limit": 50, "offset": 0, "tasks": [] } }`, populated page:
   `{ "data": { "total": 1, "limit": 50, "offset": 0, "tasks": [ { "id": "QA-1", "title": "Wire contract tests", "status": "Todo", "priority": "Medium", "task_type": "Feature", "created": "2026-09-15T10:00:00+00:00", "modified": "2026-09-15T11:30:00+00:00", "comment_count": 0, "history_count": 1, "status_since": "2026-09-15T10:00:00+00:00" } ] } }`.
   A `TaskListRow` (DEV-692) is a `TaskDTO` without `description`, `comments` and `history`, with `comment_count`,
   `history_count`, `open_question` (the newest unanswered question, if any) and `status_since` (when it entered its

@@ -1,15 +1,48 @@
 title: 'Question with --multiple: when two chosen options set tags, only the last option''s tags are saved'
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T19:26:50.434679+00:00
-modified: 2026-12-27T19:27:53.518859+00:00
+modified: 2026-12-27T19:34:23.238871+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-2160
+  - DEV-2162
+comments:
+- date: 2026-12-27T19:34:12.861024+00:00
+  author: claude
+  text: |-
+    Several chosen options now give the ticket all their tags, each once.
+
+    - **Fix:** `merged_set` in `crates/lotar-tasks/src/services/task_questions.rs` joins the tags in the order of the question's options. An option with empty tags adds none; if only such options are chosen, the tags are cleared as before.
+    - **Unchanged:** for `status`, `assignee`, `priority` and the other fields the last chosen option in the question's order wins. The answer still replaces the ticket's earlier tags.
+    - **Tests:** two new ones in `dev488_question_comments_test.rs`, command line and REST; both failed before the fix. MCP uses the same function and has no test of its own for this.
+    - **Help:** `docs/help/comment.md` now describes both cases.
+    - **Overlap:** none with `main`. DEV-2162 (running) also works on answers; I told its thread which files changed.
+  report:
+    commits:
+    - hash: 523930a36
+      what: join the tags of all chosen options
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev488_question_comments_test::/)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+  job: job-20261227T192753.793Z-72
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A250e670b460a8a5d70d33863409401e63a79b8186e137c8d9e5118ee83e5222a
 description: |-
   A question that allows several answers (`--multiple`) loses tags: when two chosen options each set `tags`, only the last option's tags reach the ticket. The answer lists both options, and nothing warns.
 
@@ -27,12 +60,12 @@ description: |-
 
   ## Done when
 
-  - [ ] Several chosen options that set `tags`: the ticket gets the tags of all of them, in the order of the question's options, each once.
-  - [ ] A chosen option with empty tags (`--set "x:tags="`) next to one with tags: the other option's tags are saved. Only empty ones chosen: the tags are cleared, as today.
-  - [ ] One chosen option, or only one that sets `tags`: as today.
-  - [ ] Other fields (`status`, `assignee`, `priority`, ...) set by several chosen options: the last one in the question's order wins, as today.
-  - [ ] A test that fails before the fix covers the command line; REST and MCP use the same function, one of them is tested too.
-  - [ ] `docs/help/comment.md` says what happens when several chosen options set the same field, for tags and for the others.
+  - [x] Several chosen options that set `tags`: the ticket gets the tags of all of them, in the order of the question's options, each once.
+  - [x] A chosen option with empty tags (`--set "x:tags="`) next to one with tags: the other option's tags are saved. Only empty ones chosen: the tags are cleared, as today.
+  - [x] One chosen option, or only one that sets `tags`: as today.
+  - [x] Other fields (`status`, `assignee`, `priority`, ...) set by several chosen options: the last one in the question's order wins, as today.
+  - [x] A test that fails before the fix covers the command line; REST and MCP use the same function, one of them is tested too.
+  - [x] `docs/help/comment.md` says what happens when several chosen options set the same field, for tags and for the others.
 tags:
 - cli
 - spare
@@ -53,3 +86,59 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T19:30:43.422878+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T19:30:46.607760+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A250e670b460a8a5d70d33863409401e63a79b8186e137c8d9e5118ee83e5222a
+- at: 2026-12-27T19:31:51.830487+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2162"]}'
+- at: 2026-12-27T19:34:11.296872+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T19:34:11.561560+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T19:34:11.876618+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T19:34:12.127575+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T19:34:12.414448+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T19:34:12.665804+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T19:34:23.238871+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

@@ -35,8 +35,8 @@ const task: TaskDTO = {
     custom_fields: {},
 }
 
-// Task list pages omit tasks when empty.
-export const emptyPage: TaskListResponse = { total: 0, limit: 50, offset: 0 }
+// Task list pages carry tasks, also when empty.
+export const emptyPage: TaskListResponse = { total: 0, limit: 50, offset: 0, tasks: [] }
 
 // Sprint responses omit empty vectors.
 export const created: SprintCreateResponse = { status: 'ok', sprint: sprintItem() }
@@ -133,8 +133,11 @@ export const missingTaskBefore: AutomationSimulateResponse = {
 // @ts-expect-error sprint list items never carry null on the wire
 export const nullLabel: SprintListItem = { id: 1, display_name: 'W42', state: 'pending', label: null }
 
-// @ts-expect-error empty pages omit tasks; total is always present
-export const missingTotal: TaskListResponse = { limit: 50, offset: 0 }
+// @ts-expect-error total is always present
+export const missingTotal: TaskListResponse = { limit: 50, offset: 0, tasks: [] }
+
+// @ts-expect-error tasks is always present, also on an empty page
+export const missingTasks: TaskListResponse = { total: 0, limit: 50, offset: 0 }
 
 // @ts-expect-error skip_defaults is a bool and cannot be null
 export const nullSkipDefaults: SprintCreateRequest = { skip_defaults: null }

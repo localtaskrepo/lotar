@@ -1422,7 +1422,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Task page of list rows; the tasks key is omitted when the page is empty",
+            "description": "Task page of list rows; tasks is an empty list when the page is empty",
             "content": {
               "application/json": {
                 "schema": {
@@ -1430,12 +1430,13 @@
                 },
                 "examples": {
                   "empty": {
-                    "summary": "Empty page (tasks omitted)",
+                    "summary": "Empty page",
                     "value": {
                       "data": {
                         "total": 0,
                         "limit": 50,
-                        "offset": 0
+                        "offset": 0,
+                        "tasks": []
                       }
                     }
                   },
@@ -5982,7 +5983,7 @@
             "items": {
               "$ref": "#/components/schemas/TaskListRow"
             },
-            "description": "List rows for the requested page. Omitted when the page is empty (serde skips empty arrays); treat a missing tasks key as an empty page."
+            "description": "List rows for the requested page; an empty list when the page is empty."
           },
           "positions": {
             "type": "object",
@@ -5990,13 +5991,14 @@
               "type": "integer",
               "minimum": 0
             },
-            "description": "With ids (DEV-692): each returned task's index in the full filtered order. Omitted otherwise."
+            "description": "With ids (DEV-692): each returned task's index in the full filtered order. Omitted otherwise and when no task is returned."
           }
         },
         "required": [
           "total",
           "limit",
-          "offset"
+          "offset",
+          "tasks"
         ]
       },
       "TaskListRow": {

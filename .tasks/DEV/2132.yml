@@ -1,11 +1,10 @@
 title: 'lotar stats --since=-14d is refused: it is read as 14 days ahead, where --until=-14d means 14 days ago'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T18:01:46.516690+00:00
-modified: 2026-12-27T19:19:54.478442+00:00
+modified: 2026-12-27T19:31:59.169597+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -14,6 +13,9 @@ relationships:
   - DEV-2126
   - DEV-2141
   - DEV-2154
+  - DEV-2129
+  - DEV-2158
+  - DEV-1523
 comments:
 - date: 2026-12-27T18:07:58.364230+00:00
   author: claude
@@ -71,9 +73,65 @@ comments:
     DEV-2154 builds on this ticket: its branch `agent/DEV-2154` carries this commit (`b1411575e`) unchanged, as `9123984c9`.
 
     - Merge this ticket first: the rebase of DEV-2154 then drops the copy.
+- date: 2026-12-27T19:30:09.132895+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2132` is in `main`.
+
+    - Rebased `agent/DEV-2132` onto `main` (`9dc698541eeb`): `b1411575e5ff`
+    - Waited 52 min after CI for the merge of DEV-2129 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 17 min on `b1411575e5ff`: https://github.com/localtaskrepo/lotar/actions/runs/52151635627
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2132` onto `main` (`f7bda9eb0109`): `db6b3554e127`
+    - The CI run passed on `b1411575e5ff`, and the rebase onto `main` was clean: `db6b3554e127` landed without a new run
+    - Fast-forwarded `main` to `db6b3554e127`
+    - Amended the pending `.tasks` changes into the merged commit: `173f6db75dba`
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    MM .tasks/DEV/2158.yml
+    ?? .tasks/DEV/@attachments/mywork-before-light-1920.a04056bbf5ff32330bade09fccdca9a4.png
+    ?? .tasks/DEV/@attachments/mywork-before-light-390.82776f6a45ee6dce4909566f1b005eb6.png
+    ?? .tasks/DEV/@attachments/team-after-dark-1440.7313c4d8a01cfb9f965a0087d30f74c5.png
+    ?? .tasks/DEV/@attachments/team-after-dark-1920.74cac545a5fde534f597e40caa05c447.png
+    ?? .tasks/DEV/@attachments/team-after-dark-390.6834bfea09855d08225ba014a98edf00.png
+    ?? .tasks/DEV/@attachments/team-after-light-1440.d9ed4944e19a14485ccc6c79ad89dc9f.png
+    ?? .tasks/DEV/@attachments/team-after-light-1920.aeffcf2b397fb94091b7800918d9c780.png
+    ?? .tasks/DEV/@attachments/team-after-light-390.f1de91de39c983c6f9abf9799ef41862.png
+    ?? .tasks/DEV/@attachments/team-before-dark-1440.7dc2c9632449703c88d9955f2a1239db.png
+    ```
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 173f6db75
+      what: 'DEV-2132 lotar stats --since=-14d is refused: it is read as 14 days ahead, where --until=-14d means 14 days ago'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52151635627, on `b1411575e5ff` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52151635627, on `b1411575e5ff` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52151635627, on `b1411575e5ff` before a clean rebase'
+- date: 2026-12-27T19:30:12.726375+00:00
+  author: claude
+  text: 'Overlap: DEV-2158 (`5732fba76`) also edits `docs/help/stats.md`, in other paragraphs. It merges with `db6b3554e` without conflict; nothing to do here.'
+- date: 2026-12-27T19:31:49.524434+00:00
+  author: automation
+  text: DEV-2132 is on main (`@localtaskrepo/lotar` at `173f6db75`, `step lotar` at `173f6db75`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 173f6db75dbabf3f93b852ff36e9000ccd3d4bb0
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A42414dc16e4b15e8a25ecd9345e4e9c8bd2128333013bab5568102b39991de32
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4a62fabcf6eeb81c9ec8a55bb4eb67a2dcd288a2652e3a67a64fc7f7a6a72776
+releases:
+- 34
 description: |-
   `lotar stats … --since=-14d` reads the offset as 14 days **ahead** and refuses it. `--until=-14d` means 14 days ago, and `docs/help/stats.md` uses that form for `--until`. The error shows a date the person never meant.
 
@@ -216,4 +274,53 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2154"]}'
+- at: 2026-12-27T19:30:10.647230+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2129"]}'
+- at: 2026-12-27T19:30:11.490626+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2158"]}'
+- at: 2026-12-27T19:30:14.193242+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, live-pending
+- at: 2026-12-27T19:31:48.608928+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T19:31:51.130080+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T19:31:53.128313+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-pending
+    new: cli, spare, live-closing
+- at: 2026-12-27T19:31:55.315303+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T19:31:58.480211+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T19:31:59.169597+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-closing
+    new: cli, spare
 fix_provider: claude

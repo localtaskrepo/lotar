@@ -1,11 +1,11 @@
 title: 'Agent queue: start one waiting job before other folders'' jobs, also when the load supervisor''s limit is used up'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T18:22:33.345247+00:00
-modified: 2026-12-27T19:29:12.686302+00:00
+modified: 2026-12-27T19:32:24.138919+00:00
 effort: 3.77pt
 relationships:
   blocks:
@@ -102,6 +102,19 @@ comments:
       reason: the merge runs them
     next: Review 8cf9c708 again
   job: job-20261227T190547.675Z-55
+- date: 2026-12-27T19:32:09.510080+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `8cf9c708` (HEAD = ticket branch, one commit on `main`), the ticket, its Done when and rules, both earlier review rounds, DEV-1243 and DEV-2152, and the recent `main` commits to `agent_queue_service.rs` and `provider_gate.rs` (none conflict).
+    - **Earlier blockers fixed:** `claim_place` now checks the check lock with `lock_held_for` (join `false`) before it claims anything. `claim_next` keeps the `machine` flag per ticket and resource, so a `queue: first` sibling can't weaken it. Each fix has a test with two folders, covering the provider and the allowance.
+    - **Done when:** all four points hold in code and tests. That covers both limits with two folders, the named `waits_for`, the claim ending on start, leave, re-move, gate, usage, own job and dead worker, and gates and holds still holding the entry. `light` jobs skip the allowance, `max_parallel_jobs: 0` still works, and `--machine` requires `--first`. REST `to: machine` and `machine: true` agree in `api_types.rs`, `agentTypes.ts` and `openapi.json`. `docs/help/agent.md`, the config reference and the `--help` text are updated.
+    - **Outside the ticket:** two timing fixes in `ui.agent-jobs.smoke.spec.ts`, test-only (the retry message matches `lotar-core` `errors.rs`). Fine.
+    - **Reran:** `worktree.ts create` ok; `npm run lint` passed; `cargo nextest` `lotar-agent` queue/provider_gate/job_service passed (449); the same with `--no-default-features` passed (91); `dev786_queue_order_test` passed; `git diff --check` passed.
+    - **Not rerun:** `npm run test:changed` (the fix agent ran it) and the full suites (left to the merge). There are no page or style changes, so no screenshots were needed.
+    - **New findings:** none. The minor wait text was already filed as DEV-2152.
+  job: job-20261227T192120.837Z-69
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A42b424498bdaa19b0f74d720f59adad75a74047dedfcadec116d2c868b40710a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A45eafd857c51c6b3ad4201c2cd4c5e73d8901ea79844b8b076f0d23980926fcd
@@ -233,4 +246,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6716333bf14b066a0d166f4b5ffbd44fcf0484be3a1cf33d6f85a6f25db58a83
+- at: 2026-12-27T19:32:23.627607+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, review-returned
+    new: spare, review-returned, review-passed
+- at: 2026-12-27T19:32:24.138919+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-returned, review-passed
+    new: spare, review-returned
 fix_provider: claude

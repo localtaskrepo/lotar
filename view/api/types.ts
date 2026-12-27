@@ -742,8 +742,8 @@ export interface TaskListResponse {
     total: number
     limit: number
     offset: number
-    /** Page of list rows; omitted (not `[]`) by the server when the page is empty — treat missing as empty. */
-    tasks?: TaskDTO[]
+    /** Page of list rows, `[]` when the page is empty. Servers before DEV-2138 left it out then, so reads still check. */
+    tasks: TaskDTO[]
     /** With `ids` (DEV-692): each returned task's index in the full filtered order. */
     positions?: Record<string, number>
 }

@@ -218,6 +218,16 @@ describe('TaskStore', () => {
             expect(mockClient.listTasks).toHaveBeenCalledTimes(1)
         })
 
+        it('reads an empty page without tasks, as servers before DEV-2138 send it', async () => {
+            mockClient.listTasks.mockResolvedValueOnce({ total: 0, limit: 1000, offset: 0 })
+
+            const query = store.getQuery()
+            await query.refresh()
+
+            expect(query.tasks.value).toEqual([])
+            expect(query.status.value).toBe('ready')
+        })
+
         it('passes filter through to API', async () => {
             mockClient.listTasks.mockResolvedValue({ total: 0, limit: 1000, offset: 0, tasks: [] })
             const filter: TaskListFilter = { project: 'ACME', status: ['Todo'] }

@@ -444,7 +444,9 @@ pub struct TaskListResponse {
     pub total: usize,
     pub limit: usize,
     pub offset: usize,
-    #[serde(skip_serializing_if = "Vec::is_empty", default)]
+    /// Always sent, `[]` when the page is empty (DEV-2138); servers before that
+    /// left it out, so reading accepts a missing key.
+    #[serde(default)]
     pub tasks: Vec<TaskListRow>,
     /// With `ids` (DEV-692): each returned task's index in the full
     /// filtered order, so a client can place it without the whole list.

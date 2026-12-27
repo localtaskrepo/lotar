@@ -1,17 +1,60 @@
 title: Restoring a deleted answer after the question was answered again leaves two answers on one question
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-27T19:26:52.742400+00:00
-modified: 2026-12-27T19:28:15.215799+00:00
+modified: 2026-12-27T19:34:13.924146+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-2160
+  - DEV-2161
+comments:
+- date: 2026-12-27T19:31:49.744920+00:00
+  author: claude
+  text: |-
+    Restoring a deleted answer is now refused while another answer to its question is live.
+
+    - Message: `comment #2 can't be restored: its question is answered by comment #3 already; delete #3 first`. Command line exits 1, REST answers 400, MCP returns an error; the task file stays unchanged.
+    - The same rule holds when the question itself is deleted. Restoring questions, plain comments and an answer to an open question works as before.
+    - Tickets that already hold two live answers still load and can be changed; deleting one answer works.
+    - Web UI: no code change needed, it already shows the server's message. A new browser test in `smoke/tests/ui.comments.smoke.spec.ts` clicks Restore and checks it.
+    - The two refusal tests in `dev809_comment_delete_test.rs` failed before the fix.
+    - Rule added to `docs/help/comment.md`, `mcp-tools.md`, `api-quick-reference.md` and `docs/openapi.json`.
+    - Overlap: none with main. DEV-2161 also edits `task_questions.rs` and `comment.md`, in other places.
+  report:
+    commits:
+    - hash: 30b74c110
+      what: refuse restoring a second answer, tests, help
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev809_comment_delete_test::/) + test(/question/) + test(/openapi/)'
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261227T192756.598Z-73
+- date: 2026-12-27T19:34:03.051139+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `30b74c110` (only commit on `main..HEAD`; the ticket branch is HEAD). main's 2 newer commits don't touch these files.
+    - `set_comment_deleted` in `crates/lotar-tasks/src/services/task_service.rs` refuses restoring an answer while `live_answer` finds another one; the check comes before any write, so nothing is written. It is shared by CLI, REST and MCP. Delete is unaffected, so tickets with two live answers can still drop one.
+    - `live_answer` in `crates/lotar-core/src/types.rs` replaces the same inline check in `open_questions` and `find_question`, with no behaviour change.
+    - Every "Done when" box is covered: CLI exit 1 + unchanged file, REST 400, MCP error, deleted question, two-live-answers ticket, UI toast (`smoke/tests/ui.comments.smoke.spec.ts`), rule in `docs/help/comment.md`. `mcp-tools.md`, `api-quick-reference.md` and `openapi.json` agree. No REST shape change.
+    - Reran: `cargo nextest run --cargo-profile dev -E 'test(/^dev809_comment_delete_test::/)'` (10 passed), `npm run test:changed` (comments smoke, 4 passed), `npm run lint` (exit 0). `worktree.ts create` ran.
+    - No UI code changed, so no screenshots are needed. No stray files. No minor findings filed.
+  job: job-20261227T193206.990Z-78
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab32c792076e4117f88c352ca64e95f0e9daae61141b387338ee591379f89a2fa
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aae7bce130cbfa8599e2c47766260e2bdc22b15f25d1a8554ffe27c193232223c
 description: |-
   "A question is answered once" (`docs/help/comment.md`), but restoring a deleted answer after the question was answered again leaves two live answers.
 
@@ -34,12 +77,12 @@ description: |-
 
   ## Done when
 
-  - [ ] Restoring a deleted answer whose question has another live answer is refused on the command line (exit 1), over REST (400) and MCP. The message names the live answer's number and says to delete that one first. Nothing is written.
-  - [ ] Still works: restoring an answer whose question is open, restoring a question, restoring a plain comment.
-  - [ ] Restoring an answer whose question is itself deleted follows the same rule: refused only when another live answer to it exists.
-  - [ ] The web UI shows the refusal's message when Restore is clicked on such an answer.
-  - [ ] Tickets that already hold two live answers still load and can be changed; deleting one of the answers works.
-  - [ ] A test that fails before the fix, and the rule in `docs/help/comment.md` under "Edit, delete and restore".
+  - [x] Restoring a deleted answer whose question has another live answer is refused on the command line (exit 1), over REST (400) and MCP. The message names the live answer's number and says to delete that one first. Nothing is written.
+  - [x] Still works: restoring an answer whose question is open, restoring a question, restoring a plain comment.
+  - [x] Restoring an answer whose question is itself deleted follows the same rule: refused only when another live answer to it exists.
+  - [x] The web UI shows the refusal's message when Restore is clicked on such an answer.
+  - [x] Tickets that already hold two live answers still load and can be changed; deleting one of the answers works.
+  - [x] A test that fails before the fix, and the rule in `docs/help/comment.md` under "Edit, delete and restore".
 tags:
 - cli
 - spare
@@ -71,3 +114,71 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab32c792076e4117f88c352ca64e95f0e9daae61141b387338ee591379f89a2fa
+- at: 2026-12-27T19:31:44.558150+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T19:31:46.299184+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T19:31:47.530943+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T19:31:48.179195+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T19:31:48.828148+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T19:31:49.458370+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T19:31:51.830638+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2161"]}'
+- at: 2026-12-27T19:32:06.146633+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T19:32:51.909716+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aae7bce130cbfa8599e2c47766260e2bdc22b15f25d1a8554ffe27c193232223c
+- at: 2026-12-27T19:34:13.645765+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, review-passed
+- at: 2026-12-27T19:34:13.924146+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, spare, review-passed
+    new: cli, spare
+fix_provider: claude

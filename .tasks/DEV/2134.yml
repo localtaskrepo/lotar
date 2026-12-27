@@ -3,8 +3,9 @@ status: Todo
 priority: Low
 type: Chore
 reporter: claude
+assignee: '@fix'
 created: 2026-12-27T18:03:37.696955+00:00
-modified: 2026-12-27T18:03:50.247534+00:00
+modified: 2026-12-27T19:32:22.152042+00:00
 effort: 1.63pt
 relationships:
   depends_on:
@@ -25,6 +26,7 @@ description: |-
 tags:
 - scan
 - cleanup
+- spare
 history:
 - at: 2026-12-27T18:03:38.997094+00:00
   actor: claude
@@ -41,3 +43,14 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-2129"]}'
+- at: 2026-12-27T19:32:21.725826+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: scan, cleanup
+    new: scan, cleanup, spare
+- at: 2026-12-27T19:32:22.152042+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

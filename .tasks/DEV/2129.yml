@@ -1,11 +1,10 @@
 title: 'lotar scan finds no TODO in .kt, .ex, .pl and other files: its list has language names instead of extensions'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T17:49:59.275946+00:00
-modified: 2026-12-27T19:29:31.491235+00:00
+modified: 2026-12-27T19:32:15.410985+00:00
 effort: 2.23pt
 relationships:
   blocks:
@@ -20,6 +19,8 @@ relationships:
   - DEV-2136
   - DEV-2131
   - DEV-2125
+  - DEV-2132
+  - DEV-1523
 comments:
 - date: 2026-12-27T17:56:47.315081+00:00
   author: claude
@@ -118,10 +119,22 @@ comments:
       reason: CI https://github.com/localtaskrepo/lotar/actions/runs/52157806350 on c5403a9da
     next: 'Follow-ups already filed: DEV-2134, DEV-2135, DEV-2136'
   job: job-20261227T180652.750Z-7
+- date: 2026-12-27T19:32:05.231092+00:00
+  author: automation
+  text: DEV-2129 is on main (`@localtaskrepo/lotar` at `f7bda9eb0`, `step lotar` at `173f6db75`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: f7bda9eb0109f10034724fd7097c8e3b4bf5d0a3
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aba8aa6364f0543f28ebd22cffd767cd7d2787de13e520e18e79bbf66db75e6bb
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7831948beff548332c6376dad5a37114cc39fe8844efc67cdbbf1d8e490f6af0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A94c58152e5ffc9a3738288d8477bccd986b4f4457c0a90f40b07426f1ce70da5
+releases:
+- 34
 description: |-
   `docs/help/scan.md` lists Kotlin as covered "out of the box", but `lotar scan` finds nothing in a `.kt` file and doesn't say that it skipped it. The scanner's list holds the language's name (`kotlin`) where the file extension belongs, so only a file called `x.kotlin` is read. Ten other languages have the same mistake.
 
@@ -154,7 +167,6 @@ description: |-
 tags:
 - scan
 - spare
-- live-pending
 history:
 - at: 2026-12-27T17:50:00.538891+00:00
   actor: claude
@@ -306,4 +318,42 @@ history:
   - field: tags
     old: scan, spare
     new: scan, spare, live-pending
+- at: 2026-12-27T19:30:10.645840+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2132"]}'
+- at: 2026-12-27T19:32:04.223928+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T19:32:05.908243+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T19:32:07.171187+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: scan, spare, live-pending
+    new: scan, spare, live-closing
+- at: 2026-12-27T19:32:09.209545+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T19:32:14.722849+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T19:32:15.410985+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: scan, spare, live-closing
+    new: scan, spare
 fix_provider: claude

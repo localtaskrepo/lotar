@@ -1,12 +1,61 @@
 title: 'Spare pass (2026-12-25T07, round 90): repo health and quality for @localtaskrepo/lotar'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-27T19:27:58.783007+00:00
-modified: 2026-12-27T19:28:01.387884+00:00
+modified: 2026-12-27T19:35:43.796635+00:00
 effort: 1.65pt
+relationships:
+  related:
+  - DEV-2164
+  - DEV-123
+comments:
+- date: 2026-12-27T19:35:35.168408+00:00
+  author: claude
+  text: |-
+    Spare pass done: one small display bug filed, no code changed, so there is nothing to commit or merge.
+
+    - **DEV-2164** (Low): `lotar task timeline` shows link changes as raw JSON, such as `relationships → added: {"depends_on":["APP-2"]}`. Reproduced with the installed `0.18.0-next.65`. From the code, the web timeline shows the same text cut at 60 characters; I didn't open it in a browser.
+
+    Looked at, not filed:
+
+    - **Tried in scratch projects:** releases, sprints, due dates, effort, custom fields, references, config, deleting and restoring, and some REST calls.
+    - **Releases:** `1.0.0` and `01.0.0` can exist side by side. Unlikely to happen in practice.
+    - **Sprint end:** a sprint with `--ends-at 2026-12-27` is overdue during that day. The help says a date means the start of the day, so it works as documented.
+    - **Dependencies:** `npm outdated` lists 13 packages, including `mermaid` 13 and TypeScript 7 (DEV-123), for the monthly pass. Rust crates weren't checked for newer versions.
+    - **`scorecard.ts`:** ran, but I read only its lotar lines.
+
+    Not covered: the web UI in a browser, sync, MCP, running agent jobs and test coverage. I didn't run the skills `security`, `major-upgrades` and `doc-drift` (not in this session); `deslop` needs a code diff.
+
+    Filed: DEV-2164
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: npx knip --max-issues 8
+      result: passed
+      reason: 8 unused exported types, at the limit
+    - command: GitHub alerts (Dependabot, code scanning, secret scanning)
+      result: passed
+      reason: 0 open
+    - command: node scripts/repos.ts lotar
+      result: failed
+      reason: AGENTS.md at its 8 KB limit and DEV-1423 past due, both known
+    - command: CI on main
+      result: not_run
+      reason: Quality Assurance, Coverage and CodeQL Advanced for DEV-2132 were still queued or running
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+    next: the planner picks up DEV-2164
+  job: job-20261227T192801.770Z-74
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A02d6d5235ed7780d537197df0633399a018215f757aed8d02eadfbee9208589e
 description: |-
   Spare-work pass (repo) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -38,3 +87,33 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T19:31:24.164323+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T19:31:28.729022+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A02d6d5235ed7780d537197df0633399a018215f757aed8d02eadfbee9208589e
+- at: 2026-12-27T19:35:17.177917+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2164"]}'
+- at: 2026-12-27T19:35:35.414978+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123"]}'
+- at: 2026-12-27T19:35:43.796635+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

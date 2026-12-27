@@ -3,8 +3,9 @@ status: Todo
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-27T18:06:20.996094+00:00
-modified: 2026-12-27T18:06:28.978303+00:00
+modified: 2026-12-27T19:32:25.731003+00:00
 effort: 2.25pt
 relationships:
   depends_on:
@@ -26,6 +27,7 @@ description: |-
 tags:
 - scan
 - lexer
+- spare
 history:
 - at: 2026-12-27T18:06:25.162786+00:00
   actor: claude
@@ -37,3 +39,14 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-2129"]}'
+- at: 2026-12-27T19:32:25.276726+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: scan, lexer
+    new: scan, lexer, spare
+- at: 2026-12-27T19:32:25.731003+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

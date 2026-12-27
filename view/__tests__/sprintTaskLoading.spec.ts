@@ -197,4 +197,14 @@ describe('loadSprintPageTasks (DEV-1367)', () => {
         expect(list.mock.calls.some(([filter]) => filter.query === 'has:tag -status=Done')).toBe(true)
         expect(list.mock.calls.some(([filter]) => filter.query === 'has:tag -has=sprint')).toBe(true)
     })
+
+    it('reads empty pages without tasks, as servers before DEV-2138 send them', async () => {
+        const list = vi.fn(async () => ({ total: 0, limit: 50, offset: 0 }) as TaskListResponse)
+        const result = await loadSprintPageTasks(
+            list,
+            { project: 'STD' },
+            { doneLabels: stdDone, sprintIds: [1], recentLimit: 100 },
+        )
+        expect(result).toMatchObject({ tasks: [], unloaded: 0 })
+    })
 })

@@ -1,17 +1,19 @@
 title: lotar sprint start --at -8d and lotar stats --since -14d are refused as unknown options, though the sprint help lists -1d as a date
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T19:09:06.995122+00:00
-modified: 2026-12-27T19:28:52.398809+00:00
+modified: 2026-12-27T19:31:38.729006+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-2151
   - DEV-1760
   - DEV-2132
+  - DEV-1677
+  - DEV-1943
 comments:
 - date: 2026-12-27T19:19:54.914841+00:00
   author: claude
@@ -44,6 +46,19 @@ comments:
       reason: the merge runs them
     next: Review 5f17e0912, then merge after DEV-2132
   job: job-20261227T191011.283Z-58
+- date: 2026-12-27T19:31:19.179034+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read: `git log main..HEAD` (`9123984c9` DEV-2132, `5f17e0912` DEV-2154), the three-dot diff, the ticket, DEV-2132, DEV-1760, AGENTS.md, recent main commits to `dash_text.rs`, `time.rs` and both help pages.
+    - `route_negative_dates` in `crates/lotar-lib/src/cli/dash_text.rs` resolves the subcommand (`leaf_command`) and attaches a dash-digit value only to the date options of `sprint` (`starts_at`, `ends_at`, `actual_started_at`, `actual_closed_at`, `at`) and `stats` (`since`, `until`); everything else keeps `due`. That matches the Scope, and `release --at` / `usage --since` are left out as asked.
+    - Every Done-when box is covered by `dev2154_negative_date_options_test.rs`: all 8 sprint cases × `-8d`/`-2w`/`-1 day`, all 7 stats commands, `-1x` saves nothing, `--at --force` and misspelled options are still refused.
+    - `9123984c9` is the same patch as DEV-2132's reviewed `b1411575e` (`git range-diff`): the rebase drops it once DEV-2132 lands.
+    - Reran: `cargo nextest run --cargo-profile dev` on the DEV-2154, DEV-1760, DEV-1677, DEV-1943 files, plus the DEV-2132 unit and CLI tests: 29 passed. `npm run lint` passed.
+    - Tried by hand in a scratch repo with the branch build: `add --due -1d`, `task edit 1 --due -2d`, `due-date 1 -1d`, `sprint create --starts-at -8d --ends-at -1d`, `sprint start 1 --at -8d` all work. `stats changed --limit -1` and `stats stale --threshold -1d` are still refused, as before.
+    - Not rerun: `npm run test:changed` (no UI files changed). No UI review: tags are `cli, spare` and no page changed. No minor findings, no tickets filed.
+  job: job-20261227T192009.631Z-68
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A37ecd7c8e81fded8f1fef2d867693b2684013867f35d314345a6af081b83f8cf
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A551ce6e2f49b59b57cf465854bf1027e8a0fab8710b4c7209f9f86cd41618881
@@ -167,4 +182,27 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A551ce6e2f49b59b57cf465854bf1027e8a0fab8710b4c7209f9f86cd41618881
+- at: 2026-12-27T19:31:21.417460+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1677","DEV-1943"]}'
+- at: 2026-12-27T19:31:36.306903+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, review-passed
+- at: 2026-12-27T19:31:38.729006+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, spare, review-passed
+    new: cli, spare
 fix_provider: claude

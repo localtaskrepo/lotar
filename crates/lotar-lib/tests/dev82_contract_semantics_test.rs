@@ -313,7 +313,7 @@ fn published_spec_declares_the_repaired_shapes() {
 
     let tlr = spec.component("TaskListResponse");
     let required = tlr.get("required").and_then(Value::as_array).expect("TaskListResponse.required");
-    assert_eq!(serde_json::to_string(required).unwrap(), r#"["total","limit","offset"]"#, "tasks must not be required: the server omits it on empty pages");
+    assert_eq!(serde_json::to_string(required).unwrap(), r#"["total","limit","offset","tasks"]"#, "tasks is required: the server sends [] on empty pages");
 
     // Nullable composed $ref must be declared via anyOf, not a 3.0 sibling.
     let task_after = spec.component("AutomationSimulateResponse").pointer("/properties/task_after");
@@ -421,11 +421,15 @@ fn validator_catches_contract_drift() {
     assert!(err.contains("expected type object"), "{err}");
 
     // Missing required meta field.
-    let err = spec.validate_component("TaskListResponse", &json!({"limit": 50, "offset": 0})).unwrap_err();
+    let err = spec.validate_component("TaskListResponse", &json!({"limit": 50, "offset": 0, "tasks": []})).unwrap_err();
     assert!(err.contains("total"), "{err}");
 
+    // An empty page still carries tasks (DEV-2138).
+    let err = spec.validate_component("TaskListResponse", &json!({"total": 0, "limit": 50, "offset": 0})).unwrap_err();
+    assert!(err.contains("tasks"), "{err}");
+
     // Wrong field type inside the page.
-    let err = spec.validate_component("TaskListResponse", &json!({"total": 0, "limit": "50", "offset": 0})).unwrap_err();
+    let err = spec.validate_component("TaskListResponse", &json!({"total": 0, "limit": "50", "offset": 0, "tasks": []})).unwrap_err();
     assert!(err.contains("limit"), "{err}");
 
     // Wrong element type in tasks[].
@@ -559,7 +563,7 @@ fn validator_enforces_the_declared_subset() {
     // $ref composes with siblings: both the target and the extra sibling
     // requirement apply.
     let schema = json!({"$ref": "#/components/schemas/EnvelopeTaskList", "required": ["data", "bonus"]});
-    let err = spec.validate(&schema, &json!({"data": {"total": 0, "limit": 1, "offset": 0}})).unwrap_err();
+    let err = spec.validate(&schema, &json!({"data": {"total": 0, "limit": 1, "offset": 0, "tasks": []}})).unwrap_err();
     assert!(err.contains("bonus"), "sibling keywords must apply beside $ref: {err}");
 }
 
@@ -575,12 +579,13 @@ fn actual_task_list_responses_match_declared_schema() {
     let envelope_schema = response_schema(&spec, "get", "/api/tasks/list", "200");
     let list_examples = response_examples(&spec, "get", "/api/tasks/list", "200");
 
-    // Empty workspace: the tasks key is omitted entirely, exactly like the
-    // published empty example.
+    // Empty workspace: tasks is an empty list, exactly like the published
+    // empty example (DEV-2138).
     let resp = api.handle_request(&req("GET", "/api/tasks/list", json!({})));
     assert_eq!(resp.status, 200);
     let body = body_of(&resp);
-    assert!(body["data"].get("tasks").is_none(), "empty page must omit tasks, got {}", body["data"]);
+    assert_eq!(body["data"]["tasks"], json!([]), "empty page must send an empty tasks list, got {}", body["data"]);
+    assert!(body["data"].get("positions").is_none(), "positions stays left out when empty, got {}", body["data"]);
     assert_valid(&spec, &envelope_schema, &body, "empty task list");
     let parsed: TaskListResponse = serde_json::from_value(body["data"].clone()).unwrap();
     assert_eq!((parsed.total, parsed.tasks.len()), (0, 0));
@@ -616,7 +621,25 @@ fn actual_task_list_responses_match_declared_schema() {
     assert_eq!(parsed.total, 2);
     assert_eq!(parsed.tasks.len(), 1);
 
+    // Tickets exist, but none is on the page: still an empty list (DEV-2138).
+    for (query, total) in [([("status", "Done")], 0), ([("offset", "5")], 2), ([("ids", "QA-99")], 2)] {
+        let resp = api.handle_request(&req_query("GET", "/api/tasks/list", &query, json!({})));
+        assert_eq!(resp.status, 200, "{}", String::from_utf8_lossy(&resp.body));
+        let body = body_of(&resp);
+        assert_eq!(body["data"]["total"], json!(total), "{query:?}");
+        assert_eq!(body["data"]["tasks"], json!([]), "{query:?}");
+        assert!(body["data"].get("positions").is_none(), "{query:?}");
+        assert_valid(&spec, &envelope_schema, &body, &format!("empty page for {query:?}"));
+    }
+
     let _ = fx;
+}
+
+/// Servers before DEV-2138 left `tasks` out of an empty page.
+#[test]
+fn task_list_response_without_tasks_still_parses() {
+    let parsed: TaskListResponse = serde_json::from_value(json!({"total": 0, "limit": 50, "offset": 0})).unwrap();
+    assert!(parsed.tasks.is_empty());
 }
 
 #[test]
@@ -993,14 +1016,14 @@ fn quick_reference_examples_validate_and_cover_the_repaired_scope() {
         }
 
         // The embedded examples are literal, valid JSON and validate against
-        // the published envelope schema (empty page omits tasks, populated
+        // the published envelope schema (empty page has an empty tasks list, populated
         // page carries a complete TaskDTO).
         let examples = quickref_data_examples(&md_path);
         assert_eq!(examples.len(), 2, "{relative} must embed exactly the empty and populated examples");
         for example in &examples {
             assert_valid(&spec, &response_schema(&spec, "get", "/api/tasks/list", "200"), example, &format!("{relative} embedded example"));
         }
-        assert!(examples[0]["data"].get("tasks").is_none(), "{relative} empty example must omit tasks");
+        assert_eq!(examples[0]["data"]["tasks"], json!([]), "{relative} empty example must have an empty tasks list");
         assert!(examples[1]["data"].get("tasks").is_some(), "{relative} populated example must carry tasks");
     }
 }

@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T18:59:32.765451+00:00
-modified: 2026-12-27T19:28:41.552807+00:00
+modified: 2026-12-27T19:30:13.768633+00:00
 effort: 2.28pt
 relationships:
   blocks:
@@ -17,6 +17,7 @@ relationships:
   - DEV-2153
   - DEV-2156
   - DEV-2131
+  - DEV-2158
 comments:
 - date: 2026-12-27T19:12:07.225560+00:00
   author: claude
@@ -84,6 +85,9 @@ comments:
       result: not_run
       reason: merge CI
   job: job-20261227T191218.747Z-61
+- date: 2026-12-27T19:30:13.768633+00:00
+  author: claude
+  text: 'Overlap: DEV-2158 (`5732fba76`) also edits `docs/help/api-quick-reference.md`, on the `/api/insights` line. It merges with `2070e80d0` without conflict; nothing to do here.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A342be0b9d2fc400ccc7b3142b72373297436c21d1c17c63efb1b88b5bae4096d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8570da628c33b5ec8f0155671b0022ea7d3d376fc0b785960ed7aa6d75072255
@@ -246,4 +250,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-2156"]}'
+- at: 2026-12-27T19:30:11.490941+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2158"]}'
 fix_provider: claude

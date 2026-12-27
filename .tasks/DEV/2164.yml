@@ -1,0 +1,66 @@
+title: 'Timeline shows link changes as raw JSON: relationships → added: {"depends_on":["APP-2"]}, in the web cut at 60 characters'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T19:35:16.655991+00:00
+modified: 2026-12-27T19:35:54.528710+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-2163
+  - DEV-2007
+  - DEV-2137
+  - DEV-2159
+description: |-
+  A link change shows in a ticket's timeline as raw JSON with field names, unlike every other change. Changing three things in a scratch project on 0.18.0-next.65:
+
+  ```text
+  $ lotar task relationships add APP-1 --depends-on APP-2 --related APP-3
+  $ lotar task relationships remove APP-1 APP-3 --kind related
+  $ lotar task relationships move APP-1 APP-2 --from depends-on --to blocks
+  $ lotar task timeline APP-1
+  … change   claude: relationships → added: {"depends_on":["APP-2"],"related":["APP-3"]}
+  … change   claude: relationships removed: {"related":["APP-3"]} → (cleared)
+  … change   claude: relationships removed: {"depends_on":["APP-2"]} → added: {"blocks":["APP-2"]}
+  ```
+
+  The second line also says `(cleared)` although other links stay.
+
+  Cause: `display` in `crates/lotar-tasks/src/services/relationship_history.rs` stores `added: <JSON>` / `removed: <JSON>`, and `TaskChange`'s text (`crates/lotar-core/src/types.rs`) prints it as stored. From reading the code, not checked in a browser: the web shows the same text in `view/components/ActivityDrawer.vue` and in the task panel's timeline, where `formatChangeValue` (`view/composables/task-panel/useTaskPanelActivity.ts`) cuts it at 60 characters, so with several links the IDs are lost.
+
+  DEV-2007 fixed the same for custom fields. `lotar changelog` and `lotar task diff --fields` are not part of this ticket (DEV-2137 and DEV-2159 change them).
+
+  ## Done when
+
+  - [ ] `lotar task timeline` prints a link change on one line, in words, with the kind as the CLI spells it and the IDs, such as `relationships + depends-on APP-2, + related APP-3`, `relationships - related APP-3` and `relationships - depends-on APP-2, + blocks APP-2`. No JSON, and no `(cleared)`.
+  - [ ] The web task panel's timeline and the activity drawer show the same in words, with every changed ID readable (not cut at 60 characters); checked in a browser.
+  - [ ] The history stored in ticket files and the `--format json`, REST and MCP values stay as they are, so existing tickets show the new text too and need no rewrite.
+  - [ ] A value that can't be read as such a change (an old snapshot pair, a hand-written entry, non-string keys) is printed on one line as now, without an error. Links of an unknown kind are shown with their key.
+  - [ ] Tests that fail before the fix cover an addition of two kinds, a removal, a move between kinds, a parent change and an unreadable value, in the CLI and in the web.
+tags:
+- ui
+- spare
+history:
+- at: 2026-12-27T19:35:17.548070+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2137","DEV-2159"]}'
+- at: 2026-12-27T19:35:18.233868+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-27T19:35:54.336869+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-27T19:35:54.528710+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
