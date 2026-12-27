@@ -140,7 +140,9 @@ export function useBulkTaskActions(options: {
         selectedIds.value = []
         closeBulkMenu()
         assignment.closeAssignDialog(true)
+        fieldDialog.closeFieldDialog(true)
         sprintDialog.closeSprintDialog(true)
+        releaseActions.closeReleaseDialog(true)
         deletion.closeDeleteDialog(true)
     }
 

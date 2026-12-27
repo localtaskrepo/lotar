@@ -415,6 +415,31 @@ describe('TasksList keyed query presentation (DEV-65)', () => {
         }
     })
 
+    it.each([
+        ['assign', (actions: any) => actions.assignment.assignDialogOpen.value],
+        ['set-field', (actions: any) => actions.fieldDialog.fieldDialogOpen.value],
+        ['sprint-add', (actions: any) => actions.sprintDialog.sprintDialogOpen.value],
+        ['release-add', (actions: any) => actions.releaseActions.releaseDialog.open],
+        ['delete', (actions: any) => actions.deletion.deleteDialogOpen.value],
+    ])('a filter change closes the %s dialog of the picked tasks (DEV-2117)', async (action, isOpen) => {
+        handleFor({}).items.value = [baseTask({ id: 'PRJ-1' }), baseTask({ id: 'PRJ-2' })]
+        const wrapper = mount(TasksList, { global: { stubs: { Teleport: true } } })
+        try {
+            await settle()
+            const vm = wrapper.vm as any
+            vm.setSelectedIds(['PRJ-1', 'PRJ-2'])
+            vm.bulkActions.handleBulkAction(action)
+            expect(isOpen(vm.bulkActions)).toBe(true)
+
+            vm.filter = { project: 'B' }
+            await settle()
+
+            expect(isOpen(vm.bulkActions)).toBe(false)
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
     it('a pending new query shows a loader, never the previous key rows, and disables actions', async () => {
         const wrapper = mount(TasksList, { global: { stubs: { Teleport: true } } })
         await settle()

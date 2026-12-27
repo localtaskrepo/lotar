@@ -1,11 +1,11 @@
 title: 'Task panel: a title or description typed while a comment is being sent is lost when the answer arrives'
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T16:34:37.706121+00:00
-modified: 2026-12-27T17:29:09.189654+00:00
+modified: 2026-12-27T17:29:18.162876+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -111,7 +111,6 @@ description: |-
 tags:
 - ui
 - spare
-- review-passed
 history:
 - at: 2026-12-27T16:34:39.022203+00:00
   actor: claude
@@ -176,4 +175,16 @@ history:
   - field: tags
     old: ui, spare
     new: ui, spare, review-passed
+- at: 2026-12-27T17:29:18.162876+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, spare, review-passed
+    new: ui, spare
 fix_provider: claude

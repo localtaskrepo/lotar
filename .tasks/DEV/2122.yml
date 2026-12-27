@@ -1,15 +1,17 @@
 title: 'Web UI: after one failed request, file names in text stay without links and projects show as prefixes until the page is reloaded'
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T16:44:01.503186+00:00
-modified: 2026-12-27T16:44:30.450810+00:00
+modified: 2026-12-27T17:29:41.023970+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2119
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7cca54366b3d486a0c672b6e3ad9b5c994d3680deb9778bd324241adab03eb1d
 description: |-
   Found by the spare pass DEV-2119. When one request fails, such as while `lotar serve` restarts, the open tab keeps the failure until the page is reloaded. Reproduced with temporary unit tests (since deleted), not in a browser.
 
@@ -45,3 +47,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T17:29:39.627569+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T17:29:41.023970+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7cca54366b3d486a0c672b6e3ad9b5c994d3680deb9778bd324241adab03eb1d

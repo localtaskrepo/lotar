@@ -1,16 +1,16 @@
 title: lotar config normalize --write deletes every comment in the config files without saying so, also the sync example lotar init just wrote
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T16:34:05.544966+00:00
-modified: 2026-12-27T17:10:10.091690+00:00
+modified: 2026-12-27T17:30:56.468404+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2116
   - DEV-1588
+  - DEV-1523
 comments:
 - date: 2026-12-27T16:44:07.375966+00:00
   author: claude
@@ -55,9 +55,48 @@ comments:
     - Fails-before-fix: not rerun on `main`. Without the fix, the tests' warning count and `drops_comments` `as_bool().unwrap()` cannot pass.
     - No stray files; the worktree is unchanged. No minor findings, so no tickets filed.
   job: job-20261227T170825.624Z-7
+- date: 2026-12-27T17:29:26.889740+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2118` is in `main`.
+
+    - Rebased `agent/DEV-2118` onto `main` (`c4cabbf66eb5`): `ffbbc901397f`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 19 min on `ffbbc901397f`: https://github.com/localtaskrepo/lotar/actions/runs/52142886937
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2118` onto `main` (`5d48d22ef45a`): `94b6594ab8e6`
+    - The CI run passed on `ffbbc901397f`, and the rebase onto `main` was clean: `94b6594ab8e6` landed without a new run
+    - Fast-forwarded `main` to `94b6594ab8e6`
+    - Amended the pending `.tasks` changes into the merged commit: `2dad7f81c1ae`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 2dad7f81c
+      what: DEV-2118 lotar config normalize --write deletes every comment in the config files without saying so, also the sync example lotar init just wrote
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52142886937, on `ffbbc901397f` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52142886937, on `ffbbc901397f` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52142886937, on `ffbbc901397f` before a clean rebase'
+- date: 2026-12-27T17:30:47.674200+00:00
+  author: automation
+  text: DEV-2118 is on main (`@localtaskrepo/lotar` at `2dad7f81c`, `step lotar` at `2dad7f81c`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 2dad7f81c1ae24e07ac39d197bd94eff9daefb7e
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0042877660ce0740cba2b1537bce4cd550edf572ae83ba9912ab76e8945a5c49
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa630476f9dbda8064761cae450b521253d71cccbe456a4ee0440397a37284dd9
+releases:
+- 34
 description: |-
   `lotar config normalize` names each unknown key it would drop, but not that all comments go. After `lotar init --workflow jira`, the commented sync example that init appended to the project's config is gone, and the output only says "Normalized". Found in spare pass DEV-2116 (2026-12-27).
 
@@ -170,5 +209,44 @@ history:
     new: '@merge'
   - field: tags
     old: cli, spare, review-passed
+    new: cli, spare
+- at: 2026-12-27T17:29:27.971350+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, live-pending
+- at: 2026-12-27T17:30:47.389170+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T17:30:47.879866+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T17:30:48.356012+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-pending
+    new: cli, spare, live-closing
+- at: 2026-12-27T17:30:49.348304+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T17:30:56.213035+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T17:30:56.468404+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-closing
     new: cli, spare
 fix_provider: claude
