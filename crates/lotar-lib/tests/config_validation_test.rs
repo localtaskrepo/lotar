@@ -838,6 +838,12 @@ fn test_prefix_conflict_detection() {
 
     let error_messages: Vec<&str> = result.errors.iter().map(|e| e.message.as_str()).collect();
     assert!(error_messages.iter().any(|msg| msg.contains("already exists")));
+
+    // The same for a project with a config, whatever the default project is (DEV-1968)
+    std::fs::write(temp_dir.path().join("config.yml"), "default.project: TEST\n").unwrap();
+    std::fs::write(temp_dir.path().join("EXISTING/config.yml"), "project.name: Existing\n").unwrap();
+    let result = validator.check_prefix_conflicts("existing");
+    assert!(result.errors.iter().any(|e| e.message.contains("already exists")), "{result}");
 }
 
 #[test]

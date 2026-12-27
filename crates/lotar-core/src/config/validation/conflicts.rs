@@ -1,32 +1,16 @@
-use crate::config::manager::ConfigManager;
 use crate::config::validation::errors::{ValidationError, ValidationResult};
-use std::collections::HashSet;
+use std::collections::BTreeSet;
 use std::path::Path;
 
 pub struct PrefixConflictDetector {
-    existing_prefixes: HashSet<String>,
+    /// Sorted, so several conflicts are always listed in the same order.
+    existing_prefixes: BTreeSet<String>,
 }
 
 impl PrefixConflictDetector {
+    /// Collects the project folder names: a project's folder is its prefix.
     pub fn new(tasks_dir: &Path) -> Result<Self, String> {
-        let mut existing_prefixes = HashSet::new();
-
-        // Scan existing project directories for prefixes
-        if tasks_dir.exists() {
-            for (dir_name, _path) in crate::utils::filesystem::list_visible_subdirs(tasks_dir) {
-                // Try to load config to get actual prefix
-                let config_path = crate::utils::paths::project_config_path(tasks_dir, &dir_name);
-                if config_path.exists()
-                    && let Ok(config_manager) = ConfigManager::new_manager_with_tasks_dir_readonly(tasks_dir)
-                    && let Ok(project_config) = config_manager.get_project_config(&dir_name)
-                {
-                    existing_prefixes.insert(project_config.default_project.to_uppercase());
-                    continue;
-                }
-                // Fallback to directory name as prefix
-                existing_prefixes.insert(dir_name.to_uppercase());
-            }
-        }
+        let existing_prefixes = crate::utils::filesystem::list_visible_subdirs(tasks_dir).into_iter().map(|(dir_name, _)| dir_name.to_uppercase()).collect();
 
         Ok(Self { existing_prefixes })
     }

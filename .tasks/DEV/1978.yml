@@ -1,0 +1,46 @@
+title: lotar add warns 'Global default priority Medium is not in project priority list' when no config sets a default priority
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T04:18:37.989029+00:00
+modified: 2026-12-27T04:20:00.051604+00:00
+effort: 2.25pt
+relationships:
+  related:
+  - DEV-1973
+description: |-
+  After `lotar init --priorities P1,P2` (with or without the wizard), every `lotar add` without `--priority` prints a warning about a default nobody set. Found in the review of DEV-1973.
+
+  ## Found
+
+  - `lotar init --yes --project demo --priorities P1,P2`, then `lotar add x`: `Warning: Global default priority 'Medium' is not in project priority list [P1, P2]. Using first configured value.` The ticket gets P1.
+  - Neither `.tasks/config.yml` nor the project config holds `default.priority`: `Medium` is the built-in default.
+
+  ## Done when
+
+  - [ ] A built-in default priority that the project's list lacks gives no warning; lotar uses the first listed priority, as now.
+  - [ ] A `default.priority` written in the global or project config that the list lacks still warns.
+  - [ ] A test covers both cases and failed before the fix.
+tags:
+- cli
+- config
+- spare
+history:
+- at: 2026-12-27T04:18:49.025862+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt
+- at: 2026-12-27T04:19:59.589822+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli, config
+    new: cli, config, spare
+- at: 2026-12-27T04:20:00.051604+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

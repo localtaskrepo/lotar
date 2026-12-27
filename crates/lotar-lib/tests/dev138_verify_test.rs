@@ -159,6 +159,84 @@ fn todo_comments_warn_and_block_only_when_strict() {
     assert_eq!(report["blocking"], 2, "{out}");
 }
 
+/// The messages about prefixes that are too close to each other.
+fn prefix_warnings(report: &Value) -> Vec<String> {
+    report["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|f| f["message"].as_str().unwrap().contains("existing prefix"))
+        .map(|f| format!("{}: {}", f["location"].as_str().unwrap(), f["message"].as_str().unwrap()))
+        .collect()
+}
+
+fn projects(root: &Path, global: &str, prefixes: &[&str]) {
+    fs::create_dir_all(root.join(".tasks")).unwrap();
+    fs::write(root.join(".tasks/config.yml"), global).unwrap();
+    for prefix in prefixes {
+        fs::create_dir_all(root.join(".tasks").join(prefix)).unwrap();
+        fs::write(root.join(".tasks").join(prefix).join("config.yml"), format!("project.name: Project {prefix}\n")).unwrap();
+    }
+}
+
+/// `config validate --project` prints the same prefix warnings as verify.
+fn validate_output(root: &Path, project: &str) -> String {
+    let out = crate::common::cargo_bin_silent()
+        .current_dir(root)
+        .env("LOTAR_IGNORE_HOME_CONFIG", "1")
+        .env_remove("LOTAR_TASKS_DIR")
+        .env_remove("LOTAR_WORKSPACE_ROOT")
+        .env_remove("LOTAR_PROJECT")
+        .arg("--tasks-dir")
+        .arg(root.join(".tasks"))
+        .args(["config", "validate", "--project", project])
+        .output()
+        .unwrap();
+    let text = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+    assert!(out.status.success(), "{text}");
+    text
+}
+
+/// DEV-1968: a single project has no other prefix to clash with.
+#[test]
+fn a_single_project_without_a_default_has_no_prefix_warning() {
+    for global in ["default.reporter: sam\n", "", "default.project: AB\n"] {
+        let temp = tempfile::tempdir().unwrap();
+        projects(temp.path(), global, &["AB"]);
+
+        for args in [&[][..], &["--strict"]] {
+            let (code, report, out) = verify(temp.path(), args);
+            assert_eq!(code, 0, "{global:?} {args:?}: {out}");
+            assert_eq!(prefix_warnings(&report), Vec::<String>::new(), "{global:?} {args:?}");
+        }
+        let text = validate_output(temp.path(), "AB");
+        assert!(!text.contains("existing prefix"), "{global:?}: {text}");
+    }
+}
+
+/// DEV-1968: the project folders are compared, whatever the default project is.
+#[test]
+fn clashing_projects_are_reported_whatever_the_default_is() {
+    for global in ["default.project: GA\n", "default.project: AB\n", "default.reporter: sam\n", ""] {
+        let temp = tempfile::tempdir().unwrap();
+        projects(temp.path(), global, &["AB", "ABC", "GA"]);
+
+        let (code, report, out) = verify(temp.path(), &[]);
+        assert_eq!(code, 0, "{global:?}: {out}");
+        assert_eq!(
+            prefix_warnings(&report),
+            [
+                "AB: default_project: Project prefix 'AB' conflicts with existing prefix 'ABC'",
+                "ABC: default_project: Project prefix 'ABC' conflicts with existing prefix 'AB'"
+            ],
+            "{global:?}"
+        );
+        assert_eq!(verify(temp.path(), &["--strict"]).0, 1, "{global:?}");
+        let text = validate_output(temp.path(), "ABC");
+        assert!(text.contains("'ABC' conflicts with existing prefix 'AB'"), "{global:?}: {text}");
+    }
+}
+
 #[test]
 fn staged_outside_git_cannot_verify() {
     let temp = crate::common::temp_dir();

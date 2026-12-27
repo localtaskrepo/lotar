@@ -1,17 +1,63 @@
 title: 'lotar init wizard: Enter at ''Default priority'' saves Medium even when the project has no such priority, and the prompts offer fixed lists'
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-27T04:01:40.955795+00:00
-modified: 2026-12-27T04:04:23.720617+00:00
+modified: 2026-12-27T04:19:12.360338+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1971
+  - DEV-1978
+comments:
+- date: 2026-12-27T04:15:45.806767+00:00
+  author: claude
+  text: |-
+    The questions of `lotar init` now follow the project being set up, and Enter no longer saves a priority it doesn't have.
+
+    - **Priority**: lists the new project's own priorities, also those from the global config, `--copy-from` or an agent scaffold. It shows the default lotar will use; Enter saves none. Anything else is refused with the accepted names.
+    - **Workflow**: takes every name `lotar config templates` lists. A template given with `--workflow` is the default; answering another one also drops that template's scaffolds, `--with` stays.
+    - **Order changed**: scaffolds are asked before the priority, because an agent scaffold brings its own priorities.
+    - **Also fixed**: a priority or assignee you type now wins over the one from `--copy-from`, which silently replaced it. Flags behave as before.
+    - **Unchanged**: with `--priorities P1,P2` and no default, `lotar add` still warns that `Medium` isn't in the list and uses P1, the same as after `lotar init --yes`.
+    - **Tests**: 7 new ones in `wizard_tests.rs` feed the answers; all failed before the fix.
+    - **Overlap with main**: none in these files.
+  report:
+    commits:
+    - hash: fe3054d30
+      what: init wizard follows the project being set up
+    checks:
+    - command: npm run lint (each part)
+      result: passed
+    - command: 'cargo nextest run (wizard, init, config, agent automation: 292 tests)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: lotar init in a pseudo-terminal, 5 runs
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261227T040334.877Z-8
+- date: 2026-12-27T04:18:54.955770+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `fe3054d30` (the only commit after `main`), the ticket, DEV-1971, and the latest commits to the touched files on `main`. Nothing on `main` since the branch overlaps.
+    - **Done when:** every point is covered. The wizard now gets `Terminal` and `preview`. The priority list comes from the resolved preview config, also with global, `--copy-from` or agent scaffolds. Enter saves nothing. An unknown priority or workflow fails before anything is written. `resolve_template_alias` now serves both the flag and the question.
+    - **Unasked runs:** they still build their outcome from flags only. The tests compare their files with the wizard's.
+    - **Reran:** `cargo nextest run --cargo-profile dev -E 'test(/wizard_tests::/) | test(/init/)'`: 75 passed, all 7 `wizard_tests` included. `cargo clippy --workspace --all-targets -D warnings`, `rustfmt --check` and `prettier --check docs/help/config.md` are clean.
+    - **Real terminal (`script`):** with `--priorities P1,P2`, the question is `(P1/P2) [P1]` and Enter writes no `default.priority`. Answering `agent-team` works: the scaffold question is skipped and the priorities include Critical.
+    - **Failed before the fix:** the tests call the new `ConfigHandler::init`/`Terminal` seam, so on `main` they don't compile rather than fail on their asserts. I accept that for a seam this fix needs.
+    - **Minor, filed:** [DEV-1978](https://lotar.pyxzl.net/task/DEV-1978). `lotar add` warns about the built-in `Medium` when no config sets a default. That is outside the code this branch changes, so it has no depends-on.
+  job: job-20261227T041558.126Z-16
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A74589714d75cb7fec6f69d2bb0799ad50169db53748b1a66108e5c9c9be9161d
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A919508a6ef736e9469cb06a46e788b8f84f71b54652682dbe7856fdf28d3f4e6
 description: |-
   The questions `lotar init` asks in a terminal use fixed lists instead of the project being set up. Pressing Enter all the way can save a default priority the project doesn't have. Found in the spare pass DEV-1971 with `0.18.0-next.53`, driven through a pseudo-terminal.
 
@@ -29,13 +75,13 @@ description: |-
 
   ## Done when
 
-  - [ ] The priority question lists the priorities the new project will have: `--priorities` if given, else those of the chosen workflow or template.
-  - [ ] Enter there saves no `default.priority`, unless the template or a flag sets one, and the shown default is the one lotar then uses.
-  - [ ] A priority outside that list is refused with the accepted ones named, and nothing is written.
-  - [ ] The workflow question accepts every name `lotar config templates` lists, with the same result as `--workflow <name>`. A template given with `--workflow` is shown as the default, and Enter keeps it.
-  - [ ] An unknown workflow is still refused, and nothing is written.
-  - [ ] Runs without questions (`--yes`, `--project`, no terminal) write the same files as today.
-  - [ ] Tests feed the wizard answers for these cases, and failed before the fix.
+  - [x] The priority question lists the priorities the new project will have: `--priorities` if given, else those of the chosen workflow or template.
+  - [x] Enter there saves no `default.priority`, unless the template or a flag sets one, and the shown default is the one lotar then uses.
+  - [x] A priority outside that list is refused with the accepted ones named, and nothing is written.
+  - [x] The workflow question accepts every name `lotar config templates` lists, with the same result as `--workflow <name>`. A template given with `--workflow` is shown as the default, and Enter keeps it.
+  - [x] An unknown workflow is still refused, and nothing is written.
+  - [x] Runs without questions (`--yes`, `--project`, no terminal) write the same files as today.
+  - [x] Tests feed the wizard answers for these cases, and failed before the fix.
 tags:
 - cli
 - spare
@@ -67,3 +113,76 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A74589714d75cb7fec6f69d2bb0799ad50169db53748b1a66108e5c9c9be9161d
+- at: 2026-12-27T04:15:38.620633+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T04:15:39.552085+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T04:15:40.489219+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T04:15:42.322486+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T04:15:43.044142+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T04:15:44.388026+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T04:15:45.197212+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T04:15:57.685060+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T04:16:39.546942+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A919508a6ef736e9469cb06a46e788b8f84f71b54652682dbe7856fdf28d3f4e6
+- at: 2026-12-27T04:18:41.423597+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1978"]}'
+- at: 2026-12-27T04:19:10.131023+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, review-passed
+- at: 2026-12-27T04:19:12.360338+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, spare, review-passed
+    new: cli, spare
+fix_provider: claude

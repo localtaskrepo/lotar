@@ -1,0 +1,140 @@
+title: 'lotar release list and show print the UTC day: a release marked in the evening in Los Angeles shows tomorrow''s date'
+status: Reviewing
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@review'
+created: 2026-12-27T04:15:39.353027+00:00
+modified: 2026-12-27T04:23:28.931217+00:00
+effort: 2.25pt
+relationships:
+  related:
+  - DEV-1974
+  - DEV-1788
+  - DEV-1976
+comments:
+- date: 2026-12-27T04:22:02.309475+00:00
+  author: claude
+  text: |-
+    `lotar release list` and `release show` now print the local day a release went out.
+
+    - **Fix:** `summary_line` in `crates/lotar-lib/src/cli/handlers/release.rs` reads `released_at` as a timestamp or a day, and prints the day in the machine's time zone (`TZ` when set). A value saved as a day prints as that day.
+    - **No date:** a hand-edited value that is no date prints in full; before, it was cut to ten characters.
+    - **Unchanged:** the release file, JSON, REST and MCP; only the text line changed.
+    - **Test:** `cli_list_and_show_print_the_local_release_day` in `dev393_releases_test.rs` runs in Berlin and Los Angeles. It failed before the fix (`2026-12-26` instead of `2026-12-27` in Berlin) and passes now.
+    - **Docs:** `docs/help/releases.md` says the day is local.
+    - **Overlap:** none; `main` has no newer changes to these files and merges cleanly.
+  report:
+    commits:
+    - hash: 87e3edb8f
+      what: release list and show print the local release day
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev393_releases_test::/) + test(/release/) + test(/help/)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+  job: job-20261227T041624.639Z-18
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af8f04e30d363de81cac87eddbeefed0c8f650db5f103990d80379dc41d379002
+description: |-
+  `lotar release list` and `lotar release show` print the UTC day of a release's timestamp. A release marked in the evening west of UTC shows tomorrow's date; east of UTC, one marked just after midnight shows yesterday's. The Releases page, the web calendar and the sprint commands show the local day (DEV-1788 fixed the sprints). Found in spare pass DEV-1974 with `lotar` 0.18.0-next.53.
+
+  **Reproduce** (local time 2026-12-26 20:15 in Los Angeles)
+
+  ```bash
+  lotar release create 2.0
+  lotar release release 2.0
+  lotar release list    # released 2026-12-27, expected 2026-12-26
+  ```
+
+  **Cause:** `summary_line` in `crates/lotar-lib/src/cli/handlers/release.rs` prints the first ten characters of `released_at`. `time::local_date` in `crates/lotar-core/src/utils/time.rs` exists already. A timestamp with another offset (`--at 2026-12-26T20:00:00-08:00`) is cut the same way.
+
+  ## Done when
+
+  - [x] `release list` and `release show` (text) print the day of a `released_at` timestamp in the machine's time zone (`TZ` when set), whatever offset the timestamp has.
+  - [x] A `released_at` saved as a day (`2026-12-26`) prints as that day in every time zone.
+  - [x] A hand-edited value that is no date still prints and doesn't fail the command.
+  - [x] `released_at` in the release file, JSON, REST and MCP stays as it is.
+  - [x] Failing tests first, with a fixed time zone east and one west of UTC.
+  - [x] `docs/help/releases.md` says that the day shown is local.
+tags:
+- spare
+history:
+- at: 2026-12-27T04:15:48.279907+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt
+- at: 2026-12-27T04:16:24.096290+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-27T04:16:24.287378+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T04:17:49.186335+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T04:17:50.881262+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af8f04e30d363de81cac87eddbeefed0c8f650db5f103990d80379dc41d379002
+- at: 2026-12-27T04:21:57.290427+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T04:21:58.498814+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T04:21:59.326389+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T04:22:00.159275+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T04:22:00.965933+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T04:22:01.838050+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T04:22:17.225484+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T04:23:28.931217+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1976"]}'
+fix_provider: claude

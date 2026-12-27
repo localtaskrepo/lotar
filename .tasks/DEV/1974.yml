@@ -1,12 +1,62 @@
 title: 'Spare pass (2026-12-25T07, round 39): repo health and quality for @localtaskrepo/lotar'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-27T04:03:50.216773+00:00
-modified: 2026-12-27T04:03:52.776428+00:00
+modified: 2026-12-27T04:16:14.887546+00:00
 effort: 1.70pt
+relationships:
+  related:
+  - DEV-1975
+  - DEV-1976
+  - DEV-123
+  - DEV-1423
+comments:
+- date: 2026-12-27T04:16:01.494204+00:00
+  author: claude
+  text: |-
+    Two small bugs found and filed; no security problems, no code changed.
+
+    - **DEV-1975** (Low): `lotar release list` and `release show` print the UTC day, so a release marked in the evening in Los Angeles shows tomorrow's date. The web UI shows the local day.
+    - **DEV-1976** (Low): `lotar completions install` ignores `XDG_CONFIG_HOME`, so fish and elvish scripts land where those shells don't look. Checked against the fish and elvish docs.
+    - **How tested:** the installed `lotar` `0.18.0-next.53` in scratch projects: completions, templates, config, scan, stats, sprints, releases, links, list filters and about 30 REST calls. Also compared the REST routes with `docs/openapi.json` and the `LOTAR_*` variables with the docs.
+
+    Looked at, nothing to file:
+    - **Dependencies:** 10 small npm updates, plus `mermaid` 13 and TypeScript 7 (DEV-123), wait for your monthly pass. Outdated Cargo crates weren't listed.
+    - **`repos.ts`:** the three known lines: `AGENTS.md` at its 8 KB limit, `.tasks/DEV/automation.yml` two commits behind standards, DEV-1423 past its due date.
+    - **Seen, not filed:** `docs/help/templates.md` calls template names case-sensitive, but `--workflow=Agile` works. The Agents page's "last 30 days" starts from a UTC day (`AgentProfilesTable.vue:71`), so it can be a day off.
+
+    **Not looked at:** the web UI in a browser, measured test coverage, repeated code (`jscpd`), `scorecard.ts` (it measures agent work), and the skills `security`, `major-upgrades`, `doc-drift` and `deslop` step by step.
+
+    Filed: DEV-1975, DEV-1976
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: GitHub alerts (Dependabot, code scanning, secret scanning)
+      result: passed
+      reason: 0 open
+    - command: npx knip
+      result: failed
+      reason: 8 unused exported types, known from earlier passes
+    - command: node scripts/repos.ts localtaskrepo/lotar
+      result: failed
+      reason: 3 known lines, named in the comment
+    - command: CI on main
+      result: not_run
+      reason: the newest commit's runs had not finished
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+    next: None here; DEV-1975 and DEV-1976 wait for the planner
+  job: job-20261227T040353.726Z-9
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2bb47066f169df5acf26d08b30d44b9ca7b2c8fc902a8201281c2b1648dd01a3
 description: |-
   Spare-work pass (repo) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -38,3 +88,38 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T04:12:33.213368+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T04:12:35.509323+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2bb47066f169df5acf26d08b30d44b9ca7b2c8fc902a8201281c2b1648dd01a3
+- at: 2026-12-27T04:15:42.095712+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1975"]}'
+- at: 2026-12-27T04:15:47.928152+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1976"]}'
+- at: 2026-12-27T04:16:02.103163+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-1423"]}'
+- at: 2026-12-27T04:16:14.887546+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

@@ -1,15 +1,48 @@
 title: 'lotar --tasks-dir <dir> mcp ignores the folder: tickets are read from and written to the current folder''s .tasks'
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T04:01:39.324929+00:00
-modified: 2026-12-27T04:02:44.095175+00:00
+modified: 2026-12-27T04:23:59.314084+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1971
+  - DEV-979
+comments:
+- date: 2026-12-27T04:17:04.718168+00:00
+  author: claude
+  text: |-
+    **`lotar --tasks-dir X mcp` and `lotar mcp --tasks-dir X` now work on X in every tool; nothing is created in the current folder.**
+
+    - **Fix:** with the flag, `lotar mcp` fixes its folder at startup, the way `lotar serve` already did. That code moved to `pin_for_process` in `crates/lotar-core/src/workspace.rs`, and both use it.
+    - **In an agent job:** the flag also wins when the server starts in another repository that has its own `.tasks`. `lotar serve` gets the same.
+    - **Without the flag:** nothing changes; `LOTAR_TASKS_DIR`, the folder search and the job rule (DEV-979) are tested.
+    - **Test:** `dev1972_mcp_tasks_dir_flag_test.rs` starts the real server from another folder: flag before and after `mcp`, relative path, over the variable, enum hints, file watcher, agent tools, agent job. All 3 tests failed before the fix.
+    - **Limit:** `LOTAR_TEST_MODE=1` and `LOTAR_IGNORE_ENV_TASKS_DIR=1` (test helpers) still make `mcp` and `serve` ignore the flag after startup.
+    - **Docs:** `docs/help/mcp.md` names the flag next to the variable.
+    - **Overlap with main:** none; rebased onto `7d8d51d05`.
+  report:
+    commits:
+    - hash: b8372917c
+      what: --tasks-dir reaches lotar mcp, with tests and docs
+    checks:
+    - command: npm run lint (its parts, run side by side)
+      result: passed
+    - command: 'cargo nextest: dev1972, dev979, dev1184, dev280, mcp and serve tests (431)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+  job: job-20261227T040251.815Z-7
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9ca63c7d6f3ac6175fe9f50d78d56bea6de257e59c62e627224bba02b3113e91
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1330b2f9214acde100a973f56dc39ee4240f86a7333f93b1c3ebc811afa54e5f
 description: |-
   `lotar --tasks-dir X mcp` starts without a complaint and then works on the tasks folder of the directory it runs in. An MCP client set up that way reads and writes the wrong backlog. Found in the spare pass DEV-1971 with `0.18.0-next.53`.
 
@@ -30,11 +63,11 @@ description: |-
 
   ## Done when
 
-  - [ ] `lotar --tasks-dir X mcp` and `lotar mcp --tasks-dir X` read and write X in every tool, and so do the enum hints, the file watcher and the agent tools. Nothing is created in the current folder.
-  - [ ] `--tasks-dir` wins over `LOTAR_TASKS_DIR`, and a relative path counts from the folder the command started in.
-  - [ ] Without the flag, `LOTAR_TASKS_DIR` and the folder search work as today, also in an agent job.
-  - [ ] A test starts the server with the flag from another folder, creates and lists a ticket, and failed before the fix.
-  - [ ] `docs/help/mcp.md` names the flag next to the variable.
+  - [x] `lotar --tasks-dir X mcp` and `lotar mcp --tasks-dir X` read and write X in every tool, and so do the enum hints, the file watcher and the agent tools. Nothing is created in the current folder.
+  - [x] `--tasks-dir` wins over `LOTAR_TASKS_DIR`, and a relative path counts from the folder the command started in.
+  - [x] Without the flag, `LOTAR_TASKS_DIR` and the folder search work as today, also in an agent job.
+  - [x] A test starts the server with the flag from another folder, creates and lists a ticket, and failed before the fix.
+  - [x] `docs/help/mcp.md` names the flag next to the variable.
 tags:
 - mcp
 - cli
@@ -56,3 +89,59 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T04:12:24.666647+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T04:12:27.272322+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9ca63c7d6f3ac6175fe9f50d78d56bea6de257e59c62e627224bba02b3113e91
+- at: 2026-12-27T04:17:01.656913+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T04:17:02.418184+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T04:17:03.314856+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T04:17:03.946153+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T04:17:04.347829+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T04:17:05.405325+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-979"]}'
+- at: 2026-12-27T04:17:18.337134+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T04:23:59.314084+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1330b2f9214acde100a973f56dc39ee4240f86a7333f93b1c3ebc811afa54e5f
+fix_provider: claude

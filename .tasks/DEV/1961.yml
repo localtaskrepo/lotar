@@ -1,11 +1,10 @@
 title: lotar list assignee:none finds no unassigned tickets, and -assignee:none doesn't leave them out
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T03:16:15.842510+00:00
-modified: 2026-12-27T04:12:05.819646+00:00
+modified: 2026-12-27T04:16:49.577827+00:00
 effort: 2.25pt
 relationships:
   depends_on:
@@ -14,6 +13,7 @@ relationships:
   - DEV-1959
   - DEV-1954
   - DEV-1965
+  - DEV-1523
 comments:
 - date: 2026-12-27T03:21:27.714698+00:00
   author: claude
@@ -106,9 +106,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52053311973, on `6aea2672a5cf` before a clean rebase'
+- date: 2026-12-27T04:16:44.799931+00:00
+  author: automation
+  text: DEV-1961 is on main (`@localtaskrepo/lotar` at `a7181397b`, `step lotar` at `7d8d51d05`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: a7181397ba6a178ed93efac56844215baa0917bd
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab2f862d12620e45046b36bbc6319866016808c5b56751ce558f76a3286b2677e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaef2ae0b6baf5de4c22fd9c6631b9942db81c9943d402d6800924fe0d74d4ee4
+releases:
+- 34
 description: |-
   `lotar list assignee:none` finds nothing, exit 0, even when tickets have no assignee. `lotar list -- -assignee:none` ("not unassigned") lists the unassigned ones. Only `assignee:__none__` works. Found in the spare pass DEV-1959.
 
@@ -138,7 +150,6 @@ description: |-
 tags:
 - cli
 - spare
-- live-pending
 history:
 - at: 2026-12-27T03:16:26.219654+00:00
   actor: claude
@@ -277,4 +288,37 @@ history:
   - field: tags
     old: cli, spare, job-paused
     new: cli, spare, live-pending
+- at: 2026-12-27T04:16:44.417105+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T04:16:45.178923+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T04:16:45.736114+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-pending
+    new: cli, spare, live-closing
+- at: 2026-12-27T04:16:46.991063+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T04:16:49.224877+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T04:16:49.577827+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-closing
+    new: cli, spare
 fix_provider: claude
