@@ -118,8 +118,9 @@ thread_local! {
     static TASK_EVENTS_PAUSED: Cell<bool> = const { Cell::new(false) };
 }
 
-/// While alive, this thread fires no [`TaskEvent`]s: an automation rule's own
-/// `archive:` action must not run `archived` rules again.
+/// While alive, this thread fires no [`TaskEvent`]s and no rules for sprint
+/// adds and removes: an automation rule's own `archive:` or sprint action must
+/// not run rules again.
 pub struct TaskEventsPaused {
     previous: bool,
 }

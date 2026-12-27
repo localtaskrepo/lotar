@@ -79,6 +79,15 @@ pub struct TaskDTO {
     pub child_progress: Option<ChildProgressDTO>,
 }
 
+impl TaskDTO {
+    /// The task as a member of the sprints in `order`, at its place in each.
+    pub fn with_sprint_order(mut self, order: BTreeMap<u32, u32>) -> Self {
+        self.sprints = order.keys().copied().collect();
+        self.sprint_order = order;
+        self
+    }
+}
+
 /// A parent's children and how many of them are finished (DEV-1061).
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
 pub struct ChildProgressDTO {

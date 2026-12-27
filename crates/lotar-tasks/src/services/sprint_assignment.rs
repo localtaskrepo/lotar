@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use crate::services::sprint_service::{SprintRecord, SprintService};
 use crate::services::sprint_status::{self, SprintLifecycleState};
+use crate::services::task_service::TaskService;
 use crate::storage::identity::{NumberScope, TaskId, TaskLookupError, is_bare_number, resolve_number};
 use crate::storage::manager::Storage;
 use crate::storage::sprint::{Sprint, SprintTaskEntry};
@@ -165,6 +166,7 @@ fn apply_assignment(
     let moves_root = storage.root_path.clone();
     let moves = crate::storage::moves::MoveResolver::new(&moves_root);
     let mut membership = build_membership_index(&moves, &sprint_map);
+    let previous_orders = TaskService::sprint_orders(records, &|raw| moves.current(raw));
     let mut modified: Vec<String> = Vec::new();
     let mut unchanged: Vec<String> = Vec::new();
     let mut replaced: Vec<SprintReassignmentInfo> = Vec::new();
@@ -273,6 +275,7 @@ fn apply_assignment(
         }
     }
     txn.commit()?;
+    fire_sprint_changed(storage, &modified, &previous_orders);
 
     // Write back the durable post-commit state (canonicalized, fresh stamps).
     *records = SprintService::list(storage)?;
@@ -286,6 +289,28 @@ fn apply_assignment(
         unchanged,
         replaced,
     })
+}
+
+/// Run the rules on each ticket whose sprints a saved change changed, as an
+/// update of the ticket itself does (DEV-2147). Deleted and archived tickets
+/// are skipped, as a rule can't change them; the force guard lets archived
+/// ones through.
+fn fire_sprint_changed(storage: &mut Storage, modified: &[String], previous_orders: &HashMap<String, BTreeMap<u32, u32>>) {
+    if crate::hooks::task_events_paused() {
+        return;
+    }
+    for task_id in modified {
+        if ensure_task_assignable(storage, task_id).is_err() {
+            continue;
+        }
+        let Ok(task) = TaskService::get(storage, task_id, None) else {
+            continue;
+        };
+        let previous = task.clone().with_sprint_order(previous_orders.get(task_id).cloned().unwrap_or_default());
+        let project = TaskId::parse(task_id).map(|id| id.project).unwrap_or_default();
+        let config = TaskService::resolve_config_for_project(&storage.root_path, &project);
+        crate::hooks::get().task_saved(storage, Some(&previous), &task, &config, false);
+    }
 }
 
 fn build_membership_index(moves: &crate::storage::moves::MoveResolver, sprint_map: &BTreeMap<u32, Sprint>) -> HashMap<String, BTreeSet<u32>> {

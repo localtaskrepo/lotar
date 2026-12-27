@@ -3900,6 +3900,9 @@ fn apply_release_change(tasks_root: &Path, releases: &mut Vec<u32>, reference: &
 fn apply_sprint_action(storage: &mut Storage, task_id: &str, sprint_ref: &str, add: bool) -> LoTaRResult<()> {
     use crate::services::sprint_assignment;
 
+    // A rule's own sprint change runs no rules (DEV-2147).
+    let _paused = crate::hooks::TaskEventsPaused::new();
+
     let mut records = SprintService::list(storage)?;
     if records.is_empty() {
         return Ok(());

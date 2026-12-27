@@ -1611,6 +1611,7 @@ impl TaskService {
         let root = storage.root_path.clone();
         let current = |raw: &str| cache.current_id(&root, raw);
         let mut sprint_change: Option<(Vec<SprintRecord>, BTreeSet<u32>)> = None;
+        let mut previous_order: Option<BTreeMap<u32, u32>> = None;
         if let Some(sprint_ids) = sprints {
             let desired_set: BTreeSet<u32> = Self::normalize_sprint_ids(&sprint_ids).into_iter().collect();
             let records = SprintService::list(storage)?;
@@ -1629,6 +1630,7 @@ impl TaskService {
                 let old_display = Self::format_sprint_change(&current_set);
                 let new_display = Self::format_sprint_change(&desired_set);
                 record_change(&mut changes, "sprints", old_display, new_display);
+                previous_order = Some(Self::sprint_orders(&records, &current).remove(&canonical).unwrap_or_default());
                 sprint_change = Some((records, desired_set));
             }
         }
@@ -1710,7 +1712,7 @@ impl TaskService {
             Self::invalidate_config_caches(storage.root_path.as_path());
         }
 
-        let (dto, dropped_job) = Self::after_update(storage, context, &canonical, &derived, (existing, t), &config, fields_changed);
+        let (dto, dropped_job) = Self::after_update(storage, context, &canonical, &derived, (existing, previous_order, t), &config, fields_changed);
         Ok(TaskUpdateReceipt { dto, changed: true, deferred: None, dropped_job })
     }
 
@@ -2063,13 +2065,15 @@ impl TaskService {
 
     /// After a committed update: link the mentions, emit the API event, run
     /// automation and the hooks (DEV-385, DEV-1061); the updated DTO, and the
-    /// queued job the update took off the ticket (DEV-1648).
+    /// queued job the update took off the ticket (DEV-1648). `previous_order`
+    /// is the ticket's place in each of its sprints before an update that
+    /// changed them: the sprint files already hold the new ones (DEV-2147).
     fn after_update(
         storage: &mut Storage,
         context: &TaskUpdateContext,
         canonical: &str,
         derived: &str,
-        (existing, t): (Task, Task),
+        (existing, previous_order, t): (Task, Option<BTreeMap<u32, u32>>, Task),
         config: &ResolvedConfig,
         fields_changed: bool,
     ) -> (TaskDTO, Option<crate::hooks::DroppedWork>) {
@@ -2081,7 +2085,10 @@ impl TaskService {
         let linked = Self::link_mentions(storage, canonical, t.description.as_deref(), existing.description.as_deref());
         let sprint_lookup = Self::load_sprint_lookup(storage);
         let now = Timestamp::now();
-        let previous_dto = Self::to_dto(canonical, existing, Some(&sprint_lookup), config, now);
+        let mut previous_dto = Self::to_dto(canonical, existing, Some(&sprint_lookup), config, now);
+        if let Some(order) = previous_order {
+            previous_dto = previous_dto.with_sprint_order(order);
+        }
         let mut dto = Self::to_dto(canonical, t, Some(&sprint_lookup), config, now);
         if linked || dropped.is_some() {
             dto = Self::get(storage, canonical, Some(derived)).unwrap_or(dto);
@@ -2963,13 +2970,17 @@ impl TaskService {
     }
 
     pub(crate) fn sprint_lookup_for_root(storage: &Storage) -> HashMap<String, BTreeMap<u32, u32>> {
-        let mut map: HashMap<String, BTreeMap<u32, u32>> = HashMap::new();
-        let records = match SprintService::list(storage) {
-            Ok(records) => records,
-            Err(_) => return map,
+        let Ok(records) = SprintService::list(storage) else {
+            return HashMap::new();
         };
-
         let moves = crate::storage::moves::MoveResolver::new(&storage.root_path);
+        Self::sprint_orders(&records, &|raw| moves.current(raw))
+    }
+
+    /// Each member's place in the sprints of `records`, under its current ID,
+    /// which `current` looks up.
+    pub(crate) fn sprint_orders(records: &[SprintRecord], current: &dyn Fn(&str) -> String) -> HashMap<String, BTreeMap<u32, u32>> {
+        let mut map: HashMap<String, BTreeMap<u32, u32>> = HashMap::new();
         for record in records {
             let sprint_id = record.id;
             let mut fallback_order = 1u32;
@@ -2981,7 +2992,7 @@ impl TaskService {
                 // Key canonically so legacy padded spellings (TP-001) and old
                 // IDs of moved tasks (DEV-183) are found by the task's current
                 // ID; unparseable ids stay verbatim.
-                let key = moves.current(task_id);
+                let key = current(task_id);
                 let slot = map.entry(key).or_default();
                 let order = entry.order.unwrap_or_else(|| {
                     let value = fallback_order;
