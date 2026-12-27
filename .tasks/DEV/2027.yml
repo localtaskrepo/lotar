@@ -1,15 +1,17 @@
 title: A relationship condition on a moved ticket matches its old ID in event rules but only the new one in lotar automation run
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T08:04:49.497674+00:00
-modified: 2026-12-27T08:05:05.057831+00:00
+modified: 2026-12-27T08:13:48.317224+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2014
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A96f5ec66bea67c546753f2a10e2a7e8d3b94a20cb5cf6f7e2a468fd6732fa4b1
 description: |-
   Found while working on DEV-2014, reproduced with lotar 0.18.0-next.57 in a scratch folder.
 
@@ -50,3 +52,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T08:13:46.438782+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T08:13:48.317224+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A96f5ec66bea67c546753f2a10e2a7e8d3b94a20cb5cf6f7e2a468fd6732fa4b1

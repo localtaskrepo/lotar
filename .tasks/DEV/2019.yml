@@ -1,16 +1,17 @@
 title: 'Web UI: ''Remember where I left off'' forgets Releases, Dependencies, Automations, Sync, Scan and Agents'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T07:24:45.771120+00:00
-modified: 2026-12-27T07:53:19.367395+00:00
+modified: 2026-12-27T08:16:35.445472+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2018
   - DEV-2017
+  - DEV-1523
 comments:
 - date: 2026-12-27T07:31:11.396429+00:00
   author: claude
@@ -61,9 +62,49 @@ comments:
       result: passed
     next: Merge
   job: job-20261227T073122.924Z-15
+- date: 2026-12-27T08:14:02.302599+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2019` is in `main`.
+
+    - Rebased `agent/DEV-2019` onto `main` (`d13425e5131d`): `054f816a46f8`
+    - Waited 23 s after CI for the merge of DEV-2018 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 19 min on `054f816a46f8`: https://github.com/localtaskrepo/lotar/actions/runs/52077847342
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2019` onto `main` (`229b16e919be`): `c9945e8685e2`
+    - The CI run passed on `054f816a46f8`, and the rebase onto `main` was clean: `c9945e8685e2` landed without a new run
+    - Fast-forwarded `main` to `c9945e8685e2`
+    - Amended the pending `.tasks` changes into the merged commit: `d5f85067f80c`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: d5f85067f
+      what: 'DEV-2019 Web UI: ''Remember where I left off'' forgets Releases, Dependencies, Automations, Sync, Scan and Agents'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52077847342, on `054f816a46f8` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52077847342, on `054f816a46f8` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52077847342, on `054f816a46f8` before a clean rebase'
+- date: 2026-12-27T08:16:32.866206+00:00
+  author: automation
+  text: DEV-2019 is on main (`@localtaskrepo/lotar` at `d5f85067f`, `step lotar` at `d5f85067f`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: d5f85067f80c9a0fb602a3025d678369f315fbe7
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0857fb94c9cf60cc0f17b113569adee70c5e31c7af68f7f8e0f42f9c68fec5f7
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A304ab36cb03e92868ef88b37fd4f2f933eb069b98de4d3580d68daa887cbcc95
+releases:
+- 34
 description: |-
   Preferences → Startup destination → "Remember where I left off" says it "reopens the last main section you visited", but only Tasks, Sprints, Boards, Calendar, Insights and Config are remembered.
 
@@ -81,7 +122,7 @@ description: |-
   - [x] A failing test comes first; tests cover a core tab, a feature tab and the missing page. `docs/help/preferences.md` agrees.
 tags:
 - spare
-- job-paused
+- live-closing
 history:
 - at: 2026-12-27T07:24:54.003186+00:00
   actor: claude
@@ -178,4 +219,32 @@ history:
   - field: tags
     old: spare
     new: spare, job-paused
+- at: 2026-12-27T08:14:03.573986+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, job-paused
+    new: spare, live-pending
+- at: 2026-12-27T08:16:32.442329+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T08:16:33.256725+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T08:16:34.184292+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-27T08:16:35.445472+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
 fix_provider: claude

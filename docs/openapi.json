@@ -1010,6 +1010,9 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
@@ -3979,21 +3982,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "required": ["name", "runner"],
-                "properties": {
-                  "name": { "type": "string" },
-                  "runner": {
-                    "type": "string",
-                    "enum": ["claude", "codex", "copilot", "gemini", "cursor", "amp", "droid", "opencode", "kilo", "antigravity", "t3", "command"]
-                  },
-                  "project": { "type": "string", "description": "Prefix or full name of an existing project; an unknown one is refused with 400" },
-                  "global": { "type": "boolean" },
-                  "model": { "type": "string" },
-                  "effort": { "type": "string" },
-                  "provider": { "type": "string", "description": "T3 Code provider instance for the t3 runner, such as claudeAgent or codex" },
-                  "permissions": { "type": "string", "enum": ["read-only", "workspace", "full"] }
-                }
+                "$ref": "#/components/schemas/AgentProfileCreateRequest"
               }
             }
           }
@@ -10983,6 +10972,7 @@
       },
       "AutomationSetRequest": {
         "type": "object",
+        "additionalProperties": false,
         "properties": {
           "yaml": {
             "type": "string"
@@ -11030,6 +11020,7 @@
       },
       "AutomationRunRequest": {
         "type": "object",
+        "additionalProperties": false,
         "properties": {
           "rules": { "type": "array", "items": { "type": "string" }, "description": "Rule names; empty runs every rule with a manual action" },
           "query": { "type": "string", "description": "Only tasks matching this query (task list search syntax)" },
@@ -11061,6 +11052,7 @@
       },
       "AutomationSimulateRequest": {
         "type": "object",
+        "additionalProperties": false,
         "properties": {
           "ticket_id": {
             "type": "string",
@@ -12283,6 +12275,7 @@
       },
       "AgentJobCreateRequest": {
         "type": "object",
+        "additionalProperties": false,
         "properties": {
           "ticket_id": {
             "type": "string"
@@ -13009,6 +13002,7 @@
       },
       "AgentJobCancelRequest": {
         "type": "object",
+        "additionalProperties": false,
         "properties": {
           "id": {
             "type": "string"
@@ -13051,8 +13045,27 @@
           "jobs"
         ]
       },
+      "AgentProfileCreateRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "runner"],
+        "properties": {
+          "name": { "type": "string" },
+          "runner": {
+            "type": "string",
+            "enum": ["claude", "codex", "copilot", "gemini", "cursor", "amp", "droid", "opencode", "kilo", "antigravity", "t3", "command"]
+          },
+          "project": { "type": "string", "description": "Prefix or full name of an existing project; an unknown one is refused with 400" },
+          "global": { "type": "boolean" },
+          "model": { "type": "string" },
+          "effort": { "type": "string" },
+          "provider": { "type": "string", "description": "T3 Code provider instance for the t3 runner, such as claudeAgent or codex" },
+          "permissions": { "type": "string", "enum": ["read-only", "workspace", "full"] }
+        }
+      },
       "AgentQueueMoveRequest": {
         "type": "object",
+        "additionalProperties": false,
         "properties": {
           "ticket_id": { "type": "string" },
           "agent": { "type": "string", "description": "The entry's profile, needed when the ticket is queued for several" },
@@ -13153,6 +13166,7 @@
       },
       "AgentJobMessageRequest": {
         "type": "object",
+        "additionalProperties": false,
         "properties": {
           "id": {
             "type": "string"
@@ -13168,6 +13182,7 @@
       },
       "AgentJobAnswerRequest": {
         "type": "object",
+        "additionalProperties": false,
         "properties": {
           "id": { "type": "string" },
           "request": { "type": "string", "description": "AgentJob.question.request" },

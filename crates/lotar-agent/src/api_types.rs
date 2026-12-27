@@ -504,6 +504,9 @@ pub struct AgentJobQuestionOption {
     pub kind: String,
 }
 
+/// Body of `POST /api/jobs`, and saved in a running job's record. The route
+/// refuses unknown fields, not this type: a record another lotar version wrote
+/// must stay readable.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub struct AgentJobCreateRequest {
     pub ticket_id: String,
@@ -534,8 +537,8 @@ pub struct AgentJobCreateRequest {
     /// The quota function the job was classified under when it was queued
     /// or started (DEV-1010), carried to its retries and saved with a
     /// running job's record, so a takeover after a restart keeps it. Not
-    /// part of the REST body: `POST /api/jobs` ignores it, it comes from the
-    /// profile's `quota_function`.
+    /// part of the REST body: `POST /api/jobs` refuses it with a 400, it comes
+    /// from the profile's `quota_function`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub quota_function: Option<String>,
 }
@@ -908,6 +911,7 @@ pub struct AgentParkedTicket {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct AgentJobCancelRequest {
     pub id: String,
 }
@@ -939,6 +943,7 @@ pub struct AutomationInspectResponse {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct AutomationSetRequest {
     /// Required: `None` only so the route can answer "Missing yaml payload".
     #[serde(default)]
@@ -958,6 +963,7 @@ pub struct AutomationSetResponse {
 /// Run rules' manual actions (`on.manual`) on the tasks they match now
 /// (DEV-241). This is how automations run on a schedule: from cron.
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
 pub struct AutomationRunRequest {
     /// Names of the rules to run; empty runs every rule with a manual action.
     #[serde(default)]
@@ -994,6 +1000,7 @@ pub struct AutomationRunResponse {
 
 /// Request to simulate automation rules for a given event
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct AutomationSimulateRequest {
     /// The task ID to simulate against
     pub ticket_id: String,
@@ -1340,6 +1347,7 @@ pub enum AgentQueueMove {
 
 /// Body of `POST /api/agent-queue/move`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct AgentQueueMoveRequest {
     pub ticket_id: String,
     /// The entry's profile, needed when the ticket is queued for several.
@@ -1403,6 +1411,7 @@ pub struct AgentProfileInfo {
 
 /// Body of `POST /api/agents/profiles`.
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
 pub struct AgentProfileCreateRequest {
     /// Profile name; tickets assigned to `@name` start a job with it.
     pub name: String,
@@ -1584,6 +1593,7 @@ pub struct AgentJobRunSession {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct AgentJobMessageRequest {
     pub id: String,
     pub message: String,
@@ -1591,6 +1601,7 @@ pub struct AgentJobMessageRequest {
 
 /// Answers the job's open question (`AgentJob.question`) with one of its options.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct AgentJobAnswerRequest {
     pub id: String,
     /// `AgentJob.question.request`.
@@ -1616,6 +1627,14 @@ mod tests {
     fn job_cancel_all_response_sends_an_empty_jobs_list() {
         let body = serde_json::to_value(AgentJobCancelAllResponse { cancelled: 0, jobs: Vec::new() }).unwrap();
         assert_eq!(body, json!({"cancelled": 0, "jobs": []}));
+    }
+
+    // DEV-2021: only the route is strict.
+    #[test]
+    fn a_saved_job_request_with_another_versions_field_stays_readable() {
+        let saved = json!({"ticket_id": "DEV-1", "prompt": "go", "quota_function": "ops", "from_a_newer_lotar": 1});
+        let request: AgentJobCreateRequest = serde_json::from_value(saved).unwrap();
+        assert_eq!((request.ticket_id.as_str(), request.quota_function.as_deref()), ("DEV-1", Some("ops")));
     }
 
     #[test]

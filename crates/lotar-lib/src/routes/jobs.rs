@@ -9,9 +9,12 @@ use std::path::Path;
 pub(super) fn register(api_server: &mut ApiServer) {
     api_server.register_handler("POST", "/api/jobs", |req: &HttpRequest| {
         let resolver = try_response!(resolve_tasks_dir());
-        let mut payload: crate::api_types::AgentJobCreateRequest = try_response!(parse_body(req));
-        // The profile classifies the job, not the caller (DEV-1010).
-        payload.quota_function = None;
+        // Without `quota_function`: the profile classifies the job, not the caller (DEV-1010).
+        let known = ["ticket_id", "prompt", "runner", "agent", "model", "effort", "provider", "session", "thread_name"];
+        let payload: crate::api_types::AgentJobCreateRequest = match serde_json::from_value(try_response!(parse_object(req, &known))) {
+            Ok(payload) => payload,
+            Err(err) => return bad_request(format!("Invalid body: {err}")),
+        };
 
         match crate::services::agent_job_service::AgentJobService::start_api_job(payload, &resolver) {
             Ok(job) => data_json(201, &crate::api_types::AgentJobCreateResponse { job }),

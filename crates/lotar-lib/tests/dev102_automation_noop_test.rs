@@ -231,7 +231,7 @@ fn dev102_automation_malformed_current_file_blocks_set() {
 fn rest_set(yaml: &str, project: Option<&str>) -> (u16, serde_json::Value) {
     let mut api = lotar::api_server::ApiServer::new();
     lotar::routes::initialize(&mut api);
-    let mut body = serde_json::json!({"yaml": yaml, "global": project.is_none()});
+    let mut body = serde_json::json!({"yaml": yaml});
     if let Some(project) = project {
         body["project"] = serde_json::json!(project);
     }

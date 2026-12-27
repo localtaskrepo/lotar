@@ -356,14 +356,11 @@ fn dev1010_a_function_hold_holds_api_jobs_of_its_function_only() {
     );
     let server = serve(&ws);
     let jobs = |server: &Server| format!("{}/api/jobs", server.origin.trim_end_matches('/'));
-    // A caller can't move a job to another function: the profile classifies it.
+    // A caller can't move a job to another function: the profile classifies it (refused since DEV-2021).
+    let own_function = serde_json::json!({"ticket_id": "TEST-1", "agent": "research", "prompt": "go", "quota_function": "ops"});
+    assert!(matches!(ureq::post(jobs(&server)).send_json(own_function), Err(ureq::Error::StatusCode(400))));
     let submit = |server: &Server, ticket: &str, agent: &str| -> serde_json::Value {
-        ureq::post(jobs(server))
-            .send_json(serde_json::json!({"ticket_id": ticket, "agent": agent, "prompt": "go", "quota_function": "ops"}))
-            .unwrap()
-            .body_mut()
-            .read_json()
-            .unwrap()
+        ureq::post(jobs(server)).send_json(serde_json::json!({"ticket_id": ticket, "agent": agent, "prompt": "go"})).unwrap().body_mut().read_json().unwrap()
     };
     let submitted = submit(&server, "TEST-1", "research");
     assert_eq!(submitted["data"]["job"]["status"], "queued", "{submitted}");

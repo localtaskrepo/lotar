@@ -1,6 +1,7 @@
 //! DEV-1824: a REST write names a body field it does not know with a 400 and
 //! changes nothing, instead of ignoring it (`{"dryrun": true}` on a scan
-//! created tickets).
+//! created tickets). DEV-2021: the agent job and automation writes too
+//! (`{"rule": "one", "dryRun": true}` ran every manual rule).
 
 use super::cli_serve_features_test::{HUB_ARGS, hub_json, hub_workspace, spawn_serve};
 use crate::common;
@@ -12,6 +13,8 @@ use std::path::{Path, PathBuf};
 
 const PNG: &str = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 const SOURCE: &str = "// TODO: tidy this up\nfn main() {}\n";
+/// Two manual rules that each change every ticket.
+const MANUAL_RULES: &str = "automation:\n  rules:\n    - name: one\n      on:\n        manual:\n          add: { tags: [one] }\n    - name: two\n      on:\n        manual:\n          add: { tags: [two] }\n";
 
 struct Api {
     tmp: tempfile::TempDir,
@@ -114,10 +117,15 @@ fn writes() -> Vec<(&'static str, Value)> {
         ("/api/tasks/delete", json!({"id": "DEMO-1", "hard": false})),
         ("/api/tasks/restore", json!({"id": "DEMO-1"})),
         ("/api/tasks/move", json!({"id": "DEMO-1", "project": "OTHER"})),
+        ("/api/automation/set", json!({"yaml": MANUAL_RULES, "project": "DEMO"})),
+        ("/api/automation/simulate", json!({"ticket_id": "DEMO-2", "event": "updated", "project": "OTHER"})),
+        ("/api/automation/run", json!({"rules": ["one"], "query": "status:todo", "dry_run": true})),
+        ("/api/agents/profiles", json!({"name": "fix", "runner": "claude", "project": "DEMO", "effort": "high", "permissions": "read-only"})),
     ]
 }
 
-/// Writes that fail here for want of a remote or a stored attachment, but only after their fields were read.
+/// Writes that fail here for want of a remote, a stored attachment, a job or an agent profile, but only after their
+/// fields were read.
 fn unready_writes() -> Vec<(&'static str, Value)> {
     vec![
         ("/api/sync/pull", json!({"remote": "origin", "dry_run": true})),
@@ -125,6 +133,11 @@ fn unready_writes() -> Vec<(&'static str, Value)> {
         ("/api/sync/validate", json!({"remote": "origin"})),
         ("/api/tasks/attachments/reorder", json!({"id": "DEMO-1", "attachments": ["a.txt"]})),
         ("/api/tasks/attachments/remove", json!({"id": "DEMO-1", "stored_path": "a.txt"})),
+        ("/api/jobs", json!({"ticket_id": "DEMO-1", "prompt": "go", "agent": "missing"})),
+        ("/api/jobs/cancel", json!({"id": "job-1"})),
+        ("/api/jobs/message", json!({"id": "job-1", "message": "Hi"})),
+        ("/api/jobs/answer", json!({"id": "job-1", "request": "r", "option": "yes"})),
+        ("/api/agent-queue/move", json!({"ticket_id": "DEMO-1", "agent": "missing", "to": "first"})),
     ]
 }
 
@@ -181,6 +194,39 @@ fn a_scan_with_dryrun_writes_no_ticket_and_no_source() {
 }
 
 #[test]
+fn an_automation_run_with_misspelled_fields_changes_no_ticket() {
+    let api = Api::new();
+    std::fs::write(api.tmp.path().join(".tasks/automation.yml"), MANUAL_RULES).unwrap();
+    let before = api.files();
+    for (body, field) in [(r#"{"rule":"one","dryRun":true}"#, "rule"), (r#"{"rules":["one"],"dryRun":true}"#, "dryRun")] {
+        let (status, reply) = api.post("/api/automation/run", body.as_bytes());
+        assert_eq!(status, 400, "{reply}");
+        assert!(reply["error"]["message"].as_str().unwrap().contains(&format!("`{field}`")), "{reply}");
+        assert_eq!(api.files(), before);
+    }
+
+    // The right spelling previews one rule, and an empty body still runs both.
+    let (status, reply) = api.post("/api/automation/run", br#"{"rules":["one"],"dry_run":true}"#);
+    assert_eq!((status, &reply["data"]["rules"], &reply["data"]["dry_run"]), (200, &json!(["one"]), &json!(true)), "{reply}");
+    assert_eq!(api.files(), before);
+    let (status, reply) = api.post("/api/automation/run", b"");
+    assert_eq!((status, &reply["data"]["rules"], &reply["data"]["dry_run"]), (200, &json!(["one", "two"]), &json!(false)), "{reply}");
+    assert_ne!(api.files(), before);
+}
+
+#[test]
+fn a_job_with_a_misspelled_field_or_a_quota_function_does_not_start() {
+    let api = Api::new();
+    for (field, value) in [("modle", "opus"), ("quota_function", "ops")] {
+        let mut body = json!({"ticket_id": "DEMO-1", "prompt": "go", "runner": "command"});
+        body[field] = json!(value);
+        let (status, reply) = api.post("/api/jobs", body.to_string().as_bytes());
+        assert_eq!(status, 400, "{reply}");
+        assert!(reply["error"]["message"].as_str().unwrap().contains(&format!("'{field}'")), "{reply}");
+    }
+}
+
+#[test]
 fn the_known_fields_still_work() {
     let api = Api::new();
     for (path, body) in writes() {
@@ -218,11 +264,17 @@ fn a_hub_takes_the_known_fields_and_names_the_others() {
         ("/api/tasks/status", json!({"id": "SECOND-1", "status": "Todo", "mispelled": 1})),
         ("/api/sprints/create", json!({"label": "One", "mispelled": 1})),
         ("/api/scan/run", json!({"project": "SECOND", "dryrun": true})),
+        ("/api/jobs", json!({"ticket_id": "SECOND-1", "prompt": "go", "agent": "quick", "mispelled": 1})),
+        ("/api/automation/run", json!({"mispelled": 1})),
     ] {
         let reply = post(path, body, 400);
         assert!(reply.to_string().contains("mispelled") || reply.to_string().contains("dryrun"), "{path}: {reply}");
     }
     assert_eq!(files(&tasks), before);
+    let jobs = hub_json(&serve, "GET", "/api/jobs", None, 200);
+    assert_eq!((&jobs["data"]["jobs"], &jobs["data"]["queue_stats"]["queued"]), (&json!([]), &json!(0)), "{jobs}");
+    let ran = hub_json(&serve, "POST", "/api/automation/run", None, 200);
+    assert_eq!(ran["data"]["dry_run"], json!(false), "{ran}");
 
     post("/api/tasks/comment", json!({"id": "SECOND-1", "text": "Hi"}), 200);
     post("/api/tasks/status", json!({"id": "SECOND-1", "status": "Todo"}), 200);
