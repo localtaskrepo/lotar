@@ -852,8 +852,13 @@ impl AutomationService {
             }
         }
         let rule_assigns = actions.iter().any(|(_, _, action)| action.set.as_ref().is_some_and(|set| set.assignee.is_some()));
-        let recorded = outcome.and_then(|outcome| without_agent_reporter_hand_back(outcome, &task, rule_assigns));
+        let recorded = outcome.and_then(|outcome| without_agent_reporter_hand_back(outcome, task.reporter.as_deref(), rule_assigns));
 
+        // A paused job's rules have no checkpoint: none runs twice, so an
+        // exit from here on drops those that didn't run.
+        if let Some(job) = action_context.job.as_ref().filter(|_| event == AutomationEvent::JobPaused) {
+            drop_held_job_end(tasks_dir, &job.job_id);
+        }
         let mut end_actions = Vec::new();
         for (rule, rk, action) in actions {
             let action = without_outcome_fields(action, recorded.as_ref());
@@ -867,7 +872,7 @@ impl AutomationService {
         }
 
         if let Some(job_id) = ending_job.as_deref()
-            && let Err(err) = apply_durable_end_action(&mut storage, &task, &config, &end_actions, &action_context, job_id)
+            && let Err(err) = apply_durable_end_action(&mut storage, &task, &config, &end_actions, rule_assigns, &action_context, job_id)
         {
             failures.push(format!("End rules for {ticket_id}: {err}"));
         }
@@ -879,11 +884,14 @@ impl AutomationService {
         // including anything recorded while they ran. While steps of the
         // end rules wait in their checkpoint, the outcome waits behind them
         // (DEV-543), so `previous` is the ticket after every end rule.
-        if let Some(job_id) = ending_job.as_deref()
-            && let Some(outcome) = crate::services::agent_active_jobs::end_and_take_outcome(tasks_dir, job_id, ticket_id, |outcome| {
-                without_agent_reporter_hand_back(outcome, &task, rule_assigns)
-            })
-        {
+        let taken = ending_job.as_deref().and_then(|job_id| {
+            let outcome = crate::services::agent_active_jobs::end_and_take_outcome(tasks_dir, job_id, ticket_id, |outcome| {
+                without_agent_reporter_hand_back(outcome, task.reporter.as_deref(), rule_assigns)
+            });
+            drop_held_job_end(tasks_dir, job_id);
+            Some((job_id, outcome?))
+        });
+        if let Some((job_id, outcome)) = taken {
             if end_action_path(tasks_dir, job_id).exists() || is_unsaved_end_action(tasks_dir, job_id) {
                 crate::services::agent_active_jobs::defer_outcome(tasks_dir, job_id);
                 failures.push(format!("Outcome recorded during job {job_id} for {ticket_id} waits for its end rules; the next worker or server applies it"));
@@ -2831,10 +2839,10 @@ pub mod windows_async_stdio {
 }
 
 #[cfg(test)]
-mod action_read_barrier {
+pub(crate) mod action_read_barrier {
     use std::cell::RefCell;
     thread_local! { static HOOK: RefCell<Option<Box<dyn FnOnce()>>> = const { RefCell::new(None) }; }
-    pub(super) fn install(hook: impl FnOnce() + 'static) {
+    pub(crate) fn install(hook: impl FnOnce() + 'static) {
         HOOK.with(|slot| *slot.borrow_mut() = Some(Box::new(hook)));
     }
     pub(super) fn pause() {
@@ -2901,6 +2909,19 @@ struct KeptJobEnd {
     job: AutomationJobContext,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     outcome: Option<crate::api_types::JobOutcome>,
+    /// Set on a held end once its rules' checkpoint is saved: only the
+    /// outcome is left to it (DEV-2045).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    saved_rules: Option<SavedEndRules>,
+}
+
+/// What [`without_agent_reporter_hand_back`] needs of end rules that may have run already.
+#[derive(serde::Serialize, serde::Deserialize)]
+struct SavedEndRules {
+    /// The ticket's reporter when the job ended.
+    reporter: Option<String>,
+    /// Whether one of the rules assigns the ticket.
+    assign: bool,
 }
 
 fn kept_job_ends_dir(tasks_dir: &Path) -> std::path::PathBuf {
@@ -2915,7 +2936,7 @@ fn keep_job_end(tasks_dir: &Path, ticket_id: &str, event: AutomationEvent, job: 
     let name = crate::services::agent_queue_service::queue_hash(Path::new(&job.job_id));
     let _lock = crate::storage::safety::acquire_storage_lock(&dir, &name)?;
     let outcome = crate::services::agent_active_jobs::end_and_hold_outcome(tasks_dir, &job.job_id);
-    save_job_end(&dir.join(format!("{name}.json")), &KeptJobEnd { ticket_id: ticket_id.to_string(), event, job, outcome })
+    save_job_end(&dir.join(format!("{name}.json")), &KeptJobEnd { ticket_id: ticket_id.to_string(), event, job, outcome, saved_rules: None })
 }
 
 /// Whether a held end of job `job_id` is on disk.
@@ -2925,7 +2946,8 @@ pub(crate) fn holds_job_end(tasks_dir: &Path, job_id: &str) -> bool {
 }
 
 /// The end of a job its own process still runs, held from before its log
-/// gets the final status until its rules' checkpoint is saved (DEV-2039).
+/// gets the final status until its rules ran (DEV-2039) and its outcome is
+/// taken (DEV-2045).
 fn held_job_end_path(tasks_dir: &Path, job_id: &str) -> std::path::PathBuf {
     kept_job_ends_dir(tasks_dir).join(format!("{}.held", crate::services::agent_queue_service::queue_hash(Path::new(job_id))))
 }
@@ -2934,10 +2956,10 @@ fn held_job_end_path(tasks_dir: &Path, job_id: &str) -> std::path::PathBuf {
 /// exits before the end rules run, the takeover releases it
 /// ([`release_held_job_end`]). No look at the kept ends runs a held one.
 pub(crate) fn hold_job_end(tasks_dir: &Path, ticket_id: &str, event: AutomationEvent, job: Option<&AutomationJobContext>) {
-    let Some(job) = job.filter(|_| is_job_end(event)) else {
+    let Some(job) = job.filter(|_| is_job_end(event) || event == AutomationEvent::JobPaused) else {
         return;
     };
-    let held = KeptJobEnd { ticket_id: ticket_id.to_string(), event, job: job.clone(), outcome: None };
+    let held = KeptJobEnd { ticket_id: ticket_id.to_string(), event, job: job.clone(), outcome: None, saved_rules: None };
     if let Err(err) = save_job_end(&held_job_end_path(tasks_dir, &job.job_id), &held) {
         eprintln!("The end of job {} is lost if this process exits before its rules run: {err}", job.job_id);
     }
@@ -2952,7 +2974,28 @@ fn save_job_end(path: &Path, end: &KeptJobEnd) -> LoTaRResult<()> {
     Ok(())
 }
 
-/// The job's end rules are saved elsewhere, ran or never will: forget its held end.
+fn read_held_job_end(tasks_dir: &Path, job_id: &str) -> Option<KeptJobEnd> {
+    serde_json::from_str(&std::fs::read_to_string(held_job_end_path(tasks_dir, job_id)).ok()?).ok()
+}
+
+/// The end's rules are in their checkpoint: a held end left by an exit only
+/// has the job's outcome to apply. Runs before the first of their steps, so
+/// no takeover runs them again.
+fn hold_only_outcome(tasks_dir: &Path, pending: &PendingEndAction) {
+    let Some(job) = &pending.job else {
+        return;
+    };
+    let Some(mut held) = read_held_job_end(tasks_dir, &job.job_id).filter(|held| held.saved_rules.is_none()) else {
+        return;
+    };
+    held.saved_rules = Some(SavedEndRules { reporter: pending.current.reporter.clone(), assign: pending.rule_assigns });
+    if let Err(err) = save_job_end(&held_job_end_path(tasks_dir, &job.job_id), &held) {
+        eprintln!("The outcome recorded during job {} is lost if this process exits before its end rules ran: {err}", job.job_id);
+        drop_held_job_end(tasks_dir, &job.job_id);
+    }
+}
+
+/// The job's end is saved elsewhere, ran or never will: forget its held end.
 pub(crate) fn drop_held_job_end(tasks_dir: &Path, job_id: &str) {
     let _ = std::fs::remove_file(held_job_end_path(tasks_dir, job_id));
 }
@@ -2960,27 +3003,42 @@ pub(crate) fn drop_held_job_end(tasks_dir: &Path, job_id: &str) {
 /// Drop the record of a job whose process exited after it logged the job's
 /// end. An end still held becomes a kept one, with the outcome recorded
 /// during the job, for the next [`AutomationService::apply_pending_outcomes`]
-/// to run; one whose checkpoint was saved goes on from there.
+/// to run. One whose checkpoint was saved goes on from there, and the outcome
+/// waits behind it.
 pub(crate) fn release_held_job_end(tasks_dir: &Path, job_id: &str) {
+    use crate::services::agent_active_jobs;
+    // The process may have exited between the two writes; a checkpoint gone
+    // by now was run by another look, which did this first.
+    if let Some(pending) =
+        std::fs::read_to_string(end_action_path(tasks_dir, job_id)).ok().and_then(|json| serde_json::from_str::<PendingEndAction>(&json).ok())
+    {
+        hold_only_outcome(tasks_dir, &pending);
+    }
     let path = held_job_end_path(tasks_dir, job_id);
-    let held = std::fs::read_to_string(&path).ok().and_then(|json| serde_json::from_str::<KeptJobEnd>(&json).ok());
-    if let Some(mut end) = held.filter(|_| !end_action_path(tasks_dir, job_id).exists()) {
+    let held = read_held_job_end(tasks_dir, job_id);
+    if let Some(KeptJobEnd { ticket_id, saved_rules: Some(rules), .. }) = &held {
+        agent_active_jobs::end_and_take_outcome(tasks_dir, job_id, ticket_id, |outcome| {
+            without_agent_reporter_hand_back(outcome, rules.reporter.as_deref(), rules.assign)
+        });
+        agent_active_jobs::defer_outcome(tasks_dir, job_id);
+    } else if let Some(mut end) = held {
         let name = crate::services::agent_queue_service::queue_hash(Path::new(job_id));
         // The replay waits until the record is gone, which takes the outcome file with it.
         let released = crate::storage::safety::acquire_storage_lock(&kept_job_ends_dir(tasks_dir), &name).map_err(LoTaRError::from).and_then(|lock| {
-            end.outcome = crate::services::agent_active_jobs::close_outcome(tasks_dir, job_id);
+            // A paused job's outcome is its retry's.
+            end.outcome = is_job_end(end.event).then(|| agent_active_jobs::close_outcome(tasks_dir, job_id)).flatten();
             save_job_end(&path, &end)?;
             std::fs::rename(&path, path.with_extension("json"))?;
             Ok(lock)
         });
         match released {
-            Ok(_lock) => crate::services::agent_active_jobs::unregister(tasks_dir, job_id),
+            Ok(_lock) => agent_active_jobs::unregister(tasks_dir, job_id),
             // The record stays, so the next takeover tries again.
             Err(err) => eprintln!("The end rules of job {job_id} wait for the next look: {err}"),
         }
         return;
     }
-    crate::services::agent_active_jobs::unregister(tasks_dir, job_id);
+    agent_active_jobs::unregister(tasks_dir, job_id);
     drop_held_job_end(tasks_dir, job_id);
 }
 
@@ -2991,6 +3049,9 @@ struct PendingEndAction {
     current: TaskDTO,
     event: AutomationEvent,
     job: Option<AutomationJobContext>,
+    /// [`SavedEndRules::assign`].
+    #[serde(default)]
+    rule_assigns: bool,
     /// Each step with the name of the rule it comes from.
     steps: Vec<(String, AutomationAction)>,
 }
@@ -3072,6 +3133,8 @@ fn is_retryable(err: &LoTaRError) -> bool {
 }
 
 fn finish_end_action(path: &Path, storage: &mut Storage, config: &ResolvedConfig, pending: &mut PendingEndAction) -> LoTaRResult<()> {
+    // From here on the checkpoint runs them, also after an exit.
+    hold_only_outcome(&storage.root_path, pending);
     while let Some((rule, step)) = pending.steps.first() {
         let context = AutomationActionContext {
             event: pending.event,
@@ -3160,12 +3223,13 @@ fn apply_durable_end_action(
     current: &TaskDTO,
     config: &ResolvedConfig,
     actions: &[(String, AutomationAction)],
+    rule_assigns: bool,
     context: &AutomationActionContext,
     key: &str,
 ) -> LoTaRResult<()> {
     let tasks_dir = storage.root_path.clone();
     let path = end_action_path(&tasks_dir, key);
-    let fresh = PendingEndAction { current: current.clone(), event: context.event, job: context.job.clone(), steps: end_action_steps(actions) };
+    let fresh = PendingEndAction { current: current.clone(), event: context.event, job: context.job.clone(), rule_assigns, steps: end_action_steps(actions) };
     let keep = |err: LoTaRError, pending: PendingEndAction| {
         if !is_storage_full(&err) {
             return err;
@@ -3185,8 +3249,6 @@ fn apply_durable_end_action(
         }
         fresh
     };
-    // From here on the checkpoint runs them, also after an exit.
-    drop_held_job_end(&tasks_dir, key);
     finish_end_action(&path, storage, config, &mut pending)
 }
 
@@ -3511,9 +3573,9 @@ fn apply_action_steps(
 /// assigned to it. When an end rule assigns the ticket, that hand-back
 /// (its status and assignee) is dropped and the rule decides (owner
 /// 2026-11-14, DEV-528). `None` when nothing is left to apply.
-fn without_agent_reporter_hand_back(outcome: crate::api_types::JobOutcome, task: &TaskDTO, rule_assigns: bool) -> Option<crate::api_types::JobOutcome> {
+fn without_agent_reporter_hand_back(outcome: crate::api_types::JobOutcome, reporter: Option<&str>, rule_assigns: bool) -> Option<crate::api_types::JobOutcome> {
     let to_agent_reporter = outcome.assignee.as_deref().is_some_and(|assignee| {
-        task.reporter.as_deref().is_some_and(|reporter| reporter.eq_ignore_ascii_case(assignee))
+        reporter.is_some_and(|reporter| reporter.eq_ignore_ascii_case(assignee))
             && crate::config::types::AgentRunnerKind::NAMES.iter().any(|runner| runner.eq_ignore_ascii_case(assignee))
     });
     if rule_assigns && to_agent_reporter { None } else { Some(outcome) }

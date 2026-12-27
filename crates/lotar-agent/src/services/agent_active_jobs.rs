@@ -522,11 +522,11 @@ pub fn reopen_outcome(tasks_dir: &Path, job_id: &str, keep: impl FnOnce(JobOutco
     }
 }
 
-/// End the job's guard and hand back its recorded outcome. The record goes
-/// first, so a change made from now on applies directly instead of being
-/// recorded for a job that no longer reads it. A change that checked for
-/// the job before that and records its outcome after the read below is
-/// refused by [`record_outcome`] and applied directly by its caller.
+/// End the job's guard and hand back its recorded outcome. A change that
+/// records its outcome after the read below is refused by [`record_outcome`]
+/// and applied directly by its caller. The record goes last: a process that
+/// exits before the outcome is saved as pending leaves it to the takeover
+/// (DEV-2045).
 ///
 /// The outcome stays on disk as pending until [`settle_outcome`] (DEV-467):
 /// if its end can't apply it, or its process dies first, a later worker or
@@ -536,12 +536,13 @@ pub fn reopen_outcome(tasks_dir: &Path, job_id: &str, keep: impl FnOnce(JobOutco
 pub fn end_and_take_outcome(tasks_dir: &Path, job_id: &str, ticket_id: &str, keep: impl FnOnce(JobOutcome) -> Option<JobOutcome>) -> Option<JobOutcome> {
     let name = safe_name(job_id)?;
     let dir = dir(tasks_dir);
-    let _ = std::fs::remove_file(dir.join(format!("{name}.json")));
+    let record = dir.join(format!("{name}.json"));
     let _lock = lock_outcome(&dir, name);
     mark_ended(&dir, name);
     let path = dir.join(format!("{name}.outcome.json"));
     let Some(outcome) = read_outcome(&path).and_then(keep) else {
         let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(record);
         return None;
     };
     let pending = PendingOutcome {
@@ -554,6 +555,7 @@ pub fn end_and_take_outcome(tasks_dir: &Path, job_id: &str, ticket_id: &str, kee
     if write_pending(&dir, name, &pending).is_ok() {
         let _ = std::fs::remove_file(&path);
     }
+    let _ = std::fs::remove_file(record);
     Some(outcome)
 }
 

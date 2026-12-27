@@ -145,8 +145,26 @@ fn a_job_whose_log_ended_is_not_taken_over() {
     assert!(events.is_empty(), "nothing is added to the ended job's log: {events:?}");
 }
 
-/// DEV-2039: a process that exits (an upgrade) after it logged a job's end, before the end rules ran, leaves them and
-/// the outcome recorded during the job to the next process; an end that wasn't cut off runs them itself, once.
+/// Where the process exits once it logged a job's end.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum EndExit {
+    Never,
+    BeforeRules,
+    /// Once the end rules' checkpoint is saved, after this many of their steps.
+    AfterSteps(u32),
+}
+
+/// Unwinds as an exit would leave the disk: at the end's step after `steps` others.
+fn exit_after_steps(steps: u32) {
+    crate::services::automation_service::action_read_barrier::install(move || match steps.checked_sub(1) {
+        Some(left) => exit_after_steps(left),
+        None => panic!("the process exits here"),
+    });
+}
+
+/// DEV-2039, DEV-2045: a process that exits (an upgrade) after it logged a job's end, before or while the end rules
+/// run, leaves the rest of them and the outcome recorded during the job to the next process; an end that wasn't cut
+/// off runs them itself, once. A paused job's outcome is its retry's.
 #[test]
 fn end_rules_an_exit_cut_off_run_once_in_the_next_process() {
     use crate::services::agent_active_jobs;
@@ -156,17 +174,25 @@ fn end_rules_an_exit_cut_off_run_once_in_the_next_process() {
         std::env::set_var("LOTAR_AGENT_QUEUE_DIR", tmp.path().join("queue"));
         std::env::set_var("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
     }
-    let hooks = ["completed", "failed", "cancelled"].map(|end| format!("        job_{end}:\n          comment: {end} ${{{{agent.job_id}}}}\n")).concat();
-    fs::write(tasks_dir.join("automation.yml"), format!("automation:\n  rules:\n    - name: End\n      on:\n{hooks}")).expect("rules");
+    let hooks =
+        ["completed", "failed", "cancelled", "paused"].map(|end| format!("        job_{end}:\n          comment: {end} ${{{{agent.job_id}}}}\n")).concat();
+    let assign = "    - name: Assign\n      when:\n        reporter: claude\n      on:\n        job_completed:\n          set:\n            assignee: qa\n";
+    fs::write(tasks_dir.join("automation.yml"), format!("automation:\n  rules:\n    - name: End\n      on:\n{hooks}{assign}")).expect("rules");
     let config = crate::config::resolution::config_for_project(&tasks_dir, Some("AJB")).expect("config");
     let workspace = tasks_dir.parent().expect("workspace").to_path_buf();
     let logs_dir = tasks_dir.join(crate::services::agent_log_service::DEFAULT_LOGS_DIR).to_string_lossy().to_string();
 
-    for (end, cut_off) in ["completed", "failed", "cancelled"].into_iter().flat_map(|end| [(end, true), (end, false)]) {
-        let case = format!("{end}, cut off: {cut_off}");
-        let task = crate::api_types::TaskCreate { title: case.clone(), project: Some("AJB".into()), ..Default::default() };
+    // The steps: an empty patch, the comment, and for claude's tickets the assignee.
+    let exits = [EndExit::Never, EndExit::BeforeRules, EndExit::AfterSteps(0), EndExit::AfterSteps(1), EndExit::AfterSteps(2)];
+    let mut cases: Vec<_> = ["completed", "failed", "cancelled"].into_iter().flat_map(|end| exits.map(|exit| (end, exit, "ann", Some("bob")))).collect();
+    cases.extend([EndExit::Never, EndExit::BeforeRules].map(|exit| ("paused", exit, "ann", None)));
+    // A hand-back to an agent as reporter gives way to the rule's assignee, also once that rule ran (DEV-528).
+    cases.extend(exits.into_iter().chain([EndExit::AfterSteps(3)]).map(|exit| ("completed", exit, "claude", Some("qa"))));
+    for (number, (end, exit, reporter, assignee)) in cases.into_iter().enumerate() {
+        let case = format!("{end}, exit: {exit:?}, reporter: {reporter}");
+        let task = crate::api_types::TaskCreate { title: case.clone(), project: Some("AJB".into()), reporter: Some(reporter.into()), ..Default::default() };
         let ticket = TaskService::create(&mut Storage::new(&tasks_dir), task).expect("ticket").id;
-        let job_id = format!("job-dev2039-{end}-{cut_off}");
+        let job_id = format!("job-dev2039-{number}");
         let mut state = unit_job_state(&job_id);
         state.record.ticket_id = ticket.clone();
         state.record.tasks_dir = tasks_dir.clone();
@@ -190,32 +216,42 @@ fn end_rules_an_exit_cut_off_run_once_in_the_next_process() {
         let record =
             agent_active_jobs::ActiveJob { ticket_id: ticket.clone(), runner: "command".into(), session_id: None, ..orphan_record(&job_id, None, false) };
         agent_active_jobs::register(&tasks_dir, &record);
-        let outcome = crate::api_types::JobOutcome { holder: job_id.clone(), assignee: Some("bob".into()), ..Default::default() };
+        let recorded = if reporter == "claude" { "claude" } else { "bob" };
+        let outcome = crate::api_types::JobOutcome { holder: job_id.clone(), assignee: Some(recorded.into()), ..Default::default() };
         agent_active_jobs::record_outcome(&tasks_dir, &outcome).expect("outcome");
 
-        exit_fault::set_before_end_rules(cut_off);
-        match end {
+        exit_fault::set_before_end_rules(exit == EndExit::BeforeRules);
+        if let EndExit::AfterSteps(steps) = exit {
+            exit_after_steps(steps);
+        }
+        let ended = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match end {
             "completed" => finalize_job(&job_id, &ticket, Some(0), &[], &tasks_dir, &config),
-            "failed" => end_unfinished_job(&job_id, &ticket, "stalled", false, None, &tasks_dir),
+            "failed" | "paused" => end_unfinished_job(&job_id, &ticket, "stalled", end == "paused", None, &tasks_dir),
             _ => {
                 update_job(&job_id, |state| state.record.status = AgentJobStatus::Cancelled);
                 finalize_cancelled_job(&job_id);
             }
-        }
+        }));
         exit_fault::set_before_end_rules(false);
+        assert_eq!(ended.is_err(), matches!(exit, EndExit::AfterSteps(_)), "{case}: the exit");
         let task = || TaskService::get(&Storage::new(&tasks_dir), &ticket, None).expect("ticket");
         let ran = || task().comments.iter().filter(|comment| comment.text == format!("{end} {job_id}")).count();
-        assert_eq!(ran(), usize::from(!cut_off), "{case}: before the next process");
-        // Another process's look before the takeover leaves the end alone.
-        AutomationService::apply_pending_outcomes(&tasks_dir);
-        assert_eq!(ran(), usize::from(!cut_off), "{case}: a look without the takeover");
+        let before = usize::from(matches!(exit, EndExit::Never | EndExit::AfterSteps(2..)));
+        assert_eq!(ran(), before, "{case}: before the next process");
+        // Another process's look before the takeover runs only a saved checkpoint; without that look, the takeover runs it.
+        if exit != EndExit::AfterSteps(1) {
+            AutomationService::apply_pending_outcomes(&tasks_dir);
+            assert_eq!(ran(), usize::from(exit != EndExit::BeforeRules), "{case}: a look without the takeover");
+        }
         JOB_REGISTRY.lock().expect("registry").jobs.remove(&job_id);
 
         AgentJobService::recover_orphaned_jobs(&tasks_dir);
         AgentJobService::recover_orphaned_jobs(&tasks_dir);
 
         assert_eq!(ran(), 1, "{case}: {:?}", task().comments);
-        assert_eq!(task().assignee.as_deref(), Some("bob"), "{case}: the recorded outcome");
+        assert_eq!(task().assignee.as_deref(), assignee, "{case}: the recorded outcome");
+        let assigned = task().history.iter().flat_map(|entry| &entry.changes).filter(|change| change.field == "assignee").count();
+        assert_eq!(assigned, usize::from(assignee.is_some()), "{case}: applied once");
         assert!(agent_active_jobs::orphaned(&tasks_dir).is_empty(), "{case}: the record is gone");
         assert!(!crate::services::automation_service::holds_job_end(&tasks_dir, &job_id), "{case}: nothing is left of the end");
     }
