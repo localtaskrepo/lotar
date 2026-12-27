@@ -246,3 +246,39 @@ fn a_global_init_with_errors_fails_and_writes_nothing() {
         assert_eq!(tree(tmp.path()), before, "{args:?} changed files");
     }
 }
+
+/// DEV-1937: init shows each finding as `config validate` does: one sign in text, none inside a JSON message.
+#[test]
+fn init_shows_each_finding_with_one_sign() {
+    let foo = ["--states=Todo", "--default-status=Foo"];
+    let warning = ("⚠️  ", "default_status: ", "warning");
+    for (existing, args, (sign, field, status)) in [
+        (None, [&["--project=app"], &foo[..]].concat(), warning),
+        (None, [&["--global"], &foo[..]].concat(), warning),
+        (Some(("OTHER/config.yml", "issue:\n  priorities: []\n")), vec!["--project=app", "--copy-from=OTHER"], ("❌ ", "issue_priorities: ", "error")),
+        (Some(("config.yml", "strict_members: true\n")), vec!["--global", "--workflow=agent-pipeline", "--force"], ("❌ ", "members: ", "error")),
+    ] {
+        for dry_run in [&[][..], &["--dry-run"]] {
+            let init = |format: &[&str]| {
+                let tmp = TempDir::new().unwrap();
+                if let Some((file, content)) = existing {
+                    let path = tmp.path().join(".tasks").join(file);
+                    fs::create_dir_all(path.parent().unwrap()).unwrap();
+                    fs::write(path, content).unwrap();
+                }
+                let output = run(tmp.path(), &[&["init", "--yes"], &args[..], dry_run, format].concat());
+                assert_eq!(output.status.success(), status == "warning", "{args:?} {dry_run:?}: {output:?}");
+                stderr(&output)
+            };
+            let text = init(&[]);
+            assert!(text.lines().any(|line| line.starts_with(&format!("{sign}{field}"))), "{args:?} {dry_run:?}: {text}");
+
+            let json = init(&["--format=json"]);
+            let shown = json
+                .lines()
+                .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+                .any(|item| item["status"] == status && item["message"].as_str().is_some_and(|message| message.starts_with(field)));
+            assert!(shown, "{args:?} {dry_run:?}: {json}");
+        }
+    }
+}

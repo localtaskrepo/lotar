@@ -1,0 +1,59 @@
+title: lotar scan gives a ticket from a BUG or Chore comment the default type Feature
+status: Todo
+priority: Low
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T01:54:41.167198+00:00
+modified: 2026-12-27T01:59:03.541526+00:00
+effort: 3.69pt
+relationships:
+  related:
+  - DEV-1946
+description: |-
+  `lotar scan` treats the project's issue types as signal words, but the ticket it creates gets the default type. `// BUG: crashes on empty input` becomes a Feature, so it is missing from `type:Bug`, `has:bug` and the bug figures in Insights until someone corrects it.
+
+  **Seen** with `0.18.0-next.50` in a scratch project with default settings:
+
+  ```
+  // BUG: b      -> BE-1, type Feature
+  // Epic: e     -> BE-2, type Feature
+  // Chore: c    -> BE-3, type Feature
+  // FIXME: f    -> BE-4, type Feature
+  ```
+
+  `POST /api/scan/run` does the same. `docs/help/scan.md` doesn't say which type a ticket gets. An explicit `[type=Bug]` works.
+
+  This is a proposal by the spare pass, not a decision of the owner. DEV-287 stopped scans from taking the type from the git branch; this takes it only from the comment itself.
+
+  **Where:** the ticket is created in `crates/lotar-lib/src/services/scan_service.rs` (`task_type: inline_attrs.task_type`) and in `crates/lotar-lib/src/cli/handlers/scan_handler.rs` (`task_type: attrs.task_type`). Use one shared rule for both.
+
+  ## Done when
+
+  - [ ] A comment whose signal word is one of the project's issue types, in any letter case, creates a ticket of that type, spelled as in the config: `// BUG: x` gives Bug, `// chore: x` gives Chore. The names come from the project's config, never from the code.
+  - [ ] `[type=...]` in the comment wins over the signal word. An invalid value still fails that line, as now.
+  - [ ] Any other word gets the default type, as now: `TODO`, `FIXME`, `HACK`, `NOTE`, custom `scan.signal_words`, and `BUG` in a project without such a type.
+  - [ ] With `scan.enable_ticket_words: false`, a word that still matches because it is a signal word (`BUG`) follows the same rule.
+  - [ ] Comments that already carry a ticket ID change no ticket's type.
+  - [ ] CLI scan and REST scan (the Scan page) give the same result.
+  - [ ] Tests that fail before the change cover both, `[type=...]` winning, and a project with its own type names.
+  - [ ] `docs/help/scan.md` says which type a ticket gets.
+tags:
+- spare
+history:
+- at: 2026-12-27T01:54:54.851859+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.69pt
+- at: 2026-12-27T01:59:03.361884+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-27T01:59:03.541526+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

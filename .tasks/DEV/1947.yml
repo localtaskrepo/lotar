@@ -1,0 +1,62 @@
+title: lotar sprint add 2 --select puts ticket 2 and the found tickets into the active sprint instead of sprint 2
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T01:54:26.427425+00:00
+modified: 2026-12-27T01:56:30.807281+00:00
+effort: 2.25pt
+relationships:
+  related:
+  - DEV-1946
+description: |-
+  `lotar sprint add 2 --select '<query>'` ignores sprint 2: it takes the `2` as a ticket number, and puts that ticket and the ones the query finds into the active sprint. `move` and `remove` do the same. The command says so only in its result line and exits 0.
+
+  `docs/help/sprints.md` ("`sprint add`", "Naming a sprint") says a sprint may stand first, before the tasks: a keyword, `#N` (always a sprint), or a bare number when that sprint exists, and that the sprint wins over a ticket with the same number. `sprint add --help` says the task identifiers may be left out when `--select*` picks the tasks. `lotar release add 2 --select ...` does use release 2.
+
+  **Seen** with `0.18.0-next.50` in a scratch project: tickets GA-1 to GA-3 (GA-3 is Done), sprint 1 active, sprint 2 pending.
+
+  ```
+  $ lotar sprint add 2 --select status:Done
+  ✅ Attached sprint #1 (S1) to 2 task(s).      # GA-2 and GA-3; expected: GA-3 into sprint 2
+  $ lotar sprint remove 2 --select status:Done
+  ✅ Removed sprint #1 (S1) from 2 task(s).
+  $ lotar sprint add '#2' --select status:Done
+  ❌ Task identifier '#2' is invalid: expected PROJECT-NUMBER with a final numeric suffix
+  $ lotar sprint add next --select status:Done
+  ❌ Task identifier 'next' is invalid: ...
+  ```
+
+  **Cause:** `split_assignment_inputs` in `crates/lotar-lib/src/cli/handlers/sprint/assignment/manage.rs` returns a single positional as a task before it asks `likely_sprint_reference`, and doesn't know whether a `--select*` flag was given.
+
+  **Second flaw in the same place:** a selection that finds no ticket answers `Provide at least one task identifier via arguments or --select filters.`, although a filter was given. `lotar release add|move|remove` answers the same (`crates/lotar-tasks/src/services/release_service.rs`, also over REST with a `query`).
+
+  ## Done when
+
+  - [ ] `lotar sprint add|move|remove <ref> --select '<query>'`, with `<ref>` a keyword (`next`, `previous`, `prev`, `active`), `#N` or the bare number of an existing sprint, acts on that sprint and only on the tickets the query finds. The same with any `--select-*` flag alone.
+  - [ ] A single positional that is no such reference (`GA-1`, or `7` when there is no sprint 7) stays a ticket, added to those the query finds.
+  - [ ] `--sprint <ref>` still wins: with it every positional is a ticket.
+  - [ ] Without a `--select*` flag nothing changes: `lotar sprint add 2` still means ticket 2 and the active sprint.
+  - [ ] A selection that finds no ticket, with no ticket named, still changes nothing and exits 1, but says that no ticket matches the selection: `sprint` and `release` `add`, `move`, `remove`, in text and JSON, and REST release changes with a `query`. With neither a ticket nor a filter the present message stays.
+  - [ ] Tests that fail before the fix cover add, move and remove with a bare number, `#N` and a keyword, and the empty selection.
+  - [ ] `docs/help/sprints.md` says that the sprint can stand first with `--select` too.
+tags:
+- spare
+history:
+- at: 2026-12-27T01:54:46.345672+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt
+- at: 2026-12-27T01:56:29.699912+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-27T01:56:30.807281+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

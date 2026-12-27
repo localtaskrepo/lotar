@@ -10,6 +10,7 @@ use std::fs;
 use std::path::Path;
 
 use super::ConfigHandler;
+use super::validate::render_finding;
 use crate::config::manager::ConfigManager;
 use crate::config::types::{GlobalConfig, ProjectConfig, ResolvedConfig};
 use crate::config::validation::ConfigValidator;
@@ -212,11 +213,11 @@ fn check_global_config(tasks_root: &Path, cfg: &GlobalConfig, resolved: &Resolve
 
 fn report_validation(result: &ValidationResult, scope: &str, renderer: &OutputRenderer) -> LoTaRResult<()> {
     for w in &result.warnings {
-        renderer.emit_warning(w.to_string());
+        renderer.emit_raw_stderr(render_finding(renderer, w));
     }
     if result.has_errors() {
         for e in &result.errors {
-            renderer.emit_error(e.to_string());
+            renderer.emit_raw_stderr(render_finding(renderer, e));
         }
         return Err(format!("Generated {scope} configuration failed validation").into());
     }

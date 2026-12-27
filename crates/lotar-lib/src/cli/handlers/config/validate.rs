@@ -210,18 +210,18 @@ impl ConfigHandler {
                 if errors_only && error.severity != ValidationSeverity::Error {
                     continue;
                 }
-                emit_finding(renderer, error);
+                renderer.emit_raw_stdout(render_finding(renderer, error));
                 emit_cli_fix_hint(renderer, &scope, error);
             }
 
             if !errors_only {
                 for warning in &result.warnings {
-                    emit_finding(renderer, warning);
+                    renderer.emit_raw_stdout(render_finding(renderer, warning));
                     emit_cli_fix_hint(renderer, &scope, warning);
                 }
 
                 for info in &result.info {
-                    emit_finding(renderer, info);
+                    renderer.emit_raw_stdout(render_finding(renderer, info));
                 }
             }
         }
@@ -320,20 +320,19 @@ fn emit_unchecked_projects_hint(renderer: &OutputRenderer, tasks_dir: &Path, che
     ));
 }
 
-/// One finding: its text, or a JSON line like the other messages of the run.
-fn emit_finding(renderer: &OutputRenderer, finding: &ValidationError) {
+/// One finding: its text, which starts with its sign, or a JSON line like the other messages of the run.
+pub(super) fn render_finding(renderer: &OutputRenderer, finding: &ValidationError) -> String {
     if !matches!(renderer.format, OutputFormat::Json) {
-        renderer.emit_raw_stdout(finding);
-        return;
+        return finding.to_string();
     }
     let field = finding.field.as_ref().map(|field| format!("{field}: ")).unwrap_or_default();
     let fix = finding.fix_suggestion.as_ref().map(|fix| format!("\nSuggestion: {fix}")).unwrap_or_default();
     let message = format!("{field}{}{fix}", finding.message);
-    renderer.emit_raw_stdout(match finding.severity {
+    match finding.severity {
         ValidationSeverity::Error => renderer.render_error(message),
         ValidationSeverity::Warning => renderer.render_warning(message),
         ValidationSeverity::Info => renderer.render_info(message),
-    });
+    }
 }
 
 fn emit_cli_fix_hint(renderer: &OutputRenderer, scope: &ValidationScope, error: &ValidationError) {

@@ -1,11 +1,11 @@
 title: lotar task relationships remove with a mistyped ticket ID exits 0 and doesn't say the ticket is unknown
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T01:41:26.037634+00:00
-modified: 2026-12-27T01:49:57.062976+00:00
+modified: 2026-12-27T01:54:37.964516+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -65,8 +65,20 @@ comments:
       reason: merge runs them
     next: Review signed commit 8b6c290db, then merge through automation.
   job: job-20261227T014233.125Z-96
+- date: 2026-12-27T01:53:16.918844+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Inspected `8b6c290db` against `DEV-1944` ("Done when"), related tickets (`DEV-1941`, `DEV-1940`, `DEV-1943`), `mutate.rs`, `inventory.rs`, `useTaskRelationships.ts`, and recent `main` commits on the touched files.
+    - `crates/lotar-tasks/src/services/relationships/mutate.rs` validates `source` and `target` via `inventory.active_local` only when `after.remove(&e)` finds no stored link, preserving dangling-link removal from either side, valid no-op `changed: false`, and the separate `mutate_cross_repo` path.
+    - Regression tests cover unknown source and target across CLI, REST, and MCP without writing; `docs/help/task.md`, `docs/help/api-quick-reference.md`, `docs/help/mcp-tools.md`, and `docs/openapi.json` match the behavior.
+    - Reran `node ~/Development/standards/scripts/worktree.ts create`, `git merge-tree --write-tree main HEAD` (clean), `npm run lint` (passed), `npm run test:changed` (4 passed), `npm run test:ui -- view/__tests__/TaskRelationships.spec.ts view/__tests__/TaskPanel.integration.spec.ts` (43 passed), and `cargo nextest run --cargo-profile dev -E 'test(/relationship/)'` (passed).
+    - No findings; no follow-up tickets filed. Clean worktree.
+  job: job-20261227T015000.501Z-110
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5bb15b9ef466b02991d6808ec042159be584bfc95b94331de79f32941f02c51e
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A805e873e2200971c0943cd7ec60349c632482eb172158c1faa5f635ec1cbc84e
 description: |-
   Removing a link with a wrong ticket ID looks like a success: the real link stays, and nothing names the mistake. Found in the spare pass DEV-1941.
 
@@ -136,4 +148,27 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1943"]}'
+- at: 2026-12-27T01:51:03.256075+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A805e873e2200971c0943cd7ec60349c632482eb172158c1faa5f635ec1cbc84e
+- at: 2026-12-27T01:54:08.305627+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, review-passed
+- at: 2026-12-27T01:54:37.964516+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, spare, review-passed
+    new: cli, spare
 fix_provider: codex

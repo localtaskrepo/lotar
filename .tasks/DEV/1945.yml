@@ -1,16 +1,49 @@
 title: lotar config set prints validation warnings with the sign twice (⚠️  ⚠️)
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T01:41:27.855672+00:00
-modified: 2026-12-27T01:42:34.550631+00:00
+modified: 2026-12-27T01:56:08.230501+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1941
   - DEV-1937
+comments:
+- date: 2026-12-27T01:55:48.288536+00:00
+  author: claude
+  text: |-
+    **`lotar config set` now prints each validation warning with one sign, as `lotar config validate` does.**
+
+    - Covers `--dry-run`, saved and nothing changed, for a project and `--global`. The `💡 Suggestion` line stays.
+    - It uses `render_finding` from DEV-1937, not a second way of printing. Warnings still go to stderr.
+    - With `--format json` the sign inside `message` is gone too, and the fix reads `Suggestion:`, as in DEV-1937.
+    - New test `dev1945_config_set_shows_each_warning_with_one_sign` in `crates/lotar-lib/tests/dev102_config_noop_test.rs` checks the three cases in both scopes, text and JSON. Before the fix it failed on `⚠️  ⚠️  default_priority`.
+    - Overlap: DEV-1937 is not on `main` yet, so this branch sits on its rebased commit `bd2d7a699`. Review only `39dbd269c`; once DEV-1937 lands, a rebase drops the shared commit.
+    - The checks ran before the last rebase; the code afterwards is identical (only ticket files differ), and the three closest tests passed again.
+    - No guidance correction needed.
+  report:
+    commits:
+    - hash: 39dbd269c
+      what: config set prints each validation warning with one sign
+    checks:
+    - command: cargo nextest run -E 'test(/config/) or test(/init/) or test(/validate/)'
+      result: passed
+      reason: 580 tests
+    - command: npm run lint
+      result: passed
+      reason: its parts run separately, all 7
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261227T014234.873Z-97
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A95a3708d3264835d240af2aba1a3774675ff75a0096e71444528f60d4a631346
 description: |-
   `lotar config set` prints each validation warning with its sign twice. DEV-1937 fixes the same in `lotar init`; its branch (`662391111`) doesn't touch `config set`. Found in the spare pass DEV-1941 with `0.18.0-next.50`.
 
@@ -21,10 +54,10 @@ description: |-
   `crates/lotar-lib/src/cli/handlers/config/set.rs` turns each warning into text with `to_string()`, which already starts with the sign, and passes it to `renderer.emit_warning`, which adds one. It does so in three places: `--dry-run`, nothing changed, and saved.
 
   ## Done when
-  - [ ] `lotar config set` prints each validation warning with one sign, as `lotar config validate` does, in all three cases, for a project and with `--global`.
-  - [ ] It uses the same way of printing as DEV-1937, not a second one.
-  - [ ] The `💡 Suggestion` line stays.
-  - [ ] A test that failed before the fix checks the output of the three cases.
+  - [x] `lotar config set` prints each validation warning with one sign, as `lotar config validate` does, in all three cases, for a project and with `--global`.
+  - [x] It uses the same way of printing as DEV-1937, not a second one.
+  - [x] The `💡 Suggestion` line stays.
+  - [x] A test that failed before the fix checks the output of the three cases.
 tags:
 - cli
 - spare
@@ -45,3 +78,29 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T01:51:20.264260+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T01:51:30.727610+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A95a3708d3264835d240af2aba1a3774675ff75a0096e71444528f60d4a631346
+- at: 2026-12-27T01:55:47.068169+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +4 -4 lines
+- at: 2026-12-27T01:56:08.230501+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude
