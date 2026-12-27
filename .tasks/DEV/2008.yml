@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T06:24:03.295461+00:00
-modified: 2026-12-27T06:38:37.372178+00:00
+modified: 2026-12-27T06:53:17.497601+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -91,6 +91,7 @@ description: |-
   - [x] `docs/help/usage.md` describes the status and no longer asks the reader to compare the times for the table.
 tags:
 - spare
+- job-paused
 history:
 - at: 2026-12-27T06:24:03.956670+00:00
   actor: claude
@@ -161,4 +162,10 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-27T06:53:17.497601+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, job-paused
 fix_provider: claude

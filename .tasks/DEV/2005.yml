@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T06:19:48.519863+00:00
-modified: 2026-12-27T06:25:46.851805+00:00
+modified: 2026-12-27T06:53:59.616925+00:00
 effort: 2.23pt
 relationships:
   related:
@@ -61,9 +61,36 @@ comments:
 
     - I did not check that `cargo nextest -p lotar-lib` also fails to compile on `main`: "same on main" was an assumption. The diff touches no features or test imports, so it is unlikely to come from this change. The workspace run the merge uses compiles and passes.
   job: job-20261227T062329.675Z-10
+- date: 2026-12-27T06:53:58.267154+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: `git push` was refused, and a second try can't help: `origin/main` has commits the local branch lacks:
+    ```
+    e109e00c0 DEV-2005 MCP task_list past the last page says 'Showing tasks 0–2 of 2 (page 2 of 1)' although it returns none
+    ```
+    The push printed last:
+    ```
+    pre-push: merge/<ID> push for CI; CI runs the checks.
+    To github.com:localtaskrepo/lotar.git
+     ! [rejected]            main -> main (non-fast-forward)
+    error: failed to push some refs to 'github.com:localtaskrepo/lotar.git'
+    hint: Updates were rejected because the tip of your current branch is behind
+    hint: its remote counterpart. If you want to integrate the remote changes,
+    hint: use 'git pull' before pushing again.
+    hint: See the 'Note about fast-forwards' in 'git push --help' for details.
+    ```
+
+    - `agent/DEV-2005` was in `main` already, but not pushed: took the steps an earlier merge left
+    - Amended the pending `.tasks` changes into the merged commit: `ba130c03b76b`
+  report:
+    commits:
+    - hash: e109e00c0
+      what: DEV-2005 MCP task_list past the last page says 'Showing tasks 0–2 of 2 (page 2 of 1)' although it returns none
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4826fc0723e18157903250bdbac96e126dc96467754fc8b400583a4766ce264a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A32870c93b2ff1862e45ecd0f0b17b0c777976577512ef9c31c8279c1481021bb
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2ea34cbdad2c5addec05369fc5aa78b4520e5070387059dc0d60f293f797a6a5
 description: |-
   MCP `task_list` with a cursor at or past the end returns no tasks, but its `message` says it shows some, on a page that doesn't exist. An agent that reads the message may take the empty page for a full one.
 
@@ -85,6 +112,7 @@ description: |-
   - [x] A test that failed before the fix covers a cursor equal to `total` and one above it.
 tags:
 - spare
+- job-paused
 history:
 - at: 2026-12-27T06:19:49.363081+00:00
   actor: claude
@@ -155,4 +183,15 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-27T06:53:17.626063+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, job-paused
+- at: 2026-12-27T06:53:59.616925+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2ea34cbdad2c5addec05369fc5aa78b4520e5070387059dc0d60f293f797a6a5
 fix_provider: claude
