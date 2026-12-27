@@ -92,6 +92,8 @@ lotar config templates
 
 Prints the built-in workflow presets (`default`, `agile`, `kanban`) and the templates (`agent-pipeline`, `agent-reviewed`, `agent-team`, `jira`, `github`, `jira-github`) along with the scaffolds each one implies.
 
+`--format json` prints one object with `status`, `presets` and `templates`, both lists of `{name, description}`.
+
 ### validate
 Validate configuration files for errors and warnings.
 
@@ -115,7 +117,8 @@ lotar config normalize [--global] [--project=PREFIX] [--write]
 ```
 Options:
 - Without `--write`, prints the canonical YAML for each target and leaves files untouched.
-- With `--write`, rewrites every targeted config and reports how many files changed.
+  - `--format json` prints one object with `status` and `files`, a list of `{scope, prefix, path, would_change, yaml}`. `scope` is `global` or `project`, `prefix` is the project's (null for `global`), `would_change` says whether `--write` would rewrite the file, and `yaml` is the canonical YAML as a string. The list is empty when there is no config file. Warnings and errors go to stderr.
+- With `--write`, rewrites every targeted config and reports how many files changed. `--format json` prints one JSON message per line.
 - `--project` expects the project prefix/directory name. When omitted (and `--global` is also omitted) the command normalizes the global config plus every project directory that already contains a config file.
 - Passing `--global` alone only touches `.tasks/config.yml` if it exists.
 

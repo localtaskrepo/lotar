@@ -1,7 +1,7 @@
 use super::ConfigHandler;
 use crate::config::types::{GlobalConfig, ProjectConfig};
 use crate::errors::LoTaRResult;
-use crate::output::OutputRenderer;
+use crate::output::{OutputFormat, OutputRenderer};
 use crate::workspace::TasksDirectoryResolver;
 use std::path::{Path, PathBuf};
 
@@ -62,6 +62,12 @@ impl ConfigHandler {
             files.push(ConfigFile { label: format!("project:{}", prefix), path, current, canonical, parsed: Parsed::Project(prefix, Box::new(parsed)) });
         }
 
+        if !write && matches!(renderer.format, OutputFormat::Json) {
+            let files: Vec<serde_json::Value> = files.iter().map(ConfigFile::preview).collect();
+            renderer.emit_json(&serde_json::json!({ "status": "success", "files": files }));
+            return Ok(());
+        }
+
         if files.is_empty() {
             renderer.emit_info("No configuration files found to normalize");
             return Ok(());
@@ -102,6 +108,23 @@ struct ConfigFile {
     current: String,
     canonical: String,
     parsed: Parsed,
+}
+
+impl ConfigFile {
+    /// Its entry in the JSON object of a run without `--write`.
+    fn preview(&self) -> serde_json::Value {
+        let (scope, prefix) = match &self.parsed {
+            Parsed::Global(_) => ("global", None),
+            Parsed::Project(prefix, _) => ("project", Some(prefix)),
+        };
+        serde_json::json!({
+            "scope": scope,
+            "prefix": prefix,
+            "path": self.path.display().to_string(),
+            "would_change": self.current != self.canonical,
+            "yaml": self.canonical,
+        })
+    }
 }
 
 enum Parsed {
