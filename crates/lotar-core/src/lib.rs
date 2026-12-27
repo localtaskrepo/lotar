@@ -12,6 +12,7 @@ pub mod config;
 pub mod env;
 pub mod errors;
 pub mod output;
+pub mod own_writes;
 pub mod project;
 pub mod rule_changes;
 pub mod scanner;

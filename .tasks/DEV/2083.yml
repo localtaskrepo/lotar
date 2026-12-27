@@ -1,17 +1,17 @@
 title: 'docs/help/mcp-tools.md: three lines about sprint_backlog stand under sprint_reorder, and sprint_add''s action values are wrong'
-status: Merging
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T14:06:38.146681+00:00
-modified: 2026-12-27T14:48:53.579639+00:00
+modified: 2026-12-27T14:51:27.260023+00:00
 effort: 1.65pt
 relationships:
   related:
   - DEV-2081
   - DEV-2068
   - DEV-2075
+  - DEV-2080
 comments:
 - date: 2026-12-27T14:19:30.376624+00:00
   author: claude
@@ -83,6 +83,9 @@ comments:
       result: passed
       reason: CI https://github.com/localtaskrepo/lotar/actions/runs/52123380722 on 8a7472a18
   job: job-20261227T142317.529Z-23
+- date: 2026-12-27T14:51:23.361904+00:00
+  author: automation
+  text: DEV-2083 is on main (`@localtaskrepo/lotar` at `47ac4d548`) and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad1caf8df779bb63db93d8ff31bf6be398b277660ac9d39c0c50ef341d6134eb0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A53e54daa2a54c6f0682229d894c3201256d7e9753b2ff68aecfb6fbf5711a6a5
@@ -103,7 +106,6 @@ description: |-
 tags:
 - spare
 - small-diff
-- live-pending
 history:
 - at: 2026-12-27T14:06:41.950708+00:00
   actor: claude
@@ -193,4 +195,32 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2075"]}'
+- at: 2026-12-27T14:49:25.923775+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2080"]}'
+- at: 2026-12-27T14:51:24.051872+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, small-diff, live-pending
+    new: spare, small-diff, live-closing
+- at: 2026-12-27T14:51:25.258463+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T14:51:27.028245+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T14:51:27.260023+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, small-diff, live-closing
+    new: spare, small-diff
 fix_provider: claude

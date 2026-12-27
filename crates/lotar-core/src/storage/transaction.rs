@@ -71,8 +71,9 @@ pub mod fault {
         static ON_PUBLISH: std::cell::RefCell<Option<Observer>> = const { std::cell::RefCell::new(None) };
     }
 
-    /// Calls `observer` with each file this thread's commits publish, right
-    /// after it reaches the disk and before the commit returns, until the
+    /// Calls `observer` with each file this thread's commits and single task
+    /// writes publish or remove, right after the change reaches the disk and
+    /// before the write returns, until the
     /// returned guard drops: a test sees what a file watcher could see then.
     pub fn on_publish(observer: impl FnMut(&std::path::Path) + 'static) -> PublishObserver {
         ON_PUBLISH.with(|cell| *cell.borrow_mut() = Some(Box::new(observer)));
@@ -430,6 +431,11 @@ impl MultiFileTransaction {
         };
         write_journal(&self.journal_path, &journal)?;
 
+        // Withdrawn again when this returns without success: rolled back.
+        let mut expected = crate::own_writes::Expected::default();
+        for write in &self.staged {
+            expected.add(Path::new(&write.relative), write.contents.as_ref().map(String::as_bytes));
+        }
         let fail_at = fault::take_fail_publish_at();
         let outcome = (|| -> LoTaRResult<()> {
             for (write_index, write) in self.staged.iter().enumerate() {
@@ -470,7 +476,10 @@ impl MultiFileTransaction {
         }
 
         match remove_journal(&self.journal_path) {
-            Ok(()) => Ok(()),
+            Ok(()) => {
+                expected.done();
+                Ok(())
+            }
             Err(removal_err) => {
                 // All writes were published, but nothing is acknowledged while
                 // the journal still exists: restore every file under the locks

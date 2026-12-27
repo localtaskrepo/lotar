@@ -1,12 +1,62 @@
 title: 'Spare pass (2026-12-25T07, round 69): repo health and quality for @localtaskrepo/lotar'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-27T14:25:49.546164+00:00
-modified: 2026-12-27T14:25:56.069907+00:00
+modified: 2026-12-27T14:53:00.782122+00:00
 effort: 1.65pt
+relationships:
+  related:
+  - DEV-2091
+  - DEV-2092
+  - DEV-123
+  - DEV-1423
+comments:
+- date: 2026-12-27T14:52:50.276036+00:00
+  author: claude
+  text: |-
+    Two small bugs filed, the main one about the preview of a push to Jira or GitHub; the security checks are clean. No code changed, so there is nothing to merge.
+
+    - **DEV-2091** (Low): `lotar push --dry-run` says every linked ticket would be updated, also when the real push changes nothing (2 updated against 0 in my test). For Jira it also warns that a person is skipped whom the real push finds.
+    - **DEV-2092** (Low): `lotar stats --until 14d` is refused, though the help offers `14d` for both `--since` and `--until`.
+    - **How tested:** the installed `0.18.0-next.61` in scratch projects: push and pull against a fake Jira server on this Mac, the changelog, and most `lotar stats` commands with backdated commits. The GitHub half of DEV-2091 comes from the code, not a run.
+
+    Looked at, not filed:
+    - **Changelog:** `lotar changelog HEAD~1..HEAD` fails with Git's raw "bad revision" message. The help asks for one commit, so I left it.
+    - **Dependencies:** 11 small npm updates, about 20 compatible Rust crate updates (such as `tokio` 1.55 and `ureq` 3.6.1) and `mermaid` 13 wait for your monthly pass; TypeScript 7 is DEV-123.
+    - **`repos.ts`:** `AGENTS.md` at its 8 KB limit, `.tasks/DEV/automation.yml` 4 commits behind standards, DEV-1423 past its due date.
+
+    Not covered: the web UI, REST and MCP calls, a real Jira or GitHub, hubs, agent jobs, test coverage, a full comparison of docs and code. I didn't run the skills `security`, `major-upgrades` and `doc-drift`; `deslop` needs a code diff.
+
+    Filed: DEV-2091, DEV-2092
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: GitHub alerts (Dependabot, code scanning, secret scanning)
+      result: passed
+      reason: 0 open
+    - command: npx knip
+      result: failed
+      reason: 8 unused exported types, known from earlier passes
+    - command: node scripts/repos.ts localtaskrepo/lotar
+      result: failed
+      reason: 3 known points, named in the comment
+    - command: CI on main
+      result: not_run
+      reason: QA, Coverage and CodeQL Advanced for the newest commit had not finished
+    - command: npm run lint, npm test, npm run smoke, scripts/scorecard.ts
+      result: not_run
+      reason: no code changed
+    next: None here; DEV-2091 and DEV-2092 wait for the planner
+  job: job-20261227T142556.796Z-26
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5350a8b5d8df994e2aa42197a4a9a11450622c6613f43319065a11ba0c690e15
 description: |-
   Spare-work pass (repo) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -38,3 +88,38 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T14:49:19.110494+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T14:49:20.420531+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5350a8b5d8df994e2aa42197a4a9a11450622c6613f43319065a11ba0c690e15
+- at: 2026-12-27T14:52:39.945167+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2091"]}'
+- at: 2026-12-27T14:52:40.906942+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2092"]}'
+- at: 2026-12-27T14:52:50.524598+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-1423"]}'
+- at: 2026-12-27T14:53:00.782122+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

@@ -1,0 +1,61 @@
+title: lotar completions install writes the scripts into the current folder when XDG_DATA_HOME, ZDOTDIR or ZSH is set but empty
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T15:16:02.289603+00:00
+modified: 2026-12-27T15:16:28.205643+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-1976
+  - DEV-2096
+description: |-
+  ## Problem
+
+  An environment variable that is set but empty should count as unset. `lotar completions install` does that for `XDG_CONFIG_HOME` (DEV-1976), but not for three others. The script then lands in the current folder, often a repository, and the command says `Installed`. The shell never finds it.
+
+  Seen with the installed `0.18.0-next.62`, in an empty scratch folder; the code on `main` is the same:
+
+  - `XDG_DATA_HOME= lotar completions install` creates `./bash-completion/completions/lotar`, `./zsh/site-functions/_lotar` and `./powershell/Scripts/lotar.ps1`
+  - `ZDOTDIR= lotar completions install` and `ZSH= lotar completions install` create `./completions/_lotar`
+
+  ## Cause
+
+  `default_install_path` in `crates/lotar-lib/src/cli/handlers/completions.rs` filters empty values only in its `config_home` closure. The other `std::env::var_os` reads use the value as it is.
+
+  ## Done when
+
+  - [ ] A failing test comes first, in `crates/lotar-lib/tests/completions_command_test.rs`: each of the three variables empty, with a temporary home folder and working directory
+  - [ ] Empty `XDG_DATA_HOME`: bash and powershell go under `$HOME/.local/share`, zsh to `$HOME/.zsh/completions/_lotar`
+  - [ ] Empty `ZDOTDIR` or `ZSH`: zsh takes the next location in the documented order (`ZDOTDIR`, `ZSH`, `XDG_DATA_HOME`, `$HOME/.zsh`)
+  - [ ] Nothing is written to the working directory in these cases
+  - [ ] Variables with a value work as before
+  - [ ] All reads share one helper instead of repeating the filter
+  - [ ] `docs/help/completions.md` says that an empty variable counts as unset
+tags:
+- cli
+- spare
+history:
+- at: 2026-12-27T15:16:03.338148+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T15:16:11.141837+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2096"]}'
+- at: 2026-12-27T15:16:28.021873+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-27T15:16:28.205643+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

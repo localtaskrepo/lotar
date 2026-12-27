@@ -1,0 +1,53 @@
+title: 'Spare pass (2026-12-25T07, round 72): repo health and quality for @localtaskrepo/lotar'
+status: InProgress
+priority: Low
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T15:16:31.414465+00:00
+modified: 2026-12-27T15:16:45.695753+00:00
+effort: 1.65pt
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af98353a16a130cba384fcaeb7a96a1cbf5d6c1cd6b7b6a0757405e44e57d5ea6
+description: |-
+  Spare-work pass (repo) for `~/Development/@localtaskrepo/lotar` (STD-1255).
+
+  - Reuse existing checks and skills first: `scripts/repos.ts`, `scripts/scorecard.ts`, skills `security`, `major-upgrades`, `doc-drift` and `deslop`.
+  - Look for test gaps, simplify/deslop targets, doc drift, security alerts and dependency freshness.
+  - File up to 3 normal agent tickets (unassigned Todo, clear `## Done when`, no `spare` or `urgent` tag) so they feed the planner.
+  - Do not change code, deploy, publish or send external messages in this pass.
+  - Skip anything already covered by an open ticket.
+  - End your closing comment with `Filed: <ID>, <ID>` (or `Filed: none`), then close this ticket with `lotar status <ID> Done` and `lotar assignee <ID> --clear`.
+tags:
+- spare-pass
+- spare
+custom_fields:
+  finding: spare-pass:2026-12-25T07:repo:@localtaskrepo_lotar:72
+history:
+- at: 2026-12-27T15:16:32.357501+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare-pass
+    new: spare-pass, spare
+- at: 2026-12-27T15:16:32.424903+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.65pt
+- at: 2026-12-27T15:16:32.553773+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T15:16:44.096992+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T15:16:45.695753+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af98353a16a130cba384fcaeb7a96a1cbf5d6c1cd6b7b6a0757405e44e57d5ea6

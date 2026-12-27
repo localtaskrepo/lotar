@@ -240,7 +240,7 @@ pub(super) fn process_watch_batch(
     hub: Option<&crate::routes::hub::Hub>,
 ) {
     let mut projects: Vec<String> = Vec::new();
-    let mut tasks: Vec<(String, PathBuf)> = Vec::new();
+    let mut tasks: Vec<(String, PathBuf, PathBuf)> = Vec::new();
     let mut sprints: Vec<Option<u32>> = Vec::new();
     let mut config_projects: Vec<Option<String>> = Vec::new();
 
@@ -337,14 +337,16 @@ pub(super) fn process_watch_batch(
         }
         if let Some(task) = crate::storage::layout::parse_relative(relative) {
             let id = task.id();
-            if !tasks.iter().any(|(known, _)| *known == id) {
-                tasks.push((id, path.clone()));
-            }
+            tasks.push((id, relative.to_path_buf(), path.clone()));
         }
     }
 
-    for (id, path) in &tasks {
-        emit_watched_task(tasks_dir, id, path);
+    // One announcement per task, also for one that moved between two files.
+    let mut told: HashSet<&str> = HashSet::new();
+    for (id, relative, path) in &tasks {
+        if !told.contains(id.as_str()) && emit_watched_task(tasks_dir, id, relative, path) {
+            told.insert(id);
+        }
     }
     for container in sprints {
         emit_watched_sprint(tasks_dir, container, order_snapshots, sprint_members);
@@ -406,31 +408,37 @@ fn file_fingerprint(path: &Path) -> u64 {
 
 /// Announce a changed task file: deleted, unreadable, or updated. The
 /// file is parsed directly (no full task lookup), and a change this server
-/// already announced with a full DTO is not repeated.
-fn emit_watched_task(tasks_dir: &Path, id: &str, path: &Path) {
+/// announces itself is not repeated. Whether it announced something.
+fn emit_watched_task(tasks_dir: &Path, id: &str, relative: &Path, path: &Path) -> bool {
     let emit = |kind: &str| {
         crate::api_events::emit(&crate::api_events::ApiEvent { kind: kind.to_string(), data: serde_json::json!({ "id": id }) });
     };
     let content = match fs::read_to_string(path) {
         Ok(content) => content,
         Err(_) => {
+            if !path.exists() && crate::own_writes::is_echo(id, relative, None, None) {
+                return false;
+            }
             // Moved into or out of `@archive` (or another folder): still
             // stored somewhere means updated, not deleted.
             let still_stored = crate::storage::TaskId::parse(id).is_ok_and(|parsed| !parsed.locate(tasks_dir).is_empty());
             emit(if still_stored { "task_updated" } else { "task_deleted" });
-            return;
+            return true;
         }
     };
     match crate::utils::yaml::from_str::<crate::storage::task::Task>(&content) {
         Ok(task) => {
-            if !crate::api_events::is_own_task_write(id, &task.modified) {
+            let echo = crate::own_writes::is_echo(id, relative, Some(content.as_bytes()), Some(task.shown_modified()));
+            if !echo {
                 emit("task_updated");
             }
+            !echo
         }
         Err(err) => {
             // task_error for the notification, task_updated so UIs refresh.
             crate::api_events::emit_task_error(id, &err.to_string());
             emit("task_updated");
+            true
         }
     }
 }
@@ -468,7 +476,13 @@ fn emit_watched_sprint(
     });
     let mut changed: Vec<&String> = before.symmetric_difference(&now).collect();
     changed.sort();
+    let relative = PathBuf::from("@sprints").join(format!("{sprint_id}.yml"));
+    let content = fs::read(tasks_dir.join(&relative)).ok();
     for id in changed {
+        // The ticket's own event shows its sprints, or that it is gone.
+        if crate::own_writes::is_echo(id, &relative, content.as_deref(), None) {
+            continue;
+        }
         crate::api_events::emit(&crate::api_events::ApiEvent { kind: "task_updated".into(), data: serde_json::json!({ "id": id }) });
     }
     match order {

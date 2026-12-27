@@ -1,18 +1,235 @@
 title: 'Red text (overdue tickets, errors) is hard to read in the default light theme: 3.6:1 to 3.8:1, below the 4.5:1 minimum'
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-27T14:25:07.831282+00:00
-modified: 2026-12-27T14:42:43.586026+00:00
+modified: 2026-12-27T14:59:41.858894+00:00
 effort: 2.22pt
 relationships:
+  blocks:
+  - DEV-2094
   related:
   - DEV-2087
   - DEV-1804
+  - DEV-2076
+  - DEV-2080
+  - DEV-2094
+  - DEV-2089
+  - DEV-2085
+comments:
+- date: 2026-12-27T14:52:42.227679+00:00
+  author: claude
+  text: |-
+    Red text is now readable: an overdue ticket on the Calendar in the default light theme measures at least 4.5:1 (it was 3.76:1). Danger text in every theme computes to 5.36:1 or more on the page and card backgrounds.
+
+    - **Changed:** 64 rules that colour text use `--color-danger-strong`. The private alias `--danger` in `view/styles.css` had no user left and is gone. No theme colour value changed.
+    - **Check:** `scripts/check-theme-contrast.mjs` tests danger-strong on `--color-bg` and `--color-surface` (minimum 4.5), light and dark, all 32 combinations.
+    - **Test:** `smoke/tests/ui.overdue-contrast.smoke.spec.ts` failed before the fix (3.763:1) and passes now.
+    - **Keep `--color-danger`, icons:** `.stat-tile__icon`, `.bar-list__alert`, and the hover (or focus) of `.sprint-delete-button`, `.release-delete-button`, `.task-panel__sprint-chip-remove`, `.task-panel-releases__remove`, `.rule-dialog__remove`
+    - **Keep `--color-danger`, borders and fills:** borders in `AgentJobs.vue`, `AgentJobLog.vue`, `FilterBar.vue`, `DependencyGraph.vue`; the overdue release pill in `Calendar.vue` (its text already mixes in the text colour)
+    - **Still under 4.5:1:** red text on a red-tinted chip in two optional themes, about 4.1 to 4.3 (paper red light, retro dark). It was lower before, and the ticket doesn't cover it.
+    - **Main:** merges without conflict (`git merge-tree`). DEV-2076 and DEV-2080 touched some of the same files and add no plain-red text. The checks ran on the branch, not on the merged result.
+    - **Not captured:** the less common error texts, such as the analytics dialog, bulk delete menu and attachments. They use the same colour variable.
+
+    **Screenshots** (demo data; the sync and scan errors are simulated failures; no sideways scroll at 390 px)
+
+    - **calendar**: light 1920 [before](attachment:calendar-before-light-1920.0e34b2528a7e2edbabbd5211cc712b79.webp) / [after](attachment:calendar-after-light-1920.8802eb85e3cf2414473dae96ce1e6119.webp); light 1440 [before](attachment:calendar-before-light-1440.21dd0754e754ff99bade2412cda72d28.webp) / [after](attachment:calendar-after-light-1440.4994c44a37c4926c59ed9c880be201f8.webp); light 390 [before](attachment:calendar-before-light-390.2620e7f117d9210dfc97819040be2f4a.webp) / [after](attachment:calendar-after-light-390.9d458ef7ad33322795209e5df791cd59.webp); dark 1920 [before](attachment:calendar-before-dark-1920.3d13ab55c338fa7b6c81906b7b5c59d7.webp) / [after](attachment:calendar-after-dark-1920.1823009770473f60a8dade851db9a599.webp); dark 1440 [before](attachment:calendar-before-dark-1440.e373ba6f092efee82291c124f905ab7b.webp) / [after](attachment:calendar-after-dark-1440.a6ac02cb095548113a6fbdb1e9f12de2.webp); dark 390 [before](attachment:calendar-before-dark-390.e103284aa1faa0928b389844642f6b0c.webp) / [after](attachment:calendar-after-dark-390.0005743c54b3937d0c570e1f99707d38.webp)
+    - **tasks**: light 1920 [before](attachment:tasks-before-light-1920.d24a5db52ac356ee60ed04fb97d3a344.webp) / [after](attachment:tasks-after-light-1920.21c4d3ffe6985d1e1fe2f193b154b8f4.webp); light 1440 [before](attachment:tasks-before-light-1440.d0c2003a302af62e96b39ddd56fd3a7b.webp) / [after](attachment:tasks-after-light-1440.a902431e06b4c5d055839632ec42904c.webp); light 390 [before](attachment:tasks-before-light-390.0aaaeb580d64b9e364e9d7f50b70b0c4.webp) / [after](attachment:tasks-after-light-390.6f7a53ef6da832bc70b2ba92e2749a3e.webp); dark 1920 [before](attachment:tasks-before-dark-1920.7ca706bf316ea8a63e1cc0c87fb5da2e.webp) / [after](attachment:tasks-after-dark-1920.21ba0c8b1ec7d74557431c8be4ec242d.webp); dark 1440 [before](attachment:tasks-before-dark-1440.9ce391107540a5d3502668741614e8c9.webp) / [after](attachment:tasks-after-dark-1440.955a32b5eef3f12ec25a3d89fd5c6bba.webp); dark 390 [before](attachment:tasks-before-dark-390.c7f4412c6bbfecc10d09974e0e284b11.webp) / [after](attachment:tasks-after-dark-390.13791d9b5c446ee0ec47664bf2d2df83.webp)
+    - **board**: light 1920 [before](attachment:board-before-light-1920.a36f7a79c41975bb443753678692de0d.webp) / [after](attachment:board-after-light-1920.087705c5452926c0ea9d3632365a34ba.webp); light 1440 [before](attachment:board-before-light-1440.61980d69828532e8be9f7e0a3dfa6c89.webp) / [after](attachment:board-after-light-1440.3e8dba46f5fb59cc704f05322d49c586.webp); light 390 [before](attachment:board-before-light-390.1a2a23c22a2ef3347dada92385956022.webp) / [after](attachment:board-after-light-390.18477781ae02bd62546c1dfb4a0bcd5b.webp); dark 1920 [before](attachment:board-before-dark-1920.f0f813020ba1082ea8de55f1c06f4254.webp) / [after](attachment:board-after-dark-1920.c3d9ce35f8c97414498f4ce6158fdb19.webp); dark 1440 [before](attachment:board-before-dark-1440.7aab11a89c97ae07b9e57c7a3eff953b.webp) / [after](attachment:board-after-dark-1440.3116b061ed4b3ff7c79891fc35f172ad.webp); dark 390 [before](attachment:board-before-dark-390.54a846a143edc64e47531296ceb135d3.webp) / [after](attachment:board-after-dark-390.513c4d79a76b45ed26997ca56e4e1308.webp)
+    - **panel**: light 1920 [before](attachment:panel-before-light-1920.b9e3cefecfc3f06e17d42af429952c21.webp) / [after](attachment:panel-after-light-1920.ac5f0cd0497bf23fa991da4334fd7ed0.webp); light 1440 [before](attachment:panel-before-light-1440.732cec3835ca793d95bd535539fe79ba.webp) / [after](attachment:panel-after-light-1440.0300b77b58e4e64ff669c90be65085e7.webp); light 390 [before](attachment:panel-before-light-390.37f892a87c334650b7b2d107c4fd7e8d.webp) / [after](attachment:panel-after-light-390.f44b09e686e5dbe7c35412280cef728f.webp); dark 1920 [before](attachment:panel-before-dark-1920.29cd53f4ee25ba0926660f9cda24da57.webp) / [after](attachment:panel-after-dark-1920.2b7f423a694081b7931a68bc915dd858.webp); dark 1440 [before](attachment:panel-before-dark-1440.bbe4ccba1a8c3705c901e2933a996a0b.webp) / [after](attachment:panel-after-dark-1440.2477260766524772d1a3d0521eea5923.webp); dark 390 [before](attachment:panel-before-dark-390.ccd3d378ece2d271824d89feeb5783e0.webp) / [after](attachment:panel-after-dark-390.3df62ab60ad78e21bc40591a0d63c060.webp)
+    - **dependencies**: light 1920 [before](attachment:dependencies-before-light-1920.d5a6e42583ee61635212ed69c1b2355e.webp) / [after](attachment:dependencies-after-light-1920.0cf9960e8724c2a3f3c5b215e58db8d0.webp); light 1440 [before](attachment:dependencies-before-light-1440.7e27749fcd5f90b5959d21341e691804.webp) / [after](attachment:dependencies-after-light-1440.defd993e1bda29f1db86d2596bdc77e8.webp); light 390 [before](attachment:dependencies-before-light-390.702e1bafef7ad708aadffe1c7725b6a0.webp) / [after](attachment:dependencies-after-light-390.72d54cfc4861f372f6f116b389bef46e.webp); dark 1920 [before](attachment:dependencies-before-dark-1920.19f67c774e78da506023e28bf7449c27.webp) / [after](attachment:dependencies-after-dark-1920.891abcd9f52ba804ab87ecdb459e07fa.webp); dark 1440 [before](attachment:dependencies-before-dark-1440.bc8875ec572124b56f3f9606c5eac403.webp) / [after](attachment:dependencies-after-dark-1440.ac966b8fa0ead95c7be9ef00cebe43da.webp); dark 390 [before](attachment:dependencies-before-dark-390.0fd2be516d613db908d62af37afd9606.webp) / [after](attachment:dependencies-after-dark-390.f006472c520858d4303b1301aa7d0a29.webp)
+    - **sprints**: light 1920 [before](attachment:sprints-before-light-1920.470ef97d24195c503a86bc2d78a7f63f.webp) / [after](attachment:sprints-after-light-1920.641634b79a0a2831d331cb87fb119d3d.webp); light 1440 [before](attachment:sprints-before-light-1440.e1c9bbe3ab3f73630cbea28cd1557341.webp) / [after](attachment:sprints-after-light-1440.09831e22df0027ae8c32d7d443dee78c.webp); light 390 [before](attachment:sprints-before-light-390.b2814776a435ffdfe5fb6b78fb67d3d6.webp) / [after](attachment:sprints-after-light-390.fa3e8b6804217fa4e01705e6f51cccd0.webp); dark 1920 [before](attachment:sprints-before-dark-1920.e287c688b6c67294b149a71ab03ae97a.webp) / [after](attachment:sprints-after-dark-1920.1e88f6ae91946615eba608c9c331eb5b.webp); dark 1440 [before](attachment:sprints-before-dark-1440.c9b4e6a5660d4e84fcf2798bd7bc1714.webp) / [after](attachment:sprints-after-dark-1440.c738fa1c0da7b4be0d0b43967ecde22d.webp); dark 390 [before](attachment:sprints-before-dark-390.2dca317a6ca65c72d3fe58f57cea2fbc.webp) / [after](attachment:sprints-after-dark-390.e718da6e1f5c58539a35f7af8b6215ad.webp)
+    - **releases**: light 1920 [before](attachment:releases-before-light-1920.a7b1b2e1e67fd4ba958fb89f0d3ec6cc.webp) / [after](attachment:releases-after-light-1920.e4c12a97196b2513d0c5a5aa1ee401d5.webp); light 1440 [before](attachment:releases-before-light-1440.60e9d85a6dc552474d50ffbc220f8f98.webp) / [after](attachment:releases-after-light-1440.26b0637ec7f00abfd54ded95b65ff124.webp); light 390 [before](attachment:releases-before-light-390.c6b9cac416ac95f5b54df3786d550ddc.webp) / [after](attachment:releases-after-light-390.6fdfde61237917217dfc2d181e041697.webp); dark 1920 [before](attachment:releases-before-dark-1920.cd9f26d6815c935ff4609e40c2bb0782.webp) / [after](attachment:releases-after-dark-1920.681e2bdd1fa1f45e038e4c6c234034db.webp); dark 1440 [before](attachment:releases-before-dark-1440.23d3c2cbfab0156b8df20a97b1a2988b.webp) / [after](attachment:releases-after-dark-1440.04ead45817343363181bea9aa3064a63.webp); dark 390 [before](attachment:releases-before-dark-390.ee8b0eca32cf1d7e6244caeca0b7f4ad.webp) / [after](attachment:releases-after-dark-390.130c377a3111aa0530cc7b74c88c8c0c.webp)
+    - **agents**: light 1920 [before](attachment:agents-before-light-1920.a6c84405ea5addbccb308433d1ee86c9.webp) / [after](attachment:agents-after-light-1920.261d7f0c726ca636b8a1a9ce054debf9.webp); light 1440 [before](attachment:agents-before-light-1440.3db0607ac189124e1a2084997318f6f7.webp) / [after](attachment:agents-after-light-1440.e6d3db56ec181a0ae9d87713ae008bf8.webp); light 390 [before](attachment:agents-before-light-390.f3fdf0401a4bab7ee3acb7474e5f23bd.webp) / [after](attachment:agents-after-light-390.8c633303da4942296d03b2b8c284213b.webp); dark 1920 [before](attachment:agents-before-dark-1920.f5f73039ce6021fb45487f4d274a0a47.webp) / [after](attachment:agents-after-dark-1920.84c5ac15599ceeced3ccced740975039.webp); dark 1440 [before](attachment:agents-before-dark-1440.3283a7d155aa748368e9aa4daf417a03.webp) / [after](attachment:agents-after-dark-1440.7bee6431863523bbd17eaab78f85e383.webp); dark 390 [before](attachment:agents-before-dark-390.755640d24a00ad3b4ecf05072fe5624d.webp) / [after](attachment:agents-after-dark-390.be7bcd48e468f7f0973e592ebc886fe6.webp)
+    - **sync**: light 1920 [before](attachment:sync-before-light-1920.7e7aa8b2bc0ca34495bfe0cea4b163b5.webp) / [after](attachment:sync-after-light-1920.a30021a69586866d117db0143a57551f.webp); light 1440 [before](attachment:sync-before-light-1440.50f6fcdf8d35b66b214fdbd44c88b6e5.webp) / [after](attachment:sync-after-light-1440.ccb0823d2c6e83bf88347763b0270121.webp); light 390 [before](attachment:sync-before-light-390.302be99237ec341b622a4389444abf0c.webp) / [after](attachment:sync-after-light-390.7049b54b54080f5ef9a7f27477396bad.webp); dark 1920 [before](attachment:sync-before-dark-1920.5e82527c1570798c69573a33a3b744cd.webp) / [after](attachment:sync-after-dark-1920.3051313605062309c75236af6ea7e185.webp); dark 1440 [before](attachment:sync-before-dark-1440.d8155606561136c27e46504897cf3906.webp) / [after](attachment:sync-after-dark-1440.cbb9c9bc3610f5101c41464ba81b09d1.webp); dark 390 [before](attachment:sync-before-dark-390.d0a09b98cb5f41d3f8e743d9c23e83e7.webp) / [after](attachment:sync-after-dark-390.0d5ee993454d1ebc46d7c3b1118bdf6b.webp)
+    - **scan**: light 1920 [before](attachment:scan-before-light-1920.f8aa2c06e7e62d4f18ee694d57138051.webp) / [after](attachment:scan-after-light-1920.da49ddcfe16b853ce8a0569f44c9fe5d.webp); light 1440 [before](attachment:scan-before-light-1440.7552c73245bfabc9cc9352953ba243fd.webp) / [after](attachment:scan-after-light-1440.fccc4cbf94dd235c7ea2b117cf9373df.webp); light 390 [before](attachment:scan-before-light-390.7754324e2bf971c91124426386922612.webp) / [after](attachment:scan-after-light-390.0779762bc737c15b085b5698305cc6e5.webp); dark 1920 [before](attachment:scan-before-dark-1920.e9ef5f0249fb6633dd88a0609348e900.webp) / [after](attachment:scan-after-dark-1920.fa8d404630fe472e1b4371709a85f9ad.webp); dark 1440 [before](attachment:scan-before-dark-1440.bae4c9eb45b1c6712f81bb3c1a13d848.webp) / [after](attachment:scan-after-dark-1440.1a66acf9cf601e988e89465c88245190.webp); dark 390 [before](attachment:scan-before-dark-390.4e4220e116553fa1450536c71456a5f7.webp) / [after](attachment:scan-after-dark-390.7bf11c105822196cc9020e50c89c8b96.webp)
+    - **config**: light 1920 [before](attachment:config-before-light-1920.f04b7b55024cdc15a7323f47354023de.webp) / [after](attachment:config-after-light-1920.22a9475d84ba0efe231ba6c81b2c4c95.webp); light 1440 [before](attachment:config-before-light-1440.b361f982f96bbfbe27677b14ce7e692b.webp) / [after](attachment:config-after-light-1440.c95ffc0d45351be2d73583e39e372e23.webp); light 390 [before](attachment:config-before-light-390.dc0bebc01d9a7d7d282f5a2d0b24d5fc.webp) / [after](attachment:config-after-light-390.130004c67dddd4f387197f0419e64542.webp); dark 1920 [before](attachment:config-before-dark-1920.e224025f2f8a95596dc4563d22bd4a7a.webp) / [after](attachment:config-after-dark-1920.b61ea031cb6e728158de4fc77251a6da.webp); dark 1440 [before](attachment:config-before-dark-1440.3be22cdbecf3fbe6f2a2c172d36c5cb3.webp) / [after](attachment:config-after-dark-1440.572dfbdeb49cd71d0e2e39bc2d7e787f.webp); dark 390 [before](attachment:config-before-dark-390.4513bc4342d224b44b9e8ea357952fd0.webp) / [after](attachment:config-after-dark-390.9e8a8f5d0473c0f12470786c5ef9267c.webp)
+    - **automation**: light 1920 [before](attachment:automation-before-light-1920.009898aed7a91ad7c9cbd053ece0c34a.webp) / [after](attachment:automation-after-light-1920.51a022a8e73d2cb3325d521d3c82c5ca.webp); light 1440 [before](attachment:automation-before-light-1440.11501bda0a96089799238bf1c31db74b.webp) / [after](attachment:automation-after-light-1440.c86819b8f0ff007767d35c9930779bed.webp); light 390 [before](attachment:automation-before-light-390.79b7860edc661c53de0f5075c95d699a.webp) / [after](attachment:automation-after-light-390.caa4ab3ed7dd7e66997ed9b1049a2621.webp); dark 1920 [before](attachment:automation-before-dark-1920.57c858857e17234a2efa124470c69a43.webp) / [after](attachment:automation-after-dark-1920.4538f8072d7c0d3f7efd53d7323c69e4.webp); dark 1440 [before](attachment:automation-before-dark-1440.f237c62812cacf5a4cb7ee0a4826d088.webp) / [after](attachment:automation-after-dark-1440.3c3d81ac882fcd22393da4a48f776fc7.webp); dark 390 [before](attachment:automation-before-dark-390.f8cddf072d48ed64fe9b77699a443efb.webp) / [after](attachment:automation-after-dark-390.dd9cc0c73bad3f0c760e485f8e5456f6.webp)
+  report:
+    commits:
+    - hash: 1aaa5626790cb8f5753eaa4179b4dcf152f6c976
+      what: danger text uses --color-danger-strong, contrast check and Calendar test
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run check:themes
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+  job: job-20261227T142539.834Z-24
+- date: 2026-12-27T14:53:22.222859+00:00
+  author: automation
+  text: 'Screenshot check didn''t run: its job failed; the review starts as before (STD-1041).'
+- date: 2026-12-27T14:56:06.642155+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** commit `1aaa56267` (45 files), the ticket, its comments, DEV-2076/2080/2087, AGENTS.md, recent main commits to `view/styles.css` and `scripts/check-theme-contrast.mjs`. `git merge-tree` with main: no conflict.
+    - **Done when:** all met. `grep -rnE 'color: var\(--(color-)?danger\)' view` leaves only icon-only hover rules (`.sprint-delete-button`, `.release-delete-button` are `icon-only`; `.rule-dialog__remove`, chip removes), `.stat-tile__icon`, `.bar-list__alert`, and Calendar's `.release-pill--overdue` (`--_color`, text already mixes in fg). No `view/themes.css` change.
+    - **Check script:** `DERIVED_DEFAULTS` matches `view/styles.css:201`, and `themes.spec.ts` asserts that. The removed `contrast()` export has no other users. The fix comment has no Predicts / Must not change / Check on lines; the diff keeps every existing check pair.
+    - **Reran:** `npm run lint`, `npm run check:themes` (32 combinations pass), `npx vitest run view/__tests__/themes.spec.ts` (14 passed), `npm run test:smoke:quick -- smoke/tests/ui.overdue-contrast.smoke.spec.ts` (passed).
+    - **Failed before:** the same spec against a UI built with main's `Calendar.vue` fails at 3.763:1.
+    - **UI:** read the fix agent's Calendar and Dependencies screenshots; took my own of the Calendar at 1920, 1440 and 390 px, light and dark, with overdue tickets. Overdue ID and title are darker red, layout unchanged.
+    - **Filed:** [DEV-2094](https://lotar.pyxzl.net/task/DEV-2094) for red text on red-tinted chips in paper red (light) and retro (dark), 4.1 to 4.3:1; it depends on this ticket.
+    - `node ~/Development/standards/scripts/worktree.ts create` ran without error.
+  job: job-20261227T145319.962Z-1
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad5372f44ec93b395716ac43c94a1182f41bcedb9a5cb5ba5fbd85fb1adb54e3a
+- attachment: agents-after-dark-1440.7bee6431863523bbd17eaab78f85e383.webp
+- attachment: agents-after-dark-1920.84c5ac15599ceeced3ccced740975039.webp
+- attachment: agents-after-dark-390.be7bcd48e468f7f0973e592ebc886fe6.webp
+- attachment: agents-after-light-1440.e6d3db56ec181a0ae9d87713ae008bf8.webp
+- attachment: agents-after-light-1920.261d7f0c726ca636b8a1a9ce054debf9.webp
+- attachment: agents-after-light-390.8c633303da4942296d03b2b8c284213b.webp
+- attachment: agents-before-dark-1440.3283a7d155aa748368e9aa4daf417a03.webp
+- attachment: agents-before-dark-1920.f5f73039ce6021fb45487f4d274a0a47.webp
+- attachment: agents-before-dark-390.755640d24a00ad3b4ecf05072fe5624d.webp
+- attachment: agents-before-light-1440.3db0607ac189124e1a2084997318f6f7.webp
+- attachment: agents-before-light-1920.a6c84405ea5addbccb308433d1ee86c9.webp
+- attachment: agents-before-light-390.f3fdf0401a4bab7ee3acb7474e5f23bd.webp
+- attachment: automation-after-dark-1440.3c3d81ac882fcd22393da4a48f776fc7.webp
+- attachment: automation-after-dark-1920.4538f8072d7c0d3f7efd53d7323c69e4.webp
+- attachment: automation-after-dark-390.dd9cc0c73bad3f0c760e485f8e5456f6.webp
+- attachment: automation-after-light-1440.c86819b8f0ff007767d35c9930779bed.webp
+- attachment: automation-after-light-1920.51a022a8e73d2cb3325d521d3c82c5ca.webp
+- attachment: automation-after-light-390.caa4ab3ed7dd7e66997ed9b1049a2621.webp
+- attachment: automation-before-dark-1440.f237c62812cacf5a4cb7ee0a4826d088.webp
+- attachment: automation-before-dark-1920.57c858857e17234a2efa124470c69a43.webp
+- attachment: automation-before-dark-390.f8cddf072d48ed64fe9b77699a443efb.webp
+- attachment: automation-before-light-1440.11501bda0a96089799238bf1c31db74b.webp
+- attachment: automation-before-light-1920.009898aed7a91ad7c9cbd053ece0c34a.webp
+- attachment: automation-before-light-390.79b7860edc661c53de0f5075c95d699a.webp
+- attachment: board-after-dark-1440.3116b061ed4b3ff7c79891fc35f172ad.webp
+- attachment: board-after-dark-1920.c3d9ce35f8c97414498f4ce6158fdb19.webp
+- attachment: board-after-dark-390.513c4d79a76b45ed26997ca56e4e1308.webp
+- attachment: board-after-light-1440.3e8dba46f5fb59cc704f05322d49c586.webp
+- attachment: board-after-light-1920.087705c5452926c0ea9d3632365a34ba.webp
+- attachment: board-after-light-390.18477781ae02bd62546c1dfb4a0bcd5b.webp
+- attachment: board-before-dark-1440.7aab11a89c97ae07b9e57c7a3eff953b.webp
+- attachment: board-before-dark-1920.f0f813020ba1082ea8de55f1c06f4254.webp
+- attachment: board-before-dark-390.54a846a143edc64e47531296ceb135d3.webp
+- attachment: board-before-light-1440.61980d69828532e8be9f7e0a3dfa6c89.webp
+- attachment: board-before-light-1920.a36f7a79c41975bb443753678692de0d.webp
+- attachment: board-before-light-390.1a2a23c22a2ef3347dada92385956022.webp
+- attachment: calendar-after-dark-1440.a6ac02cb095548113a6fbdb1e9f12de2.webp
+- attachment: calendar-after-dark-1920.1823009770473f60a8dade851db9a599.webp
+- attachment: calendar-after-dark-390.0005743c54b3937d0c570e1f99707d38.webp
+- attachment: calendar-after-light-1440.4994c44a37c4926c59ed9c880be201f8.webp
+- attachment: calendar-after-light-1920.8802eb85e3cf2414473dae96ce1e6119.webp
+- attachment: calendar-after-light-390.9d458ef7ad33322795209e5df791cd59.webp
+- attachment: calendar-before-dark-1440.e373ba6f092efee82291c124f905ab7b.webp
+- attachment: calendar-before-dark-1920.3d13ab55c338fa7b6c81906b7b5c59d7.webp
+- attachment: calendar-before-dark-390.e103284aa1faa0928b389844642f6b0c.webp
+- attachment: calendar-before-light-1440.21dd0754e754ff99bade2412cda72d28.webp
+- attachment: calendar-before-light-1920.0e34b2528a7e2edbabbd5211cc712b79.webp
+- attachment: calendar-before-light-390.2620e7f117d9210dfc97819040be2f4a.webp
+- attachment: config-after-dark-1440.572dfbdeb49cd71d0e2e39bc2d7e787f.webp
+- attachment: config-after-dark-1920.b61ea031cb6e728158de4fc77251a6da.webp
+- attachment: config-after-dark-390.9e8a8f5d0473c0f12470786c5ef9267c.webp
+- attachment: config-after-light-1440.c95ffc0d45351be2d73583e39e372e23.webp
+- attachment: config-after-light-1920.22a9475d84ba0efe231ba6c81b2c4c95.webp
+- attachment: config-after-light-390.130004c67dddd4f387197f0419e64542.webp
+- attachment: config-before-dark-1440.3be22cdbecf3fbe6f2a2c172d36c5cb3.webp
+- attachment: config-before-dark-1920.e224025f2f8a95596dc4563d22bd4a7a.webp
+- attachment: config-before-dark-390.4513bc4342d224b44b9e8ea357952fd0.webp
+- attachment: config-before-light-1440.b361f982f96bbfbe27677b14ce7e692b.webp
+- attachment: config-before-light-1920.f04b7b55024cdc15a7323f47354023de.webp
+- attachment: config-before-light-390.dc0bebc01d9a7d7d282f5a2d0b24d5fc.webp
+- attachment: dependencies-after-dark-1440.ac966b8fa0ead95c7be9ef00cebe43da.webp
+- attachment: dependencies-after-dark-1920.891abcd9f52ba804ab87ecdb459e07fa.webp
+- attachment: dependencies-after-dark-390.f006472c520858d4303b1301aa7d0a29.webp
+- attachment: dependencies-after-light-1440.defd993e1bda29f1db86d2596bdc77e8.webp
+- attachment: dependencies-after-light-1920.0cf9960e8724c2a3f3c5b215e58db8d0.webp
+- attachment: dependencies-after-light-390.72d54cfc4861f372f6f116b389bef46e.webp
+- attachment: dependencies-before-dark-1440.bc8875ec572124b56f3f9606c5eac403.webp
+- attachment: dependencies-before-dark-1920.19f67c774e78da506023e28bf7449c27.webp
+- attachment: dependencies-before-dark-390.0fd2be516d613db908d62af37afd9606.webp
+- attachment: dependencies-before-light-1440.7e27749fcd5f90b5959d21341e691804.webp
+- attachment: dependencies-before-light-1920.d5a6e42583ee61635212ed69c1b2355e.webp
+- attachment: dependencies-before-light-390.702e1bafef7ad708aadffe1c7725b6a0.webp
+- attachment: panel-after-dark-1440.2477260766524772d1a3d0521eea5923.webp
+- attachment: panel-after-dark-1920.2b7f423a694081b7931a68bc915dd858.webp
+- attachment: panel-after-dark-390.3df62ab60ad78e21bc40591a0d63c060.webp
+- attachment: panel-after-light-1440.0300b77b58e4e64ff669c90be65085e7.webp
+- attachment: panel-after-light-1920.ac5f0cd0497bf23fa991da4334fd7ed0.webp
+- attachment: panel-after-light-390.f44b09e686e5dbe7c35412280cef728f.webp
+- attachment: panel-before-dark-1440.bbe4ccba1a8c3705c901e2933a996a0b.webp
+- attachment: panel-before-dark-1920.29cd53f4ee25ba0926660f9cda24da57.webp
+- attachment: panel-before-dark-390.ccd3d378ece2d271824d89feeb5783e0.webp
+- attachment: panel-before-light-1440.732cec3835ca793d95bd535539fe79ba.webp
+- attachment: panel-before-light-1920.b9e3cefecfc3f06e17d42af429952c21.webp
+- attachment: panel-before-light-390.37f892a87c334650b7b2d107c4fd7e8d.webp
+- attachment: releases-after-dark-1440.04ead45817343363181bea9aa3064a63.webp
+- attachment: releases-after-dark-1920.681e2bdd1fa1f45e038e4c6c234034db.webp
+- attachment: releases-after-dark-390.130c377a3111aa0530cc7b74c88c8c0c.webp
+- attachment: releases-after-light-1440.26b0637ec7f00abfd54ded95b65ff124.webp
+- attachment: releases-after-light-1920.e4c12a97196b2513d0c5a5aa1ee401d5.webp
+- attachment: releases-after-light-390.6fdfde61237917217dfc2d181e041697.webp
+- attachment: releases-before-dark-1440.23d3c2cbfab0156b8df20a97b1a2988b.webp
+- attachment: releases-before-dark-1920.cd9f26d6815c935ff4609e40c2bb0782.webp
+- attachment: releases-before-dark-390.ee8b0eca32cf1d7e6244caeca0b7f4ad.webp
+- attachment: releases-before-light-1440.60e9d85a6dc552474d50ffbc220f8f98.webp
+- attachment: releases-before-light-1920.a7b1b2e1e67fd4ba958fb89f0d3ec6cc.webp
+- attachment: releases-before-light-390.c6b9cac416ac95f5b54df3786d550ddc.webp
+- attachment: scan-after-dark-1440.1a66acf9cf601e988e89465c88245190.webp
+- attachment: scan-after-dark-1920.fa8d404630fe472e1b4371709a85f9ad.webp
+- attachment: scan-after-dark-390.7bf11c105822196cc9020e50c89c8b96.webp
+- attachment: scan-after-light-1440.fccc4cbf94dd235c7ea2b117cf9373df.webp
+- attachment: scan-after-light-1920.da49ddcfe16b853ce8a0569f44c9fe5d.webp
+- attachment: scan-after-light-390.0779762bc737c15b085b5698305cc6e5.webp
+- attachment: scan-before-dark-1440.bae4c9eb45b1c6712f81bb3c1a13d848.webp
+- attachment: scan-before-dark-1920.e9ef5f0249fb6633dd88a0609348e900.webp
+- attachment: scan-before-dark-390.4e4220e116553fa1450536c71456a5f7.webp
+- attachment: scan-before-light-1440.7552c73245bfabc9cc9352953ba243fd.webp
+- attachment: scan-before-light-1920.f8aa2c06e7e62d4f18ee694d57138051.webp
+- attachment: scan-before-light-390.7754324e2bf971c91124426386922612.webp
+- attachment: sprints-after-dark-1440.c738fa1c0da7b4be0d0b43967ecde22d.webp
+- attachment: sprints-after-dark-1920.1e88f6ae91946615eba608c9c331eb5b.webp
+- attachment: sprints-after-dark-390.e718da6e1f5c58539a35f7af8b6215ad.webp
+- attachment: sprints-after-light-1440.09831e22df0027ae8c32d7d443dee78c.webp
+- attachment: sprints-after-light-1920.641634b79a0a2831d331cb87fb119d3d.webp
+- attachment: sprints-after-light-390.fa3e8b6804217fa4e01705e6f51cccd0.webp
+- attachment: sprints-before-dark-1440.c9b4e6a5660d4e84fcf2798bd7bc1714.webp
+- attachment: sprints-before-dark-1920.e287c688b6c67294b149a71ab03ae97a.webp
+- attachment: sprints-before-dark-390.2dca317a6ca65c72d3fe58f57cea2fbc.webp
+- attachment: sprints-before-light-1440.e1c9bbe3ab3f73630cbea28cd1557341.webp
+- attachment: sprints-before-light-1920.470ef97d24195c503a86bc2d78a7f63f.webp
+- attachment: sprints-before-light-390.b2814776a435ffdfe5fb6b78fb67d3d6.webp
+- attachment: sync-after-dark-1440.cbb9c9bc3610f5101c41464ba81b09d1.webp
+- attachment: sync-after-dark-1920.3051313605062309c75236af6ea7e185.webp
+- attachment: sync-after-dark-390.0d5ee993454d1ebc46d7c3b1118bdf6b.webp
+- attachment: sync-after-light-1440.ccb0823d2c6e83bf88347763b0270121.webp
+- attachment: sync-after-light-1920.a30021a69586866d117db0143a57551f.webp
+- attachment: sync-after-light-390.7049b54b54080f5ef9a7f27477396bad.webp
+- attachment: sync-before-dark-1440.d8155606561136c27e46504897cf3906.webp
+- attachment: sync-before-dark-1920.5e82527c1570798c69573a33a3b744cd.webp
+- attachment: sync-before-dark-390.d0a09b98cb5f41d3f8e743d9c23e83e7.webp
+- attachment: sync-before-light-1440.50f6fcdf8d35b66b214fdbd44c88b6e5.webp
+- attachment: sync-before-light-1920.7e7aa8b2bc0ca34495bfe0cea4b163b5.webp
+- attachment: sync-before-light-390.302be99237ec341b622a4389444abf0c.webp
+- attachment: tasks-after-dark-1440.955a32b5eef3f12ec25a3d89fd5c6bba.webp
+- attachment: tasks-after-dark-1920.21ba0c8b1ec7d74557431c8be4ec242d.webp
+- attachment: tasks-after-dark-390.13791d9b5c446ee0ec47664bf2d2df83.webp
+- attachment: tasks-after-light-1440.a902431e06b4c5d055839632ec42904c.webp
+- attachment: tasks-after-light-1920.21c4d3ffe6985d1e1fe2f193b154b8f4.webp
+- attachment: tasks-after-light-390.6f7a53ef6da832bc70b2ba92e2749a3e.webp
+- attachment: tasks-before-dark-1440.9ce391107540a5d3502668741614e8c9.webp
+- attachment: tasks-before-dark-1920.7ca706bf316ea8a63e1cc0c87fb5da2e.webp
+- attachment: tasks-before-dark-390.c7f4412c6bbfecc10d09974e0e284b11.webp
+- attachment: tasks-before-light-1440.d0c2003a302af62e96b39ddd56fd3a7b.webp
+- attachment: tasks-before-light-1920.d24a5db52ac356ee60ed04fb97d3a344.webp
+- attachment: tasks-before-light-390.0aaaeb580d64b9e364e9d7f50b70b0c4.webp
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A95cc529c99a8b2133e0668ba095cc70522a4e7e6416331b6328337a33dda8024
 description: |-
   In the default light theme the red text for overdue tickets and errors is too pale for its size (12 to 14 px). WCAG AA asks for 4.5:1.
 
@@ -27,11 +244,11 @@ description: |-
 
   ## Done when
 
-  - [ ] Text coloured with `var(--color-danger)` or `var(--danger)` uses `--color-danger-strong`. Find it with `grep -rnE 'color: var\(--(color-)?danger\)' view`.
-  - [ ] Rules that colour only an icon, border or fill may keep `--color-danger`; the hand-off comment names them.
-  - [ ] No colour value in the Classic default palette changes.
-  - [ ] `scripts/check-theme-contrast.mjs` checks danger-strong on `--color-bg` and `--color-surface` with a minimum of 4.5, for every theme in light and dark, and `npm run check:themes` passes. If a theme fails, that theme's own colour changes, except in the frozen default palette.
-  - [ ] A test measures an overdue ticket on the Calendar in the default light theme: at least 4.5:1.
+  - [x] Text coloured with `var(--color-danger)` or `var(--danger)` uses `--color-danger-strong`. Find it with `grep -rnE 'color: var\(--(color-)?danger\)' view`.
+  - [x] Rules that colour only an icon, border or fill may keep `--color-danger`; the hand-off comment names them.
+  - [x] No colour value in the Classic default palette changes.
+  - [x] `scripts/check-theme-contrast.mjs` checks danger-strong on `--color-bg` and `--color-surface` with a minimum of 4.5, for every theme in light and dark, and `npm run check:themes` passes. If a theme fails, that theme's own colour changes, except in the frozen default palette.
+  - [x] A test measures an overdue ticket on the Calendar in the default light theme: at least 4.5:1.
 
   Not part of this: green and amber text (`--color-success`, `--color-warning`) and the white text on primary buttons.
 tags:
@@ -65,3 +282,77 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad5372f44ec93b395716ac43c94a1182f41bcedb9a5cb5ba5fbd85fb1adb54e3a
+- at: 2026-12-27T14:52:29.776175+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-1440.7bee6431863523bbd17eaab78f85e383.webp, attachment:agents-after-dark-1920.84c5ac15599ceeced3ccced740975039.webp, attachment:agents-after-dark-390.be7bcd48e468f7f0973e592ebc886fe6.webp, attachment:agents-after-light-1440.e6d3db56ec181a0ae9d87713ae008bf8.webp, attachment:agents-after-light-1920.261d7f0c726ca636b8a1a9ce054debf9.webp, attachment:agents-after-light-390.8c633303da4942296d03b2b8c284213b.webp, attachment:agents-before-dark-1440.3283a7d155aa748368e9aa4daf417a03.webp, attachment:agents-before-dark-1920.f5f73039ce6021fb45487f4d274a0a47.webp, attachment:agents-before-dark-390.755640d24a00ad3b4ecf05072fe5624d.webp, attachment:agents-before-light-1440.3db0607ac189124e1a2084997318f6f7.webp, attachment:agents-before-light-1920.a6c84405ea5addbccb308433d1ee86c9.webp, attachment:agents-before-light-390.f3fdf0401a4bab7ee3acb7474e5f23bd.webp, attachment:automation-after-dark-1440.3c3d81ac882fcd22393da4a48f776fc7.webp, attachment:automation-after-dark-1920.4538f8072d7c0d3f7efd53d7323c69e4.webp, attachment:automation-after-dark-390.dd9cc0c73bad3f0c760e485f8e5456f6.webp, attachment:automation-after-light-1440.c86819b8f0ff007767d35c9930779bed.webp, attachment:automation-after-light-1920.51a022a8e73d2cb3325d521d3c82c5ca.webp, attachment:automation-after-light-390.caa4ab3ed7dd7e66997ed9b1049a2621.webp, attachment:automation-before-dark-1440.f237c62812cacf5a4cb7ee0a4826d088.webp, attachment:automation-before-dark-1920.57c858857e17234a2efa124470c69a43.webp, attachment:automation-before-dark-390.f8cddf072d48ed64fe9b77699a443efb.webp, attachment:automation-before-light-1440.11501bda0a96089799238bf1c31db74b.webp, attachment:automation-before-light-1920.009898aed7a91ad7c9cbd053ece0c34a.webp, attachment:automation-before-light-390.79b7860edc661c53de0f5075c95d699a.webp, attachment:board-after-dark-1440.3116b061ed4b3ff7c79891fc35f172ad.webp, attachment:board-after-dark-1920.c3d9ce35f8c97414498f4ce6158fdb19.webp, attachment:board-after-dark-390.513c4d79a76b45ed26997ca56e4e1308.webp, attachment:board-after-light-1440.3e8dba46f5fb59cc704f05322d49c586.webp, attachment:board-after-light-1920.087705c5452926c0ea9d3632365a34ba.webp, attachment:board-after-light-390.18477781ae02bd62546c1dfb4a0bcd5b.webp, attachment:board-before-dark-1440.7aab11a89c97ae07b9e57c7a3eff953b.webp, attachment:board-before-dark-1920.f0f813020ba1082ea8de55f1c06f4254.webp, attachment:board-before-dark-390.54a846a143edc64e47531296ceb135d3.webp, attachment:board-before-light-1440.61980d69828532e8be9f7e0a3dfa6c89.webp, attachment:board-before-light-1920.a36f7a79c41975bb443753678692de0d.webp, attachment:board-before-light-390.1a2a23c22a2ef3347dada92385956022.webp, attachment:calendar-after-dark-1440.a6ac02cb095548113a6fbdb1e9f12de2.webp, attachment:calendar-after-dark-1920.1823009770473f60a8dade851db9a599.webp, attachment:calendar-after-dark-390.0005743c54b3937d0c570e1f99707d38.webp, attachment:calendar-after-light-1440.4994c44a37c4926c59ed9c880be201f8.webp, attachment:calendar-after-light-1920.8802eb85e3cf2414473dae96ce1e6119.webp, attachment:calendar-after-light-390.9d458ef7ad33322795209e5df791cd59.webp, attachment:calendar-before-dark-1440.e373ba6f092efee82291c124f905ab7b.webp, attachment:calendar-before-dark-1920.3d13ab55c338fa7b6c81906b7b5c59d7.webp, attachment:calendar-before-dark-390.e103284aa1faa0928b389844642f6b0c.webp, attachment:calendar-before-light-1440.21dd0754e754ff99bade2412cda72d28.webp, attachment:calendar-before-light-1920.0e34b2528a7e2edbabbd5211cc712b79.webp, attachment:calendar-before-light-390.2620e7f117d9210dfc97819040be2f4a.webp, attachment:config-after-dark-1440.572dfbdeb49cd71d0e2e39bc2d7e787f.webp, attachment:config-after-dark-1920.b61ea031cb6e728158de4fc77251a6da.webp, attachment:config-after-dark-390.9e8a8f5d0473c0f12470786c5ef9267c.webp, attachment:config-after-light-1440.c95ffc0d45351be2d73583e39e372e23.webp, attachment:config-after-light-1920.22a9475d84ba0efe231ba6c81b2c4c95.webp, attachment:config-after-light-390.130004c67dddd4f387197f0419e64542.webp, attachment:config-before-dark-1440.3be22cdbecf3fbe6f2a2c172d36c5cb3.webp, attachment:config-before-dark-1920.e224025f2f8a95596dc4563d22bd4a7a.webp, attachment:config-before-dark-390.4513bc4342d224b44b9e8ea357952fd0.webp, attachment:config-before-light-1440.b361f982f96bbfbe27677b14ce7e692b.webp, attachment:config-before-light-1920.f04b7b55024cdc15a7323f47354023de.webp, attachment:config-before-light-390.dc0bebc01d9a7d7d282f5a2d0b24d5fc.webp, attachment:dependencies-after-dark-1440.ac966b8fa0ead95c7be9ef00cebe43da.webp, attachment:dependencies-after-dark-1920.891abcd9f52ba804ab87ecdb459e07fa.webp, attachment:dependencies-after-dark-390.f006472c520858d4303b1301aa7d0a29.webp, attachment:dependencies-after-light-1440.defd993e1bda29f1db86d2596bdc77e8.webp, attachment:dependencies-after-light-1920.0cf9960e8724c2a3f3c5b215e58db8d0.webp, attachment:dependencies-after-light-390.72d54cfc4861f372f6f116b389bef46e.webp, attachment:dependencies-before-dark-1440.bc8875ec572124b56f3f9606c5eac403.webp, attachment:dependencies-before-dark-1920.19f67c774e78da506023e28bf7449c27.webp, attachment:dependencies-before-dark-390.0fd2be516d613db908d62af37afd9606.webp, attachment:dependencies-before-light-1440.7e27749fcd5f90b5959d21341e691804.webp, attachment:dependencies-before-light-1920.d5a6e42583ee61635212ed69c1b2355e.webp, attachment:dependencies-before-light-390.702e1bafef7ad708aadffe1c7725b6a0.webp, attachment:panel-after-dark-1440.2477260766524772d1a3d0521eea5923.webp, attachment:panel-after-dark-1920.2b7f423a694081b7931a68bc915dd858.webp, attachment:panel-after-dark-390.3df62ab60ad78e21bc40591a0d63c060.webp, attachment:panel-after-light-1440.0300b77b58e4e64ff669c90be65085e7.webp, attachment:panel-after-light-1920.ac5f0cd0497bf23fa991da4334fd7ed0.webp, attachment:panel-after-light-390.f44b09e686e5dbe7c35412280cef728f.webp, attachment:panel-before-dark-1440.bbe4ccba1a8c3705c901e2933a996a0b.webp, attachment:panel-before-dark-1920.29cd53f4ee25ba0926660f9cda24da57.webp, attachment:panel-before-dark-390.ccd3d378ece2d271824d89feeb5783e0.webp, attachment:panel-before-light-1440.732cec3835ca793d95bd535539fe79ba.webp, attachment:panel-before-light-1920.b9e3cefecfc3f06e17d42af429952c21.webp, attachment:panel-before-light-390.37f892a87c334650b7b2d107c4fd7e8d.webp, attachment:releases-after-dark-1440.04ead45817343363181bea9aa3064a63.webp, attachment:releases-after-dark-1920.681e2bdd1fa1f45e038e4c6c234034db.webp, attachment:releases-after-dark-390.130c377a3111aa0530cc7b74c88c8c0c.webp, attachment:releases-after-light-1440.26b0637ec7f00abfd54ded95b65ff124.webp, attachment:releases-after-light-1920.e4c12a97196b2513d0c5a5aa1ee401d5.webp, attachment:releases-after-light-390.6fdfde61237917217dfc2d181e041697.webp, attachment:releases-before-dark-1440.23d3c2cbfab0156b8df20a97b1a2988b.webp, attachment:releases-before-dark-1920.cd9f26d6815c935ff4609e40c2bb0782.webp, attachment:releases-before-dark-390.ee8b0eca32cf1d7e6244caeca0b7f4ad.webp, attachment:releases-before-light-1440.60e9d85a6dc552474d50ffbc220f8f98.webp, attachment:releases-before-light-1920.a7b1b2e1e67fd4ba958fb89f0d3ec6cc.webp, attachment:releases-before-light-390.c6b9cac416ac95f5b54df3786d550ddc.webp, attachment:scan-after-dark-1440.1a66acf9cf601e988e89465c88245190.webp, attachment:scan-after-dark-1920.fa8d404630fe472e1b4371709a85f9ad.webp, attachment:scan-after-dark-390.7bf11c105822196cc9020e50c89c8b96.webp, attachment:scan-after-light-1440.fccc4cbf94dd235c7ea2b117cf9373df.webp, attachment:scan-after-light-1920.da49ddcfe16b853ce8a0569f44c9fe5d.webp, attachment:scan-after-light-390.0779762bc737c15b085b5698305cc6e5.webp, attachment:scan-before-dark-1440.bae4c9eb45b1c6712f81bb3c1a13d848.webp, attachment:scan-before-dark-1920.e9ef5f0249fb6633dd88a0609348e900.webp, attachment:scan-before-dark-390.4e4220e116553fa1450536c71456a5f7.webp, attachment:scan-before-light-1440.7552c73245bfabc9cc9352953ba243fd.webp, attachment:scan-before-light-1920.f8aa2c06e7e62d4f18ee694d57138051.webp, attachment:scan-before-light-390.7754324e2bf971c91124426386922612.webp, attachment:sprints-after-dark-1440.c738fa1c0da7b4be0d0b43967ecde22d.webp, attachment:sprints-after-dark-1920.1e88f6ae91946615eba608c9c331eb5b.webp, attachment:sprints-after-dark-390.e718da6e1f5c58539a35f7af8b6215ad.webp, attachment:sprints-after-light-1440.09831e22df0027ae8c32d7d443dee78c.webp, attachment:sprints-after-light-1920.641634b79a0a2831d331cb87fb119d3d.webp, attachment:sprints-after-light-390.fa3e8b6804217fa4e01705e6f51cccd0.webp, attachment:sprints-before-dark-1440.c9b4e6a5660d4e84fcf2798bd7bc1714.webp, attachment:sprints-before-dark-1920.e287c688b6c67294b149a71ab03ae97a.webp, attachment:sprints-before-dark-390.2dca317a6ca65c72d3fe58f57cea2fbc.webp, attachment:sprints-before-light-1440.e1c9bbe3ab3f73630cbea28cd1557341.webp, attachment:sprints-before-light-1920.470ef97d24195c503a86bc2d78a7f63f.webp, attachment:sprints-before-light-390.b2814776a435ffdfe5fb6b78fb67d3d6.webp, attachment:sync-after-dark-1440.cbb9c9bc3610f5101c41464ba81b09d1.webp, attachment:sync-after-dark-1920.3051313605062309c75236af6ea7e185.webp, attachment:sync-after-dark-390.0d5ee993454d1ebc46d7c3b1118bdf6b.webp, attachment:sync-after-light-1440.ccb0823d2c6e83bf88347763b0270121.webp, attachment:sync-after-light-1920.a30021a69586866d117db0143a57551f.webp, attachment:sync-after-light-390.7049b54b54080f5ef9a7f27477396bad.webp, attachment:sync-before-dark-1440.d8155606561136c27e46504897cf3906.webp, attachment:sync-before-dark-1920.5e82527c1570798c69573a33a3b744cd.webp, attachment:sync-before-dark-390.d0a09b98cb5f41d3f8e743d9c23e83e7.webp, attachment:sync-before-light-1440.50f6fcdf8d35b66b214fdbd44c88b6e5.webp, attachment:sync-before-light-1920.7e7aa8b2bc0ca34495bfe0cea4b163b5.webp, attachment:sync-before-light-390.302be99237ec341b622a4389444abf0c.webp, attachment:tasks-after-dark-1440.955a32b5eef3f12ec25a3d89fd5c6bba.webp, attachment:tasks-after-dark-1920.21ba0c8b1ec7d74557431c8be4ec242d.webp, attachment:tasks-after-dark-390.13791d9b5c446ee0ec47664bf2d2df83.webp, attachment:tasks-after-light-1440.a902431e06b4c5d055839632ec42904c.webp, attachment:tasks-after-light-1920.21c4d3ffe6985d1e1fe2f193b154b8f4.webp, attachment:tasks-after-light-390.6f7a53ef6da832bc70b2ba92e2749a3e.webp, attachment:tasks-before-dark-1440.9ce391107540a5d3502668741614e8c9.webp, attachment:tasks-before-dark-1920.7ca706bf316ea8a63e1cc0c87fb5da2e.webp, attachment:tasks-before-dark-390.c7f4412c6bbfecc10d09974e0e284b11.webp, attachment:tasks-before-light-1440.d0c2003a302af62e96b39ddd56fd3a7b.webp, attachment:tasks-before-light-1920.d24a5db52ac356ee60ed04fb97d3a344.webp, attachment:tasks-before-light-390.0aaaeb580d64b9e364e9d7f50b70b0c4.webp
+- at: 2026-12-27T14:52:41.976320+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -5 lines
+- at: 2026-12-27T14:52:42.461204+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2076","DEV-2080"]}'
+- at: 2026-12-27T14:52:53.504635+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-27T14:53:19.560262+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-27T14:53:28.557966+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A95cc529c99a8b2133e0668ba095cc70522a4e7e6416331b6328337a33dda8024
+- at: 2026-12-27T14:55:56.271337+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2094"]}'
+- at: 2026-12-27T14:56:06.275158+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2094"]}'
+- at: 2026-12-27T14:56:07.093669+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, review-passed
+- at: 2026-12-27T14:56:21.118231+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, spare, review-passed
+    new: ui, spare
+- at: 2026-12-27T14:57:00.212856+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2089"]}'
+- at: 2026-12-27T14:59:41.858894+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2085"]}'
+fix_provider: claude

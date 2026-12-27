@@ -885,6 +885,7 @@ impl TaskService {
                 relationship_context.as_ref(),
             )?;
             *write_started = true;
+            crate::own_writes::created(&id);
             txn.commit_checked(|| relationship_context.as_ref().map_or(Ok(()), |guard| guard.verify(storage)))?;
             Ok((id, config, config_populated, counterparts))
         })?;
@@ -1382,11 +1383,6 @@ impl TaskService {
         Self::update_with_context(storage, id, patch, TaskUpdateContext::default())
     }
 
-    /// `modified` as task responses show it: `created` when the file has none.
-    fn shown_modified(task: &Task) -> String {
-        if task.modified.is_empty() { task.created.clone() } else { task.modified.clone() }
-    }
-
     pub fn update_with_context(storage: &mut Storage, id: &str, patch: TaskUpdate, context: TaskUpdateContext) -> LoTaRResult<TaskDTO> {
         Self::update_with_receipt(storage, id, patch, context).map(|receipt| receipt.dto)
     }
@@ -1558,12 +1554,12 @@ impl TaskService {
         // Optimistic precondition (DEV-301), checked under the transaction's
         // locks so no write can slip in between the check and this update.
         if let Some(expected) = expected_modified
-            && !same_modified(&Self::shown_modified(&existing), expected)
+            && !same_modified(existing.shown_modified(), expected)
         {
             return Err(LoTaRError::Conflict(format!(
                 "Task '{}' changed since it was loaded (modified {}); reload it and apply the change again",
                 canonical,
-                Self::shown_modified(&existing)
+                existing.shown_modified()
             )));
         }
         if let Some(delta) = relationship_delta {
@@ -1706,9 +1702,7 @@ impl TaskService {
         let (file_path, file_string) =
             StorageOperations::prepare_task_edit_from(&project_path, &canonical, &existing, &t).map_err(crate::storage::manager::map_storage_error)?;
         txn.stage(&file_path, file_string)?;
-        if context.emit_api_event {
-            crate::api_events::expect_own_task_write(&canonical, &t.modified);
-        }
+        let _announcement = context.emit_api_event.then(|| crate::own_writes::Announcement::of(&storage.root_path, &canonical));
         txn.commit_checked(|| relationship_context.as_ref().map_or(Ok(()), |guard| guard.verify(storage)))?;
         drop(relationship_context);
         crate::services::relationships::emit_counterparts(storage, &counterparts);
@@ -2563,9 +2557,11 @@ impl TaskService {
             Ok(true)
         })?;
 
-        let dto = Self::dto_from_task(storage, &canonical, outcome.after);
+        let mut dto = Self::dto_from_task(storage, &canonical, outcome.after);
         if outcome.changed {
             crate::hooks::fire_task_event(storage, crate::hooks::TaskEvent::Restored, &dto, None, &[]);
+            // The rules may have changed the ticket.
+            dto = Self::get(storage, &canonical, None).unwrap_or(dto);
         }
         Ok(TaskUpdateReceipt { dto: Self::with_current_links(storage, dto), changed: outcome.changed, deferred: None, dropped_job: None })
     }
@@ -2634,9 +2630,11 @@ impl TaskService {
         };
         let mut task = task;
         task.archived = archive;
-        let dto = Self::dto_from_task(storage, &canonical, task);
+        let mut dto = Self::dto_from_task(storage, &canonical, task);
         if changed && !archive {
             crate::hooks::fire_task_event(storage, crate::hooks::TaskEvent::Unarchived, &dto, None, &[]);
+            // The rules may have changed the ticket.
+            dto = Self::get(storage, &canonical, None).unwrap_or(dto);
         }
         Ok(TaskUpdateReceipt { dto: Self::with_current_links(storage, dto), changed, deferred: None, dropped_job: None })
     }
@@ -2890,7 +2888,7 @@ impl TaskService {
         config: &ResolvedConfig,
         now: Timestamp,
     ) -> TaskDTO {
-        let modified = Self::shown_modified(&task);
+        let modified = task.shown_modified().to_string();
         let sprint_order = sprint_lookup.and_then(|lookup| lookup.get(id)).cloned().unwrap_or_default();
         let sprints: Vec<u32> = sprint_order.keys().copied().collect();
         let task_state = Some(crate::services::completion::compute_task_state(&task.status, &task.task_type, task.due_date.as_deref(), config, now));

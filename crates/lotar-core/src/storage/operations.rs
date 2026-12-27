@@ -1,6 +1,7 @@
 use crate::config::{ConfigManager, types::ProjectConfig};
 use crate::errors::{LoTaRError, LoTaRResult};
 use crate::output::{LogLevel, OutputFormat, OutputRenderer};
+use crate::own_writes::Expected;
 use crate::storage::identity::{TaskId, TaskLocation};
 use crate::storage::safety::{atomic_write_file, validate_project_prefix, with_storage_lock};
 use crate::storage::task::Task;
@@ -271,7 +272,9 @@ impl StorageOperations {
                 return Ok(());
             }
             let file_string = serde_yaml_ng::to_string(&merged)?;
+            let expected = Expected::one(root_path, &file_path, Some(file_string.as_bytes()));
             atomic_write_file(&file_path, &file_string)?;
+            expected.done();
             crate::storage::write_log::record(id);
 
             // No longer need to update index - simplified architecture
@@ -324,8 +327,11 @@ impl StorageOperations {
             let changed = mutation(&mut after)?;
             if changed {
                 let file_string = serde_yaml_ng::to_string(&after).map_err(|err| LoTaRError::SerializationError(err.to_string()))?;
+                let expected = Expected::one(root_path, &file_path, Some(file_string.as_bytes()));
                 atomic_write_file(&file_path, &file_string)?;
+                expected.done();
                 crate::storage::write_log::record(id);
+                crate::storage::transaction::fault::published(&file_path);
             }
             Ok(TaskMutationOutcome { before, after, changed })
         })
@@ -425,9 +431,12 @@ impl StorageOperations {
                 return Err(message.into());
             }
 
-            match fs::remove_file(file_path) {
+            let expected = Expected::one(root_path, &file_path, None);
+            match fs::remove_file(&file_path) {
                 Ok(_) => {
+                    expected.done();
                     crate::storage::write_log::record(id);
+                    crate::storage::transaction::fault::published(&file_path);
                     // No longer need to update index - simplified architecture
                     Ok(true)
                 }
@@ -471,13 +480,19 @@ impl StorageOperations {
             if let Some(parent) = target.parent() {
                 fs::create_dir_all(parent)?;
             }
+            let mut expected = Expected::one(root_path, &file, None);
+            if let (Ok(content), Ok(relative)) = (fs::read(&file), target.strip_prefix(root_path)) {
+                expected.add(relative, Some(&content));
+            }
             fs::rename(&file, &target)?;
+            expected.done();
             crate::storage::layout::TaskFilesMemo::keep(
                 &project_path,
                 parsed.number,
                 &[crate::storage::layout::TaskFile { number: parsed.number, path: target.clone(), archived: archive }],
             );
             crate::storage::write_log::record(id);
+            crate::storage::transaction::fault::published(&file);
             Ok(Some((file, target)))
         })
     }

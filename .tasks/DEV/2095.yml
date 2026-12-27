@@ -1,0 +1,135 @@
+title: lotar sprint order, update and delete ask for two arguments that refuse each other, and sprint velocity offers --include-active for pending sprints it never adds
+status: Reviewing
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@review'
+created: 2026-12-27T15:01:01.313024+00:00
+modified: 2026-12-27T15:08:48.894217+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2093
+  - DEV-2097
+comments:
+- date: 2026-12-27T15:08:39.077249+00:00
+  author: claude
+  text: |-
+    The three `lotar sprint` errors now show the two spellings as alternatives, and `sprint velocity` offers `--include-active` only when it helps.
+
+    - `sprint order` without a position asks for `<--before <BEFORE>|--after <AFTER>>`; `sprint update` and `sprint delete` without a sprint ask for `<SPRINT_ID|--sprint <SPRINT_ID>>`. The exit code stays 1, each spelling works alone, both together are still refused.
+    - The velocity hint reads "Active or overdue sprints omitted; re-run with --include-active to include them." With only pending sprints left out, there is no hint.
+    - Which sprints count and the REST, MCP and JSON output are unchanged, `skipped_incomplete` included: the new `skipped_active` is internal.
+    - New tests in `crates/lotar-lib/tests/dev2095_sprint_argument_hints_test.rs`. Before the fix all three failed. For the two argument tests that first run stopped at a wrong exit code in my test (2, it is 1); its output showed the old messages, which the corrected tests refuse.
+    - Overlap: none with `main` or running threads.
+    - The web Velocity tab has a similar wrong hint: filed as its own ticket, related to this one.
+    - No guidance problem found.
+  report:
+    commits:
+    - hash: c61faf211
+      what: argument groups, velocity hint, tests
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: 'cargo nextest run: dev2095, sprint and velocity tests (235)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test and full smoke
+      result: not_run
+      reason: the merge runs them
+    next: review
+  job: job-20261227T150153.280Z-7
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abbbb17f6fd80b8751d88a4ee57d28b8b7355d6b05eda1f4533ea4d0669369c8f
+description: |-
+  Three `lotar sprint` error messages ask for two arguments that refuse each other, and one `sprint velocity` hint names an option that doesn't help. Agents retry as told and fail again. Seen on `0.18.0-next.62`; the code on `main` (`bf41b399e`) is the same.
+
+  **1. Both spellings asked for at once**
+
+  - `lotar sprint order AB-4 --sprint 2` says `--before <BEFORE>` and `--after <AFTER>` "were not provided", with the usage line `lotar sprint order --sprint <SPRINT> --before <BEFORE> --after <AFTER> <TASK>`. With both, it says `--before` cannot be used with `--after`. One of them is enough.
+  - `lotar sprint delete` prints `Usage: lotar sprint delete --sprint <SPRINT_ID> <SPRINT_ID>`, and those two conflict too. `sprint update` is declared the same way (read in the code, not run).
+  - Cause: each pair in `crates/lotar-lib/src/cli/args/sprint.rs` (`SprintOrderArgs`, `SprintUpdateArgs`, `SprintDeleteArgs`) has `required_unless_present` plus `conflicts_with` on both sides. A required clap `ArgGroup` that allows one argument should print `<--before <BEFORE>|--after <AFTER>>`.
+
+  **2. Velocity hint**
+
+  - With a sprint that hasn't started, `lotar sprint velocity` says "Active or pending sprints omitted; re-run with --include-active to include them." With `--include-active` the pending sprint is still left out, now without a word.
+  - The option's help and `docs/help/sprints.md` say it adds active and overdue sprints, so leaving pending ones out is right and only the hint is wrong. `skipped_incomplete` in `crates/lotar-tasks/src/services/sprint_velocity.rs` is set for pending sprints too; the text is in `crates/lotar-lib/src/cli/handlers/sprint/reporting/velocity.rs`.
+
+  ## Done when
+
+  - [x] `lotar sprint order <ID>` without a position, and `sprint update` and `sprint delete` without a sprint, show the two spellings as alternatives, not as both required. Exit code stays that of a usage error.
+  - [x] Each spelling alone still works, and both together are still refused, for all three commands.
+  - [x] `lotar sprint velocity` offers `--include-active` only when an active or overdue sprint was left out, and doesn't say it adds pending sprints. With only pending sprints left out, it doesn't offer the option.
+  - [x] Which sprints velocity counts, and its REST, MCP and `--format json` fields and values, stay as they are, `skipped_incomplete` included.
+  - [x] Tests cover the three usage errors and the hint with an active, an overdue and a pending sprint; they fail before the fix.
+tags:
+- spare
+history:
+- at: 2026-12-27T15:01:02.503168+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T15:01:52.446863+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-27T15:01:52.841915+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T15:03:40.987860+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T15:03:42.254974+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abbbb17f6fd80b8751d88a4ee57d28b8b7355d6b05eda1f4533ea4d0669369c8f
+- at: 2026-12-27T15:08:37.150134+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2097"]}'
+- at: 2026-12-27T15:08:37.806974+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T15:08:38.101047+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T15:08:38.384557+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T15:08:38.649155+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T15:08:38.898447+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T15:08:48.894217+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

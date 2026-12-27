@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T14:06:34.181228+00:00
-modified: 2026-12-27T14:19:50.397608+00:00
+modified: 2026-12-27T14:53:16.445798+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -79,6 +79,7 @@ description: |-
   Not part of this: tools without a `project` parameter for the lookup (`task_update`, the comment tools, `task_move`, whose `project` is the target) and REST.
 tags:
 - spare
+- job-paused
 history:
 - at: 2026-12-27T14:06:38.499673+00:00
   actor: claude
@@ -149,4 +150,10 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-27T14:53:16.445798+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, job-paused
 fix_provider: claude

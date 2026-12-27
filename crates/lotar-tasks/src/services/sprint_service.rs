@@ -573,7 +573,9 @@ impl SprintService {
                     continue;
                 }
                 let (_, serialized) = Self::stamp_for_write(sprint)?;
+                let expected = crate::own_writes::Expected::one(&storage.root_path, &path, Some(serialized.as_bytes()));
                 crate::storage::safety::atomic_write_file(&path, &serialized).map_err(LoTaRError::from)?;
+                expected.done();
                 changed.push(id);
             }
             changed.sort_unstable();

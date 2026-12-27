@@ -1008,8 +1008,8 @@ fn an_announced_write_is_known_as_own_before_the_file_changes() {
         let seen = seen.clone();
         move |path| {
             if path.file_name() == task_path.file_name() {
-                let task = parse_task_yaml_tolerant(&std::fs::read_to_string(path).expect("published task reads")).expect("published task parses");
-                seen.borrow_mut().push(api_events::is_own_task_write("TEST-1", &task.modified));
+                let content = std::fs::read(path).expect("published task reads");
+                seen.borrow_mut().push(lotar::own_writes::is_echo("TEST-1", std::path::Path::new("TEST/1.yml"), Some(&content), None));
             }
         }
     });

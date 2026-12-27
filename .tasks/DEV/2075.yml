@@ -1,11 +1,10 @@
 title: 'Activity feed on a hub: an empty ?project= reads only the server''s own folder'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T13:20:33.583801+00:00
-modified: 2026-12-27T14:48:55.156997+00:00
+modified: 2026-12-27T15:01:12.615293+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -16,6 +15,8 @@ relationships:
   - DEV-2080
   - DEV-2082
   - DEV-2083
+  - DEV-1523
+  - DEV-2093
 comments:
 - date: 2026-12-27T14:12:56.720843+00:00
   author: claude
@@ -85,9 +86,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52122135048, on `79c38a56e44e` before a clean rebase'
+- date: 2026-12-27T14:51:28.837915+00:00
+  author: automation
+  text: DEV-2075 is on main (`@localtaskrepo/lotar` at `816971f33`, `step lotar` at `bf41b399e`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 816971f33d062a8df549e592ba7b3ab632bddc6a
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A412cd78a8332a5826d7f4748eff2f6edd67ba5e601af2234ba42d7ec4f7af135
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acab584a523a0b7d17639e99c7adb193a8884c4ed7edac0b8156ea597ff62ea30
+releases:
+- 34
 description: |-
   With an empty or blank `project` (`?project=`, `?project=%20`), a hub's activity routes don't answer as they do without one: `/api/activity/series` covers the server's own folder only, `/api/activity/feed` answers 400. A request without `project` covers every served folder (DEV-2069).
 
@@ -107,7 +120,6 @@ description: |-
 tags:
 - hub
 - spare
-- live-pending
 history:
 - at: 2026-12-27T13:20:35.039328+00:00
   actor: claude
@@ -199,4 +211,42 @@ history:
   - field: tags
     old: hub, spare
     new: hub, spare, live-pending
+- at: 2026-12-27T14:51:28.568095+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T14:51:29.086424+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T14:51:29.577792+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: hub, spare, live-pending
+    new: hub, spare, live-closing
+- at: 2026-12-27T14:51:30.694061+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T14:51:32.876860+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T14:51:33.180898+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: hub, spare, live-closing
+    new: hub, spare
+- at: 2026-12-27T15:01:12.615293+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2093"]}'
 fix_provider: claude

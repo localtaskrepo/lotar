@@ -193,6 +193,7 @@ impl TaskService {
         if let Some(old_stub) = &old_stub {
             txn.stage_removal(old_stub)?;
         }
+        crate::own_writes::moved(&from, &to);
         txn.commit()?;
 
         // Files kept beside the task follow it; failures here leave a usable
@@ -201,8 +202,10 @@ impl TaskService {
         crate::hooks::get().ticket_moved(&root, &from, &to, &source_config, &target_config);
 
         let previous = Self::dto_from_task(storage, &from, original);
-        let dto = Self::dto_from_task(storage, &to, task);
+        let mut dto = Self::dto_from_task(storage, &to, task);
         crate::hooks::fire_task_event(storage, crate::hooks::TaskEvent::Moved, &dto, Some(&previous), &[]);
+        // The rules may have changed the ticket.
+        dto = Self::get(storage, &to, None).unwrap_or(dto);
         Ok(TaskMoveResponse { from, to: to.clone(), changes, dry_run: false, task: Self::with_current_links(storage, dto) })
     }
 

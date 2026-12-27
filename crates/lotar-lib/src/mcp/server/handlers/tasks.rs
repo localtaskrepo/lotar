@@ -1016,6 +1016,7 @@ pub(crate) fn handle_task_move(req: JsonRpcRequest) -> JsonRpcResponse {
     };
     let resolver = try_rpc!(resolve_tasks_dir(&req.id));
     let mut storage = Storage::new(&resolver.path);
+    let _announcement = crate::own_writes::Announcement::of(&resolver.path, &request.id);
     match crate::services::instance_writes::move_task(&mut storage, &request, &|_| {}) {
         Ok(response) => {
             if !response.dry_run {

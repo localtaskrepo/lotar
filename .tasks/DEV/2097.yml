@@ -1,0 +1,43 @@
+title: 'Sprint insights, Velocity tab: with a sprint that hasn''t started, the hint says to enable active sprints, but they are already on and there is no such switch'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T15:08:36.686371+00:00
+modified: 2026-12-27T15:09:00.941869+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2095
+description: |-
+  The web counterpart of the hint fixed in DEV-2095. Found by reading the code, not seen in a browser.
+
+  - `view/components/analytics/VelocityTrend.vue` shows "Incomplete sprints were skipped. Enable active sprints to include them." whenever `skipped_incomplete` is set.
+  - The dialog always asks with `include_active: true` (`DEFAULT_VELOCITY_PARAMS` in `view/composables/useSprintAnalytics.ts`), and has no switch for it. So the hint only appears for sprints that haven't started, which velocity never counts.
+
+  ## Done when
+
+  - [ ] With active sprints included and only pending sprints left out, the Velocity tab doesn't tell the reader to enable active sprints.
+  - [ ] The velocity response's fields and values stay as they are.
+  - [ ] A unit test covers it and fails before the fix.
+tags:
+- ui
+- spare
+history:
+- at: 2026-12-27T15:08:37.890016+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T15:09:00.756209+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-27T15:09:00.941869+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

@@ -13,6 +13,8 @@ use std::sync::{Arc, LazyLock, Mutex, OnceLock, Weak};
 use std::time::Duration;
 
 mod http;
+#[cfg(test)]
+mod own_change_tests;
 mod security;
 mod sse;
 mod static_files;

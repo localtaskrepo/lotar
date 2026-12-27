@@ -26,6 +26,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
         let reported = finding.is_some();
         let typed_project = !req.headers.contains_key(crate::api_server::PROJECT_PREFIX_HEADER);
         let options = crate::services::finding_service::AddOptions { finding, bundle, project_name: None, typed_project };
+        let _announcement = crate::own_writes::Announcement::of_new();
         match crate::services::finding_service::FindingService::add(&mut storage, req_create, options) {
             Ok(added) => {
                 if added.created() {
@@ -361,6 +362,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
         }
         // The ticket's own ID, looked up while its file is there.
         let id = crate::storage::moves::current_id(&resolver.path, &payload.id);
+        let _announcement = crate::own_writes::Announcement::of(&resolver.path, &id);
         let (outcome, changed) =
             match TaskService::delete_with_receipt(&mut storage, payload.id.trim(), req.query.get("project").map(|s| s.as_str()), payload.hard) {
                 Ok(value) => value,
@@ -392,6 +394,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
             Some(s) if !s.trim().is_empty() => s.trim().to_string(),
             _ => return bad_request("Missing id".into()),
         };
+        let _announcement = crate::own_writes::Announcement::of(&resolver.path, &id);
         match TaskService::restore_with_receipt(&mut storage, &id, req.query.get("project").map(|s| s.as_str())) {
             Ok(receipt) => {
                 if receipt.changed {
@@ -414,6 +417,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
                 Some(s) if !s.trim().is_empty() => s.trim().to_string(),
                 _ => return bad_request("Missing id".into()),
             };
+            let _announcement = crate::own_writes::Announcement::of(&resolver.path, &id);
             match TaskService::archive_with_receipt(&mut storage, &id, req.query.get("project").map(|s| s.as_str()), archive) {
                 Ok(receipt) => {
                     if receipt.changed {
@@ -441,6 +445,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
         if request.project.trim().is_empty() {
             return bad_request("Missing project".into());
         }
+        let _announcement = crate::own_writes::Announcement::of(&resolver.path, &request.id);
         match TaskService::move_task(&mut storage, &request) {
             Ok(response) => {
                 if !response.dry_run {

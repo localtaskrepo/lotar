@@ -1,19 +1,127 @@
 title: 'Three form fields have no name for screen readers: ticket checkboxes in bulk select, Startup destination, Scope YAML'
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-27T14:25:08.932411+00:00
-modified: 2026-12-27T14:49:10.735111+00:00
+modified: 2026-12-27T15:13:01.358816+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2087
   - DEV-2076
   - DEV-2061
+  - DEV-2088
+comments:
+- date: 2026-12-27T14:56:59.830705+00:00
+  author: claude
+  text: |-
+    The ticket checkboxes in bulk select, the Startup destination select and both YAML boxes on Automations now have names for screen readers and agents. Nothing looks different.
+
+    **Names**
+    - Tasks, Bulk select: "Select NAM-1", "Select NAM-2", in the wide table and the phone layout
+    - Preferences: "Startup destination"
+    - Automations: "Scope YAML" and "Effective rules (read-only)"; a click on a label puts the cursor in its box
+    - Config, section Automation, shows the same rules editor, so its two boxes are named too
+
+    **Checked**
+    - 4 new browser tests in `smoke/tests/ui.field-names.smoke.spec.ts` find each field by role and name, the checkboxes with two tickets. They fail on the old UI and pass on the new one
+    - Lighthouse agentic-browsing on Preferences scores 1; not run on the other pages
+    - `main` has no newer commits, `git merge-tree` is clean
+    - DEV-2088 (running) also edits `view/components/TaskTable.vue`, but only colours further down; its thread knows
+
+    **Screenshots**
+    - All 24 before/after pairs are byte-identical. The page clock was frozen, so "11 minutes ago" is not real
+    - No sideways scrolling at 390 px, and every field is on the page itself
+
+    - `tasks`: light 1920 [before](attachment:tasks-before-light-1920.ca3791fefe955cb420e52a4b164c5df4.png) / [after](attachment:tasks-after-light-1920.ca3791fefe955cb420e52a4b164c5df4.png), light 1440 [before](attachment:tasks-before-light-1440.7a8fc8c78ad215c465fba231571653da.png) / [after](attachment:tasks-after-light-1440.7a8fc8c78ad215c465fba231571653da.png), light 390 [before](attachment:tasks-before-light-390.e3029bb977c0f4ae399082f8fe43460e.png) / [after](attachment:tasks-after-light-390.e3029bb977c0f4ae399082f8fe43460e.png), dark 1920 [before](attachment:tasks-before-dark-1920.70c475adba31a6b37089f636df0f0e3e.png) / [after](attachment:tasks-after-dark-1920.70c475adba31a6b37089f636df0f0e3e.png), dark 1440 [before](attachment:tasks-before-dark-1440.d559b31269b090a02157658caf6cafd2.png) / [after](attachment:tasks-after-dark-1440.d559b31269b090a02157658caf6cafd2.png), dark 390 [before](attachment:tasks-before-dark-390.6e8194ea7af5341e726c292097ca102d.png) / [after](attachment:tasks-after-dark-390.6e8194ea7af5341e726c292097ca102d.png)
+    - `preferences`: light 1920 [before](attachment:preferences-before-light-1920.63a4506ffb0f3f1a9947fdc4b0f8d6ed.png) / [after](attachment:preferences-after-light-1920.63a4506ffb0f3f1a9947fdc4b0f8d6ed.png), light 1440 [before](attachment:preferences-before-light-1440.147ff1814be8f4968e1cdb32d30ff706.png) / [after](attachment:preferences-after-light-1440.147ff1814be8f4968e1cdb32d30ff706.png), light 390 [before](attachment:preferences-before-light-390.56564d4ae16e72f67de5249b0fb1c127.png) / [after](attachment:preferences-after-light-390.56564d4ae16e72f67de5249b0fb1c127.png), dark 1920 [before](attachment:preferences-before-dark-1920.e4ed4195f80fbd6b085821fe184f82d5.png) / [after](attachment:preferences-after-dark-1920.e4ed4195f80fbd6b085821fe184f82d5.png), dark 1440 [before](attachment:preferences-before-dark-1440.7a709a1d94fa3e3da589216d1bd67eb9.png) / [after](attachment:preferences-after-dark-1440.7a709a1d94fa3e3da589216d1bd67eb9.png), dark 390 [before](attachment:preferences-before-dark-390.1493c2909492b2cda637bcee24b01c42.png) / [after](attachment:preferences-after-dark-390.1493c2909492b2cda637bcee24b01c42.png)
+    - `automations`: light 1920 [before](attachment:automations-before-light-1920.5c339b3601afcee51ebfdfe72e2a8ba7.png) / [after](attachment:automations-after-light-1920.5c339b3601afcee51ebfdfe72e2a8ba7.png), light 1440 [before](attachment:automations-before-light-1440.a224a505a053fd4c2b23e8867985ec2c.png) / [after](attachment:automations-after-light-1440.a224a505a053fd4c2b23e8867985ec2c.png), light 390 [before](attachment:automations-before-light-390.32b1d8e0162b7dfa78d8c238c17cc297.png) / [after](attachment:automations-after-light-390.32b1d8e0162b7dfa78d8c238c17cc297.png), dark 1920 [before](attachment:automations-before-dark-1920.31799369811077f5da9ad718c01cbe78.png) / [after](attachment:automations-after-dark-1920.31799369811077f5da9ad718c01cbe78.png), dark 1440 [before](attachment:automations-before-dark-1440.1769aedb6977b107b5d6693f40fc9ea7.png) / [after](attachment:automations-after-dark-1440.1769aedb6977b107b5d6693f40fc9ea7.png), dark 390 [before](attachment:automations-before-dark-390.0d90001bd00daea4260086cca8bdb6f9.png) / [after](attachment:automations-after-dark-390.0d90001bd00daea4260086cca8bdb6f9.png)
+    - `config`: light 1920 [before](attachment:config-before-light-1920.c148e909bf31c6c472ba6d6fcf737b39.png) / [after](attachment:config-after-light-1920.c148e909bf31c6c472ba6d6fcf737b39.png), light 1440 [before](attachment:config-before-light-1440.7e5f4788a7862bd0c50ee8d7ed1244b9.png) / [after](attachment:config-after-light-1440.7e5f4788a7862bd0c50ee8d7ed1244b9.png), light 390 [before](attachment:config-before-light-390.754b199cc0a931e5b1caffd373be09e9.png) / [after](attachment:config-after-light-390.754b199cc0a931e5b1caffd373be09e9.png), dark 1920 [before](attachment:config-before-dark-1920.e572b4fadfb5d3ae698364aa5be3f1e4.png) / [after](attachment:config-after-dark-1920.e572b4fadfb5d3ae698364aa5be3f1e4.png), dark 1440 [before](attachment:config-before-dark-1440.f8a42bc3761559a1500ad82fad992edf.png) / [after](attachment:config-after-dark-1440.f8a42bc3761559a1500ad82fad992edf.png), dark 390 [before](attachment:config-before-dark-390.890fbbe51828cde80e3069f1581e4415.png) / [after](attachment:config-after-dark-390.890fbbe51828cde80e3069f1581e4415.png)
+  report:
+    commits:
+    - hash: a109f2c4682cae7a8cc2d76e69666b043da151de
+      what: names for the fields, with browser tests
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:changed -- --no-build
+      result: passed
+    - command: agent-browser snapshot -i
+      result: passed
+    - command: npm test and npm run smoke (full)
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261227T142544.431Z-25
+- date: 2026-12-27T15:01:56.849116+00:00
+  author: automation
+  text: 'Screenshot check passed: 48 shots, 4 views; the review starts (STD-1041)'
+  job: job-20261227T145711.355Z-4
+- date: 2026-12-27T15:12:51.779876+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read `a109f2c46` (only commit on `main..HEAD`, base `bf41b399e` = main): `aria-label` "Select <ID>" on each row checkbox in `view/components/TaskTable.vue` (the same row serves the wide table and the phone layout), `aria-labelledby` on the Startup destination select in `view/pages/Preferences.vue` (`UiSelect` passes the attribute through to `<select>`), `for`/`id` on both YAML boxes in `view/components/AutomationRulesEditor.vue`. Each page renders one editor (Automations or Config), so the fixed ids don't repeat
+    - Every "Done when" item is met, and nothing outside the ticket changed. DEV-2076's controls are untouched
+    - The new smoke spec `smoke/tests/ui.field-names.smoke.spec.ts` finds each field by role and name, the checkboxes with two tickets at 1440 and 390 px. The names don't exist on main, so it fails there
+    - Reran: `npm run lint:frontend`, oxlint, eslint and prettier on the 4 files: passed. `npm run test:changed` (with build): 28 files, 90 tests passed, new spec included
+    - UI: read the fix agent's after screenshots (automations, tasks 390, preferences dark). Started the branch's build on a scratch workspace and took my own at 1440 and 390, light and dark. Names in the browser: "Select all", "Select NAM-2", "Select NAM-1"; "Startup destination"; a click on "Scope YAML" focuses its box; "Effective rules (read-only)" found. No sideways scroll at 390, and no visible change
+    - No minor findings and no tickets filed. Full suites not run: the merge runs them
+  job: job-20261227T150159.557Z-8
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa654a1298f451d585a27b9a1724cad385b2b22d06a869068d475dd95c99d3efa
+- attachment: automations-after-dark-1440.1769aedb6977b107b5d6693f40fc9ea7.png
+- attachment: automations-after-dark-1920.31799369811077f5da9ad718c01cbe78.png
+- attachment: automations-after-dark-390.0d90001bd00daea4260086cca8bdb6f9.png
+- attachment: automations-after-light-1440.a224a505a053fd4c2b23e8867985ec2c.png
+- attachment: automations-after-light-1920.5c339b3601afcee51ebfdfe72e2a8ba7.png
+- attachment: automations-after-light-390.32b1d8e0162b7dfa78d8c238c17cc297.png
+- attachment: automations-before-dark-1440.1769aedb6977b107b5d6693f40fc9ea7.png
+- attachment: automations-before-dark-1920.31799369811077f5da9ad718c01cbe78.png
+- attachment: automations-before-dark-390.0d90001bd00daea4260086cca8bdb6f9.png
+- attachment: automations-before-light-1440.a224a505a053fd4c2b23e8867985ec2c.png
+- attachment: automations-before-light-1920.5c339b3601afcee51ebfdfe72e2a8ba7.png
+- attachment: automations-before-light-390.32b1d8e0162b7dfa78d8c238c17cc297.png
+- attachment: config-after-dark-1440.f8a42bc3761559a1500ad82fad992edf.png
+- attachment: config-after-dark-1920.e572b4fadfb5d3ae698364aa5be3f1e4.png
+- attachment: config-after-dark-390.890fbbe51828cde80e3069f1581e4415.png
+- attachment: config-after-light-1440.7e5f4788a7862bd0c50ee8d7ed1244b9.png
+- attachment: config-after-light-1920.c148e909bf31c6c472ba6d6fcf737b39.png
+- attachment: config-after-light-390.754b199cc0a931e5b1caffd373be09e9.png
+- attachment: config-before-dark-1440.f8a42bc3761559a1500ad82fad992edf.png
+- attachment: config-before-dark-1920.e572b4fadfb5d3ae698364aa5be3f1e4.png
+- attachment: config-before-dark-390.890fbbe51828cde80e3069f1581e4415.png
+- attachment: config-before-light-1440.7e5f4788a7862bd0c50ee8d7ed1244b9.png
+- attachment: config-before-light-1920.c148e909bf31c6c472ba6d6fcf737b39.png
+- attachment: config-before-light-390.754b199cc0a931e5b1caffd373be09e9.png
+- attachment: preferences-after-dark-1440.7a709a1d94fa3e3da589216d1bd67eb9.png
+- attachment: preferences-after-dark-1920.e4ed4195f80fbd6b085821fe184f82d5.png
+- attachment: preferences-after-dark-390.1493c2909492b2cda637bcee24b01c42.png
+- attachment: preferences-after-light-1440.147ff1814be8f4968e1cdb32d30ff706.png
+- attachment: preferences-after-light-1920.63a4506ffb0f3f1a9947fdc4b0f8d6ed.png
+- attachment: preferences-after-light-390.56564d4ae16e72f67de5249b0fb1c127.png
+- attachment: preferences-before-dark-1440.7a709a1d94fa3e3da589216d1bd67eb9.png
+- attachment: preferences-before-dark-1920.e4ed4195f80fbd6b085821fe184f82d5.png
+- attachment: preferences-before-dark-390.1493c2909492b2cda637bcee24b01c42.png
+- attachment: preferences-before-light-1440.147ff1814be8f4968e1cdb32d30ff706.png
+- attachment: preferences-before-light-1920.63a4506ffb0f3f1a9947fdc4b0f8d6ed.png
+- attachment: preferences-before-light-390.56564d4ae16e72f67de5249b0fb1c127.png
+- attachment: tasks-after-dark-1440.d559b31269b090a02157658caf6cafd2.png
+- attachment: tasks-after-dark-1920.70c475adba31a6b37089f636df0f0e3e.png
+- attachment: tasks-after-dark-390.6e8194ea7af5341e726c292097ca102d.png
+- attachment: tasks-after-light-1440.7a8fc8c78ad215c465fba231571653da.png
+- attachment: tasks-after-light-1920.ca3791fefe955cb420e52a4b164c5df4.png
+- attachment: tasks-after-light-390.e3029bb977c0f4ae399082f8fe43460e.png
+- attachment: tasks-before-dark-1440.d559b31269b090a02157658caf6cafd2.png
+- attachment: tasks-before-dark-1920.70c475adba31a6b37089f636df0f0e3e.png
+- attachment: tasks-before-dark-390.6e8194ea7af5341e726c292097ca102d.png
+- attachment: tasks-before-light-1440.7a8fc8c78ad215c465fba231571653da.png
+- attachment: tasks-before-light-1920.ca3791fefe955cb420e52a4b164c5df4.png
+- attachment: tasks-before-light-390.e3029bb977c0f4ae399082f8fe43460e.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A28dc3ce9933988b3afd4625183d0d8b62ff2d42cfcbb10163a3b8e89e7c4341a
 description: |-
   A screen reader or an agent reading the page can't tell what these fields are for:
 
@@ -25,11 +133,11 @@ description: |-
 
   ## Done when
 
-  - [ ] Each row's checkbox names its ticket, such as "Select AB-2". Two rows have different names. This holds for the wide table and the phone layout.
-  - [ ] The select on Preferences is named "Startup destination".
-  - [ ] The editable box on Automations is named "Scope YAML"; a click on the label puts the cursor in it. The read-only box is named after its visible heading.
-  - [ ] Layout and visible text stay as they are.
-  - [ ] Tests find each field by role and name, the checkboxes with two rows.
+  - [x] Each row's checkbox names its ticket, such as "Select AB-2". Two rows have different names. This holds for the wide table and the phone layout.
+  - [x] The select on Preferences is named "Startup destination".
+  - [x] The editable box on Automations is named "Scope YAML"; a click on the label puts the cursor in it. The read-only box is named after its visible heading.
+  - [x] Layout and visible text stay as they are.
+  - [x] Tests find each field by role and name, the checkboxes with two rows.
 
   DEV-2076 names other controls (Sync, Releases, task panel); leave those to it.
 tags:
@@ -63,3 +171,312 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa654a1298f451d585a27b9a1724cad385b2b22d06a869068d475dd95c99d3efa
+- at: 2026-12-27T14:56:41.779208+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automations-after-dark-1440.1769aedb6977b107b5d6693f40fc9ea7.png
+- at: 2026-12-27T14:56:41.934521+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automations-after-dark-1920.31799369811077f5da9ad718c01cbe78.png
+- at: 2026-12-27T14:56:42.078323+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automations-after-dark-390.0d90001bd00daea4260086cca8bdb6f9.png
+- at: 2026-12-27T14:56:42.223674+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automations-after-light-1440.a224a505a053fd4c2b23e8867985ec2c.png
+- at: 2026-12-27T14:56:42.375402+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automations-after-light-1920.5c339b3601afcee51ebfdfe72e2a8ba7.png
+- at: 2026-12-27T14:56:42.536870+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automations-after-light-390.32b1d8e0162b7dfa78d8c238c17cc297.png
+- at: 2026-12-27T14:56:42.680064+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automations-before-dark-1440.1769aedb6977b107b5d6693f40fc9ea7.png
+- at: 2026-12-27T14:56:42.862178+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automations-before-dark-1920.31799369811077f5da9ad718c01cbe78.png
+- at: 2026-12-27T14:56:43.019220+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automations-before-dark-390.0d90001bd00daea4260086cca8bdb6f9.png
+- at: 2026-12-27T14:56:43.176054+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automations-before-light-1440.a224a505a053fd4c2b23e8867985ec2c.png
+- at: 2026-12-27T14:56:43.319037+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automations-before-light-1920.5c339b3601afcee51ebfdfe72e2a8ba7.png
+- at: 2026-12-27T14:56:43.461128+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automations-before-light-390.32b1d8e0162b7dfa78d8c238c17cc297.png
+- at: 2026-12-27T14:56:43.620325+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-after-dark-1440.f8a42bc3761559a1500ad82fad992edf.png
+- at: 2026-12-27T14:56:43.767792+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-after-dark-1920.e572b4fadfb5d3ae698364aa5be3f1e4.png
+- at: 2026-12-27T14:56:43.915834+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-after-dark-390.890fbbe51828cde80e3069f1581e4415.png
+- at: 2026-12-27T14:56:44.064903+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-after-light-1440.7e5f4788a7862bd0c50ee8d7ed1244b9.png
+- at: 2026-12-27T14:56:44.221941+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-after-light-1920.c148e909bf31c6c472ba6d6fcf737b39.png
+- at: 2026-12-27T14:56:44.366379+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-after-light-390.754b199cc0a931e5b1caffd373be09e9.png
+- at: 2026-12-27T14:56:44.502258+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-before-dark-1440.f8a42bc3761559a1500ad82fad992edf.png
+- at: 2026-12-27T14:56:44.655467+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-before-dark-1920.e572b4fadfb5d3ae698364aa5be3f1e4.png
+- at: 2026-12-27T14:56:44.793852+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-before-dark-390.890fbbe51828cde80e3069f1581e4415.png
+- at: 2026-12-27T14:56:44.932848+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-before-light-1440.7e5f4788a7862bd0c50ee8d7ed1244b9.png
+- at: 2026-12-27T14:56:45.074785+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-before-light-1920.c148e909bf31c6c472ba6d6fcf737b39.png
+- at: 2026-12-27T14:56:45.226181+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-before-light-390.754b199cc0a931e5b1caffd373be09e9.png
+- at: 2026-12-27T14:56:45.373896+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-after-dark-1440.7a709a1d94fa3e3da589216d1bd67eb9.png
+- at: 2026-12-27T14:56:45.520613+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-after-dark-1920.e4ed4195f80fbd6b085821fe184f82d5.png
+- at: 2026-12-27T14:56:45.672712+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-after-dark-390.1493c2909492b2cda637bcee24b01c42.png
+- at: 2026-12-27T14:56:45.821223+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-after-light-1440.147ff1814be8f4968e1cdb32d30ff706.png
+- at: 2026-12-27T14:56:45.970390+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-after-light-1920.63a4506ffb0f3f1a9947fdc4b0f8d6ed.png
+- at: 2026-12-27T14:56:46.138353+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-after-light-390.56564d4ae16e72f67de5249b0fb1c127.png
+- at: 2026-12-27T14:56:46.311386+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-before-dark-1440.7a709a1d94fa3e3da589216d1bd67eb9.png
+- at: 2026-12-27T14:56:46.605269+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-before-dark-1920.e4ed4195f80fbd6b085821fe184f82d5.png
+- at: 2026-12-27T14:56:46.798177+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-before-dark-390.1493c2909492b2cda637bcee24b01c42.png
+- at: 2026-12-27T14:56:47.042008+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-before-light-1440.147ff1814be8f4968e1cdb32d30ff706.png
+- at: 2026-12-27T14:56:47.269781+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-before-light-1920.63a4506ffb0f3f1a9947fdc4b0f8d6ed.png
+- at: 2026-12-27T14:56:47.479864+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:preferences-before-light-390.56564d4ae16e72f67de5249b0fb1c127.png
+- at: 2026-12-27T14:56:47.695017+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-dark-1440.d559b31269b090a02157658caf6cafd2.png
+- at: 2026-12-27T14:56:47.882473+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-dark-1920.70c475adba31a6b37089f636df0f0e3e.png
+- at: 2026-12-27T14:56:48.115118+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-dark-390.6e8194ea7af5341e726c292097ca102d.png
+- at: 2026-12-27T14:56:48.285936+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-light-1440.7a8fc8c78ad215c465fba231571653da.png
+- at: 2026-12-27T14:56:48.481782+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-light-1920.ca3791fefe955cb420e52a4b164c5df4.png
+- at: 2026-12-27T14:56:48.644347+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-light-390.e3029bb977c0f4ae399082f8fe43460e.png
+- at: 2026-12-27T14:56:48.805953+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-dark-1440.d559b31269b090a02157658caf6cafd2.png
+- at: 2026-12-27T14:56:49.010654+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-dark-1920.70c475adba31a6b37089f636df0f0e3e.png
+- at: 2026-12-27T14:56:49.174768+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-dark-390.6e8194ea7af5341e726c292097ca102d.png
+- at: 2026-12-27T14:56:49.369447+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-light-1440.7a8fc8c78ad215c465fba231571653da.png
+- at: 2026-12-27T14:56:49.571248+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-light-1920.ca3791fefe955cb420e52a4b164c5df4.png
+- at: 2026-12-27T14:56:49.790151+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-light-390.e3029bb977c0f4ae399082f8fe43460e.png
+- at: 2026-12-27T14:56:50.202147+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T14:56:50.448038+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T14:56:50.719523+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T14:56:50.952659+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T14:56:51.261585+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T14:57:00.213699+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2088"]}'
+- at: 2026-12-27T14:57:11.101782+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-27T15:01:58.465583+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-27T15:09:03.979261+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A28dc3ce9933988b3afd4625183d0d8b62ff2d42cfcbb10163a3b8e89e7c4341a
+- at: 2026-12-27T15:13:01.104241+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, review-passed
+- at: 2026-12-27T15:13:01.358816+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, spare, review-passed
+    new: ui, spare
+fix_provider: claude

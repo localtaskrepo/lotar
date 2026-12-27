@@ -1,11 +1,10 @@
 title: 'Sync, Releases and task panel: each row''s Pull, Edit, Delete, Reopen and Remove buttons have the same name for screen readers and agents'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T13:29:52.862620+00:00
-modified: 2026-12-27T14:25:09.384571+00:00
+modified: 2026-12-27T15:02:44.676304+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -15,6 +14,10 @@ relationships:
   - DEV-2069
   - DEV-2073
   - DEV-2089
+  - DEV-2080
+  - DEV-1523
+  - DEV-2088
+  - DEV-2078
 comments:
 - date: 2026-12-27T13:49:05.036334+00:00
   author: claude
@@ -87,6 +90,50 @@ comments:
     - **Not filed:** the + toggle for a kind and the text box it opens are both named "Add depends on". That was already so before this change, and they are a button and a combobox, so they can be told apart.
     - **Not run:** the full suites (`npm test`, `npm run smoke`); the merge runs them.
   job: job-20261227T135846.359Z-5
+- date: 2026-12-27T14:49:51.522124+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2076` is in `main`.
+
+    - Rebased `agent/DEV-2076` onto `main` (`266099585dd2`): `d58519f60524`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 44 min on `d58519f60524`: https://github.com/localtaskrepo/lotar/actions/runs/52120003676
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2076` onto `main` (`510c0c7cd035`): `ec851c1aba17`
+    - The CI run passed on `d58519f60524`, and the rebase onto `main` was clean: `ec851c1aba17` landed without a new run
+    - Fast-forwarded `main` to `ec851c1aba17`
+    - Amended the pending `.tasks` changes into the merged commit: `bf41b399e948`
+    - Waited 10 s for the merge of DEV-2080 to push
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/2080.yml
+     M .tasks/DEV/2083.yml
+     M .tasks/DEV/2090.yml
+    ```
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: bf41b399e
+      what: 'DEV-2076 Sync, Releases and task panel: each row''s Pull, Edit, Delete, Reopen and Remove buttons have the same name for screen readers and agents'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52120003676, on `d58519f60524` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52120003676, on `d58519f60524` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52120003676, on `d58519f60524` before a clean rebase'
+- date: 2026-12-27T14:51:08.299322+00:00
+  author: automation
+  text: DEV-2076 is on main (`@localtaskrepo/lotar` at `bf41b399e`, `step lotar` at `bf41b399e`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: bf41b399e948715dde50fc4216247bf34cb84570
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa3d3b793801c9cf0ad2cafcdd183325ade4f774e32296bfd01792e27996ac72f
 - attachment: releases-after-dark-1440.7d027e5bc4864ab2bf457a662f58a2a0.png
@@ -150,6 +197,8 @@ references:
 - attachment: task-relationships-before-light-1920.c14415cb9810df5f2b0cf45d0a2d187f.png
 - attachment: task-relationships-before-light-390.5c3ca5a18b908eb7b45108c4becd637d.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A22d13497982cc1af2ef4a671c7bea88c29852b57ad3c7964cff974f5f468f3d1
+releases:
+- 34
 description: |-
   Several lists repeat buttons whose names don't say which row they act on. Someone using a screen reader, or an agent reading the page, hears "Pull, Push, Check, Edit" once per remote and can't tell them apart. DEV-2064 fixed this on the Sprints page, DEV-2050 covers the Automations page; these places are left:
 
@@ -294,4 +343,58 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2089"]}'
+- at: 2026-12-27T14:49:51.772846+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2080"]}'
+- at: 2026-12-27T14:49:53.372341+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, live-pending
+- at: 2026-12-27T14:51:07.966218+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T14:51:08.537552+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T14:51:08.955836+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-pending
+    new: ui, spare, live-closing
+- at: 2026-12-27T14:51:10.313083+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T14:51:16.990064+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T14:51:17.265055+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-closing
+    new: ui, spare
+- at: 2026-12-27T14:52:42.459932+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2088"]}'
+- at: 2026-12-27T15:02:44.676304+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2078"]}'
 fix_provider: claude

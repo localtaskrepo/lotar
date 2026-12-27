@@ -1,0 +1,168 @@
+title: lotar push --dry-run counts every linked task as updated and warns about people it never looked up, where the real push changes nothing
+status: Merging
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-27T14:52:39.573425+00:00
+modified: 2026-12-27T15:06:16.932463+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2090
+comments:
+- date: 2026-12-27T15:03:12.191022+00:00
+  author: claude
+  text: |-
+    `lotar push --dry-run` now counts and warns as the real push does.
+
+    - **With credentials:** it reads the remote (GET only) and compares each linked issue. Unchanged ones are skipped with `No changes to push`; updated ones list only the fields that differ. Jira people are looked up, so only those not found give a warning.
+    - **Without credentials:** it still works offline with exit 0. One warning gives the reason and says unchanged issues count as updated.
+    - **An issue it can't read** gives the `fetch failed` warning, counts as updated, and the others go on.
+    - **CLI, REST and MCP** give the same counts.
+    - **New behaviour to know:** with credentials, an interrupted earlier sync that would stop the push now stops the dry run too. An issue such a run created but didn't link yet counts as linked, not as "would create".
+    - **Tests:** the 4 new ones in `dev2091_push_dry_run_test.rs` failed before the fix. I changed two that expected the old behaviour: `ui.sync-scope.smoke.spec.ts` (expected no requests, now only GET) and the dry-run cases in `sync_retry_cases.rs`.
+    - **Docs:** `docs/help/sync.md`, `docs/developers/sync.md`, `docs/help/mcp-tools.md`.
+    - **Overlap with main:** none, main has no newer commits. No flaky tests, no guidance correction.
+  report:
+    commits:
+    - hash: e443e6b91
+      what: the fix, tests and docs
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest (sync, dev2091, help and doc tests, 255)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: smoke/tests/mcp.* (42)
+      result: passed
+    - command: view/__tests__/docLinks.spec.ts
+      result: passed
+    - command: npm test and npm run smoke (full suites)
+      result: not_run
+      reason: the merge runs them
+    - command: against a real Jira or GitHub
+      result: not_run
+      reason: tested with stub servers only
+    next: Review and merge
+  job: job-20261227T145624.979Z-2
+- date: 2026-12-27T15:06:04.823961+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `e443e6b91` against `main` (`bf41b399e`, no newer commits on the touched files). The ticket branch has nothing beyond HEAD.
+    - **Done when:** every box holds. With credentials the dry run takes the push path up to the first write (`push.rs`) and stops before `send_update`/`create`. The only POST/PUT/PATCH calls are in the create, update and transition functions (`jira.rs`, `github.rs`), which the dry run never reaches.
+    - **Without credentials** (`mod.rs`): only a push dry run catches the auth error and turns it into one warning. Pull and real push still fail as before. `jira_user_value` no longer looks people up or warns when there is no client.
+    - **Recovery:** `SyncJournal::open(.., dry_run)` keeps reconcile from writing. The journal-link fallback in `push.rs` matches what the real push does after reconcile. The docs and the fix comment describe this new behaviour.
+    - **Failing test first:** with `main`'s `sync_service/` swapped in, all 4 tests in `dev2091_push_dry_run_test.rs` failed. I then restored the files, and `git status` is clean.
+    - **Reran:** `cargo nextest run -E 'test(/^dev2091_/) | test(/sync/)'`: 177 passed. `npm run lint` and `npm run test:changed` (`ui.sync-scope.smoke.spec.ts`, 8 tests) passed.
+    - **Setup:** `worktree.ts create` ran without errors.
+    - **UI:** none: no pages or styles changed, and the tags are `sync`, `spare`.
+    - **Findings:** none blocking, no minor tickets filed. No REST shape change, so `api_types`/`openapi.json` don't need to change.
+  job: job-20261227T150321.103Z-5
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9d920056254da7649d67867b0b6299ed3bf5c438293b240cd334ec8c768bf3de
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa810e1dff822a77c512a837e102d3d2dea9239804df49828c07e7138979b756f
+description: |-
+  `lotar push <remote> --dry-run` counts every linked task as updated, also when the real push changes nothing. For Jira it also warns that a person is skipped whom the real push finds. The help (`docs/help/sync.md`) recommends this preview before a first push, because a push can create or change many issues at once.
+
+  **Seen** with `0.18.0-next.61`, a scratch project with two tasks and a fake Jira server on this Mac; both tasks were linked and unchanged since the last push:
+
+  - `lotar push j`: `Created: 0, Updated: 0, Skipped: 2, Failed: 0`
+  - `lotar push j --dry-run`: `Created: 0, Updated: 2, Skipped: 0, Failed: 0`
+  - The dry run also warns `Skipping Jira assignee assignment; value 'al@x.y' is not an accountId`. The real push looked the email up and set the assignee.
+
+  `lotar pull j --dry-run` gave the same counts as the real pull.
+
+  ## Cause
+
+  - `crates/lotar-lib/src/services/sync_service/push.rs`: the dry run records `Updated` before `diff_against_remote` compares the task with the issue.
+  - `sync_service/mod.rs`: `needs_auth = direction == Pull || !dry_run`, so a push dry run never gets a client. Without one, `jira_user_value` (`jira.rs`) reports a person it can't look up as "not an accountId".
+
+  GitHub goes through the same code in `push.rs`; I ran only Jira.
+
+  ## Proposal
+
+  With working credentials, the push dry run reads the remote (GET requests only), as the pull dry run does. Without them it stays possible, as today, and says that it did not compare with the remote.
+
+  ## Done when
+
+  - [x] A failing test comes first, against the test server the sync tests use, for Jira and GitHub.
+  - [x] With credentials, `push --dry-run` counts a linked task that needs no change as skipped (`No changes to push`), and an updated one lists only the fields that differ, as the real push does.
+  - [x] With credentials, a Jira assignee or reporter the real push would find gives no warning; one it can't find gives the same warning as the real push.
+  - [x] A dry run sends no POST, PUT or PATCH, and writes no task, report or `.sync-pending.json`. The test checks the requests.
+  - [x] No auth profile, or its token or email variable isn't set: the dry run still works offline and exits 0. One warning says the remote wasn't read, so unchanged issues count as updated. No "not an accountId" warning for a name that was never looked up.
+  - [x] An issue that can't be read (404, network error) gets the same "fetch failed; skipping diff" warning as in the real push and counts as updated; the other tasks go on.
+  - [x] CLI, REST `POST /api/sync/push` and MCP `sync_push` give the same counts for the same dry run.
+  - [x] `docs/help/sync.md` and `docs/developers/sync.md` say what the dry run reads and what it does without credentials.
+tags:
+- sync
+- spare
+history:
+- at: 2026-12-27T14:52:40.580459+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T14:53:05.771766+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: sync
+    new: sync, spare
+- at: 2026-12-27T14:53:05.982424+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T14:56:37.535026+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T14:56:38.863572+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9d920056254da7649d67867b0b6299ed3bf5c438293b240cd334ec8c768bf3de
+- at: 2026-12-27T15:03:11.931396+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +8 -8 lines
+- at: 2026-12-27T15:03:18.401894+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T15:03:27.065732+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa810e1dff822a77c512a837e102d3d2dea9239804df49828c07e7138979b756f
+- at: 2026-12-27T15:06:05.078818+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: sync, spare
+    new: sync, spare, review-passed
+- at: 2026-12-27T15:06:16.932463+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: sync, spare, review-passed
+    new: sync, spare
+fix_provider: claude

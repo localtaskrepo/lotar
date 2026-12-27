@@ -172,6 +172,11 @@ impl Task {
     pub fn new(_root_path: PathBuf, title: String, priority: Priority) -> Self {
         Self { title: single_line_title(title), priority, created: crate::utils::time::now_rfc3339(), ..Self::default() }
     }
+
+    /// `modified` as task responses show it: `created` when the file has none.
+    pub fn shown_modified(&self) -> &str {
+        if self.modified.is_empty() { &self.created } else { &self.modified }
+    }
 }
 
 impl fmt::Display for Task {

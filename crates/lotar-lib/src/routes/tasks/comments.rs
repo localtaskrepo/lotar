@@ -19,6 +19,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
             Ok(request) => request,
             Err(message) => return bad_request(message),
         };
+        let _announcement = crate::own_writes::Announcement::of(&resolver.path, &id);
         let added = match TaskService::add_comment_request(&mut storage, &id, request) {
             Ok(added) => added,
             // Typed classification (DEV-58): malformed IDs and tombstone
@@ -56,6 +57,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
         if trimmed.is_empty() {
             return bad_request("Missing text".into());
         }
+        let _announcement = crate::own_writes::Announcement::of(&resolver.path, &id);
         let receipt = match TaskService::update_comment_with_receipt(&mut storage, &id, index, trimmed) {
             Ok(receipt) => receipt,
             // Typed classification (DEV-58): malformed IDs, bad indices,
@@ -85,6 +87,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
             let Some(index) = body.get("index").and_then(|v| v.as_u64()).and_then(|i| usize::try_from(i).ok()) else {
                 return bad_request("Missing index".into());
             };
+            let _announcement = crate::own_writes::Announcement::of(&resolver.path, &id);
             let result = if delete {
                 TaskService::delete_comment_with_receipt(&mut storage, &id, index)
             } else {

@@ -1,0 +1,184 @@
+title: lotar stats --until 14d is refused, though the help offers it for --since and --until alike
+status: Merging
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-27T14:52:40.456050+00:00
+modified: 2026-12-27T15:04:17.495445+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2090
+comments:
+- date: 2026-12-27T15:01:45.556806+00:00
+  author: claude
+  text: |-
+    `lotar stats … --until 14d` now means the day 14 days ago, counted in full, like `--until=-14d`.
+
+    - **Works in** all seven commands: changed, churn, authors, activity, `effort --transitions`, time-in-status, status. Also `2w`, `3 days` and `0d` (today).
+    - **Errors** now name the option: `Invalid --until value: 'foo'. Try …`, and `Invalid --until offset: '99999999999d' is out of range`. `--since 7d --until 14d` still says "is later than", exit 1.
+    - **Unchanged:** `+2w` still points ahead and `-1d` back; a bare `14d` is still refused outside `lotar stats`, for example as a due date.
+    - **Where:** `parse_since_until` in `crates/lotar-core/src/utils/time.rs`; the `--until` help text and `docs/help/stats.md` say what a bare offset means.
+    - **Tests first:** two unit tests in `time.rs` and one CLI test over all seven commands in `dev1788_local_days_test.rs`; all three failed before the fix.
+    - **Overlap:** none; main has not moved since this branch started, and no running thread works on these files.
+  report:
+    commits:
+    - hash: a39a1a566
+      what: --until reads a bare offset as that long ago
+    checks:
+    - command: npm run lint (its parts run separately)
+      result: passed
+    - command: 'nextest: utils::time, dev1788, dev1915, dev1639, stats (64 tests)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test and npm run smoke in full
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261227T145712.634Z-3
+- date: 2026-12-27T15:04:05.562659+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `a39a1a566` (only commit on `agent/DEV-2092`, main unchanged since), the ticket's Done when, related DEV-2090, recent main commits to `time.rs`, `stats.rs`, `stats.md`.
+    - **Fix:** `parse_until_date` in `crates/lotar-core/src/utils/time.rs` reads an unsigned leading-digit offset as "N ago"; `+2w`/`-1d`, dates, times keep their old path. `parse_human_datetime_to_utc` is untouched, so due dates still refuse `14d`. Only CLI stats handlers call `parse_since_until`; no REST/MCP surface.
+    - **Errors:** `--until foo` and oversized offsets name `--until`; `--since 7d --until 14d` keeps "is later than", exit 1 (CLI test covers all seven commands).
+    - **Tests first:** put main's `time.rs` back with the new tests: all 3 new tests failed; restored, tree clean.
+    - **Reran:** `cargo nextest run -E 'test(/utils::time::/) | test(/dev1788_local_days_test::/) | test(/stats/)'` 74 passed; `npm run lint` passed.
+    - **Docs:** `--until` help in `crates/lotar-lib/src/cli/args/stats.rs` and `docs/help/stats.md` agree with the behavior.
+    - **Not run:** full suites (the merge runs them); no UI change, so no screenshots.
+    - **Findings:** none.
+  job: job-20261227T150156.911Z-4
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae6c8d8ea79262c673fbed2558ff88b5187757811aa75a6e617a47500048c8e77
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A59639a62c54e25bf04fb8ac8fab8a73eb9ab8f36703de6a1337dcd353954320b
+description: |-
+  `docs/help/stats.md` says `--since` and `--until` both accept "relative tokens like `14d`". `--until` refuses them, so "from 30 to 14 days ago" can't be written the way the help shows.
+
+  **Seen** with `0.18.0-next.61` in a scratch git repo:
+
+  - `lotar stats changed --since 2w`: works
+  - `lotar stats changed --until 14d` (also `2w`, and with `--since 30d`): `Invalid date/time: '14d'. Try YYYY-MM-DD, …`
+  - `lotar stats changed --until=-14d`: works, and means the day 14 days ago
+
+  The error also doesn't name `--until`, where a wrong `--since` gives `Invalid --since value: 'foo'`.
+
+  ## Cause
+
+  `parse_since_until` in `crates/lotar-core/src/utils/time.rs`: `parse_since` reads a bare offset as that long ago; the `until` branch goes straight to `parse_human_date` and `parse_human_datetime_to_utc`, which don't know it.
+
+  ## Proposal
+
+  Make `--until 14d` mean the day 14 days ago, counted in full, the same as `--until=-14d` and `--until "14 days ago"`.
+
+  ## Done when
+
+  - [x] Failing tests come first: a unit test in `time.rs` and one CLI test.
+  - [x] `--until 14d` and `--until 2w` give the same window end as `--until=-14d` and `--until=-2w`, in every `lotar stats` command that takes `--until` (changed, churn, authors, activity, effort `--transitions`, time-in-status, status).
+  - [x] `--until 14d` alone covers the 30 days up to the end of that day; `--since 30d --until 14d` covers the days between, both included.
+  - [x] `--since 7d --until 14d` is refused with the existing "is later than" message, exit 1.
+  - [x] An offset too large to compute gives an error that names `--until`, not a crash; so does any other wrong value (`--until foo`).
+  - [x] What works today stays the same: days, weekdays, `+2w`, `-1d`, times and `now`. Due dates still refuse or read `14d` as before.
+  - [x] `docs/help/stats.md` says what a bare offset means for `--until`; the `--until` help text matches.
+tags:
+- cli
+- spare
+history:
+- at: 2026-12-27T14:52:41.571723+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T14:53:09.145273+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-27T14:53:09.369276+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T14:57:23.657778+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T14:57:24.991698+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae6c8d8ea79262c673fbed2558ff88b5187757811aa75a6e617a47500048c8e77
+- at: 2026-12-27T15:01:42.101223+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T15:01:42.586547+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T15:01:43.004736+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T15:01:44.031885+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T15:01:44.550697+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T15:01:44.959229+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T15:01:45.307092+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T15:01:55.075330+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T15:02:03.731500+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A59639a62c54e25bf04fb8ac8fab8a73eb9ab8f36703de6a1337dcd353954320b
+- at: 2026-12-27T15:04:16.978468+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, review-passed
+- at: 2026-12-27T15:04:17.495445+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, spare, review-passed
+    new: cli, spare
+fix_provider: claude

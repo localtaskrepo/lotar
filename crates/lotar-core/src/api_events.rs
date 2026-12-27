@@ -1,6 +1,5 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value as JsonValue;
-use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
@@ -32,35 +31,8 @@ pub fn emit(event: &ApiEvent) {
     }
 }
 
-/// Writes this process announced itself, so the file watcher can drop its
-/// own echo of them (DEV-273): task id -> (modified stamp, when).
-static OWN_TASK_WRITES: LazyLock<Mutex<HashMap<String, (String, Instant)>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 static OWN_CONFIG_WRITE: LazyLock<Mutex<Option<Instant>>> = LazyLock::new(|| Mutex::new(None));
-const ECHO_WINDOW: Duration = Duration::from_secs(10);
 const CONFIG_ECHO_WINDOW: Duration = Duration::from_secs(2);
-
-fn remember_task_write(task: &crate::api_types::TaskDTO) {
-    expect_own_task_write(&task.id, &task.modified);
-}
-
-/// Mark the write of task `id` with stamp `modified` as this process's own
-/// before it reaches the disk, when its event goes out only after the file
-/// changed: a watcher reading the file in between sends no id-only echo
-/// (DEV-1492).
-pub fn expect_own_task_write(id: &str, modified: &str) {
-    if let Ok(mut writes) = OWN_TASK_WRITES.lock() {
-        if writes.len() > 1024 {
-            writes.retain(|_, (_, at)| at.elapsed() < ECHO_WINDOW);
-        }
-        writes.insert(id.to_string(), (modified.to_string(), Instant::now()));
-    }
-}
-
-/// Whether a watcher change to task `id` with stamp `modified` is the echo
-/// of a write this process already announced with a full DTO.
-pub fn is_own_task_write(id: &str, modified: &str) -> bool {
-    OWN_TASK_WRITES.lock().is_ok_and(|writes| writes.get(id).is_some_and(|(stamp, at)| stamp == modified && at.elapsed() < ECHO_WINDOW))
-}
 
 /// Whether this process announced a config change in the last moments.
 pub fn is_recent_own_config_write() -> bool {
@@ -68,7 +40,7 @@ pub fn is_recent_own_config_write() -> bool {
 }
 
 pub fn emit_task_created(task: &crate::api_types::TaskDTO, triggered_by: Option<&str>) {
-    remember_task_write(task);
+    crate::own_writes::announced(&task.id, Some(&task.modified));
     let mut payload = match serde_json::to_value(task) {
         Ok(v) => v,
         Err(_) => JsonValue::Null,
@@ -80,7 +52,7 @@ pub fn emit_task_created(task: &crate::api_types::TaskDTO, triggered_by: Option<
 }
 
 pub fn emit_task_updated(task: &crate::api_types::TaskDTO, triggered_by: Option<&str>) {
-    remember_task_write(task);
+    crate::own_writes::announced(&task.id, Some(&task.modified));
     let mut payload = match serde_json::to_value(task) {
         Ok(v) => v,
         Err(_) => JsonValue::Null,
@@ -92,6 +64,7 @@ pub fn emit_task_updated(task: &crate::api_types::TaskDTO, triggered_by: Option<
 }
 
 pub fn emit_task_deleted(id: &str, triggered_by: Option<&str>) {
+    crate::own_writes::announced(id, None);
     let mut payload = serde_json::json!({"id": id});
     if let (JsonValue::Object(map), Some(actor)) = (&mut payload, triggered_by) {
         map.insert("triggered_by".into(), JsonValue::String(actor.to_string()));
@@ -103,6 +76,7 @@ pub fn emit_task_deleted(id: &str, triggered_by: Option<&str>) {
 /// (`task_deleted` naming the new ID in `moved_to`, so open views can follow
 /// it) and the task appears under its new ID (`task_created`).
 pub fn emit_task_moved(from: &str, task: &crate::api_types::TaskDTO, triggered_by: Option<&str>) {
+    crate::own_writes::announced(from, None);
     let mut payload = serde_json::json!({"id": from, "moved_to": task.id});
     if let (JsonValue::Object(map), Some(actor)) = (&mut payload, triggered_by) {
         map.insert("triggered_by".into(), JsonValue::String(actor.to_string()));

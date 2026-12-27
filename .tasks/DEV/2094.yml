@@ -1,0 +1,34 @@
+title: Red text on red-tinted chips is 4.1 to 4.3:1 in the paper red (light) and retro (dark) themes, below 4.5:1
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-27T14:55:55.436591+00:00
+modified: 2026-12-27T14:56:06.275877+00:00
+effort: 2.22pt
+relationships:
+  depends_on:
+  - DEV-2088
+  related:
+  - DEV-2088
+description: |-
+  After DEV-2088, red text uses `--color-danger-strong` and reaches 4.5:1 on `--color-bg` and `--color-surface` in every theme. Red text on a red-tinted chip background (a `color-mix` of `--color-danger` behind danger-strong text, for example `.scan-pill--failed`, sync pills in `view/components/sync/sync-pills.css`) is still about 4.1 to 4.3:1 in two optional themes: paper red (light) and retro (dark). The DEV-2088 fix agent measured this and left it out of scope.
+
+  ## Done when
+
+  - [ ] Each red-tinted chip with danger-strong text measures at least 4.5:1 in every theme, light and dark; the fix changes the chip's tint or that theme's own colours, not the frozen Classic default palette (`view/themes.css`).
+  - [ ] `scripts/check-theme-contrast.mjs` (or a test) checks danger-strong text on the chip tint, so `npm run check:themes` fails when a theme drops below 4.5.
+tags:
+- ui
+- a11y
+history:
+- at: 2026-12-27T14:55:58.182555+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T14:56:06.275877+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2088"]}'

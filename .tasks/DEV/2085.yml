@@ -1,17 +1,69 @@
 title: 'Sprint burndown: the Ideal line asks for a colour no theme defines and falls back to the text colour'
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T14:13:44.222435+00:00
-modified: 2026-12-27T14:40:14.464574+00:00
+modified: 2026-12-27T15:03:17.282615+00:00
 effort: 2.22pt
 relationships:
   depends_on:
   - DEV-2079
   related:
   - DEV-2079
+  - DEV-2088
+comments:
+- date: 2026-12-27T14:59:41.341239+00:00
+  author: claude
+  text: |-
+    The burndown's Ideal line is now drawn in the theme's muted grey, the colour of the chart's labels, instead of the text colour.
+
+    - **Fix:** `view/components/analytics/BurndownChart.vue` asks for `--color-muted`, which every skin and palette defines. It changes with mode, theme and palette like the rest of the chart.
+    - **Why not a soft accent:** the grey keeps the guideline apart from the blue Remaining line and needs no new variable in the themes. It does not follow a personal accent colour; only Remaining does.
+    - **Tests:** `view/__tests__/chartTheme.spec.ts` now fails when a chart asks for an undefined variable, and checks its list against the variables the themes must define. It failed on the old line and passes now.
+    - **Overlap:** none, `main` has no newer commits. DEV-2088 is changing red text colours in `view/` at the same time; this commit touches no stylesheet.
+    - **Screenshots:** the page doesn't scroll sideways at any width.
+
+    - light 1920: [before](attachment:burndown-before-light-1920.6b8e0346cf62760a368e5c36f5a1c4cf.png), [after](attachment:burndown-after-light-1920.aea18fb1f971b1c257ee3f4a54899261.png)
+    - light 1440: [before](attachment:burndown-before-light-1440.5294f9ecfcc6dc12029a94283be83010.png), [after](attachment:burndown-after-light-1440.ceae433cff12ae385a8323e43c151b09.png)
+    - light 390: [before](attachment:burndown-before-light-390.1985e27872567fecde03353bfb9038ad.png), [after](attachment:burndown-after-light-390.5ee64a2df184d2259f3fc02104774985.png)
+    - dark 1920: [before](attachment:burndown-before-dark-1920.982e3e0ecda10b8aa5cb2c3dc357aff3.png), [after](attachment:burndown-after-dark-1920.11cdc86ced3e451b050c3eb058e04a63.png)
+    - dark 1440: [before](attachment:burndown-before-dark-1440.af07348f82e439239d3f7c254d6703e9.png), [after](attachment:burndown-after-dark-1440.5899d3585ce897d02faedf50159b1468.png)
+    - dark 390: [before](attachment:burndown-before-dark-390.6ccb9ac5746ad6b25a50a1345a9d3953.png), [after](attachment:burndown-after-dark-390.1b947511a019be7b318e863132b8ae1a.png)
+  report:
+    commits:
+    - hash: c09571dd3
+      what: Ideal line uses --color-muted, with test
+    checks:
+    - command: npm run lint (each part run separately)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 112 unit and 70 smoke tests
+    - command: npm test and npm run smoke in full
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261227T144014.709Z-28
+- date: 2026-12-27T15:03:15.991334+00:00
+  author: automation
+  text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
+  job: job-20261227T145951.365Z-6
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8bcf3187bafa26ab385deca74c0e2fadf5b249a7cba97b7cba92dfb089bc9085
+- attachment: burndown-after-dark-1440.5899d3585ce897d02faedf50159b1468.png
+- attachment: burndown-after-dark-1920.11cdc86ced3e451b050c3eb058e04a63.png
+- attachment: burndown-after-dark-390.1b947511a019be7b318e863132b8ae1a.png
+- attachment: burndown-after-light-1440.ceae433cff12ae385a8323e43c151b09.png
+- attachment: burndown-after-light-1920.aea18fb1f971b1c257ee3f4a54899261.png
+- attachment: burndown-after-light-390.5ee64a2df184d2259f3fc02104774985.png
+- attachment: burndown-before-dark-1440.af07348f82e439239d3f7c254d6703e9.png
+- attachment: burndown-before-dark-1920.982e3e0ecda10b8aa5cb2c3dc357aff3.png
+- attachment: burndown-before-dark-390.6ccb9ac5746ad6b25a50a1345a9d3953.png
+- attachment: burndown-before-light-1440.5294f9ecfcc6dc12029a94283be83010.png
+- attachment: burndown-before-light-1920.6b8e0346cf62760a368e5c36f5a1c4cf.png
+- attachment: burndown-before-light-390.1985e27872567fecde03353bfb9038ad.png
 description: |-
   The burndown's dashed Ideal line asks for `--color-accent-soft` (`view/components/analytics/BurndownChart.vue`, `datasets`), which no stylesheet in `view/` defines. `resolveCssVar` then falls back to the body text colour, so the line is drawn white on dark and near-black on light instead of in a soft accent.
 
@@ -19,8 +71,8 @@ description: |-
 
   ## Done when
 
-  - [ ] The Ideal line uses a colour that the themes define (an existing variable, or `--color-accent-soft` defined for every skin and palette), and it follows the theme like the rest of the chart.
-  - [ ] A test checks that the line's colour comes from a defined variable.
+  - [x] The Ideal line uses a colour that the themes define (an existing variable, or `--color-accent-soft` defined for every skin and palette), and it follows the theme like the rest of the chart.
+  - [x] A test checks that the line's colour comes from a defined variable.
 tags:
 - ui
 - spare
@@ -46,3 +98,105 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T14:50:09.341348+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T14:50:13.082409+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8bcf3187bafa26ab385deca74c0e2fadf5b249a7cba97b7cba92dfb089bc9085
+- at: 2026-12-27T14:57:21.212730+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:burndown-after-dark-1440.5899d3585ce897d02faedf50159b1468.png
+- at: 2026-12-27T14:57:21.442903+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:burndown-after-dark-1920.11cdc86ced3e451b050c3eb058e04a63.png
+- at: 2026-12-27T14:57:21.693775+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:burndown-after-dark-390.1b947511a019be7b318e863132b8ae1a.png
+- at: 2026-12-27T14:57:21.959144+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:burndown-after-light-1440.ceae433cff12ae385a8323e43c151b09.png
+- at: 2026-12-27T14:57:22.264378+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:burndown-after-light-1920.aea18fb1f971b1c257ee3f4a54899261.png
+- at: 2026-12-27T14:57:22.483189+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:burndown-after-light-390.5ee64a2df184d2259f3fc02104774985.png
+- at: 2026-12-27T14:57:22.669740+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:burndown-before-dark-1440.af07348f82e439239d3f7c254d6703e9.png
+- at: 2026-12-27T14:57:22.852251+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:burndown-before-dark-1920.982e3e0ecda10b8aa5cb2c3dc357aff3.png
+- at: 2026-12-27T14:57:23.024067+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:burndown-before-dark-390.6ccb9ac5746ad6b25a50a1345a9d3953.png
+- at: 2026-12-27T14:57:23.188872+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:burndown-before-light-1440.5294f9ecfcc6dc12029a94283be83010.png
+- at: 2026-12-27T14:57:23.340519+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:burndown-before-light-1920.6b8e0346cf62760a368e5c36f5a1c4cf.png
+- at: 2026-12-27T14:57:23.508429+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:burndown-before-light-390.1985e27872567fecde03353bfb9038ad.png
+- at: 2026-12-27T14:59:40.641737+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T14:59:40.914464+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T14:59:41.858632+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2088"]}'
+- at: 2026-12-27T14:59:51.111210+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-27T15:03:17.282615+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+fix_provider: claude
