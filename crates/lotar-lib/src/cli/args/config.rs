@@ -99,7 +99,7 @@ pub struct ConfigInitArgs {
     #[arg(long)]
     pub default_reporter: Option<String>,
 
-    /// Default priority for new tasks (Low|Medium|High|Critical)
+    /// Default priority for new tasks (one of the project's priorities, e.g. High)
     #[arg(long)]
     pub default_priority: Option<String>,
 

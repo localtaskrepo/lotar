@@ -1,15 +1,60 @@
 title: lotar verify and config validate warn 'Resolved default priority not found' when no config sets a default priority
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T04:32:59.672617+00:00
-modified: 2026-12-27T04:33:53.070102+00:00
+modified: 2026-12-27T04:43:22.003439+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1978
+  - DEV-1982
+comments:
+- date: 2026-12-27T04:43:03.266620+00:00
+  author: claude
+  text: |-
+    `lotar verify`, `config validate` and `config set` no longer warn about a default priority nobody set; one that is set but not in the list still warns.
+
+    - Fix: the validator (`crates/lotar-core/src/config/validation/validator.rs`) asks whether a config sets `default.priority` before it warns about the built-in `Medium`. Any other value was set by someone and always warns.
+    - "Set" counts global, project, home and instance config, the environment and `--config`. An explicit `Medium` still warns.
+    - `config set` judges the config as the change leaves it: setting `default.priority Medium` warns, clearing it on a project doesn't.
+    - Also fixed: `lotar init --global --priorities P1,P2` gave the same false warning.
+    - Tests: `dev1981_builtin_default_priority_test` covers each command with built-in and set values. The built-in and clearing cases failed before the fix; the still-warns cases passed before and after.
+    - One existing test (`test_global_config_validation_invalid_defaults`) relied on the false warning: its workspace now has a config that sets `Medium`.
+    - Overlap with DEV-1978 (`0300deab2`, not merged yet): `default_priority_is_set` in `resolution.rs` and the `wall-clock` line for `dev1753_worker_priority_test` in `.config/nextest.toml` are exact copies from it. `git merge-tree` is clean with that branch and with `main`, which has no newer commits.
+    - `dev1753_worker_priority_test` failed once here under parallel load and passed alone, as in DEV-1978.
+  report:
+    commits:
+    - hash: 0b4138d28
+      what: config checks warn about the default priority only when a config sets it
+    checks:
+    - command: 'nextest, dev1981 + config_validation_test + dev1753: 35 tests'
+      result: passed
+    - command: nextest, 860 tests named config/valid/verify/init/default/priority
+      result: passed
+      reason: 859 in the run; the one failure, dev1753, passed alone afterwards
+    - command: npm run lint
+      result: passed
+      reason: its seven parts, run side by side; .config/nextest.toml changed after
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261227T043354.450Z-33
+- date: 2026-12-27T04:43:10.298308+00:00
+  author: claude
+  text: |-
+    Overlap with DEV-1982 (`agent/DEV-1982`): both change `crates/lotar-core/src/config/candidate.rs`, in different parts; no conflict.
+
+    - `git merge-tree --write-tree agent/DEV-1982 0b4138d28` is clean. The two weren't built or tested together: the merge's checks do that.
+  job: job-20261227T043354.450Z-33
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A278f6c1551b7fc19728494b44b96bebea3f4868d30347bfcc37e940a925fb275
 description: |-
   The same warning as DEV-1978, from the config validator instead of `lotar add`.
 
@@ -25,9 +70,9 @@ description: |-
 
   ## Done when
 
-  - [ ] A built-in default priority that the list lacks gives no warning in `lotar verify`, `lotar config validate` (global and project) and `lotar config set`.
-  - [ ] A `default.priority` set in a config that the list lacks still warns in each of them.
-  - [ ] A test covers both cases and failed before the fix.
+  - [x] A built-in default priority that the list lacks gives no warning in `lotar verify`, `lotar config validate` (global and project) and `lotar config set`.
+  - [x] A `default.priority` set in a config that the list lacks still warns in each of them.
+  - [x] A test covers both cases and failed before the fix.
 tags:
 - cli
 - config
@@ -55,3 +100,44 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T04:37:28.120023+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T04:37:32.323962+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A278f6c1551b7fc19728494b44b96bebea3f4868d30347bfcc37e940a925fb275
+- at: 2026-12-27T04:42:48.967864+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1982"]}'
+- at: 2026-12-27T04:43:02.314714+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T04:43:02.735126+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T04:43:03.053368+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T04:43:22.003439+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

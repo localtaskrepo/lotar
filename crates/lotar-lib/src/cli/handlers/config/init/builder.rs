@@ -12,7 +12,7 @@ use crate::types::{BUG_TYPE, Priority, TaskStatus, TaskType};
 use std::collections::BTreeMap;
 use std::path::Path;
 
-/// Overrides supplied on the CLI (after wizard prompts have filled in gaps).
+/// Settings given as flags, or as answers to the wizard.
 #[derive(Debug, Default, Clone)]
 pub struct InitOverrides {
     pub default_assignee: Option<String>,
@@ -272,7 +272,7 @@ pub fn apply_agent_template_global(cfg: &mut GlobalConfig, template: GlobalConfi
     }
 }
 
-fn apply_overrides_project(cfg: &mut ProjectConfig, o: &InitOverrides) {
+pub fn apply_overrides_project(cfg: &mut ProjectConfig, o: &InitOverrides) {
     if let Some(v) = &o.default_assignee {
         cfg.default_assignee = Some(v.clone());
     }
@@ -339,15 +339,6 @@ pub enum WorkflowPreset {
 }
 
 impl WorkflowPreset {
-    pub fn parse(value: &str) -> LoTaRResult<Self> {
-        match value.trim().to_ascii_lowercase().as_str() {
-            "default" | "" => Ok(Self::Default),
-            "agile" => Ok(Self::Agile),
-            "kanban" => Ok(Self::Kanban),
-            other => Err(format!("Unknown workflow preset '{}'. Expected: default, agile, kanban.", other).into()),
-        }
-    }
-
     pub fn label(&self) -> &'static str {
         match self {
             Self::Default => "default",

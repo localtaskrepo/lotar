@@ -1,11 +1,11 @@
 title: lotar add warns 'Global default priority Medium is not in project priority list' when no config sets a default priority
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T04:18:37.989029+00:00
-modified: 2026-12-27T04:33:14.482129+00:00
+modified: 2026-12-27T04:38:08.466741+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -44,8 +44,22 @@ comments:
       reason: the merge runs them
     next: Review, then merge
   job: job-20261227T042000.980Z-24
+- date: 2026-12-27T04:37:54.859005+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read: `git diff main...0300deab2`, the ticket's Done when, the fix comment, DEV-1973 and DEV-1981 (the validator warning, split off with its own Done when).
+    - `default_priority_is_set` in `crates/lotar-core/src/config/resolution.rs:773` looks at every layer the resolver uses: global, project, home, instance, env, `--config`. `lotar add` only asks it when the resolved default isn't in the list, so the usual path costs nothing extra.
+    - Done when holds: `smart_defaults_focused_test::test_priority_fallback_warns_only_for_a_configured_default` covers built-in, global, project, env and `--config`. The old code always warned, so its built-in case failed before the fix.
+    - Reran: `cargo nextest run --cargo-profile dev -E 'test(/^smart_defaults_focused_test::/)'` passed (26 of 26). `cargo clippy -p lotar-core -p lotar-lib --all-targets --all-features -- -D warnings` was clean, and `rustfmt --check` on the changed files passed.
+    - By hand with the branch build in a scratch folder: `init --priorities P1,P2` then `add` gave P1 with no warning. After `config set default_priority Medium --project demo`, `add` warned and gave P1.
+    - The `wall-clock` addition in `.config/nextest.toml` follows AGENTS.md. No stray files. Ran `worktree.ts create`: it reported nothing to install.
+    - No new findings. No tickets filed.
+  job: job-20261227T043315.285Z-32
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0fe8029e704ba4f2e5f31b7536b0e724e3cb7e5f70cb9ce50018f94bcb17da50
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3aee5abfd0d6061dcf612e639623584b4d46b9927328a215c721614bcc00ca1d
 description: |-
   After `lotar init --priorities P1,P2` (with or without the wizard), every `lotar add` without `--priority` prints a warning about a default nobody set. Found in the review of DEV-1973.
 
@@ -110,4 +124,27 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-27T04:36:16.303718+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3aee5abfd0d6061dcf612e639623584b4d46b9927328a215c721614bcc00ca1d
+- at: 2026-12-27T04:38:07.711710+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, config, spare
+    new: cli, config, spare, review-passed
+- at: 2026-12-27T04:38:08.466741+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, config, spare, review-passed
+    new: cli, config, spare
 fix_provider: claude

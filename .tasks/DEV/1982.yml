@@ -1,15 +1,51 @@
 title: Removing a status, type or priority from the config is refused because of a deleted ticket, which can't be edited
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T04:33:53.687754+00:00
-modified: 2026-12-27T04:34:51.916808+00:00
+modified: 2026-12-27T04:43:11.285923+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1980
+  - DEV-1981
+comments:
+- date: 2026-12-27T04:42:46.801464+00:00
+  author: claude
+  text: |-
+    Removing a status, type or priority from the config now works when only deleted tickets still use it.
+
+    - Fix: `enumerate_project_tasks` in `crates/lotar-core/src/config/candidate.rs` skips deleted tickets, as it did archived ones. CLI, REST and MCP share this check.
+    - Unchanged: a ticket that isn't deleted still blocks and is named; a malformed ticket file still blocks, also with `--force`; `lotar task restore` still refuses a removed value and names it.
+    - Tests: `dev1982_deleted_ticket_config_conflict_test.rs` covers project and global config, `--dry-run`, `--force`, restore and `POST /api/config/set`. 4 of its 5 tests failed before the fix; the fifth guards the malformed file.
+    - Help: "Validation & Conflict Detection" in `docs/help/config.md` says archived and deleted tickets don't count.
+    - No overlap with `main`; the running DEV-1981 has changed none of these files so far.
+  report:
+    commits:
+    - hash: 3e71561b3
+      what: deleted tickets no longer count in the config conflict check
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: 'cargo nextest: dev1982, dev71, dev102, dev4_archive, dev92, config::candidate (87 tests)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+  job: job-20261227T043452.384Z-34
+- date: 2026-12-27T04:43:11.285923+00:00
+  author: claude
+  text: |-
+    Overlap with DEV-1981 (`0b4138d28`): both change `crates/lotar-core/src/config/candidate.rs`, in different parts; no conflict.
+
+    - `git merge-tree --write-tree agent/DEV-1982 0b4138d28` is clean. The two weren't built or tested together: the merge's checks do that.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A26b6eff2242bb971a272015e1d7c6fe5a8c012c0cda6fa4514a2d0160bf07554
 description: |-
   Removing a status, type or priority from the config is refused when only a **deleted** ticket still uses it. The message says to "fix the conflicting tasks first", but a deleted ticket can't be edited, `lotar list` doesn't show it and `lotar verify` reports nothing. The web UI and REST have no `--force`, so the change can't be made there at all.
 
@@ -37,13 +73,13 @@ description: |-
 
   ## Done when
 
-  - [ ] `lotar config set` for `issue.states`, `issue.types` and `issue.priorities` succeeds without `--force` when only deleted tickets use the removed value, for a project and for the global config, and with `--dry-run`
-  - [ ] `POST /api/config/set` accepts the same change
-  - [ ] A ticket that isn't deleted and uses the removed value still blocks the change and is named; deleted ones aren't named, also not in the warnings after `--force`
-  - [ ] A malformed ticket file still blocks the change, as today
-  - [ ] `lotar task restore` still refuses a ticket whose status, type or priority is no longer in the config, and says which
-  - [ ] A test that fails before the fix covers a deleted ticket over the CLI and REST
-  - [ ] "Validation & Conflict Detection" in `docs/help/config.md` says archived and deleted tickets don't count
+  - [x] `lotar config set` for `issue.states`, `issue.types` and `issue.priorities` succeeds without `--force` when only deleted tickets use the removed value, for a project and for the global config, and with `--dry-run`
+  - [x] `POST /api/config/set` accepts the same change
+  - [x] A ticket that isn't deleted and uses the removed value still blocks the change and is named; deleted ones aren't named, also not in the warnings after `--force`
+  - [x] A malformed ticket file still blocks the change, as today
+  - [x] `lotar task restore` still refuses a ticket whose status, type or priority is no longer in the config, and says which
+  - [x] A test that fails before the fix covers a deleted ticket over the CLI and REST
+  - [x] "Validation & Conflict Detection" in `docs/help/config.md` says archived and deleted tickets don't count
 tags:
 - spare
 history:
@@ -63,3 +99,34 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T04:38:40.032306+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T04:38:42.713973+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A26b6eff2242bb971a272015e1d7c6fe5a8c012c0cda6fa4514a2d0160bf07554
+- at: 2026-12-27T04:42:46.304266+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -7 lines
+- at: 2026-12-27T04:42:48.968141+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1981"]}'
+- at: 2026-12-27T04:43:02.170537+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

@@ -1,17 +1,17 @@
 title: lotar show ab-1, status, comment, REST and MCP answer 'not found' for a lowercase ticket ID that lotar list and task history find
-status: Merging
+status: Done
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T03:39:10.985972+00:00
-modified: 2026-12-27T04:11:37.593442+00:00
+modified: 2026-12-27T04:39:15.286044+00:00
 effort: 3.69pt
 relationships:
   related:
   - DEV-1964
   - DEV-1925
   - DEV-1950
+  - DEV-1523
 comments:
 - date: 2026-12-27T03:58:13.427702+00:00
   author: claude
@@ -60,9 +60,52 @@ comments:
     - **Not run:** `npm run test:changed`, because the branch changes no UI. The full suites did not run; the merge runs them. I did not rerun the old code to confirm the 6 failing tests.
     - **Findings:** none. No tickets filed.
   job: job-20261227T035831.844Z-2
+- date: 2026-12-27T04:36:29.561190+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1966` is in `main`.
+
+    - Rebased `agent/DEV-1966` onto `main` (`7d8d51d05880`): `3930b80c7e51`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 19 min on `3930b80c7e51`: https://github.com/localtaskrepo/lotar/actions/runs/52055616094
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1966` onto `main` (`6ce73249aee3`): `87a73f4e25eb`
+    - The CI run passed on `3930b80c7e51`, and the rebase onto `main` was clean: `87a73f4e25eb` landed without a new run
+    - Fast-forwarded `main` to `87a73f4e25eb`
+    - Amended the pending `.tasks` changes into the merged commit: `9387ff4627b6`
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/1979.yml
+    ```
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 9387ff462
+      what: DEV-1966 lotar show ab-1, status, comment, REST and MCP answer 'not found' for a lowercase ticket ID that lotar list and task history find
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52055616094, on `3930b80c7e51` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52055616094, on `3930b80c7e51` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52055616094, on `3930b80c7e51` before a clean rebase'
+- date: 2026-12-27T04:39:05.341574+00:00
+  author: automation
+  text: DEV-1966 is on main (`@localtaskrepo/lotar` at `9387ff462`, `step lotar` at `9387ff462`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 9387ff4627b63fb1fb9da7e1b94d01666ddd9448
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1c824fbaeb96ac7b2b10cd4409e97465846cc3162ae58b51ec0307e4cc7d286b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab3c82a40e86395e38693f575274d35b478a83fc1927534051f5f8de9887e7794
+releases:
+- 34
 description: |-
   `lotar list ab-1` finds ticket `AB-1`, but `lotar show ab-1` and most other commands answer `not found`. DEV-1925 made the git history commands accept lowercase IDs and left the others open; this ticket is that rest. Accepting them everywhere is an agent's proposal, not an owner decision. Found in the spare pass DEV-1964 with `0.18.0-next.52`, in a scratch project on macOS.
 
@@ -162,5 +205,44 @@ history:
     new: '@merge'
   - field: tags
     old: cli, spare, review-passed
+    new: cli, spare
+- at: 2026-12-27T04:36:31.690115+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, live-pending
+- at: 2026-12-27T04:39:04.269858+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T04:39:06.980953+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T04:39:09.462830+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-pending
+    new: cli, spare, live-closing
+- at: 2026-12-27T04:39:11.619376+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T04:39:14.932204+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T04:39:15.286044+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-closing
     new: cli, spare
 fix_provider: claude

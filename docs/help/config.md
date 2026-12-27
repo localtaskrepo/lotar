@@ -40,7 +40,8 @@ lotar init [--project=NAME] [--prefix=PREFIX] [--workflow=WORKFLOW]
 ```
 
 Behavior:
-- By default `lotar init` runs an interactive wizard when stdin/stdout are TTYs. Agents / CI get non-interactive behavior automatically. Pass `-y` / `--yes` to force non-interactive mode even in a TTY.
+- By default `lotar init` runs an interactive wizard when stdin/stdout are TTYs. Agents / CI get non-interactive behavior automatically. Pass `-y` / `--yes` to force non-interactive mode even in a TTY; `--project` skips the questions too.
+- The wizard asks for name, prefix, workflow, scaffolds, default priority and default assignee, and leaves out scaffolds, priority and assignee when a flag or template sets them. The workflow question takes every name `--workflow` takes. The priority question lists the priorities the new project will have and shows the default lotar will use; Enter saves no `default.priority`. An unknown workflow or a priority outside the list ends init, and nothing is written.
 - A bare `lotar init --yes` produces two minimal files:
   - `.tasks/config.yml` with `default.project: <PREFIX>` (created if missing).
   - `.tasks/<PREFIX>/config.yml` with just `project.name`.

@@ -4,9 +4,12 @@ mod builder;
 mod plan;
 mod scaffolds;
 mod wizard;
+#[cfg(test)]
+mod wizard_tests;
 
 use crate::errors::LoTaRResult;
 use std::fs;
+use std::io::IsTerminal;
 use std::path::Path;
 
 use super::ConfigHandler;
@@ -23,56 +26,66 @@ use crate::workspace::TasksDirectoryResolver;
 use builder::{InitOverrides, WorkflowPreset};
 use plan::InitPlan;
 use scaffolds::{AgentsScaffold, AutomationScaffold, ScaffoldPlan, SyncRemote};
-use wizard::{WizardInputs, WizardOutcome};
+use wizard::{Terminal, WizardInputs, WizardOutcome};
 
 impl ConfigHandler {
     pub(crate) fn handle_config_init(resolver: &TasksDirectoryResolver, renderer: &OutputRenderer, args: &crate::cli::ConfigInitArgs) -> LoTaRResult<()> {
+        if std::io::stdin().is_terminal() && std::io::stdout().is_terminal() {
+            let mut terminal = Terminal { input: &mut std::io::stdin().lock(), output: &mut std::io::stdout() };
+            return Self::init(resolver, renderer, args, Some(&mut terminal));
+        }
+        Self::init(resolver, renderer, args, None)
+    }
+
+    /// Asks for what the flags leave open when there is a `terminal`.
+    fn init(
+        resolver: &TasksDirectoryResolver,
+        renderer: &OutputRenderer,
+        args: &crate::cli::ConfigInitArgs,
+        terminal: Option<&mut Terminal>,
+    ) -> LoTaRResult<()> {
         let tasks_root = resolver.path.clone();
 
         // Resolve workflow / template alias → workflow + implicit scaffolds.
-        let raw_workflow = args.workflow.as_deref().unwrap_or("default").to_string();
-        let (workflow, implicit_scaffolds) = resolve_template_alias(&raw_workflow)?;
+        let raw_workflow = args.workflow.as_deref().unwrap_or("default");
+        let (workflow, implicit_scaffolds) = resolve_template_alias(raw_workflow)?;
 
         // Parse --with.
-        let mut scaffolds = ScaffoldPlan::parse(&args.with)?;
-        merge_scaffolds(&mut scaffolds, implicit_scaffolds);
+        let with = ScaffoldPlan::parse(&args.with)?;
+        let scaffolds = merge_scaffolds(with.clone(), implicit_scaffolds);
 
         // Build overrides from flags.
-        let mut overrides = parse_overrides(args)?;
+        let overrides = parse_overrides(args)?;
 
         // Global init: minimal prompts, write global config only.
         if args.global {
-            return init_global(&tasks_root, renderer, args, workflow, &mut overrides, &scaffolds);
+            return init_global(&tasks_root, renderer, args, workflow, &overrides, &scaffolds);
         }
 
         // Project init: figure out project name + prefix.
         let detected = crate::project::detect_project_name();
-        let mut inputs = WizardInputs {
-            project_name: args.project.clone(),
-            prefix: args.prefix.clone().map(|p| p.to_ascii_uppercase()),
-            workflow: Some(workflow),
-            overrides: overrides.clone(),
-            scaffolds: scaffolds.clone(),
-        };
-
-        let outcome = if wizard::should_prompt(args.yes, args.dry_run) && args.project.is_none() && !args.yes {
-            wizard::run(inputs, detected.as_deref(), renderer)?
+        let prefix = args.prefix.as_ref().map(|p| p.to_ascii_uppercase());
+        let outcome = if let Some(terminal) = terminal.filter(|_| !args.yes && args.project.is_none()) {
+            let inputs = WizardInputs { project_name: detected, prefix, workflow: raw_workflow, overrides: &overrides, scaffolds: with };
+            // The config the answers so far lead to, as the new project will resolve it.
+            let preview = |project_name: &str, workflow, scaffolds: &ScaffoldPlan| -> LoTaRResult<ResolvedConfig> {
+                validate_init_path(&tasks_root, None)?;
+                let global = load_existing_global(&crate::utils::paths::global_config_path(&tasks_root))?.unwrap_or_default();
+                let project = build_project(&tasks_root, project_name, workflow, &overrides, scaffolds, args.copy_from.as_deref())?;
+                Ok(crate::config::resolution::preview_project_resolved(&global, &project))
+            };
+            wizard::run(terminal, inputs, preview, renderer)?
         } else {
             // Non-interactive path: fill defaults where needed.
-            if inputs.project_name.is_none() {
-                inputs.project_name = detected.clone();
-            }
             WizardOutcome {
-                project_name: inputs.project_name.clone().unwrap_or_else(|| "default".to_string()),
-                prefix: inputs.prefix.clone(),
-                workflow: inputs.workflow.unwrap_or(WorkflowPreset::Default),
-                overrides: inputs.overrides,
-                scaffolds: inputs.scaffolds,
+                project_name: args.project.clone().or(detected).unwrap_or_else(|| "default".to_string()),
+                prefix,
+                workflow,
+                scaffolds,
+                answers: InitOverrides::default(),
             }
         };
-
-        overrides = outcome.overrides;
-        scaffolds = outcome.scaffolds;
+        let scaffolds = outcome.scaffolds;
 
         // Resolve final prefix.
         let project_name = outcome.project_name.clone();
@@ -100,17 +113,9 @@ impl ConfigHandler {
         let existing_global = load_existing_global(&global_config_path)?;
 
         // Build and check the project config; a dry run stops before the first write.
-        let mut project_config = builder::build_project_config(&project_name, outcome.workflow, &overrides);
-        if let Some(yaml) = scaffolds::agent_template_config(&scaffolds.agents) {
-            let template =
-                crate::config::normalization::parse_project_from_yaml_str(&project_name, &yaml).map_err(|e| format!("Agent template is invalid: {}", e))?;
-            builder::apply_agent_template_project(&mut project_config, template, &overrides);
-        }
-
-        // --copy-from: merge non-identity fields from the source project.
-        if let Some(source_prefix) = args.copy_from.as_deref() {
-            copy_from_project(&tasks_root, source_prefix, &mut project_config)?;
-        }
+        let mut project_config = build_project(&tasks_root, &project_name, outcome.workflow, &overrides, &scaffolds, args.copy_from.as_deref())?;
+        // An answer beats what --copy-from brought.
+        builder::apply_overrides_project(&mut project_config, &outcome.answers);
 
         // Copied or given statuses may lack the ones a template's rules name.
         let named = scaffolds::automation_statuses(&scaffolds.automation);
@@ -146,12 +151,34 @@ impl ConfigHandler {
     }
 }
 
+/// The new project's config: workflow and flags, then the agent template, then `--copy-from`.
+fn build_project(
+    tasks_root: &Path,
+    project_name: &str,
+    workflow: WorkflowPreset,
+    overrides: &InitOverrides,
+    scaffolds: &ScaffoldPlan,
+    copy_from: Option<&str>,
+) -> LoTaRResult<ProjectConfig> {
+    let mut cfg = builder::build_project_config(project_name, workflow, overrides);
+    if let Some(yaml) = scaffolds::agent_template_config(&scaffolds.agents) {
+        let template =
+            crate::config::normalization::parse_project_from_yaml_str(project_name, &yaml).map_err(|e| format!("Agent template is invalid: {}", e))?;
+        builder::apply_agent_template_project(&mut cfg, template, overrides);
+    }
+    // Merge non-identity fields from the source project.
+    if let Some(source_prefix) = copy_from {
+        copy_from_project(tasks_root, source_prefix, &mut cfg)?;
+    }
+    Ok(cfg)
+}
+
 fn init_global(
     tasks_root: &Path,
     renderer: &OutputRenderer,
     args: &crate::cli::ConfigInitArgs,
     workflow: WorkflowPreset,
-    overrides: &mut InitOverrides,
+    overrides: &InitOverrides,
     scaffolds: &ScaffoldPlan,
 ) -> LoTaRResult<()> {
     let global_path = crate::utils::paths::global_config_path(tasks_root);
@@ -337,7 +364,9 @@ fn parse_overrides(args: &crate::cli::ConfigInitArgs) -> LoTaRResult<InitOverrid
 fn resolve_template_alias(raw: &str) -> LoTaRResult<(WorkflowPreset, ScaffoldPlan)> {
     let lower = raw.trim().to_ascii_lowercase();
     match lower.as_str() {
-        "default" | "" | "agile" | "kanban" => Ok((WorkflowPreset::parse(&lower).unwrap_or(WorkflowPreset::Default), ScaffoldPlan::default())),
+        "default" | "" => Ok((WorkflowPreset::Default, ScaffoldPlan::default())),
+        "agile" => Ok((WorkflowPreset::Agile, ScaffoldPlan::default())),
+        "kanban" => Ok((WorkflowPreset::Kanban, ScaffoldPlan::default())),
         "agent-pipeline" => {
             Ok((WorkflowPreset::Default, ScaffoldPlan { automation: AutomationScaffold::Pipeline, agents: AgentsScaffold::Pipeline, sync_remotes: vec![] }))
         }
@@ -359,15 +388,17 @@ fn resolve_template_alias(raw: &str) -> LoTaRResult<(WorkflowPreset, ScaffoldPla
             WorkflowPreset::Default,
             ScaffoldPlan { automation: AutomationScaffold::None, agents: AgentsScaffold::None, sync_remotes: vec![SyncRemote::Jira, SyncRemote::GitHub] },
         )),
-        other => Err(format!(
-            "Unknown workflow/template '{}'. Supported: default, agile, kanban, agent-pipeline, agent-reviewed, agent-team, jira, github, jira-github.",
-            other
-        )
-        .into()),
+        other => Err(format!("Unknown workflow/template '{other}'. Supported: {}.", workflow_names().join(", ")).into()),
     }
 }
 
-fn merge_scaffolds(target: &mut ScaffoldPlan, implicit: ScaffoldPlan) {
+/// Every name `--workflow` takes, as `lotar config templates` lists them.
+fn workflow_names() -> Vec<&'static str> {
+    super::PRESETS.iter().chain(&super::TEMPLATES).map(|(name, _)| *name).collect()
+}
+
+/// `--with` plus the scaffolds a template brings; `--with` wins.
+fn merge_scaffolds(mut target: ScaffoldPlan, implicit: ScaffoldPlan) -> ScaffoldPlan {
     if matches!(target.automation, AutomationScaffold::None) {
         target.automation = implicit.automation;
     }
@@ -379,6 +410,7 @@ fn merge_scaffolds(target: &mut ScaffoldPlan, implicit: ScaffoldPlan) {
             target.sync_remotes.push(r);
         }
     }
+    target
 }
 
 fn copy_from_project(tasks_root: &Path, source_prefix: &str, target: &mut ProjectConfig) -> LoTaRResult<()> {

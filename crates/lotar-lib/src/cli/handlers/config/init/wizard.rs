@@ -1,104 +1,106 @@
 //! Interactive wizard for `lotar init`.
 //!
-//! Runs only when stdin+stdout are TTYs and the caller didn't pass `--yes`.
-//! All answers can be pre-supplied via flags; the wizard only asks for values
-//! that are still missing.
+//! Runs only when stdin+stdout are TTYs and the caller passed neither `--yes`
+//! nor `--project`. It leaves out the scaffolds, priority and assignee that
+//! flags or the chosen template already set.
 
 use crate::errors::LoTaRResult;
-use std::io::{BufRead, IsTerminal, Write};
+use std::io::{BufRead, Write};
 
 use super::builder::{InitOverrides, WorkflowPreset};
 use super::scaffolds::ScaffoldPlan;
+use super::{merge_scaffolds, resolve_template_alias, workflow_names};
+use crate::config::types::ResolvedConfig;
 use crate::output::OutputRenderer;
-use crate::types::Priority;
 
-/// Aggregate state filled in by the wizard.
+/// What init sets up, from flags, defaults and answers.
 pub struct WizardOutcome {
     pub project_name: String,
     pub prefix: Option<String>,
     pub workflow: WorkflowPreset,
-    pub overrides: InitOverrides,
     pub scaffolds: ScaffoldPlan,
+    /// Only what was answered; the flags are not in here.
+    pub answers: InitOverrides,
 }
 
-pub struct WizardInputs {
+pub struct WizardInputs<'a> {
     pub project_name: Option<String>,
     pub prefix: Option<String>,
-    pub workflow: Option<WorkflowPreset>,
-    pub overrides: InitOverrides,
+    /// `--workflow` as given: a preset or a template.
+    pub workflow: &'a str,
+    pub overrides: &'a InitOverrides,
+    /// `--with`, without the scaffolds of the `--workflow` template.
     pub scaffolds: ScaffoldPlan,
 }
 
-/// Returns true when we should prompt the user interactively.
-pub fn should_prompt(yes: bool, dry_run: bool) -> bool {
-    if yes {
-        return false;
-    }
-    if dry_run {
-        // Preview works without prompts; allow opt-in only when a TTY is present.
-        return std::io::stdin().is_terminal() && std::io::stdout().is_terminal();
-    }
-    std::io::stdin().is_terminal() && std::io::stdout().is_terminal()
+/// Where the wizard reads answers and shows its questions.
+pub struct Terminal<'a> {
+    pub input: &'a mut dyn BufRead,
+    pub output: &'a mut dyn Write,
 }
 
 /// Execute the wizard, filling in any values the caller didn't provide.
-pub fn run(inputs: WizardInputs, detected_project_name: Option<&str>, renderer: &OutputRenderer) -> LoTaRResult<WizardOutcome> {
+/// `preview` resolves the config of a project with this name, workflow and scaffolds.
+pub fn run(
+    terminal: &mut Terminal,
+    inputs: WizardInputs,
+    preview: impl Fn(&str, WorkflowPreset, &ScaffoldPlan) -> LoTaRResult<ResolvedConfig>,
+    renderer: &OutputRenderer,
+) -> LoTaRResult<WizardOutcome> {
     renderer.emit_info("Project init wizard — press Enter to accept the [default].");
-    let stdin = std::io::stdin();
-    let mut stdin = stdin.lock();
 
-    let default_name = inputs.project_name.clone().or_else(|| detected_project_name.map(|s| s.to_string())).unwrap_or_else(|| "my-project".to_string());
-    let project_name = prompt(&mut stdin, &format!("Project name [{}]", default_name), Some(&default_name))?;
+    let default_name = inputs.project_name.unwrap_or_else(|| "my-project".to_string());
+    let project_name = prompt(terminal, &format!("Project name [{}]", default_name), &default_name)?;
 
     let default_prefix = inputs.prefix.clone().unwrap_or_else(|| crate::utils::project::generate_project_prefix(&project_name));
-    let prefix_raw = prompt(&mut stdin, &format!("Project prefix [{}]", default_prefix), inputs.prefix.as_deref())?;
+    let prefix_raw = prompt(terminal, &format!("Project prefix [{}]", default_prefix), inputs.prefix.as_deref().unwrap_or(""))?;
     // Enter on a derived prefix leaves it derived, so init checks whose it is.
-    let prefix = if prefix_raw.trim().is_empty() { None } else { Some(prefix_raw.trim().to_ascii_uppercase()) };
+    let prefix = if prefix_raw.is_empty() { None } else { Some(prefix_raw.to_ascii_uppercase()) };
 
-    let default_workflow = inputs.workflow.unwrap_or(WorkflowPreset::Default);
-    let workflow_raw = prompt(&mut stdin, &format!("Workflow (default/agile/kanban) [{}]", default_workflow.label()), Some(default_workflow.label()))?;
-    let workflow = WorkflowPreset::parse(&workflow_raw)?;
+    let names = workflow_names();
+    let given = inputs.workflow.trim();
+    let default_workflow = names.iter().find(|name| name.eq_ignore_ascii_case(given)).copied().unwrap_or("default");
+    let answer = prompt(terminal, &format!("Workflow ({}) [{}]", names.join("/"), default_workflow), default_workflow)?;
+    let (workflow, implicit_scaffolds) = resolve_template_alias(&answer)?;
 
-    let mut overrides = inputs.overrides;
-
-    if overrides.default_priority.is_none() {
-        let current = overrides.default_priority.as_ref().map(|p| p.as_str().to_string()).unwrap_or_else(|| "Medium".to_string());
-        let raw = prompt(&mut stdin, &format!("Default priority (Low/Medium/High/Critical) [{}]", current), Some(&current))?;
-        if !raw.trim().is_empty() {
-            let p: Priority = raw.trim().parse().map_err(|e| format!("Invalid priority: {}", e))?;
-            overrides.default_priority = Some(p);
-        }
-    }
-
-    if overrides.default_assignee.is_none() {
-        let raw = prompt(&mut stdin, "Default assignee (blank to skip, e.g. @me)", None)?;
-        let trimmed = raw.trim();
-        if !trimmed.is_empty() {
-            overrides.default_assignee = Some(trimmed.to_string());
-        }
-    }
-
-    // Scaffolds: if the caller already picked any, skip asking.
-    let mut scaffolds = inputs.scaffolds;
+    // Asked before the priority: an agent scaffold brings its own priorities.
+    let mut scaffolds = merge_scaffolds(inputs.scaffolds, implicit_scaffolds);
     if scaffolds.is_empty() {
-        let raw = prompt(&mut stdin, "Scaffolds to add (comma-separated; e.g. automation,agents,sync:jira) [none]", Some(""))?;
-        if !raw.trim().is_empty() {
-            let tokens: Vec<String> = raw.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect();
-            scaffolds = ScaffoldPlan::parse(&tokens)?;
+        let raw = prompt(terminal, "Scaffolds to add (comma-separated; e.g. automation,agents,sync:jira) [none]", "")?;
+        let tokens: Vec<String> = raw.split(',').map(str::to_string).collect();
+        scaffolds = ScaffoldPlan::parse(&tokens)?;
+    }
+
+    let mut answers = InitOverrides::default();
+    if inputs.overrides.default_priority.is_none() {
+        let config = preview(&project_name, workflow, &scaffolds)?;
+        let priorities = &config.issue_priorities.values;
+        if let Some(default) = config.effective_default_priority() {
+            let list = |separator: &str| priorities.iter().map(|p| p.as_str()).collect::<Vec<_>>().join(separator);
+            let raw = prompt(terminal, &format!("Default priority ({}) [{}]", list("/"), default), "")?;
+            if !raw.is_empty() {
+                let known = priorities.iter().find(|p| p.eq_ignore_case(&raw));
+                let known = known.ok_or_else(|| format!("Unknown priority '{raw}'. This project has: {}. Nothing was written.", list(", ")))?;
+                answers.default_priority = Some(known.clone());
+            }
         }
     }
 
-    Ok(WizardOutcome { project_name, prefix, workflow, overrides, scaffolds })
+    if inputs.overrides.default_assignee.is_none() {
+        let raw = prompt(terminal, "Default assignee (blank to skip, e.g. @me)", "")?;
+        if !raw.is_empty() {
+            answers.default_assignee = Some(raw);
+        }
+    }
+
+    Ok(WizardOutcome { project_name, prefix, workflow, scaffolds, answers })
 }
 
-fn prompt<R: BufRead>(stdin: &mut R, label: &str, default: Option<&str>) -> LoTaRResult<String> {
-    print!("{}: ", label);
-    std::io::stdout().flush().map_err(|e| format!("flush stdout: {}", e))?;
+/// The trimmed answer to `label`, or `default` for a blank one.
+fn prompt(terminal: &mut Terminal, label: &str, default: &str) -> LoTaRResult<String> {
+    write!(terminal.output, "{label}: ").and_then(|()| terminal.output.flush()).map_err(|e| format!("write question: {}", e))?;
     let mut buf = String::new();
-    stdin.read_line(&mut buf).map_err(|e| format!("read stdin: {}", e))?;
-    let trimmed = buf.trim_end_matches('\n').trim_end_matches('\r').to_string();
-    if trimmed.is_empty() {
-        return Ok(default.unwrap_or("").to_string());
-    }
-    Ok(trimmed)
+    terminal.input.read_line(&mut buf).map_err(|e| format!("read stdin: {}", e))?;
+    let answer = buf.trim();
+    Ok(if answer.is_empty() { default } else { answer }.to_string())
 }
