@@ -621,7 +621,7 @@ mod tests {
                 "status": {"name": "In Progress"}
             }
         });
-        let update = build_task_update_from_issue(SyncProvider::Jira, &remote, &issue, None, None);
+        let update = build_task_update_from_issue(SyncProvider::Jira, &remote, &issue, None, None, &mut Vec::new());
         assert_eq!(update.status.unwrap().to_string(), "In Progress");
     }
 

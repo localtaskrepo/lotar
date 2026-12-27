@@ -393,7 +393,7 @@ mod jira_values {
         let mut cache = LookupCache::default();
         let mut warnings = Vec::new();
         for (field, text) in [("assignee", "Jonathan"), ("reporter", "jonathan-smith"), ("summary", "Updated")] {
-            apply_jira_field(&mut payload.fields, field, FieldValue::String(text.into()), Some(&client), &mut cache, &mut warnings);
+            apply_jira_field(&mut payload.fields, "TEST-1", field, &FieldValue::String(text.into()), Some(&client), &mut cache, &mut warnings);
         }
         jira_update_issue(&client, "ENG-7", &payload).unwrap();
 
@@ -1537,6 +1537,10 @@ mod text_case {
         }})
     }
 
+    fn jira_fields() -> JsonValue {
+        json!([{"id": "customfield_1", "schema": {"type": "string"}}, {"id": "customfield_2", "schema": {"type": "string"}}])
+    }
+
     fn linked_task(resolver: &TasksDirectoryResolver, provider: SyncProvider) -> String {
         let mut storage = Storage::new(&resolver.path);
         let task = TaskService::create(&mut storage, TaskCreate { title: "Local".into(), project: Some("TEST".into()), ..Default::default() }).unwrap();
@@ -1601,7 +1605,9 @@ mod text_case {
     fn jira_push_sends_a_case_only_text_edit() {
         let (_temp, resolver, remote) = jira();
         let id = linked_task(&resolver, SyncProvider::Jira);
-        let api = MockApi::start(|_| ok(jira_issue("fix login", &jira_text_to_adf("old text"))));
+        let api = MockApi::start(|request| {
+            ok(if request.path == "/rest/api/3/field" { jira_fields() } else { jira_issue("fix login", &jira_text_to_adf("old text")) })
+        });
         pull(&resolver, &remote, &api, &id);
 
         edit(
@@ -1634,9 +1640,300 @@ mod text_case {
         for (provider, issue) in issues {
             let (_temp, resolver, remote) = if provider == SyncProvider::Jira { jira() } else { github() };
             let id = linked_task(&resolver, provider);
-            let api = MockApi::start(move |_| ok(issue.clone()));
+            let api = MockApi::start(move |request| ok(if request.path == "/rest/api/3/field" { jira_fields() } else { issue.clone() }));
             pull(&resolver, &remote, &api, &id);
             assert_eq!(push(&resolver, &remote, &api, &id), Vec::<JsonValue>::new(), "{provider:?}");
         }
+    }
+}
+
+/// DEV-1988: Jira fields whose JSON is not plain text.
+mod jira_field_kinds {
+    use super::*;
+    use std::sync::{Arc, Mutex};
+
+    const LOCAL: [(&str, &str); 7] = [
+        ("tier", "customfield_1"),
+        ("areas", "customfield_2"),
+        ("points", "customfield_3"),
+        ("comps", "components"),
+        ("notes", "customfield_4"),
+        ("owner", "customfield_5"),
+        ("marks", "customfield_6"),
+    ];
+
+    fn field_list() -> JsonValue {
+        json!([
+            {"id": "customfield_1", "name": "Tier", "schema": {"type": "option", "custom": "com.atlassian.jira.plugin.system.customfieldtypes:select"}},
+            {"id": "customfield_2", "name": "Areas", "schema": {"type": "array", "items": "option"}},
+            {"id": "customfield_3", "name": "Points", "schema": {"type": "number"}},
+            {"id": "customfield_4", "name": "Notes", "schema": {"type": "string"}},
+            {"id": "customfield_5", "name": "Owner", "schema": {"type": "user"}},
+            {"id": "customfield_6", "name": "Marks", "schema": {"type": "array", "items": "string"}},
+            {"id": "customfield_7", "name": "Start", "schema": {"type": "date"}},
+            {"id": "customfield_8", "name": "Epic Link", "schema": {"type": "any", "custom": "com.pyxis.greenhopper.jira:gh-epic-link"}},
+            {"id": "components", "name": "Components", "schema": {"type": "array", "items": "component", "system": "components"}},
+        ])
+    }
+
+    /// A Jira site with issue ENG-7, which keeps what a push writes.
+    fn site(fields: JsonValue, field_list: (u16, JsonValue)) -> MockApi {
+        let issue = Arc::new(Mutex::new(fields));
+        MockApi::start(move |request| {
+            if request.path.starts_with("/rest/api/3/field") {
+                return field_list.clone();
+            }
+            if request.path.starts_with("/rest/api/3/issuetype/project") {
+                return ok(json!([{"name": "Task"}]));
+            }
+            if request.path.starts_with("/rest/api/3/project/ENG") {
+                return ok(json!({"id": "10000"}));
+            }
+            let mut issue = issue.lock().unwrap();
+            if request.method == "PUT" {
+                let sent: JsonValue = serde_json::from_str(&request.body).unwrap();
+                for (field, value) in sent["fields"].as_object().unwrap() {
+                    issue[field] = value.clone();
+                }
+            }
+            ok(json!({"key": "ENG-7", "fields": issue.clone()}))
+        })
+    }
+
+    struct Setup {
+        _temp: tempfile::TempDir,
+        resolver: TasksDirectoryResolver,
+        remote: SyncRemoteConfig,
+        id: String,
+    }
+
+    impl Setup {
+        /// Maps every field of `LOCAL`; the task is linked to ENG-7 and has `values`.
+        fn new(when_empty: Option<&SyncWhenEmpty>, values: &[(&str, JsonValue)]) -> Self {
+            let (temp, resolver, mut remote) = workspace(SyncProvider::Jira);
+            let path = crate::utils::paths::global_config_path(temp.path());
+            let mut config = fs::read_to_string(&path).unwrap();
+            config.push_str("custom:\n  fields: [tier, areas, points, comps, notes, owner, marks]\n");
+            fs::write(path, config).unwrap();
+            for (local, field) in LOCAL {
+                let detail = SyncFieldMappingDetail { field: Some(field.into()), when_empty: when_empty.cloned(), ..Default::default() };
+                remote.mapping.insert(local.into(), SyncFieldMapping::Detailed(detail));
+            }
+            let mut storage = Storage::new(&resolver.path);
+            let custom = values.iter().map(|(key, value)| ((*key).to_string(), serde_yaml_ng::to_value(value).unwrap()));
+            let create =
+                TaskCreate { title: "T".into(), project: Some("TEST".into()), custom_fields: Some(CustomFields::from_iter(custom)), ..Default::default() };
+            let id = TaskService::create(&mut storage, create).unwrap().id;
+            attach_sync_reference(&mut storage, &id, "jira", "ENG-7").unwrap();
+            Self { _temp: temp, resolver, remote, id }
+        }
+
+        fn detail(&mut self, local: &str) -> &mut SyncFieldMappingDetail {
+            match self.remote.mapping.get_mut(local) {
+                Some(SyncFieldMapping::Detailed(detail)) => detail,
+                _ => panic!("{local} is not mapped"),
+            }
+        }
+
+        fn run(&self, api: &MockApi, direction: SyncDirection) -> (String, Vec<String>) {
+            let mut recorder = recorder(direction, false);
+            let mut journal = SyncJournal::open(&self.resolver.path, false).unwrap();
+            let mut warnings = Vec::new();
+            let target = SyncTarget { resolver: &self.resolver, remote: &self.remote, task_id: Some(&self.id), dry_run: false };
+            let sinks = SyncSinks { recorder: &mut recorder, warnings: &mut warnings, journal: &mut journal };
+            let client = api.client(SyncProvider::Jira);
+            match direction {
+                SyncDirection::Push => perform_push(target, Some("TEST"), Some(&client), sinks),
+                SyncDirection::Pull => perform_pull(target, "TEST", None, &client, sinks),
+            }
+            .unwrap();
+            (recorder.entries[0].message.clone().unwrap_or_default(), warnings)
+        }
+
+        /// The task's custom fields after a pull, and the pull's warnings.
+        fn pull(&self, api: &MockApi) -> (JsonValue, Vec<String>) {
+            let (_, warnings) = self.run(api, SyncDirection::Pull);
+            let task = TaskService::get(&Storage::new(&self.resolver.path), &self.id, None).unwrap();
+            (serde_json::to_value(&task.custom_fields).unwrap(), warnings)
+        }
+
+        /// The fields one push writes (null for none), and its warnings.
+        fn push(&self, api: &MockApi) -> (JsonValue, Vec<String>) {
+            let before = api.write_count() as usize;
+            let (_, warnings) = self.run(api, SyncDirection::Push);
+            let written = api.requests().into_iter().filter(|request| request.method == "PUT").nth(before);
+            let sent = written.map_or(JsonValue::Null, |request| serde_json::from_str::<JsonValue>(&request.body).unwrap()["fields"].clone());
+            (sent, warnings)
+        }
+
+        fn assert_push_has_nothing_to_send(&self, api: &MockApi) {
+            assert_eq!(self.run(api, SyncDirection::Push), ("No changes to push".to_string(), Vec::new()));
+        }
+    }
+
+    fn local_values() -> Vec<(&'static str, JsonValue)> {
+        vec![
+            ("tier", json!("Silver")),
+            ("areas", json!(["Mobile"])),
+            ("points", json!("3")),
+            ("comps", json!(["UI"])),
+            ("notes", json!("3")),
+            ("marks", json!("one")),
+        ]
+    }
+
+    fn jira_values() -> JsonValue {
+        json!({
+            "customfield_1": {"id": "1", "value": "Gold"},
+            "customfield_2": [{"id": "2", "value": "Web"}, {"id": "3", "value": "API"}],
+            "customfield_3": 5.0,
+            "components": [{"id": "4", "name": "Core"}],
+            "customfield_4": "text",
+            "customfield_6": ["two"],
+        })
+    }
+
+    #[test]
+    fn a_pull_reads_each_kind_and_a_push_then_has_nothing_to_send() {
+        for when_empty in [None, Some(&SyncWhenEmpty::Clear)] {
+            let mut setup = Setup::new(when_empty, &local_values());
+            setup.remote.mapping.remove("owner");
+            let api = site(jira_values(), ok(field_list()));
+            let expected = json!({"tier": "Gold", "areas": ["Web", "API"], "points": "5", "comps": ["Core"], "notes": "text", "marks": ["two"]});
+            assert_eq!(setup.pull(&api), (expected, Vec::new()));
+            assert_eq!(setup.run(&api, SyncDirection::Pull).0, "No changes to apply");
+            setup.assert_push_has_nothing_to_send(&api);
+        }
+    }
+
+    #[test]
+    fn a_push_sends_the_format_jira_names_for_the_field() {
+        let setup = Setup::new(None, &local_values());
+        let api = site(jira_values(), ok(field_list()));
+        let expected = json!({
+            "customfield_1": {"value": "Silver"},
+            "customfield_2": [{"value": "Mobile"}],
+            "customfield_3": 3,
+            "components": [{"name": "UI"}],
+            "customfield_4": "3",
+            "customfield_6": ["one"],
+        });
+        assert_eq!(setup.push(&api), (expected, Vec::new()));
+        assert_eq!(api.count(|request| request.path.starts_with("/rest/api/3/field")), 1, "one request for all fields");
+        setup.assert_push_has_nothing_to_send(&api);
+    }
+
+    #[test]
+    fn five_and_five_point_zero_are_the_same_number() {
+        for local in [json!(5), json!("5.0"), json!("5")] {
+            let setup = Setup::new(None, &[("points", local.clone())]);
+            for remote in [json!(5), json!(5.0)] {
+                let api = site(json!({"customfield_3": remote}), ok(field_list()));
+                setup.assert_push_has_nothing_to_send(&api);
+                assert_eq!(setup.pull(&api).0, json!({"points": local}), "the local spelling stays");
+            }
+        }
+        let setup = Setup::new(None, &[("points", json!("2.5"))]);
+        assert_eq!(setup.push(&site(json!({"customfield_3": 5}), ok(field_list()))).0, json!({"customfield_3": 2.5}));
+    }
+
+    #[test]
+    fn an_empty_jira_field_clears_the_local_value_only_with_clear() {
+        let empty = json!({"customfield_1": null, "customfield_2": [], "customfield_3": null, "components": [], "customfield_4": null, "customfield_6": []});
+        let kept = JsonValue::Object(local_values().into_iter().map(|(key, value)| (key.to_string(), value)).collect());
+        for (when_empty, expected) in [(Some(&SyncWhenEmpty::Clear), json!({})), (None, kept)] {
+            let setup = Setup::new(when_empty, &local_values());
+            assert_eq!(setup.pull(&site(empty.clone(), ok(field_list()))), (expected, Vec::new()));
+        }
+    }
+
+    #[test]
+    fn an_empty_local_field_clears_the_jira_field_only_with_clear() {
+        let mut setup = Setup::new(Some(&SyncWhenEmpty::Clear), &[]);
+        setup.remote.mapping.remove("owner");
+        let api = site(jira_values(), ok(field_list()));
+        let cleared = json!({"customfield_1": null, "customfield_2": [], "customfield_3": null, "components": [], "customfield_4": "", "customfield_6": []});
+        assert_eq!(setup.push(&api), (cleared, Vec::new()));
+        setup.assert_push_has_nothing_to_send(&api);
+
+        Setup::new(None, &[]).assert_push_has_nothing_to_send(&site(jira_values(), ok(field_list())));
+    }
+
+    #[test]
+    fn a_pull_leaves_a_value_it_cannot_read_alone_and_names_the_field() {
+        let unreadable = [json!({"accountId": "1", "displayName": "Ada"}), json!([{"accountId": "1"}]), json!({"value": "A", "child": {"value": "B"}})];
+        for value in unreadable {
+            for when_empty in [None, Some(&SyncWhenEmpty::Clear)] {
+                let setup = Setup::new(when_empty, &[("owner", json!("Bob"))]);
+                let (fields, warnings) = setup.pull(&site(json!({"customfield_5": value}), ok(field_list())));
+                assert_eq!(fields, json!({"owner": "Bob"}));
+                assert_eq!(warnings.len(), 1, "{warnings:?}");
+                assert!(warnings[0].contains("'customfield_5'") && warnings[0].contains("'owner'"), "{warnings:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_push_leaves_out_what_does_not_fit_and_sends_the_rest() {
+        let misfits = [
+            ("points", json!("abc"), "customfield_3"),
+            ("points", json!("NaN"), "customfield_3"),
+            ("tier", json!(["Gold", "Silver"]), "customfield_1"),
+            ("owner", json!("Ada"), "customfield_5"),
+        ];
+        for (local, value, field) in misfits {
+            let setup = Setup::new(None, &[(local, value), ("comps", json!(["UI"])), ("notes", json!("new"))]);
+            let (sent, warnings) = setup.push(&site(jira_values(), ok(field_list())));
+            assert_eq!(sent, json!({"components": [{"name": "UI"}], "customfield_4": "new"}), "{local}");
+            // The kind is the same for every task, a value is one task's.
+            assert_eq!(warnings[0].contains(&setup.id), local != "owner", "{warnings:?}");
+            assert_eq!(warnings.len(), 1, "{warnings:?}");
+            assert!(warnings[0].contains(field), "{warnings:?}");
+        }
+    }
+
+    #[test]
+    fn a_push_leaves_out_fields_of_an_unknown_kind() {
+        for (answer, reason) in [(ok(json!([])), "does not list it"), ((500, json!({"message": "down"})), "500")] {
+            let setup = Setup::new(None, &[("tier", json!("Silver")), ("comps", json!(["UI"]))]);
+            let (sent, warnings) = setup.push(&site(jira_values(), answer));
+            assert_eq!(sent, json!({"components": [{"name": "UI"}]}));
+            assert_eq!(warnings.len(), 1, "{warnings:?}");
+            assert!(warnings[0].contains("customfield_1") && warnings[0].contains(reason), "{warnings:?}");
+        }
+    }
+
+    #[test]
+    fn values_translate_names_in_both_directions() {
+        let mut setup = Setup::new(None, &[("tier", json!("top")), ("areas", json!(["site"])), ("comps", json!(["front"]))]);
+        for (local, from, to) in [("tier", "top", "Gold"), ("areas", "site", "Web"), ("comps", "front", "UI")] {
+            setup.detail(local).values.insert(from.into(), to.into());
+        }
+        let api = site(json!({}), ok(field_list()));
+        let sent = json!({"customfield_1": {"value": "Gold"}, "customfield_2": [{"value": "Web"}], "components": [{"name": "UI"}]});
+        assert_eq!(setup.push(&api).0, sent);
+        assert_eq!(setup.run(&api, SyncDirection::Pull).0, "No changes to apply");
+
+        let changed = json!({"customfield_1": {"value": "gold"}, "customfield_2": [{"value": "Web"}, {"value": "API"}], "components": [{"name": "UI"}]});
+        assert_eq!(setup.pull(&site(changed, ok(field_list()))).0, json!({"tier": "top", "areas": ["site", "API"], "comps": ["front"]}));
+    }
+
+    #[test]
+    fn add_items_reach_every_list_field() {
+        let mut setup = Setup::new(None, &[("areas", json!(["Web"])), ("comps", json!(["UI"]))]);
+        for local in ["areas", "comps"] {
+            setup.detail(local).add = vec!["Extra".into()];
+        }
+        let sent = json!({"customfield_2": [{"value": "Web"}, {"value": "Extra"}], "components": [{"name": "UI"}, {"name": "Extra"}]});
+        assert_eq!(setup.push(&site(json!({}), ok(field_list()))), (sent, Vec::new()));
+    }
+
+    #[test]
+    fn dates_and_epic_links_are_still_sent_as_text() {
+        let mut setup = Setup::new(None, &[("tier", json!("2026-12-26")), ("notes", json!("ENG-1"))]);
+        setup.detail("tier").field = Some("customfield_7".into());
+        setup.detail("notes").field = Some("customfield_8".into());
+        let sent = json!({"customfield_7": "2026-12-26", "customfield_8": "ENG-1"});
+        assert_eq!(setup.push(&site(json!({}), ok(field_list()))), (sent, Vec::new()));
     }
 }

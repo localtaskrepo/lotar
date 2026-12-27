@@ -9,6 +9,7 @@ pub(super) fn map_issue_to_local_fields(
     issue: &JsonValue,
     existing: Option<&TaskDTO>,
     config: Option<&crate::config::types::ResolvedConfig>,
+    warnings: &mut Vec<String>,
 ) -> LocalFieldValues {
     let mut out = LocalFieldValues::default();
 
@@ -28,6 +29,15 @@ pub(super) fn map_issue_to_local_fields(
         }
         let remote_field = detail.field.clone().unwrap_or_else(|| local_key.to_string());
         let remote_value = read_remote_value(provider, issue, &remote_field);
+        let raw = issue.get("fields").and_then(|fields| fields.get(remote_field.as_str())).filter(|value| provider == SyncProvider::Jira && !value.is_null());
+        if remote_value.is_none() && raw.is_some() {
+            // Not empty, so `when_empty` must not clear the local value.
+            let message = format!("Jira field '{remote_field}' holds a kind of value LoTaR can't read; '{local_key}' was left as it is");
+            if !warnings.contains(&message) {
+                warnings.push(message);
+            }
+            continue;
+        }
         let existing_value = existing.and_then(|task| local_value_for_field(task, local_key));
 
         // When mapping tags from labels, filter out consumed label values
@@ -40,6 +50,10 @@ pub(super) fn map_issue_to_local_fields(
         let preferred = if local_key == "status" { preferred_statuses(config) } else { Vec::new() };
         let mapped = apply_mapping_for_pull(local_key, &detail, remote_value, existing_value.as_ref(), &preferred);
         if let Some(value) = mapped {
+            // A local `5.0` or `5` stays as written while Jira has that number.
+            if raw.is_some_and(JsonValue::is_number) && existing_value.as_ref().is_some_and(|existing| same_number(existing, &value)) {
+                continue;
+            }
             apply_local_value(&mut out, local_key, value);
         }
     }
@@ -102,7 +116,7 @@ fn configured_names(config: &crate::config::types::ResolvedConfig, local_key: &s
 /// the pushed scalar fields may replace (DEV-1738, DEV-1742, DEV-1752).
 pub(super) fn replaceable_labels(remote: &SyncRemoteConfig, task: &TaskDTO, config: Option<&crate::config::types::ResolvedConfig>) -> Option<HashSet<String>> {
     let pushed = |local_key: &str, detail: &SyncFieldMappingDetail| {
-        apply_mapping_for_push(remote.provider, "labels", local_value_for_field(task, local_key), detail, SyncOperation::Update).is_some()
+        apply_mapping_for_push(true, local_value_for_field(task, local_key), detail, SyncOperation::Update).is_some()
     };
     let list_fields: Vec<_> = remote
         .mapping
@@ -283,19 +297,12 @@ pub(super) fn is_scalar_local_field(local_key: &str) -> bool {
     matches!(local_key, "title" | "description" | "status" | "task_type" | "type" | "priority" | "assignee" | "reporter")
 }
 
-pub(super) fn apply_mapping_for_push(
-    provider: SyncProvider,
-    remote_field: &str,
-    local_value: Option<FieldValue>,
-    detail: &SyncFieldMappingDetail,
-    op: SyncOperation,
-) -> Option<FieldValue> {
+pub(super) fn apply_mapping_for_push(is_list: bool, local_value: Option<FieldValue>, detail: &SyncFieldMappingDetail, op: SyncOperation) -> Option<FieldValue> {
     if let Some(set) = detail.set.as_ref() {
         return Some(FieldValue::String(set.clone()));
     }
 
     let mut value = local_value;
-    let is_list = field_expects_list(provider, remote_field);
 
     if value.as_ref().map(|v| v.is_empty()).unwrap_or(true)
         && let Some(default) = detail.default.as_ref()
@@ -345,7 +352,7 @@ pub(super) fn lookup_mapping_value(map: &std::collections::BTreeMap<String, Stri
 pub(super) fn field_expects_list(provider: SyncProvider, remote_field: &str) -> bool {
     let name = remote_field.to_ascii_lowercase();
     match provider {
-        SyncProvider::Jira => matches!(name.as_str(), "labels" | "fixversions" | "versions"),
+        SyncProvider::Jira => matches!(name.as_str(), "labels" | "fixversions" | "versions" | "components"),
         SyncProvider::Github => matches!(name.as_str(), "labels" | "assignees"),
     }
 }
@@ -496,7 +503,7 @@ mod sync_mapping_tests {
             ]
         });
 
-        let update = build_task_update_from_issue(SyncProvider::Github, &remote, &issue, None, None);
+        let update = build_task_update_from_issue(SyncProvider::Github, &remote, &issue, None, None, &mut Vec::new());
         assert_eq!(update.task_type.unwrap().to_string(), "Feature");
         assert_eq!(update.priority.unwrap().to_string(), "Medium");
     }
@@ -525,7 +532,7 @@ mod sync_mapping_tests {
         let mut existing = sample_task();
         existing.status = TaskStatus::from("Todo");
 
-        let update = build_task_update_from_issue(SyncProvider::Github, &remote, &issue, Some(&existing), None);
+        let update = build_task_update_from_issue(SyncProvider::Github, &remote, &issue, Some(&existing), None, &mut Vec::new());
         assert!(update.status.is_none());
     }
 
@@ -562,7 +569,7 @@ mod sync_mapping_tests {
         std::fs::write(tasks_dir.join("SYNC").join("config.yml"), project_config).unwrap();
         let config = crate::config::resolution::config_for_project(&tasks_dir, Some("SYNC")).unwrap();
         let issue = json!({"state": "open", "title": "New issue", "number": 7});
-        build_task_create_from_issue(SyncProvider::Github, &github_open_closed_remote(), &issue, "SYNC", Some(&config)).unwrap().status
+        build_task_create_from_issue(SyncProvider::Github, &github_open_closed_remote(), &issue, "SYNC", Some(&config), &mut Vec::new()).unwrap().status
     }
 
     #[test]
@@ -607,7 +614,7 @@ mod sync_mapping_tests {
         );
 
         let issue = json!({"state": "open", "title": "Sync enum mismatch", "number": 1});
-        let create = build_task_create_from_issue(SyncProvider::Github, &remote, &issue, "SYNC", None).unwrap();
+        let create = build_task_create_from_issue(SyncProvider::Github, &remote, &issue, "SYNC", None, &mut Vec::new()).unwrap();
         assert_eq!(create.status.as_deref(), Some("Bogus"));
 
         let mut storage = crate::storage::manager::Storage::new(&tasks_dir);

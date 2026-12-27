@@ -350,3 +350,94 @@ pub(super) fn jira_resolve_project_id(client: &SyncClient, project: &str) -> LoT
         .map(|value| value.to_string())
         .ok_or_else(|| LoTaRError::SerializationError(format!("Missing Jira project id for '{}'", trimmed)))
 }
+
+/// What a push can write to a Jira field, as the site describes the field.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum JiraFieldKind {
+    Text,
+    /// A date, or a date and time.
+    Date,
+    Number,
+    Select,
+    MultiSelect,
+    /// A list of plain words, such as a custom labels field.
+    Words,
+}
+
+impl JiraFieldKind {
+    fn from_schema(schema: &JsonValue) -> Result<Self, String> {
+        let text = |key: &str| schema.get(key).and_then(|v| v.as_str()).unwrap_or_default();
+        match (text("type"), text("items")) {
+            ("string", _) => Ok(Self::Text),
+            // Jira gives the epic link no type; it takes the epic's key.
+            ("any", _) if text("custom").ends_with(":gh-epic-link") => Ok(Self::Text),
+            ("date" | "datetime", _) => Ok(Self::Date),
+            ("number", _) => Ok(Self::Number),
+            ("option", _) => Ok(Self::Select),
+            ("array", "option") => Ok(Self::MultiSelect),
+            ("array", "string") => Ok(Self::Words),
+            ("", _) => Err("Jira does not say what kind of field it is".to_string()),
+            ("array", items) => Err(format!("LoTaR can't write a list of kind '{items}'")),
+            (kind, _) => Err(format!("LoTaR can't write a field of kind '{kind}'")),
+        }
+    }
+
+    pub(super) fn is_list(self) -> bool {
+        matches!(self, Self::MultiSelect | Self::Words)
+    }
+
+    /// The JSON Jira takes for `value`, or why the value doesn't fit.
+    pub(super) fn to_json(self, value: &FieldValue) -> Result<JsonValue, String> {
+        if self.is_list() {
+            let names = dedupe_list(value.to_list_value()).into_iter();
+            return Ok(names.map(|name| if self == Self::MultiSelect { json!({"value": name}) } else { JsonValue::String(name) }).collect());
+        }
+        let text = match value {
+            FieldValue::String(text) => text.clone(),
+            FieldValue::List(_) => {
+                let mut items = value.to_list_value();
+                if items.len() > 1 {
+                    return Err(format!("it takes one value, not {}", items.len()));
+                }
+                items.pop().unwrap_or_default()
+            }
+        };
+        if self == Self::Text {
+            return Ok(JsonValue::String(text));
+        }
+        let text = text.trim();
+        if text.is_empty() {
+            return Ok(JsonValue::Null);
+        }
+        match self {
+            Self::Number => parse_json_number(text).ok_or_else(|| format!("'{text}' is not a number")),
+            Self::Select => Ok(json!({"value": text})),
+            _ => Ok(JsonValue::String(text.to_string())),
+        }
+    }
+}
+
+fn parse_json_number(text: &str) -> Option<JsonValue> {
+    if let Ok(whole) = text.parse::<i64>() {
+        return Some(json!(whole));
+    }
+    text.parse::<f64>().ok().and_then(serde_json::Number::from_f64).map(JsonValue::Number)
+}
+
+/// The kind of a Jira field, listing the site's fields once per push; an
+/// error says why a push can't write it.
+pub(super) fn jira_field_kind(client: &SyncClient, field: &str, lookup: &mut LookupCache) -> Result<JiraFieldKind, String> {
+    let fields =
+        lookup.jira_fields.get_or_insert_with(|| jira_list_fields(client).map_err(|err| format!("listing the Jira fields to find its kind failed: {err}")));
+    match fields {
+        Ok(fields) => fields.get(field).ok_or_else(|| "Jira does not list it among its fields".to_string()).and_then(JiraFieldKind::from_schema),
+        Err(message) => Err(message.clone()),
+    }
+}
+
+fn jira_list_fields(client: &SyncClient) -> LoTaRResult<HashMap<String, JsonValue>> {
+    let url = format!("{}/rest/api/3/field", client.auth.api_base);
+    let payload = send_json_request(client, client.agent.get(&url).force_send_body(), None)?;
+    let entries = payload.as_array().ok_or_else(|| LoTaRError::SerializationError("Jira did not return a list of fields".to_string()))?;
+    Ok(entries.iter().filter_map(|entry| Some((entry.get("id")?.as_str()?.to_string(), entry.get("schema").cloned().unwrap_or_default()))).collect())
+}

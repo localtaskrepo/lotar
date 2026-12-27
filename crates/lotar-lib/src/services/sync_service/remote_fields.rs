@@ -48,7 +48,7 @@ pub(super) fn jira_payload_field_value(field: &str, value: &JsonValue) -> Option
             .map(|text| FieldValue::String(text.to_string())),
         "labels" => json_array_to_list(value),
         "fixversions" | "versions" => jira_versions_to_list(value),
-        _ => read_generic_field(Some(value)),
+        _ => read_jira_value(value),
     }
 }
 
@@ -73,7 +73,7 @@ pub(super) fn read_jira_field(issue: &JsonValue, field: &str) -> Option<FieldVal
         "reporter" => jira_user_to_string(fields.get("reporter")),
         "labels" => fields.get("labels").and_then(json_array_to_list),
         "fixversions" | "versions" => fields.get(field).and_then(jira_versions_to_list),
-        _ => read_generic_field(fields.get(field)),
+        _ => read_jira_value(fields.get(field)?),
     }
 }
 
@@ -99,6 +99,31 @@ pub(super) fn read_github_field(issue: &JsonValue, field: &str) -> Option<FieldV
         "assignees" => issue.get("assignees").and_then(github_assignees_to_list),
         "milestone" => issue.get("milestone").and_then(|v| v.get("title")).and_then(|v| v.as_str()).map(|v| FieldValue::String(v.to_string())),
         _ => read_generic_field(issue.get(field)),
+    }
+}
+
+/// Text, a number, a select option, a component, or a list of those. `None` for
+/// null and for a value that holds something else.
+fn read_jira_value(value: &JsonValue) -> Option<FieldValue> {
+    let scalar = |value: &JsonValue| match value {
+        JsonValue::Number(number) => Some(plain_number(number)),
+        // An option of a cascading select holds a second one; its first alone is only half the value.
+        JsonValue::Object(object) if object.contains_key("child") => None,
+        JsonValue::Object(object) => ["value", "name"].iter().find_map(|key| object.get(*key)?.as_str()).map(str::to_string),
+        _ => read_generic_field(Some(value))?.to_string_value(),
+    };
+    match value {
+        JsonValue::String(_) => read_generic_field(Some(value)),
+        JsonValue::Array(items) => items.iter().filter(|item| !item.is_null()).map(scalar).collect::<Option<Vec<_>>>().map(FieldValue::List),
+        _ => scalar(value).map(FieldValue::String),
+    }
+}
+
+/// Jira returns whole numbers as `5.0`.
+fn plain_number(number: &serde_json::Number) -> String {
+    match number.as_f64() {
+        Some(value) if value.fract() == 0.0 && value.abs() < 1e15 => format!("{value:.0}"),
+        _ => number.to_string(),
     }
 }
 

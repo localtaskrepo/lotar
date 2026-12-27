@@ -1,11 +1,10 @@
 title: 'lotar pull with when_empty: clear keeps a GitHub assignee that was removed, and reports an update on every run when both sides are empty'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T05:01:17.584660+00:00
-modified: 2026-12-27T05:25:30.856987+00:00
+modified: 2026-12-27T05:46:21.432136+00:00
 effort: 2.24pt
 relationships:
   related:
@@ -13,6 +12,7 @@ relationships:
   - DEV-1988
   - DEV-1990
   - DEV-1984
+  - DEV-1523
 comments:
 - date: 2026-12-27T05:19:14.369983+00:00
   author: claude
@@ -60,9 +60,48 @@ comments:
     - Not rerun: `npm run test:changed` (the diff is Rust only) and the full suites (the merge runs them).
     - No stray files and no second branch. No minor findings, no tickets filed.
   job: job-20261227T051929.963Z-10
+- date: 2026-12-27T05:43:35.952477+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1989` is in `main`.
+
+    - Rebased `agent/DEV-1989` onto `main` (`3bd1b73cd0a1`): `ebbce0523cfe`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 16 min on `ebbce0523cfe`: https://github.com/localtaskrepo/lotar/actions/runs/52062749883
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1989` onto `main` (`bf2ad3d0a90b`): `0f0743a7cb2f`
+    - The CI run passed on `ebbce0523cfe`, and the rebase onto `main` was clean: `0f0743a7cb2f` landed without a new run
+    - Fast-forwarded `main` to `0f0743a7cb2f`
+    - Amended the pending `.tasks` changes into the merged commit: `e80fda61cb94`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: e80fda61c
+      what: 'DEV-1989 lotar pull with when_empty: clear keeps a GitHub assignee that was removed, and reports an update on every run when both sides are empty'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52062749883, on `ebbce0523cfe` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52062749883, on `ebbce0523cfe` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52062749883, on `ebbce0523cfe` before a clean rebase'
+- date: 2026-12-27T05:46:17.710782+00:00
+  author: automation
+  text: DEV-1989 is on main (`@localtaskrepo/lotar` at `e80fda61c`, `step lotar` at `e80fda61c`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: e80fda61cb94e68e526955a91c2ec4e31059b6c6
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A071589069d4f7327d524849bc640182b52c1375679a1f1460445d6f8572aa6ec
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0c8be6d2243318fcb9a542ce018ee5ee23c83911d86bc05ef28fb7e08539eb95
+releases:
+- 34
 description: |-
   With `when_empty: clear`, a pull should empty the local field when the remote one is empty. For an assignee mapped to GitHub's `assignees` it does nothing, and for other fields it reports an update on every run although nothing changed. Found in DEV-1987 with `0.18.0-next.54` against a fake local server.
 
@@ -186,5 +225,44 @@ history:
     new: '@merge'
   - field: tags
     old: sync, spare, review-passed
+    new: sync, spare
+- at: 2026-12-27T05:43:37.981938+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: sync, spare
+    new: sync, spare, live-pending
+- at: 2026-12-27T05:46:17.423141+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T05:46:17.909603+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T05:46:18.231364+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: sync, spare, live-pending
+    new: sync, spare, live-closing
+- at: 2026-12-27T05:46:19.229327+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T05:46:21.236321+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T05:46:21.432136+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: sync, spare, live-closing
     new: sync, spare
 fix_provider: claude

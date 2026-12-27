@@ -283,6 +283,8 @@ pub(super) struct LookupCache {
     pub(super) github_milestones: Option<Result<Vec<(String, u64)>, String>>,
     /// Jira project version names, or why listing them failed.
     pub(super) jira_versions: Option<Result<Vec<String>, String>>,
+    /// The `schema` of each Jira field by field ID, or why listing them failed.
+    pub(super) jira_fields: Option<Result<HashMap<String, JsonValue>, String>>,
 }
 
 /// The pushed labels plus the issue's current ones that are not `replaceable`.

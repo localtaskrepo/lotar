@@ -154,7 +154,7 @@ Each key under `mapping` is a local field: `title`, `description`, `status`, `pr
 
 | Setting | Meaning |
 | --- | --- |
-| `field` | The remote field, such as `summary`, `labels`, `fixVersions` or `customfield_10010` in Jira, or `title`, `body`, `state`, `labels`, `assignees` or `milestone` in GitHub. |
+| `field` | The remote field, such as `summary`, `labels`, `fixVersions`, `components` or `customfield_10010` in Jira (see [Kinds of Jira field](#kinds-of-jira-field)), or `title`, `body`, `state`, `labels`, `assignees` or `milestone` in GitHub. |
 | `values` | Translate values: local value on the left, remote value on the right. Pull uses the same list the other way round. |
 | `set` | Always push this value. |
 | `default` | Push this value when the local field is empty. |
@@ -201,6 +201,29 @@ A pull stores the Jira version's name or the milestone's title without a leading
 A pulled status, priority or type must exist in the project. If it does not, that issue fails and the report lists the allowed values. Extend `values` or the project config to fix it; the next pull tries the issue again. `--dry-run` doesn't check the values, so it counts such an issue as created. When several local values map to the same remote value, a pull keeps the task's current value. A new task, or one whose value is not among them, gets the project's default status when it is one of them, else the status listed first in `issue.states`; a priority or type gets the first one in alphabetical order.
 
 A push compares each mapped field with the issue and sends only what differs. In titles, descriptions and custom text fields, a change from lower to upper case counts. Labels, statuses, people and other names, and values translated through `values`, compare without case. Line endings and blank lines at the start or end of a text don't count.
+
+### Kinds of Jira field
+
+Besides the fields named above, these kinds of Jira field sync, custom fields included:
+
+| Jira field | In the task | Notes |
+| --- | --- | --- |
+| Text (single line), URL | text | |
+| Number | number | `5` and `5.0` are the same number. |
+| Date, date and time | text | Write it the way Jira does, such as `2026-12-26`. |
+| Select, radio buttons | the option's name | |
+| Multi-select, checkboxes | list of option names | `add` works here too. |
+| Components | list of component names | `add` works here too. |
+| Labels field | list | `add` works here too. |
+| Epic link | the epic's key | |
+
+`values` translates the names of options and components in both directions. An option or component must exist in Jira, or Jira rejects the update.
+
+A push asks Jira which kind each mapped field is and sends the value in that field's format. It leaves a field out with a warning, and still sends the others, when Jira doesn't list the field, when it is another kind (such as a user picker or a cascading select), or when the value doesn't fit, such as `abc` for a number or two values for a select.
+
+A pull leaves the task's value alone, with a warning, when the Jira field holds something it can't read, such as a user, a cascading select with two levels or paragraph text in a custom field. `when_empty: clear` clears only when the Jira field is really empty.
+
+Don't map a custom field with paragraph text (several lines) for push: Jira wants its own rich text format there, and LoTaR sends plain text.
 
 ## Jira and GitHub notes
 

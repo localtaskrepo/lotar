@@ -60,6 +60,12 @@ pub(super) fn text_values_match(field: &str, a: &FieldValue, b: &FieldValue) -> 
     normalize(a) == normalize(b)
 }
 
+/// Whether two values are the same number, however it is written.
+pub(super) fn same_number(a: &FieldValue, b: &FieldValue) -> bool {
+    let number = |value: &FieldValue| value.to_string_value().and_then(|text| text.parse::<f64>().ok());
+    number(a).is_some_and(|a| number(b) == Some(a))
+}
+
 /// Version names compare without a leading `v`, which a pull drops.
 pub(super) fn version_values_match(a: &FieldValue, b: &FieldValue) -> bool {
     let unprefixed = |value: &FieldValue| FieldValue::List(value.to_list_value().iter().map(|name| without_version_prefix(name).to_string()).collect());

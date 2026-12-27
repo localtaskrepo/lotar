@@ -89,7 +89,9 @@ pub(super) fn build_jira_payload(
         let detail = normalize_mapping_detail(local_key, mapping);
         let remote_field = detail.field.clone().unwrap_or_else(|| local_key.to_string());
         let value = local_value_for_field(task, local_key);
-        let mapped = apply_mapping_for_push(remote.provider, &remote_field, value, &detail, op);
+        let is_list = field_expects_list(remote.provider, &remote_field)
+            || (!detail.add.is_empty() && client.is_some_and(|client| jira_field_kind(client, &remote_field, lookup).is_ok_and(JiraFieldKind::is_list)));
+        let mapped = apply_mapping_for_push(is_list, value, &detail, op);
         let Some(value) = mapped else {
             continue;
         };
@@ -97,10 +99,10 @@ pub(super) fn build_jira_payload(
             payload.desired_status = value.to_string_value();
             continue;
         }
-        if is_jira_text_field(local_key, &remote_field, &value, &detail) {
-            payload.text_fields.insert(remote_field.clone());
+        apply_jira_field(&mut payload.fields, &task.id, &remote_field, &value, client, lookup, warnings);
+        if payload.fields.get(&remote_field).is_some_and(|sent| is_jira_text_field(local_key, &remote_field, sent, &detail)) {
+            payload.text_fields.insert(remote_field);
         }
-        apply_jira_field(&mut payload.fields, &remote_field, value, client, lookup, warnings);
     }
 
     if matches!(op, SyncOperation::Create) {
@@ -138,13 +140,13 @@ pub(super) fn build_jira_payload(
 
 /// Whether a push writes free text to this field. A status, person or tag, or
 /// a value translated through `values`, is a name wherever it is stored.
-fn is_jira_text_field(local_key: &str, remote_field: &str, value: &FieldValue, detail: &SyncFieldMappingDetail) -> bool {
+fn is_jira_text_field(local_key: &str, remote_field: &str, sent: &JsonValue, detail: &SyncFieldMappingDetail) -> bool {
     match remote_field.to_ascii_lowercase().as_str() {
         "summary" | "description" => true,
-        "issuetype" | "priority" | "assignee" | "reporter" | "labels" | "fixversions" | "versions" => false,
+        "issuetype" | "priority" | "assignee" | "reporter" | "labels" | "fixversions" | "versions" | "components" => false,
         _ => {
             let is_name = local_key == "tags" || (is_scalar_local_field(local_key) && !matches!(local_key, "title" | "description"));
-            !is_name && detail.values.is_empty() && matches!(value, FieldValue::String(_))
+            !is_name && detail.values.is_empty() && sent.is_string()
         }
     }
 }
@@ -162,7 +164,7 @@ pub(super) fn build_github_payload(
         let detail = normalize_mapping_detail(local_key, mapping);
         let remote_field = detail.field.clone().unwrap_or_else(|| local_key.to_string());
         let value = local_value_for_field(task, local_key);
-        let mapped = apply_mapping_for_push(remote.provider, &remote_field, value, &detail, op);
+        let mapped = apply_mapping_for_push(field_expects_list(remote.provider, &remote_field), value, &detail, op);
         let Some(value) = mapped else {
             continue;
         };
@@ -192,8 +194,9 @@ pub(super) fn build_github_payload(
 
 pub(super) fn apply_jira_field(
     fields: &mut JsonMap<String, JsonValue>,
+    task_id: &str,
     field: &str,
-    value: FieldValue,
+    value: &FieldValue,
     client: Option<&SyncClient>,
     lookup: &mut LookupCache,
     warnings: &mut Vec<String>,
@@ -229,7 +232,7 @@ pub(super) fn apply_jira_field(
                 fields.insert(field.to_string(), JsonValue::Null);
             }
         }
-        "fixversions" | "versions" => {
+        "fixversions" | "versions" | "components" => {
             let names = dedupe_list(value.to_list_value());
             fields.insert(field.to_string(), JsonValue::Array(names.into_iter().map(|name| json!({"name": name})).collect()));
         }
@@ -251,11 +254,23 @@ pub(super) fn apply_jira_field(
             }
         }
         _ => {
-            let json_value = match value {
-                FieldValue::String(text) => JsonValue::String(text),
-                FieldValue::List(values) => JsonValue::Array(values.into_iter().map(JsonValue::String).collect()),
+            let Some(client) = client else {
+                // A dry run without a client only lists the field's name.
+                fields.insert(field.to_string(), JsonValue::Null);
+                return;
             };
-            fields.insert(field.to_string(), json_value);
+            let message = match jira_field_kind(client, field, lookup).map(|kind| kind.to_json(value)) {
+                Ok(Ok(sent)) => {
+                    fields.insert(field.to_string(), sent);
+                    return;
+                }
+                Ok(Err(misfit)) => format!("{task_id}: Jira field '{field}' not pushed: {misfit}"),
+                Err(reason) => format!("Jira field '{field}' not pushed: {reason}"),
+            };
+            // The kind is the same for every task: said once per push.
+            if !warnings.contains(&message) {
+                warnings.push(message);
+            }
         }
     }
 }
