@@ -193,29 +193,30 @@ or journal data. Unavailable locks and pending recovery are reported explicitly.
 - **Refused:** soft-deleted tasks, and archived ones without `force_archived: true`. Nothing is written when one of several tasks is refused.
 - **Misspelled filters:** a `query` that excludes a word that looks like a misspelled filter (`-asignee:bob`) would leave nothing out, so it is refused with `-32602` and the hint, also when `tasks` names tickets; nothing is written. The cases are those of [`--select`](list.md#filters-in-the-query). To leave out tickets with that text, quote it after the minus: `-"asignee:bob"`.
 - **Aliases:** `force_single: null` permits the `force` alias; a boolean `force_single` takes precedence, including explicit `false`.
-- **Response:** JSON with `status`, `action` (`created|updated|moved`), `sprint_id`, `sprint_label`, lists of `modified`, `unchanged`, `replaced`, `missing_sprints`, and optional `integrity` metrics. If reassignments occur, an additional text content item lists the human-readable warnings.
+- **Response:** JSON with `status`, `action` (always `add`), `sprint_id`, `sprint_label` (null for a sprint without a label), lists of `modified`, `unchanged`, `replaced` (`task_id` and the `previous` sprint numbers), `missing_sprints`, and optional `integrity` metrics. If tasks were moved out of other sprints, `messages` says so in words, and a text content item with the same lines comes before the JSON.
 
 ### `sprint_remove`
 - **Params:** Same forms as `sprint_add` (`tasks` scalar or array and/or `query`, optional `sprint` reference/numeric id, optional `sprint_id`, optional `cleanup_missing`).
 - **Misspelled filters:** a `query` that excludes one is refused, as in [`sprint_add`](#sprint_add).
-- **Response:** Mirrors `sprint_add` but describes removal results rather than assignments.
+- **Response:** Same JSON as `sprint_add` with `action` always `remove`, and without `replaced` and `messages`. `unchanged` lists the tasks that weren't in the sprint.
 
 ### `sprint_delete`
 - **Params:** `sprint` (reference like `#1`; keywords are refused) or `sprint_id` (numeric id; wins over `sprint`), plus optional `cleanup_missing` to scrub dangling references.
 - **Behavior:** `force` is not a parameter of this tool — it was previously advertised but ignored, and the schema now rejects it as an unknown property (`-32602`).
-- **Response:** Two content items: a summary sentence and a JSON object containing `deleted`, `sprint_id`, `sprint_label`, `removed_references`, `updated_tasks`, and optional `integrity` data. A failed reference cleanup after the sprint file is gone is an error whose message is `Sprint #N deleted, but cleaning task references failed`, with the cause in `data.message`.
+- **Response:** Two content items: a summary sentence and a JSON object containing `status`, `deleted`, `sprint_id`, `sprint_label`, `removed_references`, `updated_tasks`, and optional `integrity` data. A failed reference cleanup after the sprint file is gone is an error whose message is `Sprint #N deleted, but cleaning task references failed`, with the cause in `data.message`.
 
 ### `sprint_backlog`
-- **Params:** `project`, `status` list, `tag` filter, `assignee`, `query` (the web search-box syntax, same as `task_list`), `limit` (default 20, max 100), `cursor` (<= 5000), and `cleanup_missing`. Tasks are selected with the shared task query, so invalid values are `-32602` errors with enum hints, as in `task_list`.
+- **Params:** `project`, `status` list, `tag` filter, `assignee`, `query` (the web search-box syntax, same as `task_list`), `limit` (default 20, max 100), `cursor`/`offset` (<= 5000), and `cleanup_missing`. Tasks are selected with the shared task query, so invalid values are `-32602` errors with enum hints, as in `task_list`.
 - **Ordering:** Unless `query` sets `sort_by`, uses `.tasks/@sprints/backlog.yml` task-ID sequence, followed by unlisted IDs by project, then number. Filtering precedes ordering and cursor slicing follows it. Task files are not ranked or rewritten. See [manual backlog ordering](./sprints.md#manual-backlog-ordering).
 - **Misspelled filters:** `message` holds the same hint as in [`task_list`](#task_list) for a misspelled filter in `query`, and is left out when there is none.
+- **Validation:** `sort_by`, `order`, `due`, `recent`, and `needs` are not parameters of this tool and return `-32602`. Put them in `query` instead, e.g. `due=today sort_by=priority order=desc`.
+- **Validation:** Explicit status values are matched in any letter case and validated against the configuration of the selected `project` (without one, the workspace's); invalid values return `-32602` with its suggestions, also when the backlog is empty.
+- **Response:** Paginated backlog with `status`, `count`, `total`, `cursor`, `limit`, `nextCursor` (number or null), `tasks[]` (`id`, `title`, `status`, `priority`, and `assignee`, `due_date`, `tags` when set), `missing_sprints`, optional `integrity` and `enumHints` (of the selected `project`, else of the workspace), and `truncated`/`hasMore` flags. Empty pages retain the same pagination fields; cursors beyond the result set are clamped to its length.
 
 ### `sprint_reorder`
 - **Params:** `task`, exactly one of `before`/`after`, optional positive `sprint` (omitted/null selects backlog), and `allow_closed`.
-- **Effect:** Relative move within the selected collection only; no membership changes or task-file writes. The server reloads current metadata under lock, preserving hidden/filter/page entries and rejecting invalid or stale anchors. Returns `tasks` plus `changed`; effective no-ops preserve stored bytes and timestamps.
-- **Validation:** `sort_by`, `order`, `due`, `recent`, and `needs` are not supported here. They were previously advertised but ignored; they now return `-32602` rather than silently returning an unfiltered backlog. Use `task_list` for those filters.
-- **Validation:** Explicit status values are canonicalized and validated against the selected project's configuration; invalid values return `-32602` with that project's suggestions. Validation also runs for empty results.
-- **Response:** Paginated backlog with `status`, `count`, `total`, `cursor`, `limit`, `nextCursor` (number or null), `tasks[]`, `missing_sprints`, optional project-scoped `enumHints`, and `truncated`/`hasMore` flags. Empty pages retain the same pagination fields; cursors beyond the result set are clamped to its length.
+- **Effect:** Relative move within the selected collection only; no membership changes or task-file writes. The server reloads current metadata under lock, preserving hidden/filter/page entries and rejecting invalid or stale anchors. Effective no-ops preserve stored bytes and timestamps.
+- **Response:** One-line JSON with `status`, `tasks` (all task IDs of the sprint or backlog in their new order, not paginated), `changed` (`false` for a no-op), and `sprint_id`, which is left out for the backlog.
 
 ## Releases
 

@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T14:06:38.146681+00:00
-modified: 2026-12-27T14:23:17.313172+00:00
+modified: 2026-12-27T14:32:29.043415+00:00
 effort: 1.65pt
 relationships:
   related:
@@ -50,9 +50,16 @@ comments:
     - `action` values `add`/`remove` match `SprintAssignmentAction::as_str`; `messages`, `sprint_id` and `action` in the payload match `handlers/sprints.rs`.
     - No code or tests changed; no files filed as follow-ups.
   job: job-20261227T141939.806Z-19
+- date: 2026-12-27T14:32:28.123935+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-2083` onto `main` conflicts in `docs/help/mcp-tools.md`; lotar aborted the rebase, `agent/DEV-2083` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad1caf8df779bb63db93d8ff31bf6be398b277660ac9d39c0c50ef341d6134eb0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A53e54daa2a54c6f0682229d894c3201256d7e9753b2ff68aecfb6fbf5711a6a5
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acbe412c74c2e33855564e1bf5e40947d1664594819ba17479b86874ab724ddeb
 description: |-
   Two places in `docs/help/mcp-tools.md` tell agents something the MCP tools don't do. Compared with the answers of `0.18.0-next.61` and the code (DEV-2081).
 
@@ -137,4 +144,9 @@ history:
   - field: tags
     old: spare, small-diff, review-passed
     new: spare, small-diff
+- at: 2026-12-27T14:32:29.043415+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acbe412c74c2e33855564e1bf5e40947d1664594819ba17479b86874ab724ddeb
 fix_provider: claude

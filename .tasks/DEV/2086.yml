@@ -1,16 +1,50 @@
 title: 'Live events: creating or deleting a ticket through lotar serve sends a second task_updated for the same change'
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T14:13:53.634801+00:00
-modified: 2026-12-27T14:19:56.332386+00:00
+modified: 2026-12-27T14:42:22.502040+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2084
   - DEV-1492
+  - DEV-2079
+comments:
+- date: 2026-12-27T14:42:12.319225+00:00
+  author: claude
+  text: |-
+    **Fixed: one change through `lotar serve` now sends one event, without a second `task_updated`.**
+
+    - Covers create, soft and hard delete, restore, comments and moves to another project.
+    - **How:** the server notes each write (file and content) before the file changes, and the file watcher skips exactly that content for 10 seconds. This replaces the check that compared `modified` times. New module: `crates/lotar-core/src/own_writes.rs`.
+    - **Outside changes** (editor, `git pull`, a `lotar` command not through the server) still send their ID-only event, also right after a server write. A failed write leaves no record.
+    - **Tests:** 8 new ones run the watcher right after every write. 6 failed on the old code: 5 from this bug, 1 also from a mistake in the test, since fixed.
+    - **Also changed, beyond the ticket:**
+      - Archive and unarchive no longer send a second event either.
+      - Creating a ticket in a sprint, or deleting it for good, no longer sends an extra event for the sprint file.
+      - Restore, unarchive and move now answer with what their automation rules wrote.
+    - `docs/help/sse.md` updated to match.
+    - **Not checked:** the "created" and "deleted" marks in the ticket list, by hand in a browser.
+    - **Overlap:** main is one commit ahead (DEV-2079). It touches none of these files and merges cleanly.
+  report:
+    commits:
+    - hash: 037b806297cc6248adf6e20d49215183809061b2
+      what: one event per change through the server
+    checks:
+    - command: npm run lint (its parts, run separately)
+      result: passed
+    - command: cargo nextest run (lotar-core, lotar-tasks, matching lotar-lib tests; 1862 tests)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full npm test and npm run smoke
+      result: not_run
+      reason: the merge runs them
+    next: review and merge
+  job: job-20261227T141448.984Z-15
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A180de61eeaf47a1742e1d6748ad5f4fba744f5ff88840d295b4028bfefeb2c30
 description: |-
@@ -39,13 +73,13 @@ description: |-
 
   ## Done when
 
-  - [ ] Failing tests first: create, soft delete, hard delete, restore and comment over REST each send exactly one task event for the ticket.
-  - [ ] The echo check reads a file without `modified` as `created`, with the rule `shown_modified` already has, not a second version of it.
-  - [ ] A write is known as the server's own before its file changes, for each of these five changes, as DEV-1492 does for updates.
-  - [ ] A change by another process (an editor, `git pull`, a `lotar` command that doesn't go through the server) still sends its id-only event, also right after one of the server's own writes to the same ticket.
-  - [ ] A write that fails leaves no record that hides a later outside change.
-  - [ ] Moving a ticket to another project still sends `task_deleted` with `moved_to` and `task_created`, without an echo for either ID.
-  - [ ] `docs/help/sse.md` still matches what is sent.
+  - [x] Failing tests first: create, soft delete, hard delete, restore and comment over REST each send exactly one task event for the ticket.
+  - [x] The echo check reads a file without `modified` as `created`, with the rule `shown_modified` already has, not a second version of it.
+  - [x] A write is known as the server's own before its file changes, for each of these five changes, as DEV-1492 does for updates.
+  - [x] A change by another process (an editor, `git pull`, a `lotar` command that doesn't go through the server) still sends its id-only event, also right after one of the server's own writes to the same ticket.
+  - [x] A write that fails leaves no record that hides a later outside change.
+  - [x] Moving a ticket to another project still sends `task_deleted` with `moved_to` and `task_created`, without an echo for either ID.
+  - [x] `docs/help/sse.md` still matches what is sent.
 tags:
 - spare
 history:
@@ -76,3 +110,23 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A180de61eeaf47a1742e1d6748ad5f4fba744f5ff88840d295b4028bfefeb2c30
+- at: 2026-12-27T14:42:12.172403+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -7 lines
+- at: 2026-12-27T14:42:12.543898+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2079"]}'
+- at: 2026-12-27T14:42:22.502040+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

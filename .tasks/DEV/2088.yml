@@ -1,16 +1,18 @@
 title: 'Red text (overdue tickets, errors) is hard to read in the default light theme: 3.6:1 to 3.8:1, below the 4.5:1 minimum'
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T14:25:07.831282+00:00
-modified: 2026-12-27T14:25:39.559171+00:00
+modified: 2026-12-27T14:42:43.586026+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2087
   - DEV-1804
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad5372f44ec93b395716ac43c94a1182f41bcedb9a5cb5ba5fbd85fb1adb54e3a
 description: |-
   In the default light theme the red text for overdue tickets and errors is too pale for its size (12 to 14 px). WCAG AA asks for 4.5:1.
 
@@ -52,3 +54,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T14:42:41.936554+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T14:42:43.586026+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad5372f44ec93b395716ac43c94a1182f41bcedb9a5cb5ba5fbd85fb1adb54e3a

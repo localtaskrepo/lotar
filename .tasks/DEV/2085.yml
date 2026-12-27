@@ -3,8 +3,9 @@ status: Todo
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-27T14:13:44.222435+00:00
-modified: 2026-12-27T14:13:57.501778+00:00
+modified: 2026-12-27T14:40:14.464574+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -22,6 +23,7 @@ description: |-
   - [ ] A test checks that the line's colour comes from a defined variable.
 tags:
 - ui
+- spare
 history:
 - at: 2026-12-27T14:13:53.629772+00:00
   actor: claude
@@ -33,3 +35,14 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-2079"]}'
+- at: 2026-12-27T14:40:14.268020+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-27T14:40:14.464574+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
