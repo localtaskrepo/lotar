@@ -1,11 +1,11 @@
 title: Agent usage has no tokens or cost since all jobs run through T3 Code (2026-12-20)
-status: Blocked
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T05:46:59.364099+00:00
-modified: 2026-12-27T10:57:37.091048+00:00
+modified: 2026-12-27T12:26:59.757407+00:00
 effort: 2.23pt
 relationships:
   depends_on:
@@ -109,7 +109,6 @@ description: |-
 tags:
 - agents
 - spare
-- waits
 history:
 - at: 2026-12-27T05:47:00.504795+00:00
   actor: claude
@@ -231,4 +230,13 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-27T12:26:59.757407+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: agents, spare, waits
+    new: agents, spare
 fix_provider: claude

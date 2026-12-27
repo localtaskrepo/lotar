@@ -1,11 +1,10 @@
 title: A mistake inside a sync remote's mapping passes config validate and sync check, and the field silently never syncs
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T09:56:04.078951+00:00
-modified: 2026-12-27T11:27:35.319280+00:00
+modified: 2026-12-27T12:26:04.949479+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -13,6 +12,7 @@ relationships:
   - DEV-2028
   - DEV-2047
   - DEV-2060
+  - DEV-1523
 comments:
 - date: 2026-12-27T11:01:20.030495+00:00
   author: claude
@@ -78,9 +78,48 @@ comments:
       reason: local GitHub stand-in
     next: Merge DEV-2052. Track the existing push issue separately in DEV-2060.
   job: job-20261227T110132.364Z-2
+- date: 2026-12-27T12:23:38.885294+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2052` is in `main`.
+
+    - Rebased `agent/DEV-2052` onto `main` (`19a673efac50`): `01e68b8a4ce9`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 20 min on `01e68b8a4ce9`: https://github.com/localtaskrepo/lotar/actions/runs/52105742228
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2052` onto `main` (`c5f0aa0d5325`): `c734d3e2e91b`
+    - The CI run passed on `01e68b8a4ce9`, and the rebase onto `main` was clean: `c734d3e2e91b` landed without a new run
+    - Fast-forwarded `main` to `c734d3e2e91b`
+    - Amended the pending `.tasks` changes into the merged commit: `1137b4f9904b`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 1137b4f99
+      what: DEV-2052 A mistake inside a sync remote's mapping passes config validate and sync check, and the field silently never syncs
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52105742228, on `01e68b8a4ce9` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52105742228, on `01e68b8a4ce9` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52105742228, on `01e68b8a4ce9` before a clean rebase'
+- date: 2026-12-27T12:25:57.269413+00:00
+  author: automation
+  text: DEV-2052 is on main (`@localtaskrepo/lotar` at `1137b4f99`, `step lotar` at `1137b4f99`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 1137b4f9904bde17828dda985e1bf06a3c2a3a1f
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8700eda2f7b7353a87cdce412f7c57e74274ed4a5c97cc3db8e3999facd93813
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8a32fa8f61b05f42c03ac23cb677cafd82cfad493d459dcc51979c41e5abc7e3
+releases:
+- 34
 description: |-
   A misspelled field name, status or GitHub state inside `remotes.<name>.mapping` is accepted everywhere. The push reports success, but leaves that field out. Found in the spare pass DEV-2048 with `0.18.0-next.58`.
 
@@ -227,5 +266,44 @@ history:
     new: '@merge'
   - field: tags
     old: sync, config, spare, review-passed
+    new: sync, config, spare
+- at: 2026-12-27T12:23:40.162959+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: sync, config, spare
+    new: sync, config, spare, live-pending
+- at: 2026-12-27T12:25:56.766716+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T12:25:57.657950+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T12:25:58.328199+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: sync, config, spare, live-pending
+    new: sync, config, spare, live-closing
+- at: 2026-12-27T12:25:59.851800+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T12:26:04.435605+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T12:26:04.949479+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: sync, config, spare, live-closing
     new: sync, config, spare
 fix_provider: claude

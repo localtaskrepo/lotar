@@ -240,11 +240,12 @@ pub(crate) fn handle_release_backlog(req: JsonRpcRequest) -> JsonRpcResponse {
         Ok(config) => config,
         Err(error) => return domain_error(req.id, &LoTaRError::ValidationError(error.to_string())),
     };
-    let storage = Storage { root_path: resolver.path };
-    let tasks = match ReleaseService::backlog(&storage, input, &config) {
-        Ok(tasks) => tasks,
+    let query = match ReleaseService::backlog_input(input).resolve(&config, &resolver.path) {
+        Ok(query) => query,
         Err(error) => return err(req.id, -32602, &error.to_string(), None),
     };
+    let storage = Storage { root_path: resolver.path.clone() };
+    let tasks = ReleaseService::run_backlog(&storage, &query);
     let total = tasks.len();
     let mut page: Vec<_> = tasks.into_iter().skip(offset).take(limit).map(|(_, task)| task).collect();
     ReleaseService::show_current_links(&storage.root_path, &mut page);
@@ -260,6 +261,9 @@ pub(crate) fn handle_release_backlog(req: JsonRpcRequest) -> JsonRpcResponse {
     };
     let mut value = serde_json::to_value(&payload).unwrap_or_else(|_| json!({}));
     if let Some(object) = value.as_object_mut() {
+        if let Some(hint) = super::tasks::query_hint(&req.params, total == 0, &query, &resolver) {
+            object.insert("message".to_string(), json!(hint));
+        }
         let next = offset + payload.count;
         object.insert("hasMore".to_string(), json!(next < total));
         object.insert("nextCursor".to_string(), if next < total { json!(next) } else { Value::Null });

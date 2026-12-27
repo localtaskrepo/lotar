@@ -748,6 +748,9 @@ pub(crate) fn handle_sprint_backlog(req: JsonRpcRequest) -> JsonRpcResponse {
                 "limit": limit, "hasMore": false, "nextCursor": null,
                 "truncated": false, "tasks": [], "missing_sprints": []
             });
+            if let Some(hint) = super::tasks::query_hint(&req.params, true, &options.query, &resolver) {
+                payload["message"] = Value::String(hint);
+            }
             if let Some(hints) = enum_hints.as_ref() {
                 payload["enumHints"] = enum_hints_to_value(hints);
             }
@@ -782,6 +785,9 @@ pub(crate) fn handle_sprint_backlog(req: JsonRpcRequest) -> JsonRpcResponse {
 
     let mut payload = serde_json::Map::new();
     payload.insert("status".to_string(), Value::String("ok".to_string()));
+    if let Some(hint) = super::tasks::query_hint(&req.params, total_entries == 0, &options.query, &resolver) {
+        payload.insert("message".to_string(), Value::String(hint));
+    }
     payload.insert("count".to_string(), Value::from(page_entries.len() as u64));
     payload.insert("total".to_string(), Value::from(total_entries as u64));
     payload.insert("limit".to_string(), Value::from(limit as u64));

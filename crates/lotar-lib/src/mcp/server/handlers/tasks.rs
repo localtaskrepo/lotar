@@ -11,11 +11,13 @@ use crate::cli::project::ProjectResolver;
 use crate::config::manager::ConfigManager;
 use crate::errors::LoTaRError;
 use crate::services::description_edit::DescriptionEdit;
+use crate::services::filter_hints::workspace_hints;
 use crate::services::reference_service::{ReferenceMutationOutcome, ReferenceService};
-use crate::services::task_list::TaskQueryError;
+use crate::services::task_list::{TaskQuery, TaskQueryError};
 use crate::services::task_service::TaskService;
 use crate::storage::manager::Storage;
 use crate::utils::git::find_repo_root;
+use crate::workspace::TasksDirectoryResolver;
 
 /// Strict `sprints` parsing for task_list (DEV-57): accepts the flexible
 /// MCP shapes (single number, '#<id>' string, or array) but every entry must
@@ -1133,6 +1135,15 @@ pub(crate) fn task_list_input(params: &Value) -> Result<crate::services::task_li
     Ok(input)
 }
 
+/// What to say about misspelled filters in the `query` param (DEV-2057), in
+/// the cases of `lotar list`; `None` when there is nothing to say.
+pub(crate) fn query_hint(params: &Value, nothing_found: bool, query: &TaskQuery, resolver: &TasksDirectoryResolver) -> Option<String> {
+    let text = params.get("query").and_then(Value::as_str)?;
+    // A failure leaves the hint out: the list is the answer.
+    let hints = workspace_hints(text, nothing_found, query, resolver, |_| {});
+    (!hints.is_empty()).then(|| hints.join(" "))
+}
+
 /// The MCP error for a rejected task query: invalid status, priority or
 /// type values carry enum hints from the configuration they were checked
 /// against; an unresolvable `@me` is `-32002`; anything else `-32602`.
@@ -1228,7 +1239,7 @@ pub(crate) fn handle_task_list(req: JsonRpcRequest) -> JsonRpcResponse {
     let shown_start = start + 1;
     let shown_end = end;
     let has_more = next_cursor.is_some();
-    let message = if total == 0 {
+    let mut message = if total == 0 {
         "No tasks match the filters.".to_string()
     } else if page.is_empty() {
         format!("No tasks at cursor {cursor} (total {total}). Call task_list again with cursor=0 for the first page.")
@@ -1243,6 +1254,9 @@ pub(crate) fn handle_task_list(req: JsonRpcRequest) -> JsonRpcResponse {
     } else {
         format!("Showing all {} matching task(s).", total)
     };
+    if let Some(hint) = query_hint(&req.params, total == 0, &query, &resolver) {
+        message = format!("{message} {hint}");
+    }
 
     let mut payload = serde_json::Map::new();
     payload.insert("status".into(), Value::String("ok".into()));

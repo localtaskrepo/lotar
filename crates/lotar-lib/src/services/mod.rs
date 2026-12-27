@@ -5,6 +5,7 @@ pub use lotar_agent::services::*;
 
 pub mod branding_service;
 pub mod config_service;
+pub mod filter_hints;
 pub mod finding_service;
 pub mod git_history;
 pub mod insights;

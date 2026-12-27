@@ -1,0 +1,101 @@
+//! What `lotar list` and the MCP lists say about a misspelled filter in a
+//! query, so it doesn't look like a real "nothing found" (DEV-1644, DEV-1957,
+//! DEV-2057).
+
+use crate::api_types::TaskDTO;
+use crate::cli::handlers::stats::common::scope_configs;
+use crate::config::types::ResolvedConfig;
+use crate::errors::{LoTaRError, LoTaRResult};
+use crate::services::task_list::{self, TaskQuery, TaskQueryInput};
+use crate::storage::DeletionFilter;
+use crate::storage::layout::ArchiveFilter;
+use crate::storage::manager::Storage;
+use crate::utils::search_syntax::{UnknownKey, undeclared_fields, unknown_keys};
+use crate::workspace::TasksDirectoryResolver;
+use jiff::Timestamp;
+use std::collections::BTreeSet;
+
+/// The hints for the query `text` of a listing in one workspace, from which
+/// `query` was resolved. `on_error` gets the reason when a part of them could
+/// not be worked out: the listing still stands.
+pub fn workspace_hints(
+    text: &str,
+    nothing_found: bool,
+    query: &TaskQuery,
+    resolver: &TasksDirectoryResolver,
+    on_error: impl FnOnce(&LoTaRError),
+) -> Vec<String> {
+    let scope = query.filter.project.as_deref();
+    let find = |input: TaskQueryInput| {
+        let input = TaskQueryInput { project: scope.map(str::to_string), ..input };
+        let every = input.resolve(&query.config, &resolver.path).map_err(|err| err.cli_message())?;
+        let tasks = task_list::run(&Storage::open_read_only(&resolver.path), &every, Timestamp::now());
+        Ok(tasks.into_iter().map(|(_, task)| task).collect())
+    };
+    filter_hints(text, nothing_found, &[&query.config], || scope_configs(scope, resolver), find, on_error)
+}
+
+/// The hints for the query `text`: about every unknown filter after an empty
+/// result, else about the excluded ones that look misspelled, which leave
+/// nothing out. `configs` are those the query was resolved with,
+/// `project_configs` loads the ones of every listed project, `find` answers a
+/// query over their tickets.
+pub fn filter_hints(
+    text: &str,
+    nothing_found: bool,
+    configs: &[&ResolvedConfig],
+    project_configs: impl FnOnce() -> LoTaRResult<Vec<ResolvedConfig>>,
+    find: impl FnOnce(TaskQueryInput) -> LoTaRResult<Vec<TaskDTO>>,
+    on_error: impl FnOnce(&LoTaRError),
+) -> Vec<String> {
+    let mut hints: Vec<String> = unknown_keys(text, &declared_fields(configs))
+        .iter()
+        .filter(|unknown| is_worth_a_hint(unknown, nothing_found))
+        .map(|unknown| format!("\"{}:\" is no filter, so it was searched as text. {}", unknown.key, filter_advice(unknown)))
+        .collect();
+    match absent_fields(text, nothing_found, project_configs, find) {
+        Ok(absent) => hints.extend(absent.iter().map(|unknown| format!("No ticket here has a field \"{}\". {}", unknown.key, filter_advice(unknown)))),
+        Err(err) => on_error(&err),
+    }
+    hints
+}
+
+/// The keys of `key=value` words that no ticket has as a field (DEV-1957).
+fn absent_fields(
+    text: &str,
+    nothing_found: bool,
+    project_configs: impl FnOnce() -> LoTaRResult<Vec<ResolvedConfig>>,
+    find: impl FnOnce(TaskQueryInput) -> LoTaRResult<Vec<TaskDTO>>,
+) -> LoTaRResult<Vec<UnknownKey>> {
+    // Without a candidate, no configuration or ticket is read.
+    if !undeclared_fields(text, &[]).iter().any(|unknown| nothing_found || unknown.excluded) {
+        return Ok(Vec::new());
+    }
+    let configs = project_configs()?;
+    let mut absent = undeclared_fields(text, &declared_fields(&configs.iter().collect::<Vec<_>>()));
+    absent.retain(|unknown| is_worth_a_hint(unknown, nothing_found));
+    if !absent.is_empty() {
+        // Deleted and archived tickets too: a field only they have isn't misspelled.
+        let tasks = find(TaskQueryInput { deletion: DeletionFilter::All, archived: ArchiveFilter::All, ..TaskQueryInput::default() })?;
+        let used: BTreeSet<String> = tasks.iter().flat_map(|task| task.custom_fields.keys()).map(|name| name.to_lowercase()).collect();
+        absent.retain(|unknown| !used.contains(&unknown.key));
+    }
+    Ok(absent)
+}
+
+fn declared_fields<'a>(configs: &[&'a ResolvedConfig]) -> Vec<&'a str> {
+    configs.iter().flat_map(|config| &config.custom_fields.values).map(String::as_str).filter(|name| *name != "*").collect()
+}
+
+/// After an empty result every unknown key, else an excluded one that looks
+/// misspelled, which leaves nothing out.
+fn is_worth_a_hint(unknown: &UnknownKey, nothing_found: bool) -> bool {
+    nothing_found || (unknown.excluded && unknown.closest.is_some())
+}
+
+fn filter_advice(unknown: &UnknownKey) -> String {
+    match &unknown.closest {
+        Some(closest) => format!("Did you mean \"{closest}\"?"),
+        None => "See the filters: lotar help list".to_string(),
+    }
+}

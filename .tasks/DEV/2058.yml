@@ -1,11 +1,11 @@
 title: 'REST reads ignore a misspelled parameter: /api/activity/feed?porject=CD returns every project''s activity'
-status: Reviewing
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T11:21:55.867100+00:00
-modified: 2026-12-27T12:12:37.328039+00:00
+modified: 2026-12-27T12:24:02.156057+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -183,4 +183,10 @@ history:
   - field: tags
     old: spare, review-blocked
     new: spare, review-returned
+- at: 2026-12-27T12:24:02.156057+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
 fix_provider: claude
