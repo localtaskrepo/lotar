@@ -302,6 +302,53 @@ mod git_required {
         }
     }
 
+    /// DEV-2092: `--until 14d` is the day 14 days ago, like `--until=-14d`.
+    #[test]
+    fn stats_until_a_bare_offset_is_the_day_that_long_ago() {
+        let days_ago = |n: i64, time: &str| {
+            let day = jiff::Timestamp::now().to_zoned_datetime(jiff::tz::TimeZone::get(EAST).unwrap()).date() - jiff::SignedDuration::from_hours(24 * n);
+            format!("{day}T{time}[{EAST}]").parse::<jiff::ZonedDateTime>().unwrap().timestamp().to_string()
+        };
+        let tmp = committed_at(&days_ago(31, "12:00:00"));
+        for (id, at) in [(2, days_ago(30, "00:00:00")), (3, days_ago(14, "23:59:59")), (4, days_ago(13, "00:00:00"))] {
+            done_ticket(&tmp, id, "2026-01-02T00:00:00Z");
+            commit_all(&tmp, &at);
+        }
+
+        for command in [
+            ["changed"].as_slice(),
+            &["churn"],
+            &["authors"],
+            &["activity"],
+            &["effort", "--transitions", "Done"],
+            &["time-in-status"],
+            &["status", "DEMO-1", "--time-in-status"],
+        ] {
+            let stats = |window: &[&str]| lotar(&tmp, EAST).json_ok(&[&["--format", "json", "stats"], command, window].concat());
+            let signed = stats(&["--until=-14d"]);
+            for bare in ["14d", "2w"] {
+                assert_eq!(stats(&["--until", bare]), signed, "{command:?} {bare}");
+            }
+            let between = stats(&["--since", "30d", "--until", "14d"]);
+            assert_eq!(between, stats(&["--since", "30d", "--until=-14d"]), "{command:?}");
+            if command == ["changed"] {
+                let mut ids: Vec<_> = between["items"].as_array().unwrap().iter().map(|item| item["id"].as_str().unwrap()).collect();
+                ids.sort_unstable();
+                assert_eq!(ids, ["DEMO-2", "DEMO-3"], "{between}");
+            }
+
+            for (window, message) in [
+                (["--since", "7d", "--until", "14d"].as_slice(), "is later than --until"),
+                (&["--until", "99999999999d"], "Invalid --until offset: '99999999999d' is out of range"),
+                (&["--until", "foo"], "Invalid --until value: 'foo'"),
+            ] {
+                let refused = lotar(&tmp, EAST).arg("stats").args(command).args(window).assert().code(1);
+                let stderr = String::from_utf8_lossy(&refused.get_output().stderr).into_owned();
+                assert!(stderr.contains(message), "{command:?} {window:?}: {stderr}");
+            }
+        }
+    }
+
     #[test]
     fn stats_until_today_counts_commits_but_no_time_still_to_come() {
         let hour_ago = (jiff::Timestamp::now() - jiff::SignedDuration::from_hours(1)).to_string();

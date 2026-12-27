@@ -5,13 +5,14 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T14:13:53.634801+00:00
-modified: 2026-12-27T14:57:19.174861+00:00
+modified: 2026-12-27T15:20:49.456403+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2084
   - DEV-1492
   - DEV-2079
+  - DEV-1523
 comments:
 - date: 2026-12-27T14:42:12.319225+00:00
   author: claude
@@ -59,9 +60,45 @@ comments:
     - **Scope extras:** archive/unarchive echo, sprint-file echo, and restore/unarchive/move answering with what their rules wrote all follow from the same cause. They are small and tested.
     - **Findings:** none. No tickets filed.
   job: job-20261227T144222.735Z-29
+- date: 2026-12-27T15:20:05.857340+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2086` is in `main`.
+
+    - Rebased `agent/DEV-2086` onto `main` (`bf41b399e948`): `c95a340bb00b`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 18 min on `c95a340bb00b`: https://github.com/localtaskrepo/lotar/actions/runs/52126985087
+    - Fast-forwarded `main` to `c95a340bb00b`
+    - Amended the pending `.tasks` changes into the merged commit: `a2705751ecb0`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: a2705751e
+      what: 'DEV-2086 Live events: creating or deleting a ticket through lotar serve sends a second task_updated for the same change'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52126985087'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52126985087'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52126985087'
+- date: 2026-12-27T15:20:49.230658+00:00
+  author: automation
+  text: DEV-2086 is on main (`@localtaskrepo/lotar` at `a2705751e`, `step lotar` at `a2705751e`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: a2705751ecb097991bd55834b86657608d1cb043
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A180de61eeaf47a1742e1d6748ad5f4fba744f5ff88840d295b4028bfefeb2c30
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab2b5a3b2934019bd0e5d51addfd028cdba10e9686a6c990f7967aa269c4f9009
+releases:
+- 34
 description: |-
   When a ticket is created or deleted through `lotar serve`, `/api/events` sends the change, then a second `task_updated` with only the ID. `docs/help/sse.md` says: "The watcher does not repeat changes this server already announced."
 
@@ -97,6 +134,7 @@ description: |-
   - [x] `docs/help/sse.md` still matches what is sent.
 tags:
 - spare
+- live-pending
 history:
 - at: 2026-12-27T14:14:00.553431+00:00
   actor: claude
@@ -167,4 +205,20 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-27T15:20:06.958777+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2026-12-27T15:20:48.967166+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T15:20:49.456403+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
 fix_provider: claude
