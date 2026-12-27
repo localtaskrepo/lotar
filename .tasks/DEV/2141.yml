@@ -1,16 +1,16 @@
 title: 'Due date ''in 3 weekdays'' is saved as 3 weeks from now, and ''in 3 decades'' as 3 days: any word starting with w or d counts as a unit'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T18:20:30.484527+00:00
-modified: 2026-12-27T19:53:15.882734+00:00
+modified: 2026-12-27T20:26:00.882444+00:00
 effort: 2.26pt
 relationships:
   related:
   - DEV-2132
   - DEV-2139
+  - DEV-1523
 comments:
 - date: 2026-12-27T18:32:30.630388+00:00
   author: claude
@@ -68,9 +68,48 @@ comments:
       result: not_run
       reason: the merge runs them
   job: job-20261227T183251.915Z-34
+- date: 2026-12-27T20:24:16.743487+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2141` is in `main`.
+
+    - Rebased `agent/DEV-2141` onto `main` (`80332efd3349`): `6b69a654f647`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 31 min on `6b69a654f647`: https://github.com/localtaskrepo/lotar/actions/runs/52162787592
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2141` onto `main` (`bc20b7f57d65`): `da6ddde052ed`
+    - The CI run passed on `6b69a654f647`, and the rebase onto `main` was clean: `da6ddde052ed` landed without a new run
+    - Fast-forwarded `main` to `da6ddde052ed`
+    - Amended the pending `.tasks` changes into the merged commit: `a60211e34f39`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: a60211e34
+      what: 'DEV-2141 Due date ''in 3 weekdays'' is saved as 3 weeks from now, and ''in 3 decades'' as 3 days: any word starting with w or d counts as a unit'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52162787592, on `6b69a654f647` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52162787592, on `6b69a654f647` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52162787592, on `6b69a654f647` before a clean rebase'
+- date: 2026-12-27T20:25:53.542946+00:00
+  author: automation
+  text: DEV-2141 is on main (`@localtaskrepo/lotar` at `a60211e34`, `step lotar` at `a60211e34`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: a60211e34f39b0bd7bde14f3fe220d8ff65aacd6
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab233e0136d0f8930c442dce60b76272002cf3a909b60bc3121abdb1519856b4a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa05b340125a8e59c9c56e26111e2fa0fc4c91d65cbd47b5338d34e83fbbf05a3
+releases:
+- 34
 description: |-
   A due date typed as `in 3 weekdays` is saved as 3 **weeks** from now, without a message. The date reader checks only how the unit word starts, so any word that starts with `d` counts as days and, in most forms, any word that starts with `w` counts as weeks. Found in the spare pass DEV-2139.
 
@@ -105,7 +144,6 @@ description: |-
 tags:
 - cli
 - spare
-- job-paused
 history:
 - at: 2026-12-27T18:20:33.399522+00:00
   actor: claude
@@ -182,4 +220,43 @@ history:
   - field: tags
     old: cli, spare
     new: cli, spare, job-paused
+- at: 2026-12-27T20:24:17.849824+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare, job-paused
+    new: cli, spare, live-pending
+- at: 2026-12-27T20:25:53.237850+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T20:25:53.776609+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T20:25:54.191394+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-pending
+    new: cli, spare, live-closing
+- at: 2026-12-27T20:25:54.997978+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T20:26:00.641577+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T20:26:00.882444+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-closing
+    new: cli, spare
 fix_provider: claude

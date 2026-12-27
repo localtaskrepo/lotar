@@ -1,11 +1,10 @@
 title: 'lotar changelog and task diff --fields show a deletion backwards: deleted: true → ∅'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T18:11:40.328965+00:00
-modified: 2026-12-27T20:23:44.082271+00:00
+modified: 2026-12-27T20:26:09.336147+00:00
 effort: 2.25pt
 relationships:
   blocks:
@@ -17,6 +16,7 @@ relationships:
   - DEV-2032
   - DEV-2159
   - DEV-2164
+  - DEV-1523
 comments:
 - date: 2026-12-27T18:20:29.789681+00:00
   author: claude
@@ -87,9 +87,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52162780935, on `450dacf8c3fb` before a clean rebase'
+- date: 2026-12-27T20:26:02.324172+00:00
+  author: automation
+  text: DEV-2137 is on main (`@localtaskrepo/lotar` at `bc20b7f57`, `step lotar` at `a60211e34`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: bc20b7f57d653e6b68006447b9292e8113d9bd8f
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad46798d42b0fa6c68a0cd9528912d71984081b4488e274160fd7e3d097414d71
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0fec6fec1d764927cc8e231d07e6017cf78317921f3deda2095d1806f4c9c83e
+releases:
+- 34
 description: |-
   `lotar changelog` and `lotar task diff --fields` show a deletion with its two sides swapped. `deleted: true → ∅` reads as "was deleted, now isn't", the opposite of what happened. Found in the spare pass DEV-2133 with `0.18.0-next.65`, in a scratch repository.
 
@@ -119,7 +131,6 @@ description: |-
 tags:
 - cli
 - spare
-- live-pending
 history:
 - at: 2026-12-27T18:11:41.247217+00:00
   actor: claude
@@ -252,4 +263,37 @@ history:
   - field: tags
     old: cli, spare, job-paused
     new: cli, spare, live-pending
+- at: 2026-12-27T20:26:02.069456+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T20:26:02.549798+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T20:26:02.994346+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-pending
+    new: cli, spare, live-closing
+- at: 2026-12-27T20:26:04.223708+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T20:26:09.060472+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T20:26:09.336147+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-closing
+    new: cli, spare
 fix_provider: claude

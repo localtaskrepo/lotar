@@ -1,11 +1,11 @@
 title: lotar task diff --fields says 'No field-level changes' for a commit that archived or moved the ticket
-status: Blocked
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T19:17:35.290707+00:00
-modified: 2026-12-27T19:35:17.547929+00:00
+modified: 2026-12-27T20:26:05.835305+00:00
 effort: 2.28pt
 relationships:
   depends_on:
@@ -65,7 +65,6 @@ description: |-
 tags:
 - cli
 - spare
-- waits
 history:
 - at: 2026-12-27T19:17:37.855751+00:00
   actor: claude
@@ -121,4 +120,13 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2164"]}'
+- at: 2026-12-27T20:26:05.835305+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: cli, spare, waits
+    new: cli, spare
 fix_provider: claude

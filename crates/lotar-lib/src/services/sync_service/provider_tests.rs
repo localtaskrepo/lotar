@@ -1692,6 +1692,87 @@ mod push_tags {
     }
 }
 
+/// DEV-2145: a push listed the project and read every ticket again for each of its tasks.
+mod push_read_cost {
+    use super::*;
+    use crate::storage::layout::entries_read;
+    use crate::storage::task_index::file_key_count;
+
+    const TASKS: u64 = 150;
+
+    fn add_task(resolver: &TasksDirectoryResolver, number: u64, title: &str, extra: &str) {
+        let task = format!("title: {title}\nstatus: Todo\ncreated: 2026-07-01T00:00:00Z\n{extra}");
+        fs::write(resolver.path.join(format!("TEST/{number}.yml")), task).unwrap();
+    }
+
+    fn push(resolver: &TasksDirectoryResolver, remote: &SyncRemoteConfig, client: Option<&SyncClient>) -> SyncReportRecorder {
+        let dry_run = client.is_none();
+        let mut recorder = recorder(SyncDirection::Push, dry_run);
+        let mut journal = SyncJournal::open(&resolver.path, dry_run).unwrap();
+        perform_push(
+            SyncTarget { resolver, remote, task_id: None, dry_run },
+            Some("TEST"),
+            client,
+            SyncSinks { recorder: &mut recorder, warnings: &mut Vec::new(), journal: &mut journal },
+        )
+        .unwrap();
+        recorder
+    }
+
+    #[test]
+    fn a_push_reads_the_project_a_fixed_number_of_times() {
+        let (_temp, resolver, mut remote) = workspace(SyncProvider::Github);
+        fs::create_dir_all(resolver.path.join("TEST")).unwrap();
+        for number in 1..=TASKS {
+            add_task(&resolver, number, "T", if number % 50 == 0 { "tags: [public]\n" } else { "" });
+        }
+        for (push_tags, sent) in [(vec!["public".to_string()], 3), (Vec::new(), TASKS)] {
+            remote.push_tags = push_tags;
+            let before = (entries_read(), file_key_count());
+            let recorder = push(&resolver, &remote, None);
+            let (entries, files) = (entries_read() - before.0, file_key_count() - before.1);
+            assert_eq!(recorder.entries.len() as u64, sent);
+            assert!(entries < 10 * TASKS, "{entries} folder entries read for {TASKS} tasks, {sent} sent");
+            assert!(files < 10 * TASKS, "{files} task files checked for {TASKS} tasks, {sent} sent");
+        }
+    }
+
+    /// A long push sends a task as it is when its turn comes, or no more once it lost its push tag.
+    /// A task without that tag can go away meanwhile.
+    #[test]
+    fn a_task_edited_during_the_push_is_sent_as_it_is_then() {
+        let (_temp, resolver, mut remote) = workspace(SyncProvider::Github);
+        remote.push_tags = vec!["public".into()];
+        remote.mapping.insert("title".into(), crate::config::types::SyncFieldMapping::Simple("title".into()));
+        fs::create_dir_all(resolver.path.join("TEST")).unwrap();
+        let linked = |number: u64| format!("tags: [public]\nreferences:\n  - github: org/repo#{number}\n");
+        for number in 1..=3 {
+            add_task(&resolver, number, "Before", &linked(number));
+        }
+        add_task(&resolver, 4, "Private", "");
+        add_task(&resolver, 5, "Last", &linked(5));
+        let editor = TasksDirectoryResolver { path: resolver.path.clone(), source: resolver.source.clone() };
+        let api = MockApi::start(move |request| {
+            // The first task is on its way: edit two that wait, delete the private one.
+            if request.method == "PATCH" && request.path.ends_with("/1") {
+                add_task(&editor, 2, "Edited meanwhile", &linked(2));
+                add_task(&editor, 3, "Private meanwhile", &linked(3).replace("public", "private"));
+                fs::remove_file(editor.path.join("TEST/4.yml")).unwrap();
+            }
+            ok(json!({"number": 1, "title": "Remote", "state": "open"}))
+        });
+        push(&resolver, &remote, Some(&api.client(SyncProvider::Github)));
+        let sent: Vec<_> = api
+            .requests()
+            .iter()
+            .filter(|request| request.method == "PATCH")
+            .map(|request| (request.path.clone(), serde_json::from_str::<JsonValue>(&request.body).unwrap()["title"].clone()))
+            .collect();
+        let expected = [(1, "Before"), (2, "Edited meanwhile"), (5, "Last")];
+        assert_eq!(sent, expected.map(|(number, title)| (format!("/repos/org/repo/issues/{number}"), json!(title))));
+    }
+}
+
 /// DEV-1737: free text compares with its case, names without.
 mod text_case {
     use super::*;

@@ -20,6 +20,8 @@ pub(super) fn perform_push(target: SyncTarget<'_>, project: Option<&str>, client
         return Err(LoTaRError::ValidationError("GitHub remote must define repo".to_string()));
     }
 
+    // Finding each task's file lists the project's folders once, not once per task (DEV-2145).
+    let _files = crate::storage::layout::TaskFilesMemo::open();
     let storage = Storage::new(&resolver.path.clone());
     let tasks = if let Some(task_id) = task_id {
         let trimmed = task_id.trim();
@@ -39,12 +41,17 @@ pub(super) fn perform_push(target: SyncTarget<'_>, project: Option<&str>, client
     let label = provider_display_name(remote.provider);
 
     for (_id, mut task) in tasks {
+        // A project push doesn't look at an untagged task's file again; it may be gone by now.
+        if task_id.is_none() && !carries_push_tag(remote, &task) {
+            continue;
+        }
         let prefix = crate::storage::operations::StorageOperations::get_project_for_task(&task.id).ok_or_else(|| LoTaRError::InvalidTaskId(task.id.clone()))?;
         task.id = canonical_sync_task_id(&resolver.path, &prefix, &task.id)?;
         if !selected.insert(task.id.clone()) {
             continue;
         }
-        let task = TaskService::get(&storage, &task.id, None)?;
+        // Read again, to send it as it is by now.
+        let task = TaskService::get_without_progress(&storage, &task.id, None)?;
         if !carries_push_tag(remote, &task) {
             // A project push leaves untagged tasks out silently; a named task says why.
             if task_id.is_some() {
@@ -178,7 +185,7 @@ pub(super) fn perform_push(target: SyncTarget<'_>, project: Option<&str>, client
                 // issuing a non-idempotent remote request.
                 let local_project = crate::storage::TaskId::parse(&task.id).map_err(|err| LoTaRError::InvalidTaskId(format!("{}: {err}", task.id)))?.project;
                 crate::storage::safety::validate_project_prefix(&local_project).map_err(LoTaRError::ValidationError)?;
-                TaskService::get(&storage, &task.id, Some(&local_project))?;
+                TaskService::get_without_progress(&storage, &task.id, Some(&local_project))?;
                 let task_path = sync_task_path(resolver, &local_project, &task.id)?;
                 OpenOptions::new().write(true).open(&task_path)?;
                 if task_path.parent().expect("task has parent").metadata()?.permissions().readonly() {

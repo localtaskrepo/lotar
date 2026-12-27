@@ -1,17 +1,17 @@
 title: 'Automation: a condition effort: 16h never matches, because the ticket stores 16.00h: a refusal rule lets the change through'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T18:41:22.458251+00:00
-modified: 2026-12-27T20:22:16.664024+00:00
+modified: 2026-12-27T20:26:14.727845+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-2146
   - DEV-2147
   - DEV-2131
+  - DEV-1523
 comments:
 - date: 2026-12-27T19:01:53.811809+00:00
   author: claude
@@ -94,9 +94,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52162785653, on `e24d958fa603` before a clean rebase'
+- date: 2026-12-27T20:26:10.976641+00:00
+  author: automation
+  text: DEV-2148 is on main (`@localtaskrepo/lotar` at `986650295`, `step lotar` at `a60211e34`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 98665029554999096b880d0a9ce823dbfd090ccb
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa23bfdfc3218ecef0e47b75be5b12893a388a68ffe67f79c6654ae0947676aad
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A45c465b5817719ae6116d196be0a32f2d779afcf3f6412a986d8d99ee15b00f4
+releases:
+- 34
 description: |-
   A rule condition on `effort` compares text. LoTaR saves time efforts in hours with two decimals (`lotar effort 2 16h` stores `16.00h`), so `effort: 16h` in a rule never matches, and nothing warns. A refusal rule then lets through the change it should stop.
 
@@ -140,7 +152,6 @@ description: |-
 tags:
 - automation
 - spare
-- live-pending
 history:
 - at: 2026-12-27T18:41:26.495345+00:00
   actor: claude
@@ -228,4 +239,37 @@ history:
   - field: tags
     old: automation, spare, job-paused
     new: automation, spare, live-pending
+- at: 2026-12-27T20:26:10.621812+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T20:26:11.211610+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T20:26:11.676442+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: automation, spare, live-pending
+    new: automation, spare, live-closing
+- at: 2026-12-27T20:26:12.692801+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T20:26:14.408034+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T20:26:14.727845+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: automation, spare, live-closing
+    new: automation, spare
 fix_provider: claude
