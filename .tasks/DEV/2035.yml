@@ -1,0 +1,57 @@
+title: lotar list --project=X ignores a broken global config.yml without a warning
+status: InProgress
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T08:24:13.559632+00:00
+modified: 2026-12-27T08:43:53.116225+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2030
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A631e36466e38d70c8801d1fd50d1917f9c570d4a1c814d1db9d4fe2494236896
+description: |-
+  With a YAML mistake in `.tasks/config.yml`, `lotar list --project=APP` exits 0 and prints its list from the built-in defaults, without a word about the broken file. `lotar list` without `--project` fails and names the file and line. Found while testing DEV-2030.
+
+  ## Cause
+
+  `crates/lotar-core/src/config/resolution.rs` skips a global config that doesn't load (`if let Ok(mut global_config) = ...load_global_config(...)`). Only the search for the default project loads it strictly. Writes such as `lotar add --project=APP` do fail.
+
+  ## Done when
+
+  - [ ] Failing test first: a broken global config with `lotar list --project=APP`, in text and with `--format json`.
+  - [ ] Reads that go on with a broken global config warn once on stderr, naming the file and line, as they do for a broken home config. JSON on stdout stays valid.
+  - [ ] Commands that fail today still fail with the same exit code.
+tags:
+- config
+- spare
+history:
+- at: 2026-12-27T08:24:15.743921+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T08:26:22.218791+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: config
+    new: config, spare
+- at: 2026-12-27T08:26:22.452442+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T08:43:51.467660+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T08:43:53.116225+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A631e36466e38d70c8801d1fd50d1917f9c570d4a1c814d1db9d4fe2494236896

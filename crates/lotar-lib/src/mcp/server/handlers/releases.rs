@@ -246,7 +246,8 @@ pub(crate) fn handle_release_backlog(req: JsonRpcRequest) -> JsonRpcResponse {
         Err(error) => return err(req.id, -32602, &error.to_string(), None),
     };
     let total = tasks.len();
-    let page: Vec<_> = tasks.into_iter().skip(offset).take(limit).map(|(_, task)| task).collect();
+    let mut page: Vec<_> = tasks.into_iter().skip(offset).take(limit).map(|(_, task)| task).collect();
+    ReleaseService::show_current_links(&storage.root_path, &mut page);
     let payload = ReleaseBacklogResponse {
         status: "ok".to_string(),
         total,

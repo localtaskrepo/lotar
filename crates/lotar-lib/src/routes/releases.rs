@@ -101,7 +101,16 @@ pub(super) fn register(api_server: &mut ApiServer) {
             return ok_json(200, json!({"data": payload}));
         }
         let (start, end) = crate::utils::pagination::slice_bounds(total, page.offset, page.limit);
-        let tasks: Vec<_> = tasks[start..end].iter().map(|(_, task)| task.clone()).collect();
+        let mut tasks: Vec<_> = tasks[start..end].iter().map(|(_, task)| task.clone()).collect();
+        // Each ticket's links are read in the folder that holds it.
+        match hub::unscoped() {
+            None => ReleaseService::show_current_links(&resolver.path, &mut tasks),
+            Some(hub) => {
+                for root in hub.roots() {
+                    ReleaseService::show_current_links(root, tasks.iter_mut().filter(|task| hub.owns_task(root, &task.id)));
+                }
+            }
+        }
         let payload = ReleaseBacklogResponse {
             status: "ok".to_string(),
             total,

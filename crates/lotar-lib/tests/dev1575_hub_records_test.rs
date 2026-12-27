@@ -39,7 +39,8 @@ fn a_hub_reads_the_records_of_every_served_folder() {
         format!("title: {title}\nstatus: Todo\npriority: Medium\ntype: Feature\ncreated: 2026-12-02T10:00:00Z\nmodified: 2026-12-02T10:00:00Z\n{extra}")
     };
     write(&second.join(".tasks/SECOND/2.yml"), &task("Planned", "releases: [1]\n"));
-    write(&second.join(".tasks/SECOND/3.yml"), &task("Loose", ""));
+    write(&second.join(".tasks/SECOND/3.yml"), &task("Loose", "relationships:\n  related: [SECOND-9]\n"));
+    write(&second.join(".tasks/SECOND/9.yml"), &task("Moved", "deleted_at: 2026-12-02T10:00:00Z\nmoved_to: SECOND-2\n"));
     let mut serve = spawn_serve(&primary, HUB_ARGS);
     let get = |path: &str| hub_json(&serve, "GET", path, None, 200);
     let tasks_dir = |root: &Path| root.join(".tasks").canonicalize().unwrap().display().to_string();
@@ -77,6 +78,8 @@ fn a_hub_reads_the_records_of_every_served_folder() {
     let ids = |reply: &Value| reply["data"]["tasks"].as_array().unwrap().iter().map(|task| task["id"].clone()).collect::<Value>();
     assert_eq!(ids(&get("/api/releases/backlog?sort_by=id&order=asc")), json!(["FIRST-1", "SECOND-3"]));
     assert_eq!(ids(&get("/api/releases/backlog?project=SECOND")), json!(["SECOND-3"]));
+    // A link to a moved ticket is followed in its own folder (DEV-2014).
+    assert_eq!(get("/api/releases/backlog?sort_by=id&order=asc")["data"]["tasks"][1]["relationships"], json!({"related": ["SECOND-2"]}));
     let named = get("/api/releases/backlog?sort_by=id&order=asc&ids=SECOND-2,SECOND-3");
     assert_eq!(named["data"]["named"].as_array().unwrap().len(), 2, "{named}");
     assert_eq!(named["data"]["positions"], json!({"SECOND-3": 1}));

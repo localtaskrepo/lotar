@@ -1,0 +1,42 @@
+title: An upgrade exit right after a job completes drops its end rules, so the ticket stalls without a review
+status: Todo
+priority: High
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T08:33:09.009983+00:00
+modified: 2026-12-27T08:33:10.775507+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2025
+description: |-
+  An upgrade exit of `lotar serve` that lands just after a job completes drops that job's end rules: no review starts and the ticket stays InProgress on `@fix`.
+
+  Seen 2026-12-27 on DEV-2025 (job `job-20261227T074238.986Z-23`):
+
+  - `07:53:17.357Z` `agent_job_completed`; the job log has no line from the end work after it.
+  - `07:53:18Z` the server logged "The lotar binary changed; exiting so the new version can start" and next.57 served from `07:53:18.848Z`.
+  - The ticket didn't move until the review was started by hand at 08:32Z (LOCA-1639).
+
+  Cause, from reading the code (not reproduced in a test): `finalize.rs` sets the job `Completed` and writes its final status line before the end rules run. `leave_jobs_for_exit` (`agent_job_service/api.rs`) only hands on `Running` and queued jobs, so `exit(0)` cuts off the end-work thread. The next process's `adopt_orphaned_job` treats a job with a final status as ended and drops its record (DEV-544) without running the rules. SIGTERM takes the same path.
+
+  ## Done when
+
+  - [ ] A test fails before the fix: a process that exits for an upgrade between a job's completion and its end rules still gets the end rules run, once.
+  - [ ] Ends not cut off don't run their rules twice.
+tags:
+- health
+custom_fields:
+  finding: serve:upgrade-exit-drops-end-rules
+history:
+- at: 2026-12-27T08:33:10.495651+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T08:33:10.775507+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt

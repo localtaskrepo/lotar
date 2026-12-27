@@ -901,7 +901,7 @@ impl TaskService {
         }
 
         if skip_automation {
-            return Ok(dto);
+            return Ok(Self::with_current_links(storage, dto));
         }
         crate::hooks::get().task_saved(storage, None, &dto, &config, false);
 
@@ -1056,15 +1056,10 @@ impl TaskService {
                 };
                 let config = Self::resolve_config_for_project(config_root.as_path(), &p);
                 Self::ensure_task_defaults(&mut t, &config, false);
-                // Links to moved tasks show their current IDs (DEV-183).
-                if !t.relationships.is_empty() {
-                    let moves = crate::storage::moves::MoveResolver::new(&storage.root_path);
-                    crate::storage::moves::current_relationships(&moves, &mut t.relationships);
-                }
                 let sprint_lookup = Self::load_sprint_lookup(storage);
                 // Padded aliases (TP-001) surface the canonical spelling (TP-1)
                 // so all transports agree on the task identity.
-                Ok(Self::to_dto(&parsed.canonical(), t, Some(&sprint_lookup), &config, Timestamp::now()))
+                Ok(Self::with_current_links(storage, Self::to_dto(&parsed.canonical(), t, Some(&sprint_lookup), &config, Timestamp::now())))
             }
             None => Err(LoTaRError::TaskNotFound(id.to_string())),
         }
@@ -1199,7 +1194,7 @@ impl TaskService {
         Ok(match (repeated, comment) {
             (Some(comment), _) => Pushed::Added(Box::new(PushedComment { dto, comment, config, project: parsed.project, stored: false })),
             (None, Some(comment)) => Pushed::Added(Box::new(PushedComment { dto, comment, config, project: parsed.project, stored: true })),
-            (None, None) => Pushed::Kept(Box::new(dto)),
+            (None, None) => Pushed::Kept(Box::new(Self::with_current_links(storage, dto))),
         })
     }
 
@@ -1208,7 +1203,7 @@ impl TaskService {
     pub(crate) fn finish_comment(storage: &mut Storage, pushed: PushedComment, fire_commented: bool) -> TaskDTO {
         let PushedComment { mut dto, comment, config, project, stored } = pushed;
         if !stored {
-            return dto;
+            return Self::with_current_links(storage, dto);
         }
         if Self::link_mentions(storage, &dto.id, Some(&comment.text), None) {
             dto = Self::get(storage, &dto.id, Some(&project)).unwrap_or(dto);
@@ -1217,7 +1212,7 @@ impl TaskService {
             crate::hooks::get().comment_added(storage, &dto, &comment, &config);
             dto = Self::get(storage, &dto.id, Some(&project)).unwrap_or(dto);
         }
-        dto
+        Self::with_current_links(storage, dto)
     }
 
     /// Edit an existing comment (0-based index) and record a `comment#N`
@@ -1286,7 +1281,7 @@ impl TaskService {
         if outcome.changed && Self::link_mentions(storage, &canonical, Some(text), previous_text.as_deref()) {
             dto = Self::get(storage, &canonical, Some(&parsed.project)).unwrap_or(dto);
         }
-        Ok(TaskUpdateReceipt { dto, changed: outcome.changed, deferred: None, dropped_job: None })
+        Ok(TaskUpdateReceipt { dto: Self::with_current_links(storage, dto), changed: outcome.changed, deferred: None, dropped_job: None })
     }
 
     /// Soft-delete a comment (0-based index, DEV-809): set its `deleted_at`
@@ -1342,7 +1337,7 @@ impl TaskService {
         let config = Self::resolve_config_for_project(storage.root_path.as_path(), &parsed.project);
         let sprint_lookup = Self::load_sprint_lookup(storage);
         let dto = Self::to_dto(&canonical, outcome.after, Some(&sprint_lookup), &config, Timestamp::now());
-        Ok(TaskUpdateReceipt { dto, changed: outcome.changed, deferred: None, dropped_job: None })
+        Ok(TaskUpdateReceipt { dto: Self::with_current_links(storage, dto), changed: outcome.changed, deferred: None, dropped_job: None })
     }
 
     /// Fail fast for comment/reference mutations addressed to a task that
@@ -1663,7 +1658,7 @@ impl TaskService {
             drop(relationship_context);
             let sprint_lookup = Self::load_sprint_lookup(storage);
             let dto = Self::to_dto(&canonical, effective_existing, Some(&sprint_lookup), &config, Timestamp::now());
-            return Ok(TaskUpdateReceipt { dto, changed: false, deferred: None, dropped_job: None });
+            return Ok(TaskUpdateReceipt { dto: Self::with_current_links(storage, dto), changed: false, deferred: None, dropped_job: None });
         }
 
         Self::check_refusal(storage, update_check, &canonical, Some(&existing), &t, &config)?;
@@ -2100,9 +2095,11 @@ impl TaskService {
             crate::services::epic::attach_progress(storage, [&mut dto]);
         }
 
+        // The rules below compare links as they are stored.
+        let shown = Self::with_current_links(storage, dto.clone());
         if context.emit_api_event {
             let actor = resolve_current_user_for_project(Some(storage.root_path.as_path()), Some(derived));
-            crate::api_events::emit_task_updated(&dto, actor.as_deref());
+            crate::api_events::emit_task_updated(&shown, actor.as_deref());
         }
 
         if context.run_automation && (context.question_answer.is_none() || fields_changed) {
@@ -2117,7 +2114,7 @@ impl TaskService {
         // The last child to finish closes its Epic (DEV-1061).
         crate::services::epic::close_finished_parents(storage, &previous_dto, &dto);
 
-        (dto, dropped)
+        (shown, dropped)
     }
 
     /// DEV-102 effective-equality between the projected existing state and
@@ -2570,7 +2567,7 @@ impl TaskService {
         if outcome.changed {
             crate::hooks::fire_task_event(storage, crate::hooks::TaskEvent::Restored, &dto, None, &[]);
         }
-        Ok(TaskUpdateReceipt { dto, changed: outcome.changed, deferred: None, dropped_job: None })
+        Ok(TaskUpdateReceipt { dto: Self::with_current_links(storage, dto), changed: outcome.changed, deferred: None, dropped_job: None })
     }
 
     /// Archive a task, or bring it back (`archive == false`), DEV-4: the file
@@ -2631,7 +2628,7 @@ impl TaskService {
         if changed && !archive {
             crate::hooks::fire_task_event(storage, crate::hooks::TaskEvent::Unarchived, &dto, None, &[]);
         }
-        Ok(TaskUpdateReceipt { dto, changed, deferred: None, dropped_job: None })
+        Ok(TaskUpdateReceipt { dto: Self::with_current_links(storage, dto), changed, deferred: None, dropped_job: None })
     }
 
     /// Restoration and its preview must not silently skip unreadable layers.
@@ -2848,9 +2845,10 @@ impl TaskService {
 
     /// Build a DTO from an in-memory task state exactly the way
     /// [`Self::get`] normalizes it (actual-root config defaults plus the
-    /// sprint lookup), without re-reading the file. Used for the
-    /// previous/current receipt pair of locked reference mutations so both
-    /// DTOs describe one linearized mutation.
+    /// sprint lookup), without re-reading the file. Links stay as stored,
+    /// for the rules; answers go through [`Self::with_current_links`]. The
+    /// previous/current receipt pair of locked reference mutations uses it so
+    /// both DTOs describe one linearized mutation.
     pub(crate) fn dto_from_task(storage: &Storage, canonical_id: &str, task: Task) -> TaskDTO {
         let project = TaskId::parse(canonical_id).map(|parsed| parsed.project).unwrap_or_default();
         let config_root = match storage.resolve_task_location(canonical_id) {
@@ -2862,6 +2860,17 @@ impl TaskService {
         Self::ensure_task_defaults(&mut task, &config, false);
         let sprint_lookup = Self::load_sprint_lookup(storage);
         Self::to_dto(canonical_id, task, Some(&sprint_lookup), &config, Timestamp::now())
+    }
+
+    /// `dto` as answers and events show it: links to moved tasks name their
+    /// current IDs (DEV-183, DEV-2014). Automation gets the DTO without this,
+    /// as its conditions compare links as they are stored.
+    pub(crate) fn with_current_links(storage: &Storage, mut dto: TaskDTO) -> TaskDTO {
+        if !dto.relationships.is_empty() {
+            let moves = crate::storage::moves::MoveResolver::new(&storage.root_path);
+            crate::storage::moves::current_relationships(&moves, &mut dto.relationships);
+        }
+        dto
     }
 
     pub(crate) fn to_dto(

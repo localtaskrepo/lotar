@@ -522,11 +522,18 @@ impl ReleaseService {
         Ok(selected)
     }
 
-    /// A release's list item and its tickets.
+    /// A release's list item and its tickets, their links under current IDs.
     pub fn detail(storage: &Storage, record: &ReleaseRecord) -> (ReleaseListItem, Vec<TaskDTO>) {
-        let tasks = Self::tasks_in(storage, record.id);
+        let mut tasks = Self::tasks_in(storage, record.id);
+        Self::show_current_links(&storage.root_path, tasks.iter_mut().map(|(_, task)| task));
         let item = Self::list_item(record, &tasks);
         (item, tasks.into_iter().map(|(_, task)| task).collect())
+    }
+
+    /// Show the links of a page of tickets from `root` under the current IDs
+    /// of moved tickets (DEV-2014). After pagination: it reads linked tickets.
+    pub fn show_current_links<'a>(root: &Path, page: impl IntoIterator<Item = &'a mut TaskDTO>) {
+        crate::storage::moves::current_relationships_in_list(root, [], page.into_iter().map(|task| &mut task.relationships));
     }
 
     /// Check that every ID names a release, for task create and update.

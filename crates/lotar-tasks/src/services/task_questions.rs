@@ -185,7 +185,7 @@ impl TaskService {
     pub fn answer_question(storage: &mut Storage, id: &str, input: &AnswerInput) -> LoTaRResult<TaskDTO> {
         let context = TaskUpdateContext { question_answer: Some(input.clone()), ..Default::default() };
         let receipt = Self::update_with_receipt(storage, id, Default::default(), context)?;
-        let dto = receipt.dto;
+        let mut dto = receipt.dto;
         let comment = dto
             .comments
             .iter()
@@ -195,6 +195,10 @@ impl TaskService {
             .ok_or_else(|| LoTaRError::ValidationError("the answer was not stored".into()))?;
         let project = crate::storage::TaskId::parse(&dto.id).map_err(|err| LoTaRError::InvalidTaskId(err.to_string()))?.project;
         let config = Self::resolve_config_for_project(&storage.root_path, &project);
+        // The comment rules compare links as they are stored.
+        if let Some(stored) = storage.get(&dto.id, &project) {
+            dto.relationships = stored.relationships;
+        }
         Ok(Self::finish_comment(storage, super::task_service::PushedComment { dto, comment, config, project, stored: true }, true))
     }
 }

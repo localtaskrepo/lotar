@@ -19,11 +19,12 @@ pub struct ReferenceService;
 #[derive(Debug, Clone)]
 pub struct ReferenceMutationOutcome {
     /// Task after the mutation attempt (equals the previous state when
-    /// `changed` is false).
+    /// `changed` is false), its links under their current IDs.
     pub task: TaskDTO,
     /// Whether a reference was actually added or removed.
     pub changed: bool,
-    /// Task state before the mutation; present only when `changed` is true.
+    /// Task state before the mutation, its links as stored; present only
+    /// when `changed` is true.
     pub previous: Option<TaskDTO>,
 }
 
@@ -57,7 +58,11 @@ impl ReferenceService {
             return;
         };
         let config = TaskService::resolve_config_for_project(storage.root_path.as_path(), &parsed.project);
-        crate::hooks::get().task_saved(storage, Some(previous), &outcome.task, &config, false);
+        // Rules compare links as they are stored, and no reference change
+        // touches them.
+        let mut task = outcome.task.clone();
+        task.relationships = previous.relationships.clone();
+        crate::hooks::get().task_saved(storage, Some(previous), &task, &config, false);
     }
 
     /// Shared locked commit for reference mutations: parses the canonical
@@ -101,7 +106,7 @@ impl ReferenceService {
         })?;
 
         let previous = outcome.previous().map(|before| TaskService::dto_from_task(storage, &canonical, before.clone()));
-        let task = TaskService::dto_from_task(storage, &canonical, outcome.after.clone());
+        let task = TaskService::with_current_links(storage, TaskService::dto_from_task(storage, &canonical, outcome.after.clone()));
         Ok(ReferenceMutationOutcome { task, changed: outcome.changed, previous })
     }
 

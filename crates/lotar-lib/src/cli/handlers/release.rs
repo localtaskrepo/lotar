@@ -241,7 +241,8 @@ fn backlog(args: &ReleaseBacklogArgs, root: &Path, renderer: &OutputRenderer) ->
     let config = crate::config::resolution::load_and_merge_configs(Some(root)).map_err(|e| format!("Failed to load config: {e}"))?;
     let tasks = ReleaseService::backlog(&storage, input, &config).map_err(|e| e.cli_message())?;
     let total = tasks.len();
-    let shown: Vec<_> = tasks.into_iter().take(args.limit).map(|(_, task)| task).collect();
+    let mut shown: Vec<_> = tasks.into_iter().take(args.limit).map(|(_, task)| task).collect();
+    ReleaseService::show_current_links(&storage.root_path, &mut shown);
     if matches!(renderer.format, OutputFormat::Json) {
         renderer.emit_json(&crate::api_types::ReleaseBacklogResponse {
             status: "ok".to_string(),

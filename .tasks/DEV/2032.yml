@@ -1,14 +1,71 @@
 title: lotar changelog lists a ticket with an unreadable file, such as merge conflict markers, as deleted
-status: Todo
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
+assignee: '@merge'
 created: 2026-12-27T08:21:26.963127+00:00
-modified: 2026-12-27T08:21:32.494569+00:00
+modified: 2026-12-27T08:43:58.323727+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2031
+comments:
+- date: 2026-12-27T08:37:28.835789+00:00
+  author: claude
+  text: |-
+    `lotar changelog` now lists a ticket whose file can't be read as `unreadable`, no longer as deleted or created.
+
+    - Broken now: `IJ-2  unreadable: ∅ → true`. Broken before, repaired now: `unreadable: true → ∅`. Broken on both sides: `unreadable: true → true`.
+    - JSON says the same as a normal change: `{"field": "unreadable", "old": null, "new": true}`. The other fields stay as they were.
+    - An unreadable file that was removed shows `deleted` and `unreadable`. Before, it was left out.
+    - A ticket repaired and then moved shows `moved_from` or `moved_to` plus `unreadable`, not `created`.
+    - 8 new tests in `changelog_integration_test.rs`, all failing before the fix; the existing changelog tests pass unchanged. `docs/help/changelog.md` describes the cases.
+    - No overlap with `main` or with running threads.
+  report:
+    commits:
+    - hash: 4d421ce3e
+      what: changelog lists a ticket file it can't read as unreadable
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: all seven parts, run side by side
+    - command: cargo nextest run (changelog, help, dev283, dev1656, dev1682, dev1825)
+      result: passed
+      reason: 72 tests
+    - command: npm run test:changed
+      result: passed
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review
+  job: job-20261227T082616.564Z-27
+- date: 2026-12-27T08:42:46.973652+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Reviewed commit `4d421ce3e` on `agent/DEV-2032` against `main` (`b295bd80f`), full touched files (`crates/lotar-lib/src/cli/handlers/changelog.rs`, `crates/lotar-lib/tests/changelog_integration_test.rs`, `docs/help/changelog.md`), `GitHistory::show_file_at`, and `DEV-2031`.
+    - `Version.task` as `Option<Task>` cleanly separates absent files (`None`) from unreadable files (`Some(Version { task: None, .. })`) for both git commits and the working tree, covering conflict markers, non-UTF-8 files, unreadable-on-both-sides, removal, archive/unarchive, and repair-plus-move.
+    - All `Done when` items are met with 8 new tests in `changelog_integration_test.rs` (working tree, staged, and `HEAD~1..HEAD` range) and matching help docs in `docs/help/changelog.md`. No blocking or minor findings.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run (changelog, help, dev283, dev1656, dev1682, dev1825)
+      result: passed
+      reason: 70 passed (38 in changelog_integration_test)
+    - command: npm run test:changed
+      result: passed
+      reason: 4 passed in docLinks.spec.ts
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: merge runs full suites
+    next: Merge
+  job: job-20261227T083743.338Z-44
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3a2383a4c432b8d8f500983e02999b14bfc13a0dd9f913dc6e64a8d9567f38ef
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5133868f03866fc10062e5385006237b3b13fd4168685e772f7d2e4ac755f151
 description: |-
   `lotar changelog` lists a ticket whose file can't be read, such as one with merge conflict markers, as deleted. The ticket is still there. Found in the spare pass DEV-2031 with `0.18.0-next.57`.
 
@@ -24,17 +81,78 @@ description: |-
 
   ## Done when
 
-  - [ ] Failing tests first: a ticket file with conflict markers in the working tree, in `HEAD` with a ref given, and only on the older side.
-  - [ ] A ticket whose file exists on a side but can't be read there is never listed as `deleted` or `created` because of that.
-  - [ ] It is still listed, and text and JSON both say that it is unreadable and on which side. JSON keeps its existing fields for all other tickets.
-  - [ ] When both sides are unreadable but differ, the ticket is listed the same way instead of being left out.
-  - [ ] Removed files, soft-deleted, archived and moved tickets show as today, and the exit code stays 0.
-  - [ ] `docs/help/changelog.md` describes the case.
+  - [x] Failing tests first: a ticket file with conflict markers in the working tree, in `HEAD` with a ref given, and only on the older side.
+  - [x] A ticket whose file exists on a side but can't be read there is never listed as `deleted` or `created` because of that.
+  - [x] It is still listed, and text and JSON both say that it is unreadable and on which side. JSON keeps its existing fields for all other tickets.
+  - [x] When both sides are unreadable but differ, the ticket is listed the same way instead of being left out.
+  - [x] Removed files, soft-deleted, archived and moved tickets show as today, and the exit code stays 0.
+  - [x] `docs/help/changelog.md` describes the case.
 tags:
 - cli
+- spare
 history:
 - at: 2026-12-27T08:21:32.494569+00:00
   actor: claude
   changes:
   - field: effort
     new: 2.22pt
+- at: 2026-12-27T08:26:16.084961+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-27T08:26:16.303004+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T08:33:40.791800+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T08:33:42.104245+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3a2383a4c432b8d8f500983e02999b14bfc13a0dd9f913dc6e64a8d9567f38ef
+- at: 2026-12-27T08:37:28.304158+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+- at: 2026-12-27T08:37:41.950116+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T08:37:55.270934+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5133868f03866fc10062e5385006237b3b13fd4168685e772f7d2e4ac755f151
+- at: 2026-12-27T08:42:47.389451+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, review-passed
+- at: 2026-12-27T08:43:58.323727+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, spare, review-passed
+    new: cli, spare
+fix_provider: claude

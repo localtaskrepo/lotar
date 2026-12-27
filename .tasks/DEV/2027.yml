@@ -1,15 +1,50 @@
 title: A relationship condition on a moved ticket matches its old ID in event rules but only the new one in lotar automation run
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T08:04:49.497674+00:00
-modified: 2026-12-27T08:13:48.317224+00:00
+modified: 2026-12-27T08:26:33.932012+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2014
+  - DEV-2037
+comments:
+- date: 2026-12-27T08:26:22.783235+00:00
+  author: claude
+  text: |-
+    A rule's relationship condition now matches a moved ticket by its current ID or any earlier one, the same in events, `lotar automation run` and `simulate`.
+
+    - **Fix**: `matches_links` in `automation_matching.rs` looks up today's ID for both the rule's value and the link, so existing rules with either ID keep working.
+    - **Changed for patterns**: `starts_with`, `matches` and partial text compare the current ID. An event rule with a pattern for the old project no longer matches a moved link; manual runs already worked that way.
+    - **Docs**: `docs/help/automation.md` and `docs/help/task.md` say which ID a rule may name.
+    - **Test**: ten conditions, each with the first, middle and current ID stored, on an update, two kinds of comment, a manual run and simulate. It failed before the fix.
+    - **Overlap**: none with `main`. DEV-2014 (merging) adds a sentence to `docs/help/task.md` that this makes wrong; git won't flag it. Commented there.
+    - **Filed separately** (finding `automation:parent-substring`): `parent: [DEV-1]` also matches children of DEV-12.
+
+    No flaky tests seen, no guidance finding.
+  report:
+    commits:
+    - hash: 67ce0bd90
+      what: relationship conditions match any ID of a moved ticket
+    checks:
+    - command: npm run lint (all seven parts, run side by side)
+      result: passed
+    - command: 'cargo nextest: automation, move and relationship tests (497)'
+      result: passed
+      reason: one failed first on a mistake in the new test, fixed and its file rerun
+    - command: npm run test:changed
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: full suite, left to the merge
+    - command: npm run smoke
+      result: not_run
+      reason: full suite, left to the merge
+    next: Review and merge; if DEV-2014 is on main by then, drop its sentence 'Automation conditions compare the ID the ticket stores.' from docs/help/task.md
+  job: job-20261227T080505.342Z-10
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A96f5ec66bea67c546753f2a10e2a7e8d3b94a20cb5cf6f7e2a468fd6732fa4b1
 description: |-
@@ -22,9 +57,9 @@ description: |-
   Check: one rule matches the same way in event rules and a manual run. Accepting either ID everywhere would keep existing rules working.
 
   Done when:
-  - [ ] Event rules, manual runs and simulate match a moved link the same way
-  - [ ] docs/help/automation.md and docs/help/task.md say which ID a rule may name
-  - [ ] Tests cover an event rule and a manual run
+  - [x] Event rules, manual runs and simulate match a moved link the same way
+  - [x] docs/help/automation.md and docs/help/task.md say which ID a rule may name
+  - [x] Tests cover an event rule and a manual run
 tags:
 - health
 - spare
@@ -63,3 +98,33 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A96f5ec66bea67c546753f2a10e2a7e8d3b94a20cb5cf6f7e2a468fd6732fa4b1
+- at: 2026-12-27T08:26:20.722653+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2037"]}'
+- at: 2026-12-27T08:26:22.016039+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T08:26:22.294987+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T08:26:22.560493+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T08:26:33.932012+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

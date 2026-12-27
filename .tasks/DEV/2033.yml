@@ -1,14 +1,46 @@
 title: lotar task archive moves an unreadable ticket file into the archive, then says it could not be archived
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@review'
 created: 2026-12-27T08:21:31.868609+00:00
-modified: 2026-12-27T08:21:36.576227+00:00
+modified: 2026-12-27T08:43:09.948194+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2031
+comments:
+- date: 2026-12-27T08:42:57.406345+00:00
+  author: claude
+  text: |-
+    Archiving or unarchiving a ticket whose file can't be read is now refused before anything moves.
+
+    - **CLI, REST and MCP:** the file stays where it is, no `@archive` folder appears and no `archived` rule runs. All three use the same check, `TaskService::read_for_archive`.
+    - **Error:** `Task 'IJ-2' can't be read from <path>/IJ/2.yml; repair the file first`. The CLI exits with 1 and JSON lists it under `failed`; REST answers 400. Unarchive gives the same error instead of `Task not found`.
+    - **`--dry-run`** uses the same check, so it reports the same error. It now also reports the other lookup refusals of the real run, such as a ticket stored in another workspace.
+    - **Several IDs:** the readable tickets are still moved.
+    - **Tests:** two new ones in `crates/lotar-lib/tests/dev4_archive_test.rs` (CLI; REST and MCP), both failing before the fix.
+    - **Docs:** `docs/help/task.md`, `docs/help/mcp-tools.md`.
+    - **Overlap:** nothing new on `main`. `agent/DEV-2014` changes `task_service.rs` and `task.md` too; a trial merge has no conflicts.
+  report:
+    commits:
+    - hash: 944b4e234
+      what: refuse unreadable tickets before archiving or unarchiving
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest run (dev4_archive_test, dev1038, dev92, dev183, dev1994, dev1171, dev1565, dev393, dev1966, dev1668)
+      result: passed
+    - command: full suites (test:agent, smoke)
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261227T082619.233Z-29
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A32bb3df2f9cc07344c9c0b62e8ab105a7d854ad39aa695d4dfd6819421ad2994
 description: |-
   `lotar task archive` on a ticket whose file can't be read moves the file into `@archive` and then reports that the ticket could not be archived. Found in the spare pass DEV-2031 with `0.18.0-next.57`.
 
@@ -25,17 +57,80 @@ description: |-
 
   ## Done when
 
-  - [ ] Failing tests first: archiving an unreadable ticket over the CLI, and through the service that REST and MCP share.
-  - [ ] Archiving an unreadable ticket fails before anything changes: the file stays where it was, no `@archive` folder appears, and no `archived` rule runs.
-  - [ ] The error names the file and says it must be repaired first. CLI exit code 1, JSON under `failed`.
-  - [ ] `lotar task archive --dry-run` reports the same refusal.
-  - [ ] Unarchiving an unreadable archived ticket also leaves the file in place, and its error says the file is unreadable, not `Task not found`.
-  - [ ] With several IDs, the readable tickets are still archived.
+  - [x] Failing tests first: archiving an unreadable ticket over the CLI, and through the service that REST and MCP share.
+  - [x] Archiving an unreadable ticket fails before anything changes: the file stays where it was, no `@archive` folder appears, and no `archived` rule runs.
+  - [x] The error names the file and says it must be repaired first. CLI exit code 1, JSON under `failed`.
+  - [x] `lotar task archive --dry-run` reports the same refusal.
+  - [x] Unarchiving an unreadable archived ticket also leaves the file in place, and its error says the file is unreadable, not `Task not found`.
+  - [x] With several IDs, the readable tickets are still archived.
 tags:
 - cli
+- spare
 history:
 - at: 2026-12-27T08:21:36.576227+00:00
   actor: claude
   changes:
   - field: effort
     new: 2.22pt
+- at: 2026-12-27T08:26:18.745766+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-27T08:26:18.975965+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T08:38:27.231372+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T08:38:29.751478+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A32bb3df2f9cc07344c9c0b62e8ab105a7d854ad39aa695d4dfd6819421ad2994
+- at: 2026-12-27T08:42:50.624536+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T08:42:51.742609+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T08:42:52.780853+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T08:42:54.429877+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T08:42:55.514396+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T08:42:56.587659+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T08:43:09.948194+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

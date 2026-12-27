@@ -1,11 +1,11 @@
 title: lotar task move --status Done passes a refusal rule that refuses lotar status Done
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T05:08:44.927723+00:00
-modified: 2026-12-27T08:11:07.800754+00:00
+modified: 2026-12-27T08:33:21.984612+00:00
 effort: 2.24pt
 relationships:
   depends_on:
@@ -45,8 +45,39 @@ comments:
       reason: the merge runs them
     next: 'When DEV-1986 is on main: rebase onto main without the copy of its commit (2e5b05781), rerun the checks, then review'
   job: job-20261227T051014.979Z-9
+- date: 2026-12-27T08:33:13.151447+00:00
+  author: claude
+  text: |-
+    DEV-1986 is on main, so the refused move is ready for review: `lotar task move --status Done` now fails when a rule refuses it, and nothing is moved.
+
+    - **Rebased:** onto main (`b295bd80f`) without conflicts. The code is the same as before; the copied DEV-1986 commit is gone, so the branch holds one signed commit, `97100c76b`.
+    - **Works with what landed meanwhile:** 672 related Rust tests (refusals, moves, dry runs, automation) passed on the new base, including the 5 in `dev1992_move_refusal_test.rs`.
+    - **Behaviour:** unchanged from the comment above. The target project's rules decide, and `--dry-run`, REST and MCP are refused the same way.
+  report:
+    commits:
+    - hash: 97100c76b
+      what: task move asks the target project's refusal rules
+    dropped:
+    - hash: 2e5b05781
+      what: copy of DEV-1986, which is on main as d23cfa8d7
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/refus|move|dry_run|automation/)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+  job: job-20261227T081109.208Z-19
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0c25eaabde9dadbdb9361b657ed9ec46382fa7663cde6cb7c122f807289f4e84
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aac39a56e89d198c55340fe4dcc6dd671d4abea20a9e32704bbe4d4e93be5595e
 description: |-
   `lotar task move` can set a status that a refusal rule (`on.updating.refuse` in `automation.yml`) forbids. The section "Refusing a change" in `docs/help/automation.md` says every change goes through these rules, so a rule such as "work must be on main before Done" can be passed by accident with a move.
 
@@ -178,4 +209,18 @@ history:
   - field: tags
     old: cli, spare, waits
     new: cli, spare
+- at: 2026-12-27T08:26:56.757023+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aac39a56e89d198c55340fe4dcc6dd671d4abea20a9e32704bbe4d4e93be5595e
+- at: 2026-12-27T08:33:21.984612+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
 fix_provider: claude

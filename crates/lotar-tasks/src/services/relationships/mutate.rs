@@ -425,6 +425,7 @@ pub(crate) fn emit_counterparts(storage: &Storage, ids: &[String]) {
             let config = crate::services::task_service::TaskService::resolve_config_for_project(&record.root, &project);
             crate::services::task_service::TaskService::ensure_task_defaults(&mut task, &config, false);
             let dto = crate::services::task_service::TaskService::to_dto(id, task, Some(&sprint_lookup), &config, Timestamp::now());
+            let dto = crate::services::task_service::TaskService::with_current_links(storage, dto);
             let actor = crate::utils::identity::resolve_current_user_for_project(Some(&storage.root_path), Some(&project));
             crate::api_events::emit_task_updated(&dto, actor.as_deref());
         }

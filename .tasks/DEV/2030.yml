@@ -1,18 +1,75 @@
 title: A YAML mistake in config.yml stops every command with 'Invalid config YAML', without the line and mostly without the file
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-27T08:09:44.851131+00:00
-modified: 2026-12-27T08:21:38.827414+00:00
+modified: 2026-12-27T08:36:20.043918+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2026
   - DEV-2034
+  - DEV-2035
+  - DEV-2028
+comments:
+- date: 2026-12-27T08:24:17.117523+00:00
+  author: claude
+  text: |-
+    A mistake in a config file now names the file and, for a YAML error, the line and column.
+
+    - Example: `Invalid config YAML at line 3 column 12 (/repo/.tasks/config.yml)`. It works for the global, project, home and instance config, in text and JSON.
+    - A key written twice: the parser only gives the start of the surrounding block, so the message says `a key appears twice in the mapping that starts there`. It doesn't name the key.
+    - `Invalid type for config field '<path>'` keeps its text and adds the file.
+    - The parser's own text and the file's content stay out. The tests put a token-like value in each broken file and check that it never shows.
+    - To show the path once, some messages lost their second mention of the file: `Invalid home config: ...` instead of `Invalid home config (~/.lotar): ...`, and the same for the instance config. One assertion in `dev265_config_presence_test.rs` changed for that. Messages for files lotar can't read are unchanged.
+    - New tests: `dev2030_config_yaml_error_test.rs`, failing before the change. They cover `list`, `add`, `config validate`, `config normalize`, `config set` and `verify`. `docs/help/config.md` describes the message.
+    - Found on the way, own ticket filed (related): `lotar list --project=X` ignores a broken global config without a warning.
+    - Overlap: none with `main`, and it merges cleanly. DEV-2028 works on the same config files; I told its thread what changed.
+  report:
+    commits:
+    - hash: 0245f90d1
+      what: config parse errors name the file and the YAML line
+    checks:
+    - command: npm run lint (its 7 parts, run in parallel)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest run, config, home, instance, init, verify, sync and help tests (1112)
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+  job: job-20261227T081020.530Z-16
+- date: 2026-12-27T08:35:21.813477+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed**: `0245f90d1` on `agent/DEV-2030` (12 files, +223/-33), `DEV-2030` criteria and fix comment, related tickets (`DEV-2026`, `DEV-2028`, `DEV-2034`, `DEV-2035`), recent `main` history on touched files, and `docs/help/config.md`.
+    - **Coverage**: `parse_config` in `crates/lotar-core/src/config/normalization.rs` formats only the parser's line/column (plus the duplicate-key mapping-start hint) without quoting parser text or file content; `ConfigError::in_file` attaches the path once across global, project, home, and instance config paths (`candidate.rs`, `persistence.rs`, `resolution.rs`, `config/init/mod.rs`, `config/normalize.rs`, `config/validate.rs`, `verify_service.rs`).
+    - **Tests & checks**: `dev2030_config_yaml_error_test.rs` verifies indentation, duplicate-key, and wrong-type errors across global, project, and home configs in text and JSON, asserting single path occurrence, exit codes, and no secret/parser-message leaks; `dev265_config_presence_test.rs` matches the single-path instance config wording. `npm run lint`, `npm run test:changed`, and targeted `cargo nextest run` all passed; `git merge-tree main HEAD` is clean.
+    - **Findings**: none blocking, no new minor tickets needed (`DEV-2035` already tracks `list --project=X` with a broken global config).
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest run (dev2030, dev265, config_, verify)
+      result: passed
+    next: Merge
+  job: job-20261227T082427.652Z-25
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aefb9f5cb3d7fe04f3f308f4b58ecfbcf858607b3c01d8ec832de7520f3f31b69
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9beb80ffbd0c81b382a294bcf96357f6b1a91c944ec0d5e32e6709712f6f7961
 description: |-
   When a `config.yml` has a YAML mistake, every command stops with `Invalid config YAML`. The message gives no line, and most commands don't name the file either. Found in the spare pass DEV-2026 with `0.18.0-next.57`.
 
@@ -33,12 +90,12 @@ description: |-
 
   ## Done when
 
-  - [ ] Failing tests first: wrong indentation and a duplicate key, each in the global and in a project config.
-  - [ ] The error names the file's path, and the line and column when the parser gives a position. This holds for `list`, `add`, `config validate`, `config normalize` and `verify`, in text and with `--format json`.
-  - [ ] A YAML error in the home config (`~/.lotar`) names that file.
-  - [ ] The parser's own message and the file's content stay out of the output. A test with a secret-looking value on the broken line proves it.
-  - [ ] `Invalid type for config field '<path>'` keeps its text and also names the file.
-  - [ ] The path appears once per message; exit codes stay the same.
+  - [x] Failing tests first: wrong indentation and a duplicate key, each in the global and in a project config.
+  - [x] The error names the file's path, and the line and column when the parser gives a position. This holds for `list`, `add`, `config validate`, `config normalize` and `verify`, in text and with `--format json`.
+  - [x] A YAML error in the home config (`~/.lotar`) names that file.
+  - [x] The parser's own message and the file's content stay out of the output. A test with a secret-looking value on the broken line proves it.
+  - [x] `Invalid type for config field '<path>'` keeps its text and also names the file.
+  - [x] The path appears once per message; exit codes stay the same.
 tags:
 - config
 - spare
@@ -75,3 +132,76 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2034"]}'
+- at: 2026-12-27T08:24:14.321085+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2035"]}'
+- at: 2026-12-27T08:24:15.495617+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T08:24:15.841984+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T08:24:16.076969+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T08:24:16.355468+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T08:24:16.651821+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T08:24:16.909722+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T08:24:17.338107+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2028"]}'
+- at: 2026-12-27T08:24:27.392294+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T08:32:17.074467+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9beb80ffbd0c81b382a294bcf96357f6b1a91c944ec0d5e32e6709712f6f7961
+- at: 2026-12-27T08:36:14.714187+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: config, spare
+    new: config, spare, review-passed
+- at: 2026-12-27T08:36:20.043918+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: config, spare, review-passed
+    new: config, spare
+fix_provider: claude

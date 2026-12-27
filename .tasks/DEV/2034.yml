@@ -1,15 +1,18 @@
 title: Ticket and config files saved with a UTF-8 byte order mark, as some Windows tools do, can't be read
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-27T08:21:35.980708+00:00
-modified: 2026-12-27T08:21:41.664935+00:00
+modified: 2026-12-27T08:38:32.784576+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2031
   - DEV-2030
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae8372a349c9367236224ecf754027ebf2cf361ddd6c177730693caf77e56ff52
 description: |-
   A ticket or config file saved as UTF-8 with a byte order mark (BOM) can't be read. Some Windows tools add those three invisible bytes, for example Windows PowerShell 5.1 with `Set-Content -Encoding utf8`. Nothing in the message points at them. Found in the spare pass DEV-2031 with `0.18.0-next.57` on macOS, by adding the BOM (`EF BB BF`) by hand.
 
@@ -35,6 +38,7 @@ description: |-
   - [ ] Files without a BOM are read and written as before. UTF-16 files stay unreadable (out of scope).
 tags:
 - storage
+- spare
 history:
 - at: 2026-12-27T08:21:38.827877+00:00
   actor: claude
@@ -46,3 +50,25 @@ history:
   changes:
   - field: effort
     new: 2.22pt
+- at: 2026-12-27T08:26:20.413770+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: storage
+    new: storage, spare
+- at: 2026-12-27T08:26:20.820754+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T08:38:30.806224+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T08:38:32.784576+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae8372a349c9367236224ecf754027ebf2cf361ddd6c177730693caf77e56ff52

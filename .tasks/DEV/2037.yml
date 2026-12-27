@@ -1,0 +1,44 @@
+title: 'An automation condition parent: [DEV-1] also matches children of DEV-12'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T08:26:20.184971+00:00
+modified: 2026-12-27T08:26:51.217702+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2027
+description: |-
+  Found while working on DEV-2027, reproduced with `lotar automation run --dry-run` in a scratch folder.
+
+  PA-2 has `parent: PA-12`. A manual rule with `when: { parent: [PA-1] }` runs on it; `when: { parent: PA-1 }` does not.
+
+  Cause: `parent` and `duplicate_of` are single values, and `value_contains` in `crates/lotar-agent/src/services/automation_matching.rs` compares a single value by substring for a list, `any`, `all`, `none` and `contains`. The list kinds (`related`, ...) compare whole IDs.
+
+  Done when:
+  - [ ] A whole ticket ID in a `parent` or `duplicate_of` condition matches only that ticket, with every operator
+  - [ ] A test covers it
+tags:
+- health
+- spare
+custom_fields:
+  finding: automation:parent-substring
+history:
+- at: 2026-12-27T08:26:21.760557+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T08:26:51.014099+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-27T08:26:51.217702+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

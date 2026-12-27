@@ -1,11 +1,10 @@
 title: REST lists read limit=0 as 1, and sprint velocity and code snippets ignore a wrong include_active or context
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T07:30:38.906532+00:00
-modified: 2026-12-27T08:07:56.420158+00:00
+modified: 2026-12-27T08:26:10.358865+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -13,6 +12,7 @@ relationships:
   - DEV-2020
   - DEV-1819
   - DEV-2021
+  - DEV-1523
 comments:
 - date: 2026-12-27T07:42:38.094762+00:00
   author: claude
@@ -63,9 +63,52 @@ comments:
     - command: 'cargo nextest run (dev276_rest_contract_test, openapi_contract_test, pagination: 25 tests)'
       result: passed
   job: job-20261227T080503.279Z-7
+- date: 2026-12-27T08:24:01.764184+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2022` is in `main`.
+
+    - Rebased `agent/DEV-2022` onto `main` (`d23cfa8d7a39`): `27de939b8e5c`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 16 min on `27de939b8e5c`: https://github.com/localtaskrepo/lotar/actions/runs/52079271275
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2022` onto `main` (`84eaed6d9f66`): `a87a6f2ac3ff`
+    - The CI run passed on `27de939b8e5c`, and the rebase onto `main` was clean: `a87a6f2ac3ff` landed without a new run
+    - Fast-forwarded `main` to `a87a6f2ac3ff`
+    - Amended the pending `.tasks` changes into the merged commit: `b295bd80f496`
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/2021.yml
+    ```
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: b295bd80f
+      what: DEV-2022 REST lists read limit=0 as 1, and sprint velocity and code snippets ignore a wrong include_active or context
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52079271275, on `27de939b8e5c` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52079271275, on `27de939b8e5c` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52079271275, on `27de939b8e5c` before a clean rebase'
+- date: 2026-12-27T08:26:05.767567+00:00
+  author: automation
+  text: DEV-2022 is on main (`@localtaskrepo/lotar` at `b295bd80f`, `step lotar` at `b295bd80f`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: b295bd80f496b835c53a9090e784db0cfb92ec4c
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A43f3b962ba8953843576128ca5a223f313a937249e71ea339b17e23a89dfe669
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac86780dc1f564d5c028dd1589c875f40cf03088414b29cf888e8e40a03644d45
+releases:
+- 34
 description: |-
   Some REST reads still replace a parameter they can't use with another value and answer 200, so the caller doesn't learn that the answer isn't what it asked for. DEV-1819 and DEV-1821 fixed this for six other endpoints.
 
@@ -173,5 +216,44 @@ history:
     new: '@merge'
   - field: tags
     old: api, spare, review-passed
+    new: api, spare
+- at: 2026-12-27T08:24:03.161795+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: api, spare
+    new: api, spare, live-pending
+- at: 2026-12-27T08:26:05.367143+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T08:26:06.016609+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T08:26:06.546187+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: api, spare, live-pending
+    new: api, spare, live-closing
+- at: 2026-12-27T08:26:07.724233+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T08:26:09.810037+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T08:26:10.358865+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: api, spare, live-closing
     new: api, spare
 fix_provider: claude

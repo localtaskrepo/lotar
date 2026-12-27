@@ -139,7 +139,13 @@ impl TaskService {
         task.archived = file.archived;
         if request.dry_run {
             drop(txn);
-            return Ok(TaskMoveResponse { from, to: to.clone(), changes, dry_run: true, task: Self::dto_from_task(storage, &to, task) });
+            return Ok(TaskMoveResponse {
+                from,
+                to: to.clone(),
+                changes,
+                dry_run: true,
+                task: Self::with_current_links(storage, Self::dto_from_task(storage, &to, task)),
+            });
         }
 
         if let Some(parent) = target_path.parent() {
@@ -161,7 +167,7 @@ impl TaskService {
         let previous = Self::dto_from_task(storage, &from, original);
         let dto = Self::dto_from_task(storage, &to, task);
         crate::hooks::fire_task_event(storage, crate::hooks::TaskEvent::Moved, &dto, Some(&previous), &[]);
-        Ok(TaskMoveResponse { from, to: to.clone(), changes, dry_run: false, task: dto })
+        Ok(TaskMoveResponse { from, to: to.clone(), changes, dry_run: false, task: Self::with_current_links(storage, dto) })
     }
 
     /// Record a move that was made by hand (DEV-183): the file of `old` was

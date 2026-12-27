@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T06:58:16.413599+00:00
-modified: 2026-12-27T08:15:03.161304+00:00
+modified: 2026-12-27T08:28:09.160722+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -82,9 +82,24 @@ comments:
       reason: 38/38
     next: Merge agent/DEV-2014 onto main; resolve the one-line overlap with DEV-1986 in crates/lotar-tasks/src/services/task_service.rs as noted
   job: job-20261227T080501.493Z-8
+- date: 2026-12-27T08:26:21.479233+00:00
+  author: claude
+  text: |-
+    DEV-2027 (`67ce0bd90`) changes what one sentence here says about rules.
+
+    - After it, a relationship condition matches any ID a moved ticket had, not only the stored one.
+    - Whichever lands second drops "Automation conditions compare the ID the ticket stores." from `docs/help/task.md`. DEV-2027's merge does it if this one lands first.
+    - Your test `rules_still_match_the_stored_id_of_a_moved_link` should still hold, since the stored ID still matches; its name and comment are then too narrow. Not run together.
+- date: 2026-12-27T08:28:07.949441+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-2014` onto `main` conflicts in `crates/lotar-tasks/src/services/task_service.rs`; lotar aborted the rebase, `agent/DEV-2014` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5273e4b85d30c2e043ab0b0464d3d28e552373a0f8ec681ad6cc5075591da3f9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab016f7d1ad4222969d57e638479f277f091c8874c2926b1f16d0196cfafacd40
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ada3a46fc1557fdfe78d9423c39cf3efd1fec9f6ef2e4ecbdbd5561bd3cb0b5f6
 description: |-
   DEV-2012 made the task lists and `lotar task relationships` show a moved ticket's current ID. These reads still show the stored old one. The old ID still opens the moved ticket, so nothing is lost, but a script that compares IDs sees two tickets.
 
@@ -238,4 +253,9 @@ history:
   - field: tags
     old: cli, spare, review-passed
     new: cli, spare
+- at: 2026-12-27T08:28:09.160722+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ada3a46fc1557fdfe78d9423c39cf3efd1fec9f6ef2e4ecbdbd5561bd3cb0b5f6
 fix_provider: claude

@@ -1,11 +1,11 @@
 title: A misspelled key in config.yml passes config validate and verify --strict, and the setting silently has no effect
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-27T08:09:42.629764+00:00
-modified: 2026-12-27T08:19:41.767081+00:00
+modified: 2026-12-27T08:37:24.445108+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -14,8 +14,64 @@ relationships:
   - DEV-1884
   - DEV-993
   - DEV-2029
+  - DEV-2030
+  - DEV-2036
+comments:
+- date: 2026-12-27T08:25:51.899655+00:00
+  author: claude
+  text: |-
+    A config key lotar doesn't read now gets a warning from `config validate`, `verify` and `config normalize`.
+
+    - **Warning:** full path plus the nearest key, e.g. `auto.identitiy: not a config key, so it has no effect; did you mean 'auto.identity'?`. Never a value. `validate` still exits 0; `verify --strict` blocks.
+    - **Wrong file:** `server.port` in a project config says "global only"; `project.name` in the global one says "project only".
+    - **Normalize:** says "Would drop" or "Dropped" per key; its JSON preview has a new `unknown_keys` list.
+    - **Known keys** come from what the load itself uses (canonical layouts, alias catalog, struct fields), so a new field needs no second list. A test also checks the key list and YAML examples in `config-reference.md`.
+    - **Red first:** with the check stubbed out, the validate, verify and normalize tests failed.
+    - **lotar's own configs:** the global and DEV files have no unknown key.
+    - **Other commands:** only these three call the check. `add`, `list` and `config show` are tested as silent; `serve` was not run.
+    - **Not checked:** the home config (`~/.lotar`), because `verify --strict` would then block on a file outside the repository.
+    - **Overlap:** main's new commits touch none of these files and merge cleanly. DEV-2030 edits neighbouring lines in `normalization.rs`, `validate.rs` and `normalize.rs`; whoever lands second rebases.
+    - **Found besides:** `config show` prints `default.strict-members`, which a file doesn't read; filed as a Low bug related to this ticket.
+    - **Guidance:** no durable finding.
+  report:
+    commits:
+    - hash: 58eeedc6c
+      what: unknown config keys are named by config validate, verify and config normalize
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run (dev2028, config, verify, unknown_keys; 560 tests)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review the commit
+  job: job-20261227T081017.193Z-14
+- date: 2026-12-27T08:36:49.306323+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed**: `58eeedc6c` on `agent/DEV-2028` (12 files, +702/-25 against merge base `d5f85067f`; no commits on `main` since then touch these files), `DEV-2028` Done-when criteria and fix comment, related tickets (`DEV-2026`, `DEV-1586`, `DEV-2029`, `DEV-2030`, `DEV-2036`), and `crates/lotar-core/src/config/types.rs` / `crates/lotar-agent/src/agent_config/{mod,section,types}.rs`.
+    - **Coverage**: `crates/lotar-core/src/config/unknown_keys.rs` derives known keys from `GLOBAL_LAYOUT` / `PROJECT_LAYOUT`, the field alias catalog, and serde struct fields (`Shape::of<T>`), covering top-level, nested, `agent:` and `agents.<name>` keys (including `usage_fallback` lists and `abstract`/`runner` renames/aliases) while leaving user-named maps (`agents`, `remotes`, `auth_profiles`, `custom.field_properties`, `issue.tag_properties`, `branch.*_aliases`, `repos`, `agent.models`, profile `options`/`env`) and values untouched. Wrong-scope keys report `global only` / `project only`; only `config validate`, `verify`, and `config normalize` invoke the check.
+    - **Checks**: `node ~/Development/standards/scripts/worktree.ts create` (ok), `npm run lint` (passed), `npm run test:changed` (`view/__tests__/docLinks.spec.ts`, 4/4 passed), `cargo nextest run --workspace --cargo-profile dev -E 'test(/dev2028/) | test(/unknown_keys/) | test(/config/) | test(/verify/)'` (560/560 passed), and `./target/debug/lotar config validate` + `--project=DEV` against `.tasks` (0 unknown-key warnings).
+    - **Findings**: none; no follow-up tickets filed (`DEV-2036` already tracks `default.strict-members` in `config show`).
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest run (dev2028/unknown_keys/config/verify, 560 tests)
+      result: passed
+    - command: lotar config validate (global + DEV)
+      result: passed
+  job: job-20261227T082602.683Z-26
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af236212673627bf592ab68bf3cc61a7b587275d0582b62d36b37a3981b973c0f
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af18351a63b4beffa013fea5e93654e540966943eb0b448191d32d16a9d34e754
 description: |-
   A misspelled key in `.tasks/config.yml` or `.tasks/<PREFIX>/config.yml` is ignored, and no check says so. The setting silently has no effect. Found in the spare pass DEV-2026 with `0.18.0-next.57`.
 
@@ -57,16 +113,16 @@ description: |-
 
   ## Done when
 
-  - [ ] Failing tests first: one unknown key at the top level, one nested, one in the `agent:` section and one in an agent profile.
-  - [ ] `lotar config validate` (global and `--project`) prints one warning per unknown key, with its full path (`auto.identitiy`) and the nearest known key when one is close. The exit code stays 0.
-  - [ ] `lotar verify` reports the same as warnings, naming the project or `global`; with `--strict` they block, as other warnings do.
-  - [ ] A key that is known but can't be set in a project config (such as `server.port`) gets a warning that says it is global only.
-  - [ ] Keys the user names freely give no warning: agent profiles, remotes, custom fields, tag properties, branch aliases and similar maps.
-  - [ ] Every documented key, alias, flat name and dotted form gives no warning. lotar's own `.tasks/config.yml` and `.tasks/DEV/config.yml` validate; a key they turn out to misspell is named in the hand-off.
-  - [ ] `lotar config normalize` names the unknown keys it would drop, and with `--write` the ones it dropped.
-  - [ ] Other commands (`list`, `add`, `serve`) behave as before and print no new warning.
-  - [ ] No warning prints a value, only the key: a config may hold credentials.
-  - [ ] `docs/help/config-reference.md`, `config.md` and `verify.md` say what happens.
+  - [x] Failing tests first: one unknown key at the top level, one nested, one in the `agent:` section and one in an agent profile.
+  - [x] `lotar config validate` (global and `--project`) prints one warning per unknown key, with its full path (`auto.identitiy`) and the nearest known key when one is close. The exit code stays 0.
+  - [x] `lotar verify` reports the same as warnings, naming the project or `global`; with `--strict` they block, as other warnings do.
+  - [x] A key that is known but can't be set in a project config (such as `server.port`) gets a warning that says it is global only.
+  - [x] Keys the user names freely give no warning: agent profiles, remotes, custom fields, tag properties, branch aliases and similar maps.
+  - [x] Every documented key, alias, flat name and dotted form gives no warning. lotar's own `.tasks/config.yml` and `.tasks/DEV/config.yml` validate; a key they turn out to misspell is named in the hand-off.
+  - [x] `lotar config normalize` names the unknown keys it would drop, and with `--write` the ones it dropped.
+  - [x] Other commands (`list`, `add`, `serve`) behave as before and print no new warning.
+  - [x] No warning prints a value, only the key: a config may hold credentials.
+  - [x] `docs/help/config-reference.md`, `config.md` and `verify.md` say what happens.
 tags:
 - config
 - spare
@@ -108,3 +164,51 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2029"]}'
+- at: 2026-12-27T08:24:17.337949+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2030"]}'
+- at: 2026-12-27T08:25:50.208054+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +10 -10 lines
+- at: 2026-12-27T08:25:51.057634+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2036"]}'
+- at: 2026-12-27T08:26:02.379456+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T08:33:33.660292+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af18351a63b4beffa013fea5e93654e540966943eb0b448191d32d16a9d34e754
+- at: 2026-12-27T08:36:53.400176+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: config, spare
+    new: config, spare, review-passed
+- at: 2026-12-27T08:37:24.445108+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: config, spare, review-passed
+    new: config, spare
+fix_provider: claude

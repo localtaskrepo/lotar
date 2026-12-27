@@ -622,8 +622,9 @@ impl AttachmentService {
             task.modified = now;
             Ok(true)
         })?;
-        let previous = outcome.previous().map(|before| crate::services::task_service::TaskService::dto_from_task(storage, &canonical, before.clone()));
-        let task = crate::services::task_service::TaskService::dto_from_task(storage, &canonical, outcome.after.clone());
+        use crate::services::task_service::TaskService;
+        let previous = outcome.previous().map(|before| TaskService::dto_from_task(storage, &canonical, before.clone()));
+        let task = TaskService::with_current_links(storage, TaskService::dto_from_task(storage, &canonical, outcome.after.clone()));
         Ok(ReferenceMutationOutcome { task, changed: outcome.changed, previous })
     }
 

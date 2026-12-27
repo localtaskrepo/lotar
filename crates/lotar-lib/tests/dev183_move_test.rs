@@ -617,6 +617,134 @@ fn relationships_and_lists_show_the_current_id_of_moved_links() {
     assert_eq!(std::fs::read_to_string(&file).unwrap(), stored, "a read rewrites no ticket");
 }
 
+/// DEV-2014: the release lists, the answers to ticket changes and their events
+/// show the current ID of a linked ticket that moved; the files and the
+/// history keep what was stored.
+#[test]
+fn release_lists_and_change_answers_show_the_current_id_of_moved_links() {
+    let ws = workspace();
+    ok(&ws, &["release", "create", "1.0.0"]);
+    ok(&ws, &["task", "move", "DEV-1", "--to", "WEB"]);
+    let links = "relationships:\n  depends_on: [DEV-1]\n  related: [DEV-1, WEB-2]\n";
+    let expected = json!({"depends_on": ["WEB-2"], "related": ["WEB-2"]});
+    let backlog_file = ws.tasks.join("DEV/2.yml");
+    let released_file = ws.tasks.join("DEV/3.yml");
+    for (file, more) in [(&backlog_file, ""), (&released_file, "releases: [1]\n")] {
+        let stored = std::fs::read_to_string(file).unwrap();
+        std::fs::write(file, format!("{stored}{links}{more}")).unwrap();
+    }
+    let before = [&backlog_file, &released_file].map(|file| std::fs::read_to_string(file).unwrap());
+    let of_task = |tasks: &Value, id: &str| -> Value {
+        tasks.as_array().unwrap().iter().find(|task| task["id"] == id).unwrap_or_else(|| panic!("{id} is listed: {tasks}"))["relationships"].clone()
+    };
+
+    assert_eq!(of_task(&json_ok(&ws, &["release", "backlog"])["tasks"], "DEV-2"), expected);
+    assert_eq!(of_task(&json_ok(&ws, &["release", "show", "1.0.0"])["tasks"], "DEV-3"), expected);
+
+    let _env = [
+        EnvVarGuard::set("LOTAR_TASKS_DIR", ws.tasks.to_str().unwrap()),
+        EnvVarGuard::set("LOTAR_IGNORE_HOME_CONFIG", "1"),
+        EnvVarGuard::clear("LOTAR_PROJECT"),
+    ];
+    let mut api = ApiServer::new();
+    lotar::routes::initialize(&mut api);
+    let (_, body) = request(&api, "/api/releases/backlog", Value::Null);
+    assert_eq!(of_task(&body["data"]["tasks"], "DEV-2"), expected);
+    let (_, body) = request(&api, "/api/releases/get?release=1", Value::Null);
+    assert_eq!(of_task(&body["data"]["tasks"], "DEV-3"), expected);
+
+    let call = |name: &str, arguments: Value| -> Value {
+        let line = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": arguments}}).to_string();
+        let answer: Value = serde_json::from_str(&lotar::mcp::server::handle_json_line(&line)).unwrap();
+        let text = answer["result"]["content"][0]["text"].as_str().unwrap_or_else(|| panic!("{name}: {answer}"));
+        serde_json::from_str(text).unwrap()
+    };
+    assert_eq!(of_task(&call("release_backlog", json!({}))["tasks"], "DEV-2"), expected);
+    assert_eq!(of_task(&call("release_get", json!({"release": "1.0.0"}))["tasks"], "DEV-3"), expected);
+    assert_eq!([&backlog_file, &released_file].map(|file| std::fs::read_to_string(file).unwrap()), before, "a read rewrites no ticket");
+
+    // Every change, its answer and its event.
+    let events = lotar::api_events::subscribe();
+    let changes = [
+        ("/api/tasks/update", json!({"id": "DEV-2", "title": "Renamed"}), true),
+        ("/api/tasks/update", json!({"id": "DEV-2", "title": "Renamed"}), false),
+        ("/api/tasks/comment", json!({"id": "DEV-2", "text": "Said"}), true),
+        ("/api/tasks/comment/update", json!({"id": "DEV-2", "index": 0, "text": "Said again"}), true),
+        ("/api/tasks/comment/delete", json!({"id": "DEV-2", "index": 0}), true),
+        ("/api/tasks/comment/restore", json!({"id": "DEV-2", "index": 0}), true),
+        ("/api/tasks/references/link/add", json!({"id": "DEV-2", "url": "https://example.com/a"}), true),
+        ("/api/tasks/references/link/remove", json!({"id": "DEV-2", "url": "https://example.com/a"}), true),
+        ("/api/tasks/archive", json!({"id": "DEV-2"}), true),
+        ("/api/tasks/unarchive", json!({"id": "DEV-2"}), true),
+    ];
+    for (path, body, event) in changes {
+        let (status, answer) = request(&api, path, body);
+        assert_eq!(status, 200, "{path}: {answer}");
+        let task = if answer["data"]["task"].is_object() { &answer["data"]["task"] } else { &answer["data"] };
+        assert_eq!(task["relationships"], expected, "{path}: {answer}");
+        let sent: Vec<Value> = events.try_iter().filter(|event| event.kind == "task_updated" && event.data["id"] == "DEV-2").map(|event| event.data).collect();
+        assert_eq!(!sent.is_empty(), event, "{path}");
+        assert!(sent.iter().all(|task| task["relationships"] == expected), "{path}: {sent:?}");
+    }
+
+    // A linked ticket's own change reaches its counterpart, sent as an event too.
+    let (status, answer) = request(&api, "/api/tasks/update", json!({"id": "WEB-1", "relationships": {"blocks": ["DEV-2"]}}));
+    assert_eq!(status, 200, "{answer}");
+    let counterpart = events.try_iter().filter(|event| event.kind == "task_updated" && event.data["id"] == "DEV-2").last().expect("DEV-2's event");
+    assert_eq!(counterpart.data["relationships"], json!({"depends_on": ["WEB-2", "WEB-1"], "related": ["WEB-2"]}));
+
+    let (status, answer) = request(&api, "/api/tasks/move", json!({"id": "DEV-3", "project": "OPS"}));
+    assert_eq!(status, 200, "{answer}");
+    assert_eq!(answer["data"]["task"]["relationships"], expected);
+
+    let stored = std::fs::read_to_string(&backlog_file).unwrap();
+    assert!(stored.contains("- DEV-1\n"), "the file keeps the stored ID: {stored}");
+    // Taking the old link away records it as it was stored.
+    let (_, answer) = request(&api, "/api/tasks/update", json!({"id": "DEV-2", "relationships": {"depends_on": ["WEB-1"], "related": []}}));
+    let history = answer["data"]["history"].to_string();
+    assert!(history.contains("DEV-1"), "{history}");
+}
+
+/// DEV-2014: rules compare a link as the file stores it, though the answer
+/// to the change names the moved ticket's current ID.
+#[test]
+fn rules_still_match_the_stored_id_of_a_moved_link() {
+    let ws = workspace();
+    std::fs::write(
+        ws.tasks.join("automation.yml"),
+        "automation:\n  rules:\n    - name: Linked\n      when:\n        related: DEV-1\n      on:\n        updated:\n          comment: rule saw an update\n        commented:\n          comment: rule saw a comment\n",
+    )
+    .unwrap();
+    ok(&ws, &["task", "move", "DEV-1", "--to", "WEB"]);
+    let file = ws.tasks.join("DEV/2.yml");
+    let stored = std::fs::read_to_string(&file).unwrap();
+    std::fs::write(&file, format!("{stored}relationships:\n  related: [DEV-1]\n")).unwrap();
+    let _env = [
+        EnvVarGuard::set("LOTAR_TASKS_DIR", ws.tasks.to_str().unwrap()),
+        EnvVarGuard::set("LOTAR_IGNORE_HOME_CONFIG", "1"),
+        EnvVarGuard::clear("LOTAR_PROJECT"),
+    ];
+    let mut api = ApiServer::new();
+    lotar::routes::initialize(&mut api);
+    let runs = |text: &str| std::fs::read_to_string(&file).unwrap().matches(text).count();
+    // Each change with how often it ran the update and comment rules.
+    for (path, body, updates, comments) in [
+        ("/api/tasks/update", json!({"id": "DEV-2", "title": "Renamed"}), 1, 0),
+        ("/api/tasks/references/link/add", json!({"id": "DEV-2", "url": "https://example.com/a"}), 1, 0),
+        ("/api/tasks/comment", json!({"id": "DEV-2", "text": "Which?", "question": {"options": [{"key": "a", "label": "A"}]}}), 0, 1),
+        ("/api/tasks/comment", json!({"id": "DEV-2", "text": "", "answer": {"choice": ["a"]}}), 0, 1),
+    ] {
+        let (status, answer) = request(&api, path, body);
+        assert_eq!(status, 200, "{path}: {answer}");
+        let task = if answer["data"]["task"].is_object() { &answer["data"]["task"] } else { &answer["data"] };
+        assert_eq!(task["relationships"], json!({"related": ["WEB-2"]}), "{path}: {answer}");
+        assert_eq!((runs("rule saw an update"), runs("rule saw a comment")), (updates, comments), "{path}");
+        // A rule's comment that repeats a recent one is left out.
+        let text = std::fs::read_to_string(&file).unwrap();
+        std::fs::write(&file, text.replace("rule saw", "earlier rule saw").replace("saw a", "had a")).unwrap();
+    }
+}
+
 /// DEV-2012: a list doesn't search the project's folders once per linked
 /// ticket, archived ones included.
 #[test]

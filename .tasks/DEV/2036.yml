@@ -1,0 +1,50 @@
+title: lotar config show prints default.strict-members, a key the config file doesn't read
+status: InProgress
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T08:25:50.432246+00:00
+modified: 2026-12-27T08:44:50.080295+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2028
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3aef412140982ae1783050356fb76ed6a78d75c4bba1ce1d3a7b3b4001ccfef2
+description: |-
+  Found during DEV-2028. `config show` writes `default: strict-members:` (`crates/lotar-core/src/config/fields.rs`, `.source("default.strict-members")`, and `crates/lotar-lib/src/cli/handlers/config/render.rs`), but a config file only reads `default.strict_members`. Copied into a config it has no effect; `config validate` now warns about it.
+
+  Done when:
+  - [ ] `config show` and its source label print `default.strict_members`, with a test that fails first.
+tags:
+- config
+- spare
+history:
+- at: 2026-12-27T08:25:52.301832+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T08:26:24.082708+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: config
+    new: config, spare
+- at: 2026-12-27T08:26:24.287381+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T08:44:48.455365+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T08:44:50.080295+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3aef412140982ae1783050356fb76ed6a78d75c4bba1ce1d3a7b3b4001ccfef2
