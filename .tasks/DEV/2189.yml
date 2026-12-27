@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T22:56:44.907368+00:00
-modified: 2026-12-27T23:39:12.730290+00:00
+modified: 2026-12-28T00:38:12.674926+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -54,6 +54,36 @@ comments:
     - **Checks rerun**: `node ~/Development/standards/scripts/worktree.ts create`, `cargo nextest run --cargo-profile dev -E 'test(/^dev2189_filter_letter_case_test::/)'`, `cargo nextest run --cargo-profile dev -p lotar-core -p lotar-tasks`, and `npm run lint` all passed; worktree is clean.
     - **Findings**: none; no follow-up tickets filed.
   job: job-20261227T230920.053Z-9
+- date: 2026-12-28T00:38:10.991705+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2189` is in `main`.
+
+    - Rebased `agent/DEV-2189` onto `main` (`2c35862a8c05`): `de42b5331bcb`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 25 min on `de42b5331bcb`: https://github.com/localtaskrepo/lotar/actions/runs/52193041640
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2189` onto `main` (`d7e2a7bec355`): `82c7aa5bef2f`
+    - The CI run passed on `de42b5331bcb`, and the rebase onto `main` was clean: `82c7aa5bef2f` landed without a new run
+    - Fast-forwarded `main` to `82c7aa5bef2f`
+    - Amended the pending `.tasks` changes into the merged commit: `ac999847782e`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[letter-case:status-filter]`
+  report:
+    commits:
+    - hash: ac9998477
+      what: DEV-2189 lotar list status:örs misses a ticket saved as Örs, where lotar stats counts both as one
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52193041640, on `de42b5331bcb` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52193041640, on `de42b5331bcb` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52193041640, on `de42b5331bcb` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3ba3691341573d6e252da8a2538aa18aa9551974244da3fe04ed1c0d088d3ffd
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A74f7fe68de1e5b7b20cce522a0c313dc48b152e7196039044d128a4e08108a32
@@ -70,6 +100,7 @@ description: |-
 tags:
 - health
 - spare
+- live-pending
 custom_fields:
   finding: letter-case:status-filter
 history:
@@ -157,4 +188,10 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2197"]}'
+- at: 2026-12-28T00:38:12.674926+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, live-pending
 fix_provider: claude

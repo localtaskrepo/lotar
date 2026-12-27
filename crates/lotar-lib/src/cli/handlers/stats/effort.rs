@@ -167,9 +167,7 @@ pub(crate) fn run(
         if group_key == "tags" {
             keys = crate::utils::tags::normalize_tags(keys);
         }
-        if let Some(spellings) = &mut spellings {
-            keys = keys.into_iter().map(|key| spellings.of(key)).collect();
-        }
+        let mut keys = spellings.once(keys);
         if keys.is_empty() {
             keys.push(String::new());
         }

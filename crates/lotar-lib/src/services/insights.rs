@@ -83,6 +83,11 @@ pub struct ProjectRoles {
     pub bug_types: Vec<TaskType>,
     /// Its `members`: their spelling names a person on the page (DEV-2158).
     pub members: Vec<String>,
+    /// Its configured statuses, priorities, types and tags: their spelling names a value on the page (DEV-2184).
+    pub statuses: Vec<String>,
+    pub priorities: Vec<String>,
+    pub types: Vec<String>,
+    pub tags: Vec<String>,
 }
 
 /// What an actor or assignee is (DEV-1466): `@` names are agent queues, `automation` and `lotar` automation, agent
@@ -142,8 +147,12 @@ struct StatusChange {
 
 struct Timeline<'a> {
     task: &'a TaskDTO,
-    /// The task's assignee, in the page's one spelling of the name ([`name_people`]).
+    /// The task's assignee, status, priority, type and tags, in the page's one spelling of each ([`unify_spellings`]).
     assignee: Option<String>,
+    status: String,
+    priority: String,
+    task_type: String,
+    tags: Vec<String>,
     created: Option<i64>,
     changes: Vec<StatusChange>,
     /// History entries and comments: time and actor.
@@ -316,6 +325,10 @@ fn build_timeline<'a>(task: &'a TaskDTO, not_started: &[String], waiting: &HashS
     Timeline {
         task,
         assignee: task.assignee.clone(),
+        status: task.status.to_string(),
+        priority: task.priority.to_string(),
+        task_type: task.task_type.to_string(),
+        tags: crate::utils::tags::normalize_tags(task.tags.clone()),
         created,
         changes,
         entries,
@@ -612,18 +625,31 @@ fn activity_by_actor(timelines: &[Timeline], range: InsightsRange) -> Vec<Insigh
     list
 }
 
-/// Gives everyone in `timelines` one spelling, whatever the letter case in the files (DEV-2158): that of the first
-/// project by name whose `members` list them, else that of the first task that names them. `@fix` stays apart from `fix`.
-fn name_people(timelines: &mut [Timeline], configured: &HashMap<String, ProjectRoles>) {
-    let mut spellings = Spellings::default();
+/// Gives every person, status, priority, type and tag in `timelines` one spelling, whatever the letter case in the files
+/// (DEV-2158, DEV-2184): that of the first project by name whose config lists it, else that of the first task that has it.
+/// `@fix` stays apart from `fix`.
+fn unify_spellings(timelines: &mut [Timeline], configured: &HashMap<String, ProjectRoles>) {
     let by_name: BTreeMap<&String, &ProjectRoles> = configured.iter().collect();
-    for member in by_name.values().flat_map(|project| &project.members) {
-        spellings.of(member.trim().to_string());
-    }
+    let listed = |list: fn(&ProjectRoles) -> &Vec<String>| {
+        let mut spellings = Spellings::default();
+        for value in by_name.values().flat_map(|project| list(project)) {
+            spellings.of(value.trim().to_string());
+        }
+        spellings
+    };
+    let mut people = listed(|project| &project.members);
+    let mut statuses = listed(|project| &project.statuses);
+    let mut priorities = listed(|project| &project.priorities);
+    let mut types = listed(|project| &project.types);
+    let mut tags = listed(|project| &project.tags);
     for timeline in timelines {
+        timeline.status = statuses.of(timeline.status.trim().to_string());
+        timeline.priority = priorities.of(timeline.priority.trim().to_string());
+        timeline.task_type = types.of(timeline.task_type.trim().to_string());
+        timeline.tags = tags.once(std::mem::take(&mut timeline.tags));
         let names = timeline.assignee.iter_mut().chain(&mut timeline.closed_by).chain(timeline.entries.iter_mut().map(|(_, actor)| actor));
         for name in names {
-            *name = spellings.of(name.trim().to_string());
+            *name = people.of(name.trim().to_string());
         }
     }
 }
@@ -637,7 +663,7 @@ pub fn projects_of(tasks: &[TaskDTO]) -> Vec<String> {
 }
 
 /// Everything the Insights page shows for `tasks` (already filtered, deleted ones too when the filter asks for them),
-/// the ones changed last first: they name people no `members` list has.
+/// the ones changed last first: they spell the names and values no config lists.
 /// `configured` holds what each project's statuses and types mean, from its config. `agents` names agent runners and profiles, lower case,
 /// for [`actor_kind`].
 pub fn compute(
@@ -673,7 +699,7 @@ pub fn compute(
             Timeline { wont_do: dropped, bug, ..timeline }
         })
         .collect();
-    name_people(&mut timelines, configured);
+    unify_spellings(&mut timelines, configured);
 
     let range = period_range(period, now, tz, &timelines);
     let previous = (!matches!(period, InsightsPeriod::All)).then(|| InsightsRange { start: 2 * range.start - range.end, end: range.start });
@@ -685,9 +711,8 @@ pub fn compute(
 
     let mut bug_types: Vec<String> = Vec::new();
     for timeline in timelines.iter().filter(|t| t.bug) {
-        let task_type = timeline.task.task_type.as_str();
-        if !bug_types.iter().any(|known| known == task_type) {
-            bug_types.push(task_type.to_string());
+        if !bug_types.contains(&timeline.task_type) {
+            bug_types.push(timeline.task_type.clone());
         }
     }
 
@@ -700,15 +725,15 @@ pub fn compute(
         .map(|t| InsightsOpenTask {
             id: t.task.id.clone(),
             title: t.task.title.clone(),
-            status: t.task.status.clone(),
-            priority: t.task.priority.clone(),
-            task_type: t.task.task_type.clone(),
+            status: t.status.as_str().into(),
+            priority: t.priority.as_str().into(),
+            task_type: t.task_type.as_str().into(),
             assignee: t.assignee.clone(),
             created: t.created,
             due_date: t.task.due_date.clone(),
             due_bucket: due_bucket(t.task.due_date.as_deref(), today, tz),
             effort: t.task.effort.clone(),
-            tags: crate::utils::tags::normalize_tags(t.task.tags.clone()),
+            tags: t.tags.clone(),
             started_at: t.started_at.filter(|_| t.in_progress),
             waiting: t.waiting,
             waiting_since: t.waiting_since,
@@ -747,7 +772,6 @@ pub fn compute(
         .chain(open.iter().filter_map(|row| row.assignee.as_deref()));
     let actor_kinds: BTreeMap<String, InsightsActorKind> =
         named.map(str::trim).filter(|name| !name.is_empty()).map(|name| (name.to_string(), actor_kind(name, agents))).collect();
-    let text = |value: &str| value.trim().to_string();
     let day_end = today.tomorrow().map_or(now + DAY_MS, |day| day_start(day, tz));
     InsightsResponse {
         total: live.len(),
@@ -764,8 +788,8 @@ pub fn compute(
         series,
         cycle_histogram: duration_histogram(&cycle),
         completed_by: InsightsCompletedBy {
-            task_type: groups(&completed, &buckets, |t| text(t.task.task_type.as_str())),
-            priority: groups(&completed, &buckets, |t| text(t.task.priority.as_str())),
+            task_type: groups(&completed, &buckets, |t| t.task_type.clone()),
+            priority: groups(&completed, &buckets, |t| t.priority.clone()),
             assignee: groups(&completed, &buckets, |t| t.assignee.clone().unwrap_or_default()),
             project: groups(&completed, &buckets, |t| project_of(&t.task.id).to_string()),
             closer: groups(&completed, &buckets, |t| t.closed_by.clone().unwrap_or_default()),

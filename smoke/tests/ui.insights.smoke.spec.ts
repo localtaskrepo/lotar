@@ -252,6 +252,39 @@ describe.concurrent('UI Insights (DEV-91)', () => {
         }
     });
 
+    it('shows a tag once whatever its letter case, and opens as many tickets as it counts (DEV-2184)', async ({
+        expect,
+    }) => {
+        const workspace = await SmokeWorkspace.create();
+        try {
+            for (const [index, tags] of [['infra'], ['INFRA', 'infra'], ['Infra'], ['docs']].entries()) {
+                const { filePath } = await seedTask(workspace, { project: 'TAGS', title: `Tagged ${index + 1}` });
+                const yaml = parse(await fs.readFile(filePath, 'utf8')) as Record<string, unknown>;
+                await fs.writeFile(filePath, stringify({ ...yaml, tags }));
+            }
+            const config = path.join(workspace.tasksDir, 'TAGS', 'config.yml');
+            await fs.writeFile(config, stringify({ issue: { tags: ['Infra', '*'] } }));
+            const server = await startLotarServer(workspace);
+            try {
+                await withPage(`${server.url}/insights?project=TAGS`, async (page) => {
+                    await expect.poll(() => tileValue(page, 'Open')).toBe('4');
+                    await page.getByTestId('insights-tab-planning').click();
+                    const tags = page.getByRole('list', { name: 'Open tasks per tag' }).locator('.bar-list__item');
+                    await expect.poll(() => tags.allInnerTexts()).toHaveLength(2);
+                    expect((await tags.first().innerText()).split(/\s+/)).toEqual(['Infra', '3']);
+                    await tags.first().click();
+                    await page.waitForURL((url) => url.pathname !== '/insights');
+                    await expect.poll(() => page.getByText(/^Tagged \d$/).count()).toBe(3);
+                    expect(await page.getByText('Tagged 4').count()).toBe(0);
+                });
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
+
     it('updates live after a REST change, across every view', async ({ expect }) => {
         const workspace = await SmokeWorkspace.create();
         try {

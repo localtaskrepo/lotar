@@ -120,6 +120,8 @@ Example JSON output:
 }
 ```
 
+Tags that differ only in upper and lower case count as one, as `lotar list tag:infra` finds both `infra` and `Infra`. The project's [`issue.tags`](./config-reference.md) give the spelling; with `--global`, the first project (by name) that lists the tag. A tag in no list, also where `issue.tags` holds the wildcard `*`, takes the spelling of the ticket changed last. A ticket that holds two spellings of a tag counts once. The ticket files stay as they are. `stats distribution --field tag`, `stats effort --by tag` and Insights count tags the same way.
+
 ### distribution
 Distribution of tasks by a field (snapshot).
 
@@ -130,7 +132,7 @@ Defaults: `--limit 20`.
 
 Statuses, priorities and types that differ only in upper and lower case count as one, in the spelling of the configured list: tickets saved as `high` and `High` are both `High`. With `--global`, the first project (by name) that lists the value gives the spelling. A value in no list keeps the spelling of the ticket changed last. The ticket files stay as they are.
 
-Assignees and reporters count the same way, with the names in [`members`](./config-reference.md) as the list: tickets assigned to `bob` and `BOB` count as one person, as `lotar list assignee:bob` finds both. An agent such as `@fix` stays apart from a person named `fix`.
+Assignees and reporters count the same way, with the names in [`members`](./config-reference.md) as the list: tickets assigned to `bob` and `BOB` count as one person, as `lotar list assignee:bob` finds both. An agent such as `@fix` stays apart from a person named `fix`. Tags count as in [tags](#tags).
 
 To bucket by custom metadata (for example a `product` field), use:
 
@@ -262,7 +264,7 @@ Aggregate effort estimates across tasks (snapshot). Effort strings support h (ho
 Options:
 - `--by <key>` grouping key. Built-ins: assignee, reporter, type, status, priority, project, tag. Declared custom fields are accepted directly (e.g., `--by sprint`). You can also use `field:<name>` explicitly. Default: `assignee`.
   - Any other name is an error, so a typo is not taken for a result. A bare name must be declared in `custom.fields` of a project the command covers (with `--global`, any of them); the default `*` wildcard does not count. `field:<name>` groups by any custom field, declared or not.
-  - Statuses, priorities, types, assignees and reporters that differ only in upper and lower case are one group, named as in [distribution](#distribution).
+  - Statuses, priorities, types, assignees, reporters and tags that differ only in upper and lower case are one group, named as in [distribution](#distribution); so are the values of a custom field, as in [custom fields](#custom-fields).
   - Tickets without a value are the row `(none)` in text output, and have `"key": ""` in JSON.
 - `--filter <query>` aggregates only the tasks matching a query in the [web search syntax](./list.md#filters-in-the-query), e.g. `--filter 'status:todo tag:ui area=billing'`. It runs the same query as `lotar list`, so the two always agree. (Replaces `--where`.)
 - `--unit hours|days|weeks|points|auto` select output unit; auto picks hours for each group that has any, else points. Default: `hours`.
@@ -340,6 +342,9 @@ Notes:
 - A list value counts once for each item: a ticket with `affects: [0.13.1, 0.14.0]`
   counts toward `0.13.1` and toward `0.14.0`. The same holds when grouping by
   `field:<name>`, as in `lotar stats effort --by field:affects`.
+- Values that differ only in upper and lower case count as one, in the spelling of the
+  ticket changed last: `Billing` and `billing` are one row. A ticket whose list holds
+  both counts once. Values of a `version` field are counted as written.
 - Values of a `version` field are listed newest version first, so the limit keeps
   the latest versions; values that don't read as versions follow by count. Other
   fields are listed by count. `--format json` keeps the same order.

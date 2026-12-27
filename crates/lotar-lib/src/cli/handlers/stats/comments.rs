@@ -54,7 +54,7 @@ pub(crate) fn run_by_author(
     let scope = scope_project(global, project, resolver)?;
     let tasks = list_tasks(scope.as_deref(), resolver, filter)?;
     // Authors are people, spelled as reporters are (DEV-2158).
-    let mut spellings = Spellings::configured("reporter", scope.as_deref(), resolver)?.unwrap_or_default();
+    let mut spellings = Spellings::configured("reporter", scope.as_deref(), resolver)?;
     let mut counts: HashMap<Option<String>, usize> = HashMap::new();
     for comment in tasks.into_iter().flat_map(|(_, task)| task.comments).filter(|comment| !comment.is_deleted()) {
         *counts.entry(comment.author.map(|author| spellings.of(author))).or_insert(0) += 1;

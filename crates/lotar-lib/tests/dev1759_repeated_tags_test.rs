@@ -111,7 +111,7 @@ fn repeated_default_tags_reach_a_ticket_once() {
 }
 
 #[test]
-fn stats_count_a_ticket_once_per_tag_and_leave_its_file_alone() {
+fn stats_count_a_ticket_once_per_tag_in_any_letter_case_and_leave_its_file_alone() {
     let ws = Workspace::new("");
     let file = ws.seed(1, "[a, b, a, A]");
     ws.seed(2, "[a]");
@@ -120,12 +120,12 @@ fn stats_count_a_ticket_once_per_tag_and_leave_its_file_alone() {
     let tags = ws.cli(&["stats", "tags"]);
     let mut counts: Vec<_> = tags["items"].as_array().unwrap().iter().map(|row| (row["tag"].as_str().unwrap(), row["count"].as_u64().unwrap())).collect();
     counts.sort_unstable();
-    assert_eq!(counts, [("A", 1), ("a", 2), ("b", 1)]);
+    assert_eq!(counts, [("a", 2), ("b", 1)]);
 
     let tags = ws.cli(&["stats", "distribution", "--field", "tag"]);
     let mut counts: Vec<_> = tags["items"].as_array().unwrap().iter().map(|row| (row["key"].as_str().unwrap(), row["count"].as_u64().unwrap())).collect();
     counts.sort_unstable();
-    assert_eq!(counts, [("A", 1), ("a", 2), ("b", 1)]);
+    assert_eq!(counts, [("a", 2), ("b", 1)]);
 
     let effort = ws.cli(&["stats", "effort", "--by", "tag"]);
     let row = effort["items"].as_array().unwrap().iter().find(|row| row["key"] == "a").unwrap();

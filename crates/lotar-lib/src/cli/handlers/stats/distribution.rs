@@ -23,29 +23,25 @@ pub(crate) fn run(
     };
 
     let mut spellings = crate::services::spellings::Spellings::configured(field_name, scope_project.as_deref(), resolver)?;
-    let mut spelled = |value: String| match &mut spellings {
-        Some(spellings) => spellings.of(value),
-        None => value,
-    };
 
     use std::collections::HashMap;
     let mut freq: HashMap<String, usize> = HashMap::new();
     for (_id, t) in tasks.into_iter() {
         match field {
             crate::cli::args::stats::StatsDistributionField::Status => {
-                *freq.entry(spelled(t.status.to_string())).or_insert(0) += 1;
+                *freq.entry(spellings.of(t.status.to_string())).or_insert(0) += 1;
             }
             crate::cli::args::stats::StatsDistributionField::Priority => {
-                *freq.entry(spelled(t.priority.to_string())).or_insert(0) += 1;
+                *freq.entry(spellings.of(t.priority.to_string())).or_insert(0) += 1;
             }
             crate::cli::args::stats::StatsDistributionField::Type => {
-                *freq.entry(spelled(t.task_type.to_string())).or_insert(0) += 1;
+                *freq.entry(spellings.of(t.task_type.to_string())).or_insert(0) += 1;
             }
             crate::cli::args::stats::StatsDistributionField::Assignee => {
-                *freq.entry(spelled(t.assignee.unwrap_or_default())).or_insert(0) += 1;
+                *freq.entry(spellings.of(t.assignee.unwrap_or_default())).or_insert(0) += 1;
             }
             crate::cli::args::stats::StatsDistributionField::Reporter => {
-                *freq.entry(spelled(t.reporter.unwrap_or_default())).or_insert(0) += 1;
+                *freq.entry(spellings.of(t.reporter.unwrap_or_default())).or_insert(0) += 1;
             }
             crate::cli::args::stats::StatsDistributionField::Project => {
                 // Group by project prefix embedded in ID
@@ -53,7 +49,7 @@ pub(crate) fn run(
                 *freq.entry(proj).or_insert(0) += 1;
             }
             crate::cli::args::stats::StatsDistributionField::Tag => {
-                for tag in crate::utils::tags::normalize_tags(t.tags) {
+                for tag in spellings.once(crate::utils::tags::normalize_tags(t.tags)) {
                     *freq.entry(tag).or_insert(0) += 1;
                 }
             }

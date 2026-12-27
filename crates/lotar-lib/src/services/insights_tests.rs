@@ -466,6 +466,42 @@ fn a_person_counts_once_whatever_the_letter_case() {
     assert_eq!(answer.actor_kinds.keys().collect::<Vec<_>>(), ["@fix", "AMY", "Bob", "fix"]);
 }
 
+/// DEV-2184: a status, priority, type or tag in the spelling of the first project that lists it, else of the ticket
+/// listed first.
+#[test]
+fn a_value_counts_once_whatever_the_letter_case() {
+    let now = ms("2026-02-01T00:00:00Z");
+    let moved = moves(&[("2026-01-12T00:00:00Z", "Todo", "Done")]);
+    let row = |id: &str, value: &str, tags: &[&str], done: bool| {
+        let status = if done { "Done" } else { value };
+        let history = if done { moved.clone() } else { json!([]) };
+        task(&json!({"id": id, "status": status, "priority": value, "task_type": value, "tags": tags, "history": history}), done)
+    };
+    let tasks = [
+        row("P-1", "ÄRGER", &["INFRA", "infra", "Ui"], false),
+        row("P-2", "ärger", &["infra", "ui"], false),
+        row("P-3", "ÄRGER", &[], true),
+        row("P-4", "ärger", &[], true),
+    ];
+    let mut configured = todo_first(&["A", "P"]);
+    let listed = configured.get_mut("A").expect("A");
+    listed.statuses = vec!["Ärger".to_string()];
+    listed.priorities = vec!["Ärger".to_string()];
+    listed.types = vec!["Ärger".to_string()];
+    listed.tags = vec!["Infra".to_string()];
+    configured.get_mut("P").expect("P").tags = vec!["infra".to_string()];
+    let answer = compute(&tasks, &InsightsPeriod::Days(30), &UTC, now, &configured, &agents());
+
+    assert_eq!(answer.open.len(), 2);
+    for row in &answer.open {
+        assert_eq!((row.status.as_str(), row.priority.as_str(), row.task_type.as_str()), ("Ärger", "Ärger", "Ärger"));
+        assert_eq!(row.tags, ["Infra", "Ui"]);
+    }
+    for groups in [&answer.completed_by.priority, &answer.completed_by.task_type] {
+        assert_eq!(groups.iter().map(|group| (group.key.as_str(), group.count)).collect::<Vec<_>>(), [("Ärger", 2)]);
+    }
+}
+
 #[test]
 fn wont_do_is_closed_but_not_completed() {
     let now = ms("2026-02-01T00:00:00Z");

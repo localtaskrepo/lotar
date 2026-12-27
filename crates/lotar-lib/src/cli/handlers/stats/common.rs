@@ -15,6 +15,7 @@ use crate::output::{OutputFormat, OutputRenderer};
 use crate::services::spellings::Spellings;
 use crate::storage::locator::StorageLocator;
 use crate::storage::manager::Storage;
+use crate::utils::custom_fields::version_field_name;
 use crate::utils::filesystem::list_visible_subdirs;
 use crate::utils::project::existing_project;
 use crate::workspace::TasksDirectoryResolver;
@@ -54,22 +55,26 @@ pub(crate) fn covered_configs(configs: &[ResolvedConfig]) -> &[ResolvedConfig] {
 
 impl Spellings {
     /// The spellings of the covered projects' lists for `field` (`members` for
-    /// the people fields), the first project's where they differ. `None` for a
-    /// field without such a list.
-    pub(crate) fn configured(field: &str, scope_project: Option<&str>, resolver: &TasksDirectoryResolver) -> LoTaRResult<Option<Self>> {
+    /// the people fields), the first project's where they differ. A custom
+    /// field (`field:<name>`) has no list. Projects and versions stay as written.
+    pub(crate) fn configured(field: &str, scope_project: Option<&str>, resolver: &TasksDirectoryResolver) -> LoTaRResult<Self> {
+        let configs = scope_configs(scope_project, resolver)?;
+        let covered = covered_configs(&configs);
         let values: fn(&ResolvedConfig) -> Vec<&str> = match field {
             "status" => |config| config.issue_states.values.iter().map(|value| value.as_str()).collect(),
             "priority" => |config| config.issue_priorities.values.iter().map(|value| value.as_str()).collect(),
             "type" => |config| config.issue_types.values.iter().map(|value| value.as_str()).collect(),
             "assignee" | "reporter" => |config| config.members.iter().map(String::as_str).collect(),
-            _ => return Ok(None),
+            "tag" | "tags" => |config| config.tags.values.iter().map(String::as_str).collect(),
+            "project" => return Ok(Self::exact()),
+            _ if covered.iter().any(|config| version_field_name(field, config).is_some()) => return Ok(Self::exact()),
+            _ => return Ok(Self::default()),
         };
-        let configs = scope_configs(scope_project, resolver)?;
         let mut spellings = Self::default();
-        for value in covered_configs(&configs).iter().flat_map(values) {
+        for value in covered.iter().flat_map(values) {
             spellings.of(value.to_string());
         }
-        Ok(Some(spellings))
+        Ok(spellings)
     }
 }
 

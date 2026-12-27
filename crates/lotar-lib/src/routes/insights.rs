@@ -27,8 +27,8 @@ pub(super) fn register(api_server: &mut ApiServer) {
         params.remove("sort_by");
         params.remove("order");
         let tasks: Vec<_> = try_response!(super::tasks::query_tasks(&params, &resolver)).into_iter().map(|(_, task)| task).collect();
-        // Each matched project's first configured status and its waiting, blocked and won't-do statuses, and its bug types,
-        // from the folder that owns it in a hub.
+        // Each matched project's first configured status and its waiting, blocked and won't-do statuses, and its bug types
+        // and value lists, from the folder that owns it in a hub.
         let hub = super::hub::unscoped();
         // Agent runners and every matched project's agent profiles tell agents from people (DEV-1466).
         let mut agents: HashSet<String> = crate::config::types::AgentRunnerKind::NAMES.iter().map(|runner| runner.to_string()).collect();
@@ -46,6 +46,10 @@ pub(super) fn register(api_server: &mut ApiServer) {
                     wont_do: config.issue_wont_do_states.iter().flat_map(|list| &list.values).map(|status| status.as_str().to_string()).collect(),
                     bug_types: config.bug_types(),
                     members: config.members,
+                    statuses: config.issue_states.values.iter().map(ToString::to_string).collect(),
+                    priorities: config.issue_priorities.values.iter().map(ToString::to_string).collect(),
+                    types: config.issue_types.values.iter().map(ToString::to_string).collect(),
+                    tags: config.tags.values,
                 },
             );
         }

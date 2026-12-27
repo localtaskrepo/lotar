@@ -1,16 +1,16 @@
 title: 'Web Releases page: dragging a ticket from one release to another also takes it out of a third, already shipped release'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T23:31:49.233301+00:00
-modified: 2026-12-28T00:34:53.614908+00:00
+modified: 2026-12-28T00:36:27.444504+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-2196
   - DEV-2182
+  - DEV-1523
 comments:
 - date: 2026-12-27T23:41:58.582768+00:00
   author: claude
@@ -115,6 +115,16 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52192814794, on `afa4f8c39a82` before a clean rebase'
+- date: 2026-12-28T00:36:19.529652+00:00
+  author: automation
+  text: DEV-2200 is on main (`@localtaskrepo/lotar` at `d7e2a7bec`, `step lotar` at `ac9998477`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: d7e2a7bec3554b3f21d7b9a098ecaac08306b14a
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4473ab139cb4e5d31773f229cb232ce842a4d5b14a38695e67306142f5bfd9e3
 - attachment: releases-after-dark-1440.a5ba1827353775052329bf367e159130.png
@@ -130,6 +140,8 @@ references:
 - attachment: releases-before-light-1920.9c26c3bd85d0f3b90bcbd93e9700715e.png
 - attachment: releases-before-light-390.7bd9feca3fa3969f43ce65c4fabf30a7.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4b1b9135b3c8294e92423609252a79b06e012f5fcb9e2900dd7dca5d638fb188
+releases:
+- 34
 description: |-
   On the web Releases page, dragging a ticket from one release to another also takes it out of every other release it is in, shipped ones included. The shipped release's ticket list and counts change without a warning. `docs/help/releases.md` says a ticket can be in several releases ("a fix can ship in 0.15.1 and in 0.16.0") and that dragging moves it "from one release to another".
 
@@ -156,7 +168,6 @@ tags:
 - releases
 - ui
 - spare
-- live-pending
 history:
 - at: 2026-12-27T23:32:03.115982+00:00
   actor: claude
@@ -319,4 +330,37 @@ history:
   - field: tags
     old: releases, ui, spare
     new: releases, ui, spare, live-pending
+- at: 2026-12-28T00:36:18.711911+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-28T00:36:20.121234+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-28T00:36:21.237969+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: releases, ui, spare, live-pending
+    new: releases, ui, spare, live-closing
+- at: 2026-12-28T00:36:23.421650+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-28T00:36:26.932545+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-28T00:36:27.444504+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: releases, ui, spare, live-closing
+    new: releases, ui, spare
 fix_provider: claude
