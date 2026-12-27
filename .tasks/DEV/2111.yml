@@ -1,11 +1,11 @@
 title: 'Sprint form: Escape during a save closes it, and the save''s answer then closes the next form you opened'
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T16:13:13.383042+00:00
-modified: 2026-12-27T16:29:23.594254+00:00
+modified: 2026-12-27T16:33:40.774669+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -57,6 +57,19 @@ comments:
   author: automation
   text: 'Screenshot check passed: 24 shots, 2 views; the review starts (STD-1041)'
   job: job-20261227T162140.179Z-11
+- date: 2026-12-27T16:33:22.765386+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `9100e04df` (`git diff main...HEAD`): `view/composables/sprints/useSprintDialogs.ts` (+7/−4), new `view/__tests__/useSprintDialogs.spec.ts`, new `smoke/tests/ui.sprint-form-saving.smoke.spec.ts`. No stray files, no other copy of the fix.
+    - "Done when": all five hold. `closeModal` returns while `submitting` (Escape, click beside, Close). A failed save resets `submitting` and keeps the form. A successful save unlocks, closes, then refreshes. Refresh errors are still caught in `SprintsList.vue` `refreshAll` and its loaders, so moving the refresh out of the `try` drops nothing.
+    - Fail before fix: I put main's `useSprintDialogs.ts` back temporarily. 5 of 16 unit tests failed (Escape and click beside, for create and edit, plus the refresh case). With the fix all 16 pass. File restored.
+    - Reran `npm run lint` (passed) and `npm run test:changed` (27 files, 71 tests passed, smoke spec included). `worktree.ts create` ok.
+    - UI: read the fix agent's 24 shots (spot-checked before/after, light/dark, 1920/1440/390). My own after shots of `lotar serve` with the save held, then failing, in light/dark at 1920/1440/390: the form stays open with "Renamed sprint" in all 6, and Saving… is disabled.
+    - Seen, not from this change: at 390 px the toast sits under the Save row, as the fix comment says.
+    - Related: [DEV-2113](https://lotar.pyxzl.net/task/DEV-2113) covers the release form. No new tickets filed.
+  job: job-20261227T162550.279Z-17
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad01f292483287d54e1a9c7888c29e9e41a16d7fa9e4d7dfc9c45ec08633c98f9
 - attachment: sprint-form-escape-while-saving-after-dark-1440.419a985b95223c37971c782593154064.png
@@ -291,4 +304,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab74a876e2f89f2594aec3895526476241b6c7b230301f147335617ad04679aad
+- at: 2026-12-27T16:33:40.470531+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, review-passed
+- at: 2026-12-27T16:33:40.774669+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, spare, review-passed
+    new: ui, spare
 fix_provider: claude

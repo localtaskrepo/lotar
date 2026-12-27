@@ -380,6 +380,7 @@
                     v-else
                     :mode="mode"
                     :task="task"
+                    :project-config="projectConfig"
                     :attachments-dir="attachmentsDir"
                     :hovered-reference-code="hoveredReferenceCode"
                     :hovered-reference-style="hoveredReferenceStyle"
@@ -486,6 +487,7 @@ import { useTaskDescriptionEditor } from '../composables/task-panel/useTaskDescr
 import { useTaskPanelAttachments } from '../composables/task-panel/useTaskPanelAttachments'
 import { useTaskPanelLifecycle } from '../composables/task-panel/useTaskPanelLifecycle'
 import { useTaskPanelSprintAssignment } from '../composables/task-panel/useTaskPanelSprintAssignment'
+import { useTaskPanelProjectConfig } from '../composables/task-panel/useTaskPanelProjectConfig'
 import { useTaskPanelSync } from '../composables/task-panel/useTaskPanelSync'
 import { extractUrlsFromText } from '../utils/taskAttachments'
 import { isDeletedTask, projectPrefixOfTaskId } from '../utils/text'
@@ -763,7 +765,14 @@ const {
   submitSprintDialog,
 } = sprintAssignment
 
-const sync = useTaskPanelSync({ isOpen: () => props.open, panelTaskId, reloadTask, rejectDeletedMutation })
+const projectConfig = useTaskPanelProjectConfig({ isOpen: () => props.open, panelTaskId })
+const sync = useTaskPanelSync({
+  isOpen: () => props.open,
+  panelTaskId,
+  projectConfig,
+  reloadTask,
+  rejectDeletedMutation,
+})
 const { hasSyncRemotes, syncDialogSubmitting, openSyncDialog } = sync
 
 const attachmentsState = useTaskPanelAttachments({

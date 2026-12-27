@@ -1,18 +1,115 @@
 title: 'Task panel: text you type while a comment is being sent or saved is lost when the answer arrives'
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T16:25:07.441362+00:00
-modified: 2026-12-27T16:26:52.086576+00:00
+modified: 2026-12-27T16:44:34.408587+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2112
   - DEV-995
+  - DEV-2120
+comments:
+- date: 2026-12-27T16:34:47.287392+00:00
+  author: claude
+  text: |-
+    Text typed while a comment is being sent or saved now stays in the panel.
+
+    - **New comment:** the field is emptied only if it still holds what was sent.
+    - **Editing:** a late save answer, good or failed, no longer closes or unlocks an editor opened since on another comment.
+    - **Also fixed, same cause:** any answer that refreshed the panel closed an open comment editor: sending a new comment, or saving a field such as the status. Now only loading or reloading the ticket closes it.
+    - **Tests:** `view/__tests__/TaskPanel.commentDraftRace.spec.ts`, 12 tests; 6 failed before the fix. `TaskPanel.switchRace.spec.ts` (DEV-995) passes.
+    - **In Chromium**, with answers held back: old build lost the text in all 12 shots, new build kept it in all 12. No sideways scroll at 390 px.
+    - **Still open:** a title or description typed while a comment is being sent is lost too. Filed as DEV-2120.
+    - No overlap with `main` in the changed files. No guidance problem found.
+
+    Screenshots:
+
+    - comment-draft, before: [light 1920](attachment:) [light 1440](attachment:) [light 390](attachment:) [dark 1920](attachment:) [dark 1440](attachment:) [dark 390](attachment:)
+    - comment-draft, after: [light 1920](attachment:) [light 1440](attachment:) [light 390](attachment:) [dark 1920](attachment:) [dark 1440](attachment:) [dark 390](attachment:)
+    - comment-edit, before: [light 1920](attachment:) [light 1440](attachment:) [light 390](attachment:) [dark 1920](attachment:) [dark 1440](attachment:) [dark 390](attachment:)
+    - comment-edit, after: [light 1920](attachment:) [light 1440](attachment:) [light 390](attachment:) [dark 1920](attachment:) [dark 1440](attachment:) [dark 390](attachment:)
+  report:
+    commits:
+    - hash: 99f4503eb
+      what: keep text typed while a comment is sent or saved
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites (npm test, npm run smoke)
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261227T162541.272Z-14
+  deleted_at: 2026-12-27T16:34:57.347858+00:00
+- date: 2026-12-27T16:34:57.517095+00:00
+  author: claude
+  text: |-
+    Text typed while a comment is being sent or saved now stays in the panel.
+
+    - **New comment:** the field is emptied only if it still holds what was sent.
+    - **Editing:** a late save answer, good or failed, no longer closes or unlocks an editor opened since on another comment.
+    - **Also fixed, same cause:** any answer that refreshed the panel closed an open comment editor: sending a new comment, or saving a field such as the status. Now only loading or reloading the ticket closes it.
+    - **Tests:** `view/__tests__/TaskPanel.commentDraftRace.spec.ts`, 12 tests; 6 failed before the fix. `TaskPanel.switchRace.spec.ts` (DEV-995) passes.
+    - **In Chromium**, with answers held back: old build lost the text in all 12 shots, new build kept it in all 12. No sideways scroll at 390 px.
+    - **Still open:** a title or description typed while a comment is being sent is lost too. Filed as DEV-2120.
+    - No overlap with `main` in the changed files. No guidance problem found.
+
+    Screenshots:
+
+    - comment-draft, before: [light 1920](attachment:comment-draft-before-light-1920.08c804c7d4ecb60c30f7b5e2ea6c150f.png) [light 1440](attachment:comment-draft-before-light-1440.e0f413ba20fbd2f4ea5d72a52c91a337.png) [light 390](attachment:comment-draft-before-light-390.3c26431b5e8e091d8450d8a7b18ad3c6.png) [dark 1920](attachment:comment-draft-before-dark-1920.8a87147d8fbe03026ad43f1a07220966.png) [dark 1440](attachment:comment-draft-before-dark-1440.12ac216217744c32527fd603b4e3387a.png) [dark 390](attachment:comment-draft-before-dark-390.aa6ef58ce35e715531acd49b9174a993.png)
+    - comment-draft, after: [light 1920](attachment:comment-draft-after-light-1920.3bc4537af73057abbda9fb6fb6eb60ab.png) [light 1440](attachment:comment-draft-after-light-1440.120cfeb77107b86751bd2454b73dfd51.png) [light 390](attachment:comment-draft-after-light-390.ef4a7712db3f4830d1cae6bfef4d161e.png) [dark 1920](attachment:comment-draft-after-dark-1920.00ef11afa7f771da7799214187b0d793.png) [dark 1440](attachment:comment-draft-after-dark-1440.2d84bd1cce5bc9a1fe340d2339c6739e.png) [dark 390](attachment:comment-draft-after-dark-390.04756c75466457d1046bfb0b7ce40890.png)
+    - comment-edit, before: [light 1920](attachment:comment-edit-before-light-1920.3cb92e11800da1f28d5a0605db8fc4a1.png) [light 1440](attachment:comment-edit-before-light-1440.6327d3ecec5f4ba5e95214e5f516a56d.png) [light 390](attachment:comment-edit-before-light-390.da1e218368482a0c0d66db3b90d7690a.png) [dark 1920](attachment:comment-edit-before-dark-1920.843887ecba0aaf7b91378aa985628fa4.png) [dark 1440](attachment:comment-edit-before-dark-1440.24f25bb02dc7966950fea43f3012086a.png) [dark 390](attachment:comment-edit-before-dark-390.49b5c205f96368ff55b4b959dfdf1505.png)
+    - comment-edit, after: [light 1920](attachment:comment-edit-after-light-1920.80e40ef88d3be9a5a40adc69dafb4e73.png) [light 1440](attachment:comment-edit-after-light-1440.cb0fb5e0727f9382a127f98c356f86dd.png) [light 390](attachment:comment-edit-after-light-390.e5ecaaa447a55e0fc037885461d65c15.png) [dark 1920](attachment:comment-edit-after-dark-1920.a50533a065b54c865730f430f4f452fa.png) [dark 1440](attachment:comment-edit-after-dark-1440.c1ae23fce3597b78a2640f18ab771f57.png) [dark 390](attachment:comment-edit-after-dark-390.30356f8bbc8087447da42b28b40e3abb.png)
+  report:
+    commits:
+    - hash: 99f4503eb
+      what: keep text typed while a comment is sent or saved
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites (npm test, npm run smoke)
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261227T162541.272Z-14
+- date: 2026-12-27T16:44:33.054320+00:00
+  author: automation
+  text: 'Screenshot check passed: 24 shots, 2 views; the review starts (STD-1041)'
+  job: job-20261227T163505.920Z-33
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac47ec09d375149093b71f3e39c6a774561b7c3e141877a31a086f30f8a20354c
+- attachment: comment-draft-after-dark-1440.2d84bd1cce5bc9a1fe340d2339c6739e.png
+- attachment: comment-draft-after-dark-1920.00ef11afa7f771da7799214187b0d793.png
+- attachment: comment-draft-after-dark-390.04756c75466457d1046bfb0b7ce40890.png
+- attachment: comment-draft-after-light-1440.120cfeb77107b86751bd2454b73dfd51.png
+- attachment: comment-draft-after-light-1920.3bc4537af73057abbda9fb6fb6eb60ab.png
+- attachment: comment-draft-after-light-390.ef4a7712db3f4830d1cae6bfef4d161e.png
+- attachment: comment-draft-before-dark-1440.12ac216217744c32527fd603b4e3387a.png
+- attachment: comment-draft-before-dark-1920.8a87147d8fbe03026ad43f1a07220966.png
+- attachment: comment-draft-before-dark-390.aa6ef58ce35e715531acd49b9174a993.png
+- attachment: comment-draft-before-light-1440.e0f413ba20fbd2f4ea5d72a52c91a337.png
+- attachment: comment-draft-before-light-1920.08c804c7d4ecb60c30f7b5e2ea6c150f.png
+- attachment: comment-draft-before-light-390.3c26431b5e8e091d8450d8a7b18ad3c6.png
+- attachment: comment-edit-after-dark-1440.c1ae23fce3597b78a2640f18ab771f57.png
+- attachment: comment-edit-after-dark-1920.a50533a065b54c865730f430f4f452fa.png
+- attachment: comment-edit-after-dark-390.30356f8bbc8087447da42b28b40e3abb.png
+- attachment: comment-edit-after-light-1440.cb0fb5e0727f9382a127f98c356f86dd.png
+- attachment: comment-edit-after-light-1920.80e40ef88d3be9a5a40adc69dafb4e73.png
+- attachment: comment-edit-after-light-390.e5ecaaa447a55e0fc037885461d65c15.png
+- attachment: comment-edit-before-dark-1440.24f25bb02dc7966950fea43f3012086a.png
+- attachment: comment-edit-before-dark-1920.843887ecba0aaf7b91378aa985628fa4.png
+- attachment: comment-edit-before-dark-390.49b5c205f96368ff55b4b959dfdf1505.png
+- attachment: comment-edit-before-light-1440.6327d3ecec5f4ba5e95214e5f516a56d.png
+- attachment: comment-edit-before-light-1920.3cb92e11800da1f28d5a0605db8fc4a1.png
+- attachment: comment-edit-before-light-390.da1e218368482a0c0d66db3b90d7690a.png
 description: |-
   Found by the spare pass DEV-2112. On a slow connection the Comments tab drops what you typed, without a message. Reproduced with temporary unit tests (since deleted), not in a browser.
 
@@ -25,12 +122,12 @@ description: |-
 
   ## Done when
 
-  - [ ] New comment: text typed or changed after sending is still in the field when the answer arrives. An unchanged field is emptied, as now.
-  - [ ] A failed send keeps the text and shows the error, as now.
-  - [ ] Editing: the answer to comment 1's save leaves an editor opened meanwhile on another comment open, with its text, and leaves that editor's own save lock alone. A failed save of comment 1 does the same and shows its error.
-  - [ ] Without a second editor, a successful save closes the editor and a failed one keeps it open with its text, as now.
-  - [ ] Switching tickets during a request behaves as DEV-995 set it (`view/__tests__/TaskPanel.switchRace.spec.ts` passes).
-  - [ ] Unit tests with a held-back answer cover both cases and fail before the fix.
+  - [x] New comment: text typed or changed after sending is still in the field when the answer arrives. An unchanged field is emptied, as now.
+  - [x] A failed send keeps the text and shows the error, as now.
+  - [x] Editing: the answer to comment 1's save leaves an editor opened meanwhile on another comment open, with its text, and leaves that editor's own save lock alone. A failed save of comment 1 does the same and shows its error.
+  - [x] Without a second editor, a successful save closes the editor and a failed one keeps it open with its text, as now.
+  - [x] Switching tickets during a request behaves as DEV-995 set it (`view/__tests__/TaskPanel.switchRace.spec.ts` passes).
+  - [x] Unit tests with a held-back answer cover both cases and fail before the fix.
 tags:
 - ui
 - spare
@@ -62,3 +159,179 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac47ec09d375149093b71f3e39c6a774561b7c3e141877a31a086f30f8a20354c
+- at: 2026-12-27T16:34:31.935922+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:comment-draft-after-dark-1440.2d84bd1cce5bc9a1fe340d2339c6739e.png
+- at: 2026-12-27T16:34:32.107817+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:comment-draft-after-dark-1920.00ef11afa7f771da7799214187b0d793.png
+- at: 2026-12-27T16:34:32.269244+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:comment-draft-after-dark-390.04756c75466457d1046bfb0b7ce40890.png
+- at: 2026-12-27T16:34:32.426623+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:comment-draft-after-light-1440.120cfeb77107b86751bd2454b73dfd51.png
+- at: 2026-12-27T16:34:32.582352+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:comment-draft-after-light-1920.3bc4537af73057abbda9fb6fb6eb60ab.png
+- at: 2026-12-27T16:34:32.737151+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:comment-draft-after-light-390.ef4a7712db3f4830d1cae6bfef4d161e.png
+- at: 2026-12-27T16:34:32.893761+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:comment-draft-before-dark-1440.12ac216217744c32527fd603b4e3387a.png
+- at: 2026-12-27T16:34:33.047806+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:comment-draft-before-dark-1920.8a87147d8fbe03026ad43f1a07220966.png
+- at: 2026-12-27T16:34:33.207673+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:comment-draft-before-dark-390.aa6ef58ce35e715531acd49b9174a993.png
+- at: 2026-12-27T16:34:33.368879+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:comment-draft-before-light-1440.e0f413ba20fbd2f4ea5d72a52c91a337.png
+- at: 2026-12-27T16:34:33.522347+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:comment-draft-before-light-1920.08c804c7d4ecb60c30f7b5e2ea6c150f.png
+- at: 2026-12-27T16:34:33.675571+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:comment-draft-before-light-390.3c26431b5e8e091d8450d8a7b18ad3c6.png
+- at: 2026-12-27T16:34:33.841623+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:comment-edit-after-dark-1440.c1ae23fce3597b78a2640f18ab771f57.png
+- at: 2026-12-27T16:34:34.002874+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:comment-edit-after-dark-1920.a50533a065b54c865730f430f4f452fa.png
+- at: 2026-12-27T16:34:34.198605+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:comment-edit-after-dark-390.30356f8bbc8087447da42b28b40e3abb.png
+- at: 2026-12-27T16:34:34.363788+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:comment-edit-after-light-1440.cb0fb5e0727f9382a127f98c356f86dd.png
+- at: 2026-12-27T16:34:34.523765+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:comment-edit-after-light-1920.80e40ef88d3be9a5a40adc69dafb4e73.png
+- at: 2026-12-27T16:34:34.684916+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:comment-edit-after-light-390.e5ecaaa447a55e0fc037885461d65c15.png
+- at: 2026-12-27T16:34:34.852856+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:comment-edit-before-dark-1440.24f25bb02dc7966950fea43f3012086a.png
+- at: 2026-12-27T16:34:35.009516+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:comment-edit-before-dark-1920.843887ecba0aaf7b91378aa985628fa4.png
+- at: 2026-12-27T16:34:35.173610+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:comment-edit-before-dark-390.49b5c205f96368ff55b4b959dfdf1505.png
+- at: 2026-12-27T16:34:35.347588+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:comment-edit-before-light-1440.6327d3ecec5f4ba5e95214e5f516a56d.png
+- at: 2026-12-27T16:34:35.517974+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:comment-edit-before-light-1920.3cb92e11800da1f28d5a0605db8fc4a1.png
+- at: 2026-12-27T16:34:35.685618+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:comment-edit-before-light-390.da1e218368482a0c0d66db3b90d7690a.png
+- at: 2026-12-27T16:34:35.918034+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T16:34:36.222761+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T16:34:36.459814+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T16:34:36.767967+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T16:34:37.006805+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T16:34:37.270070+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T16:34:38.118633+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2120"]}'
+- at: 2026-12-27T16:34:57.347858+00:00
+  actor: claude
+  changes:
+  - field: comment#1.deleted_at
+    new: 2026-12-27T16:34:57.347858+00:00
+- at: 2026-12-27T16:35:05.615721+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-27T16:44:34.408587+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+fix_provider: claude

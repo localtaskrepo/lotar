@@ -1,0 +1,374 @@
+title: 'Tasks page: the "Set a field" and release dialogs stay open when the filter changes, and still act on tasks from the old list'
+status: Reviewing
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@review-shots'
+created: 2026-12-27T16:34:04.086260+00:00
+modified: 2026-12-27T16:45:36.335478+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2116
+  - DEV-2113
+  - DEV-2115
+comments:
+- date: 2026-12-27T16:45:04.569499+00:00
+  author: claude
+  text: |-
+    A filter change now closes the "Set a field" and release dialogs too, as it does the other three.
+
+    - **Fix:** two lines in `resetSelection` (`view/composables/tasks/useBulkTaskActions.ts`).
+    - **Browser check:** pick 2 tasks, open the dialog, press Back. Before: dialog still open with the old tasks. After: closed. Both dialogs, light and dark, three widths.
+    - **Save already running:** it finishes and shows its result. As with the other three dialogs, the same dialog doesn't open again until that save ends (the click does nothing); one opened after that stays open.
+    - **Tests:** `TasksList.query.spec.ts` opens each of the five dialogs and changes the filter; new `useBulkTaskActions.spec.ts` covers release removal, a failed release save, two project folders, the 409 retry and running saves. 4 of them failed before the fix, for the two dialogs only.
+    - **Overlap:** none with `main`, nor with the running DEV-2113 and DEV-2115.
+    - No durable guidance finding.
+
+    **Screenshots** (after pressing Back; the two `after-light-390` shots are identical files)
+
+    - [tasks-field-dialog-back-after-dark-1440](https://lotar.pyxzl.net/api/attachments/h/d39cebab81da5ba2454a953c302d704d/tasks-field-dialog-back-after-dark-1440.png?project=DEV)
+    - [tasks-field-dialog-back-after-dark-1920](https://lotar.pyxzl.net/api/attachments/h/b8305793df7118f04635e3fd8da52f93/tasks-field-dialog-back-after-dark-1920.png?project=DEV)
+    - [tasks-field-dialog-back-after-dark-390](https://lotar.pyxzl.net/api/attachments/h/67c4a012ae3a0fcfb630a6d39d336cef/tasks-field-dialog-back-after-dark-390.png?project=DEV)
+    - [tasks-field-dialog-back-after-light-1440](https://lotar.pyxzl.net/api/attachments/h/6dda7428b06ef647aeed800bd2871b67/tasks-field-dialog-back-after-light-1440.png?project=DEV)
+    - [tasks-field-dialog-back-after-light-1920](https://lotar.pyxzl.net/api/attachments/h/01757c310265731367d5a777dab5855e/tasks-field-dialog-back-after-light-1920.png?project=DEV)
+    - [tasks-field-dialog-back-after-light-390](https://lotar.pyxzl.net/api/attachments/h/943d8df1bbeb1490a93d977fdb9d5eaf/tasks-field-dialog-back-after-light-390.png?project=DEV)
+    - [tasks-field-dialog-back-before-dark-1440](https://lotar.pyxzl.net/api/attachments/h/d268650ac3c1add0ca87925fcab2e75b/tasks-field-dialog-back-before-dark-1440.png?project=DEV)
+    - [tasks-field-dialog-back-before-dark-1920](https://lotar.pyxzl.net/api/attachments/h/c900475653dfab0b8122e8987bf68843/tasks-field-dialog-back-before-dark-1920.png?project=DEV)
+    - [tasks-field-dialog-back-before-dark-390](https://lotar.pyxzl.net/api/attachments/h/d13b63acfcfbc02eaac0adb1e9bf9ff7/tasks-field-dialog-back-before-dark-390.png?project=DEV)
+    - [tasks-field-dialog-back-before-light-1440](https://lotar.pyxzl.net/api/attachments/h/7345e3115ec55b7f98af90a87d885d18/tasks-field-dialog-back-before-light-1440.png?project=DEV)
+    - [tasks-field-dialog-back-before-light-1920](https://lotar.pyxzl.net/api/attachments/h/5935cd5c857b999fc6648a2ba09d0704/tasks-field-dialog-back-before-light-1920.png?project=DEV)
+    - [tasks-field-dialog-back-before-light-390](https://lotar.pyxzl.net/api/attachments/h/b9e134b8cdaf86ba38e1fd6802637ef2/tasks-field-dialog-back-before-light-390.png?project=DEV)
+    - [tasks-release-dialog-back-after-dark-1440](https://lotar.pyxzl.net/api/attachments/h/5eb176a53a5e1e06d0dfd3dd790792e2/tasks-release-dialog-back-after-dark-1440.png?project=DEV)
+    - [tasks-release-dialog-back-after-dark-1920](https://lotar.pyxzl.net/api/attachments/h/58720b1b5156f1d979b3097b34c43173/tasks-release-dialog-back-after-dark-1920.png?project=DEV)
+    - [tasks-release-dialog-back-after-dark-390](https://lotar.pyxzl.net/api/attachments/h/66dbfe593a36db253441b454a1be9a85/tasks-release-dialog-back-after-dark-390.png?project=DEV)
+    - [tasks-release-dialog-back-after-light-1440](https://lotar.pyxzl.net/api/attachments/h/e840c88898aea54ed4951c38d364397f/tasks-release-dialog-back-after-light-1440.png?project=DEV)
+    - [tasks-release-dialog-back-after-light-1920](https://lotar.pyxzl.net/api/attachments/h/86fb3a9c37fe946fafddecc792294fe9/tasks-release-dialog-back-after-light-1920.png?project=DEV)
+    - [tasks-release-dialog-back-after-light-390](https://lotar.pyxzl.net/api/attachments/h/943d8df1bbeb1490a93d977fdb9d5eaf/tasks-release-dialog-back-after-light-390.png?project=DEV)
+    - [tasks-release-dialog-back-before-dark-1440](https://lotar.pyxzl.net/api/attachments/h/aec32b82f55cf2f0cccf36d8c84a376b/tasks-release-dialog-back-before-dark-1440.png?project=DEV)
+    - [tasks-release-dialog-back-before-dark-1920](https://lotar.pyxzl.net/api/attachments/h/9b973c45e96a42adf02222718f143a50/tasks-release-dialog-back-before-dark-1920.png?project=DEV)
+    - [tasks-release-dialog-back-before-dark-390](https://lotar.pyxzl.net/api/attachments/h/eaa13041b66a8a04f193bf86190434bf/tasks-release-dialog-back-before-dark-390.png?project=DEV)
+    - [tasks-release-dialog-back-before-light-1440](https://lotar.pyxzl.net/api/attachments/h/e1186649c5c43c09089d01dd99295363/tasks-release-dialog-back-before-light-1440.png?project=DEV)
+    - [tasks-release-dialog-back-before-light-1920](https://lotar.pyxzl.net/api/attachments/h/3b3382dd4a8071b5c012306a0da27fcc/tasks-release-dialog-back-before-light-1920.png?project=DEV)
+    - [tasks-release-dialog-back-before-light-390](https://lotar.pyxzl.net/api/attachments/h/6c1658a5fa83898ee577b8ed05cbacda/tasks-release-dialog-back-before-light-390.png?project=DEV)
+  report:
+    commits:
+    - hash: 5f74629eeac869e6efaf001b8262c60d00d1b60e
+      what: close the field and release dialogs on a filter change, with tests
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: smoke ui.version-fields and ui.releases
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261227T163424.029Z-30
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2c82be9d1e629ba9d13a726fb598dbe746b25756ffeeca096f67b769f6b46640
+- attachment: tasks-field-dialog-back-after-dark-1440.d39cebab81da5ba2454a953c302d704d.png
+- attachment: tasks-field-dialog-back-after-dark-1920.b8305793df7118f04635e3fd8da52f93.png
+- attachment: tasks-field-dialog-back-after-dark-390.67c4a012ae3a0fcfb630a6d39d336cef.png
+- attachment: tasks-field-dialog-back-after-light-1440.6dda7428b06ef647aeed800bd2871b67.png
+- attachment: tasks-field-dialog-back-after-light-1920.01757c310265731367d5a777dab5855e.png
+- attachment: tasks-field-dialog-back-after-light-390.943d8df1bbeb1490a93d977fdb9d5eaf.png
+- attachment: tasks-field-dialog-back-before-dark-1440.d268650ac3c1add0ca87925fcab2e75b.png
+- attachment: tasks-field-dialog-back-before-dark-1920.c900475653dfab0b8122e8987bf68843.png
+- attachment: tasks-field-dialog-back-before-dark-390.d13b63acfcfbc02eaac0adb1e9bf9ff7.png
+- attachment: tasks-field-dialog-back-before-light-1440.7345e3115ec55b7f98af90a87d885d18.png
+- attachment: tasks-field-dialog-back-before-light-1920.5935cd5c857b999fc6648a2ba09d0704.png
+- attachment: tasks-field-dialog-back-before-light-390.b9e134b8cdaf86ba38e1fd6802637ef2.png
+- attachment: tasks-release-dialog-back-after-dark-1440.5eb176a53a5e1e06d0dfd3dd790792e2.png
+- attachment: tasks-release-dialog-back-after-dark-1920.58720b1b5156f1d979b3097b34c43173.png
+- attachment: tasks-release-dialog-back-after-dark-390.66dbfe593a36db253441b454a1be9a85.png
+- attachment: tasks-release-dialog-back-after-light-1440.e840c88898aea54ed4951c38d364397f.png
+- attachment: tasks-release-dialog-back-after-light-1920.86fb3a9c37fe946fafddecc792294fe9.png
+- attachment: tasks-release-dialog-back-after-light-390.943d8df1bbeb1490a93d977fdb9d5eaf.png
+- attachment: tasks-release-dialog-back-before-dark-1440.aec32b82f55cf2f0cccf36d8c84a376b.png
+- attachment: tasks-release-dialog-back-before-dark-1920.9b973c45e96a42adf02222718f143a50.png
+- attachment: tasks-release-dialog-back-before-dark-390.eaa13041b66a8a04f193bf86190434bf.png
+- attachment: tasks-release-dialog-back-before-light-1440.e1186649c5c43c09089d01dd99295363.png
+- attachment: tasks-release-dialog-back-before-light-1920.3b3382dd4a8071b5c012306a0da27fcc.png
+- attachment: tasks-release-dialog-back-before-light-390.6c1658a5fa83898ee577b8ed05cbacda.png
+description: |-
+  When the filter of the Tasks page changes while a dialog for picked tasks is open (for example with the browser's Back button), the page drops the selection and closes the assign, sprint and delete dialogs. "Set a field on N tasks" and "Add to / Remove from release" stay open and keep the old tasks. Saving then changes tasks the list may no longer show; the dialog names only their number. Found in spare pass DEV-2116 (2026-12-27).
+
+  ## Cause
+
+  `resetSelection` in `view/composables/tasks/useBulkTaskActions.ts` is meant to "drop the selection and what was about to act on it", but doesn't close `fieldDialog` and `releaseActions`.
+
+  ## How it was checked
+
+  A temporary unit test of `useBulkTaskActions` (since deleted), not a browser: open each dialog with two picked tasks, then call `resetSelection`. Assign, sprint and delete closed; the field and release dialogs were still open.
+
+  ## Done when
+
+  - [x] A filter change closes the field and release dialogs too, as it does the other three.
+  - [x] A save already running when that happens still finishes and shows its result, and doesn't close a dialog opened afterwards.
+  - [x] A unit test opens each of the five dialogs, changes the filter and finds it closed; it fails before the fix.
+  - [x] Unit tests cover what neither the unit nor the smoke tests reach today: removing tasks from a release, a failed release save (the dialog stays open), tasks of two project folders refused, and setting a field when the first save answers 409 (read again, saved once). Coverage now: `useTaskReleaseDialog.ts` 19 %, `useTaskFieldDialog.ts` 40 %.
+tags:
+- ui
+- spare
+history:
+- at: 2026-12-27T16:34:05.637259+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T16:34:23.415356+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-27T16:34:23.709266+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T16:39:07.700002+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T16:39:09.175063+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2c82be9d1e629ba9d13a726fb598dbe746b25756ffeeca096f67b769f6b46640
+- at: 2026-12-27T16:44:43.251588+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-field-dialog-back-after-dark-1440.d39cebab81da5ba2454a953c302d704d.png
+- at: 2026-12-27T16:44:43.426610+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-field-dialog-back-after-dark-1920.b8305793df7118f04635e3fd8da52f93.png
+- at: 2026-12-27T16:44:43.591550+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-field-dialog-back-after-dark-390.67c4a012ae3a0fcfb630a6d39d336cef.png
+- at: 2026-12-27T16:44:43.748932+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-field-dialog-back-after-light-1440.6dda7428b06ef647aeed800bd2871b67.png
+- at: 2026-12-27T16:44:43.918732+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-field-dialog-back-after-light-1920.01757c310265731367d5a777dab5855e.png
+- at: 2026-12-27T16:44:44.116097+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-field-dialog-back-after-light-390.943d8df1bbeb1490a93d977fdb9d5eaf.png
+- at: 2026-12-27T16:44:44.347921+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-field-dialog-back-before-dark-1440.d268650ac3c1add0ca87925fcab2e75b.png
+- at: 2026-12-27T16:44:44.542749+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-field-dialog-back-before-dark-1920.c900475653dfab0b8122e8987bf68843.png
+- at: 2026-12-27T16:44:44.715514+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-field-dialog-back-before-dark-390.d13b63acfcfbc02eaac0adb1e9bf9ff7.png
+- at: 2026-12-27T16:44:44.904158+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-field-dialog-back-before-light-1440.7345e3115ec55b7f98af90a87d885d18.png
+- at: 2026-12-27T16:44:45.101554+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-field-dialog-back-before-light-1920.5935cd5c857b999fc6648a2ba09d0704.png
+- at: 2026-12-27T16:44:45.283089+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-field-dialog-back-before-light-390.b9e134b8cdaf86ba38e1fd6802637ef2.png
+- at: 2026-12-27T16:44:45.469912+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-release-dialog-back-after-dark-1440.5eb176a53a5e1e06d0dfd3dd790792e2.png
+- at: 2026-12-27T16:44:45.639769+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-release-dialog-back-after-dark-1920.58720b1b5156f1d979b3097b34c43173.png
+- at: 2026-12-27T16:44:45.835973+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-release-dialog-back-after-dark-390.66dbfe593a36db253441b454a1be9a85.png
+- at: 2026-12-27T16:44:46.086721+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-release-dialog-back-after-light-1440.e840c88898aea54ed4951c38d364397f.png
+- at: 2026-12-27T16:44:46.279099+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-release-dialog-back-after-light-1920.86fb3a9c37fe946fafddecc792294fe9.png
+- at: 2026-12-27T16:44:46.452033+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-release-dialog-back-after-light-390.943d8df1bbeb1490a93d977fdb9d5eaf.png
+- at: 2026-12-27T16:44:46.650418+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-release-dialog-back-before-dark-1440.aec32b82f55cf2f0cccf36d8c84a376b.png
+- at: 2026-12-27T16:44:46.819061+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-release-dialog-back-before-dark-1920.9b973c45e96a42adf02222718f143a50.png
+- at: 2026-12-27T16:44:46.987937+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-release-dialog-back-before-dark-390.eaa13041b66a8a04f193bf86190434bf.png
+- at: 2026-12-27T16:44:47.149446+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-release-dialog-back-before-light-1440.e1186649c5c43c09089d01dd99295363.png
+- at: 2026-12-27T16:44:47.306512+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-release-dialog-back-before-light-1920.3b3382dd4a8071b5c012306a0da27fcc.png
+- at: 2026-12-27T16:44:47.463449+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-release-dialog-back-before-light-390.6c1658a5fa83898ee577b8ed05cbacda.png
+- at: 2026-12-27T16:44:55.486531+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T16:44:55.780167+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T16:44:56.028564+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T16:44:56.296725+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T16:45:05.362467+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2113","DEV-2115"]}'
+- at: 2026-12-27T16:45:23.570953+00:00
+  actor: claude
+  changes:
+  - field: comment#1
+    old: |-
+      A filter change now closes the "Set a field" and release dialogs too, as it does the other three.
+
+      - **Fix:** two lines in `resetSelection` (`view/composables/tasks/useBulkTaskActions.ts`).
+      - **Browser check:** pick 2 tasks, open the dialog, press Back. Before: dialog still open with the old tasks. After: closed. Both dialogs, light and dark, three widths.
+      - **Save already running:** it finishes and shows its result. As with the other three dialogs, the same dialog doesn't open again until that save ends (the click does nothing); one opened after that stays open.
+      - **Tests:** `TasksList.query.spec.ts` opens each of the five dialogs and changes the filter; new `useBulkTaskActions.spec.ts` covers release removal, a failed release save, two project folders, the 409 retry and running saves. 4 of them failed before the fix, for the two dialogs only.
+      - **Overlap:** none with `main`, nor with the running DEV-2113 and DEV-2115.
+      - No durable guidance finding.
+
+      **Screenshots** (after pressing Back; the two `after-light-390` shots are identical files)
+
+      - [tasks-field-dialog-back-after-dark-1440](https://lotar.pyxzl.net/api/attachments/h/d87d66ffac5ff88b16233554a2cfd9a0/tasks-field-dialog-back-after-dark-1440.png)
+      - [tasks-field-dialog-back-after-dark-1920](https://lotar.pyxzl.net/api/attachments/h/3d4d957275c867bfc9e003c944643b86/tasks-field-dialog-back-after-dark-1920.png)
+      - [tasks-field-dialog-back-after-dark-390](https://lotar.pyxzl.net/api/attachments/h/5d45180eefed69fc2ba93dee3b3bcbb9/tasks-field-dialog-back-after-dark-390.png)
+      - [tasks-field-dialog-back-after-light-1440](https://lotar.pyxzl.net/api/attachments/h/e02fe9f196cd17556d979dec69bc27dc/tasks-field-dialog-back-after-light-1440.png)
+      - [tasks-field-dialog-back-after-light-1920](https://lotar.pyxzl.net/api/attachments/h/5d2a6c4e3b21f7dcbba5d7aa205c65a7/tasks-field-dialog-back-after-light-1920.png)
+      - [tasks-field-dialog-back-after-light-390](https://lotar.pyxzl.net/api/attachments/h/18d362e72e05aa2a6b8ca57aeb100e6a/tasks-field-dialog-back-after-light-390.png)
+      - [tasks-field-dialog-back-before-dark-1440](https://lotar.pyxzl.net/api/attachments/h/c690e6786f23418bbd91d0a741c7b932/tasks-field-dialog-back-before-dark-1440.png)
+      - [tasks-field-dialog-back-before-dark-1920](https://lotar.pyxzl.net/api/attachments/h/bd98804e10ba5c99ed3255836b917112/tasks-field-dialog-back-before-dark-1920.png)
+      - [tasks-field-dialog-back-before-dark-390](https://lotar.pyxzl.net/api/attachments/h/1e9393ec55c247fdd15e53cf7ee1d557/tasks-field-dialog-back-before-dark-390.png)
+      - [tasks-field-dialog-back-before-light-1440](https://lotar.pyxzl.net/api/attachments/h/e90d54368575aca4e10d7ebd69e0a93a/tasks-field-dialog-back-before-light-1440.png)
+      - [tasks-field-dialog-back-before-light-1920](https://lotar.pyxzl.net/api/attachments/h/9423b126ecbe50b9b47ecdbce2429886/tasks-field-dialog-back-before-light-1920.png)
+      - [tasks-field-dialog-back-before-light-390](https://lotar.pyxzl.net/api/attachments/h/71450cab3bba41b246df1f5267e713e1/tasks-field-dialog-back-before-light-390.png)
+      - [tasks-release-dialog-back-after-dark-1440](https://lotar.pyxzl.net/api/attachments/h/1ffc07ea8a03abd74998a0855ba6b010/tasks-release-dialog-back-after-dark-1440.png)
+      - [tasks-release-dialog-back-after-dark-1920](https://lotar.pyxzl.net/api/attachments/h/672975113e2878b92644d4caf4a1ddf6/tasks-release-dialog-back-after-dark-1920.png)
+      - [tasks-release-dialog-back-after-dark-390](https://lotar.pyxzl.net/api/attachments/h/aee99d75bd087302ebb56aa475e039c0/tasks-release-dialog-back-after-dark-390.png)
+      - [tasks-release-dialog-back-after-light-1440](https://lotar.pyxzl.net/api/attachments/h/ea541fef9fcbad41e92d20235372b654/tasks-release-dialog-back-after-light-1440.png)
+      - [tasks-release-dialog-back-after-light-1920](https://lotar.pyxzl.net/api/attachments/h/6228c26a2c5b1195dbe7d196fcfc2579/tasks-release-dialog-back-after-light-1920.png)
+      - [tasks-release-dialog-back-after-light-390](https://lotar.pyxzl.net/api/attachments/h/18d362e72e05aa2a6b8ca57aeb100e6a/tasks-release-dialog-back-after-light-390.png)
+      - [tasks-release-dialog-back-before-dark-1440](https://lotar.pyxzl.net/api/attachments/h/d9b5b5fe94a4ce88a9aebb7667218f81/tasks-release-dialog-back-before-dark-1440.png)
+      - [tasks-release-dialog-back-before-dark-1920](https://lotar.pyxzl.net/api/attachments/h/1ee0fbc812bd18905e4146cf2a202095/tasks-release-dialog-back-before-dark-1920.png)
+      - [tasks-release-dialog-back-before-dark-390](https://lotar.pyxzl.net/api/attachments/h/49583bc4fd2fcd3967626d76d922cf6b/tasks-release-dialog-back-before-dark-390.png)
+      - [tasks-release-dialog-back-before-light-1440](https://lotar.pyxzl.net/api/attachments/h/1bdbcb49de835c364c75115124432c99/tasks-release-dialog-back-before-light-1440.png)
+      - [tasks-release-dialog-back-before-light-1920](https://lotar.pyxzl.net/api/attachments/h/6b76d0cb6363d26c796d9cf421a71f1d/tasks-release-dialog-back-before-light-1920.png)
+      - [tasks-release-dialog-back-before-light-390](https://lotar.pyxzl.net/api/attachments/h/4bcf98046074cd56476bc1adc1344006/tasks-release-dialog-back-before-light-390.png)
+    new: |-
+      A filter change now closes the "Set a field" and release dialogs too, as it does the other three.
+
+      - **Fix:** two lines in `resetSelection` (`view/composables/tasks/useBulkTaskActions.ts`).
+      - **Browser check:** pick 2 tasks, open the dialog, press Back. Before: dialog still open with the old tasks. After: closed. Both dialogs, light and dark, three widths.
+      - **Save already running:** it finishes and shows its result. As with the other three dialogs, the same dialog doesn't open again until that save ends (the click does nothing); one opened after that stays open.
+      - **Tests:** `TasksList.query.spec.ts` opens each of the five dialogs and changes the filter; new `useBulkTaskActions.spec.ts` covers release removal, a failed release save, two project folders, the 409 retry and running saves. 4 of them failed before the fix, for the two dialogs only.
+      - **Overlap:** none with `main`, nor with the running DEV-2113 and DEV-2115.
+      - No durable guidance finding.
+
+      **Screenshots** (after pressing Back; the two `after-light-390` shots are identical files)
+
+      - [tasks-field-dialog-back-after-dark-1440](https://lotar.pyxzl.net/api/attachments/h/d39cebab81da5ba2454a953c302d704d/tasks-field-dialog-back-after-dark-1440.png?project=DEV)
+      - [tasks-field-dialog-back-after-dark-1920](https://lotar.pyxzl.net/api/attachments/h/b8305793df7118f04635e3fd8da52f93/tasks-field-dialog-back-after-dark-1920.png?project=DEV)
+      - [tasks-field-dialog-back-after-dark-390](https://lotar.pyxzl.net/api/attachments/h/67c4a012ae3a0fcfb630a6d39d336cef/tasks-field-dialog-back-after-dark-390.png?project=DEV)
+      - [tasks-field-dialog-back-after-light-1440](https://lotar.pyxzl.net/api/attachments/h/6dda7428b06ef647aeed800bd2871b67/tasks-field-dialog-back-after-light-1440.png?project=DEV)
+      - [tasks-field-dialog-back-after-light-1920](https://lotar.pyxzl.net/api/attachments/h/01757c310265731367d5a777dab5855e/tasks-field-dialog-back-after-light-1920.png?project=DEV)
+      - [tasks-field-dialog-back-after-light-390](https://lotar.pyxzl.net/api/attachments/h/943d8df1bbeb1490a93d977fdb9d5eaf/tasks-field-dialog-back-after-light-390.png?project=DEV)
+      - [tasks-field-dialog-back-before-dark-1440](https://lotar.pyxzl.net/api/attachments/h/d268650ac3c1add0ca87925fcab2e75b/tasks-field-dialog-back-before-dark-1440.png?project=DEV)
+      - [tasks-field-dialog-back-before-dark-1920](https://lotar.pyxzl.net/api/attachments/h/c900475653dfab0b8122e8987bf68843/tasks-field-dialog-back-before-dark-1920.png?project=DEV)
+      - [tasks-field-dialog-back-before-dark-390](https://lotar.pyxzl.net/api/attachments/h/d13b63acfcfbc02eaac0adb1e9bf9ff7/tasks-field-dialog-back-before-dark-390.png?project=DEV)
+      - [tasks-field-dialog-back-before-light-1440](https://lotar.pyxzl.net/api/attachments/h/7345e3115ec55b7f98af90a87d885d18/tasks-field-dialog-back-before-light-1440.png?project=DEV)
+      - [tasks-field-dialog-back-before-light-1920](https://lotar.pyxzl.net/api/attachments/h/5935cd5c857b999fc6648a2ba09d0704/tasks-field-dialog-back-before-light-1920.png?project=DEV)
+      - [tasks-field-dialog-back-before-light-390](https://lotar.pyxzl.net/api/attachments/h/b9e134b8cdaf86ba38e1fd6802637ef2/tasks-field-dialog-back-before-light-390.png?project=DEV)
+      - [tasks-release-dialog-back-after-dark-1440](https://lotar.pyxzl.net/api/attachments/h/5eb176a53a5e1e06d0dfd3dd790792e2/tasks-release-dialog-back-after-dark-1440.png?project=DEV)
+      - [tasks-release-dialog-back-after-dark-1920](https://lotar.pyxzl.net/api/attachments/h/58720b1b5156f1d979b3097b34c43173/tasks-release-dialog-back-after-dark-1920.png?project=DEV)
+      - [tasks-release-dialog-back-after-dark-390](https://lotar.pyxzl.net/api/attachments/h/66dbfe593a36db253441b454a1be9a85/tasks-release-dialog-back-after-dark-390.png?project=DEV)
+      - [tasks-release-dialog-back-after-light-1440](https://lotar.pyxzl.net/api/attachments/h/e840c88898aea54ed4951c38d364397f/tasks-release-dialog-back-after-light-1440.png?project=DEV)
+      - [tasks-release-dialog-back-after-light-1920](https://lotar.pyxzl.net/api/attachments/h/86fb3a9c37fe946fafddecc792294fe9/tasks-release-dialog-back-after-light-1920.png?project=DEV)
+      - [tasks-release-dialog-back-after-light-390](https://lotar.pyxzl.net/api/attachments/h/943d8df1bbeb1490a93d977fdb9d5eaf/tasks-release-dialog-back-after-light-390.png?project=DEV)
+      - [tasks-release-dialog-back-before-dark-1440](https://lotar.pyxzl.net/api/attachments/h/aec32b82f55cf2f0cccf36d8c84a376b/tasks-release-dialog-back-before-dark-1440.png?project=DEV)
+      - [tasks-release-dialog-back-before-dark-1920](https://lotar.pyxzl.net/api/attachments/h/9b973c45e96a42adf02222718f143a50/tasks-release-dialog-back-before-dark-1920.png?project=DEV)
+      - [tasks-release-dialog-back-before-dark-390](https://lotar.pyxzl.net/api/attachments/h/eaa13041b66a8a04f193bf86190434bf/tasks-release-dialog-back-before-dark-390.png?project=DEV)
+      - [tasks-release-dialog-back-before-light-1440](https://lotar.pyxzl.net/api/attachments/h/e1186649c5c43c09089d01dd99295363/tasks-release-dialog-back-before-light-1440.png?project=DEV)
+      - [tasks-release-dialog-back-before-light-1920](https://lotar.pyxzl.net/api/attachments/h/3b3382dd4a8071b5c012306a0da27fcc/tasks-release-dialog-back-before-light-1920.png?project=DEV)
+      - [tasks-release-dialog-back-before-light-390](https://lotar.pyxzl.net/api/attachments/h/6c1658a5fa83898ee577b8ed05cbacda/tasks-release-dialog-back-before-light-390.png?project=DEV)
+- at: 2026-12-27T16:45:36.335478+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+fix_provider: claude

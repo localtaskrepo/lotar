@@ -1,0 +1,47 @@
+title: 'Web UI: after one failed request, file names in text stay without links and projects show as prefixes until the page is reloaded'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T16:44:01.503186+00:00
+modified: 2026-12-27T16:44:30.450810+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2119
+description: |-
+  Found by the spare pass DEV-2119. When one request fails, such as while `lotar serve` restarts, the open tab keeps the failure until the page is reloaded. Reproduced with temporary unit tests (since deleted), not in a browser.
+
+  ## Cause
+
+  - **File names in text:** `resolveBatch` in `view/composables/useFileReferences.ts` stores `null` ("names no file") when `POST /api/files/resolve` fails. `lookupFile` never asks again for that name, so descriptions and comments show it without its link, and a relative image keeps a source that doesn't load.
+  - **Project names:** `sharedProjects` in `view/composables/useProjectNames.ts` loads the list only while its status is `idle`. After a failed first load the status is `error`, so names stay prefixes (`APP` instead of `Platform`) and ticket IDs in text get no link. Only creating a project in Config loads it again.
+
+  ## Done when
+
+  - [ ] After a failed file lookup, the same name is looked up again when text that names it is shown again (opening the ticket again is enough), and becomes a link once the lookup succeeds, without a page reload.
+  - [ ] A name the server answered as no file stays plain text and is not asked for again, as now.
+  - [ ] After a failed first load of the project list, the next component that uses project names loads it again. Names and ticket links then also appear in components already on the page.
+  - [ ] While the server stays unreachable there is no request loop: a failed answer alone, or the re-render it causes, sends no new request.
+  - [ ] A project list that loaded is not loaded again by each new component, as now.
+  - [ ] Unit tests with a request that fails once cover both cases and fail before the fix; one counts the requests while every request fails.
+tags:
+- spare
+history:
+- at: 2026-12-27T16:44:02.747956+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T16:44:30.264348+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-27T16:44:30.450810+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

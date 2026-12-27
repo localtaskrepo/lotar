@@ -8,16 +8,13 @@ import { projectPrefixOfTaskId } from '../../utils/text'
 export function useTaskPanelSync(options: {
     isOpen: () => boolean
     panelTaskId: Ref<string>
+    projectConfig: Readonly<Ref<ConfigInspectResult | null>>
     reloadTask: () => Promise<unknown>
     rejectDeletedMutation: (label: string) => boolean
 }) {
-    const { isOpen, panelTaskId, reloadTask, rejectDeletedMutation } = options
+    const { isOpen, panelTaskId, projectConfig, reloadTask, rejectDeletedMutation } = options
 
-    const syncConfigInspect = ref<ConfigInspectResult | null>(null)
-    const syncConfigProject = ref<string | null>(null)
-    const syncRemotes = computed<Record<string, SyncRemoteConfig>>(
-        () => syncConfigInspect.value?.effective.remotes ?? {},
-    )
+    const syncRemotes = computed<Record<string, SyncRemoteConfig>>(() => projectConfig.value?.effective.remotes ?? {})
     const syncRemoteEntries = computed(() =>
         Object.entries(syncRemotes.value)
             .map(([name, remote]) => ({ name, remote }))
@@ -30,30 +27,6 @@ export function useTaskPanelSync(options: {
     const syncDialogAction = ref<'pull' | 'push'>('pull')
     const syncDialogRemote = ref('')
     const syncDialogWriteReport = ref(true)
-
-    async function loadSyncConfig(prefix: string | null) {
-        if (!prefix) {
-            syncConfigInspect.value = null
-            syncConfigProject.value = null
-            return
-        }
-        if (syncConfigProject.value === prefix) return
-        syncConfigProject.value = prefix
-        try {
-            syncConfigInspect.value = await api.inspectConfig(prefix)
-        } catch {
-            syncConfigInspect.value = null
-        }
-    }
-
-    watch(
-        panelTaskId,
-        (value) => {
-            const prefix = projectPrefixOfTaskId(value)
-            void loadSyncConfig(prefix)
-        },
-        { immediate: true },
-    )
 
     function formatRemote(remote: SyncRemoteConfig): string {
         if (remote.provider === 'jira') {
@@ -70,7 +43,7 @@ export function useTaskPanelSync(options: {
         }
         syncDialogAction.value = 'pull'
         syncDialogRemote.value = syncRemoteEntries.value[0]?.name ?? ''
-        syncDialogWriteReport.value = syncConfigInspect.value?.effective.sync_write_reports ?? true
+        syncDialogWriteReport.value = projectConfig.value?.effective.sync_write_reports ?? true
         syncDialogOpen.value = true
     }
 
@@ -119,6 +92,8 @@ export function useTaskPanelSync(options: {
     watch(isOpen, (open) => {
         if (!open && syncDialogOpen.value) closeSyncDialog(true)
     })
+    // The dialog's remote was chosen for the ticket it was opened on.
+    watch(panelTaskId, () => closeSyncDialog(true))
 
     return {
         syncRemoteEntries,

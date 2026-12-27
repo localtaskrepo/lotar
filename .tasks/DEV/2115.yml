@@ -1,18 +1,70 @@
 title: 'Rule dialog, Try it: the result of an earlier try stays, or appears late, under another rule, ticket or event'
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-27T16:25:10.332509+00:00
-modified: 2026-12-27T16:27:07.573530+00:00
+modified: 2026-12-27T16:45:05.362183+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2112
   - DEV-2103
+  - DEV-2117
+comments:
+- date: 2026-12-27T16:32:34.123019+00:00
+  author: claude
+  text: "\"Try it\" now only shows the answer for the rule, ticket and event the dialog holds.\n\n- **Change** (`view/composables/useAutomationRuleTry.ts`): changing the ticket field, the event or the rule removes the result and error at once and frees the button. A late answer from an earlier try is ignored, and its end doesn't unlock the button while a newer try runs.\n- **Also:** if something changes while the ticket still loads, the dry run is not sent at all. Before, it would have mixed old and new values.\n- **What counts as a change:** the rule as it would be saved. A half-filled condition or a space after the ticket ID keeps the result.\n- **Closing the dialog:** the picked ticket stays; opening loads the rule again, which clears the result. Tested on that reset (`resetTry`), not by closing and reopening in a browser.\n- **Tests:** 10 new unit tests in `useAutomationRuleTry.spec.ts`, 8 fail on the old code. The other two pass there too: loading another rule over a shown result, and keeping the result when nothing changed. New step in `ui.automation.smoke.spec.ts`: typing another ticket removes the result.\n- **Overlap:** DEV-2103 (`3221fb986`) changed the same file and landed meanwhile; rebased onto it, no conflict. After the rebase I reran the unit tests and type check only. No other running job works on these files.\n\nScreenshots: KEY-1 tried, then KEY-2 typed. Before, the KEY-1 result still stands; after, it is gone.\n- Before: [light 1920](attachment:rule-try-before-light-1920.8bcc1626a5f43107150482a9d46c20fd.png) [light 1440](attachment:rule-try-before-light-1440.7f194e0a19ea94bc9fcc0457b058a054.png) [light 390](attachment:rule-try-before-light-390.d612b84f4ecf59895241921a087976f3.png) [dark 1920](attachment:rule-try-before-dark-1920.e0b47abf0e1ff8a0dd70078e98d6b137.png) [dark 1440](attachment:rule-try-before-dark-1440.5403ec6479e97745fa8ae300e16b6b9c.png) [dark 390](attachment:rule-try-before-dark-390.38dc16595bc15ef3f8ea1aa8aa1e50cf.png) \n- After: [light 1920](attachment:rule-try-after-light-1920.135d58c77a6620df1db9c012d5efbd04.png) [light 1440](attachment:rule-try-after-light-1440.5d7c3135077427f70c585312956cd10e.png) [light 390](attachment:rule-try-after-light-390.78cf9eb81a84061ffd4c9417db709f75.png) [dark 1920](attachment:rule-try-after-dark-1920.49b6a4e403ade0f9d2c85b3b020a1139.png) [dark 1440](attachment:rule-try-after-dark-1440.8ffada2cd5a80f1e29c9facc85a0ae80.png) [dark 390](attachment:rule-try-after-dark-390.b237c8b5cdd463a2acd6cc3af49ba870.png)"
+  report:
+    commits:
+    - hash: 5b4d3be20
+      what: a try's result, error and running state go when the rule, ticket or event changes
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test and npm run smoke (full)
+      result: not_run
+      reason: the merge runs them
+    - command: agent-browser snapshot, Lighthouse
+      result: not_run
+      reason: no control, name or role changed
+    next: Review, then merge
+  job: job-20261227T162544.190Z-15
+- date: 2026-12-27T16:34:09.761931+00:00
+  author: automation
+  text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
+  job: job-20261227T163249.578Z-24
+- date: 2026-12-27T16:40:25.128727+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `5b4d3be20` (fix in `view/composables/useAutomationRuleTry.ts`, 10 unit tests, one smoke step), the ticket, both comments, DEV-2103 and how `AutomationRuleDialog.vue` and `AutomationRuleTry.vue` use the composable.
+    - **Done when:** all five are met. A sync watch on ticket, event and built rule drops the result and error and frees the button. A request counter ignores late answers and errors, and an old try's `finally` no longer unlocks the button. Opening the dialog calls `load`, which calls `resetTry`. No scope beyond the ticket.
+    - **Test fails before the fix:** with the old composable from `3221fb986`, 8 of the 13 tests in `useAutomationRuleTry.spec.ts` fail; with the fix, 13 of 13 pass.
+    - **Reran:** `npm run lint:frontend`, `npx oxlint -f agent`, `npx eslint .`, `prettier --check` on the 3 changed files, `npm run test:changed` (23 files, 70 tests): all passed. `worktree.ts create` ran cleanly.
+    - **UI:** I read the fix agent's 12 screenshots: the before shots show the KEY-1 result under KEY-2, the after shots don't. My own run (`vite build`, `target/debug/lotar serve`, Playwright, light and dark, 1920/1440/390 px): changing the name, an action value or the ticket each removes the result, and the button stays usable. No horizontal overflow. After closing and reopening, the ticket is kept and no result shows.
+    - **Note, not blocking:** the branch still holds the earlier copy of DEV-2103 (`3221fb986`). Its code has the same patch-id as `9fc3577ab` on main, and `5b4d3be20` applies to main without conflicts (`git merge-tree`).
+    - No minor findings filed.
+  job: job-20261227T163411.152Z-29
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A748172ec5e9e0a8c27029228c0c5cf1c7c8ea78f7eb93cf9b40dda4aec009065
+- attachment: rule-try-after-dark-1440.8ffada2cd5a80f1e29c9facc85a0ae80.png
+- attachment: rule-try-after-dark-1920.49b6a4e403ade0f9d2c85b3b020a1139.png
+- attachment: rule-try-after-dark-390.b237c8b5cdd463a2acd6cc3af49ba870.png
+- attachment: rule-try-after-light-1440.5d7c3135077427f70c585312956cd10e.png
+- attachment: rule-try-after-light-1920.135d58c77a6620df1db9c012d5efbd04.png
+- attachment: rule-try-after-light-390.78cf9eb81a84061ffd4c9417db709f75.png
+- attachment: rule-try-before-dark-1440.5403ec6479e97745fa8ae300e16b6b9c.png
+- attachment: rule-try-before-dark-1920.e0b47abf0e1ff8a0dd70078e98d6b137.png
+- attachment: rule-try-before-dark-390.38dc16595bc15ef3f8ea1aa8aa1e50cf.png
+- attachment: rule-try-before-light-1440.7f194e0a19ea94bc9fcc0457b058a054.png
+- attachment: rule-try-before-light-1920.8bcc1626a5f43107150482a9d46c20fd.png
+- attachment: rule-try-before-light-390.d612b84f4ecf59895241921a087976f3.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3d01d6b2ffaee9f2f41071beec8b2470f8d60bcac8fc841745456064720a24c6
 description: |-
   Found by the spare pass DEV-2112. "Try it" in the automation rule dialog shows what a rule would do to a ticket. It can show the answer for something other than what the dialog now holds. Reproduced with temporary unit tests (since deleted), not in a browser.
 
@@ -27,11 +79,11 @@ description: |-
 
   ## Done when
 
-  - [ ] An answer or error of a try that started before the rule, recipe, ticket or event changed is never shown.
-  - [ ] Changing the ticket field, the event or the rule itself (conditions, actions, name) removes the shown result and error.
-  - [ ] After such a change "Try on this task" is usable at once, and the end of the earlier try doesn't unlock the button while a newer try runs.
-  - [ ] Closing the dialog keeps the picked ticket, as now; the result is gone when it opens again.
-  - [ ] Unit tests with a held-back answer cover a changed rule, ticket and event, and fail before the fix.
+  - [x] An answer or error of a try that started before the rule, recipe, ticket or event changed is never shown.
+  - [x] Changing the ticket field, the event or the rule itself (conditions, actions, name) removes the shown result and error.
+  - [x] After such a change "Try on this task" is usable at once, and the end of the earlier try doesn't unlock the button while a newer try runs.
+  - [x] Closing the dialog keeps the picked ticket, as now; the result is gone when it opens again.
+  - [x] Unit tests with a held-back answer cover a changed rule, ticket and event, and fail before the fix.
 tags:
 - ui
 - spare
@@ -63,3 +115,57 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A748172ec5e9e0a8c27029228c0c5cf1c7c8ea78f7eb93cf9b40dda4aec009065
+- at: 2026-12-27T16:32:22.008483+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rule-try-after-dark-1440.8ffada2cd5a80f1e29c9facc85a0ae80.png, attachment:rule-try-after-dark-1920.49b6a4e403ade0f9d2c85b3b020a1139.png, attachment:rule-try-after-dark-390.b237c8b5cdd463a2acd6cc3af49ba870.png, attachment:rule-try-after-light-1440.5d7c3135077427f70c585312956cd10e.png, attachment:rule-try-after-light-1920.135d58c77a6620df1db9c012d5efbd04.png, attachment:rule-try-after-light-390.78cf9eb81a84061ffd4c9417db709f75.png, attachment:rule-try-before-dark-1440.5403ec6479e97745fa8ae300e16b6b9c.png, attachment:rule-try-before-dark-1920.e0b47abf0e1ff8a0dd70078e98d6b137.png, attachment:rule-try-before-dark-390.38dc16595bc15ef3f8ea1aa8aa1e50cf.png, attachment:rule-try-before-light-1440.7f194e0a19ea94bc9fcc0457b058a054.png, attachment:rule-try-before-light-1920.8bcc1626a5f43107150482a9d46c20fd.png, attachment:rule-try-before-light-390.d612b84f4ecf59895241921a087976f3.png
+- at: 2026-12-27T16:32:32.547373+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -5 lines
+- at: 2026-12-27T16:32:48.864095+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-27T16:34:10.887186+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-27T16:36:37.440221+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3d01d6b2ffaee9f2f41071beec8b2470f8d60bcac8fc841745456064720a24c6
+- at: 2026-12-27T16:40:25.738724+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, review-passed
+- at: 2026-12-27T16:40:35.411678+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, spare, review-passed
+    new: ui, spare
+- at: 2026-12-27T16:45:05.362183+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2117"]}'
+fix_provider: claude

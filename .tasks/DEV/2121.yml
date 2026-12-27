@@ -1,0 +1,38 @@
+title: 'Sync page: the "SOME FAILED" report pill wraps onto two lines in the paper theme at 1440 px'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T16:38:12.801675+00:00
+modified: 2026-12-27T16:38:55.995160+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2094
+description: |-
+  On the Sync page, the "SOME FAILED" status pill of a sync report breaks onto two lines inside its pill in the paper theme (serif font) at 1440 px, so the pill is twice as tall as its neighbours. Seen in the DEV-2094 screenshots (`sync-before-light-1440`, `sync-after-light-1440`): it is there before that change too. Retro at the same width keeps it on one line.
+
+  ## Done when
+
+  - [ ] Sync report status pills stay on one line (or wrap the row, not the pill text) in every theme at 1920, 1440 and 390 px.
+tags:
+- ui
+- spare
+history:
+- at: 2026-12-27T16:38:22.501037+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T16:38:55.768831+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-27T16:38:55.995160+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

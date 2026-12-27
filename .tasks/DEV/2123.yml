@@ -1,0 +1,60 @@
+title: 'References tab: after "Show later lines" fails once, the code preview shows only the error, also on the next hover'
+status: InProgress
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T16:44:02.661721+00:00
+modified: 2026-12-27T16:44:45.888981+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2119
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A722779ee42d259aae45cf14c8cdb035a71ea0c7aaa837d92016859e4022662ef
+description: |-
+  Found by the spare pass DEV-2119. In the task panel's References tab, hover a code reference and press "Show later lines" (or "Show earlier lines"). If that request fails, the error replaces the lines and the buttons. Hovering the reference again shows the same error and sends no request, until the panel's previews are reset, such as by opening another ticket. Reproduced with a temporary unit test (since deleted), not in a browser.
+
+  ## Cause
+
+  `view/composables/useReferencePreview.ts`: `fetchReferenceSnippet` stores the larger `requestedBefore`/`requestedAfter` before the answer. After a failure, `ensureReferencePreview` finds a snippet with the same numbers and returns early, although the entry holds an error and the snippet is the older, smaller one. `TaskPanelReferencesTab.vue` shows the error instead of the snippet.
+
+  ## Done when
+
+  - [ ] After a failed "Show later lines" or "Show earlier lines", the lines loaded before stay visible, with the error next to them, and the button can be pressed again.
+  - [ ] Pressing it again asks for the same range as the failed request, not a larger one; hovering the reference again doesn't show the old error.
+  - [ ] A successful retry removes the error and shows the added lines.
+  - [ ] A first load that fails shows its error, and the next hover tries again, as now.
+  - [ ] A loaded preview without an error is not requested again on hover, as now.
+  - [ ] `view/__tests__/useReferencePreview.spec.ts` covers the failed expand in both directions and fails before the fix.
+tags:
+- ui
+- spare
+history:
+- at: 2026-12-27T16:44:03.917036+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T16:44:31.707492+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-27T16:44:31.986996+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T16:44:44.319044+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T16:44:45.888981+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A722779ee42d259aae45cf14c8cdb035a71ea0c7aaa837d92016859e4022662ef

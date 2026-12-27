@@ -420,7 +420,6 @@ import UiLoader from '../UiLoader.vue'
 import { useModalStack } from '../../composables/useModalStack'
 import { useFileProject, useFileViewer } from '../../composables/useFileViewer'
 import { parseFileLocation } from '../../utils/fileReferences'
-import { projectPrefixOfTaskId } from '../../utils/text'
 import {
   attachmentDisplayName,
   attachmentHoverTitle as buildAttachmentHoverTitle,
@@ -444,6 +443,8 @@ const props = defineProps<{
   mode: 'create' | 'edit'
   task: { id?: string | null; references?: ReferenceEntry[] | null }
   attachmentsDir?: string | null
+  /** The settings of the ticket's project, for GitHub and Jira links; null until they load. */
+  projectConfig: ConfigInspectResult | null
   hoveredReferenceCode: string | null
   hoveredReferenceStyle: Record<string, string>
   hoveredReferenceLoading: boolean
@@ -496,9 +497,6 @@ function openReferenceFile(event: MouseEvent, reference: string) {
   event.preventDefault()
   void openFile(referenceLocation(reference))
 }
-
-const configInspect = ref<ConfigInspectResult | null>(null)
-const configInspectProject = ref<string | null>(null)
 
 const references = computed(() =>
   (props.task?.references || []).filter((reference) =>
@@ -553,30 +551,6 @@ const codeFileDatalistId = 'task-panel-code-file-suggestions'
 const fileDatalistId = 'task-panel-file-suggestions'
 let suggestFilesTimer: number | null = null
 let previewTimer: number | null = null
-
-async function loadConfigInspect(prefix: string | null) {
-  if (!prefix) {
-    configInspect.value = null
-    configInspectProject.value = null
-    return
-  }
-  if (configInspectProject.value === prefix) return
-  configInspectProject.value = prefix
-  try {
-    configInspect.value = await api.inspectConfig(prefix)
-  } catch {
-    configInspect.value = null
-  }
-}
-
-watch(
-  taskId,
-  (value) => {
-    const prefix = projectPrefixOfTaskId(value)
-    loadConfigInspect(prefix)
-  },
-  { immediate: true },
-)
 
 function resetAddReferenceForm() {
   addLinkUrl.value = ''
@@ -938,11 +912,11 @@ function buildGithubReferenceLink(reference: string): string | undefined {
 }
 
 function currentRemotes(): Record<string, SyncRemoteConfig> {
-  return configInspect.value?.effective?.remotes ?? {}
+  return props.projectConfig?.effective?.remotes ?? {}
 }
 
 function currentAuthProfiles(): Record<string, SyncAuthProfile> {
-  return configInspect.value?.auth_profiles ?? {}
+  return props.projectConfig?.auth_profiles ?? {}
 }
 
 function findGithubRemote(remotes: Record<string, SyncRemoteConfig>, repo: string | null): SyncRemoteConfig | null {

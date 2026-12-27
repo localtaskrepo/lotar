@@ -1,18 +1,100 @@
 title: 'Release form: the refresh after one save can end the next save''s lock, so Escape closes a form that is still saving'
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-27T16:21:17.500982+00:00
-modified: 2026-12-27T16:26:18.691587+00:00
+modified: 2026-12-27T16:45:05.361743+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2111
   - DEV-2110
+  - DEV-2117
+comments:
+- date: 2026-12-27T16:32:19.136705+00:00
+  author: claude
+  text: |-
+    A release form that is still saving now stays open and locked, also when an earlier save's refresh ends meanwhile.
+
+    - Fix in `view/pages/ReleasesList.vue`: the form is unlocked once, when its own save is answered. The list refresh after it no longer touches it.
+    - Also fixed there: the delete dialog had the same flaw.
+    - Reproduced in a browser on the old build: save one release, save a second while the first refresh runs, press Escape: the form closed. With the fix it stays, closes when its save is answered, and the list refreshes. Same for delete.
+    - 3 new tests in `view/__tests__/ReleasesList.spec.ts`: two saves, a failed save, two deletes. The two-saves and two-deletes tests fail on the old code. The failed-save test passed before too: it guards what must stay.
+    - No overlap or conflict with `main`; no running thread works on these files. DEV-2110 (`useReleases.ts`) touches other files.
+
+    Screenshots, each after pressing Escape during the second save or delete:
+
+    - form, before, light: ![1920](attachment:release-form-escape-while-saving-before-light-1920.4ed2b74be744b9760eb7dd6fda74cbf4.png) ![1440](attachment:release-form-escape-while-saving-before-light-1440.188b19ee61d8c9d65fbebb5f2466c697.png) ![390](attachment:release-form-escape-while-saving-before-light-390.6e96ca1323fe1f2ec9eddfc7246c6354.png)
+    - form, before, dark: ![1920](attachment:release-form-escape-while-saving-before-dark-1920.d569bbc78b0c6ac5587135a459b69853.png) ![1440](attachment:release-form-escape-while-saving-before-dark-1440.b0672e5db9a1349be563947594d753da.png) ![390](attachment:release-form-escape-while-saving-before-dark-390.463da673a95ce1041f90f47db6b39cf6.png)
+    - form, after, light: ![1920](attachment:release-form-escape-while-saving-after-light-1920.66f7c7388f7f1dcac7c44deed5a96508.png) ![1440](attachment:release-form-escape-while-saving-after-light-1440.3685b3e7c467dda287d65a70335fd898.png) ![390](attachment:release-form-escape-while-saving-after-light-390.60709b06e3e107d9e5b5121b638bf9ef.png)
+    - form, after, dark: ![1920](attachment:release-form-escape-while-saving-after-dark-1920.dd27fd5ff017fccc34ce2476a485a692.png) ![1440](attachment:release-form-escape-while-saving-after-dark-1440.c4fac0272dcb81b91cb73cfe7428a63f.png) ![390](attachment:release-form-escape-while-saving-after-dark-390.001d56484c9e116c729adbc7d33c4431.png)
+    - delete, before, light: ![1920](attachment:release-delete-escape-while-saving-before-light-1920.e5a1829d50462619bf6cb8a57236d587.png) ![1440](attachment:release-delete-escape-while-saving-before-light-1440.a6dad861a67d0087d6f5256ca9f79e2b.png) ![390](attachment:release-delete-escape-while-saving-before-light-390.46b9b77301bf00d9332080f189bc8399.png)
+    - delete, before, dark: ![1920](attachment:release-delete-escape-while-saving-before-dark-1920.b83e25bed92c193fb1d8f067b3819593.png) ![1440](attachment:release-delete-escape-while-saving-before-dark-1440.ed7366c4d552a9d83ea737c248e229c3.png) ![390](attachment:release-delete-escape-while-saving-before-dark-390.1e0f57d05d9f486c30df4d12013fe4ab.png)
+    - delete, after, light: ![1920](attachment:release-delete-escape-while-saving-after-light-1920.be1498c91351ba906c6734c35ef9bdc0.png) ![1440](attachment:release-delete-escape-while-saving-after-light-1440.397a797fd13e3fcdae40606a120cf7d0.png) ![390](attachment:release-delete-escape-while-saving-after-light-390.c7c66ffacd2f8884666d7f3f0000e74f.png)
+    - delete, after, dark: ![1920](attachment:release-delete-escape-while-saving-after-dark-1920.601bbf8b201cf0ff54deecc9dcee9ea0.png) ![1440](attachment:release-delete-escape-while-saving-after-dark-1440.06ccce3b075e19bcb609505a0a7d8d06.png) ![390](attachment:release-delete-escape-while-saving-after-dark-390.9571f350de5e98ca21495da00fb9be41.png)
+  report:
+    commits:
+    - hash: 505b4f214
+      what: release form and delete dialog stay locked until their own request is answered
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run test:ui:agent -- view/__tests__/ReleasesList.spec.ts
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261227T162151.514Z-12
+- date: 2026-12-27T16:33:53.540559+00:00
+  author: automation
+  text: 'Screenshot check passed: 24 shots, 2 views; the review starts (STD-1041)'
+  job: job-20261227T163232.444Z-23
+- date: 2026-12-27T16:39:18.908389+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `505b4f214` (only commit on `agent/DEV-2113`, 1 behind `main`, no main commits touch `view/pages/ReleasesList.vue` or its spec since).
+    - Fix is right: `submitDialog` and `confirmDelete` unlock once, when their own request is answered; `refreshAll()` now runs after, outside the try. Safe: `refreshAll` catches its own errors. Failed save still keeps form, values and error; failed delete keeps the dialog, as before.
+    - Delete dialog fix is the same flaw on the same page; in scope.
+    - `npx vitest run --config view/vitest.config.ts view/__tests__/ReleasesList.spec.ts`: 23 passed. With `main`'s `ReleasesList.vue`: the two-saves and two-deletes tests fail (2 failed), so they catch the bug.
+    - `npm run lint`: passed. `npm run test:changed`: 7 files, 11 tests passed.
+    - `worktree.ts create`: ran, nothing to install.
+    - UI: read the fix agent's before/after screenshots (24, light and dark, 1920/1440/390). Took my own after shots with a temporary smoke spec (removed): first save's refresh held, second save/delete held, Escape plus a click beside the dialog. Form and delete dialog stayed open and locked in all 12 shots, then closed and the list refreshed once the request was answered. No visual problems.
+    - No stray files, no second branch.
+  job: job-20261227T163355.120Z-28
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad25b02074e725e020d178aa91c2538805756567ef2e6a236ae141a16874dc555
+- attachment: release-delete-escape-while-saving-after-dark-1440.06ccce3b075e19bcb609505a0a7d8d06.png
+- attachment: release-delete-escape-while-saving-after-dark-1920.601bbf8b201cf0ff54deecc9dcee9ea0.png
+- attachment: release-delete-escape-while-saving-after-dark-390.9571f350de5e98ca21495da00fb9be41.png
+- attachment: release-delete-escape-while-saving-after-light-1440.397a797fd13e3fcdae40606a120cf7d0.png
+- attachment: release-delete-escape-while-saving-after-light-1920.be1498c91351ba906c6734c35ef9bdc0.png
+- attachment: release-delete-escape-while-saving-after-light-390.c7c66ffacd2f8884666d7f3f0000e74f.png
+- attachment: release-delete-escape-while-saving-before-dark-1440.ed7366c4d552a9d83ea737c248e229c3.png
+- attachment: release-delete-escape-while-saving-before-dark-1920.b83e25bed92c193fb1d8f067b3819593.png
+- attachment: release-delete-escape-while-saving-before-dark-390.1e0f57d05d9f486c30df4d12013fe4ab.png
+- attachment: release-delete-escape-while-saving-before-light-1440.a6dad861a67d0087d6f5256ca9f79e2b.png
+- attachment: release-delete-escape-while-saving-before-light-1920.e5a1829d50462619bf6cb8a57236d587.png
+- attachment: release-delete-escape-while-saving-before-light-390.46b9b77301bf00d9332080f189bc8399.png
+- attachment: release-form-escape-while-saving-after-dark-1440.c4fac0272dcb81b91cb73cfe7428a63f.png
+- attachment: release-form-escape-while-saving-after-dark-1920.dd27fd5ff017fccc34ce2476a485a692.png
+- attachment: release-form-escape-while-saving-after-dark-390.001d56484c9e116c729adbc7d33c4431.png
+- attachment: release-form-escape-while-saving-after-light-1440.3685b3e7c467dda287d65a70335fd898.png
+- attachment: release-form-escape-while-saving-after-light-1920.66f7c7388f7f1dcac7c44deed5a96508.png
+- attachment: release-form-escape-while-saving-after-light-390.60709b06e3e107d9e5b5121b638bf9ef.png
+- attachment: release-form-escape-while-saving-before-dark-1440.b0672e5db9a1349be563947594d753da.png
+- attachment: release-form-escape-while-saving-before-dark-1920.d569bbc78b0c6ac5587135a459b69853.png
+- attachment: release-form-escape-while-saving-before-dark-390.463da673a95ce1041f90f47db6b39cf6.png
+- attachment: release-form-escape-while-saving-before-light-1440.188b19ee61d8c9d65fbebb5f2466c697.png
+- attachment: release-form-escape-while-saving-before-light-1920.4ed2b74be744b9760eb7dd6fda74cbf4.png
+- attachment: release-form-escape-while-saving-before-light-390.6e96ca1323fe1f2ec9eddfc7246c6354.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad7c8b273b92439fd8a69a7aab35c740e3eb5aab813fcdc7289fccaeed038961a
 description: |-
   Found from the code while fixing DEV-2111 (the sprint form had the same flaw); not reproduced.
 
@@ -20,9 +102,9 @@ description: |-
 
   ## Done when
 
-  - [ ] While a release saves, the end of an earlier save's refresh leaves its form locked: Escape, a click beside it and Close keep it open, and it can't be sent twice.
-  - [ ] A successful save closes the form and refreshes; a failed save keeps the form, its values and the error, as now.
-  - [ ] A test for two saves with the first refresh held back; it fails before the fix. `submitModal` in `view/composables/sprints/useSprintDialogs.ts` shows the fix, `view/__tests__/useSprintDialogs.spec.ts` the test.
+  - [x] While a release saves, the end of an earlier save's refresh leaves its form locked: Escape, a click beside it and Close keep it open, and it can't be sent twice.
+  - [x] A successful save closes the form and refreshes; a failed save keeps the form, its values and the error, as now.
+  - [x] A test for two saves with the first refresh held back; it fails before the fix. `submitModal` in `view/composables/sprints/useSprintDialogs.ts` shows the fix, `view/__tests__/useSprintDialogs.spec.ts` the test.
 tags:
 - ui
 - spare
@@ -54,3 +136,172 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad25b02074e725e020d178aa91c2538805756567ef2e6a236ae141a16874dc555
+- at: 2026-12-27T16:32:12.959115+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:release-delete-escape-while-saving-after-dark-1440.06ccce3b075e19bcb609505a0a7d8d06.png
+- at: 2026-12-27T16:32:13.150556+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:release-delete-escape-while-saving-after-dark-1920.601bbf8b201cf0ff54deecc9dcee9ea0.png
+- at: 2026-12-27T16:32:13.349529+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:release-delete-escape-while-saving-after-dark-390.9571f350de5e98ca21495da00fb9be41.png
+- at: 2026-12-27T16:32:13.548293+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:release-delete-escape-while-saving-after-light-1440.397a797fd13e3fcdae40606a120cf7d0.png
+- at: 2026-12-27T16:32:13.824200+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:release-delete-escape-while-saving-after-light-1920.be1498c91351ba906c6734c35ef9bdc0.png
+- at: 2026-12-27T16:32:14.257950+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:release-delete-escape-while-saving-after-light-390.c7c66ffacd2f8884666d7f3f0000e74f.png
+- at: 2026-12-27T16:32:14.654643+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:release-delete-escape-while-saving-before-dark-1440.ed7366c4d552a9d83ea737c248e229c3.png
+- at: 2026-12-27T16:32:14.956337+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:release-delete-escape-while-saving-before-dark-1920.b83e25bed92c193fb1d8f067b3819593.png
+- at: 2026-12-27T16:32:15.254327+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:release-delete-escape-while-saving-before-dark-390.1e0f57d05d9f486c30df4d12013fe4ab.png
+- at: 2026-12-27T16:32:15.501911+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:release-delete-escape-while-saving-before-light-1440.a6dad861a67d0087d6f5256ca9f79e2b.png
+- at: 2026-12-27T16:32:15.765445+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:release-delete-escape-while-saving-before-light-1920.e5a1829d50462619bf6cb8a57236d587.png
+- at: 2026-12-27T16:32:16.033180+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:release-delete-escape-while-saving-before-light-390.46b9b77301bf00d9332080f189bc8399.png
+- at: 2026-12-27T16:32:16.264599+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:release-form-escape-while-saving-after-dark-1440.c4fac0272dcb81b91cb73cfe7428a63f.png
+- at: 2026-12-27T16:32:16.481048+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:release-form-escape-while-saving-after-dark-1920.dd27fd5ff017fccc34ce2476a485a692.png
+- at: 2026-12-27T16:32:16.652548+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:release-form-escape-while-saving-after-dark-390.001d56484c9e116c729adbc7d33c4431.png
+- at: 2026-12-27T16:32:16.842099+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:release-form-escape-while-saving-after-light-1440.3685b3e7c467dda287d65a70335fd898.png
+- at: 2026-12-27T16:32:17.017818+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:release-form-escape-while-saving-after-light-1920.66f7c7388f7f1dcac7c44deed5a96508.png
+- at: 2026-12-27T16:32:17.198480+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:release-form-escape-while-saving-after-light-390.60709b06e3e107d9e5b5121b638bf9ef.png
+- at: 2026-12-27T16:32:17.393072+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:release-form-escape-while-saving-before-dark-1440.b0672e5db9a1349be563947594d753da.png
+- at: 2026-12-27T16:32:17.563401+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:release-form-escape-while-saving-before-dark-1920.d569bbc78b0c6ac5587135a459b69853.png
+- at: 2026-12-27T16:32:17.734720+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:release-form-escape-while-saving-before-dark-390.463da673a95ce1041f90f47db6b39cf6.png
+- at: 2026-12-27T16:32:17.905733+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:release-form-escape-while-saving-before-light-1440.188b19ee61d8c9d65fbebb5f2466c697.png
+- at: 2026-12-27T16:32:18.071010+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:release-form-escape-while-saving-before-light-1920.4ed2b74be744b9760eb7dd6fda74cbf4.png
+- at: 2026-12-27T16:32:18.236548+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:release-form-escape-while-saving-before-light-390.6e96ca1323fe1f2ec9eddfc7246c6354.png
+- at: 2026-12-27T16:32:18.578167+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +3 -3 lines
+- at: 2026-12-27T16:32:31.982538+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-27T16:33:54.852156+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-27T16:35:40.007461+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad7c8b273b92439fd8a69a7aab35c740e3eb5aab813fcdc7289fccaeed038961a
+- at: 2026-12-27T16:39:19.201557+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, review-passed
+- at: 2026-12-27T16:39:28.262031+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, spare, review-passed
+    new: ui, spare
+- at: 2026-12-27T16:45:05.361743+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2117"]}'
+fix_provider: claude

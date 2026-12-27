@@ -1,12 +1,59 @@
 title: 'Spare pass (2026-12-25T07, round 77): repo health and quality for @localtaskrepo/lotar'
-status: InProgress
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-27T16:25:45.680726+00:00
-modified: 2026-12-27T16:28:10.178321+00:00
+modified: 2026-12-27T16:34:24.807867+00:00
 effort: 1.66pt
+relationships:
+  related:
+  - DEV-2117
+  - DEV-2118
+  - DEV-123
+  - DEV-1423
+comments:
+- date: 2026-12-27T16:34:15.330241+00:00
+  author: claude
+  text: |-
+    Two small bugs found and filed; no code changed, so there is nothing to commit or merge.
+
+    - **DEV-2117:** on the Tasks page, the "Set a field" and release dialogs stay open when the filter changes and still act on the old tasks. The other three bulk dialogs close. Confirmed with a temporary unit test (deleted again), not in a browser. The ticket also asks for the missing tests of both dialogs.
+    - **DEV-2118:** `lotar config normalize --write` deletes all comments in the config files without saying so, including the sync example `lotar init --workflow jira` just wrote. Reproduced in a scratch folder.
+    - **Security:** no open GitHub alerts, no known vulnerabilities in npm or Rust packages.
+    - **Dependencies:** minor updates are waiting for npm and Rust, plus majors of `mermaid` (13) and `typescript` (7, DEV-123). Left for your monthly pass.
+    - **Standards check (`repos.ts`) fails on three known points:** `AGENTS.md` is at its 8 KB limit, `.tasks/DEV/automation.yml` is 4 commits behind the standard, and DEV-1423 was due on 2026-12-24.
+    - **Also tried:** many CLI commands and about 40 REST calls in scratch folders, some help pages, and test coverage from CI. Nothing else worth a ticket.
+    - **Skills:** `security`, `major-upgrades` and `doc-drift` aren't installed, so I checked those areas by hand. `deslop` needs a code change to work on.
+    - **CI:** Quality Assurance, Coverage and CodeQL for the newest `main` commit (`e14b7a7a1`) were still running when I looked.
+
+    Filed: DEV-2117, DEV-2118
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: npx knip --max-issues 8
+      result: passed
+    - command: node scripts/repos.ts localtaskrepo/lotar
+      result: failed
+      reason: 3 known points, see comment
+    - command: node scripts/scorecard.ts --weeks 1
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: no code changed
+    - command: npm test
+      result: not_run
+      reason: no code changed
+    - command: npm run smoke
+      result: not_run
+      reason: no code changed
+    next: None here; the planner picks up DEV-2117 and DEV-2118
+  job: job-20261227T162548.188Z-16
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9d5b0008c6d57f3e52f20d5dcb7e130178ab4cbce2c6fdf57452cabdd997df7d
 description: |-
@@ -51,3 +98,27 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9d5b0008c6d57f3e52f20d5dcb7e130178ab4cbce2c6fdf57452cabdd997df7d
+- at: 2026-12-27T16:34:04.550935+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2117"]}'
+- at: 2026-12-27T16:34:05.995179+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2118"]}'
+- at: 2026-12-27T16:34:15.700659+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-1423"]}'
+- at: 2026-12-27T16:34:24.807867+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

@@ -1,0 +1,135 @@
+title: lotar config normalize --write deletes every comment in the config files without saying so, also the sync example lotar init just wrote
+status: Reviewing
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@review'
+created: 2026-12-27T16:34:05.544966+00:00
+modified: 2026-12-27T16:44:17.478189+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2116
+  - DEV-1588
+comments:
+- date: 2026-12-27T16:44:07.375966+00:00
+  author: claude
+  text: |-
+    `lotar config normalize` now says when a rewrite removes a file's comments.
+
+    - Preview: `Would drop the comments from project:DEM`; with `--write`: `Dropped the comments from project:DEM`. One line per file, next to the unknown-key warnings, on stderr.
+    - No warning for an unchanged file, a `#` inside a value (color, quoted or block text), or the short comment lotar writes itself for a defaults-only config.
+    - `--format json`: the preview has a new field `drops_comments` per file; stdout stays valid JSON.
+    - Help: `docs/help/config.md` (`### normalize`) says `--write` removes comments and points to `config set`; `docs/help/templates.md` says it too.
+    - How it tells comments from values: `comments()` in `crates/lotar-core/src/utils/yaml.rs` changes the text after a `#` and asks the YAML parser whether any value changed.
+    - Tests: `dev2118_normalize_comments_test.rs`, with the `--workflow jira` config; its three tests failed before the fix.
+    - No overlap with `main`; no other running thread touches these files.
+  report:
+    commits:
+    - hash: 8280f868f
+      what: normalize warns when it drops comments
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: 'cargo nextest run (244 targeted: dev2118, yaml, normaliz, dev1934, dev2028, config_, help)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261227T163425.677Z-31
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0042877660ce0740cba2b1537bce4cd550edf572ae83ba9912ab76e8945a5c49
+description: |-
+  `lotar config normalize` names each unknown key it would drop, but not that all comments go. After `lotar init --workflow jira`, the commented sync example that init appended to the project's config is gone, and the output only says "Normalized". Found in spare pass DEV-2116 (2026-12-27).
+
+  ## How to see it
+
+  In an empty folder, with 0.18.0-next.63:
+
+  1. `lotar init --project Demo --prefix DEM --workflow jira`: `.tasks/DEM/config.yml` has 16 lines with a `#`.
+  2. `lotar config normalize`: shows the new YAML, no word about comments.
+  3. `lotar config normalize --write`: "Normalized project:DEM", and no comment is left.
+
+  `docs/help/config.md` says that comments are not kept, but only in a paragraph far below the `### normalize` section. `lotar config set` keeps them. Dropping comments stays as documented (DEV-1588); this ticket is about saying it.
+
+  ## Done when
+
+  - [x] For each file with comments that the rewrite would lose, `normalize` warns "Would drop …" without `--write` and "Dropped …" with it, next to the unknown-key warnings (`crates/lotar-lib/src/cli/handlers/config/normalize.rs`).
+  - [x] No such warning for a file without comments, for an unchanged file, or for a `#` inside a value (such as a color).
+  - [x] With `--format json`, stdout stays valid JSON; if a field is added for this, the help describes it.
+  - [x] The `### normalize` section of `docs/help/config.md` says that `--write` removes comments.
+  - [x] A test with the `--workflow jira` config fails before the fix.
+tags:
+- cli
+- spare
+history:
+- at: 2026-12-27T16:34:06.492559+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1588"]}'
+- at: 2026-12-27T16:34:07.247292+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T16:34:25.163908+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-27T16:34:25.411283+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T16:39:51.821130+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T16:39:53.132263+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0042877660ce0740cba2b1537bce4cd550edf572ae83ba9912ab76e8945a5c49
+- at: 2026-12-27T16:44:06.173319+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T16:44:06.442132+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T16:44:06.659025+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T16:44:06.932601+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T16:44:07.160832+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T16:44:17.478189+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

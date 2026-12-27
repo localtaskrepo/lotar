@@ -1,0 +1,61 @@
+title: 'Task panel: a title or description typed while a comment is being sent is lost when the answer arrives'
+status: InProgress
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T16:34:37.706121+00:00
+modified: 2026-12-27T16:44:58.903711+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2114
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae5bbe1c1c4118ef2103fdf2e98465398a10e903f417662fc066fa763f9f7c8fd
+description: |-
+  Found while fixing DEV-2114; reproduced with a temporary unit test (since deleted), not in a browser.
+
+  ## Cause
+
+  `applyResponse` in `view/composables/useTaskComments.ts` copies the answer into the task and calls `applyTask`, which overwrites every form field, unsaved ones too. It runs for a new, edited, deleted or restored comment and for an answered question. Field saves already avoid this (`preserveUnsaved`, DEV-301); references and archiving use `mergeServerTask`.
+
+  Likely fix: use `mergeServerTask` for comment answers as well, without the `Object.assign` before it (it needs the old snapshot to see what is unsaved). Check that relationships, which the merge doesn't refresh, stay right.
+
+  ## Done when
+
+  - [ ] Title, description or another field changed and not yet saved while a comment request runs keeps the user's value when the answer arrives.
+  - [ ] Unchanged fields take the answer's values, as now.
+  - [ ] A field changed by the user and also different in the answer shows the usual conflict choice (DEV-263).
+  - [ ] The new comment, edit or answer shows at once, as now, and `view/__tests__/TaskPanel.commentDraftRace.spec.ts` and `TaskPanel.switchRace.spec.ts` pass.
+  - [ ] A unit test with a held-back answer fails before the fix.
+tags:
+- ui
+- spare
+history:
+- at: 2026-12-27T16:34:39.022203+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T16:35:15.983193+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-27T16:35:16.244930+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T16:44:57.477722+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T16:44:58.903711+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae5bbe1c1c4118ef2103fdf2e98465398a10e903f417662fc066fa763f9f7c8fd
