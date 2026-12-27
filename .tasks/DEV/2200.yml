@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T23:31:49.233301+00:00
-modified: 2026-12-28T00:05:51.491919+00:00
+modified: 2026-12-28T00:34:53.614908+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -83,6 +83,38 @@ comments:
       result: passed
       reason: new DEV-2200 spec passed on both parallel runs; existing DEV-464 spec failed under parallel load (fseventsd/LOCA-1643) and passed alone in 1.6s
   job: job-20261228T000030.772Z-8
+- date: 2026-12-28T00:34:47.587974+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2200` is in `main`.
+
+    - Rebase onto `main` changed nothing (`afa4f8c39a82`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 17 min on `afa4f8c39a82`: https://github.com/localtaskrepo/lotar/actions/runs/52192814794
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2200` onto `main` (`a5847a81ce7d`): `7010359fb1e9`
+    - The CI run passed on `afa4f8c39a82`, and the rebase onto `main` was clean: `7010359fb1e9` landed without a new run
+    - Fast-forwarded `main` to `7010359fb1e9`
+    - Amended the pending `.tasks` changes into the merged commit: `d7e2a7bec355`
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/1523.yml
+     M .tasks/DEV/2180.yml
+    ```
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: d7e2a7bec
+      what: 'DEV-2200 Web Releases page: dragging a ticket from one release to another also takes it out of a third, already shipped release'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52192814794, on `afa4f8c39a82` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52192814794, on `afa4f8c39a82` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52192814794, on `afa4f8c39a82` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4473ab139cb4e5d31773f229cb232ce842a4d5b14a38695e67306142f5bfd9e3
 - attachment: releases-after-dark-1440.a5ba1827353775052329bf367e159130.png
@@ -124,6 +156,7 @@ tags:
 - releases
 - ui
 - spare
+- live-pending
 history:
 - at: 2026-12-27T23:32:03.115982+00:00
   actor: claude
@@ -280,4 +313,10 @@ history:
   - field: tags
     old: releases, ui, spare, review-passed
     new: releases, ui, spare
+- at: 2026-12-28T00:34:53.614908+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: releases, ui, spare
+    new: releases, ui, spare, live-pending
 fix_provider: claude

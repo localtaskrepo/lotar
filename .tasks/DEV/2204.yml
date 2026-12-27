@@ -1,16 +1,48 @@
 title: A mistyped --tasks-dir creates an empty .tasks folder and answers 'No tasks found'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T23:48:55.141492+00:00
-modified: 2026-12-28T00:15:51.351363+00:00
+modified: 2026-12-28T00:34:03.271526+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1825
   - DEV-2203
+comments:
+- date: 2026-12-28T00:33:29.035736+00:00
+  author: claude
+  text: |-
+    A mistyped `--tasks-dir` or `LOTAR_TASKS_DIR` is now an error that names the path, and no folder is created. Commit `62858b745`.
+
+    - **Refused (exit 1, `verify` 2; text and JSON):** every command that reads or changes an existing workspace, also when the path is a file.
+    - **Still create the folder:** `add`, `init`, `config init`, `config set`, `scan`, `sprint create`, `release create`, `serve`, `mcp`. A `--dry-run` creates nothing.
+    - **Ticket ID given:** the error names the tasks folder that has the ID's project: the workspace you are in, or a repo registered there or in `~/.lotar`.
+    - **Existing empty folder:** works as before; `list` says that it holds no project.
+    - **Where:** `Commands::missing_tasks_dir` in `crates/lotar-lib/src/cli/mod.rs` sorts the commands, `workspace.rs` refuses. Docs updated, also both `precedence.md` pages and `docs/developers/environment.md`.
+    - **Old tests changed:** six cases in four files read a missing folder and expected it to be created: `relative_path_parent_search_test`, `project_integration_test`, `config_integration_test`, `global_options_consistency_test`.
+    - **Not covered:** the stray empty folders in `~/Development` are untouched, as asked. `show` and `status` there still say "not found", and name the right repo only if `~/.lotar` registers it.
+    - **Overlap:** none; `main` changed none of these files and merges cleanly.
+  report:
+    commits:
+    - hash: 62858b745
+      what: refuse a missing tasks folder
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: nextest dev2204_missing_tasks_dir_test (5 of 7 failed before the fix)
+      result: passed
+    - command: nextest every test file that sets the tasks folder (2184 tests; 2 outdated ones updated and rerun)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites (test:agent, smoke)
+      result: not_run
+      reason: the merge runs them
+    next: Merge agent/DEV-2204
+  job: job-20261227T235735.525Z-4
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa21e0b39ad7d6ce55fc6506493f8dbde2dd4f0b1bd6ae83139f1a3a630ff10eb
 description: |-
@@ -31,13 +63,13 @@ description: |-
 
   ## Done when
 
-  - [ ] Commands that read (`list`, `show`, `stats`, `config show`, `agent queue`, `agent list-jobs` and the others) with a missing `--tasks-dir` or `LOTAR_TASKS_DIR` exit non-zero, name the path and create nothing, in text and JSON
-  - [ ] Commands that change an existing ticket (`status`, `comment`, `task edit` and the others) do the same
-  - [ ] When a registered repo owns the ID's prefix, the error for a ticket ID names that repo's tasks folder
-  - [ ] Commands that start a workspace (`add`, project init, config writes) still create the folder
-  - [ ] An existing but empty tasks folder still works; `list` there says that the folder holds no project
-  - [ ] `docs/help/cli-tour.md`, `docs/help/main.md` and `docs/help/environment.md` no longer say that every missing path is created
-  - [ ] A test fails before the fix and passes after it
+  - [x] Commands that read (`list`, `show`, `stats`, `config show`, `agent queue`, `agent list-jobs` and the others) with a missing `--tasks-dir` or `LOTAR_TASKS_DIR` exit non-zero, name the path and create nothing, in text and JSON
+  - [x] Commands that change an existing ticket (`status`, `comment`, `task edit` and the others) do the same
+  - [x] When a registered repo owns the ID's prefix, the error for a ticket ID names that repo's tasks folder
+  - [x] Commands that start a workspace (`add`, project init, config writes) still create the folder
+  - [x] An existing but empty tasks folder still works; `list` there says that the folder holds no project
+  - [x] `docs/help/cli-tour.md`, `docs/help/main.md` and `docs/help/environment.md` no longer say that every missing path is created
+  - [x] A test fails before the fix and passes after it
 
   Leave the stray folders above alone; deleting them is not part of this ticket.
 tags:
@@ -76,3 +108,44 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa21e0b39ad7d6ce55fc6506493f8dbde2dd4f0b1bd6ae83139f1a3a630ff10eb
+- at: 2026-12-28T00:33:27.429823+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -7 lines
+- at: 2026-12-28T00:33:39.432747+00:00
+  actor: claude
+  changes:
+  - field: comment#1
+    old: |-
+      A mistyped `--tasks-dir` or `LOTAR_TASKS_DIR` is now an error that names the path, and no folder is created.
+
+      - **Refused (exit 1, `verify` 2; text and JSON):** every command that reads or changes an existing workspace, also when the path is a file.
+      - **Still create the folder:** `add`, `init`, `config init`, `config set`, `scan`, `sprint create`, `release create`, `serve`, `mcp`. Their `--dry-run` creates nothing.
+      - **Ticket ID given:** the error names the tasks folder that has the ID's project: the workspace you are in, or a repo registered there or in `~/.lotar`.
+      - **Existing empty folder:** works as before; `list` says that it holds no project.
+      - **Where:** `Commands::missing_tasks_dir` in `crates/lotar-lib/src/cli/mod.rs` sorts the commands, `workspace.rs` refuses. Docs updated, also both `precedence.md` pages and `docs/developers/environment.md`.
+      - **Old tests changed:** four expected `config show` to create the folder, one in each of `relative_path_parent_search_test`, `project_integration_test` (two cases each), `config_integration_test` and `global_options_consistency_test`.
+      - **Not covered:** the stray empty folders in `~/Development` are untouched, as asked. `show` and `status` there still say "not found", and name the right repo only if `~/.lotar` registers it.
+      - **Overlap:** none; `main` changed none of these files and merges cleanly.
+    new: |-
+      A mistyped `--tasks-dir` or `LOTAR_TASKS_DIR` is now an error that names the path, and no folder is created. Commit `62858b745`.
+
+      - **Refused (exit 1, `verify` 2; text and JSON):** every command that reads or changes an existing workspace, also when the path is a file.
+      - **Still create the folder:** `add`, `init`, `config init`, `config set`, `scan`, `sprint create`, `release create`, `serve`, `mcp`. A `--dry-run` creates nothing.
+      - **Ticket ID given:** the error names the tasks folder that has the ID's project: the workspace you are in, or a repo registered there or in `~/.lotar`.
+      - **Existing empty folder:** works as before; `list` says that it holds no project.
+      - **Where:** `Commands::missing_tasks_dir` in `crates/lotar-lib/src/cli/mod.rs` sorts the commands, `workspace.rs` refuses. Docs updated, also both `precedence.md` pages and `docs/developers/environment.md`.
+      - **Old tests changed:** six cases in four files read a missing folder and expected it to be created: `relative_path_parent_search_test`, `project_integration_test`, `config_integration_test`, `global_options_consistency_test`.
+      - **Not covered:** the stray empty folders in `~/Development` are untouched, as asked. `show` and `status` there still say "not found", and name the right repo only if `~/.lotar` registers it.
+      - **Overlap:** none; `main` changed none of these files and merges cleanly.
+- at: 2026-12-28T00:34:03.271526+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

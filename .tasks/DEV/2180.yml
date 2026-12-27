@@ -1,17 +1,18 @@
 title: 'Web ticket panel: the Relationships, Timeline, Commits and References tabs can''t be opened on an archived or deleted ticket'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T22:29:56.682594+00:00
-modified: 2026-12-28T00:26:01.787782+00:00
+modified: 2026-12-28T00:29:41.269247+00:00
 effort: 2.28pt
 relationships:
   depends_on:
   - DEV-2179
   related:
   - DEV-2178
+  - DEV-1523
 comments:
 - date: 2026-12-27T23:47:38.034794+00:00
   author: claude
@@ -115,6 +116,16 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52192687256, on `afc22d9dabd4` before a clean rebase'
+- date: 2026-12-28T00:27:34.405577+00:00
+  author: automation
+  text: DEV-2180 is on main (`@localtaskrepo/lotar` at `a5847a81c`, `step lotar` at `7010359fb`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: a5847a81ce7d75f399f58787d148154872b96c1b
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adac74c63dfe8d3933ec1ef6734ff539db86f55bec48fc8738abe94c77bf2ab99
 - attachment: panel-archived-fields-after-dark-1440.fc7c450f837efcdbd837bdf1fa01407a.png
@@ -238,6 +249,8 @@ references:
 - attachment: large-archived-before-light-1920.c65bca6a7f327a39d3e35d923e1fa92c.png
 - attachment: large-archived-before-light-390.7a918e99d1cd63509db5401070f0373c.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aca684b1b34de6ee5dce123ddf9bed564af6ddd77ee1794c64e1f0b5791627ef5
+releases:
+- 34
 description: |-
   On an archived or a soft-deleted ticket, all five tabs of the web panel are disabled, so only the comments can be read. To see the ticket's links, history, commits or references you must unarchive or restore it first.
 
@@ -416,5 +429,33 @@ history:
   changes:
   - field: tags
     old: ui, spare
+    new: ui, spare, live-pending
+- at: 2026-12-28T00:27:32.567724+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-28T00:27:36.463392+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-28T00:27:39.992294+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-pending
+    new: ui, spare, live-closing
+- at: 2026-12-28T00:27:41.806191+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-28T00:29:41.269247+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-closing
     new: ui, spare, live-pending
 fix_provider: claude

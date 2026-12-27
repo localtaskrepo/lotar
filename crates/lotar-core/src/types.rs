@@ -8,7 +8,12 @@ fn normalize_token(input: &str) -> String {
 }
 
 pub fn canonical_key(input: &str) -> String {
-    input.trim().to_ascii_lowercase().replace([' ', '_', '-'], "")
+    input.trim().to_lowercase().replace([' ', '_', '-'], "")
+}
+
+/// Equality without letter case, also of non-English letters (`Örs`, `örs`).
+fn eq_letters(a: &str, b: &str) -> bool {
+    a.eq_ignore_ascii_case(b) || (!(a.is_ascii() && b.is_ascii()) && a.to_lowercase() == b.to_lowercase())
 }
 
 /// Case-, space-, underscore-, and hyphen-insensitive equality for enum-like
@@ -36,7 +41,7 @@ impl TaskStatus {
     }
 
     pub fn eq_ignore_case<S: AsRef<str>>(&self, other: S) -> bool {
-        self.0.eq_ignore_ascii_case(other.as_ref())
+        eq_letters(&self.0, other.as_ref())
     }
 
     pub fn parse_with_config(raw: &str, config: &crate::config::types::ResolvedConfig) -> Result<Self, String> {
@@ -127,7 +132,7 @@ impl TaskType {
     }
 
     pub fn eq_ignore_case<S: AsRef<str>>(&self, other: S) -> bool {
-        self.0.eq_ignore_ascii_case(other.as_ref())
+        eq_letters(&self.0, other.as_ref())
     }
 
     /// An Epic groups child tickets: it is planned, not worked, and lotar
@@ -183,7 +188,7 @@ impl FromStr for TaskType {
 
 impl Ord for TaskType {
     fn cmp(&self, other: &Self) -> Ordering {
-        self.0.to_ascii_lowercase().cmp(&other.0.to_ascii_lowercase())
+        self.0.to_lowercase().cmp(&other.0.to_lowercase())
     }
 }
 
@@ -207,7 +212,7 @@ impl Priority {
     }
 
     pub fn eq_ignore_case<S: AsRef<str>>(&self, other: S) -> bool {
-        self.0.eq_ignore_ascii_case(other.as_ref())
+        eq_letters(&self.0, other.as_ref())
     }
 
     pub fn is_empty(&self) -> bool {
