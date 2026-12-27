@@ -80,20 +80,19 @@ function parseDurationParts(value: string | null | undefined): { days: number; m
     let matched = false
     let match: RegExpExecArray | null
     while ((match = pattern.exec(text)) !== null) {
-        matched = true
         const amount = Number.parseFloat(match[1] ?? '')
         if (!Number.isFinite(amount)) continue
         const unitRaw = match[2] ?? ''
         const unitMs = DURATION_UNIT_MS[unitRaw] ?? DURATION_UNIT_MS[unitRaw.replace(/s$/, '')]
         if (!unitMs) continue
+        matched = true
         if (unitMs >= DAY_MS) days += (amount * unitMs) / DAY_MS
         else ms += amount * unitMs
     }
-    if (!matched || days * DAY_MS + ms <= 0) return null
-    return { days, ms }
+    return matched ? { days, ms } : null
 }
 
-/** Total milliseconds of a duration like "2w 3d"; null when nothing positive parses. */
+/** Total milliseconds of a duration like "2w 3d"; 0 for "0h", null when nothing parses. */
 export function parseDurationToMs(value: string | null | undefined): number | null {
     const parts = parseDurationParts(value)
     return parts ? parts.days * DAY_MS + parts.ms : null
@@ -109,11 +108,11 @@ function addLocalDays(timestamp: number, days: number): number {
 /**
  * `start` plus a plan length. Weeks and days count calendar days, so "1w"
  * from 09:00 ends at 09:00 even across a daylight-saving change; hours and
- * minutes are elapsed time. Null when the length does not parse.
+ * minutes are elapsed time. Null when the length is zero or does not parse.
  */
 export function addPlanLength(start: number, value: string | null | undefined): number | null {
     const parts = parseDurationParts(value)
-    if (!parts || !Number.isFinite(start)) return null
+    if (!parts || parts.days + parts.ms <= 0 || !Number.isFinite(start)) return null
     const wholeDays = Math.trunc(parts.days)
     return addLocalDays(start, wholeDays) + (parts.days - wholeDays) * DAY_MS + parts.ms
 }

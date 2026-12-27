@@ -1,0 +1,74 @@
+title: lotar stats and Insights count the tags infra and Infra as two, also custom field values, where lotar list finds both
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T22:42:55.189191+00:00
+modified: 2026-12-27T22:43:29.394073+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-2183
+  - DEV-2158
+  - DEV-1930
+  - DEV-1759
+description: |-
+  `lotar stats` splits a tag or a custom field value by letter case (`Infra`, `infra`, `INFRA`), where `lotar list tag:infra` finds all of them. DEV-1930 fixed this for status, priority and type, DEV-2158 for people. Found in the spare pass DEV-2183 with `0.18.0-next.68`, in a scratch repository.
+
+  ## What happens
+
+  Three tickets, tagged `Infra`, `infra` and `INFRA`, with `component` set to `UI`, `ui` and `Ui`:
+
+  | Command | Output |
+  | --- | --- |
+  | `lotar list tag:infra`, `lotar list component=ui` | all 3 tickets |
+  | `lotar stats tags`, `lotar stats distribution --field tag` | `1  INFRA`, `1  Infra`, `1  infra` |
+  | `lotar stats custom-field --field component` | `1  UI`, `1  Ui`, `1  ui` |
+  | `lotar stats effort --by tag`, `--by field:component` | one row per spelling |
+
+  People with a non-English letter are still split too: with assignees `Örs` and `örs`, `lotar list assignee:örs` finds both tickets, but `lotar stats effort --by assignee` prints `2.00h  örs` and `1.00h  Örs`.
+
+  Read in the code, not tried in a browser: Insights "Scope by tag" (Planning) and Overview's open work by tag group by the exact tag, while a click on a row opens the list for that tag in any letter case. So a row that says 1 would open 3 tickets. `GET /api/tasks/list?tags=INFRA` returned all 3.
+
+  ## Cause
+
+  - `Spellings::configured` (`crates/lotar-lib/src/cli/handlers/stats/common.rs`) returns `None` for tags and custom fields; `tags.rs`, `distribution.rs`, `custom.rs` and `effort.rs` in that folder then count the raw text.
+  - `Spellings::of` (`crates/lotar-lib/src/services/spellings.rs`) folds with `to_ascii_lowercase`, so `Ö` and `ö` stay apart.
+  - `openByTag` in `view/components/insights/insightsContext.ts` groups by `task.tags` as sent by `services/insights.rs`.
+
+  ## Done when
+
+  - [ ] `lotar stats tags`, `stats distribution --field tag` and `stats effort --by tag` count tags that differ only in letter case as one, in the spelling of the project's `issue.tags`; a tag not listed there (or with the wildcard `*`) takes the spelling of the ticket changed last, as DEV-1930 does.
+  - [ ] `lotar stats custom-field --field <name>` and `stats effort --by <name>` or `--by field:<name>` do the same for text values, in the spelling of the ticket changed last. Values of a `version` field keep their order and grouping.
+  - [ ] A ticket that holds two spellings of one tag (`Infra, infra`), or of one item in a list value, counts once in that row.
+  - [ ] Statuses, priorities, types and people that differ only in the case of a non-English letter (`Örs`, `örs`) count as one, in `lotar stats` and Insights. `@fix` stays apart from a person named `fix`.
+  - [ ] Insights: "Scope by tag" and Overview's open work by tag have one row per tag, and its count equals the open tickets the click opens. Checked in a browser.
+  - [ ] Tickets still keep both spellings when saved (DEV-1759), and reading rewrites no file.
+  - [ ] Failing tests come first; `docs/help/stats.md` says how tags and custom field values are counted.
+tags:
+- stats
+- ui
+- spare
+history:
+- at: 2026-12-27T22:42:56.021175+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1759"]}'
+- at: 2026-12-27T22:42:56.807636+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-27T22:43:29.154429+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: stats, ui
+    new: stats, ui, spare
+- at: 2026-12-27T22:43:29.394073+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

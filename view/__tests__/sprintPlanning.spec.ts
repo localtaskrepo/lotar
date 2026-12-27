@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { nextTick } from 'vue'
+import { nextTick, ref } from 'vue'
 import type { SprintListItem, TaskDTO } from '../api/types'
+import { useSprintWindow } from '../composables/sprints/useSprintWindow'
 import { useSprintForm } from '../composables/useSprintForm'
 import {
     addPlanLength,
@@ -28,6 +29,14 @@ describe('sprintPlanning', () => {
         expect(parseDurationToMs('')).toBeNull()
     })
 
+    it('reads a zero duration, but not as a plan length', () => {
+        for (const zero of ['0h', '0d', '0 weeks']) {
+            expect(parseDurationToMs(zero), zero).toBe(0)
+            expect(addPlanLength(Date.now(), zero), zero).toBeNull()
+        }
+        expect(parseDurationToMs('0 fortnights')).toBeNull()
+    })
+
     it('formats plan lengths and elapsed times', () => {
         const start = new Date(2026, 5, 1, 9, 0).getTime()
         expect(planLengthBetween(start, start + 15 * DAY + 2 * HOUR)).toBe('2w 1d 2h')
@@ -51,6 +60,31 @@ describe('sprintPlanning', () => {
         expect(parseNumberInput(' 12 ')).toBe(12)
         expect(parseNumberInput('')).toBeNull()
         expect(parseNumberInput('abc')).toBeNull()
+    })
+})
+
+describe('start delay of a late sprint', () => {
+    const delay = (overdue_after: string | null, fallback = '', late = 7 * DAY) => {
+        const sprint = { id: 1, planned_start: new Date(Date.now() - late).toISOString(), overdue_after }
+        const { startDelayLookup } = useSprintWindow(ref([sprint as SprintListItem]), ref({ overdue_after: fallback }))
+        return startDelayLookup.value.get(1)
+    }
+
+    it('is danger as soon as a grace period of zero applies', () => {
+        for (const zero of ['0h', '0d']) {
+            expect(delay(zero), zero).toMatchObject({ severity: 'danger', limitLabel: zero })
+            expect(delay(null, zero), `default ${zero}`).toMatchObject({ severity: 'danger', limitLabel: zero })
+        }
+        expect(delay('0h', '4w')?.severity).toBe('danger')
+        expect(delay('0h', '', -HOUR)).toBeUndefined()
+    })
+
+    it('is a warning within the grace period, without one, or when it cannot be read', () => {
+        expect(delay('1h')?.severity).toBe('danger')
+        expect(delay('2w')?.severity).toBe('warning')
+        expect(delay('2w', '0h')?.severity).toBe('warning')
+        expect(delay(null)).toMatchObject({ severity: 'warning', limitLabel: undefined })
+        expect(delay('soon')?.severity).toBe('warning')
     })
 })
 
