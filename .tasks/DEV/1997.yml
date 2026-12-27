@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T05:36:56.303046+00:00
-modified: 2026-12-27T05:57:25.396957+00:00
+modified: 2026-12-27T06:16:11.333875+00:00
 effort: 2.23pt
 relationships:
   related:
@@ -58,6 +58,33 @@ comments:
     - **UI:** the ticket is tagged `web-ui`, but the diff changes no page, component or style, so there are no screenshots and I took none. The smoke test checks that an empty row still shows for each configured field.
     - No findings, no tickets filed. The worktree is unchanged.
   job: job-20261227T055407.871Z-3
+- date: 2026-12-27T06:16:09.492462+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1997` is in `main`.
+
+    - Rebased `agent/DEV-1997` onto `main` (`8d2bd8c3487a`): `fc0ae09deac6`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 18 min on `fc0ae09deac6`: https://github.com/localtaskrepo/lotar/actions/runs/52065788139
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1997` onto `main` (`4b7fdc28fae0`): `c4a353214dbd`
+    - The CI run passed on `fc0ae09deac6`, and the rebase onto `main` was clean: `c4a353214dbd` landed without a new run
+    - Fast-forwarded `main` to `c4a353214dbd`
+    - Amended the pending `.tasks` changes into the merged commit: `90741d237172`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 90741d237
+      what: 'DEV-1997 Web task panel saves every unset custom field as empty text: tabbing through one field changes the ticket, and so does creating one'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52065788139, on `fc0ae09deac6` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52065788139, on `fc0ae09deac6` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52065788139, on `fc0ae09deac6` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5748c38de6890376e8ddf63d5d0b85303ac0ff5bcb7130d7d78b3c82a5776607
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2f592b0c2870ffc5e759bb6bb385621a6ef91fb2adf6892d71031b3c1cf044a0
@@ -89,6 +116,7 @@ description: |-
 tags:
 - web-ui
 - spare
+- live-pending
 history:
 - at: 2026-12-27T05:36:59.440704+00:00
   actor: claude
@@ -202,4 +230,10 @@ history:
   - field: tags
     old: web-ui, spare, review-passed
     new: web-ui, spare
+- at: 2026-12-27T06:16:11.333875+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: web-ui, spare
+    new: web-ui, spare, live-pending
 fix_provider: claude

@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-27T05:18:20.472095+00:00
-modified: 2026-12-27T05:55:42.809119+00:00
+modified: 2026-12-27T06:16:23.467154+00:00
 effort: 2.24pt
 relationships:
   depends_on:
@@ -60,6 +60,7 @@ comments:
   job: job-20261227T055118.131Z-32
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af07b18bed1e35528aa7f5470910f54fd406c3583c5e01690706f28fc9d6500d0
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaa9e60afcaec1540823daab510722346402cdac40ba3be79332bdf308d85dea8
 description: |-
   A Jira custom field with paragraph text (kind `textarea`) doesn't sync. Found while working on DEV-1988, by reading the code and Jira's docs; not tried on a real Jira site.
 
@@ -152,4 +153,9 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-27T06:16:23.467154+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaa9e60afcaec1540823daab510722346402cdac40ba3be79332bdf308d85dea8
 fix_provider: claude

@@ -1,11 +1,10 @@
 title: Activity feed lists a ticket's whole history again when it is archived or moved to another project, and a move twice
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T05:27:12.086548+00:00
-modified: 2026-12-27T06:14:17.790246+00:00
+modified: 2026-12-27T06:16:36.300054+00:00
 effort: 2.23pt
 relationships:
   related:
@@ -13,6 +12,7 @@ relationships:
   - DEV-1995
   - DEV-1840
   - DEV-1953
+  - DEV-1523
 comments:
 - date: 2026-12-27T05:34:33.424450+00:00
   author: claude
@@ -79,9 +79,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52065414801'
+- date: 2026-12-27T06:16:31.562131+00:00
+  author: automation
+  text: DEV-1994 is on main (`@localtaskrepo/lotar` at `4b7fdc28f`, `step lotar` at `90741d237`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 4b7fdc28fae0d6878405c9e642c0f2fc19f1a299
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aba393d5d9dfe80857c257e1716b34e1ca6516e4134e50c040966431f24ff1e4c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abc88ce25430a531480138ce9a0aa619590d148a20bba30f571131c3f397460d7
+releases:
+- 34
 description: |-
   When a ticket is archived or moved to another project and that is committed, the activity feed (`GET /api/activity/feed`, the web UI's activity drawer) lists the ticket's **whole earlier history again** under the archive or move commit. An archive of many tickets fills the feed's limit with old changes. A move is also listed twice, once under the old ID and once under the new one.
 
@@ -108,7 +120,6 @@ description: |-
 tags:
 - web
 - spare
-- live-pending
 history:
 - at: 2026-12-27T05:27:14.477408+00:00
   actor: claude
@@ -191,4 +202,37 @@ history:
   - field: tags
     old: web, spare, job-paused
     new: web, spare, live-pending
+- at: 2026-12-27T06:16:31.190817+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T06:16:31.939893+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T06:16:32.545344+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web, spare, live-pending
+    new: web, spare, live-closing
+- at: 2026-12-27T06:16:34.127458+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T06:16:35.909561+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T06:16:36.300054+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web, spare, live-closing
+    new: web, spare
 fix_provider: claude
