@@ -1,15 +1,75 @@
 title: 'Link references: a javascript: address with a tab in it passes the check, and the task panel uses stored links unchecked'
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T02:50:00.772532+00:00
-modified: 2026-12-27T03:09:30.617216+00:00
+modified: 2026-12-27T03:11:27.789414+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1955
+comments:
+- date: 2026-12-27T03:10:56.219335+00:00
+  author: claude
+  text: |-
+    **A script link can't be added in any spelling now, and one already in a ticket file shows as plain text you can remove.**
+
+    - **Adding** (CLI, REST, MCP): `javascript:`, `data:` and `vbscript:` are refused, also with tabs, line breaks or leading control characters. `https:`, `http:`, `mailto:`, app links and plain text still work.
+    - **Web:** both places that show links are covered: the Links list and the References tab. The ticket named only the first. The text shown is the full stored link; before, the list showed just `alert(1)`.
+    - **Also fixed:** the remove button in the Links list did nothing for any link that wasn't `http(s)`, such as `mailto:`. Removing also works now when the file stores spaces around the link.
+    - **Unchanged:** ticket files load and `lotar show` prints such a link as before. `lotar verify` still doesn't mention one; the ticket didn't ask for that.
+    - The tests for refusing, showing and removing failed before the fix. Docs: `docs/help/task.md`, `docs/openapi.json`.
+    - No overlap with `main`, and no other thread was running.
+    - Screenshots:
+      - [panel-attachments-after-dark-1440](attachment:panel-attachments-after-dark-1440.fbbe6004a07421ad9233956fa60483b3.png)
+      - [panel-attachments-after-dark-1920](attachment:panel-attachments-after-dark-1920.219a209aea74bb54768e485a2cbabad0.png)
+      - [panel-attachments-after-dark-390](attachment:panel-attachments-after-dark-390.c6916fb0179f2fd450b3edf241358dc6.png)
+      - [panel-attachments-after-light-1440](attachment:panel-attachments-after-light-1440.e46f393a4e674462d8cf55037806a20a.png)
+      - [panel-attachments-after-light-1920](attachment:panel-attachments-after-light-1920.0bea4f537885210dc89798a1d02ad099.png)
+      - [panel-attachments-after-light-390](attachment:panel-attachments-after-light-390.4b233979d6d1746a631009eb5f0e530b.png)
+      - [panel-attachments-before-dark-1440](attachment:panel-attachments-before-dark-1440.8acd1adbe9e41840359af8dc91dbec4c.png)
+      - [panel-attachments-before-dark-1920](attachment:panel-attachments-before-dark-1920.b9acc36873ec76371cac898ba5506810.png)
+      - [panel-attachments-before-dark-390](attachment:panel-attachments-before-dark-390.4861e0c35f428e4f8d0e13030c83b003.png)
+      - [panel-attachments-before-light-1440](attachment:panel-attachments-before-light-1440.b5daf3a6290e29afaaa57f6a4f737204.png)
+      - [panel-attachments-before-light-1920](attachment:panel-attachments-before-light-1920.ed66156ce44e0dbd2806beb230368c90.png)
+      - [panel-attachments-before-light-390](attachment:panel-attachments-before-light-390.f6ad7ff5baa4a245c0626352b3a3d4f7.png)
+      - [panel-references-after-dark-1440](attachment:panel-references-after-dark-1440.05d28e68c1f89feee25ef81b26e8bc7f.png)
+      - [panel-references-after-dark-1920](attachment:panel-references-after-dark-1920.6cffe12cd6dbb616d3b9fc121495e304.png)
+      - [panel-references-after-dark-390](attachment:panel-references-after-dark-390.1adcdbecb791b09fd6b83363a0e32936.png)
+      - [panel-references-after-light-1440](attachment:panel-references-after-light-1440.96e269f5dc289d10595a1b630b9cafe8.png)
+      - [panel-references-after-light-1920](attachment:panel-references-after-light-1920.2b14a7a4a6edfd0a3d4bf1ae70f00f28.png)
+      - [panel-references-after-light-390](attachment:panel-references-after-light-390.3078e46fe5aa1c580e13967754d443c5.png)
+      - [panel-references-before-dark-1440](attachment:panel-references-before-dark-1440.0738ee48861c67c5dc06d9052948dc10.png)
+      - [panel-references-before-dark-1920](attachment:panel-references-before-dark-1920.2c62955cbd14db826c5684fe14ed5dcf.png)
+      - [panel-references-before-dark-390](attachment:panel-references-before-dark-390.50f0b93e192382799f1dc579a88b07de.png)
+      - [panel-references-before-light-1440](attachment:panel-references-before-light-1440.a8227fd8c3ca634250754b25100ca0b6.png)
+      - [panel-references-before-light-1920](attachment:panel-references-before-light-1920.09f402b3c545c92d44e04aa3580da0c9.png)
+      - [panel-references-before-light-390](attachment:panel-references-before-light-390.20248661c236553a20c6eed3062da0fa.png)
+  report:
+    commits:
+    - hash: 2df0b88bc
+      what: script links refused in every spelling; stored ones shown as removable text
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed -- --no-build (1105 UI, 12 smoke; on a current build)
+      result: passed
+    - command: 'cargo nextest: link_reference, dev61, cli_task_references, dev60_shared, openapi (53)'
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    - command: Firefox and WebKit
+      result: not_run
+      reason: smoke uses Chromium
+    next: Review
+  job: job-20261227T030456.622Z-8
+- date: 2026-12-27T03:11:15.043831+00:00
+  author: automation
+  text: 'Screenshot check passed: 24 shots, 2 views; the review starts (STD-1041)'
+  job: job-20261227T031109.857Z-10
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A344c1782db9ee80a486e8fb2f2942f849ca5b4d3113546717c16ce9ed83cfe44
 - attachment: panel-attachments-after-dark-1440.fbbe6004a07421ad9233956fa60483b3.png
@@ -36,6 +96,7 @@ references:
 - attachment: panel-references-before-light-1440.a8227fd8c3ca634250754b25100ca0b6.png
 - attachment: panel-references-before-light-1920.09f402b3c545c92d44e04aa3580da0c9.png
 - attachment: panel-references-before-light-390.20248661c236553a20c6eed3062da0fa.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A63a0f6371256e9da334a18435d2d851a592cf675bc04aa6f39961b51fff9b528
 description: |-
   Hardening, not a known hole: a ticket's link reference can hold a `javascript:` address, and the task panel puts it into the page as it is. In the browsers tested a click did not run it, but only because the link opens with `target="_blank" rel="noopener"`. Found in the spare pass DEV-1955 (`0.18.0-next.51`).
 
@@ -97,3 +158,24 @@ history:
   - field: tags
     old: spare
     new: spare, ui
+- at: 2026-12-27T03:11:07.633904+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-27T03:11:16.897094+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-27T03:11:27.789414+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A63a0f6371256e9da334a18435d2d851a592cf675bc04aa6f39961b51fff9b528
+fix_provider: claude

@@ -136,6 +136,25 @@ impl TaskId {
         }
         out
     }
+
+    /// The same ticket, with the project prefix in any letter case.
+    pub fn same_in_any_case(&self, other: &Self) -> bool {
+        self.number == other.number && self.project.to_lowercase() == other.project.to_lowercase()
+    }
+
+    /// This ID under each project folder [`Self::locate`] searches whose name
+    /// differs from the prefix only in letter case, or not at all.
+    pub fn in_any_case(&self, root: &Path) -> Vec<Self> {
+        let mut out: Vec<Self> = StorageLocator::candidate_task_roots(root)
+            .iter()
+            .flat_map(|candidate| crate::utils::filesystem::list_visible_subdirs(candidate))
+            .map(|(project, _)| Self { project, number: self.number })
+            .filter(|id| id.same_in_any_case(self))
+            .collect();
+        out.sort_by(|a, b| a.project.cmp(&b.project));
+        out.dedup();
+        out
+    }
 }
 
 /// Whether `parent` holds a directory named exactly `name` (by listing, so

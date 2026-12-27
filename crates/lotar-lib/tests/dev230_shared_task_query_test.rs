@@ -259,6 +259,46 @@ fn every_interface_sorts_number_fields_and_titles_alike() {
     }
 }
 
+/// DEV-1950: `parent:` takes the ID in any letter case, also for a child only
+/// the parent lists, and MCP has the documented `parent` parameter.
+#[test]
+fn every_interface_finds_children_by_a_parent_id_in_any_letter_case() {
+    let fx = Fixture::new();
+    fx.task(1, "Epic", "Medium", "relationships:\n  children: [QP-2, QP-3]\n");
+    fx.task(2, "Named by both", "Medium", "relationships:\n  parent: QP-1\n");
+    fx.task(3, "Listed by the parent only", "Medium", "");
+    fx.task(4, "Names the parent only", "Medium", "relationships:\n  parent: QP-1\n");
+    fx.task(5, "Other epic", "Medium", "");
+    fx.task(6, "Other child", "Medium", "relationships:\n  parent: QP-5\n");
+    let _guard = EnvVarGuard::set("LOTAR_TASKS_DIR", fx.tasks_dir.to_string_lossy().as_ref());
+    let api = api();
+
+    // (IDs, their children, all other tasks)
+    let cases: [(&str, &[u32], &[u32]); 6] = [
+        ("QP-1", &[4, 3, 2], &[6, 5, 1]),
+        ("qp-1", &[4, 3, 2], &[6, 5, 1]),
+        ("Qp-001", &[4, 3, 2], &[6, 5, 1]),
+        ("qp-1,QP-5", &[6, 4, 3, 2], &[5, 1]),
+        ("qp-99", &[], &[6, 5, 4, 3, 2, 1]),
+        ("zz-1", &[], &[6, 5, 4, 3, 2, 1]),
+    ];
+    for (parents, children, others) in cases {
+        let term = format!("parent:{parents}");
+        let array: Vec<&str> = parents.split(',').collect();
+        for (rest, mcp) in [
+            (("parent", parents), json!({"parent": parents})),
+            (("parent", parents), json!({"parent": array})),
+            (("query", term.as_str()), json!({"query": term.as_str()})),
+        ] {
+            let name = format!("{term} as {mcp}");
+            assert_every_interface(&fx, &api, Case { name: &name, cli: &[&term], rest: &[rest], mcp, expected: children });
+        }
+        let exclusion = format!("-{term}");
+        let mcp = json!({"query": exclusion.as_str()});
+        assert_every_interface(&fx, &api, Case { name: &exclusion, cli: &[&exclusion], rest: &[("query", &exclusion)], mcp, expected: others });
+    }
+}
+
 #[test]
 fn every_interface_rejects_the_same_invalid_values() {
     let fx = Fixture::new();

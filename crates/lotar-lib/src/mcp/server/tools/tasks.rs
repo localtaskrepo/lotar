@@ -480,6 +480,14 @@ pub(super) fn make_task_list_tool(enum_hints: Option<&EnumHints>) -> Value {
         }),
     );
     properties.insert(
+        "parent".into(),
+        json!({
+            "type": ["array", "string", "null"],
+            "items": {"type": "string"},
+            "description": "Keep the children of any of these tasks: tasks whose parent is one of them, or that one lists in its children. IDs in any letter case; one that names no task finds nothing. In query, -parent:<ID> leaves them out. Accepts one ID, a CSV string or an array."
+        }),
+    );
+    properties.insert(
         "limit".into(),
         json!({
             "type": ["number", "null"],

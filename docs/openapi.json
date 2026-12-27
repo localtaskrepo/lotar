@@ -1261,7 +1261,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "CSV of task IDs: only their children, tasks whose parent is one of them or that one of them lists as a child (DEV-1061). An ID that names no task matches nothing; in `query`, -parent:ID leaves its children out."
+            "description": "CSV of task IDs: only their children, tasks whose parent is one of them or that one of them lists as a child (DEV-1061). IDs match in any letter case; one that names no task matches nothing; in `query`, -parent:ID leaves its children out."
           },
           {
             "name": "q",
@@ -4390,6 +4390,14 @@
               "type": "string"
             },
             "description": "Assignee filter (supports @me; use __none__ for unassigned tasks). Unresolvable @me returns 400."
+          },
+          {
+            "name": "parent",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "CSV of task IDs: only their children, tasks whose parent is one of them or that one of them lists as a child (DEV-1061). IDs match in any letter case; one that names no task matches nothing; in `query`, -parent:ID leaves its children out."
           },
           {
             "name": "sort_by",

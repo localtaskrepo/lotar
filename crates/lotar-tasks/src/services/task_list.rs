@@ -10,6 +10,7 @@ use crate::api_types::{TaskDTO, TaskListFilter};
 use crate::config::types::ResolvedConfig;
 use crate::services::task_query::{self, SortKey, SortSpec, TaskQueryOptions};
 use crate::storage::DeletionFilter;
+use crate::storage::identity::{TaskId, aliases_match};
 use crate::storage::layout::ArchiveFilter;
 use crate::storage::manager::Storage;
 use jiff::Timestamp;
@@ -710,19 +711,23 @@ fn apply_release_filter<T: task_query::TaskQueryView>(tasks: &mut Vec<(String, T
 
 /// Keep the children of the tasks a `parent:` term names (DEV-1061): tasks
 /// whose `parent` is one of them, or that one of them lists in `children`.
-/// An ID that names no task keeps nothing.
+/// The IDs match in any letter case, as `id:` does (DEV-1950). An ID that
+/// names no task keeps nothing.
 pub(crate) fn apply_parent_filter<T: task_query::TaskQueryView>(storage: &Storage, tasks: &mut Vec<(String, T)>, parents: &[String]) {
     if parents.is_empty() {
         return;
     }
+    let parse = |id: &str| TaskId::parse(id.trim()).ok();
+    let parents: Vec<TaskId> = parents.iter().filter_map(|id| parse(id)).collect();
     let listed: Vec<String> = parents
         .iter()
-        .filter_map(|id| crate::services::task_service::TaskService::get_including_deleted(storage, id, None).ok())
+        .flat_map(|id| id.in_any_case(&storage.root_path))
+        .filter_map(|id| crate::services::task_service::TaskService::get_including_deleted(storage, &id.canonical(), None).ok())
         .flat_map(|parent| parent.relationships.children)
         .collect();
-    let same = crate::storage::identity::aliases_match;
     tasks.retain(|(id, task)| {
-        task.parent_ref().is_some_and(|parent| parents.iter().any(|wanted| same(parent, wanted))) || listed.iter().any(|child| same(child, id))
+        task.parent_ref().and_then(parse).is_some_and(|parent| parents.iter().any(|wanted| parent.same_in_any_case(wanted)))
+            || listed.iter().any(|child| aliases_match(child, id))
     });
 }
 
@@ -734,7 +739,7 @@ pub(crate) fn apply_agent_filter<T>(storage: &Storage, tasks: &mut Vec<(String, 
     }
     let tickets: Vec<String> =
         crate::hooks::get().tickets_at_work(&storage.root_path).into_iter().filter(|(_, state)| states.contains(state)).map(|(ticket, _)| ticket).collect();
-    tasks.retain(|(id, _)| tickets.iter().any(|ticket| crate::storage::identity::aliases_match(ticket, id)));
+    tasks.retain(|(id, _)| tickets.iter().any(|ticket| aliases_match(ticket, id)));
 }
 
 /// Keep the tasks whose status their own project lists in

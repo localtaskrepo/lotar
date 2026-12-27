@@ -46,7 +46,7 @@ The query uses the web search-box syntax. Values come from your configuration, s
 | `release:0.15`, `release:#3`, `release:none`, `release>=0.15` | in a [release](./releases.md#finding-tickets-by-release) by version, ID, label or version range, or in none | `releases:` | `releases` |
 | `project:AUTH` | one project | `projectkey:` | `project` |
 | `assignee:alice`, `assignee:@me`, `assignee:__none__` | assignee, yourself, or unassigned | `owner:` | `assignee` |
-| `parent:DEV-1,DEV-2` | children of any of these tasks: tasks whose `parent` is one of them, or that one lists in its `children`; `-parent:DEV-1` leaves them out | | `parent` |
+| `parent:DEV-1,DEV-2` | children of any of these tasks: tasks whose `parent` is one of them, or that one lists in its `children`; `-parent:DEV-1` leaves them out; IDs in any letter case | | `parent` |
 | `mine:true\|yes`, `mine:false\|no` | assigned to you, or not assigned to you (unassigned tasks included), the same as `-mine:true`; any other value is an error | `me:` | `assignee=@me`, or in `query` |
 | `due:today\|soon\|later\|overdue` | due bucket: soon is the next 7 days after today; overdue is before today and not done | `duedate:`, `dueon:` | `due` |
 | `due_within:3` | due today through 3 days ahead | `duewithin:` | `due_within` |
