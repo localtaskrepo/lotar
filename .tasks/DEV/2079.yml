@@ -1,17 +1,114 @@
 title: Charts keep the old theme's colours when the page switches between light and dark
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T13:53:23.898471+00:00
-modified: 2026-12-27T13:59:14.407035+00:00
+modified: 2026-12-27T14:07:26.500838+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2077
+  - DEV-2067
+comments:
+- date: 2026-12-27T14:06:09.216990+00:00
+  author: claude
+  text: |-
+    Open pie, burndown and velocity charts now change colours together with the page, without a reload.
+
+    - **Fix:** the three charts share `view/composables/useThemeColors.ts`. It notices a change of mode, colour theme, palette or accent on `<html>`, and a reloaded repository skin, and stops when the chart closes. Slice lines, grid lines, labels and legends follow too.
+    - **Pie legend:** no pointer cursor; the unused `select` event and click handlers are gone.
+    - **Tests:** `view/__tests__/chartTheme.spec.ts` covers mode, palette, accent, closing and the skin. A new case in `smoke/tests/ui.sprint-analytics.smoke.spec.ts` turns the system dark with each chart open and compares it with a fresh dark load. It failed on the old web build at the burndown, and passes now.
+    - **Preferences:** tested through the function its Light/Dark choice calls, not by clicking there with a chart open (it is a page of its own).
+    - **Overlap:** none in the changed files; `main` moved on by DEV-2067 (`266099585`) and merges cleanly.
+    - **Seen, not changed:** the burndown's Ideal line asks for `--color-accent-soft`, which `view/styles.css` doesn't define, so it is drawn in the text colour, as after a reload today.
+
+    Screenshots: each chart was opened in the other mode, then the system switched. No page scrolls sideways at 390 px.
+
+    **Pie**
+
+    - dark 1920: [before](attachment:pie-before-dark-1920.23b54f54da3ba7b4919c09931b4efe38.png), [after](attachment:pie-after-dark-1920.47344f2e7e6b1a0e5bd835655226e88e.png)
+    - dark 1440: [before](attachment:pie-before-dark-1440.151adef0d2690766847bf153cd995444.png), [after](attachment:pie-after-dark-1440.1a5a159fa3f4e01b9ac75ba4a4ebe093.png)
+    - dark 390: [before](attachment:pie-before-dark-390.b4c1f6b34791904ab41030b0371d27bc.png), [after](attachment:pie-after-dark-390.33921555eb8f38093ad4afa7c479b255.png)
+    - light 1920: [before](attachment:pie-before-light-1920.026c43db27f8134a619de43ed43df5ad.png), [after](attachment:pie-after-light-1920.b4891ff31767cd3ccd0a7f9f83b4c85f.png)
+    - light 1440: [before](attachment:pie-before-light-1440.5f625b8bc83f7484bbfaae731b3db0ac.png), [after](attachment:pie-after-light-1440.260dbe9162f606543a9f0792c1def144.png)
+    - light 390: [before](attachment:pie-before-light-390.f75fec7f63241a8e8ac4ed7b11713e97.png), [after](attachment:pie-after-light-390.c839a8e6502999cf808da6773478896a.png)
+
+    **Burndown**
+
+    - dark 1920: [before](attachment:burndown-before-dark-1920.5d46333494bf0dc1d2760705f1eb4223.png), [after](attachment:burndown-after-dark-1920.ceb8a10e8367e886971f21bb8abb8061.png)
+    - dark 1440: [before](attachment:burndown-before-dark-1440.ab25b649129aa251391378f1ee141ca4.png), [after](attachment:burndown-after-dark-1440.bfcf909eec1540276e1c93a317d74dbe.png)
+    - dark 390: [before](attachment:burndown-before-dark-390.43b39f0c3c602f9a7572265e8564144a.png), [after](attachment:burndown-after-dark-390.7f64a2f9e56d9cd928e1bb2f2fe40098.png)
+    - light 1920: [before](attachment:burndown-before-light-1920.63e1fc47ae0fac65cd41a66732d654c2.png), [after](attachment:burndown-after-light-1920.3ddf774d8ed778ba94fb6a2de5c3a53d.png)
+    - light 1440: [before](attachment:burndown-before-light-1440.3adafbb5962d1e5c08770f47f7d14c27.png), [after](attachment:burndown-after-light-1440.d6369952a722e2b06858514b78f69b33.png)
+    - light 390: [before](attachment:burndown-before-light-390.014b6eb185b31c40745b6a751603750c.png), [after](attachment:burndown-after-light-390.a10d94c86cdf112bd293ab8f8da170ac.png)
+
+    **Velocity**
+
+    - dark 1920: [before](attachment:velocity-before-dark-1920.e4eb7920d8966510900232c689b539fc.png), [after](attachment:velocity-after-dark-1920.db3efe5b81c59474b6f86c33fed6b3cb.png)
+    - dark 1440: [before](attachment:velocity-before-dark-1440.2a9361b1e436d0637ba873aacd2c054f.png), [after](attachment:velocity-after-dark-1440.5687e7a1719da604fdfcb6994efbed5b.png)
+    - dark 390: [before](attachment:velocity-before-dark-390.e60fb2315f4b88e7f03e8b15c2de027c.png), [after](attachment:velocity-after-dark-390.eb6ed216cbf020f10108ebe1f385dbba.png)
+    - light 1920: [before](attachment:velocity-before-light-1920.0e5bab5e1020a610c4069276f5eca0ea.png), [after](attachment:velocity-after-light-1920.51b07148b5f4e64333d87f2d82561aaa.png)
+    - light 1440: [before](attachment:velocity-before-light-1440.40f4fd7e8a837a8a7ebc2f28091122be.png), [after](attachment:velocity-after-light-1440.9a6bbd0fce147e6447fcd8295ee305c6.png)
+    - light 390: [before](attachment:velocity-before-light-390.59406cacd4ad9c8daa35335fc2a55c0f.png), [after](attachment:velocity-after-light-390.8ecfc4cd29bd7374de3516c4110dbf60.png)
+  report:
+    commits:
+    - hash: e1dd936a3
+      what: charts follow the theme, with tests
+    checks:
+    - command: npm run lint:frontend, lint:js, fmt:js:check, lint:backend, lint:fmt, lint:workflows, lint:gates (the parts of npm run lint)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 1056 unit and 117 smoke tests
+    - command: npm test and npm run smoke in full
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261227T135356.629Z-1
+- date: 2026-12-27T14:07:25.421370+00:00
+  author: automation
+  text: 'Screenshot check passed: 36 shots, 3 views; the review starts (STD-1041)'
+  job: job-20261227T140630.770Z-5
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4e5176f5b23ea5fc16fee263736fd6fe432d28a15f170c6197167a2e54caf13c
+- attachment: burndown-after-dark-1440.bfcf909eec1540276e1c93a317d74dbe.png
+- attachment: burndown-after-dark-1920.ceb8a10e8367e886971f21bb8abb8061.png
+- attachment: burndown-after-dark-390.7f64a2f9e56d9cd928e1bb2f2fe40098.png
+- attachment: burndown-after-light-1440.d6369952a722e2b06858514b78f69b33.png
+- attachment: burndown-after-light-1920.3ddf774d8ed778ba94fb6a2de5c3a53d.png
+- attachment: burndown-after-light-390.a10d94c86cdf112bd293ab8f8da170ac.png
+- attachment: burndown-before-dark-1440.ab25b649129aa251391378f1ee141ca4.png
+- attachment: burndown-before-dark-1920.5d46333494bf0dc1d2760705f1eb4223.png
+- attachment: burndown-before-dark-390.43b39f0c3c602f9a7572265e8564144a.png
+- attachment: burndown-before-light-1440.3adafbb5962d1e5c08770f47f7d14c27.png
+- attachment: burndown-before-light-1920.63e1fc47ae0fac65cd41a66732d654c2.png
+- attachment: burndown-before-light-390.014b6eb185b31c40745b6a751603750c.png
+- attachment: pie-after-dark-1440.1a5a159fa3f4e01b9ac75ba4a4ebe093.png
+- attachment: pie-after-dark-1920.47344f2e7e6b1a0e5bd835655226e88e.png
+- attachment: pie-after-dark-390.33921555eb8f38093ad4afa7c479b255.png
+- attachment: pie-after-light-1440.260dbe9162f606543a9f0792c1def144.png
+- attachment: pie-after-light-1920.b4891ff31767cd3ccd0a7f9f83b4c85f.png
+- attachment: pie-after-light-390.c839a8e6502999cf808da6773478896a.png
+- attachment: pie-before-dark-1440.151adef0d2690766847bf153cd995444.png
+- attachment: pie-before-dark-1920.23b54f54da3ba7b4919c09931b4efe38.png
+- attachment: pie-before-dark-390.b4c1f6b34791904ab41030b0371d27bc.png
+- attachment: pie-before-light-1440.5f625b8bc83f7484bbfaae731b3db0ac.png
+- attachment: pie-before-light-1920.026c43db27f8134a619de43ed43df5ad.png
+- attachment: pie-before-light-390.f75fec7f63241a8e8ac4ed7b11713e97.png
+- attachment: velocity-after-dark-1440.5687e7a1719da604fdfcb6994efbed5b.png
+- attachment: velocity-after-dark-1920.db3efe5b81c59474b6f86c33fed6b3cb.png
+- attachment: velocity-after-dark-390.eb6ed216cbf020f10108ebe1f385dbba.png
+- attachment: velocity-after-light-1440.9a6bbd0fce147e6447fcd8295ee305c6.png
+- attachment: velocity-after-light-1920.51b07148b5f4e64333d87f2d82561aaa.png
+- attachment: velocity-after-light-390.8ecfc4cd29bd7374de3516c4110dbf60.png
+- attachment: velocity-before-dark-1440.2a9361b1e436d0637ba873aacd2c054f.png
+- attachment: velocity-before-dark-1920.e4eb7920d8966510900232c689b539fc.png
+- attachment: velocity-before-dark-390.e60fb2315f4b88e7f03e8b15c2de027c.png
+- attachment: velocity-before-light-1440.40f4fd7e8a837a8a7ebc2f28091122be.png
+- attachment: velocity-before-light-1920.0e5bab5e1020a610c4069276f5eca0ea.png
+- attachment: velocity-before-light-390.59406cacd4ad9c8daa35335fc2a55c0f.png
 description: |-
   Pie charts in comments and the sprint burndown keep the light colours after the page turns dark (also when the system does it by itself in the evening), until the page is loaded again. The pie keeps white lines between slices on a dark page; the burndown keeps light grid lines.
 
@@ -29,12 +126,12 @@ description: |-
 
   ## Done when
 
-  - [ ] An open pie, burndown and velocity chart takes the new colours at once, without a reload, when the mode changes: by Preferences and by the system (preference System).
-  - [ ] The same for a change of colour theme, palette or accent while a chart is shown, including slice lines, grid lines and labels.
-  - [ ] A chart that is closed stops watching; data changes still redraw as today.
-  - [ ] The three components share one way to notice the change, not a copy each.
-  - [ ] The pie legend has no pointer cursor, and the unused `select` event and click handlers are gone.
-  - [ ] A test fails before the fix and covers a mode change on an open chart.
+  - [x] An open pie, burndown and velocity chart takes the new colours at once, without a reload, when the mode changes: by Preferences and by the system (preference System).
+  - [x] The same for a change of colour theme, palette or accent while a chart is shown, including slice lines, grid lines and labels.
+  - [x] A chart that is closed stops watching; data changes still redraw as today.
+  - [x] The three components share one way to notice the change, not a copy each.
+  - [x] The pie legend has no pointer cursor, and the unused `select` event and click handlers are gone.
+  - [x] A test fails before the fix and covers a mode change on an open chart.
 tags:
 - ui
 - spare
@@ -66,3 +163,234 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4e5176f5b23ea5fc16fee263736fd6fe432d28a15f170c6197167a2e54caf13c
+- at: 2026-12-27T14:05:28.513112+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:burndown-after-dark-1440.bfcf909eec1540276e1c93a317d74dbe.png
+- at: 2026-12-27T14:05:28.725757+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:burndown-after-dark-1920.ceb8a10e8367e886971f21bb8abb8061.png
+- at: 2026-12-27T14:05:28.881224+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:burndown-after-dark-390.7f64a2f9e56d9cd928e1bb2f2fe40098.png
+- at: 2026-12-27T14:05:29.037119+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:burndown-after-light-1440.d6369952a722e2b06858514b78f69b33.png
+- at: 2026-12-27T14:05:29.191124+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:burndown-after-light-1920.3ddf774d8ed778ba94fb6a2de5c3a53d.png
+- at: 2026-12-27T14:05:29.356089+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:burndown-after-light-390.a10d94c86cdf112bd293ab8f8da170ac.png
+- at: 2026-12-27T14:05:29.506116+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:burndown-before-dark-1440.ab25b649129aa251391378f1ee141ca4.png
+- at: 2026-12-27T14:05:29.664816+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:burndown-before-dark-1920.5d46333494bf0dc1d2760705f1eb4223.png
+- at: 2026-12-27T14:05:29.828620+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:burndown-before-dark-390.43b39f0c3c602f9a7572265e8564144a.png
+- at: 2026-12-27T14:05:29.987620+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:burndown-before-light-1440.3adafbb5962d1e5c08770f47f7d14c27.png
+- at: 2026-12-27T14:05:30.191461+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:burndown-before-light-1920.63e1fc47ae0fac65cd41a66732d654c2.png
+- at: 2026-12-27T14:05:30.368156+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:burndown-before-light-390.014b6eb185b31c40745b6a751603750c.png
+- at: 2026-12-27T14:05:30.521412+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:pie-after-dark-1440.1a5a159fa3f4e01b9ac75ba4a4ebe093.png
+- at: 2026-12-27T14:05:30.673912+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:pie-after-dark-1920.47344f2e7e6b1a0e5bd835655226e88e.png
+- at: 2026-12-27T14:05:30.821698+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:pie-after-dark-390.33921555eb8f38093ad4afa7c479b255.png
+- at: 2026-12-27T14:05:30.969434+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:pie-after-light-1440.260dbe9162f606543a9f0792c1def144.png
+- at: 2026-12-27T14:05:31.117856+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:pie-after-light-1920.b4891ff31767cd3ccd0a7f9f83b4c85f.png
+- at: 2026-12-27T14:05:31.267884+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:pie-after-light-390.c839a8e6502999cf808da6773478896a.png
+- at: 2026-12-27T14:05:31.411241+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:pie-before-dark-1440.151adef0d2690766847bf153cd995444.png
+- at: 2026-12-27T14:05:31.562413+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:pie-before-dark-1920.23b54f54da3ba7b4919c09931b4efe38.png
+- at: 2026-12-27T14:05:31.710473+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:pie-before-dark-390.b4c1f6b34791904ab41030b0371d27bc.png
+- at: 2026-12-27T14:05:31.864950+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:pie-before-light-1440.5f625b8bc83f7484bbfaae731b3db0ac.png
+- at: 2026-12-27T14:05:32.019036+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:pie-before-light-1920.026c43db27f8134a619de43ed43df5ad.png
+- at: 2026-12-27T14:05:32.174825+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:pie-before-light-390.f75fec7f63241a8e8ac4ed7b11713e97.png
+- at: 2026-12-27T14:05:32.327356+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:velocity-after-dark-1440.5687e7a1719da604fdfcb6994efbed5b.png
+- at: 2026-12-27T14:05:32.477461+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:velocity-after-dark-1920.db3efe5b81c59474b6f86c33fed6b3cb.png
+- at: 2026-12-27T14:05:32.633273+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:velocity-after-dark-390.eb6ed216cbf020f10108ebe1f385dbba.png
+- at: 2026-12-27T14:05:32.776455+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:velocity-after-light-1440.9a6bbd0fce147e6447fcd8295ee305c6.png
+- at: 2026-12-27T14:05:32.924905+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:velocity-after-light-1920.51b07148b5f4e64333d87f2d82561aaa.png
+- at: 2026-12-27T14:05:33.072285+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:velocity-after-light-390.8ecfc4cd29bd7374de3516c4110dbf60.png
+- at: 2026-12-27T14:05:33.218657+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:velocity-before-dark-1440.2a9361b1e436d0637ba873aacd2c054f.png
+- at: 2026-12-27T14:05:33.363285+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:velocity-before-dark-1920.e4eb7920d8966510900232c689b539fc.png
+- at: 2026-12-27T14:05:33.515910+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:velocity-before-dark-390.e60fb2315f4b88e7f03e8b15c2de027c.png
+- at: 2026-12-27T14:05:33.657330+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:velocity-before-light-1440.40f4fd7e8a837a8a7ebc2f28091122be.png
+- at: 2026-12-27T14:05:33.803655+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:velocity-before-light-1920.0e5bab5e1020a610c4069276f5eca0ea.png
+- at: 2026-12-27T14:05:33.959302+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:velocity-before-light-390.59406cacd4ad9c8daa35335fc2a55c0f.png
+- at: 2026-12-27T14:06:02.055237+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T14:06:05.501862+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T14:06:06.625005+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T14:06:07.220138+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T14:06:07.949391+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T14:06:08.639+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T14:06:10.332458+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2067"]}'
+- at: 2026-12-27T14:06:30.356482+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-27T14:07:26.500838+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+fix_provider: claude

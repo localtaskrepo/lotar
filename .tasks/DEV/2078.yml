@@ -3,8 +3,9 @@ status: Todo
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-27T13:33:53.698756+00:00
-modified: 2026-12-27T13:33:56.539513+00:00
+modified: 2026-12-27T14:08:29.519026+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -22,6 +23,7 @@ description: |-
 tags:
 - ui
 - accessibility
+- spare
 history:
 - at: 2026-12-27T13:33:54.844666+00:00
   actor: claude
@@ -33,3 +35,14 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-2067"]}'
+- at: 2026-12-27T14:08:28.959799+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, accessibility
+    new: ui, accessibility, spare
+- at: 2026-12-27T14:08:29.519026+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

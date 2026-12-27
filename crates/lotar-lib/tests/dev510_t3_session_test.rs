@@ -75,6 +75,47 @@ impl Harness {
         std::fs::write(self.dir.join("show.json"), json).unwrap();
     }
 
+    /// T3 Code's database with run `ordinal` (`r<ordinal>`) of thread t1 completed on `tokens`: input, cached,
+    /// cache-write and output.
+    fn count_run(&self, ordinal: i64, tokens: [u64; 4]) {
+        let db = rusqlite::Connection::open(self.fixtures.get_temp_path().join("t3home/userdata/statev2.sqlite")).unwrap();
+        db.execute_batch(
+            "CREATE TABLE IF NOT EXISTS orchestration_v2_projection_runs (run_id TEXT, thread_id TEXT, ordinal INTEGER, status TEXT, completed_at TEXT, payload_json TEXT);
+             CREATE TABLE IF NOT EXISTS orchestration_v2_projection_run_attempts (attempt_id TEXT, thread_id TEXT, run_id TEXT);
+             CREATE TABLE IF NOT EXISTS orchestration_v2_projection_provider_turns (provider_turn_id TEXT, thread_id TEXT, run_attempt_id TEXT, payload_json TEXT);",
+        )
+        .unwrap();
+        let [input, cached, written, output] = tokens;
+        let (run, attempt) = (format!("r{ordinal}"), format!("a{ordinal}"));
+        let payload = serde_json::json!({"startedAt": "2026-12-27T10:00:00.000Z"}).to_string();
+        let turn = serde_json::json!({"turnTokenUsage": {
+            "usageStatus": "complete", "inputTokens": input, "cachedInputTokens": cached, "cacheCreationTokens": written, "outputTokens": output,
+        }});
+        db.execute("INSERT INTO orchestration_v2_projection_runs VALUES (?1, 't1', ?2, 'completed', '2026-12-27T10:01:00.000Z', ?3)", (&run, ordinal, payload))
+            .unwrap();
+        db.execute("INSERT INTO orchestration_v2_projection_run_attempts VALUES (?1, 't1', ?2)", (&attempt, &run)).unwrap();
+        db.execute("INSERT INTO orchestration_v2_projection_provider_turns VALUES (?1, 't1', ?1, ?2)", (&attempt, turn.to_string())).unwrap();
+    }
+
+    /// Gives the fixer's model `m` a list price.
+    fn price_model(&self) {
+        let config = self.fixtures.tasks_root.join("config.yml");
+        let prices = "agent:\n  model_prices:\n    m: {input: 4, cache_read: 0.2, cache_write: 8, output: 20}\n";
+        std::fs::write(&config, std::fs::read_to_string(&config).unwrap() + prices).unwrap();
+    }
+
+    /// The usage history's lines, oldest first.
+    fn history(&self) -> Vec<serde_json::Value> {
+        let text = std::fs::read_to_string(self.fixtures.tasks_root.join("@agent-logs/usage-history.jsonl")).unwrap();
+        text.lines().map(|line| serde_json::from_str(line).unwrap()).collect()
+    }
+
+    fn json(&self, args: &[&str]) -> serde_json::Value {
+        let mut cmd = crate::common::lotar_cmd().unwrap();
+        let output = cmd.current_dir(self.fixtures.get_temp_path()).args(["--format", "json"]).args(args).assert().success();
+        serde_json::from_slice(&output.get_output().stdout).unwrap()
+    }
+
     /// Whether harnessmux saved thread t1 as the session's agent session. Its t3 agent calls `thread show` before
     /// the session's owner saves the thread id, so a process killed at that call resumes without the thread.
     fn thread_saved(&self) -> bool {
@@ -151,6 +192,60 @@ fn a_t3_job_links_its_thread_on_the_ticket() {
     harness.show("completed", "null", 0, "Started.");
     harness.command().assert().success();
     assert!(harness.linked(), "{:?}", harness.task().references);
+}
+
+/// The token counts in a line of the usage history: input, cached, cache-write and output.
+fn tokens(line: &serde_json::Value) -> [Option<u64>; 4] {
+    ["input_tokens", "cached_input_tokens", "cache_write_tokens", "output_tokens"].map(|key| line[key].as_u64())
+}
+
+/// DEV-2000: a T3 job's tokens, which harnessmux reads from T3 Code's database, reach the usage history, the report and
+/// the ticket with a list price. A job that continues the thread counts its own run only.
+#[test]
+fn a_t3_job_records_the_tokens_and_list_price_of_its_own_runs() {
+    let harness = harness();
+    harness.price_model();
+    harness.show("completed", "null", 0, "Started.");
+    harness.count_run(1, [1000, 600, 300, 50]);
+    harness.command().assert().success();
+    let first = harness.history();
+    assert_eq!(first.len(), 1, "{first:?}");
+    assert_eq!(tokens(&first[0]), [Some(1000), Some(600), Some(300), Some(50)], "input is the whole prompt already: {first:?}");
+
+    harness.count_run(2, [2000, 1500, 100, 70]);
+    let show = std::fs::read_to_string(harness.dir.join("show.json")).unwrap();
+    std::fs::write(harness.dir.join("show.json"), show.replace("\"r1\"", "\"r2\"")).unwrap();
+    harness.command().args(["--session", "continue"]).assert().success();
+    assert!(harness.calls().contains("thread send"), "the job continues the thread: {}", harness.calls());
+    let both = harness.history();
+    assert_eq!(both.len(), 2, "{both:?}");
+    assert_eq!(tokens(&both[1]), [Some(2000), Some(1500), Some(100), Some(70)], "{both:?}");
+
+    // (100 × 4 + 600 × 0.2 + 300 × 8 + 50 × 20 + 400 × 4 + 1500 × 0.2 + 100 × 8 + 70 × 20) / 1,000,000
+    let price = 0.00802;
+    let report = harness.json(&["agent", "usage"]);
+    let cost = harness.json(&["show", "TEST-1"])["agent_cost"].clone();
+    for (what, totals) in [("report", &report["totals"]), ("ticket", &cost)] {
+        assert_eq!(tokens(totals), [Some(3000), Some(2100), Some(400), Some(120)], "{what}: {totals}");
+        assert!(totals["list_price_cost_usd"].as_f64().is_some_and(|cost| (cost - price).abs() < 1e-12), "{what}: {totals}");
+    }
+}
+
+/// DEV-2000: T3 Code's database can't be read (here there is none): the job completes without tokens or a list price,
+/// not with 0.
+#[test]
+fn a_t3_job_without_readable_token_counts_completes_without_them() {
+    let harness = harness();
+    harness.price_model();
+    harness.show("completed", "null", 0, "Started.");
+    harness.command().assert().success();
+    let history = harness.history();
+    assert_eq!(history.len(), 1, "{history:?}");
+    assert_eq!(history[0]["outcome"], "completed");
+    assert_eq!(tokens(&history[0]), [None; 4], "{history:?}");
+    let cost = harness.json(&["show", "TEST-1"])["agent_cost"].clone();
+    assert_eq!((cost["job_count"].as_u64(), tokens(&cost)), (Some(1), [None; 4]), "{cost}");
+    assert!(history[0]["list_price_cost_usd"].is_null() && cost["list_price_cost_usd"].is_null(), "{history:?} {cost}");
 }
 
 /// DEV-621: a rework past `continue_within_minutes` starts a new thread, and its handoff names the old thread.

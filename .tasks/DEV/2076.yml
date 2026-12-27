@@ -1,17 +1,19 @@
 title: 'Sync, Releases and task panel: each row''s Pull, Edit, Delete, Reopen and Remove buttons have the same name for screen readers and agents'
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T13:29:52.862620+00:00
-modified: 2026-12-27T13:58:50.426699+00:00
+modified: 2026-12-27T14:05:03.181950+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2050
   - DEV-2064
   - DEV-2074
+  - DEV-2069
+  - DEV-2073
 comments:
 - date: 2026-12-27T13:49:05.036334+00:00
   author: claude
@@ -68,6 +70,22 @@ comments:
   author: automation
   text: 'Screenshot check passed: 60 shots, 5 views; the review starts (STD-1041)'
   job: job-20261227T135840.286Z-4
+- date: 2026-12-27T14:04:52.432173+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    Commit `70348ff46` does what every "Done when" item asks. The visible text and layout stay the same.
+
+    - **Read:** the diff (13 files), the ticket, the fix comment, DEV-2050, DEV-2064 and AGENTS.md. Main has moved on since (DEV-2050, DEV-2073, DEV-2069), but `git merge-tree` against main is clean.
+    - **Names:** every row button's name includes its visible text. In the app's accessibility tree I saw "Pull jira-main", "Mark released: 1.0", "Reopen 0.9", "Edit comment 2 by alice", "Remove field area", "New field name" and "Add as depends on". The Add button's name differs from its text box ("Add depends on").
+    - **Comment numbers:** they match `lotar show`. After `lotar comment --delete 1`, the next comment still shows as `#2`.
+    - **Fails before the fix:** on main's components, all 5 new unit tests fail (scratch worktree, removed afterwards).
+    - **Reran:** `npm run lint` passed. The 5 touched unit spec files passed (100 tests). `npm run test:changed` passed: 31 unit files (313 tests) and the 14 smoke specs it reaches, including `ui.comments`, `ui.relationships` and `ui.sync-scope` (47 tests).
+    - **Screenshots:** I looked at the fix agent's shots (comments, sync, releases, relationships). I also took my own after-shots of Sync, Releases and the task panel's comments and relationships tabs (custom fields show in these too), in light and dark at 1920, 1440 and 390 px. I saw no visible problem.
+    - **Not filed:** the + toggle for a kind and the text box it opens are both named "Add depends on". That was already so before this change, and they are a button and a combobox, so they can be told apart.
+    - **Not run:** the full suites (`npm test`, `npm run smoke`); the merge runs them.
+  job: job-20261227T135846.359Z-5
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa3d3b793801c9cf0ad2cafcdd183325ade4f774e32296bfd01792e27996ac72f
 - attachment: releases-after-dark-1440.7d027e5bc4864ab2bf457a662f58a2a0.png
@@ -247,4 +265,27 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A22d13497982cc1af2ef4a671c7bea88c29852b57ad3c7964cff974f5f468f3d1
+- at: 2026-12-27T14:04:52.764060+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2069","DEV-2073"]}'
+- at: 2026-12-27T14:05:02.842449+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, review-passed
+- at: 2026-12-27T14:05:03.181950+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, spare, review-passed
+    new: ui, spare
 fix_provider: claude

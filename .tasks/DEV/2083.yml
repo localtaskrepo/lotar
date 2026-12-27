@@ -1,0 +1,44 @@
+title: 'docs/help/mcp-tools.md: three lines about sprint_backlog stand under sprint_reorder, and sprint_add''s action values are wrong'
+status: Todo
+priority: Low
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T14:06:38.146681+00:00
+modified: 2026-12-27T14:08:34.610785+00:00
+effort: 1.65pt
+relationships:
+  related:
+  - DEV-2081
+description: |-
+  Two places in `docs/help/mcp-tools.md` tell agents something the MCP tools don't do. Compared with the answers of `0.18.0-next.61` and the code (DEV-2081).
+
+  - **`sprint_reorder`:** its last three bullets describe `sprint_backlog`: the two "Validation" lines (`sort_by`, `order`, ... return `-32602`; status values) and "Response: Paginated backlog". `sprint_reorder` really returns `{"status", "tasks", "changed", "sprint_id"}`, as its "Effect" line partly says. The `sprint_backlog` section has no "Response" line at all.
+  - **`sprint_add`:** the page says `action` is `created|updated|moved`. The tool returns `add`, and `sprint_remove` returns `remove` (`SprintAssignmentAction::as_str` in `crates/lotar-tasks/src/services/sprint_assignment.rs`).
+
+  ## Done when
+
+  - [ ] The three bullets stand under `sprint_backlog`, and each is checked against what the tool does today.
+  - [ ] `sprint_reorder` has its own "Response" line that matches its answer for a sprint and for the backlog.
+  - [ ] `sprint_add` and `sprint_remove` name the `action` values the code returns.
+  - [ ] The rest of the page's "Sprint Tools" section is compared with the handlers in `crates/lotar-lib/src/mcp/server/handlers/sprints.rs`; other wrong lines there are fixed too.
+  - [ ] Only docs change; the tools' answers stay as they are.
+tags:
+- spare
+history:
+- at: 2026-12-27T14:06:41.950708+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.65pt
+- at: 2026-12-27T14:08:34.114251+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-27T14:08:34.610785+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

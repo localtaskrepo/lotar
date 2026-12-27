@@ -1,17 +1,19 @@
 title: lotar task diff and task at fail, and history-by-field and time-in-status show nothing, when the ticket's path has a non-English letter (Bücher/)
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T12:40:58.079661+00:00
-modified: 2026-12-27T13:59:25.335273+00:00
+modified: 2026-12-27T14:04:52.763665+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2070
   - DEV-2069
   - DEV-2050
+  - DEV-1523
+  - DEV-2067
+  - DEV-2076
 comments:
 - date: 2026-12-27T12:48:54.372433+00:00
   author: claude
@@ -82,9 +84,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52115205709, on `ea20a71d8881` before a clean rebase'
+- date: 2026-12-27T14:01:20.685220+00:00
+  author: automation
+  text: DEV-2073 is on main (`@localtaskrepo/lotar` at `2a90d23c5`, `step lotar` at `266099585`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 2a90d23c5c23f9be529981cac43c6407286ef7b1
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3ecb5e58b1f665efe740eb8f9b436e6b92c949e6793a97eca2ad6fb5706f3d6c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae91c21cdab097f666a6de7d63f9ac6498b836469619788ec9c6dc5dc6d45e3f8
+releases:
+- 34
 description: |-
   When the path of a ticket file has a non-English letter, the commands that read its old versions from git fail or show nothing. This affects every project in a folder such as `Bücher/` inside a repo, and projects with a prefix such as `ÉTÉ`.
 
@@ -106,7 +120,6 @@ description: |-
   - [x] The other git calls that read paths line by line (without `-z`) were checked for the same mistake; the hand-off comment lists them.
 tags:
 - spare
-- live-pending
 history:
 - at: 2026-12-27T12:41:01.167835+00:00
   actor: claude
@@ -203,4 +216,47 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2050"]}'
+- at: 2026-12-27T14:01:20.356722+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T14:01:21.163073+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T14:01:21.837566+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-27T14:01:23.877326+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T14:01:26.033204+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T14:01:26.435938+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
+- at: 2026-12-27T14:01:58.802214+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2067"]}'
+- at: 2026-12-27T14:04:52.763665+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2076"]}'
 fix_provider: claude

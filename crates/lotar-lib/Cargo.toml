@@ -75,6 +75,8 @@ ctor.workspace = true
 dtor.workspace = true
 # The tests fake T3 Code's server (DEV-619).
 tungstenite = "0.30.0"
+# The tests fake T3 Code's database, which harnessmux reads with it (DEV-2000).
+rusqlite = { version = "0.44.0", default-features = false, features = ["bundled"] }
 
 [features]
 default = ["parallel", "t3"]

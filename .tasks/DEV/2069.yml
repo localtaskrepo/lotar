@@ -1,11 +1,10 @@
 title: 'Recent activity on a hub shows only the server''s own repo: /api/activity/feed and /series skip the other served folders'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T12:14:22.344044+00:00
-modified: 2026-12-27T13:59:25.334755+00:00
+modified: 2026-12-27T14:04:52.763276+00:00
 effort: 2.22pt
 relationships:
   blocks:
@@ -18,6 +17,9 @@ relationships:
   - DEV-2075
   - DEV-2073
   - DEV-2050
+  - DEV-1523
+  - DEV-2067
+  - DEV-2076
 comments:
 - date: 2026-12-27T12:44:03.665810+00:00
   author: claude
@@ -123,10 +125,22 @@ comments:
       reason: CI https://github.com/localtaskrepo/lotar/actions/runs/52117031170 on ba54c4103
     next: DEV-2075 (empty ?project= on a hub) can start now
   job: job-20261227T132100.163Z-17
+- date: 2026-12-27T14:01:28.526467+00:00
+  author: automation
+  text: DEV-2069 is on main (`@localtaskrepo/lotar` at `b67231597`, `step lotar` at `266099585`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: b67231597288bc7bffa0e0d20bf7128aa5d1254f
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5a972dc2a3229f66d69e13d69830978c1639824efed500e54112ccaa48dd7666
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac16419a1370f75931fdb0c06bd2a418c896af5e0732321942b63bb1fccac628f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab57175d0d58fd303363db8ff34bac16c970cba4247a9134fb493e1efd25ddc30
+releases:
+- 34
 description: |-
   On a server that serves several repos (a hub), the web UI's "Recent activity" drawer shows changes from the server's own folder only. Changes in every other served repo are missing, without a hint.
 
@@ -154,7 +168,6 @@ description: |-
 tags:
 - hub
 - spare
-- live-pending
 history:
 - at: 2026-12-27T12:14:23.249099+00:00
   actor: claude
@@ -261,4 +274,47 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2050"]}'
+- at: 2026-12-27T14:01:27.886529+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T14:01:28.965741+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T14:01:32.150659+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: hub, spare, live-pending
+    new: hub, spare, live-closing
+- at: 2026-12-27T14:01:33.606785+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T14:01:36.334157+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T14:01:36.806897+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: hub, spare, live-closing
+    new: hub, spare
+- at: 2026-12-27T14:01:58.801326+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2067"]}'
+- at: 2026-12-27T14:04:52.763276+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2076"]}'
 fix_provider: claude

@@ -1,11 +1,10 @@
 title: 'Task panel: keyboard focus doesn''t enter the open panel and Tab leaves it'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T11:53:01.297914+00:00
-modified: 2026-12-27T13:53:36.603280+00:00
+modified: 2026-12-27T14:07:08.554206+00:00
 effort: 2.22pt
 relationships:
   blocks:
@@ -14,6 +13,11 @@ relationships:
   - DEV-2062
   - DEV-2078
   - DEV-2080
+  - DEV-2050
+  - DEV-2069
+  - DEV-2073
+  - DEV-2079
+  - DEV-1523
 comments:
 - date: 2026-12-27T12:32:37.399541+00:00
   author: claude
@@ -89,6 +93,47 @@ comments:
     **Minor, filed**
     - [DEV-2078](https://lotar.pyxzl.net/task/DEV-2078): keyboard users can't reach the attachment "Undo" toast while the panel is open. It is the only toast with a button. It depends on this ticket.
   job: job-20261227T132612.459Z-20
+- date: 2026-12-27T14:01:58.520055+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2067` is in `main`.
+
+    - Rebased `agent/DEV-2067` onto `main` (`c08172ccebea`): `e31a0925e9c6`
+    - Waited 8 min after CI for the merge of DEV-2069, then DEV-2073, then DEV-2050 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 17 min on `e31a0925e9c6`: https://github.com/localtaskrepo/lotar/actions/runs/52116385066
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2067` onto `main` (`ef97f8f334de`): `01bba9ad8aa4`
+    - The CI run passed on `e31a0925e9c6`, and the rebase onto `main` was clean: `01bba9ad8aa4` landed without a new run
+    - Fast-forwarded `main` to `01bba9ad8aa4`
+    - Amended the pending `.tasks` changes into the merged commit: `266099585dd2`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[accessibility:task-panel-focus-containment]`
+  report:
+    commits:
+    - hash: '266099585'
+      what: 'DEV-2067 Task panel: keyboard focus doesn''t enter the open panel and Tab leaves it'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52116385066, on `e31a0925e9c6` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52116385066, on `e31a0925e9c6` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52116385066, on `e31a0925e9c6` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-27T14:07:00.912749+00:00
+  author: automation
+  text: DEV-2067 is on main (`@localtaskrepo/lotar` at `266099585`, `step lotar` at `266099585`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 266099585dd29efb2d5ea87b2d7b59e63a955c58
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa9769bf143a643111ed66d490be838b5ca5a54443b51184e821b0e2c811680ae
 - attachment: panel-after-dark-1440.c9c6f6f2ea5d8eba4bbf079b12f68aef.png
@@ -152,6 +197,8 @@ references:
 - attachment: panel-tags-before-light-1920.882eed44b5d8a3926ef24e5cbbd33e35.png
 - attachment: panel-tags-before-light-390.a95af661804a686d6531b23d2a55224e.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A699f1ad2a1aac44c75fc338806ae87a2017a7688a8f8f93de191bb766c692702
+releases:
+- 34
 description: |-
   The task panel says `aria-modal="true"`, but the keyboard can leave it. Opening a task doesn't move focus into the panel, and Tab goes on through the page behind it. Found in DEV-2062, the same on main before that change.
 
@@ -606,4 +653,53 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2080"]}'
+- at: 2026-12-27T14:01:58.799957+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2050","DEV-2069","DEV-2073"]}'
+- at: 2026-12-27T14:02:00.975101+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, health, spare
+    new: ui, health, spare, live-pending
+- at: 2026-12-27T14:06:10.330118+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2079"]}'
+- at: 2026-12-27T14:07:00.247327+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T14:07:01.451892+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T14:07:02.785016+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, health, spare, live-pending
+    new: ui, health, spare, live-closing
+- at: 2026-12-27T14:07:04.409309+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T14:07:07.955590+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T14:07:08.554206+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, health, spare, live-closing
+    new: ui, health, spare
 fix_provider: claude

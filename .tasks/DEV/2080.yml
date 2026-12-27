@@ -1,16 +1,107 @@
 title: 'Sprints page: keyboard users can''t open a ticket from a sprint or the backlog'
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-shots'
 created: 2026-12-27T13:53:36.310130+00:00
-modified: 2026-12-27T13:53:57.715620+00:00
+modified: 2026-12-27T14:08:33.308420+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2077
   - DEV-2067
+comments:
+- date: 2026-12-27T14:08:18.125626+00:00
+  author: claude
+  text: |-
+    Every ticket on the Sprints page, in a sprint or the backlog, now opens from the keyboard: Tab reaches its title, Enter or Space opens the panel.
+
+    **What changed**
+    - The title is a button (`view/components/SprintTaskCell.vue`). With the title column hidden the ID is the button, else the first visible column.
+    - Its name is the ticket's title, plus the ID when several tickets share it: `Twin ticket (KEYS-2)`. On the ID or another column, screen readers also hear the cell's value as the description.
+    - Focus shows as a blue outline in light and dark. Hovering the title underlines it, as on Releases.
+    - Rows still open with one click anywhere and still drag, also by the title.
+
+    **Checked**
+    - New `smoke/tests/ui.sprints-keyboard.smoke.spec.ts` fails on the old page and passes now: Tab, Enter, Space, one click = one panel, dragging by the title, hidden title column.
+    - A drag that starts on the title also starts the row's drag in Firefox and WebKit (one-off script; Firefox has old bugs with buttons in draggable rows).
+    - `agent-browser snapshot -i` lists the titles as named buttons. Lighthouse not run.
+    - Not looked at: an agent or Multi badge next to a title that wraps. It can move to its own line, since the title is now a block.
+    - Overlap: none, `main` has no newer commits and `git merge-tree` is clean. No running thread works on these files.
+
+    **Screenshots** (Atlas demo)
+    - backlog: [after-dark-1440](attachment:backlog-after-dark-1440.557fc4bfe7e1d79e1f9f4781efac8c11.png), [after-dark-1920](attachment:backlog-after-dark-1920.dd2e58d71fd8f468013a9a2d38858ab4.png), [after-dark-390](attachment:backlog-after-dark-390.382c499d9575570377033207d9b0e499.png), [after-light-1440](attachment:backlog-after-light-1440.de73df5ebbcea8e69f1a7bedcb67978a.png), [after-light-1920](attachment:backlog-after-light-1920.c166b5ab4d961abb39159be5391a4585.png), [after-light-390](attachment:backlog-after-light-390.63f1df1d39f3a1e3c5f95bce43177610.png), [before-dark-1440](attachment:backlog-before-dark-1440.557fc4bfe7e1d79e1f9f4781efac8c11.png), [before-dark-1920](attachment:backlog-before-dark-1920.dd2e58d71fd8f468013a9a2d38858ab4.png), [before-dark-390](attachment:backlog-before-dark-390.382c499d9575570377033207d9b0e499.png), [before-light-1440](attachment:backlog-before-light-1440.de73df5ebbcea8e69f1a7bedcb67978a.png), [before-light-1920](attachment:backlog-before-light-1920.c166b5ab4d961abb39159be5391a4585.png), [before-light-390](attachment:backlog-before-light-390.63f1df1d39f3a1e3c5f95bce43177610.png)
+    - backlog-focus: [new-dark-1440](attachment:backlog-focus-new-dark-1440.2c33900ffb35aa155d865416bf06cbc0.png), [new-dark-1920](attachment:backlog-focus-new-dark-1920.35ab620f57308abe71742144c9ef1225.png), [new-dark-390](attachment:backlog-focus-new-dark-390.c620715c69742dc027026cde4600d990.png), [new-light-1440](attachment:backlog-focus-new-light-1440.6cbe1612848cf93f058e76ea4b866607.png), [new-light-1920](attachment:backlog-focus-new-light-1920.361a1bba8ad9603fa6317a5165455837.png), [new-light-390](attachment:backlog-focus-new-light-390.3c3733501531fc946856a576e69c3b34.png)
+    - sprints: [after-dark-1440](attachment:sprints-after-dark-1440.a3a0a549bdb82826105c5ee96618a18d.png), [after-dark-1920](attachment:sprints-after-dark-1920.5684e3909a14a17b9667d57426cb8ae5.png), [after-dark-390](attachment:sprints-after-dark-390.7abfc44837f944c2d450ef1b149be2e9.png), [after-light-1440](attachment:sprints-after-light-1440.69e0f7be570d2766eefd29a4d232a8f8.png), [after-light-1920](attachment:sprints-after-light-1920.ac19068037e8688aa473ec08d0c6042c.png), [after-light-390](attachment:sprints-after-light-390.dd881c72079a85742a93a26ad0ebe9da.png), [before-dark-1440](attachment:sprints-before-dark-1440.a3a0a549bdb82826105c5ee96618a18d.png), [before-dark-1920](attachment:sprints-before-dark-1920.5684e3909a14a17b9667d57426cb8ae5.png), [before-dark-390](attachment:sprints-before-dark-390.7abfc44837f944c2d450ef1b149be2e9.png), [before-light-1440](attachment:sprints-before-light-1440.69e0f7be570d2766eefd29a4d232a8f8.png), [before-light-1920](attachment:sprints-before-light-1920.ac19068037e8688aa473ec08d0c6042c.png), [before-light-390](attachment:sprints-before-light-390.dd881c72079a85742a93a26ad0ebe9da.png)
+    - sprints-focus: [new-dark-1440](attachment:sprints-focus-new-dark-1440.5c5f561f5a22048842f8b4585cd318e7.png), [new-dark-1920](attachment:sprints-focus-new-dark-1920.f40064d62b090935eddb69fea67378e6.png), [new-dark-390](attachment:sprints-focus-new-dark-390.580257d352fdf347b81063b23b2702a5.png), [new-light-1440](attachment:sprints-focus-new-light-1440.e6334a2cc630923a8f45f91abe939254.png), [new-light-1920](attachment:sprints-focus-new-light-1920.5fe48a24c3c81d306c5cc79d6785f7bf.png), [new-light-390](attachment:sprints-focus-new-light-390.35ae8829728bf25c728864abca03fb6d.png)
+    - sprints-no-title: [after-dark-1440](attachment:sprints-no-title-after-dark-1440.3d7e086d9bedc3cb6a29b55401c652ac.png), [after-dark-1920](attachment:sprints-no-title-after-dark-1920.a997c864f201e02446ef6f71d8261895.png), [after-dark-390](attachment:sprints-no-title-after-dark-390.262441e4beb21120682b7dd6caaeb513.png), [after-light-1440](attachment:sprints-no-title-after-light-1440.8fb4b4be3328561679a18f3ff84a1a36.png), [after-light-1920](attachment:sprints-no-title-after-light-1920.bb536dfb536de47f8548763289ba70a9.png), [after-light-390](attachment:sprints-no-title-after-light-390.4d7368dc838082b5a4e0dd2085da3916.png), [before-dark-1440](attachment:sprints-no-title-before-dark-1440.703a82e35cb1398b521569fa64869269.png), [before-dark-1920](attachment:sprints-no-title-before-dark-1920.be89a24b3a6eaa89f8762bd3820781ec.png), [before-dark-390](attachment:sprints-no-title-before-dark-390.80cc9d15bcdd7032eb4ca8f643f851b8.png), [before-light-1440](attachment:sprints-no-title-before-light-1440.75b6f9617ba632cd999fb76b9458cb91.png), [before-light-1920](attachment:sprints-no-title-before-light-1920.d36c295ebbcfe009309151354fae2c5e.png), [before-light-390](attachment:sprints-no-title-before-light-390.622df76eb15a4a680ab21af75b5f14a2.png)
+    - `sprints` and `backlog`: before and after are pixel-identical in all 12 pairs. The `sprints-no-title` after shots have the ID focused, so the outline shows.
+  report:
+    commits:
+    - hash: fac309515
+      what: ticket titles in sprint and backlog rows are buttons
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 2039 UI unit tests, 69 smoke tests
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261227T135357.970Z-2
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2836f8ec7525907036f2047a945204d43abd60affff0da17a9979c561a42044a
+- attachment: backlog-after-dark-1440.557fc4bfe7e1d79e1f9f4781efac8c11.png
+- attachment: backlog-after-dark-1920.dd2e58d71fd8f468013a9a2d38858ab4.png
+- attachment: backlog-after-dark-390.382c499d9575570377033207d9b0e499.png
+- attachment: backlog-after-light-1440.de73df5ebbcea8e69f1a7bedcb67978a.png
+- attachment: backlog-after-light-1920.c166b5ab4d961abb39159be5391a4585.png
+- attachment: backlog-after-light-390.63f1df1d39f3a1e3c5f95bce43177610.png
+- attachment: backlog-before-dark-1440.557fc4bfe7e1d79e1f9f4781efac8c11.png
+- attachment: backlog-before-dark-1920.dd2e58d71fd8f468013a9a2d38858ab4.png
+- attachment: backlog-before-dark-390.382c499d9575570377033207d9b0e499.png
+- attachment: backlog-before-light-1440.de73df5ebbcea8e69f1a7bedcb67978a.png
+- attachment: backlog-before-light-1920.c166b5ab4d961abb39159be5391a4585.png
+- attachment: backlog-before-light-390.63f1df1d39f3a1e3c5f95bce43177610.png
+- attachment: backlog-focus-new-dark-1440.2c33900ffb35aa155d865416bf06cbc0.png
+- attachment: backlog-focus-new-dark-1920.35ab620f57308abe71742144c9ef1225.png
+- attachment: backlog-focus-new-dark-390.c620715c69742dc027026cde4600d990.png
+- attachment: backlog-focus-new-light-1440.6cbe1612848cf93f058e76ea4b866607.png
+- attachment: backlog-focus-new-light-1920.361a1bba8ad9603fa6317a5165455837.png
+- attachment: backlog-focus-new-light-390.3c3733501531fc946856a576e69c3b34.png
+- attachment: sprints-after-dark-1440.a3a0a549bdb82826105c5ee96618a18d.png
+- attachment: sprints-after-dark-1920.5684e3909a14a17b9667d57426cb8ae5.png
+- attachment: sprints-after-dark-390.7abfc44837f944c2d450ef1b149be2e9.png
+- attachment: sprints-after-light-1440.69e0f7be570d2766eefd29a4d232a8f8.png
+- attachment: sprints-after-light-1920.ac19068037e8688aa473ec08d0c6042c.png
+- attachment: sprints-after-light-390.dd881c72079a85742a93a26ad0ebe9da.png
+- attachment: sprints-before-dark-1440.a3a0a549bdb82826105c5ee96618a18d.png
+- attachment: sprints-before-dark-1920.5684e3909a14a17b9667d57426cb8ae5.png
+- attachment: sprints-before-dark-390.7abfc44837f944c2d450ef1b149be2e9.png
+- attachment: sprints-before-light-1440.69e0f7be570d2766eefd29a4d232a8f8.png
+- attachment: sprints-before-light-1920.ac19068037e8688aa473ec08d0c6042c.png
+- attachment: sprints-before-light-390.dd881c72079a85742a93a26ad0ebe9da.png
+- attachment: sprints-focus-new-dark-1440.5c5f561f5a22048842f8b4585cd318e7.png
+- attachment: sprints-focus-new-dark-1920.f40064d62b090935eddb69fea67378e6.png
+- attachment: sprints-focus-new-dark-390.580257d352fdf347b81063b23b2702a5.png
+- attachment: sprints-focus-new-light-1440.e6334a2cc630923a8f45f91abe939254.png
+- attachment: sprints-focus-new-light-1920.5fe48a24c3c81d306c5cc79d6785f7bf.png
+- attachment: sprints-focus-new-light-390.35ae8829728bf25c728864abca03fb6d.png
+- attachment: sprints-no-title-after-dark-1440.3d7e086d9bedc3cb6a29b55401c652ac.png
+- attachment: sprints-no-title-after-dark-1920.a997c864f201e02446ef6f71d8261895.png
+- attachment: sprints-no-title-after-dark-390.262441e4beb21120682b7dd6caaeb513.png
+- attachment: sprints-no-title-after-light-1440.8fb4b4be3328561679a18f3ff84a1a36.png
+- attachment: sprints-no-title-after-light-1920.bb536dfb536de47f8548763289ba70a9.png
+- attachment: sprints-no-title-after-light-390.4d7368dc838082b5a4e0dd2085da3916.png
+- attachment: sprints-no-title-before-dark-1440.703a82e35cb1398b521569fa64869269.png
+- attachment: sprints-no-title-before-dark-1920.be89a24b3a6eaa89f8762bd3820781ec.png
+- attachment: sprints-no-title-before-dark-390.80cc9d15bcdd7032eb4ca8f643f851b8.png
+- attachment: sprints-no-title-before-light-1440.75b6f9617ba632cd999fb76b9458cb91.png
+- attachment: sprints-no-title-before-light-1920.d36c295ebbcfe009309151354fae2c5e.png
+- attachment: sprints-no-title-before-light-390.622df76eb15a4a680ab21af75b5f14a2.png
 description: |-
   On the Sprints page a ticket opens only by a mouse click on its row. Tab goes from the column headers past every ticket, and screen readers and agents find no button or link in the rows.
 
@@ -24,11 +115,11 @@ description: |-
 
   ## Done when
 
-  - [ ] In sprint tables and the backlog, each ticket's title can be reached with Tab, and Enter or Space opens that ticket's panel, as on Releases.
-  - [ ] When the title column is hidden (Columns), the ID, or else the first visible column, opens the ticket the same way.
-  - [ ] The control's name for screen readers is the ticket's title (with its ID when several share a title), and focus is visible in light and dark.
-  - [ ] A mouse click on the row or title opens the panel once; dragging a row, also by its title, still works.
-  - [ ] A smoke test opens a ticket with the keyboard from a sprint and from the backlog.
+  - [x] In sprint tables and the backlog, each ticket's title can be reached with Tab, and Enter or Space opens that ticket's panel, as on Releases.
+  - [x] When the title column is hidden (Columns), the ID, or else the first visible column, opens the ticket the same way.
+  - [x] The control's name for screen readers is the ticket's title (with its ID when several share a title), and focus is visible in light and dark.
+  - [x] A mouse click on the row or title opens the panel once; dragging a row, also by its title, still works.
+  - [x] A smoke test opens a ticket with the keyboard from a sprint and from the backlog.
 tags:
 - ui
 - spare
@@ -49,3 +140,269 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T13:59:44.965922+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T13:59:46.528332+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2836f8ec7525907036f2047a945204d43abd60affff0da17a9979c561a42044a
+- at: 2026-12-27T14:07:50.503729+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:backlog-after-dark-1440.557fc4bfe7e1d79e1f9f4781efac8c11.png
+- at: 2026-12-27T14:07:50.738557+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:backlog-after-dark-1920.dd2e58d71fd8f468013a9a2d38858ab4.png
+- at: 2026-12-27T14:07:50.971562+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:backlog-after-dark-390.382c499d9575570377033207d9b0e499.png
+- at: 2026-12-27T14:07:51.217785+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:backlog-after-light-1440.de73df5ebbcea8e69f1a7bedcb67978a.png
+- at: 2026-12-27T14:07:51.454508+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:backlog-after-light-1920.c166b5ab4d961abb39159be5391a4585.png
+- at: 2026-12-27T14:07:51.710667+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:backlog-after-light-390.63f1df1d39f3a1e3c5f95bce43177610.png
+- at: 2026-12-27T14:07:51.929934+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:backlog-before-dark-1440.557fc4bfe7e1d79e1f9f4781efac8c11.png
+- at: 2026-12-27T14:07:52.149517+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:backlog-before-dark-1920.dd2e58d71fd8f468013a9a2d38858ab4.png
+- at: 2026-12-27T14:07:52.380555+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:backlog-before-dark-390.382c499d9575570377033207d9b0e499.png
+- at: 2026-12-27T14:07:52.597885+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:backlog-before-light-1440.de73df5ebbcea8e69f1a7bedcb67978a.png
+- at: 2026-12-27T14:07:52.817662+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:backlog-before-light-1920.c166b5ab4d961abb39159be5391a4585.png
+- at: 2026-12-27T14:07:53.054298+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:backlog-before-light-390.63f1df1d39f3a1e3c5f95bce43177610.png
+- at: 2026-12-27T14:07:53.268617+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:backlog-focus-new-dark-1440.2c33900ffb35aa155d865416bf06cbc0.png
+- at: 2026-12-27T14:07:53.512388+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:backlog-focus-new-dark-1920.35ab620f57308abe71742144c9ef1225.png
+- at: 2026-12-27T14:07:53.727795+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:backlog-focus-new-dark-390.c620715c69742dc027026cde4600d990.png
+- at: 2026-12-27T14:07:53.942787+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:backlog-focus-new-light-1440.6cbe1612848cf93f058e76ea4b866607.png
+- at: 2026-12-27T14:07:54.188199+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:backlog-focus-new-light-1920.361a1bba8ad9603fa6317a5165455837.png
+- at: 2026-12-27T14:07:54.439340+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:backlog-focus-new-light-390.3c3733501531fc946856a576e69c3b34.png
+- at: 2026-12-27T14:07:54.663841+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-dark-1440.a3a0a549bdb82826105c5ee96618a18d.png
+- at: 2026-12-27T14:07:54.919525+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-dark-1920.5684e3909a14a17b9667d57426cb8ae5.png
+- at: 2026-12-27T14:07:55.150480+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-dark-390.7abfc44837f944c2d450ef1b149be2e9.png
+- at: 2026-12-27T14:07:55.393458+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-light-1440.69e0f7be570d2766eefd29a4d232a8f8.png
+- at: 2026-12-27T14:07:55.629168+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-light-1920.ac19068037e8688aa473ec08d0c6042c.png
+- at: 2026-12-27T14:07:55.873651+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-light-390.dd881c72079a85742a93a26ad0ebe9da.png
+- at: 2026-12-27T14:07:56.087529+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-dark-1440.a3a0a549bdb82826105c5ee96618a18d.png
+- at: 2026-12-27T14:07:56.313652+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-dark-1920.5684e3909a14a17b9667d57426cb8ae5.png
+- at: 2026-12-27T14:07:56.540520+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-dark-390.7abfc44837f944c2d450ef1b149be2e9.png
+- at: 2026-12-27T14:07:56.785493+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-light-1440.69e0f7be570d2766eefd29a4d232a8f8.png
+- at: 2026-12-27T14:07:57.010589+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-light-1920.ac19068037e8688aa473ec08d0c6042c.png
+- at: 2026-12-27T14:07:57.245984+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-light-390.dd881c72079a85742a93a26ad0ebe9da.png
+- at: 2026-12-27T14:07:57.473319+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-focus-new-dark-1440.5c5f561f5a22048842f8b4585cd318e7.png
+- at: 2026-12-27T14:07:57.690780+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-focus-new-dark-1920.f40064d62b090935eddb69fea67378e6.png
+- at: 2026-12-27T14:07:57.916224+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-focus-new-dark-390.580257d352fdf347b81063b23b2702a5.png
+- at: 2026-12-27T14:07:58.140109+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-focus-new-light-1440.e6334a2cc630923a8f45f91abe939254.png
+- at: 2026-12-27T14:07:58.338900+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-focus-new-light-1920.5fe48a24c3c81d306c5cc79d6785f7bf.png
+- at: 2026-12-27T14:07:58.545104+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-focus-new-light-390.35ae8829728bf25c728864abca03fb6d.png
+- at: 2026-12-27T14:07:58.758657+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-no-title-after-dark-1440.3d7e086d9bedc3cb6a29b55401c652ac.png
+- at: 2026-12-27T14:07:58.972649+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-no-title-after-dark-1920.a997c864f201e02446ef6f71d8261895.png
+- at: 2026-12-27T14:07:59.181718+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-no-title-after-dark-390.262441e4beb21120682b7dd6caaeb513.png
+- at: 2026-12-27T14:07:59.400085+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-no-title-after-light-1440.8fb4b4be3328561679a18f3ff84a1a36.png
+- at: 2026-12-27T14:07:59.631853+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-no-title-after-light-1920.bb536dfb536de47f8548763289ba70a9.png
+- at: 2026-12-27T14:07:59.851980+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-no-title-after-light-390.4d7368dc838082b5a4e0dd2085da3916.png
+- at: 2026-12-27T14:08:00.083203+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-no-title-before-dark-1440.703a82e35cb1398b521569fa64869269.png
+- at: 2026-12-27T14:08:00.303885+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-no-title-before-dark-1920.be89a24b3a6eaa89f8762bd3820781ec.png
+- at: 2026-12-27T14:08:00.523708+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-no-title-before-dark-390.80cc9d15bcdd7032eb4ca8f643f851b8.png
+- at: 2026-12-27T14:08:00.754754+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-no-title-before-light-1440.75b6f9617ba632cd999fb76b9458cb91.png
+- at: 2026-12-27T14:08:00.981911+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-no-title-before-light-1920.d36c295ebbcfe009309151354fae2c5e.png
+- at: 2026-12-27T14:08:01.205179+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-no-title-before-light-390.622df76eb15a4a680ab21af75b5f14a2.png
+- at: 2026-12-27T14:08:16.206388+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -5 lines
+- at: 2026-12-27T14:08:33.308420+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+fix_provider: claude

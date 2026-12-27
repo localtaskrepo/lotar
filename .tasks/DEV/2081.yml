@@ -1,12 +1,61 @@
 title: 'Spare pass (2026-12-25T07, round 66): repo health and quality for @localtaskrepo/lotar'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-27T13:53:59.063812+00:00
-modified: 2026-12-27T13:54:00.117193+00:00
+modified: 2026-12-27T14:07:02.646966+00:00
 effort: 1.66pt
+relationships:
+  related:
+  - DEV-2082
+  - DEV-2083
+  - DEV-123
+  - DEV-1423
+comments:
+- date: 2026-12-27T14:06:50.054581+00:00
+  author: claude
+  text: |-
+    Two small MCP findings filed, a bug and a docs fix; the security checks are clean. No code changed, so there is nothing to merge.
+
+    - **DEV-2082** (Low): six MCP tools such as `task_get` and `task_delete` refuse ticket number `1` with `project: AB`, though the help offers it. The CLI and the reference tools accept it.
+    - **DEV-2083** (Low): in `docs/help/mcp-tools.md` three lines about `sprint_backlog` stand under `sprint_reorder`, and the `action` values of `sprint_add` are wrong.
+    - **How tested:** about 110 MCP calls against the installed `0.18.0-next.61` in scratch projects, many with wrong or odd values, compared with the help page.
+
+    Looked at, not filed:
+    - **Same ticket twice:** `task_bulk_comment_add` with `AB-1` and `ab-1` writes the comment twice. Only a careless caller hits it.
+    - **Page cursor:** `project_list` returns `nextCursor` as text, `release_backlog` as a number. The help says so for `project_list`.
+    - **Dependencies:** 11 small npm updates and `mermaid` 13 wait for your monthly pass; TypeScript 7 is DEV-123. I didn't check Rust crates for newer versions.
+    - **`repos.ts`:** `AGENTS.md` at its 8 KB limit, `.tasks/DEV/automation.yml` 4 commits behind standards, DEV-1423 past its due date.
+
+    Not covered: the web UI, real syncs, hubs, starting agent jobs, test coverage, a full comparison of docs and code. I read the skill `doc-drift` but didn't run its weekly pass, and didn't run `security` and `major-upgrades`; `deslop` needs a code diff.
+
+    Filed: DEV-2082, DEV-2083
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: GitHub alerts (Dependabot, code scanning, secret scanning)
+      result: passed
+      reason: 0 open
+    - command: npx knip
+      result: failed
+      reason: 8 unused exported types, known from earlier passes
+    - command: node scripts/repos.ts localtaskrepo/lotar
+      result: failed
+      reason: 3 known points, named in the comment
+    - command: CI on main
+      result: not_run
+      reason: QA, Coverage and CodeQL for the newest commit had not finished
+    - command: npm run lint, npm test, npm run smoke, scripts/scorecard.ts
+      result: not_run
+      reason: no code changed
+    next: None here; DEV-2082 and DEV-2083 wait for the planner
+  job: job-20261227T135400.328Z-3
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5b8ea5ce1de02967ebb5d7e3244315a25b81b651a0b02070fd92337b6d098421
 description: |-
   Spare-work pass (repo) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -38,3 +87,38 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T14:02:19.835679+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T14:02:21.285771+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5b8ea5ce1de02967ebb5d7e3244315a25b81b651a0b02070fd92337b6d098421
+- at: 2026-12-27T14:06:36.297911+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2082"]}'
+- at: 2026-12-27T14:06:38.917354+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2083"]}'
+- at: 2026-12-27T14:06:50.847574+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-1423"]}'
+- at: 2026-12-27T14:07:02.646966+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

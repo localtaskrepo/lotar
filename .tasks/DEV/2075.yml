@@ -1,16 +1,19 @@
 title: 'Activity feed on a hub: an empty ?project= reads only the server''s own folder'
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-27T13:20:33.583801+00:00
-modified: 2026-12-27T13:20:43.920154+00:00
+modified: 2026-12-27T14:07:15.456546+00:00
 effort: 2.22pt
 relationships:
   depends_on:
   - DEV-2069
   related:
   - DEV-2069
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A412cd78a8332a5826d7f4748eff2f6edd67ba5e601af2234ba42d7ec4f7af135
 description: |-
   On a hub, `GET /api/activity/feed?project=` and `/api/activity/series?group=author&project=` (an empty `project`) answer for the server's own folder only. A request without `project` covers every served folder (DEV-2069).
 
@@ -27,6 +30,7 @@ description: |-
   - A non-empty `project` and a one-folder server answer as now.
 tags:
 - hub
+- spare
 history:
 - at: 2026-12-27T13:20:35.039328+00:00
   actor: claude
@@ -38,3 +42,25 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-2069"]}'
+- at: 2026-12-27T14:02:13.394832+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: hub
+    new: hub, spare
+- at: 2026-12-27T14:02:13.578728+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T14:07:12.695327+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T14:07:15.456546+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A412cd78a8332a5826d7f4748eff2f6edd67ba5e601af2234ba42d7ec4f7af135

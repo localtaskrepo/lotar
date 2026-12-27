@@ -178,7 +178,7 @@ pub struct AgentUsageTotals {
     /// counts in `jobs` only.
     #[serde(default)]
     pub agent_jobs: u64,
-    /// Jobs that reported token counts: the token sums cover only these (T3 Code jobs often report turns only).
+    /// Jobs that reported token counts: the token sums cover only these.
     pub metered_jobs: u64,
     /// All input tokens, including cached ones and cache writes.
     pub input_tokens: u64,

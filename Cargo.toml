@@ -118,9 +118,10 @@ t3 = ["lotar-lib/t3"]
 
 # harnessmux from its main until the next stable: the release skill's step 0 releases it and drops this and
 # deny.toml's allow-git. Has HARN-204: a job that can't reach the API server fails as `transport` (DEV-1860);
-# HARN-268 and HARN-288: a prompt after a lost or refused T3 launch is never dropped (DEV-1868).
+# HARN-268 and HARN-288: a prompt after a lost or refused T3 launch is never dropped (DEV-1868);
+# HARN-352: a T3 turn reports its token counts (DEV-2000).
 [patch.crates-io]
-harnessmux = { git = "https://github.com/localtaskrepo/harnessmux", rev = "f702c7a6f35a19f6123f7ad66daeac4a700333aa" }
+harnessmux = { git = "https://github.com/localtaskrepo/harnessmux", rev = "37e63011cfa92c82ad82044d51e96cea149a4da6" }
 
 # Production release profile optimized for minimal binary size
 [profile.release]

@@ -137,14 +137,29 @@ pub struct AgentCostTotal {
     pub(super) job_count: usize,
     pub(super) priced_job_count: usize,
     pub(super) list_price_cost_usd: Option<f64>,
+    /// The tokens the jobs reported, `None` when none did; the input is the whole prompt.
+    pub(super) input_tokens: Option<u64>,
+    pub(super) cached_input_tokens: Option<u64>,
+    pub(super) cache_write_tokens: Option<u64>,
+    pub(super) output_tokens: Option<u64>,
 }
 
 impl AgentCostTotal {
-    pub(super) fn add(&mut self, price: Option<f64>) {
+    pub(super) fn add(&mut self, record: &crate::services::agent_usage_history::UsageRecord) {
         self.job_count += 1;
-        if let Some(price) = price {
+        if let Some(price) = record.list_price_cost_usd {
             self.priced_job_count += 1;
             self.list_price_cost_usd = Some(self.list_price_cost_usd.unwrap_or_default() + price);
+        }
+        for (sum, tokens) in [
+            (&mut self.input_tokens, record.input_tokens),
+            (&mut self.cached_input_tokens, record.cached_input_tokens),
+            (&mut self.cache_write_tokens, record.cache_write_tokens),
+            (&mut self.output_tokens, record.output_tokens),
+        ] {
+            if let Some(tokens) = tokens {
+                *sum = Some(sum.unwrap_or(0) + tokens);
+            }
         }
     }
 }
@@ -165,8 +180,8 @@ pub fn ticket_agent_cost(tasks_dir: &std::path::Path, task: &crate::api_types::T
         if !ids.iter().any(|id| crate::storage::identity::aliases_match(&record.ticket_id, id)) {
             continue;
         }
-        cost.total.add(record.list_price_cost_usd);
-        cost.by_kind.entry(record.round_kind.clone()).or_default().add(record.list_price_cost_usd);
+        cost.total.add(&record);
+        cost.by_kind.entry(record.round_kind.clone()).or_default().add(&record);
     }
     cost
 }

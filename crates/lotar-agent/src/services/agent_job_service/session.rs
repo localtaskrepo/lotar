@@ -578,22 +578,21 @@ impl TurnControl for harnessmux::Session {
 
 /// A finished turn's token counts, with `input_tokens` the whole prompt, cache reads and writes included.
 /// Claude, Codex and Antigravity report uncached input apart from the cache buckets (Antigravity: DEV-1465); other
-/// agents, such as Copilot, report the whole prompt as input already (DEV-1006).
+/// agents, such as Copilot (DEV-1006) and T3 Code whatever its provider (DEV-2000), report the whole prompt already.
 pub(super) fn turn_usage(
     providers: &crate::services::provider_registry::ProviderRegistry,
     agent: &str,
     usage: &harnessmux::Usage,
-    cache_write_tokens: Option<u64>,
 ) -> crate::api_types::AgentJobUsage {
     let disjoint = providers.splits_cache_tokens(agent);
     crate::api_types::AgentJobUsage {
-        input_tokens: match (usage.input_tokens, usage.cached_input_tokens, cache_write_tokens) {
+        input_tokens: match (usage.input_tokens, usage.cached_input_tokens, usage.cache_write_tokens) {
             (None, None, None) => None,
             (input, read, written) if disjoint => Some(input.unwrap_or(0).saturating_add(read.unwrap_or(0)).saturating_add(written.unwrap_or(0))),
             (input, _, _) => input,
         },
         cached_input_tokens: usage.cached_input_tokens,
-        cache_write_tokens,
+        cache_write_tokens: usage.cache_write_tokens,
         output_tokens: usage.output_tokens,
         turns: Some(1),
         ..Default::default()
@@ -871,14 +870,9 @@ pub(super) fn drive_turns(
             EventBody::Notice { text } => progress(text),
             EventBody::TurnFinished { stop_reason, usage } => {
                 let refused = model_never_ran(&agent_name, stop_reason, &usage, tool_called, final_reply.as_deref());
-                // harnessmux 0.5 exposes cache writes only on the raw ACP response.
-                let cache_write_tokens = event.raw.as_ref().and_then(|raw| raw.pointer("/usage/cachedWriteTokens")).and_then(serde_json::Value::as_u64);
                 let complete =
-                    usage.input_tokens.is_some() && usage.cached_input_tokens.is_some() && cache_write_tokens.is_some() && usage.output_tokens.is_some();
-                let usage = crate::api_types::AgentJobUsage {
-                    cost_usd: usage.cost_usd.or(meter.turn.take()),
-                    ..turn_usage(&providers, agent, &usage, cache_write_tokens)
-                };
+                    usage.input_tokens.is_some() && usage.cached_input_tokens.is_some() && usage.cache_write_tokens.is_some() && usage.output_tokens.is_some();
+                let usage = crate::api_types::AgentJobUsage { cost_usd: usage.cost_usd.or(meter.turn.take()), ..turn_usage(&providers, agent, &usage) };
                 update_job(job_id, |state| {
                     state.record.incomplete_token_usage |= !complete;
                     let recorded = state.record.usage.get_or_insert_with(Default::default);

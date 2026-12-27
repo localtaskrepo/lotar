@@ -1,0 +1,65 @@
+title: MCP task_get, task_timeline, task_delete, task_restore and task_archive refuse a bare ticket number with project, which their help offers
+status: InProgress
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T14:06:34.181228+00:00
+modified: 2026-12-27T14:08:31.984919+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2081
+  - DEV-1668
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3811fae8a76b7ec6f7751d23512e0fe4d7d03da15ae293fd4a0bacd3d04952f0
+description: |-
+  Six MCP tools take `project` next to `id`, but refuse a bare number: `task_get {"id": "1", "project": "AB"}` answers `Invalid task ID: 1: expected PROJECT-NUMBER with a final numeric suffix`, although `AB-1` exists. `docs/help/mcp-tools.md` says `project` is there "to disambiguate numeric IDs".
+
+  Tried with `0.18.0-next.61` in a scratch project (DEV-2081):
+
+  - **Refuse it:** `task_get`, `task_timeline`, `task_delete`, `task_restore`, `task_archive`, `task_unarchive`.
+  - **Accept it:** `task_reference_add`, `task_reference_remove`, `task_bulk_reference_add`, and `lotar show 1 --project AB`.
+
+  Cause: the handlers in `crates/lotar-lib/src/mcp/server/handlers/tasks.rs` pass the raw `id` to the service. The reference tools first call `ProjectResolver::get_full_task_id` (`crates/lotar-lib/src/cli/project.rs`), the shared lookup of DEV-1668.
+
+  ## Done when
+
+  - [ ] A failing test first, covering the six tools with a bare number and `project`.
+  - [ ] The six tools resolve `id` with the shared lookup `get_full_task_id`; no second version of the rule. With `project`, a number means that project's ticket only. Without it: the default project's ticket, else the only ticket with that number.
+  - [ ] `project` works as a prefix in any letter case.
+  - [ ] A number that names no ticket, or several with none in the default project, returns an error and changes nothing.
+  - [ ] Full IDs, lowercase IDs and old IDs of moved tickets resolve as today. Deleted tickets still resolve in `task_restore` and in `task_get` with `include_deleted`, archived ones in `task_unarchive`.
+  - [ ] `docs/help/mcp-tools.md` states this rule once for the tools that take `project`.
+
+  Not part of this: tools without a `project` parameter for the lookup (`task_update`, the comment tools, `task_move`, whose `project` is the target) and REST.
+tags:
+- spare
+history:
+- at: 2026-12-27T14:06:38.499673+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T14:07:02.890578+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-27T14:07:03.451714+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T14:08:29.293854+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T14:08:31.984919+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3811fae8a76b7ec6f7751d23512e0fe4d7d03da15ae293fd4a0bacd3d04952f0
