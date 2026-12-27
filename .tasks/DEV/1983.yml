@@ -1,12 +1,65 @@
 title: 'Spare pass (2026-12-25T07, round 42): repo health and quality for @localtaskrepo/lotar'
-status: InProgress
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-27T04:34:54.313685+00:00
-modified: 2026-12-27T04:43:29.894309+00:00
+modified: 2026-12-27T04:47:10.669523+00:00
 effort: 1.69pt
+relationships:
+  related:
+  - DEV-1984
+  - DEV-1985
+  - DEV-1986
+  - DEV-123
+  - DEV-1423
+comments:
+- date: 2026-12-27T04:47:00.530124+00:00
+  author: claude
+  text: |-
+    Three bugs found and filed; no open security alerts. No code changed, so there is nothing to commit or merge.
+
+    - **DEV-1984** (Medium): when `lotar pull` meets one GitHub or Jira issue the project refuses, such as one with an unknown status, every later pull and push of that remote fails until someone edits `.tasks/.sync-pending.json` by hand. Fixing the setting, as the message says, doesn't help.
+    - **DEV-1985** (Low): `lotar pull` and `push` with `--task 1` or `--task ab-1` say the ticket isn't in the project, though it is.
+    - **DEV-1986** (Low): `--dry-run` promises a change that a refusal rule then refuses.
+    - **How tested:** the installed `lotar` `0.18.0-next.53` in scratch projects: sync with a fake local GitHub server, automation rules, git history and changelog.
+
+    Looked at, nothing to file:
+    - **Dependencies:** small npm updates, plus `mermaid` 13 and TypeScript 7 (DEV-123), wait for your monthly pass. Outdated Cargo crates weren't listed.
+    - **`repos.ts`:** the three known lines: `AGENTS.md` at its 8 KB limit, `.tasks/DEV/automation.yml` three commits behind standards, DEV-1423 past its due date.
+    - **`scorecard.ts`:** ran for the last week; it measures agent work, not this repo.
+    - **Repeated code:** `jscpd` reports 3.2 % duplicated lines; I didn't go through the places.
+
+    **Not looked at:** Jira sync, the web UI in a browser, measured test coverage and a full comparison of docs and code. Of the four named skills, `security`, `major-upgrades` and `doc-drift` aren't in the standards `skills` folder; `deslop` works on a code diff, and there was none.
+
+    Filed: DEV-1984, DEV-1985, DEV-1986
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: vulture scripts vulture_whitelist.py
+      result: passed
+    - command: GitHub alerts (Dependabot, code scanning, secret scanning)
+      result: passed
+      reason: 0 open
+    - command: npx knip
+      result: failed
+      reason: 8 unused exported types, known from earlier passes
+    - command: node scripts/repos.ts lotar
+      result: failed
+      reason: 3 known lines, named in the comment
+    - command: CI on main
+      result: not_run
+      reason: the newest commit's run had not finished
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+    next: None here; DEV-1984, DEV-1985 and DEV-1986 wait for the planner
+  job: job-20261227T043456.830Z-35
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0f89fb9241da55113e75eec120a46ee9c377ccbed7b7b25c31b48ebef9b26896
 description: |-
@@ -51,3 +104,32 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0f89fb9241da55113e75eec120a46ee9c377ccbed7b7b25c31b48ebef9b26896
+- at: 2026-12-27T04:46:41.189248+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1984"]}'
+- at: 2026-12-27T04:46:42.886744+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1985"]}'
+- at: 2026-12-27T04:46:59.657687+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1986"]}'
+- at: 2026-12-27T04:47:00.844976+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-1423"]}'
+- at: 2026-12-27T04:47:10.669523+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

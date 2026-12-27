@@ -23,7 +23,7 @@ Running `lotar completions` without a subcommand shows the available actions.
 
 ## Subcommands
 
-- `generate` – Produce a completion script for a specific shell. Defaults to writing the script to `stdout`; add `--output <path>` to save it to a file/directory. When the path refers to an existing directory we let Clap name the file (`lotar`, `_lotar`, etc.). Pass `--print` alongside `--output` if you still want the script echoed after writing.
+- `generate` – Produce a completion script for a specific shell. Defaults to writing the script to `stdout`; add `--output <path>` to save it to a file/directory. When the path is an existing directory or ends in a slash, the script goes into it under the shell's usual file name (`lotar.bash`, `_lotar`, etc.); any other path is the file name itself. Missing directories are created. Pass `--print` alongside `--output` if you still want the script echoed after writing.
 - `install` – Install completion scripts into the default location for a specific shell (or every supported shell when `--shell` is omitted). Directories are created automatically when needed, and failures are reported per shell.
 
 ## Supported Shells
@@ -46,8 +46,8 @@ Fish completions cover commands and their flags two levels deep; third-level sub
 | --- | --- |
 | bash | `${XDG_DATA_HOME:-$HOME/.local/share}/bash-completion/completions/lotar` |
 | zsh | `${ZDOTDIR}/completions/_lotar`, `${ZSH}/completions/_lotar`, `${XDG_DATA_HOME}/zsh/site-functions/_lotar`, or `$HOME/.zsh/completions/_lotar` (first match wins). |
-| fish | `$HOME/.config/fish/completions/lotar.fish` |
+| fish | `${XDG_CONFIG_HOME:-$HOME/.config}/fish/completions/lotar.fish` |
 | powershell | `${XDG_DATA_HOME:-$HOME/.local/share}/powershell/Scripts/lotar.ps1` |
-| elvish | `$HOME/.config/elvish/lib/lotar.elv` |
+| elvish | `${XDG_CONFIG_HOME:-$HOME/.config}/elvish/lib/lotar.elv` |
 
 If a shell’s destination cannot be created or written, the command emits a warning and keeps processing the remaining shells. At least one install must succeed or the overall command exits with an error. After installation, restart your shell or `source` the generated file to enable completions.

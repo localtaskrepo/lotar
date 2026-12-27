@@ -1,0 +1,49 @@
+title: lotar pull and push --task 1 or ab-1 answer 'does not belong to project AB' for ticket AB-1
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T04:46:42.303948+00:00
+modified: 2026-12-27T04:47:39.748243+00:00
+effort: 2.25pt
+relationships:
+  related:
+  - DEV-1983
+  - DEV-1966
+description: |-
+  `lotar show 1` finds ticket `AB-1`, but `lotar pull gh --task 1` and `lotar push gh --task 1` fail with `Task '1' does not belong to project 'AB'`. `--task ab-1` gives the same error when `-p AB` is given. The message is wrong: the ticket is in that project.
+
+  Found in spare pass DEV-1983 with `lotar` `0.18.0-next.53`: `pull` was run with `1` (with and without `-p`) and `ab-1`; `push` goes through the same check. DEV-1966 made lowercase IDs work elsewhere but doesn't list sync.
+
+  ## Where
+
+  `SyncService::run` in `crates/lotar-lib/src/services/sync_service/mod.rs` compares the typed text with `starts_with("<PREFIX>-")`. DEV-1966 (`9387ff462`) added shared ID handling for the CLI, REST and MCP: reuse it, don't write another one.
+
+  ## Done when
+
+  - [ ] `lotar pull <remote> --task` and `lotar push <remote> --task` take `1` and `ab-1` for `AB-1`, with `-p AB` and with only a default project. A bare number means the project other commands would use
+  - [ ] The sync REST routes and the MCP tools `sync_pull` and `sync_push` take `ab-1` for their task ID too; a bare number there works as in the other routes and tools
+  - [ ] Output, report and journal hold the real ID `AB-1`
+  - [ ] A ticket of another project (`OTHER-1` with `-p AB`) is still refused with today's message; an ID that matches no ticket says it wasn't found
+  - [ ] Failing tests first, one each for a bare number and a lowercase ID
+  - [ ] The `--task` row in `docs/help/sync.md` is still right
+tags:
+- spare
+history:
+- at: 2026-12-27T04:46:43.680725+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt
+- at: 2026-12-27T04:47:39.562925+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-27T04:47:39.748243+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

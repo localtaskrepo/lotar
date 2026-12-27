@@ -2,7 +2,7 @@ use crate::errors::LoTaRResult;
 use clap_complete::{Generator, generate};
 use std::fs;
 use std::io::{self, Write};
-use std::path::{Path, PathBuf};
+use std::path::{PathBuf, is_separator};
 
 use crate::cli::args::completions::{CompletionShell, CompletionsAction, CompletionsArgs};
 use crate::cli::handlers::{CommandHandler, emit_subcommand_overview};
@@ -26,9 +26,12 @@ impl CommandHandler for CompletionsHandler {
 
                 match output {
                     Some(path) => {
-                        ensure_parent_exists(&path).map_err(|err| format!("Failed to prepare output directory {}: {}", path.display(), err))?;
-                        let written = write_completion(shell, &script, &path).map_err(|err| format!("Failed to write completion: {}", err))?;
-                        renderer.emit_success(format_args!("Generated {shell} completion at {}", written.display()));
+                        let target = output_file(shell, path);
+                        if let Some(parent) = target.parent() {
+                            fs::create_dir_all(parent).map_err(|err| format!("Failed to prepare output directory {}: {}", parent.display(), err))?;
+                        }
+                        fs::write(&target, &script).map_err(|err| format!("Failed to write completion to {}: {}", target.display(), err))?;
+                        renderer.emit_success(format_args!("Generated {shell} completion at {}", target.display()));
                     }
                     None => print_completion(&script).map_err(|err| format!("Failed to write completion: {}", err))?,
                 }
@@ -61,10 +64,10 @@ impl CommandHandler for CompletionsHandler {
                         continue;
                     }
 
-                    let written = render_completion(shell).and_then(|script| Ok(write_completion(shell, &script, &target)?));
+                    let written = render_completion(shell).and_then(|script| Ok(fs::write(&target, script)?));
                     match written {
-                        Ok(actual) => {
-                            renderer.emit_success(format_args!("Installed {shell} completion at {}", actual.display()));
+                        Ok(()) => {
+                            renderer.emit_success(format_args!("Installed {shell} completion at {}", target.display()));
                             installed_any = true;
                         }
                         Err(err) => {
@@ -88,16 +91,6 @@ impl CommandHandler for CompletionsHandler {
     }
 }
 
-fn ensure_parent_exists(path: &Path) -> io::Result<()> {
-    if path.exists() && path.is_dir() {
-        fs::create_dir_all(path)
-    } else if let Some(parent) = path.parent() {
-        if !parent.as_os_str().is_empty() { fs::create_dir_all(parent) } else { Ok(()) }
-    } else {
-        Ok(())
-    }
-}
-
 /// Generates into memory: `clap_complete` panics when it can't write (DEV-1774).
 fn render_completion(shell: CompletionShell) -> LoTaRResult<String> {
     let mut cmd = crate::cli::base_command();
@@ -107,11 +100,10 @@ fn render_completion(shell: CompletionShell) -> LoTaRResult<String> {
     String::from_utf8(buffer).map_err(|err| format!("Completion script is not valid UTF-8: {}", err).into())
 }
 
-/// Writes the script to `path`, under the shell's usual file name when that is a directory.
-fn write_completion(shell: CompletionShell, script: &str, path: &Path) -> io::Result<PathBuf> {
-    let target = if path.is_dir() { path.join(shell.as_clap_shell().file_name(crate::cli::base_command().get_name())) } else { path.to_path_buf() };
-    fs::write(&target, script)?;
-    Ok(target)
+/// The file `--output` names: the shell's usual file name inside `path` when that is a directory or ends in a separator.
+fn output_file(shell: CompletionShell, path: PathBuf) -> PathBuf {
+    let names_directory = path.as_os_str().as_encoded_bytes().last().is_some_and(|byte| is_separator(char::from(*byte)));
+    if names_directory || path.is_dir() { path.join(shell.as_clap_shell().file_name(crate::cli::base_command().get_name())) } else { path }
 }
 
 /// A reader that closes the pipe early (`| head -1`) has what it wants: no error.
@@ -125,6 +117,7 @@ fn print_completion(script: &str) -> io::Result<()> {
 
 fn default_install_path(shell: CompletionShell) -> Option<PathBuf> {
     let home = dirs::home_dir()?;
+    let config_home = || std::env::var_os("XDG_CONFIG_HOME").filter(|dir| !dir.is_empty()).map_or_else(|| home.join(".config"), PathBuf::from);
     match shell {
         CompletionShell::Bash => {
             let base = std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).unwrap_or_else(|| home.join(".local/share"));
@@ -142,11 +135,11 @@ fn default_install_path(shell: CompletionShell) -> Option<PathBuf> {
             }
             Some(home.join(".zsh/completions/_lotar"))
         }
-        CompletionShell::Fish => Some(home.join(".config/fish/completions/lotar.fish")),
+        CompletionShell::Fish => Some(config_home().join("fish/completions/lotar.fish")),
         CompletionShell::Powershell => {
             let base = std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).unwrap_or_else(|| home.join(".local/share"));
             Some(base.join("powershell/Scripts/lotar.ps1"))
         }
-        CompletionShell::Elvish => Some(home.join(".config/elvish/lib/lotar.elv")),
+        CompletionShell::Elvish => Some(config_home().join("elvish/lib/lotar.elv")),
     }
 }

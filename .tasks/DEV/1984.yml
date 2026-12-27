@@ -1,0 +1,83 @@
+title: 'lotar pull: one issue the project refuses (such as an unknown status) blocks every later pull and push of that remote until a file is edited by hand'
+status: InProgress
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T04:46:40.674610+00:00
+modified: 2026-12-27T04:49:15.485175+00:00
+effort: 2.25pt
+relationships:
+  related:
+  - DEV-1983
+  - DEV-1569
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A506e18f895e75515aec0099ba0f9ee1177521077a05d813db90149cf984ee111
+description: |-
+  When a pull can't create a ticket because the project refuses its values, every later `lotar pull` and `lotar push` for that project and remote fails with "Indeterminate sync creation", also with `--task` for another ticket. Fixing the mapping, as the message and the help say, doesn't help: someone has to edit `.tasks/.sync-pending.json` by hand.
+
+  Found in spare pass DEV-1983 with `lotar` `0.18.0-next.53` against a local fake GitHub server. The code on `main` at `9387ff462` reads the same.
+
+  ## Steps
+
+  1. A GitHub remote whose mapping has a status the project lacks: `status: {field: state, values: {Todo: open, Finished: closed}}`, and a repository with open issues and one closed one.
+  2. `lotar pull gh -p AB --dry-run` says `Created: 4, Failed: 0`.
+  3. `lotar pull gh -p AB` creates 3 and fails 1: `Status 'Finished' is not enabled for this project. Valid statuses: ...`, followed by the "Indeterminate" text.
+  4. Change `Finished` to `Done` in the config and pull again: refused as indeterminate. `lotar pull gh --task AB-1` and `lotar push gh --task AB-1` are refused too.
+  5. With the journal emptied by hand, the same pull creates the missing ticket.
+
+  An issue with a blank title does the same.
+
+  ## Cause
+
+  `perform_pull` in `crates/lotar-lib/src/services/sync_service/pull.rs` writes the journal entry before `TaskService::create_with` and keeps it on every error. Most refusals (title, status, priority, type, custom field, refusal rule) come before anything is written, so it is certain that no ticket exists.
+
+  `docs/help/sync.md` promises the opposite: "If it cannot tell whether the create worked", and for an unknown status "that issue fails ... Extend `values` or the project config to fix it".
+
+  ## Today's behaviour is tested and partly documented
+
+  - `a_pull_that_cannot_create_a_ticket_keeps_the_intent_and_blocks_the_next_pull` in `crates/lotar-lib/tests/dev300_cli_sync_followups_test.rs` (DEV-1569) pins it.
+  - `docs/developers/sync.md` says "Even an apparently rejected create is treated conservatively". That fits a remote server's answer; for a local refusal lotar can know.
+
+  The change is an agent's proposal, not an owner decision.
+
+  ## Done when
+
+  - [ ] A pull whose local create is refused before anything is written reports that issue as failed with the reason, without the "Indeterminate" text, and leaves no entry for it in `.tasks/.sync-pending.json`
+  - [ ] The next pull tries that issue again: it is created once the mapping or config is fixed, and fails alone while it isn't. Other issues, `--task` and push work meanwhile
+  - [ ] An error after the write may have started (I/O error, crash, an error of unknown origin) still keeps the entry and blocks, as today. The code tells the two apart by where the error arose, not by its message text
+  - [ ] The run still exits 1 with status `partial`, over the CLI, REST and MCP
+  - [ ] Push is unchanged: a create the remote server rejected stays indeterminate
+  - [ ] `--dry-run` counts such an issue as failed with the same reason, or `docs/help/sync.md` says the preview doesn't check values
+  - [ ] The test above is changed to the new behaviour (failing first), with a second test for an error that must still block
+  - [ ] `docs/help/sync.md` and `docs/developers/sync.md` say the same as the code
+tags:
+- spare
+history:
+- at: 2026-12-27T04:46:42.590321+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt
+- at: 2026-12-27T04:47:34.028502+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-27T04:47:34.316491+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T04:49:13.887502+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T04:49:15.485175+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A506e18f895e75515aec0099ba0f9ee1177521077a05d813db90149cf984ee111

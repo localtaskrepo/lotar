@@ -1,11 +1,11 @@
 title: lotar verify and config validate warn 'Resolved default priority not found' when no config sets a default priority
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T04:32:59.672617+00:00
-modified: 2026-12-27T04:46:05.806051+00:00
+modified: 2026-12-27T04:48:56.610540+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -53,6 +53,20 @@ comments:
 
     - `git merge-tree --write-tree agent/DEV-1982 0b4138d28` is clean. The two weren't built or tested together: the merge's checks do that.
   job: job-20261227T043354.450Z-33
+- date: 2026-12-27T04:48:45.679999+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `0b4138d28` (only commit in `main..HEAD`, no newer ticket branch). It meets all three "Done when" items: `verify`, `config validate` (global and project), `config set` and `init --global` now warn only when a layer sets `default.priority`.
+    - `validator.rs` `lacks_configured_default` skips only the built-in value when no layer sets it. Every caller of `validate_resolved_config` on `main` is updated, and `main` has added no new callers since the base.
+    - The test failed before the fix: `dev1981_builtin_default_priority_test` on `main` plus the test file gave 2 of 3 failing (built-in no-warning, clear-on-set).
+    - Targeted rerun on the branch (dev1981, `config_validation_test`, verify, config_set, candidate, init): 216/216 passed. On the merge with `main` (`git merge-tree` tree), 209/209 passed.
+    - Merges cleanly with `main`, `agent/DEV-1978` and `agent/DEV-1982`. `default_priority_is_set` is the same in DEV-1978.
+    - Checked `config set default.priority "" --global`: it is rejected ("Priority cannot be empty"), so the global `default_is_set` shortcut can't give a false warning.
+    - Not UI work. The `wall-clock` nextest line for `dev1753_worker_priority_test` follows AGENTS.md. No findings, no tickets filed.
+    - `worktree.ts create` ran clean.
+  job: job-20261227T044322.247Z-39
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A278f6c1551b7fc19728494b44b96bebea3f4868d30347bfcc37e940a925fb275
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaea081e3beeb4a873af52a4b8f7582238c37758f70f4ffeaa5e2833248ed6985
@@ -146,4 +160,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaea081e3beeb4a873af52a4b8f7582238c37758f70f4ffeaa5e2833248ed6985
+- at: 2026-12-27T04:48:56.404225+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, config, spare
+    new: cli, config, spare, review-passed
+- at: 2026-12-27T04:48:56.610540+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, config, spare, review-passed
+    new: cli, config, spare
 fix_provider: claude

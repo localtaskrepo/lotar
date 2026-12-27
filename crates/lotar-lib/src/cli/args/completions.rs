@@ -46,7 +46,7 @@ pub enum CompletionsAction {
         /// Target shell to generate completion for
         #[arg(long, value_enum)]
         shell: CompletionShell,
-        /// Optional output path; defaults to stdout if omitted
+        /// Output file, or a folder when it exists or ends in a slash; defaults to stdout if omitted
         #[arg(long, short = 'o')]
         output: Option<PathBuf>,
         /// Also print the generated script to stdout after writing to file

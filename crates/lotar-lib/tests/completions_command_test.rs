@@ -42,6 +42,43 @@ fn completions_install_honors_xdg_paths() {
 }
 
 #[test]
+fn completions_install_follows_xdg_config_home_for_fish_and_elvish() {
+    for (shell, script) in [("fish", "fish/completions/lotar.fish"), ("elvish", "elvish/lib/lotar.elv")] {
+        for (config_home, base) in [(Some("xdg"), "xdg"), (Some(""), "home/.config"), (None, "home/.config")] {
+            let fixtures = common::TestFixtures::new();
+            let root = fixtures.temp_dir.path();
+
+            let mut cmd = common::cargo_bin_in(&fixtures);
+            cmd.env("HOME", root.join("home")).env("USERPROFILE", root.join("home")).env_remove("XDG_CONFIG_HOME");
+            match config_home {
+                Some("") => {
+                    cmd.env("XDG_CONFIG_HOME", "");
+                }
+                Some(dir) => {
+                    cmd.env("XDG_CONFIG_HOME", root.join(dir));
+                }
+                None => {}
+            }
+            cmd.args(["completions", "install", "--shell", shell]).assert().success();
+
+            let expected = root.join(base).join(script);
+            assert!(expected.is_file(), "{shell}, XDG_CONFIG_HOME={config_home:?}: expected {}", expected.display());
+        }
+    }
+}
+
+#[test]
+fn completions_generate_treats_a_trailing_slash_as_a_folder() {
+    let fixtures = common::TestFixtures::new();
+    let root = fixtures.temp_dir.path();
+
+    for (shell, output, expected) in [("bash", "new/dir/", "new/dir/lotar.bash"), ("zsh", "new/dir/", "new/dir/_lotar"), ("bash", "other/name", "other/name")] {
+        common::cargo_bin_in(&fixtures).args(["completions", "generate", "--shell", shell, "--output", output]).assert().success();
+        assert!(root.join(expected).is_file(), "{shell} --output {output}: expected {expected}");
+    }
+}
+
+#[test]
 fn completions_without_subcommand_lists_actions() {
     let fixtures = common::TestFixtures::new();
 
@@ -103,10 +140,13 @@ fn completions_report_a_failed_file_write_as_an_error() {
     fs::create_dir_all(&directory).expect("create output directory");
     let file = file.to_str().expect("valid utf-8 path");
     let directory = directory.to_str().expect("valid utf-8 path");
+    let file_message = format!("Failed to write completion to {file}: ");
+    let script_in_directory = std::path::Path::new(directory).join("lotar.bash");
+    let directory_message = format!("Failed to write completion to {}: ", script_in_directory.display());
 
     for (args, message) in [
-        (vec!["completions", "generate", "--shell", "bash", "--output", file], "Failed to write completion: "),
-        (vec!["completions", "generate", "--shell", "bash", "--output", directory], "Failed to write completion: "),
+        (vec!["completions", "generate", "--shell", "bash", "--output", file], file_message.as_str()),
+        (vec!["completions", "generate", "--shell", "bash", "--output", directory], directory_message.as_str()),
         (vec!["completions", "install", "--shell", "bash"], "Failed to install bash completion: "),
     ] {
         let output = run_with_file_size_limit(&fixtures, &args);

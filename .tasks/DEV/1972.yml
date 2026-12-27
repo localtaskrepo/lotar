@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T04:01:39.324929+00:00
-modified: 2026-12-27T04:26:26.144725+00:00
+modified: 2026-12-27T04:46:24.778336+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -54,6 +54,33 @@ comments:
     - **Not run:** the full suites and smoke tests (the merge runs them). No UI to check.
     - **Findings:** none. No tickets filed.
   job: job-20261227T041718.803Z-21
+- date: 2026-12-27T04:46:21.881860+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1972` is in `main`.
+
+    - Rebased `agent/DEV-1972` onto `main` (`6ce73249aee3`): `19e585719c58`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 17 min on `19e585719c58`: https://github.com/localtaskrepo/lotar/actions/runs/52056996270
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1972` onto `main` (`9f7171b6c4fe`): `ca8167c7a9c3`
+    - The CI run passed on `19e585719c58`, and the rebase onto `main` was clean: `ca8167c7a9c3` landed without a new run
+    - Fast-forwarded `main` to `ca8167c7a9c3`
+    - Amended the pending `.tasks` changes into the merged commit: `7345caa8b65c`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 7345caa8b
+      what: 'DEV-1972 lotar --tasks-dir <dir> mcp ignores the folder: tickets are read from and written to the current folder''s .tasks'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52056996270, on `19e585719c58` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52056996270, on `19e585719c58` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52056996270, on `19e585719c58` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9ca63c7d6f3ac6175fe9f50d78d56bea6de257e59c62e627224bba02b3113e91
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1330b2f9214acde100a973f56dc39ee4240f86a7333f93b1c3ebc811afa54e5f
@@ -86,6 +113,7 @@ tags:
 - mcp
 - cli
 - spare
+- live-pending
 history:
 - at: 2026-12-27T04:01:41.519917+00:00
   actor: claude
@@ -176,4 +204,10 @@ history:
   - field: tags
     old: mcp, cli, spare, review-passed
     new: mcp, cli, spare
+- at: 2026-12-27T04:46:24.778336+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: mcp, cli, spare
+    new: mcp, cli, spare, live-pending
 fix_provider: claude

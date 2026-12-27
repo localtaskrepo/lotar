@@ -1,0 +1,73 @@
+title: lotar status, priority, assignee, edit and add --dry-run promise a change that a refusal rule then refuses
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T04:46:59.399139+00:00
+modified: 2026-12-27T04:47:41.557554+00:00
+effort: 2.25pt
+relationships:
+  related:
+  - DEV-1983
+  - DEV-1918
+  - DEV-1463
+  - DEV-1928
+description: |-
+  With a refusal rule (`on.updating.refuse` in `automation.yml`), `--dry-run` says the change would be made and exits 0; the real command is refused and exits 1. `docs/help/status.md` says "`--dry-run` shows exactly what would happen without writing."
+
+  Found in spare pass DEV-1983 with `lotar` `0.18.0-next.53`. DEV-1918 and DEV-1928 fixed the same kind of gap in `git hooks install` and `init`.
+
+  ## Steps
+
+  `.tasks/automation.yml` in a scratch project:
+
+  ```yaml
+  automation:
+    rules:
+      - name: NoDone
+        when: { status: Done }
+        on: { updating: { refuse: "no done" } }
+  ```
+
+  - `lotar status 1 Done --dry-run`: `Would change AB-1 status from Todo to Done`, exit 0
+  - `lotar status 1 Done`: `no done (automation rule 'NoDone')`, exit 1
+
+  The same happens with matching rules for `lotar priority 1 High`, `lotar assignee 1 bob`, `lotar task edit 1 --priority High` and `lotar add X --status Done`. Not tried: `due-date`, `effort`, `task move`.
+
+  ## Where
+
+  The previews return before the shared write that checks the rules, for example `handle_set_status` in `crates/lotar-lib/src/cli/handlers/status.rs`. Use the write's own check for the preview, one shared function for all commands, not a copy per command.
+
+  ## Done when
+
+  - [ ] `--dry-run` of `status`, `priority`, `assignee`, `due-date`, `effort`, `task edit` and `add` fails with the same message and exit code as the real command when a refusal rule refuses the change, in text and `--format json`
+  - [ ] Changes the preview adds itself count too, such as the assignee `lotar status` would set
+  - [ ] A preview no rule refuses prints what it prints today, writes nothing, and runs no rule action
+  - [ ] `task move --dry-run` is checked, and fixed if it has the same gap
+  - [ ] A test that fails first covers `status`, `task edit` and `add`
+  - [ ] The refusal rules section of `docs/help/automation.md` says that `--dry-run` checks them
+tags:
+- spare
+history:
+- at: 2026-12-27T04:46:59.980406+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1928"]}'
+- at: 2026-12-27T04:47:01.084455+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt
+- at: 2026-12-27T04:47:41.221170+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-27T04:47:41.557554+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
