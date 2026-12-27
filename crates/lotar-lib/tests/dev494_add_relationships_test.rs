@@ -115,3 +115,48 @@ fn missing_or_malformed_ids_fail_without_creating_the_task() {
     assert!(!dir.join(".tasks/RL/3.yml").exists());
     assert!(show(dir, "RL-1")["relationships"].get("blocks").is_none());
 }
+
+/// DEV-2037: a ticket ID in a `parent` or `duplicate_of` condition means that
+/// ticket, not also those whose ID starts with it (RL-1 and RL-12).
+#[test]
+fn single_link_conditions_compare_whole_ids() {
+    let tmp = workspace();
+    let dir = tmp.path();
+    let conditions = [
+        ("yes-equals", "RL-12"),
+        ("yes-list", "[rl-12]"),
+        ("yes-in", "{ in: [RL-1, RL-12] }"),
+        ("yes-any", "{ any: [RL-1, RL-12] }"),
+        ("yes-all", "{ all: [RL-12] }"),
+        ("yes-contains", "{ contains: RL-12 }"),
+        ("yes-none", "{ none: [RL-1] }"),
+        ("yes-prefix", "{ starts_with: RL- }"),
+        ("yes-pattern", "{ matches: '^RL-1\\d$' }"),
+        ("yes-exists", "{ exists: true }"),
+        ("no-equals", "RL-1"),
+        ("no-list", "[RL-1]"),
+        ("no-in", "{ in: [RL-1] }"),
+        ("no-any", "{ any: [RL-1, RL-2] }"),
+        ("no-all", "{ all: [RL-1] }"),
+        ("no-contains", "{ contains: RL-1 }"),
+        ("no-none", "{ none: [RL-12] }"),
+    ];
+    for kind in ["parent", "duplicate_of"] {
+        let mut rules = "automation:\n  rules:\n".to_string();
+        for (name, condition) in conditions {
+            rules.push_str(&format!("    - name: {name}\n      when: {{ {kind}: {condition} }}\n      on:\n        manual: {{ add: {{ tags: [{name}] }} }}\n"));
+        }
+        std::fs::write(dir.join(".tasks/automation.yml"), rules).unwrap();
+        std::fs::write(
+            dir.join(".tasks/RL/2.yml"),
+            format!("title: Task 2\nstatus: Todo\npriority: Medium\ntype: Feature\ncreated: 2026-11-01T00:00:00Z\nrelationships:\n  {kind}: RL-12\n"),
+        )
+        .unwrap();
+        let (ok, out) = silent_in(dir).text(&["automation", "run", "--select", "id:RL-2"]);
+        assert!(ok, "{out}");
+        let task = show(dir, "RL-2");
+        let tags = ids(&task["tags"]);
+        let wrong: Vec<&str> = conditions.iter().map(|(name, _)| *name).filter(|name| tags.contains(name) != name.starts_with("yes")).collect();
+        assert!(wrong.is_empty(), "{kind}: {wrong:?}\n{out}");
+    }
+}

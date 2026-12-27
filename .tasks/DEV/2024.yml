@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T07:42:03.285030+00:00
-modified: 2026-12-27T09:48:10.420902+00:00
+modified: 2026-12-27T10:36:01.996746+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -149,6 +149,33 @@ comments:
     - command: 'smoke (6 specs: perf.page-gate, ui.hover-breakdowns, ui.insights, ui.single-project-back, ui.task-timeline-conversation, ui.many-tabs)'
       result: passed
   job: job-20261227T091432.275Z-62
+- date: 2026-12-27T10:36:01.996746+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2024` is in `main`.
+
+    - Rebased `agent/DEV-2024` onto `main` (`605c1b1e03c4`): `02743acc5ee2`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 41 min on `02743acc5ee2`: https://github.com/localtaskrepo/lotar/actions/runs/52091112876
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2024` onto `main` (`9469871231c1`): `aacd449aee42`
+    - The CI run passed on `02743acc5ee2`, and the rebase onto `main` was clean: `aacd449aee42` landed without a new run
+    - Fast-forwarded `main` to `aacd449aee42`
+    - Amended the pending `.tasks` changes into the merged commit: `2157d8eaea05`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 2157d8eae
+      what: 'DEV-2024 Web UI: the sixth open tab of one browser never loads, because every tab holds its own event stream'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52091112876, on `02743acc5ee2` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52091112876, on `02743acc5ee2` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52091112876, on `02743acc5ee2` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A04d13cc01e3e9e6764b7091337e5b61d6a6cbbe099711cf77ac969cfadd370d5
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acc3dcc8509af803fd97daab95fc9d17df9a86a66b587192f3cdd4de133461696

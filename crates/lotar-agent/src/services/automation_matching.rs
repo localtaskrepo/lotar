@@ -618,14 +618,16 @@ pub(crate) fn condition_fields<'a>() -> impl Iterator<Item = &'a str> {
 fn relationship_value(field: &str, current: &TaskDTO) -> Option<Option<AutomationValue>> {
     let rels = &current.relationships;
     let list = |ids: &Vec<String>| Some((!ids.is_empty()).then(|| AutomationValue::List(ids.clone())));
+    // A list too: its entries compare as whole IDs, a plain value as text (DEV-2037).
+    let single = |id: &Option<String>| Some(id.clone().filter(|id| !id.trim().is_empty()).map(|id| AutomationValue::List(vec![id])));
     match field {
         "depends_on" => list(&rels.depends_on),
         "blocks" => list(&rels.blocks),
         "related" => list(&rels.related),
         "children" => list(&rels.children),
         "fixes" => list(&rels.fixes),
-        "parent" => Some(rels.parent.clone().map(AutomationValue::String)),
-        "duplicate_of" => Some(rels.duplicate_of.clone().map(AutomationValue::String)),
+        "parent" => single(&rels.parent),
+        "duplicate_of" => single(&rels.duplicate_of),
         _ => None,
     }
 }

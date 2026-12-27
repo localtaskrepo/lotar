@@ -158,6 +158,8 @@ when: { parent: DEV-12 }                                  # a child of DEV-12
 when: { related: { none: [DEV-488] } }                    # not related to DEV-488
 ```
 
+Every kind compares whole IDs, in any letter case: `parent: [DEV-1]` or `{ contains: DEV-1 }` doesn't match a child of DEV-12. To test part of an ID, use `starts_with` or `matches`.
+
 ### Time conditions
 
 Three fields name a moment in the task's past and take `older_than`, `within` or `before` (and `exists`). They always look at the task as it is now, so they work in every rule:
