@@ -85,7 +85,7 @@ const datasets = computed(() => {
     {
       label: 'Ideal',
       data: ideal.value,
-      borderColor: themeColor('--color-accent-soft'),
+      borderColor: themeColor('--color-muted'),
       backgroundColor: 'transparent',
       borderDash: [4, 4],
       pointRadius: 0,

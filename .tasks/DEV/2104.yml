@@ -1,11 +1,11 @@
 title: 'Ticket search ranks a lowercase ID start by text: dev-210 lists DEV-2103 before DEV-2100, DEV-210 doesn''t'
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T15:37:30.639711+00:00
-modified: 2026-12-27T15:45:14.814208+00:00
+modified: 2026-12-27T15:45:24.545607+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -119,3 +119,13 @@ history:
   changes:
   - field: description
     new: +1 -1 lines
+- at: 2026-12-27T15:45:24.545607+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

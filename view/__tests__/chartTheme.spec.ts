@@ -1,6 +1,9 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
+import { REQUIRED_TOKENS } from '../../scripts/check-theme-contrast.mjs'
 import BarChart from '../components/BarChart.vue'
 import BurndownChart from '../components/analytics/BurndownChart.vue'
 import PieChart from '../components/PieChart.vue'
@@ -43,16 +46,18 @@ vi.mock('chart.js', () => {
     }
 })
 
-const VARIABLES = ['accent', 'accent-soft', 'bg', 'border', 'muted', 'chart-1', 'chart-2']
+const VARIABLES = ['accent', 'bg', 'border', 'muted', 'chart-1', 'chart-2']
 const declare = (theme: string) => VARIABLES.map((name) => `--color-${name}: ${theme}-${name};`).join(' ')
 
 const chart = () => drawn.chart as Drawn
-/** Every colour the chart was last drawn with. */
+/** Every colour the chart was last drawn with; an undefined variable shows as the text colour, `rgb(…)`. */
 const colors = () => {
     const { data, options } = chart()
     return [
         ...new Set(
-            JSON.stringify([data.datasets, options]).match(/(?:light|dark|ocean|skin)-[a-z0-9-]+|#[0-9a-f]{6}/g),
+            JSON.stringify([data.datasets, options]).match(
+                /(?:light|dark|ocean|skin)-[a-z0-9-]+|#[0-9a-f]{6}|rgb\([^)]*\)/g,
+            ),
         ),
     ].sort()
 }
@@ -83,13 +88,21 @@ const charts = [
     },
     {
         name: 'burndown',
-        used: ['accent', 'accent-soft', 'border', 'muted'],
+        used: ['accent', 'border', 'muted'],
         open: () =>
             mount(BurndownChart, {
                 props: { series: [{ date: '2026-12-28T00:00:00Z', remaining_tasks: 1, ideal_tasks: 1 }] },
             }),
     },
 ]
+
+it('declares only variables that every theme has (DEV-2085)', () => {
+    // Every skin and palette must have REQUIRED_TOKENS (themes.spec.ts); styles.css derives the rest from them.
+    const css = readFileSync(resolve(__dirname, '../styles.css'), 'utf8')
+    const derived = css.match(/\n:root,\n\[data-theme-name\] \{([^}]*)\}/)?.[1] ?? ''
+    const defined = [...REQUIRED_TOKENS, ...(derived.match(/--[a-z0-9-]+(?=:)/g) ?? [])]
+    expect(defined).toEqual(expect.arrayContaining(VARIABLES.map((name) => `--color-${name}`)))
+})
 
 describe.each(charts)('an open $name chart (DEV-2079)', ({ used, open }) => {
     let wrapper: VueWrapper
@@ -102,7 +115,8 @@ describe.each(charts)('an open $name chart (DEV-2079)', ({ used, open }) => {
         style.textContent = `
             :root { ${declare('light')} }
             :root[data-mode="dark"] { ${declare('dark')} }
-            :root[data-theme-palette="ocean"] { ${declare('ocean')} }`
+            :root[data-theme-palette="ocean"] { ${declare('ocean')} }
+            body { color: rgb(1, 2, 3); }`
         document.head.append(style)
         applyThemeName('classic')
         applyThemePreference('light')

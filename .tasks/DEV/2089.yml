@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T14:25:08.932411+00:00
-modified: 2026-12-27T15:13:01.358816+00:00
+modified: 2026-12-27T15:49:25.556184+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -13,6 +13,7 @@ relationships:
   - DEV-2076
   - DEV-2061
   - DEV-2088
+  - DEV-2103
 comments:
 - date: 2026-12-27T14:56:59.830705+00:00
   author: claude
@@ -71,6 +72,33 @@ comments:
     - UI: read the fix agent's after screenshots (automations, tasks 390, preferences dark). Started the branch's build on a scratch workspace and took my own at 1440 and 390, light and dark. Names in the browser: "Select all", "Select NAM-2", "Select NAM-1"; "Startup destination"; a click on "Scope YAML" focuses its box; "Effective rules (read-only)" found. No sideways scroll at 390, and no visible change
     - No minor findings and no tickets filed. Full suites not run: the merge runs them
   job: job-20261227T150159.557Z-8
+- date: 2026-12-27T15:45:58.380082+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2089` is in `main`.
+
+    - Rebased `agent/DEV-2089` onto `main` (`680b64850e7e`): `69d4f8d89fc0`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 22 min on `69d4f8d89fc0`: https://github.com/localtaskrepo/lotar/actions/runs/52129670322
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2089` onto `main` (`6346ccdd72a6`): `1be18fc0f7f1`
+    - The CI run passed on `69d4f8d89fc0`, and the rebase onto `main` was clean: `1be18fc0f7f1` landed without a new run
+    - Fast-forwarded `main` to `1be18fc0f7f1`
+    - Amended the pending `.tasks` changes into the merged commit: `e3e50c8ec827`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: e3e50c8ec
+      what: 'DEV-2089 Three form fields have no name for screen readers: ticket checkboxes in bulk select, Startup destination, Scope YAML'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52129670322, on `69d4f8d89fc0` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52129670322, on `69d4f8d89fc0` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52129670322, on `69d4f8d89fc0` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa654a1298f451d585a27b9a1724cad385b2b22d06a869068d475dd95c99d3efa
 - attachment: automations-after-dark-1440.1769aedb6977b107b5d6693f40fc9ea7.png
@@ -143,6 +171,7 @@ description: |-
 tags:
 - ui
 - spare
+- live-pending
 history:
 - at: 2026-12-27T14:25:10.440227+00:00
   actor: claude
@@ -479,4 +508,15 @@ history:
   - field: tags
     old: ui, spare, review-passed
     new: ui, spare
+- at: 2026-12-27T15:45:59.569857+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, live-pending
+- at: 2026-12-27T15:49:25.556184+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2103"]}'
 fix_provider: claude

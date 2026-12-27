@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-27T15:08:36.686371+00:00
-modified: 2026-12-27T15:38:12.162625+00:00
+modified: 2026-12-27T15:50:02.997341+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -54,6 +54,18 @@ comments:
   author: automation
   text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
   job: job-20261227T153017.003Z-23
+- date: 2026-12-27T15:50:02.997341+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Diff `9bce00d88`: only the hint text in `view/components/analytics/VelocityTrend.vue:20` plus a test in `view/__tests__/VelocityTrend.spec.ts`. No server or REST change, so the velocity response stays as it is.
+    - The new text is right: the dialog always asks with `include_active: true` (`useSprintAnalytics.ts:27`), so `skipped_incomplete` there only comes from pending sprints (`crates/lotar-tasks/src/services/sprint_velocity.rs:169`).
+    - The test fails on main's component and passes with the fix (`npx vitest run --config view/vitest.config.ts view/__tests__/VelocityTrend.spec.ts`).
+    - `npm run lint` passed; `npm run test:changed` passed (70 tests).
+    - Read all 12 of the fix agent's screenshots. I also took my own after shots (scratch workspace: one closed, one active and one pending sprint; light and dark at 1920, 1440 and 390). The new hint shows, the old one is gone, and the layout is fine.
+    - Main hasn't changed these files since `ec8d0e75e`. No stray files. No minor findings.
+  job: job-20261227T153812.405Z-29
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7b03991c9424c090c1ed39af50a00d3d6561a6d148967b12dabdc2a31a5b9293
 - attachment: sprint-velocity-after-dark-1440.b3dc5878074ffdc25960d41246b04ea3.png
@@ -68,6 +80,7 @@ references:
 - attachment: sprint-velocity-before-light-1440.2e35957faac77ad7ea6fb3582ae0b378.png
 - attachment: sprint-velocity-before-light-1920.703305f4ec639e13b633e3ce1d971ff7.png
 - attachment: sprint-velocity-before-light-390.d66b72cee544cdec1e9c144789046b8f.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3372f4b0781775a8ca2d0018dd3a0a60be32fd1dc0d36762275b8995060d2f94
 description: |-
   The web counterpart of the hint fixed in DEV-2095. Found by reading the code, not seen in a browser.
 
@@ -195,4 +208,9 @@ history:
   - field: assignee
     old: '@review-shots'
     new: '@review'
+- at: 2026-12-27T15:46:19.222264+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3372f4b0781775a8ca2d0018dd3a0a60be32fd1dc0d36762275b8995060d2f94
 fix_provider: claude

@@ -1,19 +1,94 @@
 title: 'Command palette: Enter right after typing opens a ticket found for the earlier text (DEV-210 instead of DEV-2102)'
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-shots'
 created: 2026-12-27T15:36:31.660351+00:00
-modified: 2026-12-27T15:40:20.304485+00:00
+modified: 2026-12-27T15:49:34.570554+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2102
   - DEV-2104
+  - DEV-2089
+comments:
+- date: 2026-12-27T15:49:25.242839+00:00
+  author: claude
+  text: |-
+    Enter right after typing now opens the ticket for the text you typed, never one found for the earlier text.
+
+    - **Palette** (`view/components/CommandPalette.vue`): every text change drops the found tickets at once. Enter on a ticket ID, or on text no command matches, waits for the search and opens its first ticket; changing the text or closing the palette cancels that. `boa` and Enter still opens Boards at once.
+    - **ID typed, a command matches too:** while the search runs, Enter waits for the ticket, also if you moved to that command with the arrow keys (as "Done when" says); a click runs the command.
+    - **No jumping:** the list keeps its height while it searches ("Searching tasks…"), otherwise the centered palette would move with every key.
+    - **Rule dialog** (`view/composables/useAutomationRuleTry.ts`): a late answer no longer replaces newer suggestions, and clearing the field empties them.
+    - **Also fixed there:** the picked task had the same flaw (a slow earlier one replaced the later pick).
+    - **Tests:** `keyboardShortcuts.spec.ts`, new `useAutomationRuleTry.spec.ts`, and a step in `ui.keyboard-shortcuts.smoke.spec.ts`. 8 new unit tests and the smoke step failed on the old code. The new test for an empty or failed search and the existing `boa` test passed before too: they guard behaviour that stays.
+    - **Overlap:** none. Rebased onto `e3e50c8ec` (DEV-2089), no conflict; no other running job works on these files.
+
+    Screenshots, all at 1920, 1440 and 390 px, light and dark. Only `palette-typing` looks different; byte-identical before/after: `rule-dialog` at 1440 and 390 (light and dark), `palette-results` light 390.
+    - `palette-typing` before: [light 1920](attachment:palette-typing-before-light-1920.d50676c8929d4edaeebd4d3cf759d033.png) [light 1440](attachment:palette-typing-before-light-1440.aff0b4dd1efd5b10dff2d4738996aa1e.png) [light 390](attachment:palette-typing-before-light-390.53db8561bd5fbbd0325395b73bb88fd6.png) [dark 1920](attachment:palette-typing-before-dark-1920.99945e340f26c3e90547d1a4834b2c9f.png) [dark 1440](attachment:palette-typing-before-dark-1440.075754d813362f932843a717826052a8.png) [dark 390](attachment:palette-typing-before-dark-390.83b8f19adeeaae974667d63f398c97c8.png)
+    - `palette-typing` after: [light 1920](attachment:palette-typing-after-light-1920.c3fd3e84afeb5721e02c6cc3fd8b281e.png) [light 1440](attachment:palette-typing-after-light-1440.023c82690c4a3fac4f8e7a3967f0ada8.png) [light 390](attachment:palette-typing-after-light-390.2d86c6488b14242b3925467f462edf82.png) [dark 1920](attachment:palette-typing-after-dark-1920.683543a1873bc256ca43b82e1e0fcadf.png) [dark 1440](attachment:palette-typing-after-dark-1440.4e921c146a40c56771bcafaec3f9a743.png) [dark 390](attachment:palette-typing-after-dark-390.4ec60af287bbf954683da057ac8a1562.png)
+    - `palette-results` before: [light 1920](attachment:palette-results-before-light-1920.2ce6707f7eb971582cbfc22d0ed21349.png) [light 1440](attachment:palette-results-before-light-1440.1071911bc6784bfdf40e20a6b2be0bfd.png) [light 390](attachment:palette-results-before-light-390.0407aa8bce60afef1302914930759479.png) [dark 1920](attachment:palette-results-before-dark-1920.945af7ad0c10e466a198c73c3f135976.png) [dark 1440](attachment:palette-results-before-dark-1440.d200b3c3114cbfac11b9502e572f91ab.png) [dark 390](attachment:palette-results-before-dark-390.0ffc1ab0b7d6c58b50fd74b7aeac5633.png)
+    - `palette-results` after: [light 1920](attachment:palette-results-after-light-1920.4116dc54e64e2b6d8f962074c2bae4ba.png) [light 1440](attachment:palette-results-after-light-1440.914e8aa405f6fae60d96dd0daa3ecbcc.png) [light 390](attachment:palette-results-after-light-390.0407aa8bce60afef1302914930759479.png) [dark 1920](attachment:palette-results-after-dark-1920.71c0fca4be0a7d3ec798de88605444bb.png) [dark 1440](attachment:palette-results-after-dark-1440.864d44028969c854ec5d218cb5fa11e2.png) [dark 390](attachment:palette-results-after-dark-390.1f1edba200f4fe26d326d5b1b7837deb.png)
+    - `rule-dialog` before: [light 1920](attachment:rule-dialog-before-light-1920.9db7e85d8f9012cab5af3fb61aad5730.png) [light 1440](attachment:rule-dialog-before-light-1440.fb7e7a07a947d1b57e7239c0a46578d0.png) [light 390](attachment:rule-dialog-before-light-390.f9f01a0de8a20d16e5ebec7e574c9b66.png) [dark 1920](attachment:rule-dialog-before-dark-1920.c8fd823100626a1887725a8d14b2696f.png) [dark 1440](attachment:rule-dialog-before-dark-1440.fc53085b2faa162561d8bd5649657f33.png) [dark 390](attachment:rule-dialog-before-dark-390.1cd8c69db829c77efc5d656430d1eaac.png)
+    - `rule-dialog` after: [light 1920](attachment:rule-dialog-after-light-1920.2fd46c0894827610fd6349e78fbfb712.png) [light 1440](attachment:rule-dialog-after-light-1440.fb7e7a07a947d1b57e7239c0a46578d0.png) [light 390](attachment:rule-dialog-after-light-390.f9f01a0de8a20d16e5ebec7e574c9b66.png) [dark 1920](attachment:rule-dialog-after-dark-1920.a3bb38762c30f0d3b83082b9da142904.png) [dark 1440](attachment:rule-dialog-after-dark-1440.fc53085b2faa162561d8bd5649657f33.png) [dark 390](attachment:rule-dialog-after-dark-390.1cd8c69db829c77efc5d656430d1eaac.png)
+  report:
+    commits:
+    - hash: bacde7bc6
+      what: palette and rule dialog ignore answers for earlier text
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test and npm run smoke (full)
+      result: not_run
+      reason: the merge runs them
+    - command: agent-browser snapshot, Lighthouse
+      result: not_run
+      reason: no control, name or role changed
+    next: Review, then merge
+  job: job-20261227T153710.470Z-26
 references:
 - file: view/components/CommandPalette.vue
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A354ca1ccbcf0e85d591a9ea8b00e47c07d6b4bb0b08b41479879a440aa9ad43f
+- attachment: palette-results-after-dark-1440.864d44028969c854ec5d218cb5fa11e2.png
+- attachment: palette-results-after-dark-1920.71c0fca4be0a7d3ec798de88605444bb.png
+- attachment: palette-results-after-dark-390.1f1edba200f4fe26d326d5b1b7837deb.png
+- attachment: palette-results-after-light-1440.914e8aa405f6fae60d96dd0daa3ecbcc.png
+- attachment: palette-results-after-light-1920.4116dc54e64e2b6d8f962074c2bae4ba.png
+- attachment: palette-results-after-light-390.0407aa8bce60afef1302914930759479.png
+- attachment: palette-results-before-dark-1440.d200b3c3114cbfac11b9502e572f91ab.png
+- attachment: palette-results-before-dark-1920.945af7ad0c10e466a198c73c3f135976.png
+- attachment: palette-results-before-dark-390.0ffc1ab0b7d6c58b50fd74b7aeac5633.png
+- attachment: palette-results-before-light-1440.1071911bc6784bfdf40e20a6b2be0bfd.png
+- attachment: palette-results-before-light-1920.2ce6707f7eb971582cbfc22d0ed21349.png
+- attachment: palette-results-before-light-390.0407aa8bce60afef1302914930759479.png
+- attachment: palette-typing-after-dark-1440.4e921c146a40c56771bcafaec3f9a743.png
+- attachment: palette-typing-after-dark-1920.683543a1873bc256ca43b82e1e0fcadf.png
+- attachment: palette-typing-after-dark-390.4ec60af287bbf954683da057ac8a1562.png
+- attachment: palette-typing-after-light-1440.023c82690c4a3fac4f8e7a3967f0ada8.png
+- attachment: palette-typing-after-light-1920.c3fd3e84afeb5721e02c6cc3fd8b281e.png
+- attachment: palette-typing-after-light-390.2d86c6488b14242b3925467f462edf82.png
+- attachment: palette-typing-before-dark-1440.075754d813362f932843a717826052a8.png
+- attachment: palette-typing-before-dark-1920.99945e340f26c3e90547d1a4834b2c9f.png
+- attachment: palette-typing-before-dark-390.83b8f19adeeaae974667d63f398c97c8.png
+- attachment: palette-typing-before-light-1440.aff0b4dd1efd5b10dff2d4738996aa1e.png
+- attachment: palette-typing-before-light-1920.d50676c8929d4edaeebd4d3cf759d033.png
+- attachment: palette-typing-before-light-390.53db8561bd5fbbd0325395b73bb88fd6.png
+- attachment: rule-dialog-after-dark-1440.fc53085b2faa162561d8bd5649657f33.png
+- attachment: rule-dialog-after-dark-1920.a3bb38762c30f0d3b83082b9da142904.png
+- attachment: rule-dialog-after-dark-390.1cd8c69db829c77efc5d656430d1eaac.png
+- attachment: rule-dialog-after-light-1440.fb7e7a07a947d1b57e7239c0a46578d0.png
+- attachment: rule-dialog-after-light-1920.2fd46c0894827610fd6349e78fbfb712.png
+- attachment: rule-dialog-after-light-390.f9f01a0de8a20d16e5ebec7e574c9b66.png
+- attachment: rule-dialog-before-dark-1440.fc53085b2faa162561d8bd5649657f33.png
+- attachment: rule-dialog-before-dark-1920.c8fd823100626a1887725a8d14b2696f.png
+- attachment: rule-dialog-before-dark-390.1cd8c69db829c77efc5d656430d1eaac.png
+- attachment: rule-dialog-before-light-1440.fb7e7a07a947d1b57e7239c0a46578d0.png
+- attachment: rule-dialog-before-light-1920.9db7e85d8f9012cab5af3fb61aad5730.png
+- attachment: rule-dialog-before-light-390.f9f01a0de8a20d16e5ebec7e574c9b66.png
 description: |-
   In the command palette (Ctrl+K, ⌘K), ticket results stay on screen after the text changes until the next search answers (a 120 ms pause plus the request). Pressing Enter in that time opens a ticket found for the earlier text: with results for `DEV-210` shown, typing one more digit (`DEV-2102`) and Enter opens DEV-210. Found in the spare pass DEV-2102 (2026-12-27).
 
@@ -35,12 +110,12 @@ description: |-
 
   ## Done when
 
-  - [ ] After a text change, no ticket found for the earlier text can be opened, by Enter or by click.
-  - [ ] Enter while the search for the current text still runs: if the text looks like a ticket ID, or no command matches, the palette opens the first ticket once the search answers. Changing the text or closing the palette cancels that; no result or a failed search opens nothing and leaves the palette open.
-  - [ ] Other text with a matching command: Enter runs the highlighted command at once, as now (`boa` and Enter opens Boards).
-  - [ ] After the field is cleared, an answer still on its way adds no tickets: the list shows recent tasks and commands only.
-  - [ ] Rule dialog: an answer for earlier text never replaces the suggestions for the current text; clearing the field empties them.
-  - [ ] Tests that fail before the fix cover each point: palette in `view/__tests__/keyboardShortcuts.spec.ts`, rule dialog next to its existing specs.
+  - [x] After a text change, no ticket found for the earlier text can be opened, by Enter or by click.
+  - [x] Enter while the search for the current text still runs: if the text looks like a ticket ID, or no command matches, the palette opens the first ticket once the search answers. Changing the text or closing the palette cancels that; no result or a failed search opens nothing and leaves the palette open.
+  - [x] Other text with a matching command: Enter runs the highlighted command at once, as now (`boa` and Enter opens Boards).
+  - [x] After the field is cleared, an answer still on its way adds no tickets: the list shows recent tasks and commands only.
+  - [x] Rule dialog: an answer for earlier text never replaces the suggestions for the current text; clearing the field empties them.
+  - [x] Tests that fail before the fix cover each point: palette in `view/__tests__/keyboardShortcuts.spec.ts`, rule dialog next to its existing specs.
 tags:
 - ui
 - spare
@@ -82,3 +157,28 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A354ca1ccbcf0e85d591a9ea8b00e47c07d6b4bb0b08b41479879a440aa9ad43f
+- at: 2026-12-27T15:49:10.599721+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:palette-results-after-dark-1440.864d44028969c854ec5d218cb5fa11e2.png, attachment:palette-results-after-dark-1920.71c0fca4be0a7d3ec798de88605444bb.png, attachment:palette-results-after-dark-390.1f1edba200f4fe26d326d5b1b7837deb.png, attachment:palette-results-after-light-1440.914e8aa405f6fae60d96dd0daa3ecbcc.png, attachment:palette-results-after-light-1920.4116dc54e64e2b6d8f962074c2bae4ba.png, attachment:palette-results-after-light-390.0407aa8bce60afef1302914930759479.png, attachment:palette-results-before-dark-1440.d200b3c3114cbfac11b9502e572f91ab.png, attachment:palette-results-before-dark-1920.945af7ad0c10e466a198c73c3f135976.png, attachment:palette-results-before-dark-390.0ffc1ab0b7d6c58b50fd74b7aeac5633.png, attachment:palette-results-before-light-1440.1071911bc6784bfdf40e20a6b2be0bfd.png, attachment:palette-results-before-light-1920.2ce6707f7eb971582cbfc22d0ed21349.png, attachment:palette-results-before-light-390.0407aa8bce60afef1302914930759479.png, attachment:palette-typing-after-dark-1440.4e921c146a40c56771bcafaec3f9a743.png, attachment:palette-typing-after-dark-1920.683543a1873bc256ca43b82e1e0fcadf.png, attachment:palette-typing-after-dark-390.4ec60af287bbf954683da057ac8a1562.png, attachment:palette-typing-after-light-1440.023c82690c4a3fac4f8e7a3967f0ada8.png, attachment:palette-typing-after-light-1920.c3fd3e84afeb5721e02c6cc3fd8b281e.png, attachment:palette-typing-after-light-390.2d86c6488b14242b3925467f462edf82.png, attachment:palette-typing-before-dark-1440.075754d813362f932843a717826052a8.png, attachment:palette-typing-before-dark-1920.99945e340f26c3e90547d1a4834b2c9f.png, attachment:palette-typing-before-dark-390.83b8f19adeeaae974667d63f398c97c8.png, attachment:palette-typing-before-light-1440.aff0b4dd1efd5b10dff2d4738996aa1e.png, attachment:palette-typing-before-light-1920.d50676c8929d4edaeebd4d3cf759d033.png, attachment:palette-typing-before-light-390.53db8561bd5fbbd0325395b73bb88fd6.png, attachment:rule-dialog-after-dark-1440.fc53085b2faa162561d8bd5649657f33.png, attachment:rule-dialog-after-dark-1920.a3bb38762c30f0d3b83082b9da142904.png, attachment:rule-dialog-after-dark-390.1cd8c69db829c77efc5d656430d1eaac.png, attachment:rule-dialog-after-light-1440.fb7e7a07a947d1b57e7239c0a46578d0.png, attachment:rule-dialog-after-light-1920.2fd46c0894827610fd6349e78fbfb712.png, attachment:rule-dialog-after-light-390.f9f01a0de8a20d16e5ebec7e574c9b66.png, attachment:rule-dialog-before-dark-1440.fc53085b2faa162561d8bd5649657f33.png, attachment:rule-dialog-before-dark-1920.c8fd823100626a1887725a8d14b2696f.png, attachment:rule-dialog-before-dark-390.1cd8c69db829c77efc5d656430d1eaac.png, attachment:rule-dialog-before-light-1440.fb7e7a07a947d1b57e7239c0a46578d0.png, attachment:rule-dialog-before-light-1920.9db7e85d8f9012cab5af3fb61aad5730.png, attachment:rule-dialog-before-light-390.f9f01a0de8a20d16e5ebec7e574c9b66.png
+- at: 2026-12-27T15:49:10.894720+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+- at: 2026-12-27T15:49:25.556871+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2089"]}'
+- at: 2026-12-27T15:49:34.570554+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+fix_provider: claude
