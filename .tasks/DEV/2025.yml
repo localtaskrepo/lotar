@@ -1,0 +1,62 @@
+title: 'An agent job whose program is missing fails with ''failed to spawn child: No such file or directory'' and doesn''t name the program'
+status: InProgress
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T07:42:05.084763+00:00
+modified: 2026-12-27T07:48:19.663119+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2023
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A36410b9761078bbb77d63e6eae678a04f9c98e4f87e3f49a7609fe4dda97666c
+description: |-
+  An agent profile whose `command` names a program that doesn't exist fails with a message that leaves the program out:
+
+  ```
+  ❌ Job job-... failed
+  ℹ️  lotar-agent-wrapper: failed to spawn child: No such file or directory (os error 2)
+  ```
+
+  Seen 2026-12-27 on `0.18.0-next.56` with a profile `{runner: command, command: /nope/x}` in the home config and `lotar agent run 1 "do" --agent none --wait`. The text comes from `src/bin/lotar_agent_wrapper.rs` (`cmd.spawn()`). The reader can't tell which program is missing, or that the profile's `command` is the setting to fix. On Unix a missing working directory gives the same OS error.
+
+  ## Done when
+
+  - [ ] When the program can't be started, the job's error names the program as configured and the OS error, for example `could not start '/nope/x': No such file or directory (os error 2)`.
+  - [ ] When the working directory is what is missing, the message names that directory instead of the program.
+  - [ ] A program that exists but isn't executable is named the same way.
+  - [ ] The message contains no arguments or environment values, which can hold secrets.
+  - [ ] The job still ends as `failed`, and the wrapper still exits with 1.
+  - [ ] Tests cover the missing program (failing before the fix) and the missing directory.
+tags:
+- spare
+history:
+- at: 2026-12-27T07:42:06.842976+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T07:42:38.474349+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-27T07:42:38.714108+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T07:48:15.667007+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T07:48:19.663119+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A36410b9761078bbb77d63e6eae678a04f9c98e4f87e3f49a7609fe4dda97666c

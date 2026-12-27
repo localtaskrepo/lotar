@@ -62,6 +62,9 @@ pub struct SprintSummary {
     pub ends_at: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub computed_end: Option<String>,
+    /// The recorded close as stored; none while the sprint is open.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub closed_at: Option<String>,
     #[serde(skip_serializing_if = "is_false", default)]
     pub has_warnings: bool,
 }
@@ -80,9 +83,11 @@ impl SprintSummary {
         let starts_at = actual.and_then(|a| a.started_at.clone()).or_else(|| plan.and_then(|p| p.starts_at.clone()));
         let ends_at = plan.and_then(|p| p.ends_at.clone()).or_else(|| lifecycle.computed_end.as_ref().map(|dt| dt.to_rfc3339()));
         let computed_end = lifecycle.computed_end.as_ref().map(|dt| dt.to_rfc3339());
+        // A close that can't be read leaves the sprint open.
+        let closed_at = lifecycle.actual_end.and_then(|_| actual.and_then(|a| a.closed_at.clone()));
         let has_warnings = !lifecycle.warnings.is_empty();
 
-        Self { id: record.id, label, status: lifecycle.label().to_string(), goal, starts_at, ends_at, computed_end, has_warnings }
+        Self { id: record.id, label, status: lifecycle.label().to_string(), goal, starts_at, ends_at, computed_end, closed_at, has_warnings }
     }
 }
 

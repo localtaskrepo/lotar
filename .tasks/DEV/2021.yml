@@ -1,16 +1,52 @@
 title: POST /api/automation/run with a misspelled dry_run or rules runs every manual rule for real; the agent job and automation writes ignore unknown fields
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T07:30:37.627766+00:00
-modified: 2026-12-27T07:32:01.348072+00:00
+modified: 2026-12-27T07:44:56.724301+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-1824
   - DEV-2020
+  - DEV-2022
+comments:
+- date: 2026-12-27T07:44:46.795084+00:00
+  author: claude
+  text: |-
+    The agent job and automation writes now answer 400 and name a body field they don't know, and change or start nothing.
+
+    - `POST /api/automation/run {"rule":"one","dryRun":true}` changes no ticket. An empty body still runs every manual rule, also on a hub.
+    - **Can break scripts:** a caller that sends an extra field to these nine routes now gets a 400. The web UI, MCP tools, CLI and hub send only known fields.
+    - **`quota_function` is refused** on `POST /api/jobs`. It was silently dropped before, so a caller could think it took effect. The profile alone sets it.
+    - `POST /api/jobs` checks fields in the route (`routes/jobs.rs`), not on the type: running-job records are saved with that type, and one written by another lotar version must stay readable. A unit test covers this.
+    - `AutomationSimulateRequest.project` is still accepted and ignored.
+    - Tests: `dev1824_unknown_body_fields_test.rs` covers each route and failed before the fix. Two older tests sent fields that are now refused, so I changed them: `dev592_…` (`quota_function`, now expects the 400) and `dev102_…` (an undocumented `global`).
+    - Docs: `openapi.json` is strict for these requests, has a named `AgentProfileCreateRequest`, and lists the 400 of `/api/jobs/cancel`. The API reference also names `provider` for profiles.
+    - Not changed: `/api/agent-queue/hold` already refuses unknown fields, but its error doesn't name the field. The docs say so.
+    - Overlap: DEV-2022 edits other entries in `docs/openapi.json` and `docs/help/api-quick-reference.md`. The commit merges cleanly with `main`.
+    - Guidance: no durable finding.
+  report:
+    commits:
+    - hash: 0ab3412c83da7a4a0f94adc66a945f2e71b15eae
+      what: agent job and automation writes refuse unknown body fields
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: 'cargo nextest run --cargo-profile dev (1057 tests: dev1824, dev592, dev102, automation, hub, agent job/queue, profile, openapi)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review commit 0ab3412c8
+  job: job-20261227T073130.500Z-16
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab8aee844ef9f0b36b62b107417a5a30927cf0d973d6f7a0e422c7fc8c7f36f27
 description: |-
@@ -42,11 +78,11 @@ description: |-
 
   ## Done when
 
-  - [ ] An unknown body field on `/api/automation/run`, `set` and `simulate`, `/api/jobs`, `/api/jobs/cancel`, `message` and `answer`, `/api/agent-queue/move` and `/api/agents/profiles` returns 400 that names the field, and changes or starts nothing
-  - [ ] `POST /api/automation/run {"rule":"one","dryRun":true}` changes no ticket
-  - [ ] Every documented field works as before, and so does an empty body on `/api/automation/run`, also on a hub
-  - [ ] A test that fails before the fix covers each route
-  - [ ] `docs/openapi.json` has `additionalProperties: false` on these requests, and `docs/help/api-quick-reference.md` agrees
+  - [x] An unknown body field on `/api/automation/run`, `set` and `simulate`, `/api/jobs`, `/api/jobs/cancel`, `message` and `answer`, `/api/agent-queue/move` and `/api/agents/profiles` returns 400 that names the field, and changes or starts nothing
+  - [x] `POST /api/automation/run {"rule":"one","dryRun":true}` changes no ticket
+  - [x] Every documented field works as before, and so does an empty body on `/api/automation/run`, also on a hub
+  - [x] A test that fails before the fix covers each route
+  - [x] `docs/openapi.json` has `additionalProperties: false` on these requests, and `docs/help/api-quick-reference.md` agrees
 tags:
 - api
 - automation
@@ -79,3 +115,43 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab8aee844ef9f0b36b62b107417a5a30927cf0d973d6f7a0e422c7fc8c7f36f27
+- at: 2026-12-27T07:42:38.316116+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2022"]}'
+- at: 2026-12-27T07:44:45.578176+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T07:44:45.845083+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T07:44:46.108904+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T07:44:46.350441+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T07:44:46.622649+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T07:44:56.724301+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

@@ -1,17 +1,52 @@
 title: REST lists read limit=0 as 1, and sprint velocity and code snippets ignore a wrong include_active or context
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T07:30:38.906532+00:00
-modified: 2026-12-27T07:31:31.693348+00:00
+modified: 2026-12-27T07:42:48.654998+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-1821
   - DEV-2020
   - DEV-1819
+  - DEV-2021
+comments:
+- date: 2026-12-27T07:42:38.094762+00:00
+  author: claude
+  text: |-
+    The five requests from the ticket now answer 400 `INVALID_ARGUMENT` with the parameter and value in the message; valid requests answer as before.
+
+    - **Lists:** `limit=0` is refused on `/api/projects/list`, `/api/sprints/list` and `/api/releases/backlog`; 501 still counts as 500. `/api/tasks/list` keeps its own message for 0.
+    - **Velocity:** `include_active` takes `true`, `false`, `1`, `0`, `yes`, `no` in any case.
+    - **Snippets:** `context`, `before` and `after` refuse `x`, `-3` and `1.5`; 0 still counts as 1, 21 as 20.
+    - **Empty values:** `include_active=` and `context=` are now 400 too, as "any other value" says. An empty `limit=` still means no limit, as on the other endpoints.
+    - **Very large numbers:** a `context` too big for the parser now counts as 20; it fell back to 6 before.
+    - **Tests first:** three new tests in `crates/lotar-lib/tests/dev276_rest_contract_test.rs` failed with 200 before the fix.
+    - **Callers:** those in `view/` send only valid values; a search of `~/Development` found no callers in other repos.
+    - **Docs:** `docs/openapi.json` and `docs/help/api-quick-reference.md` updated.
+    - **Overlap:** none, `main` has no newer commits. The running DEV-2021 thread was told, as it may edit the same docs.
+    - **Guidance:** no durable finding.
+  report:
+    commits:
+    - hash: db4381f1a
+      what: refuse limit=0 and wrong include_active, context, before, after
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: 'cargo nextest run (REST contract, conformance, task query, references, releases, hub, sprint list, web API, openapi, pagination: 130 tests)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review
+  job: job-20261227T073131.949Z-17
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A43f3b962ba8953843576128ca5a223f313a937249e71ea339b17e23a89dfe669
 description: |-
   Some REST reads still replace a parameter they can't use with another value and answer 200, so the caller doesn't learn that the answer isn't what it asked for. DEV-1819 and DEV-1821 fixed this for six other endpoints.
 
@@ -36,12 +71,12 @@ description: |-
 
   ## Done when
 
-  - [ ] Failing tests come first
-  - [ ] `limit=0` answers 400 `INVALID_ARGUMENT` on the three lists, with a message that names `limit` and the value; a limit above 500 still counts as 500
-  - [ ] `include_active` takes `true`, `false`, `1`, `0`, `yes` and `no` in any case; any other value answers 400
-  - [ ] `context`, `before` and `after` answer 400 to a value that is not a whole number of 0 or more; 0 and values above 20 are read as now (1 and 20)
-  - [ ] Without these parameters, and with valid ones, all answer as now. The callers in `view/` send only valid values
-  - [ ] `docs/openapi.json` lists the 400 answers and the limits' minimum and maximum; `docs/help/api-quick-reference.md` agrees
+  - [x] Failing tests come first
+  - [x] `limit=0` answers 400 `INVALID_ARGUMENT` on the three lists, with a message that names `limit` and the value; a limit above 500 still counts as 500
+  - [x] `include_active` takes `true`, `false`, `1`, `0`, `yes` and `no` in any case; any other value answers 400
+  - [x] `context`, `before` and `after` answer 400 to a value that is not a whole number of 0 or more; 0 and values above 20 are read as now (1 and 20)
+  - [x] Without these parameters, and with valid ones, all answer as now. The callers in `view/` send only valid values
+  - [x] `docs/openapi.json` lists the 400 answers and the limits' minimum and maximum; `docs/help/api-quick-reference.md` agrees
 tags:
 - api
 - spare
@@ -67,3 +102,34 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T07:37:24.733274+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T07:37:26.041405+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A43f3b962ba8953843576128ca5a223f313a937249e71ea339b17e23a89dfe669
+- at: 2026-12-27T07:42:37.915232+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+- at: 2026-12-27T07:42:38.316248+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2021"]}'
+- at: 2026-12-27T07:42:48.654998+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

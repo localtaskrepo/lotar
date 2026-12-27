@@ -1,19 +1,72 @@
 title: 'Web UI: a link to a filtered Tasks list opens the startup destination instead and drops the filters'
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-27T07:24:43.285089+00:00
-modified: 2026-12-27T07:25:36.017661+00:00
+modified: 2026-12-27T07:45:11.525254+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-992
   - DEV-2019
   - DEV-2017
+  - DEV-2012
+comments:
+- date: 2026-12-27T07:37:39.366877+00:00
+  author: claude
+  text: |-
+    A Tasks link with a search or filters now opens Tasks, whatever the startup destination is; only a plain `/` goes to the startup page.
+
+    - **Fix:** the first-open check in `view/main.ts` redirects only when the address has no query.
+    - **Decided: `/?project=X` alone also stays on Tasks**, with or without `order`. A project is a filter too, and Tasks writes both into its own address, so a reload now stays where you were. As before, Tasks then also restores its last search.
+    - **Side effect:** any other query stays on Tasks too, such as a file link (`/?file=...`). Custom fields are filters as well, so there is no fixed list to check against.
+    - **Test:** new `smoke/tests/ui.startup-destination.smoke.spec.ts`, for Boards and Remember: `/`, `?project`, `?project&order`, `?tags`, `?q`, `?taskPanel`. Both cases fail with the old check and pass now.
+    - **Docs:** new "Startup Destination" section in `docs/help/preferences.md`.
+    - **Full smoke suite:** it also ran once by accident with the fix in; everything passed except my new spec, whose test steps I then corrected.
+    - **Overlap:** none with main (`514b9f77a`, DEV-2012). DEV-2019 is running and edits the same docs page; its agent and I agreed who changes what.
+    - **Not fixed:** `npm run smoke:ui -- <file>` ignores the file and runs every spec. `npm run test:smoke:quick -- <file>` works.
+    - No page looks different, so no screenshots.
+  report:
+    commits:
+    - hash: 3cc6d4526
+      what: any query on / stays on Tasks; smoke spec and docs
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: smoke ui.startup-destination
+      result: passed
+    - command: full suites on the final commit
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261227T072519.132Z-10
+- date: 2026-12-27T07:44:49.864401+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed:** commit `3cc6d4526` on `agent/DEV-2018` (`view/main.ts`, `smoke/tests/ui.startup-destination.smoke.spec.ts`, `docs/help/preferences.md`), plus `view/utils/preferences.ts`, `view/pages/TasksList.vue`, `view/pages/Preferences.vue`, `smoke/tests/ui.task-panel-load.smoke.spec.ts`, and related tickets (`DEV-992`, `DEV-2019`, `DEV-2017`, `DEV-2012`).
+    - **Done when:** all four checkboxes are satisfied. Plain `/` still redirects to the startup destination; any query on `/` (search, filters, `project`, `project` + `order`, `taskPanel`) stays on Tasks for both fixed destinations and Remember. `/?project=X` behavior is decided, tested, and documented in `docs/help/preferences.md` with a valid `#filters` link.
+    - **Checks rerun:** `node ~/Development/standards/scripts/worktree.ts create`, `npm run lint`, `npm run test:changed` (`docLinks.spec.ts`, `ui.startup-destination.smoke.spec.ts`, `perf.budgets.smoke.spec.ts`), `npm run test:smoke:quick -- smoke/tests/ui.startup-destination.smoke.spec.ts`, and `npm run test:smoke:quick -- smoke/tests/ui.task-panel-load.smoke.spec.ts` all passed.
+    - **Findings / tickets filed:** none; worktree is clean and no pages, components, or styles changed.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run test:smoke:quick -- smoke/tests/ui.startup-destination.smoke.spec.ts
+      result: passed
+    - command: npm run test:smoke:quick -- smoke/tests/ui.task-panel-load.smoke.spec.ts
+      result: passed
+  job: job-20261227T073750.545Z-20
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af6cf7542128fc6b39eda13c3cfa3bc1fd86cacf5f343d0b4629c2a6575cbe5d1
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afe1a542189b87b7fb5da84b742d4f59858531420cd48aa7eb3a00fcde7f49e30
 description: |-
   With Preferences → Startup destination set to anything but Tasks list, opening a Tasks link that carries a search or filters lands on the startup page and drops the filters.
 
@@ -29,10 +82,10 @@ description: |-
   Note: the Tasks page itself writes `project` and `order` into its URL, so decide and test what a URL with only those does.
 
   ## Done when
-  - [ ] A first open of `/` with a search or any filter in the query stays on Tasks with that query, for every startup destination, including Remember.
-  - [ ] `/` without a query still goes to the startup destination; `/?taskPanel=...` still opens the task.
-  - [ ] What `/?project=X` alone does is decided, tested and written in `docs/help/preferences.md`.
-  - [ ] A failing test comes first and covers a fixed destination and Remember.
+  - [x] A first open of `/` with a search or any filter in the query stays on Tasks with that query, for every startup destination, including Remember.
+  - [x] `/` without a query still goes to the startup destination; `/?taskPanel=...` still opens the task.
+  - [x] What `/?project=X` alone does is decided, tested and written in `docs/help/preferences.md`.
+  - [x] A failing test comes first and covers a fixed destination and Remember.
 tags:
 - spare
 history:
@@ -78,3 +131,46 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af6cf7542128fc6b39eda13c3cfa3bc1fd86cacf5f343d0b4629c2a6575cbe5d1
+- at: 2026-12-27T07:37:39.203638+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +4 -4 lines
+- at: 2026-12-27T07:37:39.585825+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2012"]}'
+- at: 2026-12-27T07:37:50.274467+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T07:43:00.304894+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afe1a542189b87b7fb5da84b742d4f59858531420cd48aa7eb3a00fcde7f49e30
+- at: 2026-12-27T07:44:50.089037+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-27T07:45:11.525254+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude

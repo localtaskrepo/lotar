@@ -73,8 +73,8 @@ fn list_calendar_and_velocity_show_timestamps_in_local_time() {
     let tmp = workspace(&["plan:\n  label: Timed\n  starts_at: 2026-06-01T23:30:00Z\n  ends_at: 2026-06-05T12:00:00Z\n\
         actual:\n  started_at: 2026-06-01T23:30:00Z\n  closed_at: 2026-06-05T23:00:00Z\n"]);
     for (tz, window, days, closed) in [
-        (EAST, "Jun 2 01:30 -> Jun 5 14:00", "2026-06-02 -> 2026-06-06", "2026-06-06"),
-        (WEST, "Jun 1 16:30 -> Jun 5 05:00", "2026-06-01 -> 2026-06-05", "2026-06-05"),
+        (EAST, "Jun 2 01:30 -> Jun 6 01:00", "2026-06-02 -> 2026-06-06", "2026-06-06"),
+        (WEST, "Jun 1 16:30 -> Jun 5 16:00", "2026-06-01 -> 2026-06-05", "2026-06-05"),
     ] {
         let list = lotar(&tmp, tz).stdout_ok(&["sprint", "list"]);
         assert!(list.contains(window), "{tz}: {list}");

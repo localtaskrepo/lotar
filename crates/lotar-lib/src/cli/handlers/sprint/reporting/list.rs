@@ -306,7 +306,7 @@ fn build_status_display(summary: &SprintSummary) -> String {
 
 fn build_window_display(summary: &SprintSummary) -> String {
     let start = summary.starts_at.as_deref().map(format_short_datetime);
-    let end_source = summary.ends_at.as_deref().or(summary.computed_end.as_deref());
+    let end_source = summary.closed_at.as_deref().or(summary.ends_at.as_deref()).or(summary.computed_end.as_deref());
     let end = end_source.map(format_short_datetime);
 
     match (start, end) {

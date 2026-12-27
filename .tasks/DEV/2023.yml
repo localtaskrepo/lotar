@@ -1,12 +1,55 @@
 title: 'Spare pass (2026-12-25T07, round 54): repo health and quality for @localtaskrepo/lotar'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-27T07:31:33.050500+00:00
-modified: 2026-12-27T07:31:34.346585+00:00
+modified: 2026-12-27T07:42:26.043946+00:00
 effort: 1.68pt
+relationships:
+  related:
+  - DEV-2024
+  - DEV-2025
+  - DEV-1423
+comments:
+- date: 2026-12-27T07:42:15.825798+00:00
+  author: claude
+  text: |-
+    Two bugs filed, the main one a web UI hang with many open tabs; the security checks are clean. No code changed.
+
+    - **DEV-2024 (Medium):** with `lotar serve` opened directly, the sixth tab of one browser never shows its list, and further tabs don't load. Each tab keeps its own event stream open, and browsers allow six connections per host. An address behind an HTTP/2 proxy should not be affected; I didn't test that.
+    - **DEV-2025 (Low):** an agent job whose program is missing fails with `failed to spawn child: No such file or directory`, without naming the program.
+    - **How tested:** the installed `0.18.0-next.56` in scratch projects: a hub of two repos (command line, REST and 12 web pages in headless Chromium), `lotar list --all-repos`, and agent jobs with a dummy command.
+
+    Looked at, not filed:
+    - **Hub sprints and releases:** creating one over REST with `?project=` of another folder answers `CROSS_FOLDER`. The code does this on purpose; `?folder=` is the way, though the error doesn't say so.
+    - **`repos.ts`:** the same three lines as last round: `AGENTS.md` at its 8 KB limit, `.tasks/DEV/automation.yml` 3 commits behind standards, DEV-1423 past its due date.
+
+    Not covered: newer dependency versions, measured test coverage, sync, a comparison of docs and code, and most clicks inside the web pages. The skills `security`, `major-upgrades` and `doc-drift` were not run; `deslop` needs a code diff.
+
+    Filed: DEV-2024, DEV-2025
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: GitHub alerts (Dependabot, code scanning, secret scanning)
+      result: passed
+      reason: 0 open
+    - command: node scripts/repos.ts @localtaskrepo/lotar
+      result: failed
+      reason: the 3 known lines named in the comment
+    - command: CI on main
+      result: not_run
+      reason: the newest commit's runs had not finished
+    - command: npm run lint, npm test, npm run smoke, scripts/scorecard.ts
+      result: not_run
+      reason: no code changed
+    next: None here; DEV-2024 and DEV-2025 wait for the planner
+  job: job-20261227T073134.618Z-18
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A892426ed295f3b4f6212491bf7cd26d4038d25365e7fe5bad479e5692ed1c6c0
 description: |-
   Spare-work pass (repo) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -38,3 +81,38 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T07:38:08.806404+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T07:38:10.353281+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A892426ed295f3b4f6212491bf7cd26d4038d25365e7fe5bad479e5692ed1c6c0
+- at: 2026-12-27T07:42:03.889445+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2024"]}'
+- at: 2026-12-27T07:42:05.650107+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2025"]}'
+- at: 2026-12-27T07:42:16.141273+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1423"]}'
+- at: 2026-12-27T07:42:26.043946+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

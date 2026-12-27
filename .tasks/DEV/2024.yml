@@ -1,0 +1,66 @@
+title: 'Web UI: the sixth open tab of one browser never loads, because every tab holds its own event stream'
+status: InProgress
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T07:42:03.285030+00:00
+modified: 2026-12-27T07:45:36.043952+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2023
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A04d13cc01e3e9e6764b7091337e5b61d6a6cbbe099711cf77ac969cfadd370d5
+description: |-
+  The web UI hangs in the sixth tab of one browser when `lotar serve` is opened directly (`http://127.0.0.1:<port>`). Each tab keeps its own event stream (`/api/events`) open. Browsers allow six connections per host over HTTP/1.1, so five streams leave one and the sixth takes the last: every other request then waits.
+
+  **Measured** (2026-12-27, `0.18.0-next.56`, headless Chromium, one browser context, scratch project, all tabs left open on `/`):
+
+  - Tabs 1 to 5 showed the ticket list in 122 to 144 ms.
+  - Tab 6 loaded the page but not the list within 6 s. Tabs 7 and 8 didn't load at all within 6 s.
+  - In separate browser contexts, which don't share connections, 12 pages opened at once and all loaded.
+
+  `view/composables/useSse.ts` already shares one stream inside a tab, for the same reason, but nothing shares or limits it between tabs. Behind a proxy that speaks HTTP/2 to the browser the limit should not apply (not tested).
+
+  How to fix it is open: for example one stream per browser shared between tabs (`SharedWorker`, or `BroadcastChannel` with `navigator.locks`), or closing the stream of hidden tabs and refreshing on return. Keep working where the chosen browser API is missing: then each tab opens its own stream, as today.
+
+  ## Done when
+
+  - [ ] With 10 tabs of one browser open on the same `lotar serve` over plain HTTP, every tab loads its list, and saving a ticket in any tab works.
+  - [ ] A ticket change still shows without a reload in the tab the person looks at. A tab that was hidden shows the current state when it is shown again.
+  - [ ] Closing any tab, also the one that holds a shared stream, doesn't stop live updates in the others.
+  - [ ] After the server restarts, visible tabs reconnect and refresh, as they do today.
+  - [ ] Without the browser API the fix uses, a single tab works as today.
+  - [ ] A smoke test opens at least 8 tabs in one browser context; it fails before the fix. Unit tests cover the changed parts of `useSse`.
+  - [ ] `docs/help/sse.md` or `docs/help/serve.md` says how tabs share the stream, if that is something a user can notice.
+tags:
+- spare
+history:
+- at: 2026-12-27T07:42:05.794572+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T07:42:36.978956+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-27T07:42:37.184547+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T07:45:34.431557+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T07:45:36.043952+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A04d13cc01e3e9e6764b7091337e5b61d6a6cbbe099711cf77ac969cfadd370d5

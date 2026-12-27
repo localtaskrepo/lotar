@@ -1,11 +1,11 @@
 title: lotar status, priority, assignee, edit and add --dry-run promise a change that a refusal rule then refuses
-status: HelpNeeded
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@triage'
+assignee: '@merge'
 created: 2026-12-27T04:46:59.399139+00:00
-modified: 2026-12-27T07:34:38.323444+00:00
+modified: 2026-12-27T07:47:28.399663+00:00
 effort: 2.25pt
 relationships:
   blocks:
@@ -19,6 +19,7 @@ relationships:
   - DEV-1992
   - DEV-2005
   - DEV-1988
+  - DEV-2007
 comments:
 - date: 2026-12-27T05:09:01.533292+00:00
   author: claude
@@ -109,11 +110,89 @@ comments:
       label: Pause other merges until this one lands
     recommended: clean
   job: job-20261227T051620.966Z-25
+- date: 2026-12-27T07:36:56.003884+00:00
+  author: triage
+  text: |-
+    Answer: clean (Land it when a rebase onto the newer main is clean and CI passed on the previous base)
+
+    Chose `clean` (technical kind, `docs/decisions/2026-12-22-kinds-agents-decide.md`, owner 2026-12-22 / STD-1258; also `docs/decisions/2026-12-19-agents-own-failures.md`, STD-1179).
+
+    - **Why:** `DEV-1986` passed review and CI 6 times in a row after resolving the `DEV-1984` conflict (last pass on `a4dd40d13` over `b306637f5`, run `52073594482`). The commits on `main` since `b306637f5` (`e813b02c6`) touch unrelated code (`git merge-tree --write-tree e813b02c6 a4dd40d13` is clean), and CI runs on `main` after landing.
+    - **Scope:** applies to landing `DEV-1986` only; no rules, skills or prompts change.
+    - **Undo:** `git revert` the landed `DEV-1986` commit on `main`.
+  answer:
+    to: 2026-12-27T07:31:28.008160+00:00
+    choice:
+    - clean
+    note: |-
+      Chose `clean` (technical kind, `docs/decisions/2026-12-22-kinds-agents-decide.md`, owner 2026-12-22 / STD-1258; also `docs/decisions/2026-12-19-agents-own-failures.md`, STD-1179).
+
+      - **Why:** `DEV-1986` passed review and CI 6 times in a row after resolving the `DEV-1984` conflict (last pass on `a4dd40d13` over `b306637f5`, run `52073594482`). The commits on `main` since `b306637f5` (`e813b02c6`) touch unrelated code (`git merge-tree --write-tree e813b02c6 a4dd40d13` is clean), and CI runs on `main` after landing.
+      - **Scope:** applies to landing `DEV-1986` only; no rules, skills or prompts change.
+      - **Undo:** `git revert` the landed `DEV-1986` commit on `main`.
+- date: 2026-12-27T07:44:00.712790+00:00
+  author: claude
+  text: |-
+    Ready to land: the fix still works together with the newest main. No code change was needed.
+
+    - **Tested together:** I merged main (`514b9f77a`) into the branch as a trial, ran lint and the targeted tests, then undid it. `agent/DEV-1986` is still at `a4dd40d13`.
+    - **Overlap:** only `crates/lotar-tasks/src/services/task_service.rs`, from a change to how custom field history is recorded. It merges without a conflict.
+    - **Landing:** comment 6 chose `clean`: land after a clean rebase, since CI passed on the previous base.
+  report:
+    commits:
+    - hash: a4dd40d13
+      what: --dry-run checks the refusal rules (unchanged)
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: on a4dd40d13 merged with main 514b9f77a
+    - command: 'cargo nextest run (899 tests: dry-run, refusal, finding, automation, lease, create, relationship, timeline)'
+      result: passed
+      reason: on the same merged tree
+    - command: npm run test:changed
+      result: passed
+      reason: on the branch, docLinks.spec.ts only
+    - command: full test and smoke suites
+      result: not_run
+      reason: passed on CI for a4dd40d13 on b306637f5, run 52073594482
+    next: 'Land it as answer clean (comment 6) says: rebase onto main; if clean, no new CI run before landing'
+  job: job-20261227T073725.337Z-2
+- date: 2026-12-27T07:47:05.628765+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Read:** `a4dd40d13` (11 files, 1 commit ahead of `b306637f5`), `DEV-1986` comments 1–7, `DEV-1992`, and `main` (`514b9f77a`) history on touched files.
+    - **Compatibility with `main`:** `git merge-tree --write-tree main HEAD` is clean. The only file touched on `main` since `b306637f5` is `crates/lotar-tasks/src/services/task_service.rs` (`c2272abf5`, DEV-2007 custom field history in `apply_fields`), which does not conflict or interact with `DEV-1986`. The earlier `DEV-1984` conflict resolution (`try_create_with`/`create_marking_write` with `new_task`/`preview_create`) is intact.
+    - **Done when & design:** `status`, `priority`, `assignee`, `due-date`, `effort` (and `--clear`), `task edit`, and `add` (including `--finding`/`--bundle`) all share `TaskService::check_refusal` via `preview_update`/`preview_create`/`FindingService::preview_add`. Auto-assigned fields in `status`, held changes under a running job's work lease, `ask_git` retry, and `docs/help/automation.md` are all covered. `task move` is tracked in `DEV-1992` (depending on `DEV-1986`).
+    - **Checks rerun:** `npm run lint`, `npm run test:changed` (`view/__tests__/docLinks.spec.ts`, 4/4), `cargo nextest run --cargo-profile dev -E 'test(/dev1986|dry_run|dryrun|preview|refus/)'`, and `dev1986_dry_run_refusal_test` (9/9) all passed. Working tree clean, no stray files or extra branches.
+    - **Findings:** none. No tickets filed.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/dev1986|dry_run|dryrun|preview|refus/)'
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev1986_dry_run_refusal_test::/)'
+      result: passed
+      reason: 9/9
+    - command: npm run test:changed
+      result: passed
+      reason: docLinks.spec.ts 4/4
+    - command: full test and smoke suites
+      result: not_run
+      reason: passed on CI run 52073594482; merge handles landing per comment 6
+    next: Merge per comment 6 (clean rebase onto main)
+  job: job-20261227T074410.959Z-3
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad7204a2e4b39856decdd787cfff26f9402a0faec6a69b8ea7d4c58a7c8fc1b91
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A678b0d69de84787e70c97c6e890b8581078f543f3e36d2f960175054c76f66ed
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae0e24387476c54748731d0f3160ad8bc4d07cc4659b7d897a00116b292031b49
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad0de81da9e4765f2f40f983a8fa5f01c3f8c4876978c930f8762366277fdd615
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0a60a7fb3c9fc579e7a64cde09b2b825ac2c471072fa5754042b9580cf1b0b28
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5a99d93622bd09a620d135debbd3bc2b0eb3a67ba4bd7500645ec8b2cd2a7084
 description: |-
   With a refusal rule (`on.updating.refuse` in `automation.yml`), `--dry-run` says the change would be made and exits 0; the real command is refused and exits 1. `docs/help/status.md` says "`--dry-run` shows exactly what would happen without writing."
 
@@ -150,7 +229,6 @@ description: |-
   - [x] The refusal rules section of `docs/help/automation.md` says that `--dry-run` checks them
 tags:
 - spare
-- triaged
 history:
 - at: 2026-12-27T04:46:59.980406+00:00
   actor: claude
@@ -329,4 +407,67 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad0de81da9e4765f2f40f983a8fa5f01c3f8c4876978c930f8762366277fdd615
+- at: 2026-12-27T07:37:23.900775+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Todo
+  - field: assignee
+    old: '@triage'
+    new: '@fix'
+- at: 2026-12-27T07:37:24.879520+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare, triaged
+    new: spare
+- at: 2026-12-27T07:37:31.731194+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T07:37:33.277942+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0a60a7fb3c9fc579e7a64cde09b2b825ac2c471072fa5754042b9580cf1b0b28
+- at: 2026-12-27T07:44:09.941873+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T07:44:15.487508+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5a99d93622bd09a620d135debbd3bc2b0eb3a67ba4bd7500645ec8b2cd2a7084
+- at: 2026-12-27T07:47:06.495333+00:00
+  actor: antigravity
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2007"]}'
+- at: 2026-12-27T07:47:27.724611+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-27T07:47:28.399663+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
 fix_provider: claude

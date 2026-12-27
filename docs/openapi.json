@@ -9059,6 +9059,10 @@
           "computed_end": {
             "type": ["string", "null"]
           },
+          "closed_at": {
+            "type": ["string", "null"],
+            "description": "When the sprint was closed, as stored (a date or a timestamp). Left out while the sprint is open."
+          },
           "has_warnings": {
             "type": "boolean"
           }

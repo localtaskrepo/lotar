@@ -1,11 +1,11 @@
 title: After a ticket moves, the release lists and the answers to ticket changes still show its old ID in links
-status: Blocked
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T06:58:16.413599+00:00
-modified: 2026-12-27T07:11:06.019838+00:00
+modified: 2026-12-27T07:41:04.571058+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -55,7 +55,6 @@ description: |-
 tags:
 - cli
 - spare
-- waits
 history:
 - at: 2026-12-27T06:58:18.627912+00:00
   actor: claude
@@ -107,4 +106,13 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-27T07:41:04.571058+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: cli, spare, waits
+    new: cli, spare
 fix_provider: claude

@@ -1250,6 +1250,8 @@ export interface SprintSummary {
     starts_at?: string | null
     ends_at?: string | null
     computed_end?: string | null
+    /** Left out while the sprint is open. */
+    closed_at?: string | null
     has_warnings?: boolean
 }
 
