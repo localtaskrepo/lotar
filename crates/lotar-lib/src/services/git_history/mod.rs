@@ -20,7 +20,7 @@ mod activity;
 mod blob_batch;
 mod commits;
 
-pub use activity::{ActivityFeedChange, ActivityFeedHistoryEntry, ActivityFeedItem, ActivityItem, AuthorActivity, ChangedTaskSummary, GroupBy};
+pub use activity::{ActivityCommit, ActivityFeedChange, ActivityFeedHistoryEntry, ActivityFeedItem, ActivityItem, AuthorActivity, ChangedTaskSummary, GroupBy};
 pub use blob_batch::BlobBatch;
 pub use commits::FileCommitEvent;
 

@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T12:14:22.344044+00:00
-modified: 2026-12-27T13:20:58.905223+00:00
+modified: 2026-12-27T13:39:02.697738+00:00
 effort: 2.22pt
 relationships:
   blocks:
@@ -75,9 +75,30 @@ comments:
     - **UI:** no page, component or style changed, so no screenshots needed.
     - **Minor, filed:** [DEV-2075](https://lotar.pyxzl.net/task/DEV-2075). An empty `?project=` on a hub still reads only the server's own folder (`routes/activity.rs` `read_folders` uses `contains_key`), while `record_folders` treats it as unset. The UI never sends it. DEV-2075 depends on DEV-2069.
   job: job-20261227T131714.331Z-14
+- date: 2026-12-27T13:39:01.470436+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: rebasing `agent/DEV-2069` onto `main` conflicts in `crates/lotar-lib/src/routes/activity.rs`; lotar aborted the rebase, `agent/DEV-2069` is unchanged.
+
+    - Rebased `agent/DEV-2069` onto `main` (`6ebe318534ad`): `a8c619b03247`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 18 min on `a8c619b03247`: https://github.com/localtaskrepo/lotar/actions/runs/52114775555
+    - `main` moved on during the checks: rebasing again
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52114775555'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52114775555'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52114775555'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5a972dc2a3229f66d69e13d69830978c1639824efed500e54112ccaa48dd7666
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac16419a1370f75931fdb0c06bd2a418c896af5e0732321942b63bb1fccac628f
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab57175d0d58fd303363db8ff34bac16c970cba4247a9134fb493e1efd25ddc30
 description: |-
   On a server that serves several repos (a hub), the web UI's "Recent activity" drawer shows changes from the server's own folder only. Changes in every other served repo are missing, without a hint.
 
@@ -190,4 +211,9 @@ history:
   - field: tags
     old: hub, spare, review-passed
     new: hub, spare
+- at: 2026-12-27T13:39:02.697738+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab57175d0d58fd303363db8ff34bac16c970cba4247a9134fb493e1efd25ddc30
 fix_provider: claude

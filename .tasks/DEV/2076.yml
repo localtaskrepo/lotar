@@ -1,17 +1,131 @@
 title: 'Sync, Releases and task panel: each row''s Pull, Edit, Delete, Reopen and Remove buttons have the same name for screen readers and agents'
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-shots'
 created: 2026-12-27T13:29:52.862620+00:00
-modified: 2026-12-27T13:30:16.957002+00:00
+modified: 2026-12-27T13:49:13.945605+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2050
   - DEV-2064
   - DEV-2074
+comments:
+- date: 2026-12-27T13:49:05.036334+00:00
+  author: claude
+  text: |-
+    Every row's buttons on the Sync page, the Releases page and in the task panel now say which row they act on. Visible text and layout are unchanged.
+
+    **Names**
+    - Sync: "Pull jira-main", also Push, Check and Edit
+    - Releases: "Mark released: 1.0", "Reopen 0.9"
+    - Comments: "Edit comment 3 by claude", "Withdraw question 5 by claude", "Delete answer 7 by mallox", "Restore comment 2". The number is the `#N` that `lotar show` prints; it stays the same when a comment is deleted
+    - Custom fields: "Field name: area", "Value of area", "Remove field area"; new row "New field name", "New field value"
+    - Relationships: "Add as depends on"
+
+    **Beyond the ticket** (same problem, same files)
+    - Sync's last-run status button names its remote
+    - The text box for editing a comment names the comment
+    - The new custom field's add button is "Add new field"
+
+    **Checked**
+    - The 5 new unit tests fail on the old components and pass on the new ones
+    - Chromium's accessibility tree: no repeated names left among the row buttons. "Answer" still appears twice on the comments tab (type filter and a question's submit button), as before; not part of this ticket
+    - Main has no newer commits, so no overlap; `git merge-tree` is clean
+
+    **Screenshots** (before / after)
+    - 26 of the 30 pairs are byte-identical. The other 4 (marked *) differ by at most 2 of 255 colour levels, not visible
+    - No sideways scrolling at any width. At 390 px every control is reached as on desktop: on the page, or through the panel's tab
+
+    - `sync`: light 1920 [before](attachment:sync-before-light-1920.851843f951963431c541855174b74185.png) / [after](attachment:sync-after-light-1920.851843f951963431c541855174b74185.png), light 1440 [before](attachment:sync-before-light-1440.ca5bb3a576ec23af279bf0229440e801.png) / [after](attachment:sync-after-light-1440.ca5bb3a576ec23af279bf0229440e801.png), light 390 [before](attachment:sync-before-light-390.44ed751c76383018cc59921b95b22b92.png) / [after](attachment:sync-after-light-390.44ed751c76383018cc59921b95b22b92.png), dark 1920 [before](attachment:sync-before-dark-1920.b72bfec45f4fd5637629542e2ba13f2a.png) / [after](attachment:sync-after-dark-1920.b72bfec45f4fd5637629542e2ba13f2a.png), dark 1440 [before](attachment:sync-before-dark-1440.461f2276c7f5787a9124cdfd1dc92603.png) / [after](attachment:sync-after-dark-1440.461f2276c7f5787a9124cdfd1dc92603.png), dark 390 [before](attachment:sync-before-dark-390.6197a395fe425bf84e9b4a2d6db603ec.png) / [after](attachment:sync-after-dark-390.6197a395fe425bf84e9b4a2d6db603ec.png)
+    - `releases`: light 1920 [before](attachment:releases-before-light-1920.f1ea36b88f89c77c9273acd666f76d15.png) / [after](attachment:releases-after-light-1920.1141e719536e72a2ef21412e27fb1021.png)*, light 1440 [before](attachment:releases-before-light-1440.29e19327c2f29613c9349524715b94f5.png) / [after](attachment:releases-after-light-1440.4a4c06d18547ca777f4a1fb4bccf7438.png)*, light 390 [before](attachment:releases-before-light-390.4f64bad4691d9e503899d9afcaca5bcc.png) / [after](attachment:releases-after-light-390.4f64bad4691d9e503899d9afcaca5bcc.png), dark 1920 [before](attachment:releases-before-dark-1920.d96a6a7f360f038a2e3becd7562e7425.png) / [after](attachment:releases-after-dark-1920.d96a6a7f360f038a2e3becd7562e7425.png), dark 1440 [before](attachment:releases-before-dark-1440.7d027e5bc4864ab2bf457a662f58a2a0.png) / [after](attachment:releases-after-dark-1440.7d027e5bc4864ab2bf457a662f58a2a0.png), dark 390 [before](attachment:releases-before-dark-390.5c660fc58f67c0d36106df61b87ef98b.png) / [after](attachment:releases-after-dark-390.5c660fc58f67c0d36106df61b87ef98b.png)
+    - `task-comments`: light 1920 [before](attachment:task-comments-before-light-1920.9638ce8580af1959c98ea0bce9e3b081.png) / [after](attachment:task-comments-after-light-1920.9638ce8580af1959c98ea0bce9e3b081.png), light 1440 [before](attachment:task-comments-before-light-1440.e8b5b4898c9b7304e8499b16a4ba9eaa.png) / [after](attachment:task-comments-after-light-1440.e8b5b4898c9b7304e8499b16a4ba9eaa.png), light 390 [before](attachment:task-comments-before-light-390.00aa37c7347664cd5ebc6dabd74f4f71.png) / [after](attachment:task-comments-after-light-390.00aa37c7347664cd5ebc6dabd74f4f71.png), dark 1920 [before](attachment:task-comments-before-dark-1920.d991b51a8cfcb02dccdcc6d05dc7cb95.png) / [after](attachment:task-comments-after-dark-1920.d991b51a8cfcb02dccdcc6d05dc7cb95.png), dark 1440 [before](attachment:task-comments-before-dark-1440.51a1faa30aa4e854969ab9d64ce111bc.png) / [after](attachment:task-comments-after-dark-1440.51a1faa30aa4e854969ab9d64ce111bc.png), dark 390 [before](attachment:task-comments-before-dark-390.46e39a4a5865d4f77abac42cc6abe32f.png) / [after](attachment:task-comments-after-dark-390.46e39a4a5865d4f77abac42cc6abe32f.png)
+    - `task-custom-fields`: light 1920 [before](attachment:task-custom-fields-before-light-1920.025fdf26bfeb957cfb1d9584bd782fe0.png) / [after](attachment:task-custom-fields-after-light-1920.025fdf26bfeb957cfb1d9584bd782fe0.png), light 1440 [before](attachment:task-custom-fields-before-light-1440.c3c0d0a8f1f4f4f2a3896c2cedb4489e.png) / [after](attachment:task-custom-fields-after-light-1440.c3c0d0a8f1f4f4f2a3896c2cedb4489e.png), light 390 [before](attachment:task-custom-fields-before-light-390.e71caa886072b99ff51ca22da6436d15.png) / [after](attachment:task-custom-fields-after-light-390.e71caa886072b99ff51ca22da6436d15.png), dark 1920 [before](attachment:task-custom-fields-before-dark-1920.1fc01fa32830d5efee180d05fee33647.png) / [after](attachment:task-custom-fields-after-dark-1920.1fc01fa32830d5efee180d05fee33647.png), dark 1440 [before](attachment:task-custom-fields-before-dark-1440.72845a52ea04910bb401dcce6dbc112f.png) / [after](attachment:task-custom-fields-after-dark-1440.72845a52ea04910bb401dcce6dbc112f.png), dark 390 [before](attachment:task-custom-fields-before-dark-390.97378a5356ea4c40ab866aec6265bcf4.png) / [after](attachment:task-custom-fields-after-dark-390.97378a5356ea4c40ab866aec6265bcf4.png)
+    - `task-relationships`: light 1920 [before](attachment:task-relationships-before-light-1920.c14415cb9810df5f2b0cf45d0a2d187f.png) / [after](attachment:task-relationships-after-light-1920.c14415cb9810df5f2b0cf45d0a2d187f.png), light 1440 [before](attachment:task-relationships-before-light-1440.38daacae09f6c55498e7596e746f6027.png) / [after](attachment:task-relationships-after-light-1440.f7be0cbdcfbaf6af1c50cd0cbcb48c69.png)*, light 390 [before](attachment:task-relationships-before-light-390.5c3ca5a18b908eb7b45108c4becd637d.png) / [after](attachment:task-relationships-after-light-390.5c3ca5a18b908eb7b45108c4becd637d.png), dark 1920 [before](attachment:task-relationships-before-dark-1920.e4d5a2e130140faf4dae4abaa95b803d.png) / [after](attachment:task-relationships-after-dark-1920.e4d5a2e130140faf4dae4abaa95b803d.png), dark 1440 [before](attachment:task-relationships-before-dark-1440.89c76ba99329a7d65ff454ad9b9f2246.png) / [after](attachment:task-relationships-after-dark-1440.8f4518de88c954896ed9ce8e96b18353.png)*, dark 390 [before](attachment:task-relationships-before-dark-390.aa3767d2c12979b35aefbd213be0498a.png) / [after](attachment:task-relationships-after-dark-390.aa3767d2c12979b35aefbd213be0498a.png)
+  report:
+    commits:
+    - hash: 70348ff46a45b2c508622dc4cf7ba400c78a6373
+      what: row names for buttons and inputs, with tests
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: agent-browser snapshot -i
+      result: not_run
+      reason: Playwright's Chromium accessibility snapshot used instead
+    - command: lighthouse agentic-browsing
+      result: not_run
+      reason: the accessibility snapshot covers the names
+    - command: npm test and npm run smoke (full)
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261227T133017.223Z-3
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa3d3b793801c9cf0ad2cafcdd183325ade4f774e32296bfd01792e27996ac72f
+- attachment: releases-after-dark-1440.7d027e5bc4864ab2bf457a662f58a2a0.png
+- attachment: releases-after-dark-1920.d96a6a7f360f038a2e3becd7562e7425.png
+- attachment: releases-after-dark-390.5c660fc58f67c0d36106df61b87ef98b.png
+- attachment: releases-after-light-1440.4a4c06d18547ca777f4a1fb4bccf7438.png
+- attachment: releases-after-light-1920.1141e719536e72a2ef21412e27fb1021.png
+- attachment: releases-after-light-390.4f64bad4691d9e503899d9afcaca5bcc.png
+- attachment: releases-before-dark-1440.7d027e5bc4864ab2bf457a662f58a2a0.png
+- attachment: releases-before-dark-1920.d96a6a7f360f038a2e3becd7562e7425.png
+- attachment: releases-before-dark-390.5c660fc58f67c0d36106df61b87ef98b.png
+- attachment: releases-before-light-1440.29e19327c2f29613c9349524715b94f5.png
+- attachment: releases-before-light-1920.f1ea36b88f89c77c9273acd666f76d15.png
+- attachment: releases-before-light-390.4f64bad4691d9e503899d9afcaca5bcc.png
+- attachment: sync-after-dark-1440.461f2276c7f5787a9124cdfd1dc92603.png
+- attachment: sync-after-dark-1920.b72bfec45f4fd5637629542e2ba13f2a.png
+- attachment: sync-after-dark-390.6197a395fe425bf84e9b4a2d6db603ec.png
+- attachment: sync-after-light-1440.ca5bb3a576ec23af279bf0229440e801.png
+- attachment: sync-after-light-1920.851843f951963431c541855174b74185.png
+- attachment: sync-after-light-390.44ed751c76383018cc59921b95b22b92.png
+- attachment: sync-before-dark-1440.461f2276c7f5787a9124cdfd1dc92603.png
+- attachment: sync-before-dark-1920.b72bfec45f4fd5637629542e2ba13f2a.png
+- attachment: sync-before-dark-390.6197a395fe425bf84e9b4a2d6db603ec.png
+- attachment: sync-before-light-1440.ca5bb3a576ec23af279bf0229440e801.png
+- attachment: sync-before-light-1920.851843f951963431c541855174b74185.png
+- attachment: sync-before-light-390.44ed751c76383018cc59921b95b22b92.png
+- attachment: task-comments-after-dark-1440.51a1faa30aa4e854969ab9d64ce111bc.png
+- attachment: task-comments-after-dark-1920.d991b51a8cfcb02dccdcc6d05dc7cb95.png
+- attachment: task-comments-after-dark-390.46e39a4a5865d4f77abac42cc6abe32f.png
+- attachment: task-comments-after-light-1440.e8b5b4898c9b7304e8499b16a4ba9eaa.png
+- attachment: task-comments-after-light-1920.9638ce8580af1959c98ea0bce9e3b081.png
+- attachment: task-comments-after-light-390.00aa37c7347664cd5ebc6dabd74f4f71.png
+- attachment: task-comments-before-dark-1440.51a1faa30aa4e854969ab9d64ce111bc.png
+- attachment: task-comments-before-dark-1920.d991b51a8cfcb02dccdcc6d05dc7cb95.png
+- attachment: task-comments-before-dark-390.46e39a4a5865d4f77abac42cc6abe32f.png
+- attachment: task-comments-before-light-1440.e8b5b4898c9b7304e8499b16a4ba9eaa.png
+- attachment: task-comments-before-light-1920.9638ce8580af1959c98ea0bce9e3b081.png
+- attachment: task-comments-before-light-390.00aa37c7347664cd5ebc6dabd74f4f71.png
+- attachment: task-custom-fields-after-dark-1440.72845a52ea04910bb401dcce6dbc112f.png
+- attachment: task-custom-fields-after-dark-1920.1fc01fa32830d5efee180d05fee33647.png
+- attachment: task-custom-fields-after-dark-390.97378a5356ea4c40ab866aec6265bcf4.png
+- attachment: task-custom-fields-after-light-1440.c3c0d0a8f1f4f4f2a3896c2cedb4489e.png
+- attachment: task-custom-fields-after-light-1920.025fdf26bfeb957cfb1d9584bd782fe0.png
+- attachment: task-custom-fields-after-light-390.e71caa886072b99ff51ca22da6436d15.png
+- attachment: task-custom-fields-before-dark-1440.72845a52ea04910bb401dcce6dbc112f.png
+- attachment: task-custom-fields-before-dark-1920.1fc01fa32830d5efee180d05fee33647.png
+- attachment: task-custom-fields-before-dark-390.97378a5356ea4c40ab866aec6265bcf4.png
+- attachment: task-custom-fields-before-light-1440.c3c0d0a8f1f4f4f2a3896c2cedb4489e.png
+- attachment: task-custom-fields-before-light-1920.025fdf26bfeb957cfb1d9584bd782fe0.png
+- attachment: task-custom-fields-before-light-390.e71caa886072b99ff51ca22da6436d15.png
+- attachment: task-relationships-after-dark-1440.8f4518de88c954896ed9ce8e96b18353.png
+- attachment: task-relationships-after-dark-1920.e4d5a2e130140faf4dae4abaa95b803d.png
+- attachment: task-relationships-after-dark-390.aa3767d2c12979b35aefbd213be0498a.png
+- attachment: task-relationships-after-light-1440.f7be0cbdcfbaf6af1c50cd0cbcb48c69.png
+- attachment: task-relationships-after-light-1920.c14415cb9810df5f2b0cf45d0a2d187f.png
+- attachment: task-relationships-after-light-390.5c3ca5a18b908eb7b45108c4becd637d.png
+- attachment: task-relationships-before-dark-1440.89c76ba99329a7d65ff454ad9b9f2246.png
+- attachment: task-relationships-before-dark-1920.e4d5a2e130140faf4dae4abaa95b803d.png
+- attachment: task-relationships-before-dark-390.aa3767d2c12979b35aefbd213be0498a.png
+- attachment: task-relationships-before-light-1440.38daacae09f6c55498e7596e746f6027.png
+- attachment: task-relationships-before-light-1920.c14415cb9810df5f2b0cf45d0a2d187f.png
+- attachment: task-relationships-before-light-390.5c3ca5a18b908eb7b45108c4becd637d.png
 description: |-
   Several lists repeat buttons whose names don't say which row they act on. Someone using a screen reader, or an agent reading the page, hears "Pull, Push, Check, Edit" once per remote and can't tell them apart. DEV-2064 fixed this on the Sprints page, DEV-2050 covers the Automations page; these places are left:
 
@@ -25,13 +139,13 @@ description: |-
 
   ## Done when
 
-  - [ ] Sync: each remote's four buttons name the remote ("Pull jira-main").
-  - [ ] Releases: "Mark released" and "Reopen" name the release ("Mark released: 1.0", "Reopen 1.0").
-  - [ ] Comments: each button names its comment by author and time, or by number, so two comments by one author differ. A question's "Withdraw" and an answer's "Delete" say what they remove.
-  - [ ] Custom fields: "Remove" and both inputs name the field. The row for a new field has its own names ("New field name", "New field value").
-  - [ ] Relationships: "Add" names the kind and differs from the name of the text box next to it, which is "Add depends on" today (such as "Add as depends on").
-  - [ ] The accessible names contain the visible text (WCAG 2.5.3, Label in Name), and the visible text and layout stay as they are.
-  - [ ] Tests find the buttons by these names, with two rows in each list; existing specs that look for the old names are updated.
+  - [x] Sync: each remote's four buttons name the remote ("Pull jira-main").
+  - [x] Releases: "Mark released" and "Reopen" name the release ("Mark released: 1.0", "Reopen 1.0").
+  - [x] Comments: each button names its comment by author and time, or by number, so two comments by one author differ. A question's "Withdraw" and an answer's "Delete" say what they remove.
+  - [x] Custom fields: "Remove" and both inputs name the field. The row for a new field has its own names ("New field name", "New field value").
+  - [x] Relationships: "Add" names the kind and differs from the name of the text box next to it, which is "Add depends on" today (such as "Add as depends on").
+  - [x] The accessible names contain the visible text (WCAG 2.5.3, Label in Name), and the visible text and layout stay as they are.
+  - [x] Tests find the buttons by these names, with two rows in each list; existing specs that look for the old names are updated.
 tags:
 - ui
 - spare
@@ -57,3 +171,64 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T13:39:56.970743+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T13:39:58.526034+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa3d3b793801c9cf0ad2cafcdd183325ade4f774e32296bfd01792e27996ac72f
+- at: 2026-12-27T13:48:51.177828+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-after-dark-1440.7d027e5bc4864ab2bf457a662f58a2a0.png, attachment:releases-after-dark-1920.d96a6a7f360f038a2e3becd7562e7425.png, attachment:releases-after-dark-390.5c660fc58f67c0d36106df61b87ef98b.png, attachment:releases-after-light-1440.4a4c06d18547ca777f4a1fb4bccf7438.png, attachment:releases-after-light-1920.1141e719536e72a2ef21412e27fb1021.png, attachment:releases-after-light-390.4f64bad4691d9e503899d9afcaca5bcc.png, attachment:releases-before-dark-1440.7d027e5bc4864ab2bf457a662f58a2a0.png, attachment:releases-before-dark-1920.d96a6a7f360f038a2e3becd7562e7425.png, attachment:releases-before-dark-390.5c660fc58f67c0d36106df61b87ef98b.png, attachment:releases-before-light-1440.29e19327c2f29613c9349524715b94f5.png, attachment:releases-before-light-1920.f1ea36b88f89c77c9273acd666f76d15.png, attachment:releases-before-light-390.4f64bad4691d9e503899d9afcaca5bcc.png, attachment:sync-after-dark-1440.461f2276c7f5787a9124cdfd1dc92603.png, attachment:sync-after-dark-1920.b72bfec45f4fd5637629542e2ba13f2a.png, attachment:sync-after-dark-390.6197a395fe425bf84e9b4a2d6db603ec.png, attachment:sync-after-light-1440.ca5bb3a576ec23af279bf0229440e801.png, attachment:sync-after-light-1920.851843f951963431c541855174b74185.png, attachment:sync-after-light-390.44ed751c76383018cc59921b95b22b92.png, attachment:sync-before-dark-1440.461f2276c7f5787a9124cdfd1dc92603.png, attachment:sync-before-dark-1920.b72bfec45f4fd5637629542e2ba13f2a.png, attachment:sync-before-dark-390.6197a395fe425bf84e9b4a2d6db603ec.png, attachment:sync-before-light-1440.ca5bb3a576ec23af279bf0229440e801.png, attachment:sync-before-light-1920.851843f951963431c541855174b74185.png, attachment:sync-before-light-390.44ed751c76383018cc59921b95b22b92.png, attachment:task-comments-after-dark-1440.51a1faa30aa4e854969ab9d64ce111bc.png, attachment:task-comments-after-dark-1920.d991b51a8cfcb02dccdcc6d05dc7cb95.png, attachment:task-comments-after-dark-390.46e39a4a5865d4f77abac42cc6abe32f.png, attachment:task-comments-after-light-1440.e8b5b4898c9b7304e8499b16a4ba9eaa.png, attachment:task-comments-after-light-1920.9638ce8580af1959c98ea0bce9e3b081.png, attachment:task-comments-after-light-390.00aa37c7347664cd5ebc6dabd74f4f71.png, attachment:task-comments-before-dark-1440.51a1faa30aa4e854969ab9d64ce111bc.png, attachment:task-comments-before-dark-1920.d991b51a8cfcb02dccdcc6d05dc7cb95.png, attachment:task-comments-before-dark-390.46e39a4a5865d4f77abac42cc6abe32f.png, attachment:task-comments-before-light-1440.e8b5b4898c9b7304e8499b16a4ba9eaa.png, attachment:task-comments-before-light-1920.9638ce8580af1959c98ea0bce9e3b081.png, attachment:task-comments-before-light-390.00aa37c7347664cd5ebc6dabd74f4f71.png, attachment:task-custom-fields-after-dark-1440.72845a52ea04910bb401dcce6dbc112f.png, attachment:task-custom-fields-after-dark-1920.1fc01fa32830d5efee180d05fee33647.png, attachment:task-custom-fields-after-dark-390.97378a5356ea4c40ab866aec6265bcf4.png, attachment:task-custom-fields-after-light-1440.c3c0d0a8f1f4f4f2a3896c2cedb4489e.png, attachment:task-custom-fields-after-light-1920.025fdf26bfeb957cfb1d9584bd782fe0.png, attachment:task-custom-fields-after-light-390.e71caa886072b99ff51ca22da6436d15.png, attachment:task-custom-fields-before-dark-1440.72845a52ea04910bb401dcce6dbc112f.png, attachment:task-custom-fields-before-dark-1920.1fc01fa32830d5efee180d05fee33647.png, attachment:task-custom-fields-before-dark-390.97378a5356ea4c40ab866aec6265bcf4.png, attachment:task-custom-fields-before-light-1440.c3c0d0a8f1f4f4f2a3896c2cedb4489e.png, attachment:task-custom-fields-before-light-1920.025fdf26bfeb957cfb1d9584bd782fe0.png, attachment:task-custom-fields-before-light-390.e71caa886072b99ff51ca22da6436d15.png, attachment:task-relationships-after-dark-1440.8f4518de88c954896ed9ce8e96b18353.png, attachment:task-relationships-after-dark-1920.e4d5a2e130140faf4dae4abaa95b803d.png, attachment:task-relationships-after-dark-390.aa3767d2c12979b35aefbd213be0498a.png, attachment:task-relationships-after-light-1440.f7be0cbdcfbaf6af1c50cd0cbcb48c69.png, attachment:task-relationships-after-light-1920.c14415cb9810df5f2b0cf45d0a2d187f.png, attachment:task-relationships-after-light-390.5c3ca5a18b908eb7b45108c4becd637d.png, attachment:task-relationships-before-dark-1440.89c76ba99329a7d65ff454ad9b9f2246.png, attachment:task-relationships-before-dark-1920.e4d5a2e130140faf4dae4abaa95b803d.png, attachment:task-relationships-before-dark-390.aa3767d2c12979b35aefbd213be0498a.png, attachment:task-relationships-before-light-1440.38daacae09f6c55498e7596e746f6027.png, attachment:task-relationships-before-light-1920.c14415cb9810df5f2b0cf45d0a2d187f.png, attachment:task-relationships-before-light-390.5c3ca5a18b908eb7b45108c4becd637d.png
+- at: 2026-12-27T13:48:51.453536+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T13:48:51.683272+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T13:48:51.921281+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T13:48:52.226026+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T13:48:52.473246+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T13:48:52.778779+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T13:48:53.026629+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T13:49:13.945605+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+fix_provider: claude

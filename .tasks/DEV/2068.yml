@@ -1,11 +1,11 @@
 title: 'MCP and REST sprint_add, release_add and automation run change every ticket for query ''-asignee:bob'': a misspelled excluded filter leaves nothing out, without a message'
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T11:59:11.987015+00:00
-modified: 2026-12-27T13:31:14.092715+00:00
+modified: 2026-12-27T13:53:50.838713+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -30,9 +30,40 @@ comments:
   report:
     next: 'Once DEV-2063 is on main: rebase agent/DEV-2068, write the failing tests, then share the check with MCP and REST'
   job: job-20261227T120341.286Z-19
+- date: 2026-12-27T13:40:42.879780+00:00
+  author: claude
+  text: |-
+    MCP and REST now refuse a `query` that excludes a misspelled filter, before any ticket changes.
+
+    - **Refused:** `-asignee:bob` and `-asignee=bob`, with the CLI's hint. MCP `sprint_add`, `sprint_remove`, `release_add`, `release_move`, `release_remove` answer `-32602`; REST `/api/sprints/*`, `/api/releases/*` (add, move, remove) and `/api/automation/run` answer 400, with `dry_run` too.
+    - **Accepted:** `-"asignee:bob"`, declared fields, fields a ticket has. If the hint can't be worked out, the call runs as before. A query that finds nothing keeps its answer, as in the CLI.
+    - **Shared, not copied:** the check moved from `cli/handlers/selection.rs` to `services/filter_hints.rs`; the CLI uses it there.
+    - **Also changed:** REST `/api/sprints/remove` with `cleanup_missing` cleaned up before it read the query, so a refused call would still have written. It now reads the query first, as MCP does.
+    - **Cleanup:** `run_manual_checked` and `run_manual` are one function; `ReleaseService::selected_tasks` moved beside the check.
+    - **Tests:** `dev2068_query_misspelled_filter_test.rs`; its four refusal tests failed before the fix.
+    - **Docs:** `mcp-tools.md`, `openapi.json`, `list.md`, `api-quick-reference.md`.
+  report:
+    commits:
+    - hash: 7d7cddaa1
+      what: the DEV-2068 change
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: its seven parts, run separately
+    - command: nextest, related tests
+      result: passed
+      reason: 937 tests (dev2068, dev2063, sprint, release, automation, mcp, openapi, docs); one new test failed on its own fixture, was corrected and passed in a rerun of dev2068 only
+    - command: npm run test:changed
+      result: passed
+    - command: full Rust, UI and smoke suites
+      result: not_run
+      reason: the merge runs them
+    next: Review 7d7cddaa1
+  job: job-20261227T132558.253Z-1
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0fcde24adac2417ced2d36e7c7bb089c3e727abbe17d16c9cf699cf13a434b79
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A07d46857ad0f48b30733a5582fb5ee9ef29a43077b26c9533cc13b94b671cdc6
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae46ebbbb9489ce5d508444e856035f99c616cb3d1f99c44ca41c1aa39000ef4a
 description: |-
   The CLI refuses a `--select` that excludes a misspelled filter (DEV-2063). The same selection over MCP and REST is still accepted and changes every ticket. Found by reading the code while working on DEV-2063, not run.
 
@@ -44,10 +75,10 @@ description: |-
 
   ## Done when
 
-  - [ ] Each of these refuses a `query` whose excluded word looks like a misspelled filter, in the cases where the CLI refuses the same `--select`: MCP `-32602`, REST 400, with the hint, no ticket changed.
-  - [ ] A quoted text (`-"asignee:bob"`), a declared custom field and one that a ticket in scope has are accepted. If working out the hint fails, the call runs as today.
-  - [ ] A test that fails before the fix covers MCP `sprint_add`, REST `/api/releases/add` and `/api/automation/run`.
-  - [ ] `docs/help/mcp-tools.md` and `docs/openapi.json` say it.
+  - [x] Each of these refuses a `query` whose excluded word looks like a misspelled filter, in the cases where the CLI refuses the same `--select`: MCP `-32602`, REST 400, with the hint, no ticket changed.
+  - [x] A quoted text (`-"asignee:bob"`), a declared custom field and one that a ticket in scope has are accepted. If working out the hint fails, the call runs as today.
+  - [x] A test that fails before the fix covers MCP `sprint_add`, REST `/api/releases/add` and `/api/automation/run`.
+  - [x] `docs/help/mcp-tools.md` and `docs/openapi.json` say it.
 tags:
 - spare
 history:
@@ -115,4 +146,38 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A07d46857ad0f48b30733a5582fb5ee9ef29a43077b26c9533cc13b94b671cdc6
+- at: 2026-12-27T13:40:41.736933+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T13:40:42.037204+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T13:40:42.335048+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T13:40:42.685179+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T13:40:53.375387+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T13:53:50.838713+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae46ebbbb9489ce5d508444e856035f99c616cb3d1f99c44ca41c1aa39000ef4a
 fix_provider: claude

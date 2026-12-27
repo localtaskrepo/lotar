@@ -736,111 +736,91 @@ impl GitHistory {
         group_by: GroupBy,
         project_filter: Option<&str>,
     ) -> Result<Vec<ActivityItem>, String> {
+        Self::activity_commits(repo_root, tasks_rel, since, until, group_by, project_filter).map(|commits| Self::count_activity(&commits))
+    }
+
+    /// The commits touching the tasks directory, each with the key it counts
+    /// for; by project, once for each file it changed there.
+    pub fn activity_commits(
+        repo_root: &Path,
+        tasks_rel: &Path,
+        since: Timestamp,
+        until: Timestamp,
+        group_by: GroupBy,
+        project_filter: Option<&str>,
+    ) -> Result<Vec<ActivityCommit>, String> {
         // If grouping by project we need file names; otherwise headers suffice
         let file_options: &[&str] = if matches!(group_by, GroupBy::Project) { &["--name-only"] } else { &[] };
         let pathspec = Self::resolve_project_pathspec(repo_root, tasks_rel, project_filter)?;
         let stdout = Self::run_git_log(repo_root, Some(since), Some(until), false, file_options, None, &[pathspec])?;
-        let mut map: std::collections::HashMap<String, ActivityItem> = std::collections::HashMap::new();
-        let mut current: Option<(String, String, String, Timestamp)> = None;
-        let mut touched_projects: std::collections::HashSet<String> = std::collections::HashSet::new();
-
-        for line in stdout.lines() {
-            let trimmed = line.trim();
-            if trimmed.is_empty() {
-                // Flush project-level counts per commit
-                if matches!(group_by, GroupBy::Project)
-                    && let Some((_, _, _, date)) = &current
-                {
-                    for proj in touched_projects.drain() {
-                        let entry = map.entry(proj.clone()).or_insert_with(|| ActivityItem { key: proj.clone(), count: 0, last_date: *date });
-                        entry.count += 1;
-                        if *date > entry.last_date {
-                            entry.last_date = *date;
-                        }
-                    }
-                }
+        let mut commits = Vec::new();
+        let mut current: Option<CommitHeader> = None;
+        for line in stdout.lines().map(str::trim) {
+            if line.is_empty() {
                 current = None;
-                continue;
-            }
-            if trimmed.contains('\u{0000}') {
-                let parts: Vec<&str> = trimmed.split('\u{0000}').collect();
-                if parts.len() >= 4 {
-                    let _sha = parts[0].to_string();
-                    let author = parts[1].to_string();
-                    let _email = parts[2].to_string();
-                    let date = match time::parse_rfc3339(parts[3]) {
-                        Ok(dt) => dt,
-                        Err(_) => continue,
-                    };
-                    current = Some((_sha, author, _email, date));
-
-                    // `current` was just assigned; bind once instead of
-                    // unwrap()ing inside every arm below.
-                    let Some((_sha, author, _email, date)) = current.as_ref() else {
-                        continue;
-                    };
-
-                    // For non-project groups, bump immediately per commit
-                    match group_by {
-                        GroupBy::Author => {
-                            let key = author.clone();
-                            let entry = map.entry(key.clone()).or_insert_with(|| ActivityItem { key: key.clone(), count: 0, last_date: *date });
-                            entry.count += 1;
-                            if *date > entry.last_date {
-                                entry.last_date = *date;
-                            }
-                        }
-                        GroupBy::Day => {
-                            let key = time::local_date(*date).to_string();
-                            let entry = map.entry(key.clone()).or_insert_with(|| ActivityItem { key: key.clone(), count: 0, last_date: *date });
-                            entry.count += 1;
-                            if *date > entry.last_date {
-                                entry.last_date = *date;
-                            }
-                        }
-                        GroupBy::Week => {
-                            // ISO week key: YYYY-Www
-                            let iso_week = time::local_date(*date).iso_week_date();
-                            let key = format!("{}-W{:02}", iso_week.year(), iso_week.week());
-                            let entry = map.entry(key.clone()).or_insert_with(|| ActivityItem { key: key.clone(), count: 0, last_date: *date });
-                            entry.count += 1;
-                            if *date > entry.last_date {
-                                entry.last_date = *date;
-                            }
-                        }
-                        GroupBy::Project => {
-                            // defer until we gather file paths
-                        }
+            } else if line.contains('\u{0000}') {
+                current = Self::parse_commit_header(line);
+                let Some(CommitHeader { sha, author, date, .. }) = &current else {
+                    continue;
+                };
+                let key = match group_by {
+                    GroupBy::Author => author.clone(),
+                    GroupBy::Day => time::local_date(*date).to_string(),
+                    GroupBy::Week => {
+                        // ISO week key: YYYY-Www
+                        let iso_week = time::local_date(*date).iso_week_date();
+                        format!("{}-W{:02}", iso_week.year(), iso_week.week())
                     }
-                }
+                    // The file lines that follow name the projects.
+                    GroupBy::Project => continue,
+                };
+                commits.push(ActivityCommit { sha: sha.clone(), key, date: *date });
+            } else if let Some(CommitHeader { sha, date, .. }) = &current
+                && let Some(key) = Self::project_from_path(tasks_rel, Path::new(line))
+            {
+                commits.push(ActivityCommit { sha: sha.clone(), key, date: *date });
+            }
+        }
+        Ok(commits)
+    }
+
+    /// One row per key, the most commits first. A commit counts once per key,
+    /// also when several tasks directories of its repository list it (DEV-2069).
+    pub fn count_activity(commits: &[ActivityCommit]) -> Vec<ActivityItem> {
+        let mut seen: HashSet<(&str, &str)> = HashSet::new();
+        let mut rows: HashMap<&str, ActivityItem> = HashMap::new();
+        for ActivityCommit { sha, key, date } in commits {
+            if !seen.insert((sha, key)) {
                 continue;
             }
-
-            if matches!(group_by, GroupBy::Project) {
-                // collect project from file path lines
-                if let Some(project) = Self::project_from_path(tasks_rel, Path::new(trimmed)) {
-                    touched_projects.insert(project);
-                }
-            }
+            let row = rows.entry(key).or_insert_with(|| ActivityItem { key: key.clone(), count: 0, last_date: *date });
+            row.count += 1;
+            row.last_date = row.last_date.max(*date);
         }
-
-        // In case the log doesn't end with a blank line, flush remaining projects
-        if matches!(group_by, GroupBy::Project)
-            && let Some((_, _, _, date)) = &current
-        {
-            for proj in touched_projects.drain() {
-                let entry = map.entry(proj.clone()).or_insert_with(|| ActivityItem { key: proj.clone(), count: 0, last_date: *date });
-                entry.count += 1;
-                if *date > entry.last_date {
-                    entry.last_date = *date;
-                }
-            }
-        }
-
-        let mut items: Vec<ActivityItem> = map.into_values().collect();
+        let mut items: Vec<ActivityItem> = rows.into_values().collect();
         items.sort_by(|a, b| b.count.cmp(&a.count).then(b.last_date.cmp(&a.last_date)).then_with(|| a.key.cmp(&b.key)));
-        Ok(items)
+        items
     }
+
+    /// The newest `limit` items of several tasks directories' feeds, each
+    /// newest first. Directories of one repository can hold the same change,
+    /// which is listed once (DEV-2069).
+    pub fn merge_activity_feeds(feeds: Vec<Vec<ActivityFeedItem>>, limit: usize) -> Vec<ActivityFeedItem> {
+        let mut seen = HashSet::new();
+        let mut feed: Vec<ActivityFeedItem> = feeds.into_iter().flatten().filter(|item| seen.insert((item.commit.clone(), item.task_id.clone()))).collect();
+        // Stable: a feed's own order stays for changes of the same second.
+        feed.sort_by_key(|item| std::cmp::Reverse(item.date));
+        feed.truncate(limit);
+        feed
+    }
+}
+
+/// A commit and the author, day, week or project it counts for.
+#[derive(Debug)]
+pub struct ActivityCommit {
+    sha: String,
+    key: String,
+    date: Timestamp,
 }
 
 #[derive(Debug, Serialize, Clone)]

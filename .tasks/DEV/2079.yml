@@ -1,0 +1,55 @@
+title: Charts keep the old theme's colours when the page switches between light and dark
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T13:53:23.898471+00:00
+modified: 2026-12-27T13:53:56.400787+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2077
+description: |-
+  Pie charts in comments and the sprint burndown keep the light colours after the page turns dark (also when the system does it by itself in the evening), until the page is loaded again. The pie keeps white lines between slices on a dark page; the burndown keeps light grid lines.
+
+  ## Evidence
+
+  Checked in headless Chromium on `0.18.0-next.60`, with the theme preference on System, by switching the browser from light to dark:
+
+  - Pie (a `chart` block in a comment): still draws `rgb(22,163,74)` and white lines; after a reload `rgb(34,197,94)` and `rgb(17,19,21)`.
+  - Sprint insights, Burndown tab: the most used colour stays `rgb(226,232,240)`; after a reload it is `rgb(42,45,49)`.
+  - From the code only: `view/components/BarChart.vue` (Velocity tab) does the same.
+
+  Cause: `PieChart.vue`, `BarChart.vue` and `analytics/BurndownChart.vue` read colours with `resolveCssVar` when they draw, and draw again only when their data changes. `view/utils/mermaid.ts` already watches `data-mode` on `<html>`.
+
+  Also in `PieChart.vue`: the legend has a pointer cursor and a click handler, but its only user, `MarkdownChart.vue`, doesn't listen to `select`, so a click does nothing.
+
+  ## Done when
+
+  - [ ] An open pie, burndown and velocity chart takes the new colours at once, without a reload, when the mode changes: by Preferences and by the system (preference System).
+  - [ ] The same for a change of colour theme, palette or accent while a chart is shown, including slice lines, grid lines and labels.
+  - [ ] A chart that is closed stops watching; data changes still redraw as today.
+  - [ ] The three components share one way to notice the change, not a copy each.
+  - [ ] The pie legend has no pointer cursor, and the unused `select` event and click handlers are gone.
+  - [ ] A test fails before the fix and covers a mode change on an open chart.
+tags:
+- ui
+- spare
+history:
+- at: 2026-12-27T13:53:24.961309+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T13:53:56.208790+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-27T13:53:56.400787+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

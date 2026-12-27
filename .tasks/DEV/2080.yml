@@ -1,0 +1,51 @@
+title: 'Sprints page: keyboard users can''t open a ticket from a sprint or the backlog'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T13:53:36.310130+00:00
+modified: 2026-12-27T13:53:57.715620+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2077
+  - DEV-2067
+description: |-
+  On the Sprints page a ticket opens only by a mouse click on its row. Tab goes from the column headers past every ticket, and screen readers and agents find no button or link in the rows.
+
+  ## Evidence
+
+  - Headless Chromium on `0.18.0-next.60`, a sprint with two tickets: 70 Tab presses went through the whole page and never reached a row; the rows hold 0 focusable elements.
+  - `view/components/sprints/SprintTaskTable.vue` has `@click` on the `<tr>` only; `view/components/SprintTaskCell.vue` shows the title as a `<span>`.
+  - The Releases page does it right: `view/components/ReleaseTaskTable.vue` has the title as a button (`release-table__open`).
+
+  DEV-2067 covers the focus inside the open task panel, not how to open it.
+
+  ## Done when
+
+  - [ ] In sprint tables and the backlog, each ticket's title can be reached with Tab, and Enter or Space opens that ticket's panel, as on Releases.
+  - [ ] When the title column is hidden (Columns), the ID, or else the first visible column, opens the ticket the same way.
+  - [ ] The control's name for screen readers is the ticket's title (with its ID when several share a title), and focus is visible in light and dark.
+  - [ ] A mouse click on the row or title opens the panel once; dragging a row, also by its title, still works.
+  - [ ] A smoke test opens a ticket with the keyboard from a sprint and from the backlog.
+tags:
+- ui
+- spare
+history:
+- at: 2026-12-27T13:53:37.593410+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T13:53:57.526992+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-27T13:53:57.715620+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

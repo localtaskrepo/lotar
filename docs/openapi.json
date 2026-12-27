@@ -3648,7 +3648,7 @@
     "/api/activity/feed": {
       "get": {
         "summary": "List recent activity feed entries",
-        "description": "Aggregates git commits touching task files into enriched feed items, including per-task change breakdowns. Change values longer than 200 characters are cut and end in an ellipsis.",
+        "description": "Aggregates git commits touching task files into enriched feed items, including per-task change breakdowns. Change values longer than 200 characters are cut and end in an ellipsis. On a hub, a request without `project` covers every folder the server serves (DEV-2069): the newest changes of all of them, `limit` counting the merged list. A served folder outside a git repository is left out; 400 when none is in one.",
         "parameters": [
           {
             "name": "since",
@@ -3716,7 +3716,7 @@
     "/api/activity/series": {
       "get": {
         "summary": "Activity aggregations over time",
-        "description": "Summarizes activity grouped by author, day, week, or project within the specified window. Days and ISO weeks are those of the server's time zone.",
+        "description": "Summarizes activity grouped by author, day, week, or project within the specified window. Days and ISO weeks are those of the server's time zone. On a hub, a request without `project` counts the commits of every folder the server serves, one row per key (DEV-2069); a commit that changed several of them counts once. A served folder outside a git repository is left out; 400 when none is in one.",
         "parameters": [
           {
             "name": "group",
