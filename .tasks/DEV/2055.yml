@@ -1,17 +1,18 @@
 title: 'Web UI: the tooltip of a question option that clears a field ends in nothing (sets assignee: )'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T10:43:20.783611+00:00
-modified: 2026-12-27T12:03:39.918181+00:00
+modified: 2026-12-27T12:20:59.594025+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2049
   - DEV-2061
   - DEV-2062
+  - DEV-2071
+  - DEV-1523
 comments:
 - date: 2026-12-27T11:26:23.461912+00:00
   author: claude
@@ -160,6 +161,42 @@ comments:
       result: failed
       reason: rerun
     next: The merge agent takes over in a new session
+- date: 2026-12-27T12:19:11.961338+00:00
+  author: claude
+  text: |-
+    Merged and pushed to `main` as `c5f0aa0d5`.
+
+    - Main had moved on to `19a673efa`, so I rebased again (`7a4ff0bb5`). `worktree.ts create` passed
+    - CI passed on `7a4ff0bb5`: https://github.com/localtaskrepo/lotar/actions/runs/52105692364 (it also passed on the earlier `17e4a7174`: run 52101849391). `merge/DEV-2055` deleted
+    - The local `test:agent` failure is in `lotar-agent-t3` `host::tests::hung_ssh_and_t3_calls_end_at_their_limit`, a 300 ms budget, not this UI change. The test is already in the serial `wall-clock` group. Filed [DEV-2071](https://lotar.pyxzl.net/task/DEV-2071)
+    - Fast-forwarded the main checkout and amended the pending `.tasks` changes into the merge commit. `git push` passed its hook
+    - No rules or config changed, so no `lotar trust`. The review's follow-ups already have tickets: DEV-2061, DEV-2062
+  report:
+    commits:
+    - hash: c5f0aa0d5
+      what: question option tooltips say which fields they clear (with .tasks amended in)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: GitHub Actions https://github.com/localtaskrepo/lotar/actions/runs/52105692364 on 7a4ff0bb5
+    - command: npm run -s test:agent
+      result: passed
+      reason: GitHub Actions https://github.com/localtaskrepo/lotar/actions/runs/52105692364 on 7a4ff0bb5; local runs failed on hung_ssh_and_t3_calls_end_at_their_limit, unrelated, DEV-2071
+    - command: npm run -s smoke
+      result: passed
+      reason: GitHub Actions https://github.com/localtaskrepo/lotar/actions/runs/52105692364 on 7a4ff0bb5
+    next: 'None: merged and pushed'
+  job: job-20261227T112949.023Z-18
+- date: 2026-12-27T12:20:55.635469+00:00
+  author: automation
+  text: DEV-2055 is on main (`@localtaskrepo/lotar` at `c5f0aa0d5`, `step lotar` at `c5f0aa0d5`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: c5f0aa0d53251577440c53ea63eff5dab455ca17
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A823732ce25d194c0172e1936eb86f7b074891a19c4439b72ff870443fc85c720
 - attachment: board-before-dark-1440.777358973496e7eab9e9988c29f29870.png
@@ -200,6 +237,8 @@ references:
 - attachment: panel-after-light-390.d6a9a0451a71e8ec0a245b41a623b39a.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaa8b633ee6697b66d5c80e55a341e31c4c1db2785e9e576bfcbd85f3ea5678df
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4373445ab26bc87d771143c80d92699ebbbf1377a8be9412c3d59225bf64c4cb
+releases:
+- 34
 description: |-
   An option that clears a field, such as `set: { assignee: '' }`, shows the tooltip `Free it (sets assignee: )`. It doesn't say that the field is cleared.
 
@@ -307,4 +346,48 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4373445ab26bc87d771143c80d92699ebbbf1377a8be9412c3d59225bf64c4cb
+- at: 2026-12-27T12:19:03.926607+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2071"]}'
+- at: 2026-12-27T12:19:26.039366+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent, spare, ui
+    new: agent, spare, ui, live-pending
+- at: 2026-12-27T12:20:55.362506+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T12:20:55.839078+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T12:20:56.236986+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, spare, ui, live-pending
+    new: agent, spare, ui, live-closing
+- at: 2026-12-27T12:20:57.491152+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T12:20:59.324217+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T12:20:59.594025+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, spare, ui, live-closing
+    new: agent, spare, ui
 fix_provider: claude

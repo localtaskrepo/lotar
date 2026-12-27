@@ -1,5 +1,6 @@
 pub mod conflicts;
 pub mod errors;
+pub mod sync_mapping;
 pub mod validator;
 
 pub use errors::ValidationSeverity;

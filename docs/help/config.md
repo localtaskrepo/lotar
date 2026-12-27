@@ -110,6 +110,7 @@ Behavior:
 - A project whose prefix contains another project's prefix, or is contained in it (`AB` and `ABC`), or differs from one of the same length in a single character (`TEAM` and `TEAL`, from three characters on), gets a warning. `default.project` plays no part in it.
 - Each scope's automation rules file is checked too, as saving it would (see [Automation validation](./automation.md#validation)).
 - A key lotar doesn't read, in the global or the project config, gets one warning with its full path (`agent.worktree.enabledd`), and the nearest known key when one is close. A known key that only works in the other scope is named as global only or project only. The warning names the key, never its value, and the exit code stays 0. Names you choose, such as agent profiles, remotes, custom fields, tag properties and branch aliases, are not checked. Your home config is not checked for unknown keys.
+- With `--project`, a mistake inside the `mapping` of a sync remote, inherited ones included, gets a warning: an unknown local field, a status, type or priority the project doesn't have, or a GitHub state other than `open` or `closed` (see [Set up a remote](./sync.md#set-up-a-remote)). The exit code stays 0.
 - `--errors-only` limits the report to validation errors (warnings stay hidden, in JSON too).
 - `--fix` is reserved for future automated remediation. Today it only prints guidance when errors are present—you must still edit files manually.
 

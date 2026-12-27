@@ -19,7 +19,7 @@ Sync integrations are still in beta. Use least-privilege credentials and verify 
 - `lotar push jira-home`
 - `lotar pull github-company`
 - `lotar push github-company`
-- `lotar sync check <remote>` (validate credentials, filters, and project/repo settings)
+- `lotar sync check <remote>` (validate credentials, filters, project/repo settings, and the mapping against the project's fields, statuses, types and priorities)
 - `lotar push <remote> --task AUTH-1` / `lotar pull <remote> --task AUTH-1` (target one local task, with the same reference identity and pending-creation recovery rules)
 
 Flags (shared):

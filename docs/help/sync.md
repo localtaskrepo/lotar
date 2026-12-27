@@ -46,7 +46,7 @@ If you remove the reference after a sync, the next push creates a new issue. A p
 
 A pull with no project and no default project uses the Jira project key as the local prefix and warns about it. A GitHub pull needs a project.
 
-`lotar sync check` connects to the remote. It checks the credentials, the Jira project or GitHub repository, and the filter. It does not read or change any task.
+`lotar sync check` connects to the remote. It checks the credentials, the Jira project or GitHub repository, and the filter, and warns about [mistakes in the mapping](#set-up-a-remote). It does not read or change any task.
 
 ## Set up a remote
 
@@ -85,7 +85,13 @@ remotes:
           Done: closed
 ```
 
-Run `lotar config validate --project DEMO` to check the file. That only checks the YAML. `lotar sync check <remote>` checks that the remote works.
+Run `lotar config validate --project DEMO` to check the file without connecting. It warns about these mistakes in a remote's `mapping`, also for a remote from the shared config:
+
+- a local field that is neither built in nor a custom field of the project. Where the project allows any custom field (`*`), only a name close to a known one, such as `titel`, gets the warning. Names count with their letter case, as in a sync.
+- a status, type or priority on the left side of `values` that the project doesn't have, in upper or lower case. A list may leave some out.
+- a GitHub `state` other than `open` or `closed`, in `values`, `set` or `default`.
+
+[`lotar verify`](./verify.md) shows the same warnings for every project. `lotar sync check <remote>` shows them for the project it checks, and tests that the remote works.
 
 The `filter` setting chooses which issues a pull reads:
 

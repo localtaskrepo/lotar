@@ -1,0 +1,40 @@
+title: hung_ssh_and_t3_calls_end_at_their_limit fails in local test:agent runs despite the serial wall-clock group
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T12:19:03.470634+00:00
+modified: 2026-12-27T12:19:35.970240+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2055
+  - DEV-1197
+description: |-
+  `host::tests::hung_ssh_and_t3_calls_end_at_their_limit` (`crates/lotar-agent-t3/src/host.rs:255`) failed in both local `npm run -s test:agent` runs of the DEV-2055 merge (`.tasks/@agent-logs/job-20261227T112949.023Z-18.check-1.log`, `check-2.log`): `Down("dyson doesn't answer over ssh: nothing within 300 ms, so ssh was stopped")`. It already sits in the serial `wall-clock` group (`.config/nextest.toml:114`), so its 300 ms budget is too tight for this machine even serially. It passed on GitHub Actions (run 52105692364). The change is UI-only, so it didn't cause this.
+
+  ## Done when
+
+  - [ ] The test passes under a full local `test:agent` run on this machine, with a budget that still catches a hung call
+tags:
+- backend
+- agent
+- spare
+history:
+- at: 2026-12-27T12:19:04.766462+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T12:19:35.700309+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, spare
+- at: 2026-12-27T12:19:35.970240+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

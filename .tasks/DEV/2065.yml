@@ -1,11 +1,11 @@
 title: lotar task move --dry-run of several tickets promises all of them the same new ID
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T11:43:21.906596+00:00
-modified: 2026-12-27T12:09:25.925483+00:00
+modified: 2026-12-27T12:20:57.905641+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -42,8 +42,33 @@ comments:
 - date: 2026-12-27T12:09:25.925483+00:00
   author: claude
   text: 'Overlap with DEV-2063 (branch `agent/DEV-2063`, `95d083624`): both change `cli/handlers/task/move_task.rs`; DEV-2063 changes only the `--select` lines, and `docs/help/task.md` gets a new bullet on it under `task move`. A trial merge with `agent/DEV-2065` at `0b317c434` has no conflict.'
+- date: 2026-12-27T12:20:50.964099+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Reviewed `0b317c434` against main, recent file history, `docs/help/task.md`, DEV-2059, DEV-1986 and DEV-2063. No findings or follow-ups.
+    - `move_task.rs` passes only successful previews to `task_move.rs`. Refusals consume no number, returning tickets reclaim their stub, and single moves through CLI, REST and MCP keep the same allocation.
+    - `dev183_move_test.rs` compares named and selected previews with real moves, checks text and JSON, and verifies unchanged files. The fix agent recorded duplicate `WEB-3` before the fix.
+    - Worktree setup and `git diff --check main...HEAD` passed. Clean checkout.
+  report:
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^(dev183_move|dev1992_move_refusal|dev1986_dry_run_refusal|dev1038_lifecycle_automation_events|dev1171_task_writes_through_instance)_test::/)'
+      result: passed
+      reason: 46 tests
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no mapped UI or smoke specs
+    - command: full suites
+      result: not_run
+      reason: reserved for merge
+    next: Merge 0b317c434
+  job: job-20261227T120918.430Z-28
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae198408783086479a350c1f637f5bfd13be262148e42132db11e819708ee0a4d
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A64deab08d21700672553bfd029295274019a2b5c43e765a2c42fa01d1b2d60ea
 description: |-
   `docs/help/task.md` says `--dry-run` shows the new ID. With more than one ticket every line shows the same one. Found in the spare pass DEV-2059 with `0.18.0-next.59`, in a scratch workspace with projects APP and an empty BEE:
 
@@ -114,4 +139,27 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-27T12:19:46.307789+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A64deab08d21700672553bfd029295274019a2b5c43e765a2c42fa01d1b2d60ea
+- at: 2026-12-27T12:20:57.647138+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-27T12:20:57.905641+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
 fix_provider: claude

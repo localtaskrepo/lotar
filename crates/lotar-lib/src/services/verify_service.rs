@@ -12,6 +12,7 @@
 use crate::config::resolution::default_priority_is_set;
 use crate::config::unknown_keys::unknown_keys;
 use crate::config::validation::errors::{ValidationError, ValidationResult};
+use crate::config::validation::sync_mapping::validate_sync_mappings;
 use crate::config::validation::{ConfigValidator, ValidationSeverity};
 use crate::storage::TaskId;
 use crate::storage::identity::TaskLookupError;
@@ -172,7 +173,13 @@ fn config_findings(tasks_dir: &Path) -> Result<Vec<VerifyFinding>, String> {
         let path = crate::utils::paths::project_config_path(tasks_dir, &project);
         let content = match std::fs::read_to_string(&path) {
             Ok(content) => content,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                // Remotes of the global config sync this project too.
+                if let Some(resolved) = resolved.as_ref() {
+                    add(&mut findings, &project, validate_sync_mappings(resolved));
+                }
+                continue;
+            }
             Err(e) => {
                 findings.push(error(&project, "unreadable", format!("Cannot read {}: {e}", path.display())));
                 continue;
@@ -192,7 +199,8 @@ fn config_findings(tasks_dir: &Path) -> Result<Vec<VerifyFinding>, String> {
         if let Some(resolved) = resolved.as_ref() {
             match crate::config::resolution::get_project_config(resolved, &project, tasks_dir) {
                 Ok(project_resolved) => {
-                    add(&mut findings, &project, validator.validate_resolved_config(&project_resolved, || default_priority_is_set(tasks_dir, Some(&project))))
+                    add(&mut findings, &project, validator.validate_resolved_config(&project_resolved, || default_priority_is_set(tasks_dir, Some(&project))));
+                    add(&mut findings, &project, validate_sync_mappings(&project_resolved));
                 }
                 Err(e) => findings.push(error(&project, "unresolvable", format!("Cannot resolve the project configuration: {e}"))),
             }

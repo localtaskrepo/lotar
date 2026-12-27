@@ -18,6 +18,7 @@ use crate::api_types::{
 };
 use crate::config::manager::ConfigManager;
 use crate::config::types::{SyncAuthProfile, SyncFieldMapping, SyncFieldMappingDetail, SyncProvider, SyncRemoteConfig, SyncWhenEmpty};
+use crate::config::validation::sync_mapping::validate_sync_mapping;
 use crate::errors::{LoTaRError, LoTaRResult};
 use crate::services::reference_service::ReferenceService;
 use crate::services::sync_report_service::SyncReportService;
@@ -157,17 +158,22 @@ impl SyncService {
             if trimmed.is_empty() { None } else { Some(trimmed.to_string()) }
         });
 
-        let (remote_label, remote_config) = if let Some(override_config) = remote_override {
+        let project_config = || -> LoTaRResult<crate::config::types::ResolvedConfig> {
+            match resolve_project_prefix(&mgr, resolver, project, None)?.as_deref() {
+                Some(prefix) => {
+                    mgr.get_project_config(prefix).map_err(|e| LoTaRError::ValidationError(format!("Failed to load project config '{}': {}", prefix, e)))
+                }
+                None => Ok(mgr.get_resolved_config().clone()),
+            }
+        };
+        let (remote_label, remote_config, resolved) = if let Some(override_config) = remote_override {
             let label = trimmed_remote.clone().unwrap_or_else(|| "custom".to_string());
-            (label, override_config)
+            // An unsaved remote for all projects has no one project to check its mapping against.
+            let resolved = project.and_then(|_| project_config().ok());
+            (label, override_config, resolved)
         } else {
             let name = trimmed_remote.clone().ok_or_else(|| LoTaRError::ValidationError("Sync remote name is required".to_string()))?;
-            let project_prefix = resolve_project_prefix(&mgr, resolver, project, None)?;
-            let resolved = if let Some(prefix) = project_prefix.as_deref() {
-                mgr.get_project_config(prefix).map_err(|e| LoTaRError::ValidationError(format!("Failed to load project config '{}': {}", prefix, e)))?
-            } else {
-                mgr.get_resolved_config().clone()
-            };
+            let resolved = project_config()?;
             let remote_config = resolved.remotes.get(&name).cloned().ok_or_else(|| {
                 let available = resolved.remotes.keys().cloned().collect::<Vec<_>>();
                 if available.is_empty() {
@@ -176,10 +182,11 @@ impl SyncService {
                     LoTaRError::ValidationError(format!("Unknown sync remote '{}'. Available: {}", name, available.join(", ")))
                 }
             })?;
-            (name, remote_config)
+            (name, remote_config, Some(resolved))
         };
 
-        let mut warnings = Vec::new();
+        let mapping_issues = resolved.map(|config| validate_sync_mapping(&remote_label, &remote_config, &config).warnings).unwrap_or_default();
+        let mut warnings: Vec<String> = mapping_issues.into_iter().map(|issue| format!("{}: {}", issue.field.unwrap_or_default(), issue.message)).collect();
         let info = Vec::new();
         let auth_profile_name = select_auth_profile(auth_profile, &remote_config);
         let profile_name =

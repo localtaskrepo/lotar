@@ -2,6 +2,7 @@ use super::ConfigHandler;
 use crate::config::resolution::default_priority_is_set;
 use crate::config::unknown_keys::unknown_keys;
 use crate::config::validation::errors::ValidationError;
+use crate::config::validation::sync_mapping::validate_sync_mappings;
 use crate::config::validation::{ConfigValidator, ValidationSeverity};
 use crate::errors::LoTaRResult;
 use crate::output::{OutputFormat, OutputRenderer};
@@ -156,6 +157,7 @@ impl ConfigHandler {
                                             validator
                                                 .validate_resolved_config(&project_resolved, || default_priority_is_set(&resolver.path, Some(&project_name))),
                                         );
+                                        combined_result.merge(validate_sync_mappings(&project_resolved));
                                         let scope = ValidationScope::Project(project_name.clone());
                                         hints.extend(wont_do_hint(&project_resolved, &scope));
                                         hints.extend(bug_types_hint(&project_resolved, &scope));
