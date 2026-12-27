@@ -1443,7 +1443,7 @@
     --color-accent: #9e2a3a;
     --color-accent-strong: #7f1f2d;
     --color-accent-contrast: #ffffff;
-    --color-danger: #c2410c;
+    --color-danger: #b53c0b;
 }
 
 [data-theme-name='paper'][data-theme-palette='red'][data-mode='dark'] {
@@ -1553,7 +1553,7 @@
     --color-accent: #8fb4ff;
     --color-accent-strong: #b0caff;
     --color-accent-contrast: #000000;
-    --color-danger: #ff6b6b;
+    --color-danger: #ff8a8a;
     --color-danger-contrast: #000000;
     --color-success: #6fdc6f;
     --color-warning: #ffd24d;

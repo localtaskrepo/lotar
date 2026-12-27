@@ -1,16 +1,16 @@
 title: 'Task panel at phone width: the "+" of the References tab covers the end of "Timeline"'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T15:58:36.914116+00:00
-modified: 2026-12-27T17:14:37.527109+00:00
+modified: 2026-12-27T17:15:57.553865+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2107
   - DEV-2104
+  - DEV-1523
 comments:
 - date: 2026-12-27T16:23:51.238723+00:00
   author: claude
@@ -148,6 +148,16 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52140823751, on `b8cc08bccf9d` before a clean rebase'
+- date: 2026-12-27T17:15:52.949050+00:00
+  author: automation
+  text: DEV-2109 is on main (`@localtaskrepo/lotar` at `a43ff7398`, `step lotar` at `9e842a224`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: a43ff7398333451d7011d9a434d8b69aa7295865
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3358f9a5635f8bc49690de68ff9f699c30327eb1a5927912ef51b0d6a58083e5
 - attachment: ticket-comments-after-dark-1440.8da45efbf4bf35e4ab6c2ea941f5219b.png
@@ -211,6 +221,8 @@ references:
 - attachment: ticket-timeline-before-light-1920.9218ea603b0e8059415c031579af914d.png
 - attachment: ticket-timeline-before-light-390.aadb795d8a5214233e0675f35d58bbe2.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1601ebffabd49503b1928c2d978eb28336b1e30e573ab053ce19a1355f692dce
+releases:
+- 34
 description: |-
   At 390 px wide, with the References tab open in the task panel, the Add reference button ("+") sits on top of the last letter of the "Timeline" tab. The tabs wrap to two rows, but the buttons at the right don't get room of their own. Seen in `ticket-references-before-light-390` on DEV-2107 (not caused by it).
 
@@ -221,7 +233,6 @@ description: |-
 tags:
 - ui
 - spare
-- live-pending
 history:
 - at: 2026-12-27T15:58:38.216217+00:00
   actor: claude
@@ -615,4 +626,37 @@ history:
   - field: tags
     old: ui, spare, job-paused
     new: ui, spare, live-pending
+- at: 2026-12-27T17:15:52.648153+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T17:15:53.212694+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T17:15:53.690014+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-pending
+    new: ui, spare, live-closing
+- at: 2026-12-27T17:15:54.997914+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T17:15:57.246427+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T17:15:57.553865+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-closing
+    new: ui, spare
 fix_provider: claude

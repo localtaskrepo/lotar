@@ -1,11 +1,11 @@
 title: 'Tasks page: the "Set a field" and release dialogs stay open when the filter changes, and still act on tasks from the old list'
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review-shots'
+assignee: '@merge'
 created: 2026-12-27T16:34:04.086260+00:00
-modified: 2026-12-27T16:45:36.335478+00:00
+modified: 2026-12-27T17:18:18.957556+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -67,6 +67,27 @@ comments:
       reason: the merge runs them
     next: Review
   job: job-20261227T163424.029Z-30
+- date: 2026-12-27T17:15:43.686920+00:00
+  author: automation
+  text: 'Screenshot check passed: 24 shots, 2 views; the review starts (STD-1041)'
+  job: job-20261227T171540.514Z-10
+- date: 2026-12-27T17:18:08.996808+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `5f74629ee` against `main` (`9e842a224`). It adds `closeFieldDialog(true)` and `closeReleaseDialog(true)` to `resetSelection` in `view/composables/tasks/useBulkTaskActions.ts:143`, plus tests. No stray files, and no overlap with DEV-2113, DEV-2115 or recent commits on `main`.
+    - **Done when:** all four items hold.
+      - The forced close only clears the dialog's state. A save already running keeps its own copy of the ids and payload, so it finishes and shows its toast.
+      - The field save stops adding rows to the new list (`captureScope`).
+      - Neither dialog opens again until a running save ends, the same as the other three dialogs.
+    - **Fails before the fix:** I put `main`'s `useBulkTaskActions.ts` back into the worktree and ran `useBulkTaskActions.spec.ts` and `TasksList.query.spec.ts`. 4 of the 19 tests failed, all for the field and release dialogs. With the fix all 19 pass. The worktree is back as it was.
+    - **Reran:** `npm run lint` passed, `npm run test:changed` passed (51 unit tests, 1 smoke), and `worktree.ts create` succeeded.
+    - **UI:** I read the fix agent's screenshots: 24 shots, the two identical after-light-390 shots named. They are fine.
+      - My own after shots: web UI built from this branch, served by `lotar serve` on a 4-task workspace. I picked 2 tasks, opened each dialog, then pressed Back.
+      - All 12 (light and dark at 1920, 1440 and 390) show the dialog closed and the list intact. The page doesn't scroll sideways at 390 (`scrollWidth` 390).
+    - **Findings:** none. No tickets filed.
+  job: job-20261227T171558.273Z-13
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2c82be9d1e629ba9d13a726fb598dbe746b25756ffeeca096f67b769f6b46640
 - attachment: tasks-field-dialog-back-after-dark-1440.d39cebab81da5ba2454a953c302d704d.png
@@ -93,6 +114,7 @@ references:
 - attachment: tasks-release-dialog-back-before-light-1440.e1186649c5c43c09089d01dd99295363.png
 - attachment: tasks-release-dialog-back-before-light-1920.3b3382dd4a8071b5c012306a0da27fcc.png
 - attachment: tasks-release-dialog-back-before-light-390.6c1658a5fa83898ee577b8ed05cbacda.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A16e8bcfa5200823157c2a32eddf8874ba5353cfa472560e173e9bb0d909b9188
 description: |-
   When the filter of the Tasks page changes while a dialog for picked tasks is open (for example with the browser's Back button), the page drops the selection and closes the assign, sprint and delete dialogs. "Set a field on N tasks" and "Add to / Remove from release" stay open and keep the old tasks. Saving then changes tasks the list may no longer show; the dialog names only their number. Found in spare pass DEV-2116 (2026-12-27).
 
@@ -371,4 +393,33 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-shots'
+- at: 2026-12-27T17:15:45.086185+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-27T17:16:04.648210+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A16e8bcfa5200823157c2a32eddf8874ba5353cfa472560e173e9bb0d909b9188
+- at: 2026-12-27T17:18:09.907638+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, review-passed
+- at: 2026-12-27T17:18:18.957556+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, spare, review-passed
+    new: ui, spare
 fix_provider: claude

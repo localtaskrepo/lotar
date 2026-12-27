@@ -95,6 +95,18 @@ export const CHECKS = [
     ['border-strong/bg', '--color-border-strong', '--color-bg', 1.5],
 ];
 
+/** The strongest red tint behind red chip text (`--color-danger` N%, transparent); themes.spec.ts holds the styles to it. */
+export const DANGER_TINT_PERCENT = 18;
+const DANGER_TINT = `color-mix(in oklab, var(--color-danger) ${DANGER_TINT_PERCENT}%, transparent)`;
+
+/** Red chips: [label, token of the background under the tint]. Text is danger-strong. */
+export const DANGER_CHIP_CHECKS = [
+    ['danger-strong/chip on bg', '--color-bg'],
+    ['danger-strong/chip on surface', '--color-surface'],
+    ['danger-strong/chip on surface-contrast', '--color-surface-contrast'],
+];
+const DANGER_CHIP_MIN = 4.5;
+
 /** Tokens styles.css derives from a theme's own; mirrors its `:root, [data-theme-name]` block. */
 export const DERIVED_DEFAULTS = {
     '--color-danger-strong': 'color-mix(in oklab, var(--color-danger) 72%, var(--color-fg) 28%)',
@@ -500,19 +512,22 @@ function checkVariant(themeTokens, { highContrast, label: id, mode, fail, notes 
     /** @type {Record<string, { ratio: number | null, min: number, pass: boolean }>} */
     const results = {};
     const tokens = new Map([...Object.entries(DERIVED_DEFAULTS), ...themeTokens]);
-    for (const [label, fgToken, bgToken, baseMin] of CHECKS) {
-        const min = label.startsWith('border') && highContrast ? HIGH_CONTRAST_BORDER_MIN : baseMin;
-        const fg = resolveColor(tokens.get(fgToken) ?? '', tokens);
-        const bg = resolveColor(tokens.get(bgToken) ?? '', tokens);
+    const check = (label, fg, bg, min) => {
         const ratio = fg && bg ? contrastRgba(fg, bg) : null;
-        if (ratio === null) {
-            notes.push(`${id} ${mode} ${label}: skipped (unsupported colour)`);
-            results[label] = { ratio, min, pass: true };
-            continue;
-        }
-        const pass = ratio >= min;
+        if (ratio === null) notes.push(`${id} ${mode} ${label}: skipped (unsupported colour)`);
+        const pass = ratio === null || ratio >= min;
         results[label] = { ratio, min, pass };
         if (!pass) fail(`${id} ${mode} ${label}: ${ratio.toFixed(2)} < ${min}`);
+    };
+    const color = (token) => resolveColor(tokens.get(token) ?? '', tokens);
+    for (const [label, fgToken, bgToken, baseMin] of CHECKS) {
+        const min = label.startsWith('border') && highContrast ? HIGH_CONTRAST_BORDER_MIN : baseMin;
+        check(label, color(fgToken), color(bgToken), min);
+    }
+    const tint = resolveColor(DANGER_TINT, tokens);
+    for (const [label, baseToken] of DANGER_CHIP_CHECKS) {
+        const base = color(baseToken);
+        check(label, color('--color-danger-strong'), tint && base && over(tint, base), DANGER_CHIP_MIN);
     }
     const stops = backgroundStopContrast(tokens);
     for (const skip of new Set(stops.skipped)) notes.push(`${id} ${mode} ${skip}: skipped (unsupported colour)`);
@@ -634,7 +649,11 @@ export function checkThemes(themes) {
 
 /** @param {ReturnType<typeof checkThemes>['rows']} rows */
 export function formatTable(rows) {
-    const labels = [...CHECKS.map(([label]) => label), BACKGROUND_LABEL, ...HEADER_CHECKS.map(([label]) => label)];
+    const labels = [
+        ...[...CHECKS, ...DANGER_CHIP_CHECKS].map(([label]) => label),
+        BACKGROUND_LABEL,
+        ...HEADER_CHECKS.map(([label]) => label),
+    ];
     const header = ['theme', 'mode', ...labels];
     const body = rows.map((row) => [
         row.theme,
@@ -659,7 +678,8 @@ function main() {
         .map(([label, , , min]) => `${label} ≥ ${min}`)
         .join(', ');
     console.log(
-        `\nMinimums: ${minimums}, ${BACKGROUND_LABEL} ≥ ${BACKGROUND_FG_MIN} (lowest fg contrast over every ` +
+        `\nMinimums: ${minimums}, danger-strong/chip ≥ ${DANGER_CHIP_MIN} (on a ${DANGER_TINT_PERCENT}% danger tint), ` +
+            `${BACKGROUND_LABEL} ≥ ${BACKGROUND_FG_MIN} (lowest fg contrast over every ` +
             `colour stop of ${BACKGROUND_TOKENS.join(', ')}; "-" = none set); border/bg is informational except ` +
             `in high-contrast themes, where both borders need ≥ ${HIGH_CONTRAST_BORDER_MIN}. ` +
             `${HEADER_CHECKS.map(([label, , min]) => `${label} ≥ ${min}`).join(', ')}: lowest contrast over every ` +

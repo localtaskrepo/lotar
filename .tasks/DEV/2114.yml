@@ -1,11 +1,11 @@
 title: 'Task panel: text you type while a comment is being sent or saved is lost when the answer arrives'
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T16:25:07.441362+00:00
-modified: 2026-12-27T17:14:43.482400+00:00
+modified: 2026-12-27T17:19:55.584994+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -87,6 +87,18 @@ comments:
 - date: 2026-12-27T16:51:57.493009+00:00
   author: claude
   text: 'DEV-2120 (`f866b2d22` on `agent/DEV-2120`) also changes `useTaskComments.ts` and `useTaskPanelState.ts`: comment answers are merged instead of replacing the form. Merges without conflict; your tests pass with both.'
+- date: 2026-12-27T17:19:45.122806+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `99f4503eb` (5 files), ticket and its comments, DEV-2120 and DEV-995. All 6 Done-when points are covered. The extra fix (an open comment editor no longer closes when a field or comment is saved) has the same cause and its own test.
+    - **Code:** a new comment's field is emptied only if it still holds what was sent (`useTaskComments.ts:115`). An `editorSession` counter keeps a late save answer from closing or unlocking a newer editor (`:142-151`). `cancelEditComment` moved from `applyTask` to `loadTask` (`useTaskPanelPersistence.ts:653`), so loading, reloading or switching tickets still closes the editor.
+    - **Tests rerun:** `TaskPanel.commentDraftRace` and `TaskPanel.switchRace` pass (24/24). With the source files from the merge base `e14b7a7a1`, 6 of the 12 new tests fail, as claimed. `lint:frontend`, oxlint, prettier on the changed files and `npm run test:changed` pass. Setup with `worktree.ts create` ran without errors.
+    - **main:** `git merge-tree` merges cleanly with current `main` (`9e842a224`). main changed none of the touched files.
+    - **Screenshots:** I read the fix agent's before and after shots: no problems. My own Chromium run, with this branch's UI built and comment answers held back, at 1920, 1440 and 390 px in light and dark: in all 6 the text typed while sending stayed in the field. The second comment editor stayed open with its text and Save stayed clickable. Comment 1 was saved. No sideways scroll.
+    - No minor findings, no tickets filed.
+  job: job-20261227T171438.198Z-9
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac47ec09d375149093b71f3e39c6a774561b7c3e141877a31a086f30f8a20354c
 - attachment: comment-draft-after-dark-1440.2d84bd1cce5bc9a1fe340d2339c6739e.png
@@ -343,4 +355,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af20822caad7b1d61e2a001cd0a31b79d8e554e4f7d412e31f4478a143e17f6c6
+- at: 2026-12-27T17:19:55.353798+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, review-passed
+- at: 2026-12-27T17:19:55.584994+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, spare, review-passed
+    new: ui, spare
 fix_provider: claude

@@ -1,10 +1,11 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import {
     checkThemes,
     colorStops,
+    DANGER_TINT_PERCENT,
     DERIVED_DEFAULTS,
     parseThemes,
     REQUIRED_TOKENS,
@@ -131,7 +132,38 @@ describe('colour themes (themes.css)', () => {
         `
         const { errors } = checkThemes(parseThemes(css).themes)
         const failed = errors.filter((e: string) => e.includes('danger-strong')).map((e: string) => e.split(':')[0])
-        expect(failed).toEqual(['pale light danger-strong/bg', 'pale light danger-strong/surface'])
+        expect(failed).toEqual([
+            'pale light danger-strong/bg',
+            'pale light danger-strong/surface',
+            'pale light danger-strong/chip on bg',
+            'pale light danger-strong/chip on surface',
+        ])
+    })
+
+    it('reports a theme where red text is readable on the surface but not on a red chip', () => {
+        const css = `
+            [data-theme-name="chip"] { --color-bg: #f8f3e8; --color-surface: #f0e8d6; --color-surface-contrast: #fffcf4; --color-fg: #5e1a26; --color-danger: #c2410c; }
+            [data-theme-name="chip"][data-mode="dark"] { --color-bg: #000000; --color-surface: #111111; --color-surface-contrast: #000000; --color-fg: #ffffff; --color-danger: #ff8888; }
+        `
+        const { errors } = checkThemes(parseThemes(css).themes)
+        const failed = errors.filter((e: string) => e.includes('danger-strong'))
+        expect(failed).toEqual(['chip light danger-strong/chip on surface: 4.31 < 4.5'])
+    })
+
+    it('keeps every red tint behind red text within the tint the contrast check uses', () => {
+        const view = resolve(__dirname, '..')
+        const tints: { rule: string; percent: number }[] = []
+        for (const file of readdirSync(view, { recursive: true, encoding: 'utf8' })) {
+            if (!/\.(vue|css)$/.test(file)) continue
+            for (const [rule, body] of readFileSync(resolve(view, file), 'utf8').matchAll(/\{([^{}]*)\}/g)) {
+                if (!/(?<![-\w])color:\s*var\(--color-danger-strong\b/.test(body ?? '')) continue
+                const tint = body?.match(/background(?:-color)?:\s*color-mix\(in \w+, var\(--color-danger\) (\d+)%/)
+                if (tint) tints.push({ rule: `${file} ${rule}`, percent: Number(tint[1]) })
+            }
+        }
+        expect(tints.length).toBeGreaterThan(0)
+        expect(tints.filter(({ percent }) => percent > DANGER_TINT_PERCENT)).toEqual([])
+        expect(Math.max(...tints.map(({ percent }) => percent))).toBe(DANGER_TINT_PERCENT)
     })
 
     it('reports missing tokens, mismatched sets and contrast failures', () => {

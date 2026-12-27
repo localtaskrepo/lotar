@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T16:13:12.194762+00:00
-modified: 2026-12-27T16:53:19.605427+00:00
+modified: 2026-12-27T17:15:39.718309+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -62,6 +62,33 @@ comments:
     - Not rerun: full `npm run lint`, `npm test`, smoke (the merge runs them).
     - No minor findings, no tickets filed.
   job: job-20261227T163301.476Z-25
+- date: 2026-12-27T17:15:38.362143+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2110` is in `main`.
+
+    - Rebased `agent/DEV-2110` onto `main` (`ef1c6e7a5441`): `3a3b45dabfc2`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 22 min on `3a3b45dabfc2`: https://github.com/localtaskrepo/lotar/actions/runs/52140818406
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2110` onto `main` (`a43ff7398333`): `26cb0ed4fe60`
+    - The CI run passed on `3a3b45dabfc2`, and the rebase onto `main` was clean: `26cb0ed4fe60` landed without a new run
+    - Fast-forwarded `main` to `26cb0ed4fe60`
+    - Amended the pending `.tasks` changes into the merged commit: `9e842a2244e2`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 9e842a224
+      what: 'DEV-2110 Release list: an older load that answers late replaces the newer list, or shows its error over it'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52140818406, on `3a3b45dabfc2` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52140818406, on `3a3b45dabfc2` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52140818406, on `3a3b45dabfc2` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab259431228cd5bba8b3c921fde44e61c8d5ca2b66ba0dfc1f35e543a6add5f3d
 - attachment: releases-after-dark-1440.b0a1a4ad80bf32002c68e885ac712ae2.png
@@ -102,7 +129,7 @@ description: |-
 tags:
 - ui
 - spare
-- job-paused
+- live-pending
 history:
 - at: 2026-12-27T16:13:12.892919+00:00
   actor: claude
@@ -195,4 +222,10 @@ history:
   - field: tags
     old: ui, spare
     new: ui, spare, job-paused
+- at: 2026-12-27T17:15:39.718309+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare, job-paused
+    new: ui, spare, live-pending
 fix_provider: claude
