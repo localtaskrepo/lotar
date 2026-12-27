@@ -138,4 +138,103 @@ describe('useReleases (DEV-464)', () => {
             events.es = undefined
         }
     })
+
+    describe('overlapping loads (DEV-2110)', () => {
+        type Answer = { releases: ReturnType<typeof release>[] }
+
+        /** A mounted page whose first load ended, and a way to start loads that answer when the test says so. */
+        async function openPage() {
+            releaseList.mockResolvedValueOnce({ releases: [release(1, 'first')] })
+            let list!: ReturnType<typeof useReleases>
+            const page = mount(
+                defineComponent({
+                    setup() {
+                        list = useReleases()
+                        return () => h('span')
+                    },
+                }),
+            )
+            await vi.runAllTimersAsync()
+            /** Starts a load; `ended` turns to how the caller's wait ended and the list it had then. */
+            const start = async (force = true) => {
+                const request = {} as { resolve: (answer: Answer) => void; reject: (err: Error) => void }
+                releaseList.mockReturnValueOnce(
+                    new Promise<Answer>((resolve, reject) => Object.assign(request, { resolve, reject })),
+                )
+                const load = { request, ended: '' }
+                void list.refresh(force).then(
+                    () => (load.ended = `resolved: ${versions()}`),
+                    (err: unknown) => (load.ended = `rejected: ${(err as Error).message}`),
+                )
+                await vi.advanceTimersByTimeAsync(0)
+                return load
+            }
+            const versions = () => list.releases.value.map((item) => item.version).join(',')
+            const state = () => ({ versions: versions(), error: list.error.value, loading: list.loading.value })
+            return { page, start, state }
+        }
+
+        const flush = () => vi.advanceTimersByTimeAsync(0)
+
+        it('keeps the newer list when an older load answers after it', async () => {
+            const { page, start, state } = await openPage()
+            const older = await start()
+            const newer = await start()
+            newer.request.resolve({ releases: [release(2, 'new')] })
+            await flush()
+            expect(state()).toEqual({ versions: 'new', error: null, loading: false })
+
+            older.request.resolve({ releases: [release(1, 'old')] })
+            await flush()
+            expect(state()).toEqual({ versions: 'new', error: null, loading: false })
+            expect(older.ended).toBe('resolved: new')
+            page.unmount()
+        })
+
+        it('shows no error when an older load fails after the newer list loaded, but rejects for its caller', async () => {
+            const { page, start, state } = await openPage()
+            const older = await start()
+            const newer = await start()
+            newer.request.resolve({ releases: [release(2, 'new')] })
+            await flush()
+            older.request.reject(new Error('late failure'))
+            await flush()
+            expect(state()).toEqual({ versions: 'new', error: null, loading: false })
+            expect(older.ended).toBe('rejected: late failure')
+            page.unmount()
+        })
+
+        it.each(['answers', 'fails'])(
+            'stays loading when an older load %s first, and its caller waits for the newest list',
+            async (outcome) => {
+                const { page, start, state } = await openPage()
+                const older = await start(false)
+                const newer = await start()
+                if (outcome === 'answers') older.request.resolve({ releases: [release(1, 'old')] })
+                else older.request.reject(new Error('early failure'))
+                await flush()
+                expect(state()).toEqual({ versions: 'first', error: null, loading: true })
+                expect(older.ended).toBe('')
+
+                newer.request.resolve({ releases: [release(2, 'new')] })
+                await flush()
+                expect(state()).toEqual({ versions: 'new', error: null, loading: false })
+                expect(older.ended).toBe('resolved: new')
+                page.unmount()
+            },
+        )
+
+        it("keeps the newest load's error when an older load answers after it", async () => {
+            const { page, start, state } = await openPage()
+            const older = await start()
+            const newer = await start()
+            newer.request.reject(new Error('newest failed'))
+            await flush()
+            older.request.resolve({ releases: [release(1, 'old')] })
+            await flush()
+            expect(state()).toEqual({ versions: 'first', error: 'newest failed', loading: false })
+            expect(newer.ended).toBe('rejected: newest failed')
+            page.unmount()
+        })
+    })
 })

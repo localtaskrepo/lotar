@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T15:58:36.914116+00:00
-modified: 2026-12-27T16:53:19.789471+00:00
+modified: 2026-12-27T17:14:37.527109+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -121,6 +121,33 @@ comments:
     - **Setup:** `node ~/Development/standards/scripts/worktree.ts create` ran without errors.
     - No findings, no tickets filed.
   job: job-20261227T162630.070Z-19
+- date: 2026-12-27T17:14:36.064669+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2109` is in `main`.
+
+    - Rebased `agent/DEV-2109` onto `main` (`ef1c6e7a5441`): `b8cc08bccf9d`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 21 min on `b8cc08bccf9d`: https://github.com/localtaskrepo/lotar/actions/runs/52140823751
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2109` onto `main` (`c4cabbf66eb5`): `fd7986d9caa8`
+    - The CI run passed on `b8cc08bccf9d`, and the rebase onto `main` was clean: `fd7986d9caa8` landed without a new run
+    - Fast-forwarded `main` to `fd7986d9caa8`
+    - Amended the pending `.tasks` changes into the merged commit: `a43ff7398333`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: a43ff7398
+      what: 'DEV-2109 Task panel at phone width: the "+" of the References tab covers the end of "Timeline"'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52140823751, on `b8cc08bccf9d` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52140823751, on `b8cc08bccf9d` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52140823751, on `b8cc08bccf9d` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3358f9a5635f8bc49690de68ff9f699c30327eb1a5927912ef51b0d6a58083e5
 - attachment: ticket-comments-after-dark-1440.8da45efbf4bf35e4ab6c2ea941f5219b.png
@@ -194,7 +221,7 @@ description: |-
 tags:
 - ui
 - spare
-- job-paused
+- live-pending
 history:
 - at: 2026-12-27T15:58:38.216217+00:00
   actor: claude
@@ -582,4 +609,10 @@ history:
   - field: tags
     old: ui, spare
     new: ui, spare, job-paused
+- at: 2026-12-27T17:14:37.527109+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare, job-paused
+    new: ui, spare, live-pending
 fix_provider: claude

@@ -10,7 +10,7 @@ const loading = ref(false)
 const error = ref<string | null>(null)
 const loaded = ref(false)
 let pending: Promise<void> | null = null
-
+/** The newest load's number: an older one that ends after it changes nothing. */
 let generation = 0
 // Whether the pending load still waits for the event stream to open: a forced load can join it, since it will
 // read the list after anything a caller just changed.
@@ -27,15 +27,23 @@ async function load(force = false): Promise<void> {
             await streamOpened()
             pendingWaits = false
             const response = await api.releaseList()
+            // A newer load's list counts, also for who waits for this one.
+            if (request !== generation) {
+                if (pending) await pending
+                return
+            }
             releases.value = Array.isArray(response.releases) ? response.releases : []
         } catch (err: unknown) {
-            error.value = errorMessage(err) || 'Failed to load releases'
+            if (request === generation) error.value = errorMessage(err) || 'Failed to load releases'
             if (force) throw err
+            if (request !== generation && pending) await pending
         } finally {
-            pendingWaits = false
-            loading.value = false
-            loaded.value = true
-            if (request === generation) pending = null
+            if (request === generation) {
+                pendingWaits = false
+                loading.value = false
+                loaded.value = true
+                pending = null
+            }
         }
     })()
     return pending

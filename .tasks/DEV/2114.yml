@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-27T16:25:07.441362+00:00
-modified: 2026-12-27T16:51:57.493009+00:00
+modified: 2026-12-27T17:14:43.482400+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -113,6 +113,7 @@ references:
 - attachment: comment-edit-before-light-1440.6327d3ecec5f4ba5e95214e5f516a56d.png
 - attachment: comment-edit-before-light-1920.3cb92e11800da1f28d5a0605db8fc4a1.png
 - attachment: comment-edit-before-light-390.da1e218368482a0c0d66db3b90d7690a.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af20822caad7b1d61e2a001cd0a31b79d8e554e4f7d412e31f4478a143e17f6c6
 description: |-
   Found by the spare pass DEV-2112. On a slow connection the Comments tab drops what you typed, without a message. Reproduced with temporary unit tests (since deleted), not in a browser.
 
@@ -337,4 +338,9 @@ history:
   - field: assignee
     old: '@review-shots'
     new: '@review'
+- at: 2026-12-27T17:14:43.482400+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af20822caad7b1d61e2a001cd0a31b79d8e554e4f7d412e31f4478a143e17f6c6
 fix_provider: claude
