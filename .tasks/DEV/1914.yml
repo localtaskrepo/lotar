@@ -1,11 +1,10 @@
 title: Automation end rules can't see a status set while the job runs, so a ticket set Blocked still starts the next agent
-status: Blocked
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
 created: 2026-12-26T22:34:35.647831+00:00
-modified: 2026-12-26T23:35:49.907034+00:00
+modified: 2026-12-27T04:07:08.121736+00:00
 due_date: 2026-12-27T04:00:00+00:00
 effort: 2.28pt
 relationships:
@@ -124,10 +123,29 @@ comments:
       result: passed
     next: 'From 2026-12-27 04:00 UTC: if the installed lotar is newer than next.50 and holds 2dbbcd242, run lotar config validate on a scratch rules file with not: { job: { status: Blocked } }, tick the last box, set Done; then STD-1500 can change its rules'
   job: job-20261226T233309.515Z-11
+- date: 2026-12-27T04:06:25.196413+00:00
+  author: claude
+  text: |-
+    Done: the installed lotar accepts `job: { status: ... }`, and a ticket set Blocked during its job starts no next agent.
+
+    - **Installed:** `0.18.0-next.53`, which contains the fix (`2dbbcd242`).
+    - **Rules file:** `lotar config validate` accepts `not: { job: { status: Blocked } }`.
+    - **Real job, set `Blocked` while it ran:** the ticket ends `Blocked`, keeps its assignee, and no agent is queued.
+    - **Same job, set `InProgress`:** it still goes to `@next`, with one job queued.
+    - Run in scratch folders; no repo files changed.
+  report:
+    checks:
+    - command: lotar config validate, installed 0.18.0-next.53
+      result: passed
+    - command: end-rule reproduction, installed 0.18.0-next.53
+      result: passed
+    next: STD-1500 can change its rules
+  job: job-20261227T040431.941Z-11
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3239f3b4c5a5afe7143f75e76f1c944043705a418d068769e76523647f528459
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A376c1e4dccb2b58dfcaf4c48d177a0eeecd2267b264ccd4aca61b20741a8c792
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af5ac77605f103517f3173ef260cc4b05781be3c76dc43275a9eec71552fbb9b0
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A58da4cd4443f114c1cd3d3b7d2a5dbc243070aa214133144c543bef5e6065c09
 releases:
 - 34
 description: |-
@@ -163,11 +181,10 @@ description: |-
   - [x] `job: { status: ... }` matches the status recorded while the job ran, on `job_completed`, `job_failed` and `job_cancelled`, also for a job end kept for a later look
   - [x] A test: a status recorded during a job, with an end rule that excludes it, starts no agent and leaves the assignee as it was
   - [x] `docs/help/automation.md` (Job conditions) and `docs/help/agent.md` (Status and assignee during a job) describe it
-  - [ ] The installed lotar accepts it: an older one rejects a rules file with the unknown key, so STD-1500 changes its rules only after that
+  - [x] The installed lotar accepts it: an older one rejects a rules file with the unknown key, so STD-1500 changes its rules only after that
 tags:
 - agent
 - spare
-- waits
 custom_fields:
   finding: automation:job-recorded-status
 history:
@@ -322,4 +339,50 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-27T04:03:20.197615+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: Todo
+- at: 2026-12-27T04:04:28.876303+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-27T04:04:29.477758+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T04:05:46.632650+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T04:05:49.435046+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A58da4cd4443f114c1cd3d3b7d2a5dbc243070aa214133144c543bef5e6065c09
+- at: 2026-12-27T04:05:51.190162+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent, spare, waits
+    new: agent, spare
+- at: 2026-12-27T04:06:24.581071+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T04:07:08.121736+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
 fix_provider: claude

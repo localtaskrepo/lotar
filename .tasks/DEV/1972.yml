@@ -1,0 +1,58 @@
+title: 'lotar --tasks-dir <dir> mcp ignores the folder: tickets are read from and written to the current folder''s .tasks'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T04:01:39.324929+00:00
+modified: 2026-12-27T04:02:44.095175+00:00
+effort: 2.25pt
+relationships:
+  related:
+  - DEV-1971
+description: |-
+  `lotar --tasks-dir X mcp` starts without a complaint and then works on the tasks folder of the directory it runs in. An MCP client set up that way reads and writes the wrong backlog. Found in the spare pass DEV-1971 with `0.18.0-next.53`.
+
+  ## Found
+
+  In an empty folder `other`, with a project ALPH of 9 tickets in `/w/.tasks`:
+
+  - `lotar --tasks-dir /w/.tasks mcp`, then `task_create` with project ALPH: answers with `ALPH-1` and writes it to a new `other/.tasks/ALPH/1.yml`. `/w/.tasks` stays as it was.
+  - `lotar mcp --tasks-dir /w/.tasks`: the same.
+  - `task_list` there finds 0 tickets, and `whoami` ignores `default.reporter` of `/w/.tasks`.
+  - `lotar --tasks-dir /w/.tasks whoami` uses the right folder.
+
+  ## Cause
+
+  `Commands::Mcp` in `src/main.rs` calls `run_stdio_server()` without the resolver. The handlers, `hints.rs` and `watchers.rs` in `crates/lotar-lib/src/mcp/server/` call `TasksDirectoryResolver::resolve(None, None)`, which sees only `LOTAR_TASKS_DIR` and the current folder. `lotar serve` avoids this with `pin_process_tasks_dir` (`crates/lotar-lib/src/cli/handlers/serve_handler.rs`): reuse it if it fits.
+
+  `docs/help/precedence.md` gives `--tasks-dir` the highest priority; `docs/help/mcp.md` names only the variable.
+
+  ## Done when
+
+  - [ ] `lotar --tasks-dir X mcp` and `lotar mcp --tasks-dir X` read and write X in every tool, and so do the enum hints, the file watcher and the agent tools. Nothing is created in the current folder.
+  - [ ] `--tasks-dir` wins over `LOTAR_TASKS_DIR`, and a relative path counts from the folder the command started in.
+  - [ ] Without the flag, `LOTAR_TASKS_DIR` and the folder search work as today, also in an agent job.
+  - [ ] A test starts the server with the flag from another folder, creates and lists a ticket, and failed before the fix.
+  - [ ] `docs/help/mcp.md` names the flag next to the variable.
+tags:
+- mcp
+- cli
+- spare
+history:
+- at: 2026-12-27T04:01:41.519917+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt
+- at: 2026-12-27T04:02:41.024666+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: mcp, cli
+    new: mcp, cli, spare
+- at: 2026-12-27T04:02:44.095175+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

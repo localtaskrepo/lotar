@@ -63,6 +63,13 @@ pub fn names_nobody(value: &str) -> bool {
     matches!(member_for_comparison(value).as_str(), "none" | "unassigned" | "__none__")
 }
 
+/// Whether an assignee, stored or asked for in a filter, means "unassigned":
+/// blank or a word for no one. `@none` is the agent profile of that name.
+pub fn is_unassigned(value: &str) -> bool {
+    let value = value.trim();
+    value.is_empty() || (!value.starts_with('@') && names_nobody(value))
+}
+
 /// Compare assignment identities without conflating operational directives
 /// with same-named humans. Unknown human aliases still normalize as before.
 pub fn member_for_assignment_comparison(value: &str, is_agent_profile: impl Fn(&str) -> bool) -> String {

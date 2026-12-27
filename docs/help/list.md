@@ -45,7 +45,7 @@ The query uses the web search-box syntax. Values come from your configuration, s
 | `sprint:3,4` | in any of these sprints | `sprints:` | `sprints` |
 | `release:0.15`, `release:#3`, `release:none`, `release>=0.15` | in a [release](./releases.md#finding-tickets-by-release) by version, ID, label or version range, or in none | `releases:` | `releases` |
 | `project:AUTH` | one project | `projectkey:` | `project` |
-| `assignee:alice`, `assignee:@me`, `assignee:__none__` | assignee, yourself, or unassigned | `owner:` | `assignee` |
+| `assignee:alice`, `assignee:@me`, `assignee:none` | assignee, yourself, or unassigned (also `unassigned` or `__none__`, in any letter case) | `owner:` | `assignee` |
 | `parent:DEV-1,DEV-2` | children of any of these tasks: tasks whose `parent` is one of them, or that one lists in its `children`; `-parent:DEV-1` leaves them out; IDs in any letter case | | `parent` |
 | `mine:true\|yes`, `mine:false\|no` | assigned to you, or not assigned to you (unassigned tasks included), the same as `-mine:true`; any other value is an error | `me:` | `assignee=@me`, or in `query` |
 | `due:today\|soon\|later\|overdue` | due bucket: soon is the next 7 days after today; overdue is before today and not done | `duedate:`, `dueon:` | `due` |
@@ -138,7 +138,7 @@ Flags set the same filters as the query and combine with it: list filters add up
 | --- | --- |
 | Query | `--search/-q '<query>'`: the query as a flag (repeatable) |
 | Project or workspace | `--project/-p`, `--tasks-dir`, `--all-repos` ([every registered repo](#all-registered-repos)) |
-| Values | `--status/-s`, `--priority/-P`, `--type/-t`, `--tag/-i`, `--sprint` (repeat a flag for several values; all but `--tag` also take a comma list: `--status todo,done`), `--assignee/-a` (`@me`, `__none__`) |
+| Values | `--status/-s`, `--priority/-P`, `--type/-t`, `--tag/-i`, `--sprint` (repeat a flag for several values; all but `--tag` also take a comma list: `--status todo,done`), `--assignee/-a` (`@me`, `none`) |
 | Dates | `--due <bucket>`, `--due-within <days>`, `--recent 7d` (any days or weeks) |
 | Missing or present | `--needs effort,due`, `--has attachment,image,link,tag,question,sprint,waiting,bug,open,on_hold` |
 | Effort | `--effort-min 2h`, `--effort-max 1d` |
@@ -147,7 +147,7 @@ Flags set the same filters as the query and combine with it: list filters add up
 | Totals | `--sum effort`, `--sum <custom field>` (repeatable): totals over every matching task, not just the page |
 | Output | `--format text|json`, `--log-level info`, `--details`; `table`/`markdown`/`md` are text aliases |
 
-The former shortcuts are gone; write the filter instead: `--mine` is `mine:true`, `--unassigned` is `assignee:__none__`, `--high`/`--critical` are `priority:high`/`priority:critical`, `--overdue` is `due:overdue`, `--due-soon=N` is `due_within:N`, and `--where key=value` is `key=value` (or `field:name=value`).
+The former shortcuts are gone; write the filter instead: `--mine` is `mine:true`, `--unassigned` is `assignee:none`, `--high`/`--critical` are `priority:high`/`priority:critical`, `--overdue` is `due:overdue`, `--due-soon=N` is `due_within:N`, and `--where key=value` is `key=value` (or `field:name=value`).
 
 ## All registered repos
 

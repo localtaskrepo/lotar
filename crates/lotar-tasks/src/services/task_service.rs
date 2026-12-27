@@ -2743,7 +2743,7 @@ impl TaskService {
     pub(crate) fn filter_assignees<T: crate::services::task_query::TaskQueryView>(results: &mut Vec<(String, T)>, filter: &TaskListFilter) {
         let assignee_targets: Vec<String> = filter.assignee.iter().map(|a| crate::utils::fuzzy_match::member_key(a)).collect();
         if filter.assignee_none {
-            results.retain(|(_, t)| t.assignee().unwrap_or("").trim().is_empty());
+            results.retain(|(_, t)| crate::utils::member::is_unassigned(t.assignee().unwrap_or("")));
         } else if !assignee_targets.is_empty() {
             results.retain(|(_, t)| {
                 t.assignee().is_some_and(|a| {

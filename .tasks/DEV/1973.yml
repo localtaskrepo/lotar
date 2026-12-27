@@ -1,0 +1,69 @@
+title: 'lotar init wizard: Enter at ''Default priority'' saves Medium even when the project has no such priority, and the prompts offer fixed lists'
+status: InProgress
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T04:01:40.955795+00:00
+modified: 2026-12-27T04:04:23.720617+00:00
+effort: 2.25pt
+relationships:
+  related:
+  - DEV-1971
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A74589714d75cb7fec6f69d2bb0799ad50169db53748b1a66108e5c9c9be9161d
+description: |-
+  The questions `lotar init` asks in a terminal use fixed lists instead of the project being set up. Pressing Enter all the way can save a default priority the project doesn't have. Found in the spare pass DEV-1971 with `0.18.0-next.53`, driven through a pseudo-terminal.
+
+  ## Found
+
+  - `lotar init --priorities P1,P2`, Enter at every question: saves `default.priority: Medium` with the warning "Default priority 'Medium' not found in issue_priorities". Every later `lotar add` without `--priority` warns too and uses P1.
+  - Plain `lotar init`: the question offers `Low/Medium/High/Critical`, but the default workflow has only Low, Medium and High. Answering `Critical` saves it without a warning; then each `lotar add` warns and creates the ticket with priority Low.
+  - `Workflow (default/agile/kanban)`: answering `agent-team` ends with "Unknown workflow preset", though `lotar init --workflow agent-team` and `lotar config templates` have it. With `--workflow agent-team` given, the question shows `[default]`.
+
+  With `--yes`, `--project` or without a terminal the questions are skipped and none of this happens.
+
+  ## Cause
+
+  `crates/lotar-lib/src/cli/handlers/config/init/wizard.rs`: the fallback `Medium` and both lists are literals, and `WorkflowPreset::parse` knows only three names, while `resolve_template_alias` in `init/mod.rs` knows them all. The coverage report of CI has the file at 13 %.
+
+  ## Done when
+
+  - [ ] The priority question lists the priorities the new project will have: `--priorities` if given, else those of the chosen workflow or template.
+  - [ ] Enter there saves no `default.priority`, unless the template or a flag sets one, and the shown default is the one lotar then uses.
+  - [ ] A priority outside that list is refused with the accepted ones named, and nothing is written.
+  - [ ] The workflow question accepts every name `lotar config templates` lists, with the same result as `--workflow <name>`. A template given with `--workflow` is shown as the default, and Enter keeps it.
+  - [ ] An unknown workflow is still refused, and nothing is written.
+  - [ ] Runs without questions (`--yes`, `--project`, no terminal) write the same files as today.
+  - [ ] Tests feed the wizard answers for these cases, and failed before the fix.
+tags:
+- cli
+- spare
+history:
+- at: 2026-12-27T04:01:42.473428+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt
+- at: 2026-12-27T04:03:29.371238+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-27T04:03:30.580748+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T04:04:18.604122+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T04:04:23.720617+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A74589714d75cb7fec6f69d2bb0799ad50169db53748b1a66108e5c9c9be9161d

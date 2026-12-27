@@ -1,19 +1,56 @@
 title: lotar show ab-1, status, comment, REST and MCP answer 'not found' for a lowercase ticket ID that lotar list and task history find
-status: InProgress
+status: Reviewing
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T03:39:10.985972+00:00
-modified: 2026-12-27T03:41:16.400383+00:00
+modified: 2026-12-27T04:05:38.938742+00:00
 effort: 3.69pt
 relationships:
   related:
   - DEV-1964
   - DEV-1925
   - DEV-1950
+comments:
+- date: 2026-12-27T03:58:13.427702+00:00
+  author: claude
+  text: |-
+    Ticket IDs now work in any letter case in the CLI, REST and MCP; output and saved files hold the real ID.
+
+    - **How:** the shared lookup that follows moved tickets (`follow` in `storage/moves.rs`) now also finds the real spelling. IDs inside creates, updates and link changes are respelled before saving.
+    - **Two folders, `AB` and `ab`:** the one spelled as typed wins, even when it lacks that ticket: `ab-2` is then not found although `AB-2` exists. If neither is spelled as typed and both have the ticket, it is not found.
+    - **Unchanged:** unknown IDs still give exit code 1 or 404, and `<repo>:<ID>` works as before. A lowercase `ab-1` in prose is not counted as a mention.
+    - **New tests:** 9 in `dev1966_id_letter_case_test.rs`; 6 failed on the old code. The other 3 guard behaviour that stays.
+    - **Existing tests changed:** two in the `dev15` files expected lowercase IDs to be refused, and one in `dev183_move_test.rs` used a lowercase ID as a missing ticket.
+    - **Tried by hand:** the listed CLI commands in a scratch project, except a successful `task move ab-…`, `task delete ab-…` and `add --parent` output, which the tests cover.
+    - **Docs:** `docs/help/task-model.md`.
+    - **Overlap:** `main` has moved on, but not in these files; it merges cleanly.
+  report:
+    commits:
+    - hash: a3f21a073
+      what: ticket IDs in any letter case for CLI, REST and MCP
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest run (core, tasks and agent crates plus related lotar-lib tests, 2559)
+      result: passed
+      reason: 4 failed in that run, all test expectations; corrected and passed on rerun of those files
+    - command: nextest dev1966 and storage tests on a case-sensitive disk image
+      result: passed
+    - command: npm test (full)
+      result: not_run
+      reason: the merge runs it
+    - command: npm run smoke (full)
+      result: not_run
+      reason: the merge runs it
+    next: Review, then merge
+  job: job-20261227T034009.095Z-20
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1c824fbaeb96ac7b2b10cd4409e97465846cc3162ae58b51ec0307e4cc7d286b
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab3c82a40e86395e38693f575274d35b478a83fc1927534051f5f8de9887e7794
 description: |-
   `lotar list ab-1` finds ticket `AB-1`, but `lotar show ab-1` and most other commands answer `not found`. DEV-1925 made the git history commands accept lowercase IDs and left the others open; this ticket is that rest. Accepting them everywhere is an agent's proposal, not an owner decision. Found in the spare pass DEV-1964 with `0.18.0-next.52`, in a scratch project on macOS.
 
@@ -34,13 +71,13 @@ description: |-
 
   ## Done when
 
-  - [ ] Every CLI command listed above does for `ab-1` what it does for `AB-1`. Output, JSON and saved files (relationships, sprint entries, redirects) always hold the real ID `AB-1`.
-  - [ ] The REST routes and MCP tools listed above do the same, also for IDs inside a request, such as relationship targets.
-  - [ ] Two project folders that differ only in case (possible on Linux): the one spelled exactly as typed wins, as in DEV-1925.
-  - [ ] A moved ticket's old ID in lowercase finds the ticket.
-  - [ ] An ID that matches no ticket in any case still answers as today, with exit code 1 or status 404. IDs of another repo (`<repo>:<ID>`) are unchanged.
-  - [ ] `docs/help` says once that letter case in IDs doesn't matter.
-  - [ ] Failing tests first: one CLI read, one CLI write, a relationship target, one REST route and one MCP tool, each with a lowercase ID and a check of the saved ID.
+  - [x] Every CLI command listed above does for `ab-1` what it does for `AB-1`. Output, JSON and saved files (relationships, sprint entries, redirects) always hold the real ID `AB-1`.
+  - [x] The REST routes and MCP tools listed above do the same, also for IDs inside a request, such as relationship targets.
+  - [x] Two project folders that differ only in case (possible on Linux): the one spelled exactly as typed wins, as in DEV-1925.
+  - [x] A moved ticket's old ID in lowercase finds the ticket.
+  - [x] An ID that matches no ticket in any case still answers as today, with exit code 1 or status 404. IDs of another repo (`<repo>:<ID>`) are unchanged.
+  - [x] `docs/help` says once that letter case in IDs doesn't matter.
+  - [x] Failing tests first: one CLI read, one CLI write, a relationship target, one REST route and one MCP tool, each with a lowercase ID and a check of the saved ID.
 tags:
 - cli
 - spare
@@ -77,3 +114,23 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1c824fbaeb96ac7b2b10cd4409e97465846cc3162ae58b51ec0307e4cc7d286b
+- at: 2026-12-27T03:58:12.219054+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -7 lines
+- at: 2026-12-27T03:58:28.744568+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T04:05:38.938742+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab3c82a40e86395e38693f575274d35b478a83fc1927534051f5f8de9887e7794
+fix_provider: claude

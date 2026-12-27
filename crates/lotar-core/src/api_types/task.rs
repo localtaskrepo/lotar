@@ -402,7 +402,7 @@ pub struct TaskListFilter {
     /// either a single string (legacy wire shape) or an array.
     #[serde(default, deserialize_with = "deserialize_string_or_vec")]
     pub assignee: Vec<String>,
-    /// Keep only tasks with no assignee (`__none__`).
+    /// Keep only tasks with no assignee (`none`, `unassigned`, `__none__`).
     #[serde(default)]
     pub assignee_none: bool,
     #[serde(default)]

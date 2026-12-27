@@ -1,12 +1,65 @@
 title: 'Spare pass (2026-12-25T07, round 38): repo health and quality for @localtaskrepo/lotar'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-27T03:46:18.853358+00:00
-modified: 2026-12-27T03:53:37.335233+00:00
+modified: 2026-12-27T04:02:08.519053+00:00
 effort: 1.69pt
+relationships:
+  related:
+  - DEV-1972
+  - DEV-1973
+  - DEV-123
+  - DEV-1423
+comments:
+- date: 2026-12-27T04:01:53.230407+00:00
+  author: claude
+  text: |-
+    **Found two bugs and filed a ticket for each. No code changed, so there is nothing to commit or merge.**
+
+    - **DEV-1972** (Medium): `lotar --tasks-dir <dir> mcp` ignores the folder. An agent connected that way reads and writes tickets in the folder it was started from, without a warning.
+    - **DEV-1973** (Low): the questions of `lotar init` use fixed lists. Pressing Enter can save the priority `Medium` in a project that only has P1 and P2, and the workflow question refuses `agent-team`.
+    - **How tested:** the installed `lotar` `0.18.0-next.53` in scratch projects: MCP calls, and `lotar init` in a simulated terminal.
+
+    Looked at, nothing to file:
+    - **Test gaps:** I read CI's latest finished Rust coverage report. The `lotar init` questions are the least tested file (13 %), which led to DEV-1973.
+    - **Web UI in a browser:** eight pages opened without a script error. I only opened them, and read the calendar's code. `/preferences` timed out once and loaded normally on the second try.
+    - **Security:** no open GitHub alerts, no known npm or Cargo vulnerabilities.
+    - **Dependencies:** 10 small npm updates, plus `mermaid` 13 and TypeScript 7 (DEV-123), wait for your monthly pass. Outdated Cargo crates weren't listed.
+    - **`repos.ts`:** the three known lines: `AGENTS.md` at its 8 KB limit, `.tasks/DEV/automation.yml` two commits behind standards, DEV-1423 past its due date.
+    - **`scorecard.ts`:** ran for the last week; it measures agent work, not this repo.
+
+    **Not looked at:** repeated code (`jscpd`) and a full comparison of docs and code. Of the four named skills, `security`, `major-upgrades` and `doc-drift` aren't in the standards `skills` folder; `deslop` works on a code diff, and there was none.
+
+    Filed: DEV-1972, DEV-1973
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: GitHub alerts (Dependabot, code scanning, secret scanning)
+      result: passed
+      reason: 0 open
+    - command: npx knip
+      result: failed
+      reason: 8 unused exported types, known from earlier passes
+    - command: node scripts/repos.ts localtaskrepo/lotar
+      result: failed
+      reason: 3 known lines, named in the comment
+    - command: CI on main
+      result: not_run
+      reason: the newest commit's runs had not finished
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+    next: None here; DEV-1972 and DEV-1973 wait for the planner
+  job: job-20261227T035345.464Z-1
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A541699096fb0a2d2b2e1182938a14a83c0329287b29e7aa3b16d8369598a88e0
 description: |-
   Spare-work pass (repo) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -19,7 +72,6 @@ description: |-
 tags:
 - spare-pass
 - spare
-- job-paused
 custom_fields:
   finding: spare-pass:2026-12-25T07:repo:@localtaskrepo_lotar:38
 history:
@@ -45,4 +97,44 @@ history:
   - field: tags
     old: spare-pass, spare
     new: spare-pass, spare, job-paused
+- at: 2026-12-27T03:56:29.511222+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T03:56:36.865993+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A541699096fb0a2d2b2e1182938a14a83c0329287b29e7aa3b16d8369598a88e0
+- at: 2026-12-27T04:01:40.067770+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1972"]}'
+- at: 2026-12-27T04:01:41.286976+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1973"]}'
+- at: 2026-12-27T04:01:54.057869+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-1423"]}'
+- at: 2026-12-27T04:02:04.604202+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-27T04:02:08.519053+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare-pass, spare, job-paused
+    new: spare-pass, spare
 fix_provider: claude

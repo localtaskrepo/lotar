@@ -79,7 +79,8 @@ pub struct TaskQueryInput {
     /// Release selectors (DEV-393): `none`, an ID, a label, or a version
     /// or version range.
     pub releases: Vec<String>,
-    /// A member name, `@me`, or `__none__` for unassigned tasks.
+    /// A member name, `@me`, or `none`, `unassigned` or `__none__` for
+    /// unassigned tasks.
     pub assignee: Option<String>,
     /// Task IDs: only their children (DEV-1061).
     pub parent: Vec<String>,
@@ -358,10 +359,10 @@ impl TaskQueryInput {
             filter.task_type.push(enum_value("type", raw, crate::types::TaskType::parse_with_config(raw, &config), excluded)?);
         }
 
-        if let Some(raw) = self.assignee.as_deref().map(str::trim) {
-            if raw.eq_ignore_ascii_case("__none__") {
+        if let Some(raw) = self.assignee.as_deref().map(str::trim).filter(|raw| !raw.is_empty()) {
+            if crate::utils::member::is_unassigned(raw) {
                 filter.assignee_none = true;
-            } else if !raw.is_empty() {
+            } else {
                 let name = if raw.eq_ignore_ascii_case("@me") {
                     crate::utils::identity::resolve_current_user_for_project(Some(tasks_root), filter.project.as_deref()).ok_or(TaskQueryError::UnresolvedMe)?
                 } else {

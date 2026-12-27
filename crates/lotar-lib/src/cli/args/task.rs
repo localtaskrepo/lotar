@@ -997,7 +997,7 @@ pub struct TaskSearchArgs {
     #[serde(default)]
     pub search: Vec<String>,
 
-    /// Filter by assignee (@me for current user, __none__ for unassigned)
+    /// Filter by assignee (@me for current user, none for unassigned)
     #[arg(long, short = 'a')]
     pub assignee: Option<String>,
 

@@ -299,6 +299,41 @@ fn every_interface_finds_children_by_a_parent_id_in_any_letter_case() {
     }
 }
 
+/// DEV-1961: `none` and `unassigned` mean `__none__` in the assignee filter,
+/// and all three also find old tickets that hold such a word as their
+/// assignee. `@none` stays the agent profile of that name.
+#[test]
+fn every_interface_reads_none_and_unassigned_as_no_assignee() {
+    let fx = Fixture::new();
+    let config = fx.tasks_dir.join("config.yml");
+    let yaml = std::fs::read_to_string(&config).unwrap();
+    std::fs::write(&config, format!("{yaml}agents:\n  none: claude\n")).unwrap();
+    fx.task(1, "Assigned", "Medium", "assignee: alice\n");
+    fx.task(2, "Unassigned", "Medium", "");
+    fx.task(3, "Old none", "Medium", "assignee: None\n");
+    fx.task(4, "Old unassigned", "Medium", "assignee: unassigned\n");
+    fx.task(5, "Agent", "Medium", "assignee: '@none'\n");
+    fx.task(6, "Blank", "Medium", "assignee: ''\n");
+    let _guard = EnvVarGuard::set("LOTAR_TASKS_DIR", fx.tasks_dir.to_string_lossy().as_ref());
+    let api = api();
+
+    for word in ["__none__", "none", "unassigned", "NONE", "Unassigned", "__NONE__"] {
+        let expected: &[u32] = &[6, 4, 3, 2];
+        let term = format!("assignee:{word}");
+        let mcp = json!({"assignee": word});
+        assert_every_interface(&fx, &api, Case { name: word, cli: &["--assignee", word], rest: &[("assignee", word)], mcp, expected });
+        let mcp = json!({"query": term.as_str()});
+        assert_every_interface(&fx, &api, Case { name: &term, cli: &[&term], rest: &[("query", &term)], mcp, expected });
+        let exclusion = format!("-{term}");
+        let mcp = json!({"query": exclusion.as_str()});
+        assert_every_interface(&fx, &api, Case { name: &exclusion, cli: &["--", &exclusion], rest: &[("query", &exclusion)], mcp, expected: &[5, 1] });
+    }
+
+    let agent = cli_ids(&fx.tasks_dir, &["assignee:@none"]).unwrap();
+    assert!(agent.contains(&"QP-5".to_string()), "{agent:?}");
+    assert!(!agent.contains(&"QP-2".to_string()) && !agent.contains(&"QP-6".to_string()), "{agent:?}");
+}
+
 #[test]
 fn every_interface_rejects_the_same_invalid_values() {
     let fx = Fixture::new();

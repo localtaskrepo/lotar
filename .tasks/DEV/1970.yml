@@ -1,19 +1,78 @@
 title: A default sprint length of 0d or -1d is saved on new sprints, so they end on or before their start
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-27T03:45:16.874972+00:00
-modified: 2026-12-27T03:53:09.333182+00:00
+modified: 2026-12-27T04:02:21.220456+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1967
   - DEV-111
   - DEV-1680
+  - DEV-1969
+  - DEV-1963
+comments:
+- date: 2026-12-27T03:58:59.033819+00:00
+  author: claude
+  text: |-
+    **A default sprint length or grace period that can't work is no longer saved on new sprints: the sprint is created without it, with one warning.**
+
+    - Example: `sprints.defaults.length is not applied: '-1d' is not a duration; use a whole number with d (days) or w (weeks), e.g. 14d or 2w`. Same over CLI, REST and MCP; the web dialog already shows these warnings. `applied_defaults` leaves the value out.
+    - A bad `LOTAR_SPRINTS_DEFAULT_LENGTH` or `LOTAR_SPRINTS_DEFAULT_OVERDUE_AFTER` is ignored with the one warning unreadable variables get, and the config file's value is used.
+    - `--length` and `--overdue-after` win, without a warning. Existing sprints and config files are not changed; `config validate` warns as before.
+    - The warning also comes through when `lotar serve` runs on the folder, and with `sprints.notifications.enabled` off: that switch is for reminders. My choice, easy to change in `support.rs`.
+    - With `--ends-at` and a bad default length the warning appears too, although the length wouldn't be used.
+    - The message for `0d` now also says what is accepted, in `config set` too.
+    - Tests: `dev1970_unusable_sprint_defaults_test.rs` (`0d`, `-1d`, `5x` from file and variable) and one in `dev1171_sprint_release_through_instance_test.rs`; 5 failed before the fix. The two `config_set_golden.json` files changed only for these two settings.
+    - Overlap: DEV-1963 (`f59a4f4a8`, on main) also changed `time.rs`; it merges cleanly. DEV-1969 edits `field_kinds.rs`, `fields.rs` and the golden files in other places; I told its thread. Its committed branch merges cleanly, its uncommitted work wasn't tested.
+  report:
+    commits:
+    - hash: 91ab406f0
+      what: unusable sprint defaults are left out with a warning
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: 'cargo nextest run (dev1970, sprint, config, env, golden, openapi, docs: 852 tests)'
+      result: passed
+    - command: full npm test and smoke
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261227T034617.717Z-26
+- date: 2026-12-27T04:02:01.901044+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Reviewed commit `91ab406f0` on `agent/DEV-1970` against `main` (`f59a4f4a8`), DEV-1970 "Done when", related tickets (DEV-111, DEV-1680, DEV-1963, DEV-1967, DEV-1969), and recent `main` commits on touched files. Clean merge with `main` (`git merge-tree --write-tree main HEAD`).
+    - `apply_sprint_defaults` (`crates/lotar-tasks/src/services/sprint_service.rs`) validates `length` and `overdue_after` via `parse_sprint_length` / `parse_sprint_overdue_after`, leaves unusable defaults unset and out of `applied_defaults`, and emits `SprintCanonicalizationWarning::DefaultNotApplied` across CLI, REST, MCP, and forwarded `lotar serve` calls. `view/composables/sprints/useSprintDialogs.ts` already surfaces `response.warnings` as toasts.
+    - Moving duration validation into `sprint_length` and `sprint_overdue_after` setters (`crates/lotar-core/src/config/field_kinds.rs`, `fields.rs`) makes `LOTAR_SPRINTS_DEFAULT_LENGTH` and `LOTAR_SPRINTS_DEFAULT_OVERDUE_AFTER` ignore unusable values with the standard DEV-1680 warning while keeping existing config files loadable and `config validate` warnings intact. Verified both `config_set_golden.json` fixtures changed only for `sprints_defaults_length` and `sprints_defaults_overdue_after`.
+    - `sprints.notifications.enabled = false` still emits `DefaultNotApplied` (`crates/lotar-lib/src/cli/handlers/sprint/operations/support.rs`), which matches the requirement that `sprint create` warns about refused defaults.
+    - Reran `worktree.ts create`, `npm run lint`, `npm run test:changed` (4/4), and targeted `cargo nextest run` (239/239 including `dev1970_unusable_sprint_defaults_test.rs` and `dev1171_sprint_release_through_instance_test.rs`): all passed. No findings, no tickets filed.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: view/__tests__/docLinks.spec.ts (4/4)
+    - command: cargo nextest run --cargo-profile dev -E 'test(/dev1970|dev1171|dev111|sprint|config_set_golden|set_golden|env_override|openapi|docs/)'
+      result: passed
+      reason: 239/239
+    - command: full npm test and smoke
+      result: not_run
+      reason: merge runs them
+  job: job-20261227T035914.546Z-3
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A588c72ab5d857e2d153a1c51b63999440741821318eae3a831dca7ea2d2171b9
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aceeaaed908ae19303f21c2cb765a25581aa07f5263c67c5584d3d39d20441672
 description: |-
   A default sprint length that can't work, from a config file or `LOTAR_SPRINTS_DEFAULT_LENGTH`, is copied into every new sprint. `-1d` makes a sprint that ends the day before it starts, without a warning. Found in the spare pass DEV-1967 with `0.18.0-next.52`.
 
@@ -69,3 +128,46 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A588c72ab5d857e2d153a1c51b63999440741821318eae3a831dca7ea2d2171b9
+- at: 2026-12-27T03:56:13.322793+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1969"]}'
+- at: 2026-12-27T03:58:59.850844+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1963"]}'
+- at: 2026-12-27T03:59:13.398791+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T03:59:27.017378+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aceeaaed908ae19303f21c2cb765a25581aa07f5263c67c5584d3d39d20441672
+- at: 2026-12-27T04:02:02.384632+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, review-passed
+- at: 2026-12-27T04:02:21.220456+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, spare, review-passed
+    new: cli, spare
+fix_provider: claude
