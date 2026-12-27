@@ -1,19 +1,59 @@
 title: 'lotar task edit --select ''-asignee:bob'' changes every ticket, bob''s too: a misspelled excluded filter in --select leaves nothing out, without a message'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T11:43:19.445875+00:00
-modified: 2026-12-27T11:59:14.825874+00:00
+modified: 2026-12-27T12:09:36.894038+00:00
 effort: 2.22pt
 relationships:
+  blocks:
+  - DEV-2068
   related:
   - DEV-2059
   - DEV-2057
   - DEV-1644
   - DEV-1957
   - DEV-2068
+  - DEV-2065
+  - DEV-1992
+comments:
+- date: 2026-12-27T12:09:25.328076+00:00
+  author: claude
+  text: |-
+    A misspelled excluded filter in `--select` is now refused before any ticket changes.
+
+    - **Refused:** `--select '-asignee:bob'` exits 1 with the "Did you mean" hint. This holds for `task edit`, `archive`, `unarchive`, `move`, the `sprint` and `release` commands with `--select`, and `automation run`, also with `--dry-run` or tickets named beside it.
+    - **Still accepted:** quoted text (`-"asignee:bob"`, the error says so), and custom fields that are declared or used by a ticket in scope.
+    - **Nothing found:** same message and exit code, plus the hint. `sprint backlog` and `release backlog` print the hints and still list.
+    - **`automation run`:** a selection without a match now says "No ticket matches the selection; nothing to run." Without a selection and without tickets it says "No ticket to check; nothing to run."
+    - **Code:** all of it goes through one new file, `cli/handlers/selection.rs`. I removed `ReleaseService::backlog`, which nothing used any more.
+    - **If the hint can't be worked out**, the command runs as before. That path is read in the code, not tested.
+    - **Builds on DEV-2057**, which is not on main yet: commit `143525a45` below mine is a copy of its commit.
+    - **Overlap:** rebased onto main after DEV-1992, no conflict. DEV-2065 also changes `move_task.rs`; a trial merge with its branch is clean.
+    - **Left out:** MCP and REST take the same queries without a refusal, filed as DEV-2068.
+  report:
+    commits:
+    - hash: 95d083624
+      what: refuse a misspelled excluded filter in --select, hints on empty selections and the backlogs
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: nextest dev2063 tests
+      result: passed
+      reason: 6 tests; 5 fail on the old source, the sixth checks that nothing is refused
+    - command: nextest, related tests
+      result: passed
+      reason: 742 tests (selection, sprint, release, automation, archive, move, edit, help, docs)
+    - command: npm run test:changed
+      result: passed
+      reason: the doc link spec; no smoke spec reaches the change
+    - command: full Rust, UI and smoke suites
+      result: not_run
+      reason: the merge runs them
+    next: 'Merge DEV-2057 first, then this branch: it carries DEV-2057''s commit'
+  job: job-20261227T114350.979Z-16
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7f4c33bca5f68bca3510b6655add18006adf51550cfd553740dbfbdf46158a70
 description: |-
@@ -35,15 +75,15 @@ description: |-
 
   ## Done when
 
-  - [ ] A `--select` whose excluded word looks like a misspelled filter, in the cases where `lotar list` warns although it found tickets, is refused before the first change: exit code 1, the hint as the error, no ticket changed. This holds for every command with `--select`, with `--dry-run` too, and also when tickets are named beside it.
-  - [ ] A quoted text such as `-"asignee:bob"` still excludes text and is accepted, as `lotar list` accepts it without a hint. The error says so.
-  - [ ] A `--select` that matches nothing keeps its message and exit code and adds the hint, in the cases of `lotar list`.
-  - [ ] `lotar sprint backlog` and `lotar release backlog` print the hints as `lotar list` does and still list.
-  - [ ] No hint or refusal for a declared custom field, or one that a ticket in scope has. If working out the hint fails, the command runs as today.
-  - [ ] `lotar automation run` with a selection that matches nothing says that no ticket matches the selection.
-  - [ ] With `--format json` the refusal is the usual JSON error; other JSON output stays as it is.
-  - [ ] Tests that fail before the fix cover `task edit`, `task archive`, `sprint add`, `release add` and `automation run`.
-  - [ ] `docs/help/list.md`, `task.md`, `sprints.md`, `releases.md` and `automation.md` say it where they describe `--select`.
+  - [x] A `--select` whose excluded word looks like a misspelled filter, in the cases where `lotar list` warns although it found tickets, is refused before the first change: exit code 1, the hint as the error, no ticket changed. This holds for every command with `--select`, with `--dry-run` too, and also when tickets are named beside it.
+  - [x] A quoted text such as `-"asignee:bob"` still excludes text and is accepted, as `lotar list` accepts it without a hint. The error says so.
+  - [x] A `--select` that matches nothing keeps its message and exit code and adds the hint, in the cases of `lotar list`.
+  - [x] `lotar sprint backlog` and `lotar release backlog` print the hints as `lotar list` does and still list.
+  - [x] No hint or refusal for a declared custom field, or one that a ticket in scope has. If working out the hint fails, the command runs as today.
+  - [x] `lotar automation run` with a selection that matches nothing says that no ticket matches the selection.
+  - [x] With `--format json` the refusal is the usual JSON error; other JSON output stays as it is.
+  - [x] Tests that fail before the fix cover `task edit`, `task archive`, `sprint add`, `release add` and `automation run`.
+  - [x] `docs/help/list.md`, `task.md`, `sprints.md`, `releases.md` and `automation.md` say it where they describe `--select`.
 tags:
 - spare
 history:
@@ -84,3 +124,33 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2068"]}'
+- at: 2026-12-27T12:04:31.770772+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2068"]}'
+- at: 2026-12-27T12:09:08.709452+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2065"]}'
+- at: 2026-12-27T12:09:25.143172+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +9 -9 lines
+- at: 2026-12-27T12:09:25.558156+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1992"]}'
+- at: 2026-12-27T12:09:36.894038+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

@@ -1,15 +1,17 @@
 title: 'Task panel: keyboard focus doesn''t enter the open panel and Tab leaves it'
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T11:53:01.297914+00:00
-modified: 2026-12-27T11:53:40.730926+00:00
+modified: 2026-12-27T12:15:04.570921+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2062
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa9769bf143a643111ed66d490be838b5ca5a54443b51184e821b0e2c811680ae
 description: |-
   The task panel says `aria-modal="true"`, but the keyboard can leave it. Opening a task doesn't move focus into the panel, and Tab goes on through the page behind it. Found in DEV-2062, the same on main before that change.
 
@@ -45,3 +47,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T12:15:03.239879+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T12:15:04.570921+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa9769bf143a643111ed66d490be838b5ca5a54443b51184e821b0e2c811680ae

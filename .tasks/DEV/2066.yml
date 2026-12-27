@@ -1,12 +1,65 @@
 title: 'Spare pass (2026-12-25T07, round 62): repo health and quality for @localtaskrepo/lotar'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-27T11:43:57.182252+00:00
-modified: 2026-12-27T11:43:58.467265+00:00
+modified: 2026-12-27T12:14:42.397522+00:00
 effort: 1.66pt
+relationships:
+  related:
+  - DEV-123
+  - DEV-1423
+  - DEV-1992
+  - DEV-2069
+comments:
+- date: 2026-12-27T12:14:33.327589+00:00
+  author: claude
+  text: |-
+    Repo health is good; one new bug filed, no code changed.
+
+    **Filed**
+    - DEV-2069: on a server for several repos, "Recent activity" shows only the server's own repo. Live: 1000 entries, all `STD`, while `QIS` and `GLIT` also had changes in those days.
+
+    **Looked at**
+    - This round: servers for several repos (about 80 REST calls and 25 CLI commands on a scratch setup), measured test coverage, docs against code.
+    - Security: no vulnerable npm or Rust packages; 0 open GitHub alerts (Dependabot, secrets, code scanning).
+    - Test coverage (CI run `52091088696`): UI 85.6%, Rust 93.6% of lines. The sprint dialogs are low in unit tests, but smoke specs exist for sprints and releases, so no ticket.
+    - Docs: no broken relative links or missing npm scripts.
+    - Unused Rust dependencies: none.
+
+    **Known or left alone**
+    - `npx knip` still reports 8 unused exported types, as in earlier rounds.
+    - `scripts/repos.ts` reports 3 known points: `AGENTS.md` at its 8 KB limit, `.tasks/DEV/automation.yml` 4 commits behind standards, DEV-1423 past its due date.
+    - 13 npm packages have newer versions, mostly minor. Majors: `mermaid` 13 and `typescript` 7 (waits, DEV-123). They belong to the monthly dependency pass.
+    - CI for the newest commit on `main` (DEV-1992) was still running; the QA run before it passed.
+
+    **Not done**
+    - `scripts/scorecard.ts`, Rust crate freshness and the skills `security` and `major-upgrades` were not run. `deslop` needs a diff.
+    - The drawer was not opened in a browser; the finding comes from its code and the live API.
+
+    Filed: DEV-2069
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: npx knip
+      result: failed
+      reason: 8 known unused exported types
+    - command: node scripts/repos.ts lotar
+      result: failed
+      reason: 3 known points
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+    next: None; DEV-2069 waits for the planner
+  job: job-20261227T114358.757Z-19
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A794cb25d90b876bd7938b16385fe3670d5b07468769f94015089f2692ee540f8
 description: |-
   Spare-work pass (repo) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -38,3 +91,28 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T12:09:40.951013+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T12:09:42.495899+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A794cb25d90b876bd7938b16385fe3670d5b07468769f94015089f2692ee540f8
+- at: 2026-12-27T12:14:33.590294+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-1423","DEV-1992","DEV-2069"]}'
+- at: 2026-12-27T12:14:42.397522+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

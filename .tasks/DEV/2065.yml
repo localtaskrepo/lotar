@@ -1,16 +1,49 @@
 title: lotar task move --dry-run of several tickets promises all of them the same new ID
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T11:43:21.906596+00:00
-modified: 2026-12-27T11:43:55.749291+00:00
+modified: 2026-12-27T12:09:25.925483+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2059
   - DEV-1986
+  - DEV-2063
+comments:
+- date: 2026-12-27T12:09:08.482591+00:00
+  author: claude
+  text: |-
+    `lotar task move --dry-run` of several tickets now shows the IDs the real move gives.
+
+    - **Fix:** each preview also counts past the IDs already shown in the same command: `TaskService::preview_move` in `crates/lotar-tasks/src/services/task_move.rs`, called from the CLI's `move_task.rs`.
+    - **Refused tickets** take no number; a ticket going back to its old project keeps its old number and shifts nobody.
+    - **Unchanged:** the real move, REST and MCP, and a dry run of one ticket. `docs/help/task.md` was already right about the new behaviour.
+    - **Test:** `a_dry_run_of_several_tasks_shows_the_ids_the_move_gives` in `dev183_move_test.rs`, failed before the fix (`WEB-3` twice). It compares preview and real move for four tickets, one refused and one returning, named and by `--select`, and checks that no file is written.
+    - **Overlap:** DEV-2063 (`5c36c2cb9`, not merged) edits the `--select` lines of the same `move_task.rs`; the two branches merge without conflict. Its thread knows.
+  report:
+    commits:
+    - hash: 0b317c434
+      what: previews of one command count on from each other
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^(dev183_move|dev1992_move_refusal|dev1986_dry_run_refusal|dev1038_lifecycle_automation_events|dev1171_task_writes_through_instance)_test::/)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites (test:agent, smoke)
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261227T114356.009Z-18
+- date: 2026-12-27T12:09:25.925483+00:00
+  author: claude
+  text: 'Overlap with DEV-2063 (branch `agent/DEV-2063`, `95d083624`): both change `cli/handlers/task/move_task.rs`; DEV-2063 changes only the `--select` lines, and `docs/help/task.md` gets a new bullet on it under `task move`. A trial merge with `agent/DEV-2065` at `0b317c434` has no conflict.'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae198408783086479a350c1f637f5bfd13be262148e42132db11e819708ee0a4d
 description: |-
   `docs/help/task.md` says `--dry-run` shows the new ID. With more than one ticket every line shows the same one. Found in the spare pass DEV-2059 with `0.18.0-next.59`, in a scratch workspace with projects APP and an empty BEE:
 
@@ -27,11 +60,11 @@ description: |-
 
   ## Done when
 
-  - [ ] A dry run of several tickets, named or by `--select`, shows the IDs the real command would give when nothing else changes in between, in text and in JSON.
-  - [ ] A ticket that can't be moved is reported as before and takes no number in the preview, as in the real command.
-  - [ ] A ticket that goes back to a project it came from still shows its old number and doesn't shift the others.
-  - [ ] A dry run of one ticket, over the CLI, REST and MCP, answers as before, and no dry run writes a file.
-  - [ ] A test that fails before the fix compares the dry run's IDs with the real move's for three tickets, one of them refused.
+  - [x] A dry run of several tickets, named or by `--select`, shows the IDs the real command would give when nothing else changes in between, in text and in JSON.
+  - [x] A ticket that can't be moved is reported as before and takes no number in the preview, as in the real command.
+  - [x] A ticket that goes back to a project it came from still shows its old number and doesn't shift the others.
+  - [x] A dry run of one ticket, over the CLI, REST and MCP, answers as before, and no dry run writes a file.
+  - [x] A test that fails before the fix compares the dry run's IDs with the real move's for three tickets, one of them refused.
 tags:
 - spare
 history:
@@ -51,3 +84,34 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T12:05:35.945143+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T12:05:37.442282+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae198408783086479a350c1f637f5bfd13be262148e42132db11e819708ee0a4d
+- at: 2026-12-27T12:09:08.297227+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -5 lines
+- at: 2026-12-27T12:09:08.709599+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2063"]}'
+- at: 2026-12-27T12:09:18.026005+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

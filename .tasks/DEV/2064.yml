@@ -1,18 +1,103 @@
 title: 'Sprints page: every sprint''s Edit, Delete, Start, Complete and Insights buttons have the same name for screen readers and agents'
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-shots'
 created: 2026-12-27T11:43:20.819820+00:00
-modified: 2026-12-27T11:54:26.855230+00:00
+modified: 2026-12-27T12:03:53.849282+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2059
   - DEV-2050
+comments:
+- date: 2026-12-27T12:03:40.912505+00:00
+  author: claude
+  text: |-
+    Every button in a sprint's header, and every remove button for aliases, attachments and links, now says what it acts on.
+
+    - **Sprints:** "Edit Sprint 4", "Delete Sprint 4", "Start Sprint 5", "Complete Sprint 4", "Reopen …", "Insights for Sprint 4", "Manual order for Sprint 4". The task count reads "2 tasks in Sprint 4, count per status", so its name starts with the visible text.
+    - **Aliases:** "Remove alias feat from Type aliases"; "Remove alias in row 2 from Type aliases" while the token is empty (unit test only, not seen in a browser).
+    - **Task panel:** "Remove attachment spec.txt", "Remove link example.com/spec".
+    - **Beyond the ticket, same flaw:** the remove buttons in the References tab name their entry, and "Use as cover" names its picture.
+    - **Test:** the new sprint test fails on the old code and passes now. Tests using the old names are updated.
+    - **Overlap with main:** none; it merges cleanly.
+
+    **Screenshots** (48 attached: 4 views, before and after, light and dark, 3 widths). Nothing visible changed.
+
+    - Examples: [sprints before](attachment:sprints-before-light-1440.d5d1e61d291f9ef710fef8a84196c5d6.png), [sprints after](attachment:sprints-after-light-1440.d5d1e61d291f9ef710fef8a84196c5d6.png), [aliases after](attachment:config-aliases-after-dark-1440.8382af6acb1f99380beadab7c9b4a568.png), [attachments after](attachment:task-attachments-after-light-1440.097d09a1d7bd4f205407c44ad3411507.png), [references after](attachment:task-references-after-dark-390.769e66faa5cca1f0a0a0592cdd2ad153.png)
+    - Before and after byte-identical: all `sprints`, all `config-aliases`, `task-attachments` light-1920, `task-references` light-390 and dark-390.
+    - The other task panel pairs differ by at most 2 of 255 colour levels, not visible.
+  report:
+    commits:
+    - hash: 896cd50ef
+      what: unique names for sprint, alias, attachment and link buttons, with tests
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: its seven parts, run one by one
+    - command: npm run test:changed
+      result: passed
+      reason: 310 unit and 117 smoke tests
+    - command: agent-browser snapshot, Lighthouse
+      result: not_run
+      reason: names were read from the pages in Chromium with a script instead
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: review, then merge
+  job: job-20261227T114354.400Z-17
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0ed9d76e23101e244b10c240c6ccf2035912508faabec4d1d3cbca4a0c386a83
+- attachment: config-aliases-after-dark-1440.8382af6acb1f99380beadab7c9b4a568.png
+- attachment: config-aliases-after-dark-1920.5f931faf124120f8ec22d6d526047a57.png
+- attachment: config-aliases-after-dark-390.1bffac3620acede46523ff0a24870d26.png
+- attachment: config-aliases-after-light-1440.81055ec898013a3526e5ba32bc9f0a5f.png
+- attachment: config-aliases-after-light-1920.f5e1003019943b6a9269383e502c1679.png
+- attachment: config-aliases-after-light-390.ffa4305fc274202d904c88c9a66b1a28.png
+- attachment: config-aliases-before-dark-1440.8382af6acb1f99380beadab7c9b4a568.png
+- attachment: config-aliases-before-dark-1920.5f931faf124120f8ec22d6d526047a57.png
+- attachment: config-aliases-before-dark-390.1bffac3620acede46523ff0a24870d26.png
+- attachment: config-aliases-before-light-1440.81055ec898013a3526e5ba32bc9f0a5f.png
+- attachment: config-aliases-before-light-1920.f5e1003019943b6a9269383e502c1679.png
+- attachment: config-aliases-before-light-390.ffa4305fc274202d904c88c9a66b1a28.png
+- attachment: sprints-after-dark-1440.b02dcc979db1dda79d7014ac01624b6e.png
+- attachment: sprints-after-dark-1920.c3ac79001e0a9a1de7b7f2c9c8757a0f.png
+- attachment: sprints-after-dark-390.d88aaa182a29a648d0ae0b1fecee60c7.png
+- attachment: sprints-after-light-1440.d5d1e61d291f9ef710fef8a84196c5d6.png
+- attachment: sprints-after-light-1920.c50d48a985551508934dbaee2def6ced.png
+- attachment: sprints-after-light-390.aea9c7fa2fef6abb8e67e567abea8690.png
+- attachment: sprints-before-dark-1440.b02dcc979db1dda79d7014ac01624b6e.png
+- attachment: sprints-before-dark-1920.c3ac79001e0a9a1de7b7f2c9c8757a0f.png
+- attachment: sprints-before-dark-390.d88aaa182a29a648d0ae0b1fecee60c7.png
+- attachment: sprints-before-light-1440.d5d1e61d291f9ef710fef8a84196c5d6.png
+- attachment: sprints-before-light-1920.c50d48a985551508934dbaee2def6ced.png
+- attachment: sprints-before-light-390.aea9c7fa2fef6abb8e67e567abea8690.png
+- attachment: task-attachments-after-dark-1440.40bbb0011fd89702f3666eeff0a094a1.png
+- attachment: task-attachments-after-dark-1920.208c6c703836580b18bbf166a6f2c9b1.png
+- attachment: task-attachments-after-dark-390.e168665dede10a977dd96f1781216b00.png
+- attachment: task-attachments-after-light-1440.097d09a1d7bd4f205407c44ad3411507.png
+- attachment: task-attachments-after-light-1920.78bcc414df8f351c40b08c5879879d81.png
+- attachment: task-attachments-after-light-390.8524491c2fca8d19c266eaced0e9228f.png
+- attachment: task-attachments-before-dark-1440.9e4988cc81cc25601e964c41ae9976dc.png
+- attachment: task-attachments-before-dark-1920.4cb69966200dea0b0cd123b4579ec39d.png
+- attachment: task-attachments-before-dark-390.94a1cf19ffc843de7ad7c654099e0ef4.png
+- attachment: task-attachments-before-light-1440.0b50487677fe1f712bb813510e4d3661.png
+- attachment: task-attachments-before-light-1920.78bcc414df8f351c40b08c5879879d81.png
+- attachment: task-attachments-before-light-390.3f93def05309a09130a4e3b3343b730a.png
+- attachment: task-references-after-dark-1440.725400932d7abf57ce6dcc40659ee904.png
+- attachment: task-references-after-dark-1920.b93227ef1fb26c501cd9fe24b960e066.png
+- attachment: task-references-after-dark-390.769e66faa5cca1f0a0a0592cdd2ad153.png
+- attachment: task-references-after-light-1440.39ad843ffaafd25e9e3444548784350a.png
+- attachment: task-references-after-light-1920.af89a704d7e67f8f64fa34e33747f80c.png
+- attachment: task-references-after-light-390.8afa63e533d838216472fb05880943e0.png
+- attachment: task-references-before-dark-1440.0a92a982b89e36759f1b5f1673c2d54b.png
+- attachment: task-references-before-dark-1920.0e3646806fd016760353474310f9b018.png
+- attachment: task-references-before-dark-390.769e66faa5cca1f0a0a0592cdd2ad153.png
+- attachment: task-references-before-light-1440.39656ff7e6b7174f23867c70310d7abd.png
+- attachment: task-references-before-light-1920.765fb5e9fdc55dbe32fda7d737a9e96b.png
+- attachment: task-references-before-light-390.8afa63e533d838216472fb05880943e0.png
 description: |-
   On the Sprints page each sprint has buttons named only "Edit sprint", "Delete sprint", "Manual order", "Complete", "Reopen" and "Insights". With several sprints on the page, someone using a screen reader, or an agent reading the page, can't tell which sprint a button belongs to. One of them deletes the sprint.
 
@@ -27,11 +112,11 @@ description: |-
 
   ## Done when
 
-  - [ ] Every button in a sprint's header names its sprint ("Edit Sprint 4", using `display_name`). A button with visible text keeps that text at the start of its name.
-  - [ ] "Remove alias" names its section and branch token, or its row number while the token is empty.
-  - [ ] "Remove attachment" and "Remove link" name the file or link as shown.
-  - [ ] Nothing visible changes except the hover titles of icon buttons.
-  - [ ] A test that fails before the fix finds the buttons of two sprints by these names. Existing tests that use the old names (`smoke/tests/ui.sprints-responsive.smoke.spec.ts`, `ui.link-references.smoke.spec.ts`, `view/__tests__/TaskPanel.*.spec.ts`) are updated.
+  - [x] Every button in a sprint's header names its sprint ("Edit Sprint 4", using `display_name`). A button with visible text keeps that text at the start of its name.
+  - [x] "Remove alias" names its section and branch token, or its row number while the token is empty.
+  - [x] "Remove attachment" and "Remove link" name the file or link as shown.
+  - [x] Nothing visible changes except the hover titles of icon buttons.
+  - [x] A test that fails before the fix finds the buttons of two sprints by these names. Existing tests that use the old names (`smoke/tests/ui.sprints-responsive.smoke.spec.ts`, `ui.link-references.smoke.spec.ts`, `view/__tests__/TaskPanel.*.spec.ts`) are updated.
 tags:
 - ui
 - spare
@@ -63,3 +148,23 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0ed9d76e23101e244b10c240c6ccf2035912508faabec4d1d3cbca4a0c386a83
+- at: 2026-12-27T12:03:31.932872+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:config-aliases-after-dark-1440.8382af6acb1f99380beadab7c9b4a568.png, attachment:config-aliases-after-dark-1920.5f931faf124120f8ec22d6d526047a57.png, attachment:config-aliases-after-dark-390.1bffac3620acede46523ff0a24870d26.png, attachment:config-aliases-after-light-1440.81055ec898013a3526e5ba32bc9f0a5f.png, attachment:config-aliases-after-light-1920.f5e1003019943b6a9269383e502c1679.png, attachment:config-aliases-after-light-390.ffa4305fc274202d904c88c9a66b1a28.png, attachment:config-aliases-before-dark-1440.8382af6acb1f99380beadab7c9b4a568.png, attachment:config-aliases-before-dark-1920.5f931faf124120f8ec22d6d526047a57.png, attachment:config-aliases-before-dark-390.1bffac3620acede46523ff0a24870d26.png, attachment:config-aliases-before-light-1440.81055ec898013a3526e5ba32bc9f0a5f.png, attachment:config-aliases-before-light-1920.f5e1003019943b6a9269383e502c1679.png, attachment:config-aliases-before-light-390.ffa4305fc274202d904c88c9a66b1a28.png, attachment:sprints-after-dark-1440.b02dcc979db1dda79d7014ac01624b6e.png, attachment:sprints-after-dark-1920.c3ac79001e0a9a1de7b7f2c9c8757a0f.png, attachment:sprints-after-dark-390.d88aaa182a29a648d0ae0b1fecee60c7.png, attachment:sprints-after-light-1440.d5d1e61d291f9ef710fef8a84196c5d6.png, attachment:sprints-after-light-1920.c50d48a985551508934dbaee2def6ced.png, attachment:sprints-after-light-390.aea9c7fa2fef6abb8e67e567abea8690.png, attachment:sprints-before-dark-1440.b02dcc979db1dda79d7014ac01624b6e.png, attachment:sprints-before-dark-1920.c3ac79001e0a9a1de7b7f2c9c8757a0f.png, attachment:sprints-before-dark-390.d88aaa182a29a648d0ae0b1fecee60c7.png, attachment:sprints-before-light-1440.d5d1e61d291f9ef710fef8a84196c5d6.png, attachment:sprints-before-light-1920.c50d48a985551508934dbaee2def6ced.png, attachment:sprints-before-light-390.aea9c7fa2fef6abb8e67e567abea8690.png, attachment:task-attachments-after-dark-1440.40bbb0011fd89702f3666eeff0a094a1.png, attachment:task-attachments-after-dark-1920.208c6c703836580b18bbf166a6f2c9b1.png, attachment:task-attachments-after-dark-390.e168665dede10a977dd96f1781216b00.png, attachment:task-attachments-after-light-1440.097d09a1d7bd4f205407c44ad3411507.png, attachment:task-attachments-after-light-1920.78bcc414df8f351c40b08c5879879d81.png, attachment:task-attachments-after-light-390.8524491c2fca8d19c266eaced0e9228f.png, attachment:task-attachments-before-dark-1440.9e4988cc81cc25601e964c41ae9976dc.png, attachment:task-attachments-before-dark-1920.4cb69966200dea0b0cd123b4579ec39d.png, attachment:task-attachments-before-dark-390.94a1cf19ffc843de7ad7c654099e0ef4.png, attachment:task-attachments-before-light-1440.0b50487677fe1f712bb813510e4d3661.png, attachment:task-attachments-before-light-1920.78bcc414df8f351c40b08c5879879d81.png, attachment:task-attachments-before-light-390.3f93def05309a09130a4e3b3343b730a.png, attachment:task-references-after-dark-1440.725400932d7abf57ce6dcc40659ee904.png, attachment:task-references-after-dark-1920.b93227ef1fb26c501cd9fe24b960e066.png, attachment:task-references-after-dark-390.769e66faa5cca1f0a0a0592cdd2ad153.png, attachment:task-references-after-light-1440.39ad843ffaafd25e9e3444548784350a.png, attachment:task-references-after-light-1920.af89a704d7e67f8f64fa34e33747f80c.png, attachment:task-references-after-light-390.8afa63e533d838216472fb05880943e0.png, attachment:task-references-before-dark-1440.0a92a982b89e36759f1b5f1673c2d54b.png, attachment:task-references-before-dark-1920.0e3646806fd016760353474310f9b018.png, attachment:task-references-before-dark-390.769e66faa5cca1f0a0a0592cdd2ad153.png, attachment:task-references-before-light-1440.39656ff7e6b7174f23867c70310d7abd.png, attachment:task-references-before-light-1920.765fb5e9fdc55dbe32fda7d737a9e96b.png, attachment:task-references-before-light-390.8afa63e533d838216472fb05880943e0.png
+- at: 2026-12-27T12:03:32.191400+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -5 lines
+- at: 2026-12-27T12:03:53.849282+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+fix_provider: claude

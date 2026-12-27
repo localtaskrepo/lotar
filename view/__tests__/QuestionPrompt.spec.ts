@@ -31,4 +31,20 @@ describe('QuestionPrompt', () => {
         expect(wrapper.get('[data-option="a"]').classes()).toContain('primary')
         expect(wrapper.get('[data-option="b"]').classes()).not.toContain('primary')
     })
+
+    it.each([
+        [{ assignee: '' }, 'Free it (clears assignee)'],
+        [{ assignee: '', tags: [] }, 'Free it (clears assignee, tags)'],
+        [
+            { status: 'Done', assignee: '', priority: 'High' },
+            'Free it (sets status: Done; priority: High; clears assignee)',
+        ],
+        [{ status: 'Done', tags: ['a', 'b'] }, 'Free it (sets status: Done; tags: a, b)'],
+        [{}, 'Free it'],
+    ])('says in the tooltip what an option sets and clears: %j', (set, title) => {
+        const wrapper = mount(QuestionPrompt, {
+            props: { prompt: 'Which?', spec: { options: [{ key: 'free', label: 'Free it', set }] } },
+        })
+        expect(wrapper.get('[data-option="free"]').attributes('title')).toBe(title)
+    })
 })

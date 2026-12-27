@@ -1,0 +1,68 @@
+title: 'Recent activity on a hub shows only the server''s own repo: /api/activity/feed and /series skip the other served folders'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T12:14:22.344044+00:00
+modified: 2026-12-27T12:14:39.212328+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-1574
+  - DEV-1338
+  - DEV-2066
+description: |-
+  On a server that serves several repos (a hub), the web UI's "Recent activity" drawer shows changes from the server's own folder only. Changes in every other served repo are missing, without a hint.
+
+  ## Evidence (2026-12-27)
+
+  - `GET https://standards.pyxzl.net/api/activity/feed?limit=1000` returned 1000 entries, all `STD`, from 2026-12-23 to 2026-12-27. In that same period `?project=QIS` has at least 1000 entries and `?project=GLIT` 176.
+  - Scratch hub with three repos (projects `MAI`, `ALP`, `BET`, served from the first): `/api/activity/feed` returned `[]`, `?project=ALP` returned the `ALP` changes. `/api/activity/series` without a project also counted the first repo only.
+
+  ## Cause
+
+  - `crates/lotar-lib/src/routes/activity.rs`: both routes take one folder from `resolve_repo_tasks_paths()` and read only that git repo.
+  - `view/components/ActivityDrawer.vue` sends no project, so it always gets this short answer.
+  - `crates/lotar-lib/src/routes/hub.rs` has `unscoped()` and `roots()` for reads over every folder; `routes/insights.rs` uses `unscoped()` already. Same kind of bug as DEV-1574 (the waiting-for-you badge).
+
+  ## Done when
+
+  - A failing test comes first: a hub with two repos, both with committed ticket changes, asked without `project`.
+  - `/api/activity/feed` without `project` returns changes from every served repo, newest first, with `limit` applied to the merged list.
+  - `/api/activity/series` without `project` counts every served repo, and merges equal keys (same author or day) into one row.
+  - With `project`, and on a server with one folder, the answers stay as they are now.
+  - Two served folders in the same git repo don't list a change twice.
+  - The "Recent activity" drawer on a hub shows changes from a repo other than the server's own.
+  - `docs/help/api-quick-reference.md` and `docs/openapi.json` say what a request without `project` covers on a hub.
+  - The time of an unscoped feed request on the standards server is measured before and after, and noted here (DEV-1338 made this route fast).
+tags:
+- hub
+- spare
+history:
+- at: 2026-12-27T12:14:23.249099+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1338"]}'
+- at: 2026-12-27T12:14:23.971995+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T12:14:33.590432+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2066"]}'
+- at: 2026-12-27T12:14:39.027934+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: hub
+    new: hub, spare
+- at: 2026-12-27T12:14:39.212328+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

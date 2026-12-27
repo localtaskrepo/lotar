@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T10:43:20.783611+00:00
-modified: 2026-12-27T11:29:46.422157+00:00
+modified: 2026-12-27T12:03:39.918181+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -109,6 +109,57 @@ comments:
       reason: merge runs them
     next: Merge e05c96117
   job: job-20261227T112642.292Z-17
+- date: 2026-12-27T12:03:38.729878+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the check `npm run -s test:agent` failed, and again when rerun on its own (full output: `/Users/mallox/Development/@localtaskrepo/lotar/.tasks/@agent-logs/job-20261227T112949.023Z-18.check-2.log`, first run: `/Users/mallox/Development/@localtaskrepo/lotar/.tasks/@agent-logs/job-20261227T112949.023Z-18.check-1.log`):
+    ```
+      stderr ───
+
+        thread 'host::tests::hung_ssh_and_t3_calls_end_at_their_limit' (623421796) panicked at crates/lotar-agent-t3/src/host.rs:255:9:
+        Down("dyson doesn't answer over ssh: nothing within 300 ms, so ssh was stopped")
+        note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+      Cancelling due to test failure: 9 tests still running
+    ────────────
+         Summary [ 111.986s] 1653/4740 tests run: 1652 passed (1 slow), 1 failed, 0 skipped
+            FAIL [   1.162s] (1644/4740) lotar-agent-t3 host::tests::hung_ssh_and_t3_calls_end_at_their_limit
+      stdout ───
+
+        running 1 test
+        test host::tests::hung_ssh_and_t3_calls_end_at_their_limit ... FAILED
+
+        failures:
+
+        failures:
+            host::tests::hung_ssh_and_t3_calls_end_at_their_limit
+
+        test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 50 filtered out; finished in 1.15s
+
+      stderr ───
+
+        thread 'host::tests::hung_ssh_and_t3_calls_end_at_their_limit' (623421796) panicked at crates/lotar-agent-t3/src/host.rs:255:9:
+        Down("dyson doesn't answer over ssh: nothing within 300 ms, so ssh was stopped")
+        note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+    warning: 3087/4740 tests were not run due to test failure (run with --no-fail-fast to run all tests, or run with --max-fail)
+    error: test run failed
+    ```
+
+    - Rebased `agent/DEV-2055` onto `main` (`8dbffd44cfe4`): `17e4a7174556`
+    - Ran the checks here, under the machine's check lock: lost GitHub while the CI run https://github.com/localtaskrepo/lotar/actions/runs/52101849391 ran
+    - The check `npm run -s lint:agent` passed
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: failed
+      reason: first run
+    - command: npm run -s test:agent
+      result: failed
+      reason: rerun
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A823732ce25d194c0172e1936eb86f7b074891a19c4439b72ff870443fc85c720
 - attachment: board-before-dark-1440.777358973496e7eab9e9988c29f29870.png
@@ -148,6 +199,7 @@ references:
 - attachment: panel-after-light-1920.d208b3481d235c4b79a4a5e41241445e.png
 - attachment: panel-after-light-390.d6a9a0451a71e8ec0a245b41a623b39a.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaa8b633ee6697b66d5c80e55a341e31c4c1db2785e9e576bfcbd85f3ea5678df
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4373445ab26bc87d771143c80d92699ebbbf1377a8be9412c3d59225bf64c4cb
 description: |-
   An option that clears a field, such as `set: { assignee: '' }`, shows the tooltip `Free it (sets assignee: )`. It doesn't say that the field is cleared.
 
@@ -250,4 +302,9 @@ history:
   - field: tags
     old: agent, spare, ui, review-passed
     new: agent, spare, ui
+- at: 2026-12-27T12:03:39.918181+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4373445ab26bc87d771143c80d92699ebbbf1377a8be9412c3d59225bf64c4cb
 fix_provider: claude

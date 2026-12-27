@@ -3,9 +3,9 @@ status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@fix'
 created: 2026-12-27T11:21:55.867100+00:00
-modified: 2026-12-27T11:46:37.445627+00:00
+modified: 2026-12-27T12:12:37.328039+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -45,8 +45,36 @@ comments:
       reason: the merge runs them
     next: Review, then merge
   job: job-20261227T112225.769Z-9
+- date: 2026-12-27T12:12:28.206474+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - On a two-folder hub, `GET /api/tasks/get?task_id=1` returns 400 “A hub request needs a fully qualified task ID or project prefix”. Changing only the value to `FIRST-1` gives the required `Unknown parameter 'task_id': use id, project, include_deleted`. The name is wrong in both.
+    - `/api/tasks/history?id=1&porject=SECOND` also hides the typo. `crates/lotar-lib/src/web_server/http.rs:314` runs hub routing first. `crates/lotar-lib/src/routes/hub.rs:158,199` treats numeric IDs as routing inputs before `routes/tasks/crud.rs:226` can check names.
+    - Run the shared fixed-GET name check before routing errors. Keep the six task-filter reads exempt. Cover both cases in `crates/lotar-lib/tests/dev2058_unknown_query_params_test.rs`.
+    - Reviewed `03b547389` against `main`, related tickets, callers, OpenAPI, help and pre-fix failures. Main's newer task-move docs merge cleanly. Worktree setup, lint, 766 targeted Rust tests and changed specs passed. Full suites reserved for merge.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev (78 modules, routes, web_server, OpenAPI)
+      result: passed
+      reason: 766 tests
+    - command: npm run test:changed
+      result: passed
+      reason: includes 178 smoke tests
+    - command: two-folder hub unknown parameter messages
+      result: failed
+      reason: numeric ID masks unknown name
+    - command: full suites
+      result: not_run
+      reason: merge only
+    next: Validate fixed GET parameter names before hub routing and add a two-folder regression test.
+  job: job-20261227T114637.701Z-20
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A920a5fbf8122e7ed32b0e3f70311b0c95e06d1b6b49bed84d64f95b83fb1ea43
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A15326d4beff9ec5f4d81d76177f8908930c4ea5f2379837eea17e1be312b3eee
 description: |-
   Several REST read endpoints ignore a query parameter they don't know. A misspelled `project` then returns every project's data with a 200. Found in the spare pass DEV-2054 with `0.18.0-next.59`, in a scratch workspace with projects AB and CD:
 
@@ -72,6 +100,7 @@ description: |-
   - [x] `docs/help/api-quick-reference.md` says it, and `docs/openapi.json` lists the parameters and the 400.
 tags:
 - spare
+- review-returned
 history:
 - at: 2026-12-27T11:21:57.054258+00:00
   actor: claude
@@ -134,4 +163,24 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-27T12:09:54.096548+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A15326d4beff9ec5f4d81d76177f8908930c4ea5f2379837eea17e1be312b3eee
+- at: 2026-12-27T12:12:28.493571+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-blocked
+- at: 2026-12-27T12:12:37.328039+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: spare, review-blocked
+    new: spare, review-returned
 fix_provider: claude

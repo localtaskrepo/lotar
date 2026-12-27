@@ -1,11 +1,10 @@
 title: lotar task move --status Done passes a refusal rule that refuses lotar status Done
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T05:08:44.927723+00:00
-modified: 2026-12-27T11:33:55.261751+00:00
+modified: 2026-12-27T12:14:33.589839+00:00
 effort: 2.24pt
 relationships:
   depends_on:
@@ -20,6 +19,9 @@ relationships:
   - DEV-2046
   - DEV-2044
   - DEV-2057
+  - DEV-1523
+  - DEV-2063
+  - DEV-2066
 comments:
 - date: 2026-12-27T05:27:41.242519+00:00
   author: claude
@@ -121,11 +123,50 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52088224824'
     next: The merge agent takes over in a new session
+- date: 2026-12-27T12:03:24.520989+00:00
+  author: claude
+  text: |-
+    Merged and pushed: DEV-1992 is on `main` as `19a673efa`.
+
+    - **Conflict:** `docs/help/task.md`, `### move`. Main (DEV-2027) added a sentence on relationship conditions and this branch added one on refusal rules, in neighbouring bullets. I kept both.
+    - **Race with main:** main moved on 6 times while CI ran. Each rebase after the first was clean, and every CI run passed: runs `52090125485`, `52091858576`, `52094535482`, `52097467443`, `52099280238`, `52101186853`, `52103290099`. The last one tested `31c239476`, which then fast-forwarded main.
+    - **`.tasks`:** pending ticket files in the main checkout were amended into the commit, giving `19a673efa`.
+    - **Trust:** not needed, as no rule or config files changed.
+    - **Push:** `ff88ad86f..19a673efa` to `origin/main`. The first try dropped the connection and the second went through.
+    - **Follow-ups:** none. The fix and review comments left no next steps.
+  report:
+    commits:
+    - hash: 19a673efa
+      what: DEV-1992 refusal rules also stop lotar task move (with --dry-run, REST, MCP); pending .tasks files amended in
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/52103290099 on 31c239476
+    - command: npm run -s test:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/52103290099 on 31c239476
+    - command: npm run -s smoke
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/52103290099 on 31c239476
+    next: 'None: delivery runs from the completion rule'
+  job: job-20261227T090233.150Z-59
+- date: 2026-12-27T12:06:03.142873+00:00
+  author: automation
+  text: DEV-1992 is on main (`@localtaskrepo/lotar` at `19a673efa`, `step lotar` at `19a673efa`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 19a673efac505483e8443b45cacea65cd1ce374a
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0c25eaabde9dadbdb9361b657ed9ec46382fa7663cde6cb7c122f807289f4e84
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aac39a56e89d198c55340fe4dcc6dd671d4abea20a9e32704bbe4d4e93be5595e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9783edd21ee26f2301c9f35af2bcaa9115a1fdd386f30d5b5dcb1982b3624c01
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A55eda0fa92093f181e81816016227137ddf20a4e265e31514374bf9cf251e423
+releases:
+- 34
 description: |-
   `lotar task move` can set a status that a refusal rule (`on.updating.refuse` in `automation.yml`) forbids. The section "Refusing a change" in `docs/help/automation.md` says every change goes through these rules, so a rule such as "work must be on main before Done" can be passed by accident with a move.
 
@@ -324,4 +365,53 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2057"]}'
+- at: 2026-12-27T12:03:40.461318+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, live-pending
+- at: 2026-12-27T12:06:02.847379+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T12:06:03.374467+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T12:06:03.870864+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-pending
+    new: cli, spare, live-closing
+- at: 2026-12-27T12:06:05.373225+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T12:06:10.887749+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T12:06:11.142839+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-closing
+    new: cli, spare
+- at: 2026-12-27T12:09:25.557667+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2063"]}'
+- at: 2026-12-27T12:14:33.589839+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2066"]}'
 fix_provider: claude

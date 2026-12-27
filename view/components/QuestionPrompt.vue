@@ -77,10 +77,18 @@ function isHighlighted(key: string): boolean {
 function optionTitle(option: QuestionOption): string {
   const set = option.set
   if (!set) return option.label
-  const parts = Object.entries(set).map(
-    ([field, value]) => `${field}: ${Array.isArray(value) ? value.join(', ') : value}`,
-  )
-  return `${option.label} (sets ${parts.join('; ')})`
+  const sets: string[] = []
+  const clears: string[] = []
+  for (const [field, value] of Object.entries(set)) {
+    const text = Array.isArray(value) ? value.join(', ') : value
+    if (text) sets.push(`${field}: ${text}`)
+    else clears.push(field)
+  }
+  const effects = [
+    ...(sets.length ? [`sets ${sets.join('; ')}`] : []),
+    ...(clears.length ? [`clears ${clears.join(', ')}`] : []),
+  ]
+  return effects.length ? `${option.label} (${effects.join('; ')})` : option.label
 }
 
 function pick(key: string) {

@@ -1,15 +1,37 @@
 title: 'MCP and REST sprint_add, release_add and automation run change every ticket for query ''-asignee:bob'': a misspelled excluded filter leaves nothing out, without a message'
-status: Todo
+status: Blocked
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-27T11:59:11.987015+00:00
-modified: 2026-12-27T11:59:19.511148+00:00
+modified: 2026-12-27T12:04:39.353968+00:00
 effort: 2.22pt
 relationships:
+  depends_on:
+  - DEV-2063
   related:
   - DEV-2063
   - DEV-2057
+comments:
+- date: 2026-12-27T12:04:32.648250+00:00
+  author: claude
+  text: |-
+    Waits for DEV-2063; nothing changed yet, no commit.
+
+    - The check to share, `refuse_misspelled`, is only on `agent/DEV-2063`, as a WIP commit (`5c36c2cb9`) its agent is still working on. That branch builds on DEV-2057, which is in the merge step.
+    - Building on it now would copy unfinished code, and the ticket says to share it.
+
+    Plan, from reading that branch (nothing run):
+
+    - `refuse_misspelled` in `cli/handlers/selection.rs` needs an `OutputRenderer` only to log. Move the refusal and its text into `services/filter_hints.rs`, with the `on_error` callback `workspace_hints` already takes; the CLI, MCP and REST call it there.
+    - `ReleaseService::selected_tasks` is in crate `lotar-tasks` and `run_manual` in `lotar-agent`, while `filter_hints` is in `lotar-lib`. So check in the MCP and REST handlers, before they call those two.
+    - Tests first: MCP `sprint_add`, REST `/api/releases/add` and `/api/automation/run`.
+  report:
+    next: 'Once DEV-2063 is on main: rebase agent/DEV-2068, write the failing tests, then share the check with MCP and REST'
+  job: job-20261227T120341.286Z-19
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0fcde24adac2417ced2d36e7c7bb089c3e727abbe17d16c9cf699cf13a434b79
 description: |-
   The CLI refuses a `--select` that excludes a misspelled filter (DEV-2063). The same selection over MCP and REST is still accepted and changes every ticket. Found by reading the code while working on DEV-2063, not run.
 
@@ -27,9 +49,56 @@ description: |-
   - [ ] `docs/help/mcp-tools.md` and `docs/openapi.json` say it.
 tags:
 - spare
+- waits
 history:
 - at: 2026-12-27T11:59:19.511148+00:00
   actor: claude
   changes:
   - field: effort
     new: 2.22pt
+- at: 2026-12-27T12:00:49.537666+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: ''
+- at: 2026-12-27T12:00:49.930130+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-27T12:00:50.458097+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T12:04:08.705112+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T12:04:10.715877+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0fcde24adac2417ced2d36e7c7bb089c3e727abbe17d16c9cf699cf13a434b79
+- at: 2026-12-27T12:04:31.770932+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2063"]}'
+- at: 2026-12-27T12:04:32.373322+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, waits
+- at: 2026-12-27T12:04:39.353968+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+fix_provider: claude
