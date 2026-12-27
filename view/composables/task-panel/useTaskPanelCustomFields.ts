@@ -47,14 +47,18 @@ export function useTaskPanelCustomFields(options: UseTaskPanelCustomFieldsOption
     const customFields = reactive<CustomFieldsMap>({})
     const customFieldKeys = reactive<CustomFieldKeysMap>({})
     const newField = reactive<NewFieldState>({ key: '', value: '' })
-    // Raw (non-string) JSON values loaded from the task, keyed by field name.
-    // Untouched values are resent verbatim so replace-all custom_fields
-    // patches never degrade numbers/booleans/objects to their string form.
+    // Raw JSON values loaded from the task, keyed by field name. Untouched
+    // values are resent verbatim so replace-all custom_fields patches never
+    // degrade numbers/booleans/objects to their string form, nor drop an
+    // empty value the task already stores.
     const rawCustomFieldValues: Record<string, unknown> = {}
     // DEV-102: the task's persisted custom_fields snapshot (raw values) as
     // last applied from the server. Blur commits that would resend exactly
     // this map are skipped; null means "no baseline yet" (defer to server).
     let appliedTaskCustomFields: Record<string, unknown> | null = null
+    // The map of the running save: until it settles, edits compare against it,
+    // so undoing a value that is still being saved is sent too.
+    let savingCustomFields: Record<string, unknown> | null = null
 
     const displayValue = (value: unknown): string => (value === undefined || value === null ? '' : displayText(value))
 
@@ -96,7 +100,13 @@ export function useTaskPanelCustomFields(options: UseTaskPanelCustomFieldsOption
                 return
             }
             const raw = rawCustomFieldValues[target]
-            out[target] = raw !== undefined && displayValue(raw) === value ? raw : value
+            if (raw !== undefined && displayValue(raw) === value) {
+                out[target] = raw
+            } else if (value.trim()) {
+                out[target] = value
+            }
+            // DEV-1997: any other blank row is a configured field the task
+            // lacks, or a cleared one: neither is saved.
         })
         return out
     }
@@ -110,22 +120,20 @@ export function useTaskPanelCustomFields(options: UseTaskPanelCustomFieldsOption
         // Skip only when the would-be replace-all map structurally equals
         // the task's persisted values; without a baseline (task not yet
         // applied) the patch is deferred to the server.
-        if (appliedTaskCustomFields && customFieldValuesEqual(next, appliedTaskCustomFields)) {
+        const baseline = savingCustomFields ?? appliedTaskCustomFields
+        if (baseline && customFieldValuesEqual(next, baseline)) {
             return
         }
-        await options.applyPatch({ custom_fields: next })
+        savingCustomFields = next
+        try {
+            await options.applyPatch({ custom_fields: next })
+        } finally {
+            if (savingCustomFields === next) savingCustomFields = null
+        }
     }
 
     const customFieldsDirty = () => {
-        if (!appliedTaskCustomFields) return false
-        const next = buildCustomFields()
-        const base = appliedTaskCustomFields
-        for (const key of new Set([...Object.keys(next), ...Object.keys(base)])) {
-            // Configured fields the task lacks show as empty inputs.
-            if (next[key] === '' && !Object.prototype.hasOwnProperty.call(base, key)) continue
-            if (!customFieldValuesEqual(next[key], base[key])) return true
-        }
-        return false
+        return !!appliedTaskCustomFields && !customFieldValuesEqual(buildCustomFields(), appliedTaskCustomFields)
     }
 
     const addField = async () => {
@@ -152,6 +160,7 @@ export function useTaskPanelCustomFields(options: UseTaskPanelCustomFieldsOption
         Object.keys(customFieldKeys).forEach((key) => removeKey(customFieldKeys, key))
         Object.keys(rawCustomFieldValues).forEach((key) => removeKey(rawCustomFieldValues, key))
         appliedTaskCustomFields = null
+        savingCustomFields = null
         newField.key = ''
         newField.value = ''
     }
@@ -191,7 +200,8 @@ export function useTaskPanelCustomFields(options: UseTaskPanelCustomFieldsOption
         Object.entries(defaults).forEach(([key, value]) => {
             const trimmedKey = (key || '').trim()
             if (!trimmedKey) return
-            if (customFields[trimmedKey] === undefined) {
+            // A configured field already has its empty row here.
+            if (!customFields[trimmedKey]) {
                 customFields[trimmedKey] = value === undefined || value === null ? '' : displayText(value)
             }
             if (!customFieldKeys[trimmedKey]) {
@@ -210,9 +220,7 @@ export function useTaskPanelCustomFields(options: UseTaskPanelCustomFieldsOption
             if (!targetKey) return
             customFields[targetKey] = displayValue(value)
             customFieldKeys[targetKey] = targetKey
-            if (value !== null && value !== undefined && typeof value !== 'string') {
-                rawCustomFieldValues[targetKey] = value
-            }
+            rawCustomFieldValues[targetKey] = value
         })
         ensureConfiguredCustomFields()
     }

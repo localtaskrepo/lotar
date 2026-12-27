@@ -285,8 +285,8 @@ describe('TaskPanel with real config and persistence', () => {
             reporter: 'B-reporter',
             assignee: 'B-owner',
             tags: ['B-tag'],
-            custom_fields: { product: '' },
         })
+        expect(api.addTask.mock.calls[0]![0].custom_fields).toEqual({})
         // DEV-104: sprint memberships are global (cross-project), so the B config
         // reload keeps the draft's sprint destination instead of dropping it.
         expect(api.addTask.mock.calls[0]![0].sprints).toEqual([42])

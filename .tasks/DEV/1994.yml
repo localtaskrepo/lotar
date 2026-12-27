@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T05:27:12.086548+00:00
-modified: 2026-12-27T05:53:25.185927+00:00
+modified: 2026-12-27T06:14:17.790246+00:00
 effort: 2.23pt
 relationships:
   related:
@@ -55,6 +55,30 @@ comments:
     - **UI:** the diff changes no pages, components or styles, and the ticket has no `ui` tag, so I took no screenshots.
     - **Minor, not filed:** the stated known limit is still there. A commit that adds a ticket's new file but leaves out the change to its old file in a nested folder lists the ticket's history again. Real commits of a move or archive include both files.
   job: job-20261227T053441.067Z-21
+- date: 2026-12-27T06:14:16.871771+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1994` is in `main`.
+
+    - Rebased `agent/DEV-1994` onto `main` (`8d2bd8c3487a`): `c421e68d7bff`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 21 min on `c421e68d7bff`: https://github.com/localtaskrepo/lotar/actions/runs/52065414801
+    - Fast-forwarded `main` to `c421e68d7bff`
+    - Amended the pending `.tasks` changes into the merged commit: `4b7fdc28fae0`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 4b7fdc28f
+      what: DEV-1994 Activity feed lists a ticket's whole history again when it is archived or moved to another project, and a move twice
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52065414801'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52065414801'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52065414801'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aba393d5d9dfe80857c257e1716b34e1ca6516e4134e50c040966431f24ff1e4c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abc88ce25430a531480138ce9a0aa619590d148a20bba30f571131c3f397460d7
@@ -84,7 +108,7 @@ description: |-
 tags:
 - web
 - spare
-- job-paused
+- live-pending
 history:
 - at: 2026-12-27T05:27:14.477408+00:00
   actor: claude
@@ -161,4 +185,10 @@ history:
   - field: tags
     old: web, spare
     new: web, spare, job-paused
+- at: 2026-12-27T06:14:17.790246+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: web, spare, job-paused
+    new: web, spare, live-pending
 fix_provider: claude

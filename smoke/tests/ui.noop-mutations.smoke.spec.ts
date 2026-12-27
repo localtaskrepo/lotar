@@ -1,7 +1,8 @@
 import fs from 'fs-extra';
 import path from 'node:path';
 import { describe, it } from 'vitest';
-import { stringify } from 'yaml';
+import type { Locator } from '@playwright/test';
+import { parse, stringify } from 'yaml';
 import { startLotarServer } from '../helpers/server.js';
 import { html5DragAndDrop, withPage } from '../helpers/ui.js';
 import { SmokeWorkspace } from '../helpers/workspace.js';
@@ -207,6 +208,96 @@ describe.concurrent('UI no-op mutations (DEV-102)', () => {
                     // Once the edit persisted, a late no-op request would be a second POST.
                     expect(posts).toHaveLength(1);
                     expect(posts[0]!.body).toContain('Edited');
+                });
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
+
+    it('panel saves only custom fields that have a value (DEV-1997)', async ({ expect }) => {
+        const task = (title: string, custom_fields?: Record<string, string>) =>
+            stringify({
+                title,
+                status: 'Todo',
+                priority: 'Low',
+                type: 'Task',
+                created: '2026-09-01T00:00:00Z',
+                modified: '2026-10-01T00:00:00Z',
+                ...(custom_fields ? { custom_fields } : {}),
+            });
+        const workspace = await SmokeWorkspace.create({
+            name: 'panel-empty-fields-',
+            seedFiles: {
+                '.tasks/config.yml': '{}\n',
+                '.tasks/PEF/config.yml': stringify({
+                    project_name: 'Empty fields',
+                    issue: { states: ['Todo', 'Done'], priorities: ['Low', 'Medium'], types: ['Task'] },
+                    custom_fields: ['zone', 'area', 'team'],
+                }),
+                '.tasks/PEF/1.yml': task('Has one field', { zone: 'eu' }),
+                '.tasks/PEF/2.yml': task('Has no fields'),
+            },
+        });
+        try {
+            const server = await startLotarServer(workspace);
+            try {
+                const fieldsOf = async (id: string) => {
+                    const yaml = parse(await workspace.readTaskYaml(id)) as { custom_fields?: Record<string, unknown> };
+                    return yaml.custom_fields ?? {};
+                };
+                const valueInput = async (panel: Locator, name: string) => {
+                    const names = panel.locator('.task-panel__custom-row input[placeholder="Field name"]');
+                    const readNames = () =>
+                        names.evaluateAll((nodes) => nodes.map((node) => (node as HTMLInputElement).value));
+                    await expect.poll(async () => (await readNames()).sort()).toEqual(['area', 'team', 'zone']);
+                    return panel
+                        .locator('.task-panel__custom-row input[placeholder="Value"]')
+                        .nth((await readNames()).indexOf(name));
+                };
+
+                await withPage(`${server.url}/task/PEF-1`, async (page) => {
+                    const panel = page.locator('.task-panel');
+                    const zone = await valueInput(panel, 'zone');
+                    await expect.poll(() => zone.inputValue()).toBe('eu');
+                    const posts = trackMutationPosts(page);
+                    const file = workspace.getTaskFilePath('PEF-1');
+                    const before = await fileState(file);
+
+                    await zone.click();
+                    await page.keyboard.press('Tab');
+                    expect(posts).toEqual([]);
+                    expect(await fileState(file)).toEqual(before);
+
+                    // Clearing the field removes it; a late no-op save would be a second POST.
+                    await zone.fill('');
+                    await zone.blur();
+                    await expect.poll(() => fieldsOf('PEF-1')).toEqual({});
+                    expect(posts.map((post) => post.path)).toEqual(['/api/tasks/update']);
+                });
+
+                await withPage(`${server.url}/task/PEF-2`, async (page) => {
+                    const panel = page.locator('.task-panel');
+                    const zone = await valueInput(panel, 'zone');
+                    // Without any value the section starts collapsed.
+                    await panel.locator('summary', { hasText: 'Custom fields' }).click();
+                    await zone.fill('us');
+                    await zone.blur();
+                    await expect.poll(() => fieldsOf('PEF-2')).toEqual({ zone: 'us' });
+                });
+
+                await withPage(`${server.url}/?project=PEF`, async (page) => {
+                    await page.getByTestId('global-new-task').click();
+                    const panel = page.getByRole('dialog', { name: 'Create task', exact: true });
+                    await valueInput(panel, 'zone');
+                    await panel.locator('input[placeholder="Title"]').fill('Created in the panel');
+                    const create = panel.getByRole('button', { name: 'Create task', exact: true });
+                    await expect.poll(() => create.isEnabled()).toBe(true);
+                    await create.click();
+                    await expect.poll(() => fs.pathExists(workspace.getTaskFilePath('PEF-3'))).toBe(true);
+                    expect(await fieldsOf('PEF-3')).toEqual({});
                 });
             } finally {
                 await server.stop();

@@ -1,6 +1,8 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { computed, ref } from 'vue'
 import TaskPanel from '../components/TaskPanel.vue'
+import { useTaskPanelCustomFields } from '../composables/task-panel/useTaskPanelCustomFields'
 
 // DEV-54 UI regression coverage: atomic create status, per-task serialized and
 // coalesced autosaves, failed-save reconciliation, nullable clears, and custom
@@ -414,9 +416,7 @@ describe('TaskPanel custom field JSON preservation', () => {
     })
 
     it('treats a string edit of a numeric-looking value as a real change', async () => {
-        // All configured fields must exist on the task so the editor's built
-        // replace-all map equals the persisted baseline (ensure-added empty
-        // configured fields would themselves be a real additive change).
+        // Empty values the task already stores stay when another field changes.
         currentTask = task('A-1', 'A-1', {
             custom_fields: { product: '', points: 42, meta: '', active: '' },
         })
@@ -438,6 +438,97 @@ describe('TaskPanel custom field JSON preservation', () => {
             meta: '',
             active: '',
         })
+    })
+})
+
+describe('TaskPanel empty custom fields (DEV-1997)', () => {
+    async function openTask(custom_fields: Record<string, unknown>) {
+        currentTask = task('A-1', 'A-1', { custom_fields })
+        const wrapper = panel('A-1')
+        await flushPromises()
+        api.updateTask.mockClear()
+        return wrapper
+    }
+
+    function rowFor(wrapper: VueWrapper, name: string) {
+        const row = wrapper
+            .findAll('.task-panel__custom-row')
+            .find((candidate) => (candidate.find('input').element as HTMLInputElement).value === name)
+        expect(row, `row for ${name}`).toBeDefined()
+        return row!.findAll('input')[1]!
+    }
+
+    async function edit(wrapper: VueWrapper, name: string, value: string) {
+        const input = rowFor(wrapper, name)
+        await input.setValue(value)
+        await input.trigger('blur')
+        await flushPromises()
+    }
+
+    const sentFields = () => api.updateTask.mock.calls.map((call) => call[1].custom_fields)
+
+    it('sends nothing when a field is left untouched and the task lacks configured fields', async () => {
+        const wrapper = await openTask({ product: 'Core' })
+        for (const name of ['product', 'points', 'meta', 'active']) await rowFor(wrapper, name).trigger('blur')
+        await flushPromises()
+        expect(api.updateTask).not.toHaveBeenCalled()
+    })
+
+    it('saves only the edited field and keeps a row for each configured one', async () => {
+        const wrapper = await openTask({})
+        await edit(wrapper, 'product', 'us')
+        expect(sentFields()).toEqual([{ product: 'us' }])
+        for (const name of ['points', 'meta', 'active']) {
+            expect((rowFor(wrapper, name).element as HTMLInputElement).value).toBe('')
+        }
+    })
+
+    it.each(['', '  '])('removes a field cleared to %j and keeps the others as stored', async (blank) => {
+        const wrapper = await openTask({ product: 'eu', points: 42, meta: '', active: [true, 1] })
+        await edit(wrapper, 'product', blank)
+        expect(sentFields()).toEqual([{ points: 42, meta: '', active: [true, 1] }])
+        expect((rowFor(wrapper, 'product').element as HTMLInputElement).value).toBe('')
+    })
+
+    it('still clears a new value while its first save is running', async () => {
+        const wrapper = await openTask({})
+        const first = deferred()
+        api.updateTask.mockImplementationOnce(() => first.promise)
+        await edit(wrapper, 'product', 'us')
+        await edit(wrapper, 'product', '')
+        first.resolve(task('A-1', 'A-1', { custom_fields: { product: 'us' } }))
+        await flushPromises()
+        expect(sentFields()).toEqual([{ product: 'us' }, {}])
+        expect((rowFor(wrapper, 'product').element as HTMLInputElement).value).toBe('')
+    })
+
+    it.each([
+        ['none without a value', {}, {}],
+        ['the filled one', { points: '3' }, { points: '3' }],
+    ])('creates a task with %s', async (_name, values, saved) => {
+        const wrapper = panel()
+        await flushPromises()
+        const vm = wrapper.vm as any
+        vm.form.title = 'New'
+        for (const [name, value] of Object.entries(values)) await rowFor(wrapper, name).setValue(value)
+        await vm.handleSubmit()
+        await flushPromises()
+        expect(api.addTask).toHaveBeenCalledTimes(1)
+        expect(api.addTask.mock.calls[0]![0].custom_fields).toEqual(saved)
+    })
+
+    it('saves default values of configured and other fields on create', () => {
+        const fields = useTaskPanelCustomFields({
+            mode: computed(() => 'create' as const),
+            ready: ref(true),
+            suppressWatch: ref(false),
+            configCustomFields: ref(['zone', 'area']),
+            applyPatch: vi.fn(),
+        })
+        fields.ensureConfiguredCustomFields()
+        fields.applyDefaultsFromConfig({ zone: 'eu', team: 'core' })
+        expect(fields.buildCustomFields()).toEqual({ zone: 'eu', team: 'core' })
+        expect(Object.keys(fields.customFields)).toEqual(['zone', 'area', 'team'])
     })
 })
 
