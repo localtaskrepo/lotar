@@ -4,7 +4,7 @@ priority: Low
 type: Chore
 reporter: claude
 created: 2026-12-27T05:47:00.433114+00:00
-modified: 2026-12-27T06:26:06.242780+00:00
+modified: 2026-12-27T07:25:01.940549+00:00
 effort: 1.70pt
 relationships:
   related:
@@ -12,6 +12,7 @@ relationships:
   - DEV-1999
   - DEV-1465
   - DEV-1523
+  - DEV-2017
 comments:
 - date: 2026-12-27T06:06:07.857415+00:00
   author: claude
@@ -239,4 +240,9 @@ history:
   - field: tags
     old: tests, spare, live-closing
     new: tests, spare
+- at: 2026-12-27T07:25:01.940549+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2017"]}'
 fix_provider: claude

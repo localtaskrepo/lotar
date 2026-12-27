@@ -1,12 +1,61 @@
 title: 'Spare pass (2026-12-25T07, round 52): repo health and quality for @localtaskrepo/lotar'
-status: InProgress
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-27T07:01:58.910733+00:00
-modified: 2026-12-27T07:21:21.670316+00:00
+modified: 2026-12-27T07:25:12.602582+00:00
 effort: 1.69pt
+relationships:
+  related:
+  - DEV-123
+  - DEV-1423
+  - DEV-2001
+  - DEV-2018
+  - DEV-2019
+comments:
+- date: 2026-12-27T07:25:01.668764+00:00
+  author: claude
+  text: |-
+    Two small web UI bugs filed, both in Preferences → Startup destination; security checks are clean. No code changed.
+
+    - **DEV-2018:** with a startup page other than Tasks, a link to a filtered Tasks list opens that startup page and drops the filters.
+    - **DEV-2019:** "Remember where I left off" ignores Releases and Agents; by the code also Dependencies, Automations, Sync and Scan.
+    - **How tested:** the installed `0.18.0-next.56` in a scratch project, in headless Chromium. All main pages also opened at 1440 and 390 px without script errors or sideways overflow; I didn't click through them.
+    - **Test coverage** (CI report of `8d2bd8c34`): Rust 93.3 % of lines, UI unit tests 85.5 %. The low spots I checked didn't justify a ticket: `lotar agent queue` got tests since (DEV-2001), and the MCP agent tools have a smoke spec, which this report doesn't count.
+
+    Looked at, not filed:
+    - **Dependencies:** small npm updates, `tokio` 1.55, `notify` 9.0.1, `ureq` 3.6 and `mermaid` 13 wait for your monthly pass; TypeScript 7 is DEV-123.
+    - **`repos.ts`:** `AGENTS.md` at its 8 KB limit, `.tasks/DEV/automation.yml` 3 commits behind standards, DEV-1423 past its due date.
+
+    Not covered: REST and MCP calls, a full comparison of docs and code. I read the skills `security` and `major-upgrades` only in part and ran neither, nor `doc-drift`; `deslop` needs a code diff.
+
+    Filed: DEV-2018, DEV-2019
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: GitHub alerts (Dependabot, code scanning, secret scanning)
+      result: passed
+      reason: 0 open
+    - command: npm run lint:gates:js
+      result: passed
+      reason: 8 known unused exported types, within its limit
+    - command: node scripts/repos.ts --offline localtaskrepo/lotar
+      result: failed
+      reason: 3 known lines, named in the comment
+    - command: CI on main
+      result: not_run
+      reason: the newest commit's runs had not finished
+    - command: npm run lint, npm test, npm run smoke, scripts/scorecard.ts
+      result: not_run
+      reason: no code changed
+    next: None here; DEV-2018 and DEV-2019 wait for the planner
+  job: job-20261227T070201.713Z-6
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A728955f83dd3e3f5a36349b42417de8f2e536fd121c17f0033bf255f3b557529
 description: |-
@@ -51,3 +100,17 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A728955f83dd3e3f5a36349b42417de8f2e536fd121c17f0033bf255f3b557529
+- at: 2026-12-27T07:25:01.940865+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-1423","DEV-2001","DEV-2018","DEV-2019"]}'
+- at: 2026-12-27T07:25:12.602582+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

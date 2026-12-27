@@ -1219,7 +1219,9 @@ pub(crate) fn handle_task_list(req: JsonRpcRequest) -> JsonRpcResponse {
     let total = tasks.len();
     let start = cursor.min(total);
     let end = (start + limit).min(total);
-    let page = tasks[start..end].to_vec();
+    let mut page = tasks[start..end].to_vec();
+    // Links to moved tasks show their current IDs, as task_get does.
+    crate::storage::moves::current_relationships_in_list(&storage.root_path, [], page.iter_mut().map(|task| &mut task.relationships));
     let next_cursor = if end < total { Some(end) } else { None };
     let page_number = start.checked_div(limit).map(|q| q + 1).unwrap_or(1);
     let total_pages = if limit == 0 { 1 } else { total.div_ceil(limit).max(1) };

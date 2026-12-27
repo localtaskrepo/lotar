@@ -154,29 +154,44 @@ fn child_progress<'a>(
 /// Set `child_progress` on each task that has children: in its `children`
 /// list or naming it as their `parent`.
 pub fn attach_progress<'a>(storage: &Storage, tasks: impl IntoIterator<Item = &'a mut TaskDTO>) {
-    attach_progress_with(storage, tasks.into_iter().map(|task| (task.id.as_str(), task.relationships.children.as_slice(), &mut task.child_progress)));
+    let items: Vec<ProgressItem> = tasks.into_iter().map(|task| (task.id.as_str(), task.relationships.children.as_slice(), &mut task.child_progress)).collect();
+    if !items.is_empty() {
+        attach_scanned_progress(storage, &scan(storage), items);
+    }
 }
 
-/// Set `child_progress` on each list row that has children, after pagination
-/// so non-page tasks need neither a [`TaskDTO`] nor a progress lookup (DEV-1391).
-pub fn attach_progress_to_rows<'a>(storage: &Storage, rows: impl IntoIterator<Item = &'a mut crate::api_types::TaskListRow>) {
-    attach_progress_with(storage, rows.into_iter().map(|row| (row.id.as_str(), row.relationships.children.as_slice(), &mut row.child_progress)));
-}
-
-fn attach_progress_with<'a>(storage: &Storage, tasks: impl IntoIterator<Item = (&'a str, &'a [String], &'a mut Option<ChildProgressDTO>)>) {
-    let items: Vec<_> = tasks.into_iter().collect();
-    if items.is_empty() {
+/// Show each list row's links to moved tasks under their current IDs, as a
+/// single read does (DEV-2012), and set `child_progress` on each row that has
+/// children. After pagination, so non-page tasks need neither a [`TaskDTO`]
+/// nor a lookup (DEV-1391). One scan serves both: only a linked ID it
+/// doesn't list (moved, archived, deleted, unknown) is read, once.
+pub fn complete_rows<'a>(storage: &Storage, rows: impl IntoIterator<Item = &'a mut crate::api_types::TaskListRow>) {
+    let mut rows: Vec<_> = rows.into_iter().collect();
+    if rows.is_empty() {
         return;
     }
+    let scanned = scan(storage);
+    // Another workspace root may hold a task under a number moved away here.
+    let primary = storage.root_path.canonicalize().unwrap_or_else(|_| storage.root_path.clone());
+    let here = |entry: &Option<(TaskSummary, PathBuf)>| entry.as_ref().is_some_and(|(task, root)| task.moved_to.is_none() && *root == primary);
+    let live = scanned.1.iter().filter(|(_, entry)| here(entry)).map(|(id, _)| id.clone());
+    crate::storage::moves::current_relationships_in_list(&storage.root_path, live, rows.iter_mut().map(|row| &mut row.relationships));
+    let items = rows.into_iter().map(|row| (row.id.as_str(), row.relationships.children.as_slice(), &mut row.child_progress)).collect();
+    attach_scanned_progress(storage, &scanned, items);
+}
+
+/// A task's ID, its declared children and where its progress goes.
+type ProgressItem<'a> = (&'a str, &'a [String], &'a mut Option<ChildProgressDTO>);
+
+fn attach_scanned_progress(storage: &Storage, (named_parent, listed): &(HashMap<String, Vec<String>>, Listing), items: Vec<ProgressItem>) {
     let mut configs = ConfigCache::default();
-    let (named_parent, listed) = scan(storage);
     for (own_id, declared_children, slot) in items {
         let by_parent = named_parent.get(own_id).map(Vec::as_slice).unwrap_or_default();
         if declared_children.is_empty() && by_parent.is_empty() {
             continue;
         }
         let children = declared_children.iter().chain(by_parent).map(String::as_str).filter(|child| !crate::storage::identity::aliases_match(child, own_id));
-        *slot = child_progress(storage, children, &listed, &mut configs);
+        *slot = child_progress(storage, children, listed, &mut configs);
     }
 }
 

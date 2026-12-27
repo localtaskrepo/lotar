@@ -235,6 +235,22 @@ pub fn current_relationships(moves: &MoveResolver, relationships: &mut crate::ty
     }
 }
 
+/// [`current_relationships`] for a list's page, fast on a large project:
+/// each linked ID is read at most once, those in `live` (canonical IDs of
+/// tasks a scan of `root` just found there) not at all, and the project's
+/// folders are listed once however many linked tickets are archived.
+pub fn current_relationships_in_list<'r>(
+    root: &Path,
+    live: impl IntoIterator<Item = String>,
+    page: impl IntoIterator<Item = &'r mut crate::types::TaskRelationships>,
+) {
+    let _files = crate::storage::layout::TaskFilesMemo::open();
+    let moves = MoveResolver { root, cache: RefCell::new(live.into_iter().map(|id| (id.clone(), id)).collect()) };
+    for relationships in page {
+        current_relationships(&moves, relationships);
+    }
+}
+
 /// Give the IDs in `relationships` the letter case their tickets are stored
 /// under, each ticket once per kind. Unknown IDs and those of other repos
 /// (`<repo>:<ID>`) stay as they are, and so does an old ID of a moved ticket.

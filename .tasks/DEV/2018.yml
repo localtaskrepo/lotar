@@ -1,0 +1,80 @@
+title: 'Web UI: a link to a filtered Tasks list opens the startup destination instead and drops the filters'
+status: InProgress
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T07:24:43.285089+00:00
+modified: 2026-12-27T07:25:36.017661+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-992
+  - DEV-2019
+  - DEV-2017
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af6cf7542128fc6b39eda13c3cfa3bc1fd86cacf5f343d0b4629c2a6575cbe5d1
+description: |-
+  With Preferences → Startup destination set to anything but Tasks list, opening a Tasks link that carries a search or filters lands on the startup page and drops the filters.
+
+  Reproduced on `0.18.0-next.56` in Chromium, fresh tab each time:
+  - Startup `Boards view`, open `/?status=Todo&tags=ui`: lands on `/boards?project=AAA`. The same for `/?q=Task%201`.
+  - Startup `Remember where I left off`, Boards visited last, open `/?status=Todo`: lands on `/boards?project=AAA`.
+  - Startup `Tasks list`: the filters are kept.
+
+  So bookmarked or shared filter links break. A reload of a filtered Tasks page should take the same path (read in the code, not tried).
+
+  Cause: the first-navigation guard in `view/main.ts` redirects every `/` unless the query has `taskPanel` (added in DEV-992). `docs/help/preferences.md` says a filter given in the URL takes precedence when you open a page.
+
+  Note: the Tasks page itself writes `project` and `order` into its URL, so decide and test what a URL with only those does.
+
+  ## Done when
+  - [ ] A first open of `/` with a search or any filter in the query stays on Tasks with that query, for every startup destination, including Remember.
+  - [ ] `/` without a query still goes to the startup destination; `/?taskPanel=...` still opens the task.
+  - [ ] What `/?project=X` alone does is decided, tested and written in `docs/help/preferences.md`.
+  - [ ] A failing test comes first and covers a fixed destination and Remember.
+tags:
+- spare
+history:
+- at: 2026-12-27T07:24:44.204125+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-992"]}'
+- at: 2026-12-27T07:24:46.548369+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T07:24:48.037353+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2019"]}'
+- at: 2026-12-27T07:25:01.941011+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2017"]}'
+- at: 2026-12-27T07:25:18.554517+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-27T07:25:18.843201+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T07:25:34.613553+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T07:25:36.017661+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af6cf7542128fc6b39eda13c3cfa3bc1fd86cacf5f343d0b4629c2a6575cbe5d1

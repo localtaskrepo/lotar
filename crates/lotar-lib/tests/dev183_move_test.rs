@@ -379,7 +379,7 @@ fn sprints_relationships_and_search_follow_moved_tasks() {
     let check = ok(&ws, &["task", "relationships", "check"]);
     assert!(!check.contains("missing") && !check.contains("deleted"), "{check}");
     let deps = ok(&ws, &["task", "relationships", "DEV-2"]);
-    assert!(deps.contains("WEB-2") || deps.contains("DEV-1"), "{deps}");
+    assert!(deps.contains("- WEB-2") && !deps.contains("DEV-1"), "{deps}");
 
     // Searching the old ID finds the moved task, not the stub.
     let found = json_ok(&ws, &["list", "DEV-1"]);
@@ -552,4 +552,98 @@ fn record_takes_ids_in_any_case_and_repairs_a_redirect_to_a_missing_ticket() {
         fails(&ws, &["task", "move", "DEV-9", "--record", missing]);
     }
     assert_eq!(files(&ws), before);
+}
+
+/// DEV-2012: every read shows the current ID of a linked ticket that moved,
+/// each ticket once per kind, and writes nothing.
+#[test]
+fn relationships_and_lists_show_the_current_id_of_moved_links() {
+    let ws = workspace();
+    ok(&ws, &["task", "move", "DEV-1", "--to", "WEB"]);
+    ok(&ws, &["task", "move", "DEV-3", "--to", "WEB"]);
+    let file = ws.tasks.join("DEV/2.yml");
+    let mut stored = std::fs::read_to_string(&file).unwrap();
+    stored.push_str(
+        "relationships:\n  parent: DEV-1\n  duplicate_of: DEV-3\n  depends_on: [DEV-1, WEB-2, DEV-99, 'elsewhere:DEV-1']\n  blocks: [DEV-1]\n  related: [WEB-3, DEV-3]\n  children: [DEV-3]\n  fixes: [DEV-1]\n",
+    );
+    std::fs::write(&file, &stored).unwrap();
+    let expected = json!({
+        "parent": "WEB-2",
+        "duplicate_of": "WEB-3",
+        "depends_on": ["WEB-2", "DEV-99", "elsewhere:DEV-1"],
+        "blocks": ["WEB-2"],
+        "related": ["WEB-3"],
+        "children": ["WEB-3"],
+        "fixes": ["WEB-2"],
+    });
+
+    // The command sorts each kind.
+    let mut sorted = expected.clone();
+    sorted["depends_on"] = json!(["DEV-99", "WEB-2", "elsewhere:DEV-1"]);
+    assert_eq!(json_ok(&ws, &["task", "relationships", "DEV-2"])["relationships"], sorted);
+    let text = ok(&ws, &["task", "relationships", "DEV-2"]);
+    assert!(text.contains("parent: WEB-2") && text.contains("duplicate-of: WEB-3") && text.contains("- DEV-99"), "{text}");
+    assert_eq!(text.matches("- WEB-3").count(), 2, "once in related, once in children: {text}");
+    assert!(!text.contains("- DEV-1") && !text.contains("DEV-3"), "{text}");
+    let kind = json_ok(&ws, &["task", "relationships", "DEV-2", "--kind", "related"]);
+    assert_eq!(kind["relationships"], json!({"related": ["WEB-3"]}));
+    let kind = ok(&ws, &["task", "relationships", "DEV-2", "--kind", "fixes"]);
+    assert!(kind.contains("- WEB-2") && !kind.contains("DEV-1"), "{kind}");
+
+    let _env = [
+        EnvVarGuard::set("LOTAR_TASKS_DIR", ws.tasks.to_str().unwrap()),
+        EnvVarGuard::set("LOTAR_IGNORE_HOME_CONFIG", "1"),
+        EnvVarGuard::clear("LOTAR_PROJECT"),
+    ];
+    let mut api = ApiServer::new();
+    lotar::routes::initialize(&mut api);
+    let of_task =
+        |tasks: &Value| -> Value { tasks.as_array().unwrap().iter().find(|task| task["id"] == "DEV-2").expect("DEV-2 is listed")["relationships"].clone() };
+    for path in ["/api/tasks/list", "/api/tasks/list?ids=DEV-2"] {
+        let (status, body) = request(&api, path, Value::Null);
+        assert_eq!(status, 200, "{body}");
+        assert_eq!(of_task(&body["data"]["tasks"]), expected, "{path}");
+    }
+    let (_, single) = request(&api, "/api/tasks/get?id=DEV-2", Value::Null);
+    assert_eq!(single["data"]["relationships"], expected);
+
+    let call = |name: &str, arguments: Value| -> Value {
+        let line = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": arguments}}).to_string();
+        let answer: Value = serde_json::from_str(&lotar::mcp::server::handle_json_line(&line)).unwrap();
+        serde_json::from_str(answer["result"]["content"][0]["text"].as_str().unwrap()).unwrap()
+    };
+    assert_eq!(of_task(&call("task_list", json!({}))["tasks"]), expected);
+
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), stored, "a read rewrites no ticket");
+}
+
+/// DEV-2012: a list doesn't search the project's folders once per linked
+/// ticket, archived ones included.
+#[test]
+fn a_list_searches_the_folders_once_however_many_links_it_shows() {
+    use lotar::storage::layout::entries_read;
+    let ws = workspace();
+    let archived: Vec<String> = (100..140).map(|num| format!("DEV-{num}")).collect();
+    for num in 100..140 {
+        write_task(&ws.tasks.join(format!("DEV/@archive/{num}.yml")), "Old", "Done");
+    }
+    let file = ws.tasks.join("DEV/2.yml");
+    let task = std::fs::read_to_string(&file).unwrap();
+    let _env = [
+        EnvVarGuard::set("LOTAR_TASKS_DIR", ws.tasks.to_str().unwrap()),
+        EnvVarGuard::set("LOTAR_IGNORE_HOME_CONFIG", "1"),
+        EnvVarGuard::clear("LOTAR_PROJECT"),
+    ];
+    let mut api = ApiServer::new();
+    lotar::routes::initialize(&mut api);
+    let cost_of = |links: &[String]| {
+        std::fs::write(&file, format!("{task}relationships:\n  related: [{}]\n", links.join(", "))).unwrap();
+        let before = entries_read();
+        let (status, body) = request(&api, "/api/tasks/list?ids=DEV-2", Value::Null);
+        let cost = entries_read() - before;
+        assert_eq!(status, 200, "{body}");
+        assert_eq!(body["data"]["tasks"][0]["relationships"]["related"], json!(links));
+        cost
+    };
+    assert_eq!(cost_of(&archived[..1]), cost_of(&archived), "folder entries read for 1 and for 40 links");
 }

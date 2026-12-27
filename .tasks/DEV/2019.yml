@@ -1,0 +1,174 @@
+title: 'Web UI: ''Remember where I left off'' forgets Releases, Dependencies, Automations, Sync, Scan and Agents'
+status: Merging
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-27T07:24:45.771120+00:00
+modified: 2026-12-27T07:34:27.308995+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2018
+  - DEV-2017
+comments:
+- date: 2026-12-27T07:31:11.396429+00:00
+  author: claude
+  text: |-
+    "Remember where I left off" now reopens any page of the main navigation, Agents included.
+
+    - **Fix:** `view/utils/preferences.ts` checks the live `navTabs` list instead of the fixed destinations. The choices in the select are unchanged.
+    - **Missing page:** Agents remembered, then agents off: `/` opens Tasks.
+    - **Not remembered:** task pages, Preferences and unknown paths.
+    - **Tests:** `view/__tests__/startupDestination.spec.ts` (6 of 7 failed before the fix) and a browser test, `smoke/tests/ui.startup-remember.smoke.spec.ts`.
+    - **Docs:** one bullet in `docs/help/preferences.md`, Storage Notes.
+    - **Limit:** if the server takes over 1 second to report its features, the app starts without Agents, so a remembered Agents page opens Tasks that time and Tasks becomes the remembered page.
+    - **Overlap:** none with `main`. DEV-2018 changes the redirect guard in `view/main.ts` and another part of the same help page; both threads know. No screenshots: no page or style changed.
+  report:
+    commits:
+    - hash: d1bb37835
+      what: Remember stores and reopens every main navigation page
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 1916 UI unit, 2 smoke
+    - command: npm run test:smoke:agent -- ui.startup-remember
+      result: passed
+    - command: full npm test and smoke suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261227T072523.436Z-11
+- date: 2026-12-27T07:34:07.446652+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed:** commit `d1bb37835` on `agent/DEV-2019` against `main` (`e813b02c6`), plus `view/composables/useNavTabs.ts`, `view/main.ts`, `view/features/boot.ts`, `view/features/registry.ts`, `view/pages/Preferences.vue`, and related tickets `DEV-2018` / `DEV-2017`.
+    - **Correctness:** `isStartupRoutePath` in `view/utils/preferences.ts` checks `navTabs.value`, so all core and feature tabs are remembered and reopened after `startFeatures(router)` registers them; non-nav paths (`/task/:id`, `/preferences`, unknown) are ignored; missing feature tabs fall back to `/` (Tasks); fixed `STARTUP_DESTINATION_OPTIONS` are unchanged; no circular imports.
+    - **Tests & docs:** `view/__tests__/startupDestination.spec.ts` covers every `navTabs` path (core + Agents feature), ignored paths, missing page fallback, and fixed options; `smoke/tests/ui.startup-remember.smoke.spec.ts` verifies the browser flow end-to-end including Agents disabled; `docs/help/preferences.md` matches the behavior. No UI/style files changed.
+    - **Checks:** prepared worktree via `node ~/Development/standards/scripts/worktree.ts create`; reran `npm run lint`, `npm run test:changed`, and `npm run test:smoke:agent -- ui.startup-remember` — all passed with a clean working tree.
+    - **Findings:** none; no follow-up tickets filed.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run test:smoke:agent -- ui.startup-remember
+      result: passed
+    next: Merge
+  job: job-20261227T073122.924Z-15
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0857fb94c9cf60cc0f17b113569adee70c5e31c7af68f7f8e0f42f9c68fec5f7
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A304ab36cb03e92868ef88b37fd4f2f933eb069b98de4d3580d68daa887cbcc95
+description: |-
+  Preferences → Startup destination → "Remember where I left off" says it "reopens the last main section you visited", but only Tasks, Sprints, Boards, Calendar, Insights and Config are remembered.
+
+  Reproduced on `0.18.0-next.56` in Chromium:
+  - Visit Boards, then Releases, then open `/`: Boards opens, not Releases.
+  - Visit only Agents, then open `/`: Tasks opens.
+
+  Cause: `STARTUP_PATH_CHOICES` in `view/utils/preferences.ts` is built from the fixed destinations, and `storeLastVisitedStartupRoute` ignores other paths. The main navigation (`navTabs` in `view/composables/useNavTabs.ts`) also has Releases, Dependencies, Automations, Sync, Scan and the Agents tab a feature adds. No unit test covers these functions.
+
+  ## Done when
+  - [x] With Remember chosen, opening `/` reopens the last visited main navigation page, for every tab in `navTabs`, feature tabs included.
+  - [x] Task pages, Preferences and unknown paths don't change what is remembered.
+  - [x] A remembered page that no longer exists (such as Agents where agents are off) opens Tasks, not "not found".
+  - [x] The fixed choices in the list stay as they are.
+  - [x] A failing test comes first; tests cover a core tab, a feature tab and the missing page. `docs/help/preferences.md` agrees.
+tags:
+- spare
+history:
+- at: 2026-12-27T07:24:54.003186+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T07:25:01.941093+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2017"]}'
+- at: 2026-12-27T07:25:22.874807+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-27T07:25:23.171180+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T07:25:42.630784+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T07:25:44.348396+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0857fb94c9cf60cc0f17b113569adee70c5e31c7af68f7f8e0f42f9c68fec5f7
+- at: 2026-12-27T07:31:09.661473+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T07:31:10.045796+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T07:31:10.369340+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T07:31:10.803362+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T07:31:11.163704+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T07:31:22.625739+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T07:31:37.521425+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A304ab36cb03e92868ef88b37fd4f2f933eb069b98de4d3580d68daa887cbcc95
+- at: 2026-12-27T07:34:07.709457+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-27T07:34:27.308995+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude

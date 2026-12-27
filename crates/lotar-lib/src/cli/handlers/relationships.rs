@@ -352,9 +352,12 @@ impl CommandHandler for RelationshipsHandler {
 
         let target = ReadTarget::find(&args.task_id, resolver)?;
         let mut ctx = TaskCommandContext::new_read_only(&target.resolver, project_hint, Some(&target.id))?;
-        let LoadedTask { full_id, project_prefix, task } = load_task(&mut ctx, &target.id, project_hint).map_err(|e| target.explain(e.to_string()))?;
+        let LoadedTask { full_id, project_prefix, mut task } = load_task(&mut ctx, &target.id, project_hint).map_err(|e| target.explain(e.to_string()))?;
         target.announce(renderer);
 
+        // Links to moved tasks show their current IDs, as `lotar show` does.
+        let moves = crate::storage::moves::MoveResolver::new(&target.resolver.path);
+        crate::storage::moves::current_relationships(&moves, &mut task.relationships);
         let filtered = filter_relationships(&task.relationships, &args.kinds);
         render_relationships(renderer, &target.resolver.path, &full_id, &project_prefix, &args.kinds, &filtered);
         Ok(())

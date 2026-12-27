@@ -1,11 +1,11 @@
 title: lotar status, priority, assignee, edit and add --dry-run promise a change that a refusal rule then refuses
-status: Merging
+status: HelpNeeded
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
+assignee: '@triage'
 created: 2026-12-27T04:46:59.399139+00:00
-modified: 2026-12-27T06:23:20.237880+00:00
+modified: 2026-12-27T07:34:38.323444+00:00
 effort: 2.25pt
 relationships:
   blocks:
@@ -18,6 +18,7 @@ relationships:
   - DEV-1984
   - DEV-1992
   - DEV-2005
+  - DEV-1988
 comments:
 - date: 2026-12-27T05:09:01.533292+00:00
   author: claude
@@ -80,10 +81,39 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52061663791'
     next: The merge agent takes over in a new session
+- date: 2026-12-27T07:31:27.224255+00:00
+  author: claude
+  text: |-
+    Not merged: main moved on during every CI run, 6 times in a row.
+
+    - **Conflict resolved:** DEV-1984 in `crates/lotar-tasks/src/services/task_service.rs`. I kept DEV-1984's `try_create_with`/`create_marking_write` with `write_started`, and DEV-1986's `new_task`/`preview_create` split. `create_marking_write` now builds the ticket with `new_task`.
+    - **CI passed 6 times**, each time on the commit rebased onto the main of that moment. The last run: `a4dd40d13` on `b306637f5`, https://github.com/localtaskrepo/lotar/actions/runs/52073594482. Each run took about 17 minutes. Every `git merge --ff-only` was then refused because other merges had landed (DEV-1988, 1990, 2002, 1999, 2005, 1960, 2004).
+    - Every later rebase was clean with no conflicts. `agent/DEV-1986` is at `a4dd40d13`, one commit ahead of `b306637f5`. main is now `e813b02c6`.
+  job: job-20261227T051620.966Z-25
+- date: 2026-12-27T07:31:28.008160+00:00
+  author: claude
+  text: |-
+    The rebased branch passed CI 6 times, but main moved on during every 17-minute run. How should it land?
+
+    Options:
+    - clean: Land it when a rebase onto the newer main is clean and CI passed on the previous base (recommended)
+    - retry: Keep rebasing and rerunning CI until main holds still
+    - pause: Pause other merges until this one lands
+  question:
+    options:
+    - key: clean
+      label: Land it when a rebase onto the newer main is clean and CI passed on the previous base
+    - key: retry
+      label: Keep rebasing and rerunning CI until main holds still
+    - key: pause
+      label: Pause other merges until this one lands
+    recommended: clean
+  job: job-20261227T051620.966Z-25
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad7204a2e4b39856decdd787cfff26f9402a0faec6a69b8ea7d4c58a7c8fc1b91
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A678b0d69de84787e70c97c6e890b8581078f543f3e36d2f960175054c76f66ed
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae0e24387476c54748731d0f3160ad8bc4d07cc4659b7d897a00116b292031b49
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad0de81da9e4765f2f40f983a8fa5f01c3f8c4876978c930f8762366277fdd615
 description: |-
   With a refusal rule (`on.updating.refuse` in `automation.yml`), `--dry-run` says the change would be made and exits 0; the real command is refused and exits 1. `docs/help/status.md` says "`--dry-run` shows exactly what would happen without writing."
 
@@ -120,7 +150,7 @@ description: |-
   - [x] The refusal rules section of `docs/help/automation.md` says that `--dry-run` checks them
 tags:
 - spare
-- job-paused
+- triaged
 history:
 - at: 2026-12-27T04:46:59.980406+00:00
   actor: claude
@@ -247,4 +277,56 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2005"]}'
+- at: 2026-12-27T07:31:27.439797+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1988"]}'
+- at: 2026-12-27T07:31:43.300224+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, job-paused
+    new: spare, live-pending
+- at: 2026-12-27T07:31:43.460868+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-27T07:31:43.576745+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare
+- at: 2026-12-27T07:31:44.070008+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, triage-start
+- at: 2026-12-27T07:31:44.340538+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: spare, triage-start
+    new: spare
+- at: 2026-12-27T07:34:35.247017+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, triaged
+- at: 2026-12-27T07:34:38.323444+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad0de81da9e4765f2f40f983a8fa5f01c3f8c4876978c930f8762366277fdd615
 fix_provider: claude

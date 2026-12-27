@@ -1,0 +1,81 @@
+title: POST /api/automation/run with a misspelled dry_run or rules runs every manual rule for real; the agent job and automation writes ignore unknown fields
+status: InProgress
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T07:30:37.627766+00:00
+modified: 2026-12-27T07:32:01.348072+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-1824
+  - DEV-2020
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab8aee844ef9f0b36b62b107417a5a30927cf0d973d6f7a0e422c7fc8c7f36f27
+description: |-
+  `POST /api/automation/run` ignores a misspelled body field and answers 200. A caller who wants a preview of one rule gets a real run of every rule.
+
+  DEV-1824 fixed this for the other REST writes and left the agent job and automation bodies out of its scope.
+
+  ## Reproduced
+
+  `0.18.0-next.56`, scratch workspace, `lotar serve`, two rules `one` and `two` with an `on.manual` action:
+
+  - `POST /api/automation/run {"rule":"one","dryRun":true}` (the fields are `rules` and `dry_run`) answers `"dry_run": false, "rules": ["one","two"]` and changed all 4 tickets.
+  - `POST /api/automation/set {"yaml":"...","projct":"BET"}` answers 200 for the global rules, not for project BET.
+  - `/api/automation/simulate`, `/api/jobs/cancel` and `/api/jobs/message` accept an extra field too.
+
+  Read in the code, not tried: `POST /api/jobs`, `/api/jobs/answer`, `/api/agent-queue/move` and `/api/agents/profiles` use the same kind of type. A misspelled `agent`, `runner` or `permissions` there would be dropped, and the default used.
+
+  ## Where
+
+  - Request types without `#[serde(deny_unknown_fields)]` in `crates/lotar-agent/src/api_types.rs`: `AutomationRunRequest`, `AutomationSetRequest`, `AutomationSimulateRequest`, `AgentJobCreateRequest`, `AgentJobCancelRequest`, `AgentJobMessageRequest`, `AgentJobAnswerRequest`, `AgentQueueMoveRequest`, `AgentProfileCreateRequest`
+  - `crates/lotar-lib/src/routes/automation.rs` parses the body itself; `parse_body` in `routes/mod.rs` turns the serde error into a 400
+  - `dev1824_unknown_body_fields_test.rs` checks that every documented field is accepted: extend it
+
+  ## Watch out
+
+  - `AgentJobCreateRequest` is also used inside lotar. Its comment says `POST /api/jobs` ignores `quota_function`: decide whether that field is now refused, and say so in the comment.
+  - `AutomationSimulateRequest.project` is documented as accepted and ignored: keep that.
+  - First compare each type with what `view/api/client.ts`, a hub's forwarded calls and the MCP agent tools send.
+
+  ## Done when
+
+  - [ ] An unknown body field on `/api/automation/run`, `set` and `simulate`, `/api/jobs`, `/api/jobs/cancel`, `message` and `answer`, `/api/agent-queue/move` and `/api/agents/profiles` returns 400 that names the field, and changes or starts nothing
+  - [ ] `POST /api/automation/run {"rule":"one","dryRun":true}` changes no ticket
+  - [ ] Every documented field works as before, and so does an empty body on `/api/automation/run`, also on a hub
+  - [ ] A test that fails before the fix covers each route
+  - [ ] `docs/openapi.json` has `additionalProperties: false` on these requests, and `docs/help/api-quick-reference.md` agrees
+tags:
+- api
+- automation
+- spare
+history:
+- at: 2026-12-27T07:30:39.327674+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T07:31:30.055376+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: api, automation
+    new: api, automation, spare
+- at: 2026-12-27T07:31:30.270746+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T07:31:59.958873+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T07:32:01.348072+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab8aee844ef9f0b36b62b107417a5a30927cf0d973d6f7a0e422c7fc8c7f36f27

@@ -127,12 +127,12 @@ pub(super) fn register(api_server: &mut ApiServer) {
             }
         };
 
-        // Attach epic child_progress only for the paginated page, grouped by
-        // each row's storage root so hub-mode tasks resolve in their own root.
+        // Links to moved tasks and epic child_progress only for the paginated
+        // page, grouped by each row's storage root so hub-mode tasks resolve in their own root.
         let roots: std::collections::BTreeSet<std::path::PathBuf> = rows_with_roots.iter().map(|(root, _)| (**root).clone()).collect();
         for root in roots {
             let storage = crate::storage::manager::Storage::open_read_only(&root);
-            crate::services::epic::attach_progress_to_rows(&storage, rows_with_roots.iter_mut().filter(|(r, _)| **r == root).map(|(_, row)| row));
+            crate::services::epic::complete_rows(&storage, rows_with_roots.iter_mut().filter(|(r, _)| **r == root).map(|(_, row)| row));
         }
 
         let rows = rows_with_roots.into_iter().map(|(_, row)| row).collect();

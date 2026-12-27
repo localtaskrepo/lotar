@@ -1,0 +1,69 @@
+title: REST lists read limit=0 as 1, and sprint velocity and code snippets ignore a wrong include_active or context
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T07:30:38.906532+00:00
+modified: 2026-12-27T07:31:31.693348+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-1821
+  - DEV-2020
+  - DEV-1819
+description: |-
+  Some REST reads still replace a parameter they can't use with another value and answer 200, so the caller doesn't learn that the answer isn't what it asked for. DEV-1819 and DEV-1821 fixed this for six other endpoints.
+
+  ## Seen
+
+  `0.18.0-next.56`, scratch workspace:
+
+  | Request | Answer |
+  | --- | --- |
+  | `/api/projects/list?limit=0` | 200, `limit: 1`, one project |
+  | `/api/sprints/list?limit=0` | 200, `limit: 1`, one sprint |
+  | `/api/releases/backlog?limit=0` | 200, `limit: 1`, though `docs/openapi.json` gives a minimum of 1 |
+  | `/api/sprints/velocity?include_active=banana` | 200, read as false |
+  | `/api/references/snippet?code=<file>%231-2&context=x` | 200, the default context; `before=-3` too |
+
+  `limit=abc` and `limit=-1` already answer 400 on `/api/projects/list`. `/api/tasks/get` and `/api/jobs` refuse a wrong true/false value: `Invalid include_deleted value: 'banana' (expected true or false)`.
+
+  ## Where
+
+  - `parse_page` in `crates/lotar-core/src/utils/pagination.rs` clamps the limit to at least 1; its only direct route callers are `routes/projects.rs`, `routes/sprints.rs` and `routes/releases.rs` in `crates/lotar-lib/src`. `parse_page_strict` also refuses values above the maximum, which these three must not do.
+  - `include_active` in `routes/sprints.rs`; `parse_ctx` in `routes/references.rs`
+
+  ## Done when
+
+  - [ ] Failing tests come first
+  - [ ] `limit=0` answers 400 `INVALID_ARGUMENT` on the three lists, with a message that names `limit` and the value; a limit above 500 still counts as 500
+  - [ ] `include_active` takes `true`, `false`, `1`, `0`, `yes` and `no` in any case; any other value answers 400
+  - [ ] `context`, `before` and `after` answer 400 to a value that is not a whole number of 0 or more; 0 and values above 20 are read as now (1 and 20)
+  - [ ] Without these parameters, and with valid ones, all answer as now. The callers in `view/` send only valid values
+  - [ ] `docs/openapi.json` lists the 400 answers and the limits' minimum and maximum; `docs/help/api-quick-reference.md` agrees
+tags:
+- api
+- spare
+history:
+- at: 2026-12-27T07:30:39.528573+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1819"]}'
+- at: 2026-12-27T07:30:40.174429+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T07:31:31.487993+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: api
+    new: api, spare
+- at: 2026-12-27T07:31:31.693348+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

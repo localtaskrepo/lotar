@@ -1,16 +1,16 @@
 title: Changing one custom field records all of them as raw YAML in the ticket's history, and lotar task timeline prints it over several lines
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T06:24:02.581454+00:00
-modified: 2026-12-27T07:23:36.151229+00:00
+modified: 2026-12-27T07:26:14.275648+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2006
   - DEV-2012
+  - DEV-1523
 comments:
 - date: 2026-12-27T06:40:21.546135+00:00
   author: claude
@@ -122,6 +122,16 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52072383015, on `c302d343901d` before a clean rebase'
+- date: 2026-12-27T07:26:07.781114+00:00
+  author: automation
+  text: DEV-2007 is on main (`@localtaskrepo/lotar` at `c2272abf5`, `step lotar` at `e813b02c6`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: c2272abf509d8aa481d9365bc54c52c1d8c0ab95
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acf12cb07d748cd2f61b93fcd28593cc5cc00ec4abbb48fdb3cfa7b325e3a8354
 - attachment: activity-drawer-after-dark-1440.4271bace2f9ff45efc8f56cb619d4202.png
@@ -149,6 +159,8 @@ references:
 - attachment: task-timeline-before-light-1920.0595e4a055b519831f851a6abd2f2286.png
 - attachment: task-timeline-before-light-390.57d6431de0f03415d84a8cdc7676ba95.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0394c0a4984832e196bb0f7f5e8b421a15f63a6701869374c48d0ba4c7c52f6c
+releases:
+- 34
 description: |-
   Changing one custom field records the ticket's whole custom field map, before and after, as raw YAML in its history. `lotar task timeline` prints it over several lines, so the change is hard to find and blank lines break the list.
 
@@ -182,7 +194,6 @@ description: |-
 tags:
 - spare
 - ui
-- live-pending
 history:
 - at: 2026-12-27T06:24:03.658529+00:00
   actor: claude
@@ -334,4 +345,37 @@ history:
   - field: tags
     old: spare, ui
     new: spare, ui, live-pending
+- at: 2026-12-27T07:26:07.496328+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T07:26:08.006680+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T07:26:08.540120+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, ui, live-pending
+    new: spare, ui, live-closing
+- at: 2026-12-27T07:26:09.585436+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T07:26:13.586185+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T07:26:14.275648+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, ui, live-closing
+    new: spare, ui
 fix_provider: claude

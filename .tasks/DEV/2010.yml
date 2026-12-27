@@ -1,15 +1,15 @@
 title: lotar scan reports every known TODO as updated in JSON when nothing changed, and moves a ticket's code reference without saying so in text
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T06:34:32.415179+00:00
-modified: 2026-12-27T07:22:19.562415+00:00
+modified: 2026-12-27T07:26:27.978801+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2009
+  - DEV-1523
 comments:
 - date: 2026-12-27T06:51:26.112378+00:00
   author: claude
@@ -108,6 +108,16 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52072117052, on `68218ef11f2d` before a clean rebase'
+- date: 2026-12-27T07:26:17.798578+00:00
+  author: automation
+  text: DEV-2010 is on main (`@localtaskrepo/lotar` at `a5dd92759`, `step lotar` at `e813b02c6`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: a5dd92759d8331e00eba67a881f29e947c0cd3ef
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2bab1de264cf181559b304b03fbbfd3e272ececa604e36614b6190d4bd78b833
 - attachment: scan-after-dark-1440.601c5f279209cc48df9e367bb1ccb7fa.png
@@ -123,6 +133,8 @@ references:
 - attachment: scan-before-light-1920.cd6060f961cdb675a34aa05cd64e5176.png
 - attachment: scan-before-light-390.51883dc398cb6108d6b419c21ed71c96.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A75650130072cdb32e64a50f1596c1704bbba8759c8b969ec2a73749f55d0fca2
+releases:
+- 34
 description: |-
   `lotar scan` doesn't say what it changed for comments that already have a ticket. JSON calls every one of them `updated`, on every run, even when no ticket changed. Text output is the opposite: it moves a ticket's code reference to the comment's new line without a word.
 
@@ -148,7 +160,6 @@ tags:
 - cli
 - spare
 - ui
-- live-pending
 history:
 - at: 2026-12-27T06:34:36.639458+00:00
   actor: claude
@@ -292,4 +303,37 @@ history:
   - field: tags
     old: cli, spare, ui
     new: cli, spare, ui, live-pending
+- at: 2026-12-27T07:26:17.371112+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T07:26:19.973581+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T07:26:20.859385+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, ui, live-pending
+    new: cli, spare, ui, live-closing
+- at: 2026-12-27T07:26:25.779076+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T07:26:27.654630+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T07:26:27.978801+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, ui, live-closing
+    new: cli, spare, ui
 fix_provider: claude
