@@ -1,0 +1,35 @@
+title: lotar task history loses the commits before a short ticket was archived
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-27T21:41:16.066421+00:00
+modified: 2026-12-27T21:41:17.317846+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-2159
+description: |-
+  `lotar task history <ID>` lists only the archiving commit of a short ticket: its earlier commits are gone. Found while fixing DEV-2159, in a scratch repository.
+
+  ## What happens
+
+  Commit a ticket with only title, status, priority, type and created, run `lotar task archive TEST-1`, commit again. `git log --follow --name-status` on `.tasks/TEST/@archive/1.yml` shows `A` for the archiving commit and nothing older.
+
+  Cause: archiving appends a `history` entry. In a short file that is more than half of the text, so git no longer sees a rename. `list_commits_for_file` in `crates/lotar-lib/src/services/git_history/commits.rs` relies on `--follow`. From reading the code, not tried: the task timeline, `lotar task history-by-field` and the time and effort stats use the same list.
+
+  `lotar task diff --fields` is fixed in DEV-2159: it reads the parent commit through `task_path_at_commit`, which could serve here too.
+
+  ## Done when
+
+  - [ ] `lotar task history` lists the commits from before the archiving or unarchiving of a short ticket, also when another ticket has the same text, and never another ticket's commits.
+  - [ ] The timeline, `history-by-field` and the stats show them too.
+  - [ ] A failing test comes first.
+tags:
+- cli
+history:
+- at: 2026-12-27T21:41:17.317846+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt

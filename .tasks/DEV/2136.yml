@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T18:06:20.996094+00:00
-modified: 2026-12-27T21:18:06.279443+00:00
+modified: 2026-12-27T21:40:32.345375+00:00
 effort: 2.25pt
 relationships:
   depends_on:
@@ -68,6 +68,33 @@ comments:
       reason: full suite runs on merge
     next: Merge
   job: job-20261227T211523.657Z-10
+- date: 2026-12-27T21:40:30.960237+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2136` is in `main`.
+
+    - Rebase onto `main` changed nothing (`c99c3c0f1697`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 20 min on `c99c3c0f1697`: https://github.com/localtaskrepo/lotar/actions/runs/52173260204
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2136` onto `main` (`9016ed2fc36b`): `a604a0cfa7e1`
+    - The CI run passed on `c99c3c0f1697`, and the rebase onto `main` was clean: `a604a0cfa7e1` landed without a new run
+    - Fast-forwarded `main` to `a604a0cfa7e1`
+    - Amended the pending `.tasks` changes into the merged commit: `729b21fe9387`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 729b21fe9
+      what: 'DEV-2136 lotar scan stops reading a Perl file at its first hash (%h): % opens no string in Perl'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52173260204, on `c99c3c0f1697` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52173260204, on `c99c3c0f1697` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52173260204, on `c99c3c0f1697` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A78526782ce2469ddedafb64950143299a1d389dfcb40f305f36cf3a96a418c8e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afac7728d2ac62ea45ad99862cd11128846a5aa990a966695150fdd03a98f07ba
@@ -87,6 +114,7 @@ tags:
 - scan
 - lexer
 - spare
+- live-pending
 history:
 - at: 2026-12-27T18:06:25.162786+00:00
   actor: claude
@@ -167,4 +195,10 @@ history:
   - field: tags
     old: scan, lexer, spare, review-passed
     new: scan, lexer, spare
+- at: 2026-12-27T21:40:32.345375+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: scan, lexer, spare
+    new: scan, lexer, spare, live-pending
 fix_provider: claude

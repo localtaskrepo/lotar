@@ -1,11 +1,10 @@
 title: lotar stats and Insights count bob and BOB as two people, where lotar list finds both
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T19:17:30.570916+00:00
-modified: 2026-12-27T21:36:44.399828+00:00
+modified: 2026-12-27T21:40:57.348903+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -14,6 +13,7 @@ relationships:
   - DEV-2132
   - DEV-2150
   - DEV-2157
+  - DEV-1523
 comments:
 - date: 2026-12-27T19:30:09.706634+00:00
   author: claude
@@ -138,6 +138,16 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52172492559, on `4bdafd1f2069` before a clean rebase'
+- date: 2026-12-27T21:40:53.221709+00:00
+  author: automation
+  text: DEV-2158 is on main (`@localtaskrepo/lotar` at `9016ed2fc`, `step lotar` at `729b21fe9`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 9016ed2fc36ba01f8359cad01ff85a595c497b13
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A70d8057030c0f190c61ee8c963b0d45c4b0030daa21de01138b7e1fd06441988
 - attachment: mywork-after-dark-1440.2916dc57d47da000c7abaaa5b7d3a4bc.png
@@ -165,6 +175,8 @@ references:
 - attachment: team-before-light-1920.f030227f3b31febda076817019ee0c9c.png
 - attachment: team-before-light-390.6219bae3059353a121ce8d85ca1c1664.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afb4ee759ba17f2936ba4092230a7be61ddff4f7d03ed14f040114dbccd78bcc5
+releases:
+- 34
 description: |-
   `lotar stats` counts one person as two when tickets spell the name differently (`bob`, `BOB`). Filters and `members` ignore letter case, so `lotar list assignee:bob` finds both tickets while the stats split them. Found in the spare pass DEV-2155 with `0.18.0-next.65`, in a scratch repository.
 
@@ -206,7 +218,6 @@ tags:
 - stats
 - spare
 - ui
-- live-pending
 history:
 - at: 2026-12-27T19:17:33.874308+00:00
   actor: claude
@@ -307,4 +318,37 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2157"]}'
+- at: 2026-12-27T21:40:52.840650+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T21:40:53.506528+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T21:40:54.089116+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: stats, spare, ui, live-pending
+    new: stats, spare, ui, live-closing
+- at: 2026-12-27T21:40:54.976709+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T21:40:56.858819+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T21:40:57.348903+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: stats, spare, ui, live-closing
+    new: stats, spare, ui
 fix_provider: claude

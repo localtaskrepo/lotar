@@ -1,17 +1,19 @@
 title: Agent queue lists a job ahead of a machine-first entry as waiting for it in the same folder
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: codex
 assignee: '@fix'
 created: 2026-12-27T19:03:54.260369+00:00
-modified: 2026-12-27T21:14:22.203166+00:00
+modified: 2026-12-27T21:41:00.782688+00:00
 effort: 2.28pt
 relationships:
   depends_on:
   - DEV-2143
   related:
   - DEV-2143
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaba3df8ceb277c86e5e99b481820dd567092f3132448de70b4af7dd3f3b52e17
 description: |-
   Found in DEV-2143 review. Mark B with --first --machine, then move A ahead with --first in the same folder. With the provider or allowance full, B claims a place. When capacity frees, entries_waits in crates/lotar-agent/src/services/agent_queue_service.rs counts B's saved claim against A. dequeue_startable drops the folder's claims before walking the queue, so A can start first. The displayed waits_for misstates the actual order.
 
@@ -39,3 +41,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T21:40:58.771941+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T21:41:00.782688+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaba3df8ceb277c86e5e99b481820dd567092f3132448de70b4af7dd3f3b52e17

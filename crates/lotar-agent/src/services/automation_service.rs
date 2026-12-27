@@ -858,24 +858,37 @@ impl AutomationService {
         // A paused job's rules have no checkpoint: none runs twice, so an
         // exit from here on drops those that didn't run.
         if let Some(job) = action_context.job.as_ref().filter(|_| event == AutomationEvent::JobPaused) {
-            drop_held_job_end(tasks_dir, &job.job_id);
+            drop_job_end(tasks_dir, &job.job_id);
         }
         let mut end_actions = Vec::new();
+        let mut end_rules = Vec::new();
         for (rule, rk, action) in actions {
             let action = without_outcome_fields(action, recorded.as_ref());
             action_context.rule = rule_label(rule, &rk);
             if ending_job.is_some() {
                 end_actions.push((action_context.rule.clone(), action.into_owned()));
-            } else if let Err(err) = retry_while_busy(|| apply_action(&mut storage, &task, &config, &action, &action_context)) {
+                end_rules.push((rule, rk));
+                continue;
+            }
+            if let Err(err) = retry_while_busy(|| apply_action(&mut storage, &task, &config, &action, &action_context)) {
                 failures.push(rule_failure(rule, &rk, ticket_id, &err));
             }
             cooldown_record(rule, &rk, ticket_id, tasks_dir);
         }
 
-        if let Some(job_id) = ending_job.as_deref()
-            && let Err(err) = apply_durable_end_action(&mut storage, &task, &config, &end_actions, rule_assigns, &action_context, job_id)
-        {
-            failures.push(format!("End rules for {ticket_id}: {err}"));
+        // Only once their checkpoint is saved: an exit before that leaves
+        // these rules to the next look, which a cooldown would hold back.
+        let start_cooldowns = || {
+            for (rule, rk) in &end_rules {
+                cooldown_record(rule, rk, ticket_id, tasks_dir);
+            }
+        };
+        if let Some(job_id) = ending_job.as_deref() {
+            let steps = end_action_steps(&end_actions);
+            let pending = PendingEndAction { current: task.clone(), event, job: action_context.job.clone(), rule_assigns, steps };
+            if let Err(err) = apply_durable_end_action(&mut storage, &config, pending, job_id, start_cooldowns) {
+                failures.push(format!("End rules for {ticket_id}: {err}"));
+            }
         }
 
         #[cfg(test)]
@@ -889,7 +902,7 @@ impl AutomationService {
             let outcome = crate::services::agent_active_jobs::end_and_take_outcome(tasks_dir, job_id, ticket_id, |outcome| {
                 without_agent_reporter_hand_back(outcome, task.reporter.as_deref(), rule_assigns)
             });
-            drop_held_job_end(tasks_dir, job_id);
+            drop_job_end(tasks_dir, job_id);
             Some((job_id, outcome?))
         });
         if let Some((job_id, outcome)) = taken {
@@ -921,7 +934,9 @@ impl AutomationService {
         replay_end_actions(tasks_dir);
         Self::replay_kept_job_ends(tasks_dir);
         for pending in crate::services::agent_active_jobs::pending_outcomes(tasks_dir) {
-            if end_action_path(tasks_dir, &pending.outcome.holder).exists() || is_unsaved_end_action(tasks_dir, &pending.outcome.holder) {
+            let job_id = &pending.outcome.holder;
+            // A kept end would hand its outcome on again once this one is applied (DEV-2056).
+            if end_action_path(tasks_dir, job_id).exists() || is_unsaved_end_action(tasks_dir, job_id) || kept_job_end_path(tasks_dir, job_id).exists() {
                 continue;
             }
             let project = crate::storage::TaskId::parse(&pending.ticket_id).map(|parsed| parsed.project).unwrap_or_default();
@@ -938,7 +953,9 @@ impl AutomationService {
 
     /// Run the job ends kept because their config or ticket couldn't be read
     /// (DEV-1201) or their process exited first (DEV-2039), once all of it reads again: their end rules, then their
-    /// outcome, as the job's end would have. A ticket gone drops its end.
+    /// outcome, as the job's end would have. A ticket gone drops its end. The
+    /// end stays on disk until its outcome is taken, so an exit on the way
+    /// leaves what is open to the next look (DEV-2056).
     fn replay_kept_job_ends(tasks_dir: &Path) {
         let dir = kept_job_ends_dir(tasks_dir);
         let Ok(entries) = std::fs::read_dir(&dir) else {
@@ -951,9 +968,24 @@ impl AutomationService {
             let Ok(_lock) = crate::storage::safety::acquire_storage_lock(&dir, name) else {
                 continue;
             };
+            // Asked before the end is read: a checkpoint that finishes in
+            // between has noted itself in the end by then.
+            let checkpointed = end_actions_dir(tasks_dir).join(format!("{name}.json")).exists();
             let Some(kept) = std::fs::read_to_string(&path).ok().and_then(|json| serde_json::from_str::<KeptJobEnd>(&json).ok()) else {
                 continue;
             };
+            if let Some(rules) = &kept.saved_rules {
+                let outcome = kept.outcome.and_then(|outcome| without_agent_reporter_hand_back(outcome, rules.reporter.as_deref(), rules.assign));
+                match crate::services::agent_active_jobs::leave_outcome(tasks_dir, &kept.job.job_id, &kept.ticket_id, outcome) {
+                    Ok(()) => drop_job_end(tasks_dir, &kept.job.job_id),
+                    Err(err) => eprintln!("The outcome recorded during job {} for {} waits for the next look: {err}", kept.job.job_id, kept.ticket_id),
+                }
+                continue;
+            }
+            // Its rules are in the checkpoint, which hasn't noted that yet.
+            if checkpointed {
+                continue;
+            }
             let inputs = match job_event_inputs(tasks_dir, &kept.ticket_id, true) {
                 Ok(inputs) => inputs,
                 Err(LoTaRError::TaskNotFound(_)) if ticket_gone(tasks_dir, &kept.ticket_id) => {
@@ -969,7 +1001,6 @@ impl AutomationService {
                 eprintln!("End rules for {}: restoring the outcome of job {} failed: {err}", kept.ticket_id, kept.job.job_id);
                 continue;
             }
-            let _ = std::fs::remove_file(&path);
             // The review's verdict its job's end couldn't read (DEV-1375):
             // tagged first, the inputs read the ticket again.
             crate::services::agent_job_service::tag_kept_review_verdict(tasks_dir, &kept.ticket_id, kept.event, &kept.job);
@@ -2854,11 +2885,21 @@ pub(crate) mod action_read_barrier {
     }
 }
 
-/// Fails the next checkpoint locks of this thread as a full disk would.
+/// Fails the next checkpoint locks of this thread as a full disk would, or
+/// unwinds from them as the process's exit would leave the disk.
 #[cfg(test)]
-mod checkpoint_fault {
+pub(crate) mod checkpoint_fault {
     use std::cell::Cell;
-    thread_local! { static DISK_FULL: Cell<bool> = const { Cell::new(false) }; }
+    thread_local! {
+        static DISK_FULL: Cell<bool> = const { Cell::new(false) };
+        static EXITS: Cell<bool> = const { Cell::new(false) };
+    }
+    pub(crate) fn set_exits(exits: bool) {
+        EXITS.with(|slot| slot.set(exits));
+    }
+    pub(super) fn exit() {
+        assert!(!EXITS.with(Cell::get), "the process exits here");
+    }
     pub(super) fn set_disk_full(full: bool) {
         DISK_FULL.with(|slot| slot.set(full));
     }
@@ -2911,7 +2952,7 @@ struct KeptJobEnd {
     job: AutomationJobContext,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     outcome: Option<crate::api_types::JobOutcome>,
-    /// Set on a held end once its rules' checkpoint is saved: only the
+    /// Set on a held or kept end once its rules' checkpoint is saved: only the
     /// outcome is left to it (DEV-2045).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     saved_rules: Option<SavedEndRules>,
@@ -2937,14 +2978,20 @@ fn keep_job_end(tasks_dir: &Path, ticket_id: &str, event: AutomationEvent, job: 
     std::fs::create_dir_all(&dir)?;
     let name = crate::services::agent_queue_service::queue_hash(Path::new(&job.job_id));
     let _lock = crate::storage::safety::acquire_storage_lock(&dir, &name)?;
+    let path = kept_job_end_path(tasks_dir, &job.job_id);
     let outcome = crate::services::agent_active_jobs::end_and_hold_outcome(tasks_dir, &job.job_id);
-    save_job_end(&dir.join(format!("{name}.json")), &KeptJobEnd { ticket_id: ticket_id.to_string(), event, job, outcome, saved_rules: None })
+    save_job_end(&path, &KeptJobEnd { ticket_id: ticket_id.to_string(), event, job, outcome, saved_rules: None })
 }
 
-/// Whether a held end of job `job_id` is on disk.
+/// Whether a held or kept end of job `job_id` is on disk.
 #[cfg(test)]
 pub(crate) fn holds_job_end(tasks_dir: &Path, job_id: &str) -> bool {
-    held_job_end_path(tasks_dir, job_id).exists()
+    held_job_end_path(tasks_dir, job_id).exists() || kept_job_end_path(tasks_dir, job_id).exists()
+}
+
+/// A job's end no process runs, for [`AutomationService::replay_kept_job_ends`].
+fn kept_job_end_path(tasks_dir: &Path, job_id: &str) -> std::path::PathBuf {
+    held_job_end_path(tasks_dir, job_id).with_extension("json")
 }
 
 /// The end of a job its own process still runs, held from before its log
@@ -2976,30 +3023,38 @@ fn save_job_end(path: &Path, end: &KeptJobEnd) -> LoTaRResult<()> {
     Ok(())
 }
 
-fn read_held_job_end(tasks_dir: &Path, job_id: &str) -> Option<KeptJobEnd> {
-    serde_json::from_str(&std::fs::read_to_string(held_job_end_path(tasks_dir, job_id)).ok()?).ok()
+fn read_job_end(path: &Path) -> Option<KeptJobEnd> {
+    serde_json::from_str(&std::fs::read_to_string(path).ok()?).ok()
 }
 
-/// The end's rules are in their checkpoint: a held end left by an exit only
-/// has the job's outcome to apply. Runs before the first of their steps, so
-/// no takeover runs them again.
+/// The end's rules are in their checkpoint: a held or kept end left by an
+/// exit only has the job's outcome to apply. Runs before the first of their
+/// steps, so neither a takeover nor a replay runs them again.
 fn hold_only_outcome(tasks_dir: &Path, pending: &PendingEndAction) {
     let Some(job) = &pending.job else {
         return;
     };
-    let Some(mut held) = read_held_job_end(tasks_dir, &job.job_id).filter(|held| held.saved_rules.is_none()) else {
-        return;
-    };
-    held.saved_rules = Some(SavedEndRules { reporter: pending.current.reporter.clone(), assign: pending.rule_assigns });
-    if let Err(err) = save_job_end(&held_job_end_path(tasks_dir, &job.job_id), &held) {
-        eprintln!("The outcome recorded during job {} is lost if this process exits before its end rules ran: {err}", job.job_id);
-        drop_held_job_end(tasks_dir, &job.job_id);
+    for path in [held_job_end_path(tasks_dir, &job.job_id), kept_job_end_path(tasks_dir, &job.job_id)] {
+        let Some(mut end) = read_job_end(&path).filter(|end| end.saved_rules.is_none()) else {
+            continue;
+        };
+        end.saved_rules = Some(SavedEndRules { reporter: pending.current.reporter.clone(), assign: pending.rule_assigns });
+        if let Err(err) = save_job_end(&path, &end) {
+            eprintln!("The outcome recorded during job {} is lost if this process exits before its end rules ran: {err}", job.job_id);
+            let _ = std::fs::remove_file(&path);
+        }
     }
 }
 
 /// The job's end is saved elsewhere, ran or never will: forget its held end.
 pub(crate) fn drop_held_job_end(tasks_dir: &Path, job_id: &str) {
     let _ = std::fs::remove_file(held_job_end_path(tasks_dir, job_id));
+}
+
+/// The job's end ran, by its own process or a replay: forget it.
+fn drop_job_end(tasks_dir: &Path, job_id: &str) {
+    drop_held_job_end(tasks_dir, job_id);
+    let _ = std::fs::remove_file(kept_job_end_path(tasks_dir, job_id));
 }
 
 /// Drop the record of a job whose process exited after it logged the job's
@@ -3017,7 +3072,7 @@ pub(crate) fn release_held_job_end(tasks_dir: &Path, job_id: &str) {
         hold_only_outcome(tasks_dir, &pending);
     }
     let path = held_job_end_path(tasks_dir, job_id);
-    let held = read_held_job_end(tasks_dir, job_id);
+    let held = read_job_end(&path);
     if let Some(KeptJobEnd { ticket_id, saved_rules: Some(rules), .. }) = &held {
         agent_active_jobs::end_and_take_outcome(tasks_dir, job_id, ticket_id, |outcome| {
             without_agent_reporter_hand_back(outcome, rules.reporter.as_deref(), rules.assign)
@@ -3030,7 +3085,7 @@ pub(crate) fn release_held_job_end(tasks_dir: &Path, job_id: &str) {
             // A paused job's outcome is its retry's.
             end.outcome = is_job_end(end.event).then(|| agent_active_jobs::close_outcome(tasks_dir, job_id)).flatten();
             save_job_end(&path, &end)?;
-            std::fs::rename(&path, path.with_extension("json"))?;
+            std::fs::rename(&path, kept_job_end_path(tasks_dir, job_id))?;
             Ok(lock)
         });
         match released {
@@ -3201,8 +3256,11 @@ fn end_action_steps(actions: &[(String, AutomationAction)]) -> Vec<(String, Auto
 /// Lock a job end's checkpoint, creating its folder.
 fn lock_end_action(tasks_dir: &Path, key: &str) -> std::io::Result<crate::storage::safety::StorageLock> {
     #[cfg(test)]
-    if checkpoint_fault::disk_full() {
-        return Err(std::io::ErrorKind::StorageFull.into());
+    {
+        checkpoint_fault::exit();
+        if checkpoint_fault::disk_full() {
+            return Err(std::io::ErrorKind::StorageFull.into());
+        }
     }
     let dir = end_actions_dir(tasks_dir);
     std::fs::create_dir_all(&dir)?;
@@ -3220,23 +3278,17 @@ fn save_new_end_action(tasks_dir: &Path, key: &str, pending: &PendingEndAction) 
     Ok(())
 }
 
-fn apply_durable_end_action(
-    storage: &mut Storage,
-    current: &TaskDTO,
-    config: &ResolvedConfig,
-    actions: &[(String, AutomationAction)],
-    rule_assigns: bool,
-    context: &AutomationActionContext,
-    key: &str,
-) -> LoTaRResult<()> {
+/// Save the checkpoint `fresh` of the job end `key` and run its steps;
+/// `on_kept` runs once an exit no longer loses them, or this process keeps them.
+fn apply_durable_end_action(storage: &mut Storage, config: &ResolvedConfig, fresh: PendingEndAction, key: &str, on_kept: impl Fn()) -> LoTaRResult<()> {
     let tasks_dir = storage.root_path.clone();
     let path = end_action_path(&tasks_dir, key);
-    let fresh = PendingEndAction { current: current.clone(), event: context.event, job: context.job.clone(), rule_assigns, steps: end_action_steps(actions) };
     let keep = |err: LoTaRError, pending: PendingEndAction| {
         if !is_storage_full(&err) {
             return err;
         }
         keep_unsaved_end_action(&tasks_dir, key, pending);
+        on_kept();
         LoTaRError::ValidationError(format!("{err}; the end rules are kept and run once their checkpoint can be saved"))
     };
     let _lock = match lock_end_action(&tasks_dir, key) {
@@ -3251,6 +3303,7 @@ fn apply_durable_end_action(
         }
         fresh
     };
+    on_kept();
     finish_end_action(&path, storage, config, &mut pending)
 }
 

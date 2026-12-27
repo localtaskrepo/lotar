@@ -587,6 +587,24 @@ pub fn restore_outcome(tasks_dir: &Path, outcome: &JobOutcome) -> std::io::Resul
     crate::storage::safety::atomic_write_file(&dir.join(format!("{name}.outcome.json")), &json)
 }
 
+/// Leave the outcome a kept job end still has to a worker or server, as
+/// [`end_and_take_outcome`] and [`defer_outcome`] would, and drop the copy
+/// [`restore_outcome`] put back for a replay an exit cut off (DEV-2056).
+pub fn leave_outcome(tasks_dir: &Path, job_id: &str, ticket_id: &str, outcome: Option<JobOutcome>) -> std::io::Result<()> {
+    let Some(name) = safe_name(job_id) else {
+        return Err(std::io::Error::other(format!("invalid job id '{job_id}'")));
+    };
+    let dir = dir(tasks_dir);
+    std::fs::create_dir_all(&dir)?;
+    let _lock = lock_outcome(&dir, name)?;
+    if let Some(outcome) = outcome {
+        let pending = PendingOutcome { ticket_id: ticket_id.to_string(), outcome, owner_pid: std::process::id(), owner_started: own_started(), deferred: true };
+        write_pending(&dir, name, &pending)?;
+    }
+    let _ = std::fs::remove_file(dir.join(format!("{name}.outcome.json")));
+    Ok(())
+}
+
 /// An outcome its job's end took but hasn't applied yet (DEV-467).
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct PendingOutcome {

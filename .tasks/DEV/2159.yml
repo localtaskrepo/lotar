@@ -1,11 +1,11 @@
 title: lotar task diff --fields says 'No field-level changes' for a commit that archived or moved the ticket
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T19:17:35.290707+00:00
-modified: 2026-12-27T21:35:45.168439+00:00
+modified: 2026-12-27T21:41:31.773459+00:00
 effort: 2.28pt
 relationships:
   depends_on:
@@ -14,6 +14,7 @@ relationships:
   - DEV-2155
   - DEV-2137
   - DEV-2164
+  - DEV-2168
 comments:
 - date: 2026-12-27T19:19:45.958394+00:00
   author: claude
@@ -29,6 +30,34 @@ comments:
     - `handle_diff` gets the archived state from the paths of the two commits (`parse_relative`, relative to the tasks folder)
     - Keep the entries out of `field_changes` itself: the edit preview in `cli/handlers/task/mutation.rs` uses it too
   job: job-20261227T191834.884Z-65
+- date: 2026-12-27T21:41:23.565414+00:00
+  author: claude
+  text: |-
+    `lotar task diff <ID> --fields` now names archiving, unarchiving and moves, with the same values as `lotar changelog`.
+
+    - Shows `archived`, `unarchived` or `moved_from`, plus the other changed fields, in text and JSON. A file only put in another folder is still no change
+    - The entries live once in `services/task_field_diff.rs`; the existing changelog tests pass unchanged
+    - **Changed base:** the diff now compares with the commit's parent; the next older commit in `lotar task history` is used only when the parent lacks the ID. Archiving a short ticket made git lose the rename, so the diff was an empty `{}`
+    - **Also fixed:** a ticket moved back, or a move committed in two parts, listed invented changes such as `restored`. The commit with only the old side now shows `moved_to`
+    - Tests came first: 5 of the first 7 failed before the fix (the other-folder test already passed). `docs/help/history.md` is updated
+    - **Left open:** `lotar task history` itself still loses the older commits of a short archived ticket: [DEV-2168](https://lotar.pyxzl.net/task/DEV-2168)
+    - No durable guidance finding
+  report:
+    commits:
+    - hash: baf54a507
+      what: task diff --fields lists archive and move entries, shared with the changelog
+    checks:
+    - command: 'targeted nextest: changelog, task diff, task history, git_history, moves (131 tests)'
+      result: passed
+    - command: npm run lint (its seven parts, run in parallel)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+  job: job-20261227T213536.016Z-20
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9727c42bb03145a836a351b881bf4c19e462d82a849daee436a0c99bd4633ef1
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abaeeab560747bdbcdaa7b64d373bc78992952be35e8e67813acd7c0db6f5a842
@@ -58,11 +87,11 @@ description: |-
 
   ## Done when
 
-  - [ ] `lotar task diff <ID> --fields` shows `archived` or `unarchived` for a commit that archived the ticket or brought it back, and `moved_from` for one that moved it, in text and JSON, with the same values as `lotar changelog`.
-  - [ ] Other field changes in the same commit are still listed.
-  - [ ] A file only put in another folder of its project still counts as no change.
-  - [ ] `lotar changelog` output stays as it is.
-  - [ ] Failing tests come first; `docs/help/history.md` names the added entries.
+  - [x] `lotar task diff <ID> --fields` shows `archived` or `unarchived` for a commit that archived the ticket or brought it back, and `moved_from` for one that moved it, in text and JSON, with the same values as `lotar changelog`.
+  - [x] Other field changes in the same commit are still listed.
+  - [x] A file only put in another folder of its project still counts as no change.
+  - [x] `lotar changelog` output stays as it is.
+  - [x] Failing tests come first; `docs/help/history.md` names the added entries.
 tags:
 - cli
 - spare
@@ -135,4 +164,23 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abaeeab560747bdbcdaa7b64d373bc78992952be35e8e67813acd7c0db6f5a842
+- at: 2026-12-27T21:41:16.497869+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2168"]}'
+- at: 2026-12-27T21:41:17.391340+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -5 lines
+- at: 2026-12-27T21:41:31.773459+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
 fix_provider: claude
