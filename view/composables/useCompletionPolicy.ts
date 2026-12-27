@@ -44,9 +44,9 @@ export function normalizeStatusKey(value: string | null | undefined): string {
         : ''
 }
 
-/** Match the server's ASCII case-folding without merging distinct labels. */
+/** The server's `status_key`: without letter case, also of non-English letters; separators count. */
 export function completionStatusKey(value: string | null | undefined): string {
-    return typeof value === 'string' ? value.replace(/[A-Z]/g, (character) => character.toLowerCase()) : ''
+    return typeof value === 'string' ? value.toLowerCase() : ''
 }
 
 export interface CompletionPolicy {

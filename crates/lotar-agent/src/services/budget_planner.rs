@@ -597,7 +597,7 @@ impl Projects {
     }
 
     fn is_done(&mut self, folder: &Path, task: &TaskDTO) -> bool {
-        self.get(folder, &task.id).is_some_and(|(_, done)| done.contains(&task.status.as_str().to_ascii_lowercase()))
+        self.get(folder, &task.id).is_some_and(|(_, done)| done.contains(&crate::types::status_key(task.status.as_str())))
     }
 
     /// Higher is more urgent: the position in the project's priorities.

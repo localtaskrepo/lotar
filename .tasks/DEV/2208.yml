@@ -1,0 +1,61 @@
+title: A write during a lotar serve restart fails with 'Peer disconnected' though it may have been saved
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-28T00:41:11.615978+00:00
+modified: 2026-12-28T00:41:32.338639+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-2206
+description: |-
+  When `lotar serve` stops (an upgrade with `--exit-on-upgrade`, or SIGTERM), it exits without finishing the requests it is working on. A `lotar` write at that moment fails with `the instance at <url>: io: Peer disconnected` and exit code 1. The message doesn't say whether the change was saved, and both happen. An agent that just retries `lotar add` or `lotar comment` can file the ticket or comment twice; one that doesn't check loses it. Found in the friction pass DEV-2206.
+
+  ## Evidence
+
+  The standards server restarts at :53 after the hour whenever a new `next` build is installed. All three cases below fall on such a restart (`~/Library/Logs/lotar-services/standards.log`):
+
+  - FND-440, 2026-12-26 19:53:39Z: `lotar add` reported the error, but FND-442 had been created at 19:53:34Z. The agent searched before retrying, so there is no duplicate.
+  - HARN-293, 2026-12-26 14:53:30Z: a comment and a status change failed; neither was saved. The agent waited and checked for about a minute, then sent both again.
+  - QIS-772, 2026-12-27 01:53:29Z: a `task edit` and a comment failed; neither was saved, both were sent again.
+
+  Reproduced on `0.18.0-next.70` in a scratch folder: a rule on `created` runs `sleep 3` with `wait: true`; start `lotar serve`, run `lotar add`, send the server SIGTERM after 1 s. `lotar add` fails with `Peer disconnected` and exit code 1, and `lotar list` shows the new ticket.
+
+  ## Cause
+
+  - `exit_when_binary_replaced` and `hand_jobs_back_on_termination` in `crates/lotar-agent/src/services/agent_job_service/api.rs` hand the agent jobs on, then call `process::exit(0)` or raise the signal. Nothing waits for open HTTP requests, and the accept loop in `crates/lotar-lib/src/web_server/http.rs` isn't told to stop. Rules the write had started are cut off too.
+  - `post_once` in `crates/lotar-lib/src/services/instance_writes.rs` reports every transport error with the same text. It rightly doesn't write to the files or send again, as that could apply the change twice.
+
+  ## Done when
+
+  - [ ] On an upgrade exit and on the first SIGTERM, SIGINT or SIGHUP, `lotar serve` stops accepting connections, finishes the requests it has already accepted, answers them, then exits. In the reproduction above `lotar add` succeeds and exactly one ticket exists
+  - [ ] The wait has a limit, documented in `docs/help/serve.md`; open event streams (`/api/events`) and idle connections don't hold the exit up; a second signal still ends the process at once
+  - [ ] The jobs handed to the next process stay handed on as today, also those a rule starts while the last requests finish
+  - [ ] A write sent while the server is stopping, or before the new one listens, is applied exactly once: through the new server or to the files, as `instance_writes.rs` does today when the connection is refused
+  - [ ] If the connection still breaks after the request was sent (a crash, the limit reached), the CLI and MCP error says the change may or may not have been saved and to check the ticket before sending it again; the exit code stays non-zero, and `--format json` carries the same message
+  - [ ] Tests fail before the fix: SIGTERM during a slow `add` and a slow `comment` (one ticket, one comment, exit code 0), and a connection dropped after the request (the new message)
+  - [ ] `docs/help/serve.md` says what a stop does with requests in progress
+
+  Not part of this: how often the standards server is upgraded.
+tags:
+- backend
+- spare
+history:
+- at: 2026-12-28T00:41:13.946873+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-28T00:41:32.103787+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend
+    new: backend, spare
+- at: 2026-12-28T00:41:32.338639+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

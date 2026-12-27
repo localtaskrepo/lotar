@@ -568,7 +568,7 @@ export function useTaskPanelPersistence(options: UseTaskPanelPersistenceOptions)
         // DEV-102: re-selecting the task's current effective status (e.g.
         // closing the dropdown on the already-selected option) is a no-op:
         // no request, no success toast. The comparison mirrors the server's
-        // ASCII case-folded configured-label matching and deliberately does
+        // case-folded configured-label matching and deliberately does
         // NOT strip separators — distinct raw statuses such as "Other" vs
         // "__other__" stay a real, server-judged change.
         if (completionStatusKey(status) === completionStatusKey(options.task.status)) return

@@ -1,11 +1,10 @@
 title: lotar stats and Insights count the tags infra and Infra as two, also custom field values, where lotar list finds both
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T22:42:55.189191+00:00
-modified: 2026-12-27T23:39:12.716784+00:00
+modified: 2026-12-28T00:41:24.699374+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -17,6 +16,7 @@ relationships:
   - DEV-2190
   - DEV-2169
   - DEV-2197
+  - DEV-1523
 comments:
 - date: 2026-12-27T22:56:59.087427+00:00
   author: claude
@@ -91,6 +91,44 @@ comments:
       result: passed
     next: merge
   job: job-20261227T230434.972Z-8
+- date: 2026-12-28T00:38:48.698046+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2184` is in `main`.
+
+    - Rebased `agent/DEV-2184` onto `main` (`2c35862a8c05`): `1a5f2dd333c4`
+    - Waited 2 min after CI for the merge of DEV-2189 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 26 min on `1a5f2dd333c4`: https://github.com/localtaskrepo/lotar/actions/runs/52193070862
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2184` onto `main` (`ac999847782e`): `2936adbbe297`
+    - The CI run passed on `1a5f2dd333c4`, and the rebase onto `main` was clean: `2936adbbe297` landed without a new run
+    - Fast-forwarded `main` to `2936adbbe297`
+    - Amended the pending `.tasks` changes into the merged commit: `c4a65d65578c`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: c4a65d655
+      what: DEV-2184 lotar stats and Insights count the tags infra and Infra as two, also custom field values, where lotar list finds both
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52193070862, on `1a5f2dd333c4` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52193070862, on `1a5f2dd333c4` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52193070862, on `1a5f2dd333c4` before a clean rebase'
+- date: 2026-12-28T00:41:14.380724+00:00
+  author: automation
+  text: DEV-2184 is on main (`@localtaskrepo/lotar` at `c4a65d655`, `step lotar` at `c4a65d655`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: c4a65d65578c65fba69d4832aefb54d9e7bb5a54
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A32631007ab85295979bd48cef82c2db6d3d6fa035c49b64543d91c96dd0a5257
 - attachment: insights-overview-by-tag-after-dark-1440.28954b92a79668099c4cae1afec81cf5.png
@@ -118,6 +156,8 @@ references:
 - attachment: insights-planning-before-light-1920.efe21baecd0cd36af763d796e0dc5fdc.png
 - attachment: insights-planning-before-light-390.964b095961b90c45e85c7bf0658bbb8e.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3851ab462296c5267d0f573a56faba79bb45dc2272d22329e9fd5a8ae09a5f46
+releases:
+- 34
 description: |-
   `lotar stats` splits a tag or a custom field value by letter case (`Infra`, `infra`, `INFRA`), where `lotar list tag:infra` finds all of them. DEV-1930 fixed this for status, priority and type, DEV-2158 for people. Found in the spare pass DEV-2183 with `0.18.0-next.68`, in a scratch repository.
 
@@ -256,4 +296,43 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2197"]}'
+- at: 2026-12-28T00:38:50.450443+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: stats, ui, spare
+    new: stats, ui, spare, live-pending
+- at: 2026-12-28T00:41:14.055409+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-28T00:41:14.754560+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-28T00:41:15.899524+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: stats, ui, spare, live-pending
+    new: stats, ui, spare, live-closing
+- at: 2026-12-28T00:41:20.847292+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-28T00:41:24.068317+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-28T00:41:24.699374+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: stats, ui, spare, live-closing
+    new: stats, ui, spare
 fix_provider: claude

@@ -19,7 +19,7 @@ use crate::api_types::{TaskDueBucketDTO, TaskStateDTO};
 use crate::config::types::ResolvedConfig;
 use crate::storage::manager::Storage;
 use crate::storage::task::Task as StoredTask;
-use crate::types::{TaskStatus, TaskType};
+use crate::types::{TaskStatus, TaskType, status_key};
 
 /// Which policy produced the effective done set.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -41,12 +41,12 @@ impl DoneStatesMode {
     }
 }
 
-/// Effective terminal statuses (lowercase) for a resolved configuration:
+/// Effective terminal statuses (each its [`status_key`]) for a resolved configuration:
 /// the explicit `issue.done_states` when any layer set it, otherwise the
 /// legacy inference over the resolved `issue_states`.
 pub fn effective_done_statuses(config: &ResolvedConfig) -> HashSet<String> {
     if let Some(explicit) = &config.issue_done_states {
-        return explicit.values.iter().map(|status| status.as_str().to_ascii_lowercase()).collect();
+        return explicit.values.iter().map(|status| status_key(status.as_str())).collect();
     }
     infer_done_statuses(config)
 }
@@ -59,18 +59,18 @@ pub fn infer_done_statuses(config: &ResolvedConfig) -> HashSet<String> {
     let mut done = HashSet::new();
 
     if let Some(last) = config.issue_states.values.last() {
-        done.insert(last.as_str().to_ascii_lowercase());
+        done.insert(status_key(last.as_str()));
     }
 
     for status in &config.issue_states.values {
         if status.eq_ignore_case("done") || status.eq_ignore_case("completed") || status.eq_ignore_case("closed") {
-            done.insert(status.as_str().to_ascii_lowercase());
+            done.insert(status_key(status.as_str()));
         }
     }
 
     for (alias, status) in &config.branch_status_aliases {
         if alias.eq_ignore_ascii_case("done") {
-            done.insert(status.as_str().to_ascii_lowercase());
+            done.insert(status_key(status.as_str()));
         }
     }
 
@@ -93,7 +93,7 @@ pub fn effective_done_status_values(config: &ResolvedConfig) -> Vec<String> {
 
     let mut values: Vec<String> = Vec::new();
     let mut push = |value: String| {
-        if !values.iter().any(|existing| existing.eq_ignore_ascii_case(&value)) {
+        if !values.iter().any(|existing| status_key(existing) == status_key(&value)) {
             values.push(value);
         }
     };
@@ -130,7 +130,7 @@ pub fn local_calendar_day(now: Timestamp) -> String {
 /// tasks due today stay `today` even when done.
 pub fn compute_task_state(status: &TaskStatus, task_type: &TaskType, due_raw: Option<&str>, config: &ResolvedConfig, now: Timestamp) -> TaskStateDTO {
     let done = effective_done_statuses(config);
-    let is_done = done.contains(&status.as_str().to_ascii_lowercase());
+    let is_done = done.contains(&status_key(status.as_str()));
     let today = crate::services::task_query::today_local(now);
     let due_bucket = due_raw.and_then(crate::utils::time::parse_stored_due).and_then(|due| {
         let due = due.local_date();
@@ -164,7 +164,7 @@ pub struct TaskDoneSets {
     by_task: HashMap<String, StatusSets>,
 }
 
-/// One project's status roles, lowercase.
+/// One project's status roles, each status its [`status_key`].
 #[derive(Debug, Default, Clone)]
 struct StatusSets {
     done: HashSet<String>,
@@ -173,18 +173,18 @@ struct StatusSets {
 
 impl StatusSets {
     fn from_config(config: &ResolvedConfig) -> Self {
-        Self { done: effective_done_statuses(config), blocked: config.blocked_states().iter().map(|status| status.as_str().to_ascii_lowercase()).collect() }
+        Self { done: effective_done_statuses(config), blocked: config.blocked_states().iter().map(|status| status_key(status.as_str())).collect() }
     }
 }
 
 impl TaskDoneSets {
     pub fn is_done(&self, task_id: &str, status: &TaskStatus) -> bool {
-        self.by_task.get(task_id).is_some_and(|sets| sets.done.contains(&status.as_str().to_ascii_lowercase()))
+        self.by_task.get(task_id).is_some_and(|sets| sets.done.contains(&status_key(status.as_str())))
     }
 
     /// In a status its project's `issue.blocked_states` lists, and not done.
     pub fn is_blocked(&self, task_id: &str, status: &TaskStatus) -> bool {
-        !self.is_done(task_id, status) && self.by_task.get(task_id).is_some_and(|sets| sets.blocked.contains(&status.as_str().to_ascii_lowercase()))
+        !self.is_done(task_id, status) && self.by_task.get(task_id).is_some_and(|sets| sets.blocked.contains(&status_key(status.as_str())))
     }
 
     pub fn done_set(&self, task_id: &str) -> Option<&HashSet<String>> {
@@ -257,7 +257,7 @@ fn legacy_completion_estimate(task: &StoredTask) -> Option<Timestamp> {
 /// the legacy modified/created estimate. `None` when the task is not
 /// currently terminal.
 pub fn current_completion_started_at(task: &StoredTask, done: &HashSet<String>) -> Option<Timestamp> {
-    if !done.contains(&task.status.as_str().to_ascii_lowercase()) {
+    if !done.contains(&status_key(task.status.as_str())) {
         return None;
     }
     let mut started: Option<Timestamp> = None;
@@ -272,8 +272,8 @@ pub fn current_completion_started_at(task: &StoredTask, done: &HashSet<String>) 
             let Some((old, new)) = change.old.as_deref().zip(change.new.as_deref()) else {
                 continue;
             };
-            let old_done = done.contains(&old.to_ascii_lowercase());
-            let new_done = done.contains(&new.to_ascii_lowercase());
+            let old_done = done.contains(&status_key(old));
+            let new_done = done.contains(&status_key(new));
             if new_done && !old_done {
                 started = Some(at);
             } else if !new_done {
@@ -319,8 +319,8 @@ pub fn status_at_cut(task: &StoredTask, cut: Timestamp) -> Option<&str> {
 /// throughout. Tasks without status history use the legacy estimate.
 pub fn task_done_at_cut(task: &StoredTask, done: &HashSet<String>, cut: Timestamp) -> bool {
     match status_at_cut(task, cut) {
-        Some(status) => done.contains(&status.to_ascii_lowercase()),
-        None => done.contains(&task.status.as_str().to_ascii_lowercase()) && legacy_completion_estimate(task).is_some_and(|at| at < cut),
+        Some(status) => done.contains(&status_key(status)),
+        None => done.contains(&status_key(task.status.as_str())) && legacy_completion_estimate(task).is_some_and(|at| at < cut),
     }
 }
 

@@ -800,7 +800,7 @@ impl ConfigValidator {
             if value.is_empty() || value == "*" {
                 continue;
             }
-            let key = value.to_ascii_lowercase();
+            let key = value.to_lowercase();
             if !seen.insert(key) {
                 result.add_error(
                     ValidationError::warning(Some(field.to_string()), format!("Duplicate value '{}' found in {}", value, field))

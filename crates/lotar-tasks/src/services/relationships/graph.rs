@@ -436,5 +436,5 @@ fn task_is_done(record: &Record, id: &str) -> LoTaRResult<bool> {
         .map_err(|e| invalid(format!("Relationship completion policy unavailable for '{id}': {e}")))?;
     let task = record.task.as_ref().ok_or_else(|| invalid(format!("Relationship task '{id}' is unreadable")))?;
     let status = if task.status.is_empty() { config.effective_default_status().unwrap_or_default() } else { task.status.clone() };
-    Ok(crate::services::completion::effective_done_statuses(&config).contains(&status.as_str().to_ascii_lowercase()))
+    Ok(crate::services::completion::effective_done_statuses(&config).contains(&crate::types::status_key(status.as_str())))
 }

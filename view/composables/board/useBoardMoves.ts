@@ -63,7 +63,7 @@ export function useBoardMoves(
         const existing = items.value.find((t) => t.id === id)
         // DEV-102: dropping a card on the column its effective status already
         // occupies is a pure no-op — no optimistic upsert, no status POST, no
-        // toast, no refresh. The comparison mirrors the server's ASCII
+        // toast, no refresh. The comparison mirrors the server's
         // case-folded configured-label matching (a task's "todo" already satisfies
         // the configured "Todo" column) but deliberately does NOT strip
         // separators, so distinct raw statuses that merely share a bucket — e.g.

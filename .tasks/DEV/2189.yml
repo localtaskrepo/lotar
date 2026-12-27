@@ -1,11 +1,10 @@
 title: lotar list status:örs misses a ticket saved as Örs, where lotar stats counts both as one
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T22:56:44.907368+00:00
-modified: 2026-12-28T00:38:12.674926+00:00
+modified: 2026-12-28T00:41:31.535282+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -13,6 +12,7 @@ relationships:
   - DEV-2193
   - DEV-2190
   - DEV-2197
+  - DEV-1523
 comments:
 - date: 2026-12-27T23:09:10.704750+00:00
   author: claude
@@ -84,9 +84,21 @@ comments:
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52193041640, on `de42b5331bcb` before a clean rebase'
     - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
       result: passed
+- date: 2026-12-28T00:41:26.739407+00:00
+  author: automation
+  text: DEV-2189 is on main (`@localtaskrepo/lotar` at `ac9998477`, `step lotar` at `c4a65d655`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: ac999847782ec073a22538cd5ab1a1fbc7353584
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3ba3691341573d6e252da8a2538aa18aa9551974244da3fe04ed1c0d088d3ffd
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A74f7fe68de1e5b7b20cce522a0c313dc48b152e7196039044d128a4e08108a32
+releases:
+- 34
 description: |-
   **Found** (DEV-2184): with two tickets in status `Örs` and `örs`, `lotar list status:Örs` lists 1 ticket and `lotar stats distribution --field status` counts 2.
 
@@ -100,7 +112,6 @@ description: |-
 tags:
 - health
 - spare
-- live-pending
 custom_fields:
   finding: letter-case:status-filter
 history:
@@ -194,4 +205,37 @@ history:
   - field: tags
     old: health, spare
     new: health, spare, live-pending
+- at: 2026-12-28T00:41:26.352644+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-28T00:41:27.055051+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-28T00:41:27.674728+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-closing
+- at: 2026-12-28T00:41:28.958834+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-28T00:41:31.184377+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-28T00:41:31.535282+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-closing
+    new: health, spare
 fix_provider: claude

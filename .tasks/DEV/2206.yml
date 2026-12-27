@@ -1,12 +1,44 @@
 title: 'Spare pass (2026-12-25T07, round 6): lotar improvements from agent friction'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-27T23:58:14.898943+00:00
-modified: 2026-12-27T23:58:17.195231+00:00
+modified: 2026-12-28T00:41:39.755081+00:00
 effort: 1.65pt
+relationships:
+  related:
+  - DEV-2208
+  - DEV-2203
+comments:
+- date: 2026-12-28T00:41:27.512085+00:00
+  author: claude
+  text: |-
+    One new ticket: writes sent while the lotar server restarts fail without saying whether they were saved. No code changed, so nothing to commit, review or merge.
+
+    - **DEV-2208 (Medium):** the standards server restarts at :53 after the hour when a new `next` build is installed, and drops the requests it is working on. Agents get "Peer disconnected".
+    - **Seen in 3 sessions since 2026-12-26:** in FND-440 the new ticket had been saved despite the error; in HARN-293 and QIS-772 the first tries were lost and the agents sent them again. A blind retry can create a duplicate.
+    - **Reproduced** on `0.18.0-next.70` in a scratch folder: `lotar add` failed, and the ticket was there.
+    - This answers the "cause unknown" that DEV-2203 left open an hour ago.
+
+    Seen, not filed:
+    - Commits refused because opgate's ssh agent held no keys: at least 6 commands in 5 sessions on 12-26 and 12-27 (LOCA-1633, MGP-196, QIS-686, QIS-689). That is opgate's, not lotar's; I didn't look into the cause.
+    - "No tasks found" is the most common message (139 sessions). The recent ones I looked at were mostly normal searches for duplicates.
+
+    Read: both evidence files, the scorecard, and `lotar` calls in Claude and Codex sessions active in the last 3 days (Codex showed no lotar errors in real use). Not read: Antigravity sessions, outside sources.
+
+    Filed: DEV-2208
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/scorecard.ts
+      result: passed
+    - command: npm run lint, tests, smoke
+      result: not_run
+      reason: no code changed
+    next: None here; DEV-2208 waits as Todo
+  job: job-20261227T235817.743Z-13
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa4a05fcb8a9b5d79ade9e46da04d7f7fff0e0d82669e55a870f73f446dccba10
 description: |-
   Spare-work pass (lotar-friction) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -37,3 +69,33 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-28T00:39:04.251093+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-28T00:39:05.911235+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa4a05fcb8a9b5d79ade9e46da04d7f7fff0e0d82669e55a870f73f446dccba10
+- at: 2026-12-28T00:41:12.358009+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2208"]}'
+- at: 2026-12-28T00:41:28.348302+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2203"]}'
+- at: 2026-12-28T00:41:39.755081+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

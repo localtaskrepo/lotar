@@ -96,6 +96,20 @@ describe('useCompletionPolicy', () => {
             expect(completion.serverCalendarDay.value).toBe('2026-02-03')
         })
 
+        it('counts a done status in every letter case, also with non-English letters (DEV-2193)', async () => {
+            showConfig.mockResolvedValue(configFixture({ effective_done_states: ['Örs'] }))
+
+            await ensureCompletionPolicy('ACME')
+
+            const policy = useCompletionPolicy().policyFor('ACME')
+            expect(['Örs', 'örs', 'ÖRS', 'ors'].map((status) => taskIsDone(policy, { status }))).toEqual([
+                true,
+                true,
+                true,
+                false,
+            ])
+        })
+
         it('fails closed when the server sends no resolved list (no client-side guessing)', async () => {
             showConfig.mockResolvedValue({ issue_states: ['Todo', 'Done'] })
 
@@ -712,11 +726,11 @@ describe('useCompletionPolicy', () => {
             registerTaskQueryInvalidator(null)
         })
 
-        it('matches server completion labels without collapsing separators or Unicode case', () => {
+        it('matches server completion labels in every letter case, without collapsing separators', () => {
             const completion = useCompletionPolicy()
-            for (const [doneState, status] of [
-                ['Shipped-Now', 'Shipped Now'],
-                ['Ärger', 'ärger'],
+            for (const [doneState, status, done] of [
+                ['Shipped-Now', 'Shipped Now', false],
+                ['Ärger', 'ärger', true],
             ] as const) {
                 expect(
                     completion.isTaskDone(
@@ -730,7 +744,7 @@ describe('useCompletionPolicy', () => {
                             },
                         }),
                     ),
-                ).toBe(false)
+                ).toBe(done)
             }
         })
 

@@ -1,6 +1,6 @@
 use crate::config::types::*;
 use crate::config::validation::errors::ValidationResult;
-use crate::types::{TaskStatus, TaskType};
+use crate::types::{TaskStatus, TaskType, status_key};
 use serde::de::DeserializeOwned;
 use serde_yaml_ng;
 use std::collections::BTreeMap;
@@ -18,7 +18,7 @@ pub(crate) fn parse_done_states_value(value: &str) -> Result<Vec<TaskStatus>, Co
     }
     let mut seen = std::collections::HashSet::new();
     for status in &values {
-        if !seen.insert(status.as_str().to_ascii_lowercase()) {
+        if !seen.insert(status_key(status.as_str())) {
             return Err(ConfigError::ParseError(format!("Duplicate done state '{}' in issue_done_states", status.as_str())));
         }
     }
@@ -31,7 +31,7 @@ pub(crate) fn parse_status_list_value(value: &str, field: &str) -> Result<Vec<Ta
     let values = parse_token_list::<TaskStatus>(value, "task status")?;
     let mut seen = std::collections::HashSet::new();
     for status in &values {
-        if !seen.insert(status.as_str().to_ascii_lowercase()) {
+        if !seen.insert(status_key(status.as_str())) {
             let kind = field.trim_start_matches("issue_").trim_end_matches("_states");
             return Err(ConfigError::ParseError(format!("Duplicate {kind} state '{}' in {field}", status.as_str())));
         }

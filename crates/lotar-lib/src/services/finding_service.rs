@@ -27,6 +27,7 @@ use crate::services::task_service::{CommentContext, CreateOptions, TaskService};
 use crate::storage::layout::ArchiveFilter;
 use crate::storage::manager::Storage;
 use crate::storage::{TaskFilter, TaskId};
+use crate::types::status_key;
 use crate::utils::custom_fields::{FINDING_BUNDLE_FIELD, FINDING_FIELD, FINDING_SEEN_FIELD};
 
 /// How a repeated report's comment starts.
@@ -135,7 +136,7 @@ impl FindingService {
             })
             .filter_map(|(id, task)| {
                 let status = task.status.as_str();
-                if config.is_wont_do_state(status) || done.contains(&status.to_ascii_lowercase()) {
+                if config.is_wont_do_state(status) || done.contains(&status_key(status)) {
                     return None;
                 }
                 if !config.is_work_state(status) {
@@ -218,7 +219,7 @@ impl FindingService {
             return Prior::Suppressed(id);
         }
         let done = crate::services::completion::effective_done_statuses(config);
-        if done.contains(&task.status.as_str().to_ascii_lowercase()) { Prior::Done(id) } else { Prior::Open(id) }
+        if done.contains(&status_key(task.status.as_str())) { Prior::Done(id) } else { Prior::Open(id) }
     }
 
     /// The open tickets of `project` whose title shares most of its words
@@ -242,7 +243,7 @@ impl FindingService {
         let mut similar: Vec<(String, String)> = storage
             .search(&filter)
             .into_iter()
-            .filter(|(_, task)| !config.is_wont_do_state(task.status.as_str()) && !done.contains(&task.status.as_str().to_ascii_lowercase()))
+            .filter(|(_, task)| !config.is_wont_do_state(task.status.as_str()) && !done.contains(&status_key(task.status.as_str())))
             .filter(|(_, task)| same_check(task) && similar_words(&words, &title_words(&task.title)))
             .map(|(id, task)| (id, task.title))
             .collect();

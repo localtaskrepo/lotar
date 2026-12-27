@@ -266,7 +266,7 @@ pub fn ticket_done_state(tasks_dir: &std::path::Path, ticket_id: &str) -> Option
     if !config.issue_states.values.iter().any(|status| status.eq_ignore_case(task.status.as_str())) {
         return None;
     }
-    Some(effective_done_statuses(&config).contains(&task.status.as_str().to_ascii_lowercase()))
+    Some(effective_done_statuses(&config).contains(&crate::types::status_key(task.status.as_str())))
 }
 
 /// Whether a finished ticket's worktree can be removed safely: it must be a

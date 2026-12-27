@@ -4830,7 +4830,7 @@ fn active_counts_by_assignee(storage: &Storage) -> HashMap<String, usize> {
                 .map(|config| crate::services::completion::effective_done_statuses(&config))
                 .unwrap_or_default()
         });
-        if !done.contains(&task.status.as_str().to_ascii_lowercase()) {
+        if !done.contains(&crate::types::status_key(task.status.as_str())) {
             *counts.entry(assignee.to_string()).or_insert(0) += 1;
         }
     }

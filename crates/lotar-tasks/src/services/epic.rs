@@ -26,7 +26,7 @@ use std::path::PathBuf;
 /// Whether `status` finishes a child in a project with this config: one of
 /// its done states, or of its `issue.wont_do_states`.
 fn finishes(config: &ResolvedConfig, status: &str) -> bool {
-    crate::services::completion::effective_done_statuses(config).contains(&status.to_ascii_lowercase()) || config.is_wont_do_state(status)
+    crate::services::completion::effective_done_statuses(config).contains(&crate::types::status_key(status)) || config.is_wont_do_state(status)
 }
 
 /// Whether a task counts as finished for its parent: done in its project,

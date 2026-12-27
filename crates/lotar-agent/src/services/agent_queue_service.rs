@@ -2646,7 +2646,7 @@ fn ticket_done(tasks_dir: &Path, ticket_id: &str) -> Option<TicketDone> {
     let prefix = task.id.rsplit_once('-').map(|(prefix, _)| prefix);
     let config = crate::config::resolution::config_for_project(&root, prefix).ok()?;
     let status = task.status.to_string();
-    if !crate::services::completion::effective_done_statuses(&config).contains(&status.to_ascii_lowercase()) {
+    if !crate::services::completion::effective_done_statuses(&config).contains(&crate::types::status_key(&status)) {
         return None;
     }
     let since = task

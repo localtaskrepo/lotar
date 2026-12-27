@@ -46,7 +46,7 @@ impl ProjectService {
                     .map(|config| crate::services::completion::effective_done_statuses(&config))
                     .unwrap_or_default()
             });
-            if done_set.contains(&summary.status.as_str().to_ascii_lowercase()) {
+            if done_set.contains(&crate::types::status_key(summary.status.as_str())) {
                 done += 1;
             } else {
                 open += 1;

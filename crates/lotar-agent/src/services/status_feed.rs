@@ -15,6 +15,7 @@ use crate::storage::layout::ArchiveFilter;
 use crate::storage::locator::StorageLocator;
 use crate::storage::manager::Storage;
 use crate::storage::task::Task;
+use crate::types::status_key;
 use crate::utils::fuzzy_match::member_key;
 use jiff::{SignedDuration, Timestamp};
 use std::collections::{BTreeMap, HashSet};
@@ -301,13 +302,13 @@ impl TicketActivity {
     }
 
     fn is_waiting_state(&mut self, id: &str, status: &str) -> bool {
-        self.states_of_ticket(id).waiting.iter().any(|state| state.eq_ignore_ascii_case(status))
+        self.states_of_ticket(id).waiting.iter().any(|state| status_key(state) == status_key(status))
     }
 
     /// The configured status, waiting or blocked, that `status` is (DEV-1482).
     fn held_status(&mut self, id: &str, status: &str) -> Option<String> {
         let states = self.states_of_ticket(id);
-        states.waiting.iter().chain(&states.blocked).find(|state| state.eq_ignore_ascii_case(status)).cloned()
+        states.waiting.iter().chain(&states.blocked).find(|state| status_key(state) == status_key(status)).cloned()
     }
 
     /// Every project's waiting statuses, the global ones first, each once.
@@ -315,7 +316,7 @@ impl TicketActivity {
         self.states_of("");
         let mut all: Vec<String> = Vec::new();
         for state in self.states.values().flat_map(|states| &states.waiting) {
-            if !all.iter().any(|seen| seen.eq_ignore_ascii_case(state)) {
+            if !all.iter().any(|seen| status_key(seen) == status_key(state)) {
                 all.push(state.clone());
             }
         }
@@ -454,7 +455,7 @@ pub fn waiting_for_you<'a>(folders: impl IntoIterator<Item = &'a Path>, owns: im
             event.count += activity.waiting_for.iter().filter(|(id, assignee)| member_key(assignee) == key && owns(folder, id)).count();
         }
         for state in activity.waiting_states {
-            if !event.statuses.iter().any(|seen| seen.eq_ignore_ascii_case(&state)) {
+            if !event.statuses.iter().any(|seen| status_key(seen) == status_key(&state)) {
                 event.statuses.push(state);
             }
         }
@@ -473,7 +474,9 @@ fn waiting_ticket(id: &str, task: &Task, status: &str) -> StatusWaitingTicket {
         .history
         .iter()
         .rev()
-        .find(|entry| entry.changes.iter().any(|change| change.field == "status" && change.new.as_deref().is_some_and(|new| new.eq_ignore_ascii_case(status))))
+        .find(|entry| {
+            entry.changes.iter().any(|change| change.field == "status" && change.new.as_deref().is_some_and(|new| status_key(new) == status_key(status)))
+        })
         .map_or_else(|| task.modified.clone(), |entry| entry.at.clone());
     StatusWaitingTicket {
         ticket_id: id.to_string(),

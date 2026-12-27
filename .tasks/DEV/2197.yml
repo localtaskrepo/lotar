@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-27T23:21:02.767367+00:00
-modified: 2026-12-27T23:43:37.749352+00:00
+modified: 2026-12-28T00:38:54.946385+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -76,6 +76,7 @@ references:
 - attachment: tag-row-list-before-light-1440.1807c424a2fc91e0d3c0c3b73dc2afaa.png
 - attachment: tag-row-list-before-light-1920.5d5cf72f8b481fdafedcb13a9b5f5962.png
 - attachment: tag-row-list-before-light-390.0c6dc3a559bbb0226ff0250cce574b54.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad0d9b68981be2fd08e83a3c1e3ac71eec14d6664c52f32881bdd84d3565fd2a1
 description: |-
   **Found** (DEV-2190, tried in a browser): three tickets, one tagged `guide`, one `ui`, one both. Type `tags:guide` in the Insights search. "Open tasks per tag" (Planning) then shows `ui` 1, but a click on it opens 2 tickets: the one tagged only `ui` too.
 
@@ -149,4 +150,9 @@ history:
   - field: assignee
     old: '@review-shots'
     new: '@review'
+- at: 2026-12-28T00:38:54.946385+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad0d9b68981be2fd08e83a3c1e3ac71eec14d6664c52f32881bdd84d3565fd2a1
 fix_provider: claude

@@ -23,6 +23,13 @@ pub fn enum_token_eq(a: &str, b: &str) -> bool {
     canonical_key(a) == canonical_key(b)
 }
 
+/// A status in a set of statuses (done, waiting, blocked), to add and to look
+/// up: without letter case, also of non-English letters, as
+/// [`TaskStatus::eq_ignore_case`] compares.
+pub fn status_key(status: &str) -> String {
+    status.to_lowercase()
+}
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq, Hash)]
 #[serde(transparent)]
 pub struct TaskStatus(String);

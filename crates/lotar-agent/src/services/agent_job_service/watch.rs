@@ -44,9 +44,9 @@ pub(super) struct JobWatch {
     /// The load supervisor had the job stopped at the last check.
     was_stopped: bool,
     next_look: Instant,
-    /// Lowercase; empty for a merge job, which the ticket's moves don't stop.
+    /// Each its `status_key`; empty for a merge job, which the ticket's moves don't stop.
     done_statuses: HashSet<String>,
-    /// Lowercase: a ticket Done already when the job started (a follow-up on a closed ticket) didn't move on.
+    /// Its `status_key`: a ticket Done already when the job started (a follow-up on a closed ticket) didn't move on.
     status_at_start: Option<String>,
     reconcile: bool,
     grace: Duration,
@@ -67,7 +67,7 @@ impl JobWatch {
         } else {
             crate::config::resolution::config_for_project(tasks_dir, prefix).map(|config| effective_done_statuses(&config)).unwrap_or_default()
         };
-        let status_at_start = ticket_state(tasks_dir, ticket_id).map(|(status, _)| status.to_ascii_lowercase());
+        let status_at_start = ticket_state(tasks_dir, ticket_id).map(|(status, _)| crate::types::status_key(&status));
         let grace = crate::services::agent_env::millis(TEST_GRACE_VAR, MOVED_ON_GRACE);
         Self {
             job_id: job_id.to_string(),
@@ -188,8 +188,8 @@ impl JobWatch {
         let (status, assignee) = ticket_state(&self.tasks_dir, &self.ticket_id)?;
         let outcome = crate::services::agent_active_jobs::peek_outcome(&self.tasks_dir, &self.job_id);
         let status = outcome.as_ref().and_then(|outcome| outcome.status.clone()).unwrap_or(status);
-        let lowercase = status.to_ascii_lowercase();
-        if self.done_statuses.contains(&lowercase) && self.status_at_start.as_ref() != Some(&lowercase) {
+        let key = crate::types::status_key(&status);
+        if self.done_statuses.contains(&key) && self.status_at_start.as_ref() != Some(&key) {
             return Some(format!("went {status}"));
         }
         let assignee = match outcome.and_then(|outcome| outcome.assignee) {

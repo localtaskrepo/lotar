@@ -139,7 +139,7 @@ pub fn resolve_with(raw: &str, tasks_dir: impl FnOnce(&str) -> Result<PathBuf, S
         let config = crate::config::resolution::config_for_project(&root, Some(&id.project))
             .map_err(|e| format!("{repo}:{canonical} has an unreadable configuration: {e}"))?;
         let status = if task.status.is_empty() { config.effective_default_status().unwrap_or_default() } else { task.status.clone() };
-        let done = crate::services::completion::effective_done_statuses(&config).contains(&status.as_str().to_ascii_lowercase());
+        let done = crate::services::completion::effective_done_statuses(&config).contains(&crate::types::status_key(status.as_str()));
         return Ok(ExternalTask {
             url: config.task_url(&canonical),
             reference: format!("{repo}:{canonical}"),
