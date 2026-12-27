@@ -1,16 +1,18 @@
 title: lotar pull and push --task 1 or ab-1 answer 'does not belong to project AB' for ticket AB-1
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T04:46:42.303948+00:00
-modified: 2026-12-27T04:47:39.748243+00:00
+modified: 2026-12-27T04:50:27.705310+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1983
   - DEV-1966
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A92c9a321dac34179b71c8e870d6eac8ac058e3795acb43f43fbf8c1615405976
 description: |-
   `lotar show 1` finds ticket `AB-1`, but `lotar pull gh --task 1` and `lotar push gh --task 1` fail with `Task '1' does not belong to project 'AB'`. `--task ab-1` gives the same error when `-p AB` is given. The message is wrong: the ticket is in that project.
 
@@ -47,3 +49,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T04:50:26.423127+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T04:50:27.705310+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A92c9a321dac34179b71c8e870d6eac8ac058e3795acb43f43fbf8c1615405976

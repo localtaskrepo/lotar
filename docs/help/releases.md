@@ -60,7 +60,7 @@ When several release files share a label, naming it is an error that lists them 
 ## Commands
 
 - `lotar release create <version> [--label <text>] [--notes <text>] [--planned YYYY-MM-DD] [--released-at <when>]` — creates a release. Its ID is the next one that no ticket names, archived and deleted tickets included. `--released-at` records one that is already out (RFC 3339 or `YYYY-MM-DD`).
-- `lotar release list` — every release in version order with its state, dates and how many of its tickets are done, archived ones included.
+- `lotar release list` — every release in version order with its state, dates and how many of its tickets are done, archived ones included. The release date is the day in the time zone of the machine the command runs on (`TZ` when set), here and in `release show`; a `released_at` saved as a day shows as that day everywhere. JSON keeps `released_at` as saved.
 - `lotar release show <release>` — one release and its tickets; archived ones end in `| archived`.
 - `lotar release update <release> [--version <v>] [--label <text>] [--notes <text>] [--planned <date>] [--released-at <when>]` — changes the fields given. An empty value (`--label ""`) clears a field; `--released-at ""` marks the release planned again. A change that changes nothing writes nothing. The text of `--label` and `--notes` may start with a dash (`--notes "- first point"`); a text that is itself an option, such as `--label`, needs `--notes=--label`.
 - `lotar release release <release> [--at <when>]` — marks it released, now or at `--at`. A release that is already released keeps its date without `--at` (`is unchanged`, nothing is written); a given `--at` replaces the date.

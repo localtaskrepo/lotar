@@ -15,6 +15,7 @@ use crate::services::release_service::{ReleaseAssignmentAction, ReleasePatch, Re
 use crate::storage::manager::Storage;
 use crate::storage::release::Release;
 use crate::utils::project::existing_project;
+use crate::utils::time;
 use crate::workspace::{TasksDirectoryResolver, TasksDirectorySource};
 
 pub struct ReleaseHandler;
@@ -305,7 +306,7 @@ fn emit_mutation(response: &ReleaseMutationResponse, verb: &str, renderer: &Outp
 
 fn summary_line(item: &ReleaseListItem) -> String {
     let when = match (item.released_at.as_deref(), item.planned_date.as_deref()) {
-        (Some(at), _) => format!("released {}", at.get(..10).unwrap_or(at)),
+        (Some(at), _) => format!("released {}", time::parse_stored_due(at).map_or_else(|| at.to_string(), |day| day.local_date().to_string())),
         (None, Some(date)) if item.overdue => format!("planned {date}, overdue"),
         (None, Some(date)) => format!("planned {date}"),
         (None, None) => "planned".to_string(),

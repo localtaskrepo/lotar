@@ -611,3 +611,43 @@ fn automation_conditions_events_and_actions_on_releases() {
     let comments: Vec<String> = TaskService::get(&storage, &other, None).unwrap().comments.into_iter().map(|comment| comment.text).collect();
     assert_eq!(comments, ["in 1"]);
 }
+
+/// DEV-1975: the text output shows the day a release went out in the machine's
+/// time zone; a value saved as a day, or one that is no date, prints as saved.
+#[test]
+fn cli_list_and_show_print_the_local_release_day() {
+    let ws = workspace();
+    let dir = ws.tasks_dir.join("@releases");
+    std::fs::create_dir_all(&dir).unwrap();
+    let cases = [
+        // (released_at, day in Berlin, day in Los Angeles)
+        ("2026-12-27T04:15:00+00:00", "2026-12-27", "2026-12-26"),
+        ("2026-12-26T23:30:00+00:00", "2026-12-27", "2026-12-26"),
+        ("2026-12-26T20:00:00-08:00", "2026-12-27", "2026-12-26"),
+        ("2026-12-27T01:00:00+09:00", "2026-12-26", "2026-12-26"),
+        ("2026-12-26", "2026-12-26", "2026-12-26"),
+        ("some time in December", "some time in December", "some time in December"),
+    ];
+    for (index, (at, _, _)) in cases.iter().enumerate() {
+        std::fs::write(dir.join(format!("{}.yml", index + 1)), format!("version: 1.{index}.0\nreleased_at: {at}\n")).unwrap();
+    }
+
+    for west in [false, true] {
+        let tz = if west { "America/Los_Angeles" } else { "Europe/Berlin" };
+        let run = |args: &[&str]| {
+            let output = common::lotar_cmd().unwrap().args(args).env("TZ", tz).current_dir(ws.tmp.path()).output().unwrap();
+            assert!(output.status.success(), "lotar {args:?} failed: {}", String::from_utf8_lossy(&output.stderr));
+            String::from_utf8(output.stdout).unwrap()
+        };
+        let list = run(&["release", "list"]);
+        let json: Value = serde_json::from_str(&run(&["--format", "json", "release", "list"])).unwrap();
+        assert_eq!(list.lines().count(), cases.len(), "{list}");
+        for (index, (line, (at, berlin, los_angeles))) in list.lines().zip(cases).enumerate() {
+            let expected = format!(" released {} ", if west { los_angeles } else { berlin });
+            assert!(line.contains(&expected), "{tz}, {at}: {line}");
+            let show = run(&["release", "show", &(index + 1).to_string()]);
+            assert_eq!(show.lines().next(), Some(line), "{tz}, {at}: show prints the line of list");
+            assert_eq!(json["releases"][index]["released_at"], at, "JSON keeps the saved value");
+        }
+    }
+}

@@ -1,17 +1,17 @@
 title: 'lotar completions install ignores XDG_CONFIG_HOME: fish and elvish scripts land where the shell doesn''t look'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T04:15:45.720080+00:00
-modified: 2026-12-27T04:29:22.571654+00:00
+modified: 2026-12-27T04:51:09.677251+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1974
   - DEV-1975
   - DEV-1774
+  - DEV-1523
 comments:
 - date: 2026-12-27T04:23:27.337885+00:00
   author: claude
@@ -52,9 +52,48 @@ comments:
     - **By hand:** elvish install with `XDG_CONFIG_HOME` lands in `xdg/elvish/lib/lotar.elv`; `generate --shell fish -o a/b/` writes `a/b/lotar.fish`; `-o f/` with `f` a file fails naming `f`.
     - **Findings:** none. No stray files. Not UI work.
   job: job-20261227T042341.301Z-26
+- date: 2026-12-27T04:49:37.202679+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1976` is in `main`.
+
+    - Rebased `agent/DEV-1976` onto `main` (`6ce73249aee3`): `db416f71929a`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 15 min on `db416f71929a`: https://github.com/localtaskrepo/lotar/actions/runs/52057510818
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1976` onto `main` (`7345caa8b65c`): `d0d7ad6ffc48`
+    - The CI run passed on `db416f71929a`, and the rebase onto `main` was clean: `d0d7ad6ffc48` landed without a new run
+    - Fast-forwarded `main` to `d0d7ad6ffc48`
+    - Amended the pending `.tasks` changes into the merged commit: `1bc63b8fdbe0`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 1bc63b8fd
+      what: 'DEV-1976 lotar completions install ignores XDG_CONFIG_HOME: fish and elvish scripts land where the shell doesn''t look'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52057510818, on `db416f71929a` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52057510818, on `db416f71929a` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52057510818, on `db416f71929a` before a clean rebase'
+- date: 2026-12-27T04:51:05.507137+00:00
+  author: automation
+  text: DEV-1976 is on main (`@localtaskrepo/lotar` at `1bc63b8fd`, `step lotar` at `1bc63b8fd`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 1bc63b8fdbe004328b3f0a1ed91eda02f6b3d5e6
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A52347e7396feaca3dfee5f1062e76b065d461ff963e13ed39d5f963662140171
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af1b6bbd8a8dc9904484d68e96f7ba324c7a88f3adb4d53463d81eef0a91bb56f
+releases:
+- 34
 description: |-
   With `XDG_CONFIG_HOME` set to another folder, `lotar completions install` reports success for fish and elvish but writes to `~/.config`, where neither shell looks. Completions then don't work, and nothing says why. bash, zsh and powershell already follow `XDG_DATA_HOME`. Found in spare pass DEV-1974 with `lotar` 0.18.0-next.53.
 
@@ -158,5 +197,44 @@ history:
     new: '@merge'
   - field: tags
     old: spare, review-passed
+    new: spare
+- at: 2026-12-27T04:49:38.563499+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2026-12-27T04:51:05.275736+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T04:51:05.750495+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T04:51:06.216553+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-27T04:51:07.310721+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T04:51:09.299454+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T04:51:09.677251+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
     new: spare
 fix_provider: claude

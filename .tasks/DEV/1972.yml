@@ -1,16 +1,16 @@
 title: 'lotar --tasks-dir <dir> mcp ignores the folder: tickets are read from and written to the current folder''s .tasks'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T04:01:39.324929+00:00
-modified: 2026-12-27T04:46:24.778336+00:00
+modified: 2026-12-27T04:51:16.942826+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1971
   - DEV-979
+  - DEV-1523
 comments:
 - date: 2026-12-27T04:17:04.718168+00:00
   author: claude
@@ -81,9 +81,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52056996270, on `19e585719c58` before a clean rebase'
+- date: 2026-12-27T04:51:12.354447+00:00
+  author: automation
+  text: DEV-1972 is on main (`@localtaskrepo/lotar` at `7345caa8b`, `step lotar` at `1bc63b8fd`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 7345caa8b65cc1d5090b0149487c03aaa9d9f712
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9ca63c7d6f3ac6175fe9f50d78d56bea6de257e59c62e627224bba02b3113e91
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1330b2f9214acde100a973f56dc39ee4240f86a7333f93b1c3ebc811afa54e5f
+releases:
+- 34
 description: |-
   `lotar --tasks-dir X mcp` starts without a complaint and then works on the tasks folder of the directory it runs in. An MCP client set up that way reads and writes the wrong backlog. Found in the spare pass DEV-1971 with `0.18.0-next.53`.
 
@@ -113,7 +125,6 @@ tags:
 - mcp
 - cli
 - spare
-- live-pending
 history:
 - at: 2026-12-27T04:01:41.519917+00:00
   actor: claude
@@ -210,4 +221,37 @@ history:
   - field: tags
     old: mcp, cli, spare
     new: mcp, cli, spare, live-pending
+- at: 2026-12-27T04:51:12.038286+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T04:51:12.795399+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T04:51:13.504784+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: mcp, cli, spare, live-pending
+    new: mcp, cli, spare, live-closing
+- at: 2026-12-27T04:51:14.843823+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T04:51:16.631398+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T04:51:16.942826+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: mcp, cli, spare, live-closing
+    new: mcp, cli, spare
 fix_provider: claude
