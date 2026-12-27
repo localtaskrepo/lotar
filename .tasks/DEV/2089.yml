@@ -1,0 +1,52 @@
+title: 'Three form fields have no name for screen readers: ticket checkboxes in bulk select, Startup destination, Scope YAML'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T14:25:08.932411+00:00
+modified: 2026-12-27T14:25:42.786721+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2087
+  - DEV-2076
+  - DEV-2061
+description: |-
+  A screen reader or an agent reading the page can't tell what these fields are for:
+
+  - Tasks page, Bulk select: each row's checkbox has an empty name, so every ticket sounds the same (`view/components/TaskTable.vue`, the `isSelected` checkbox). "Select all" has one.
+  - Preferences: the select under the heading "Startup destination" has an empty name (`view/pages/Preferences.vue`).
+  - Automations: the label "Scope YAML" isn't connected to its text box (`view/components/AutomationRulesEditor.vue`). The read-only box for the effective YAML below it has no `aria-label` or `id` either.
+
+  The first two were confirmed in Chromium's accessibility tree with the installed `0.18.0-next.61`; the Automations boxes by reading the code and the page's HTML.
+
+  ## Done when
+
+  - [ ] Each row's checkbox names its ticket, such as "Select AB-2". Two rows have different names. This holds for the wide table and the phone layout.
+  - [ ] The select on Preferences is named "Startup destination".
+  - [ ] The editable box on Automations is named "Scope YAML"; a click on the label puts the cursor in it. The read-only box is named after its visible heading.
+  - [ ] Layout and visible text stay as they are.
+  - [ ] Tests find each field by role and name, the checkboxes with two rows.
+
+  DEV-2076 names other controls (Sync, Releases, task panel); leave those to it.
+tags:
+- ui
+- spare
+history:
+- at: 2026-12-27T14:25:10.440227+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T14:25:41.002113+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-27T14:25:42.786721+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

@@ -5,10 +5,19 @@
 </template>
 
 <script setup lang="ts">
-import { BarController, BarElement, CategoryScale, Chart, Legend, LinearScale, Tooltip } from 'chart.js'
+import {
+  BarController,
+  BarElement,
+  CategoryScale,
+  Chart,
+  Legend,
+  LinearScale,
+  Tooltip,
+  type ChartOptions,
+} from 'chart.js'
 import { computed, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
+import { useThemeColors } from '../composables/useThemeColors'
 import { titleCase } from '../utils/text'
-import { resolveCssVar } from '../utils/theme'
 
 Chart.register(BarController, BarElement, CategoryScale, Legend, LinearScale, Tooltip)
 
@@ -29,6 +38,8 @@ const props = withDefaults(
 
 const canvasEl = shallowRef<HTMLCanvasElement | null>(null)
 const chart = shallowRef<Chart<'bar'> | null>(null)
+
+const themeColor = useThemeColors()
 
 const paletteCssVars = [
   '--color-chart-1',
@@ -51,9 +62,9 @@ function tickLabel(label: string) {
 const labels = computed(() => props.series.map((group) => group.key))
 const categories = computed(() => [...new Set(props.series.flatMap((group) => Object.keys(group.values)))])
 
-function buildDatasets() {
-  return categories.value.map((category, index) => {
-    const color = resolveCssVar(paletteCssVars[index % paletteCssVars.length] ?? '--color-accent')
+const datasets = computed(() =>
+  categories.value.map((category, index) => {
+    const color = themeColor(paletteCssVars[index % paletteCssVars.length] ?? '--color-accent')
     return {
       label: titleCase(category),
       data: props.series.map((group) => group.values[category] ?? 0),
@@ -62,64 +73,68 @@ function buildDatasets() {
       borderRadius: 6,
       maxBarThickness: 48,
     }
-  })
-}
+  }),
+)
+
+const options = computed<ChartOptions<'bar'>>(() => {
+  const muted = themeColor('--color-muted')
+  return {
+    responsive: true,
+    maintainAspectRatio: false,
+    animation: false,
+    scales: {
+      x: {
+        ticks: {
+          color: muted,
+          callback(value) {
+            return tickLabel(this.getLabelForValue(Number(value)))
+          },
+        },
+        grid: { display: false },
+      },
+      y: {
+        ticks: { color: muted },
+        beginAtZero: true,
+        grid: { color: themeColor('--color-border') },
+      },
+    },
+    plugins: {
+      legend: {
+        display: true,
+        labels: {
+          boxWidth: 12,
+          boxHeight: 12,
+          padding: 10,
+          color: muted,
+        },
+      },
+      tooltip: { enabled: true },
+    },
+  }
+})
 
 function upsertChart() {
   if (!canvasEl.value) return
-  const datasets = buildDatasets()
 
   if (!chart.value) {
     // No 2D context (canvas unsupported): leave the chart out.
     const context = canvasEl.value.getContext('2d')
     if (!context) return
-    const muted = resolveCssVar('--color-muted')
     chart.value = new Chart(context, {
       type: 'bar',
-      data: { labels: labels.value, datasets },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        animation: false,
-        scales: {
-          x: {
-            ticks: {
-              color: muted,
-              callback(value) {
-                return tickLabel(this.getLabelForValue(Number(value)))
-              },
-            },
-            grid: { display: false },
-          },
-          y: {
-            ticks: { color: muted },
-            beginAtZero: true,
-            grid: { color: resolveCssVar('--color-border') },
-          },
-        },
-        plugins: {
-          legend: {
-            display: true,
-            labels: {
-              boxWidth: 12,
-              boxHeight: 12,
-              padding: 10,
-              color: muted,
-            },
-          },
-          tooltip: { enabled: true },
-        },
-      },
+      data: { labels: labels.value, datasets: datasets.value },
+      options: options.value,
     })
   } else {
     chart.value.data.labels = labels.value
-    chart.value.data.datasets = datasets
+    chart.value.data.datasets = datasets.value
+    chart.value.options = options.value
     chart.value.update()
   }
 }
 
 // A changed width or height needs no redraw here: Chart.js follows the box.
-watch(() => props.series, upsertChart)
+watch([labels, datasets, options], upsertChart)
 
 onMounted(upsertChart)
 

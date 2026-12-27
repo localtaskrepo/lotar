@@ -4,13 +4,14 @@ priority: Low
 type: Bug
 reporter: codex
 created: 2026-12-27T11:29:25.319010+00:00
-modified: 2026-12-27T13:10:56.205242+00:00
+modified: 2026-12-27T14:25:09.383929+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2055
   - DEV-2062
   - DEV-1523
+  - DEV-2089
 comments:
 - date: 2026-12-27T11:51:53.575539+00:00
   author: claude
@@ -351,4 +352,9 @@ history:
   - field: tags
     old: ui, health, spare, live-closing
     new: ui, health, spare
+- at: 2026-12-27T14:25:09.383929+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2089"]}'
 fix_provider: claude

@@ -1,17 +1,58 @@
 title: 'docs/help/mcp-tools.md: three lines about sprint_backlog stand under sprint_reorder, and sprint_add''s action values are wrong'
-status: InProgress
+status: Merging
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-27T14:06:38.146681+00:00
-modified: 2026-12-27T14:15:08.908192+00:00
+modified: 2026-12-27T14:23:17.313172+00:00
 effort: 1.65pt
 relationships:
   related:
   - DEV-2081
+comments:
+- date: 2026-12-27T14:19:30.376624+00:00
+  author: claude
+  text: |-
+    The "Sprint Tools" help in `docs/help/mcp-tools.md` now says what the tools do. Only this page changed.
+
+    - **`sprint_backlog`:** has its two "Validation" lines and its "Response" line back, corrected. The page sent readers to `task_list` for `due`, `recent`, `needs` and sorting; `query` takes them here (`due=today sort_by=priority order=desc`). `offset` and `integrity` were missing, and `enumHints` also comes without a `project`.
+    - **`sprint_reorder`:** own "Response" line: `status`, `tasks`, `changed`, and `sprint_id`, which is left out for the backlog.
+    - **`sprint_add` / `sprint_remove`:** `action` is always `add` / `remove`. `sprint_add` also returns `messages` when it moves tasks; `sprint_remove` has neither `replaced` nor `messages`.
+    - **`sprint_delete`:** `status` was missing from its answer.
+    - **Other sprint tools:** compared, nothing wrong found.
+
+    How checked: handlers and schemas read, plus about 75 MCP calls against `0.18.0-next.61` in scratch folders. The `message` hint for misspelled filters is newer than that build, so I checked it only in the code.
+
+    No overlap with `main`; no running thread works on this page. No durable guidance finding.
+  report:
+    commits:
+    - hash: c2870814c
+      what: sprint tools in docs/help/mcp-tools.md match the tools' answers
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev280_mcp_docs_test::/)'
+      result: passed
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: only a help page changed; the merge runs them
+    next: Light review, then merge
+  job: job-20261227T140835.246Z-11
+- date: 2026-12-27T14:23:14.505379+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Diff `c2870814c` changes only `docs/help/mcp-tools.md`; the three bullets are back under `sprint_backlog`, `sprint_reorder` has its own Response line.
+    - `action` values `add`/`remove` match `SprintAssignmentAction::as_str`; `messages`, `sprint_id` and `action` in the payload match `handlers/sprints.rs`.
+    - No code or tests changed; no files filed as follow-ups.
+  job: job-20261227T141939.806Z-19
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad1caf8df779bb63db93d8ff31bf6be398b277660ac9d39c0c50ef341d6134eb0
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A53e54daa2a54c6f0682229d894c3201256d7e9753b2ff68aecfb6fbf5711a6a5
 description: |-
   Two places in `docs/help/mcp-tools.md` tell agents something the MCP tools don't do. Compared with the answers of `0.18.0-next.61` and the code (DEV-2081).
 
@@ -20,13 +61,14 @@ description: |-
 
   ## Done when
 
-  - [ ] The three bullets stand under `sprint_backlog`, and each is checked against what the tool does today.
-  - [ ] `sprint_reorder` has its own "Response" line that matches its answer for a sprint and for the backlog.
-  - [ ] `sprint_add` and `sprint_remove` name the `action` values the code returns.
-  - [ ] The rest of the page's "Sprint Tools" section is compared with the handlers in `crates/lotar-lib/src/mcp/server/handlers/sprints.rs`; other wrong lines there are fixed too.
-  - [ ] Only docs change; the tools' answers stay as they are.
+  - [x] The three bullets stand under `sprint_backlog`, and each is checked against what the tool does today.
+  - [x] `sprint_reorder` has its own "Response" line that matches its answer for a sprint and for the backlog.
+  - [x] `sprint_add` and `sprint_remove` name the `action` values the code returns.
+  - [x] The rest of the page's "Sprint Tools" section is compared with the handlers in `crates/lotar-lib/src/mcp/server/handlers/sprints.rs`; other wrong lines there are fixed too.
+  - [x] Only docs change; the tools' answers stay as they are.
 tags:
 - spare
+- small-diff
 history:
 - at: 2026-12-27T14:06:41.950708+00:00
   actor: claude
@@ -55,3 +97,44 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad1caf8df779bb63db93d8ff31bf6be398b277660ac9d39c0c50ef341d6134eb0
+- at: 2026-12-27T14:19:23.454953+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -5 lines
+  - field: tags
+    old: spare
+    new: spare, small-diff
+- at: 2026-12-27T14:19:39.177582+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light'
+- at: 2026-12-27T14:23:06.451702+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A53e54daa2a54c6f0682229d894c3201256d7e9753b2ff68aecfb6fbf5711a6a5
+- at: 2026-12-27T14:23:14.817899+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare, small-diff
+    new: spare, small-diff, review-passed
+- at: 2026-12-27T14:23:17.313172+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light'
+    new: '@merge'
+  - field: tags
+    old: spare, small-diff, review-passed
+    new: spare, small-diff
+fix_provider: claude

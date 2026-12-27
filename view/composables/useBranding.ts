@@ -1,7 +1,7 @@
 import { reactive, readonly } from 'vue'
 import { api } from '../api/client'
 import type { BrandingResponse } from '../api/types'
-import { setRepositoryTheme } from '../utils/theme'
+import { setRepositoryTheme, skinStylesheet } from '../utils/theme'
 import { useSse } from './useSse'
 
 /** Repository branding (DEV-218), shared by the header, tab and settings. */
@@ -98,7 +98,7 @@ function applyIcon(url: string | null) {
 // index.html links the repository skin once; fetch it again when it changes.
 function reloadSkinStylesheet() {
     if (typeof document === 'undefined') return
-    const link = document.querySelector<HTMLLinkElement>('link[href^="/api/branding/theme.css"]')
+    const link = skinStylesheet()
     if (link) link.href = `/api/branding/theme.css?v=${Date.now()}`
 }
 

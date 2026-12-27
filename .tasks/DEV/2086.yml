@@ -1,16 +1,18 @@
 title: 'Live events: creating or deleting a ticket through lotar serve sends a second task_updated for the same change'
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T14:13:53.634801+00:00
-modified: 2026-12-27T14:14:48.560587+00:00
+modified: 2026-12-27T14:19:56.332386+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2084
   - DEV-1492
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A180de61eeaf47a1742e1d6748ad5f4fba744f5ff88840d295b4028bfefeb2c30
 description: |-
   When a ticket is created or deleted through `lotar serve`, `/api/events` sends the change, then a second `task_updated` with only the ID. `docs/help/sse.md` says: "The watcher does not repeat changes this server already announced."
 
@@ -63,3 +65,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T14:19:54.677655+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T14:19:56.332386+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A180de61eeaf47a1742e1d6748ad5f4fba744f5ff88840d295b4028bfefeb2c30

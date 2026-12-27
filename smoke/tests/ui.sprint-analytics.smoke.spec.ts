@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { Page } from '@playwright/test';
 import { describe, expect, it } from 'vitest';
 import { startLotarServer } from '../helpers/server.js';
@@ -260,4 +261,62 @@ describe.concurrent('UI sprint analytics smoke scenarios', () => {
             }
         },
     );
+
+    it('redraws open charts in the new colours when the system turns dark (DEV-2079)', async ({ expect }) => {
+        const workspace = await SmokeWorkspace.create();
+
+        try {
+            await createSequentialSprints(workspace, 1);
+            const pie = JSON.stringify({ type: 'pie', x: ['a', 'b'], series: [{ name: 'n', values: [1, 2] }] });
+            const task = await workspace.addTask('Chart theme task', { args: ['--project', 'WEB'] });
+            await workspace.runLotar(['sprint', 'add', task.id, '--sprint', '1']);
+            await workspace.runLotar(['comment', task.id, '-m', `\`\`\`chart\n${pie}\n\`\`\``]);
+
+            const server = await startLotarServer(workspace);
+
+            try {
+                await withPage(
+                    'about:blank',
+                    async (page) => {
+                        const image = async (canvas: string) => {
+                            const url = await page
+                                .locator(canvas)
+                                .evaluate((node) => (node as HTMLCanvasElement).toDataURL());
+                            return createHash('sha256').update(url).digest('hex');
+                        };
+                        const openTab = (tab: string) => async () => {
+                            await page.goto(`${server.url}/sprints`);
+                            await openSprintInsights(page, 1);
+                            await page.click(`.sprint-analytics__tabs button:has-text("${tab}")`);
+                        };
+                        const charts = [
+                            { canvas: '.burndown-chart canvas', open: openTab('Burndown') },
+                            { canvas: '.velocity-trend canvas', open: openTab('Velocity') },
+                            {
+                                canvas: '.pie-chart canvas',
+                                open: async () => {
+                                    await page.goto(`${server.url}/task/${task.id}`);
+                                },
+                            },
+                        ];
+                        for (const { canvas, open } of charts) {
+                            await page.emulateMedia({ colorScheme: 'dark' });
+                            await open();
+                            const dark = await image(canvas);
+                            await page.emulateMedia({ colorScheme: 'light' });
+                            await open();
+                            expect(await image(canvas), canvas).not.toBe(dark);
+                            await page.emulateMedia({ colorScheme: 'dark' });
+                            await expect.poll(() => image(canvas), { message: canvas }).toBe(dark);
+                        }
+                    },
+                    { context: { colorScheme: 'light' } },
+                );
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
 });

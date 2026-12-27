@@ -1,0 +1,54 @@
+title: 'Red text (overdue tickets, errors) is hard to read in the default light theme: 3.6:1 to 3.8:1, below the 4.5:1 minimum'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T14:25:07.831282+00:00
+modified: 2026-12-27T14:25:39.559171+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2087
+  - DEV-1804
+description: |-
+  In the default light theme the red text for overdue tickets and errors is too pale for its size (12 to 14 px). WCAG AA asks for 4.5:1.
+
+  Measured in Chromium with the installed `0.18.0-next.61`, Classic theme, light:
+
+  - Calendar, ID and title of an overdue ticket: 3.76:1 (`#ef4444` on white).
+  - Dependencies, "Due 12/24/2026" of an overdue ticket: 3.60:1.
+
+  Cause: about 70 CSS rules in `view/` use `color: var(--color-danger)`, a colour meant for fills and icons. `--color-danger-strong` (`view/styles.css`) exists for text, and 25 rules use it already. On `--color-surface` it has at least 5.47:1 in every light theme and palette measured (Classic: 5.78:1). Light palettes that also fall short with the plain red: ocean, violet, paper red, candy grape.
+
+  The default palette is frozen (`view/themes.css`, "do not change"), so the fix goes in the rules that colour text, not in the palette.
+
+  ## Done when
+
+  - [ ] Text coloured with `var(--color-danger)` or `var(--danger)` uses `--color-danger-strong`. Find it with `grep -rnE 'color: var\(--(color-)?danger\)' view`.
+  - [ ] Rules that colour only an icon, border or fill may keep `--color-danger`; the hand-off comment names them.
+  - [ ] No colour value in the Classic default palette changes.
+  - [ ] `scripts/check-theme-contrast.mjs` checks danger-strong on `--color-bg` and `--color-surface` with a minimum of 4.5, for every theme in light and dark, and `npm run check:themes` passes. If a theme fails, that theme's own colour changes, except in the frozen default palette.
+  - [ ] A test measures an overdue ticket on the Calendar in the default light theme: at least 4.5:1.
+
+  Not part of this: green and amber text (`--color-success`, `--color-warning`) and the white text on primary buttons.
+tags:
+- ui
+- spare
+history:
+- at: 2026-12-27T14:25:09.064935+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T14:25:39.309973+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-27T14:25:39.559171+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

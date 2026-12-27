@@ -227,6 +227,11 @@ function updateChromeThemeColor() {
     })
 }
 
+/** The repository's own skin (`ui.theme_file`), linked in index.html. */
+export function skinStylesheet(): HTMLLinkElement | null {
+    return document.querySelector<HTMLLinkElement>('link[href^="/api/branding/theme.css"]')
+}
+
 /** A CSS custom property's current value on the root element; else `fallback`, else the body text colour. */
 export function resolveCssVar(name: string, fallback?: string): string {
     if (typeof window === 'undefined') return fallback ?? ''

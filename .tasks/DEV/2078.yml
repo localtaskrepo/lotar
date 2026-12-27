@@ -1,19 +1,83 @@
 title: 'Task panel: keyboard users can''t reach the Undo toast after removing an attachment'
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T13:33:53.698756+00:00
-modified: 2026-12-27T14:15:21.950706+00:00
+modified: 2026-12-27T14:25:58.266587+00:00
 effort: 2.22pt
 relationships:
   depends_on:
   - DEV-2067
   related:
   - DEV-2067
+  - DEV-2068
+comments:
+- date: 2026-12-27T14:22:06.219730+00:00
+  author: claude
+  text: |-
+    After removing an attachment with the keyboard, one Tab now lands on "Undo".
+
+    **What changed**
+    - `view/composables/useModalStack.ts`: toast buttons are one more stop in the Tab loop of the open panel or dialog, between its last and first control. Shift+Tab works too.
+    - Undo, or the toast running out while its button has focus, puts focus back in the panel.
+    - This holds for every dialog and toast button, so also "Open" after creating a task.
+    - Undo still has 6 seconds; Tab doesn't pause that.
+    - `docs/help/serve.md` (Accessible Dialogs) says so.
+
+    **Checked**
+    - New test in `smoke/tests/ui.panel-focus.smoke.spec.ts` failed before the fix (Tab went to "Archive"), passes after. It covers Tab, Shift+Tab, Undo and the toast running out. A unit test in `UiModal.spec.ts` covers two toasts.
+    - Overlap: DEV-2068 (`5a9d8ac46`) landed meanwhile, in none of these files; `git merge-tree` is clean.
+    - Guidance: no durable finding.
+
+    **Screenshots**, after removing with the keyboard and one Tab. Only the focus ring moves, from "Archive" to "Undo":
+    - [after-dark-1440](attachment:panel-undo-after-dark-1440.acd8c8715346fb8644ecf76c81981793.png)
+    - [after-dark-1920](attachment:panel-undo-after-dark-1920.9b7c2cba56181b1337eeac0e1b2a1587.png)
+    - [after-dark-390](attachment:panel-undo-after-dark-390.0800177b266f53a652a8ca92e71edfe9.png)
+    - [after-light-1440](attachment:panel-undo-after-light-1440.ed98fa9f13ab120df779c8ac5a7dd966.png)
+    - [after-light-1920](attachment:panel-undo-after-light-1920.e2b144b78c2942cae70b57b1eb0bb441.png)
+    - [after-light-390](attachment:panel-undo-after-light-390.2622d4bfdb1f4d5428a52462cff83140.png)
+    - [before-dark-1440](attachment:panel-undo-before-dark-1440.05bf2c27493d33865ed87ffe20f6ec40.png)
+    - [before-dark-1920](attachment:panel-undo-before-dark-1920.6a65650e75589331a08cbec8fa28ab70.png)
+    - [before-dark-390](attachment:panel-undo-before-dark-390.8750a3dc56b49d29bd963d05b598998f.png)
+    - [before-light-1440](attachment:panel-undo-before-light-1440.1a4e5de836bd66dc46aafbbeb431a4c3.png)
+    - [before-light-1920](attachment:panel-undo-before-light-1920.fb9464e7410c2839ab0cee68522cf4bf.png)
+    - [before-light-390](attachment:panel-undo-before-light-390.6a16418df920c6a0711ebf4631aa149f.png)
+  report:
+    commits:
+    - hash: a7d6c356a
+      what: toast buttons join the Tab loop of the open panel or dialog
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: smoke ui.panel-focus, ui.panel-safety, ui.attachment-previews, ui.reference-kinds
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261227T140830.521Z-9
+- date: 2026-12-27T14:25:55.883504+00:00
+  author: automation
+  text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
+  job: job-20261227T142216.503Z-21
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6e3947ad176b4fae46d3c41cefbe29d149bcdf7d30010c498a374599269b9d72
+- attachment: panel-undo-after-dark-1440.acd8c8715346fb8644ecf76c81981793.png
+- attachment: panel-undo-after-dark-1920.9b7c2cba56181b1337eeac0e1b2a1587.png
+- attachment: panel-undo-after-dark-390.0800177b266f53a652a8ca92e71edfe9.png
+- attachment: panel-undo-after-light-1440.ed98fa9f13ab120df779c8ac5a7dd966.png
+- attachment: panel-undo-after-light-1920.e2b144b78c2942cae70b57b1eb0bb441.png
+- attachment: panel-undo-after-light-390.2622d4bfdb1f4d5428a52462cff83140.png
+- attachment: panel-undo-before-dark-1440.05bf2c27493d33865ed87ffe20f6ec40.png
+- attachment: panel-undo-before-dark-1920.6a65650e75589331a08cbec8fa28ab70.png
+- attachment: panel-undo-before-dark-390.8750a3dc56b49d29bd963d05b598998f.png
+- attachment: panel-undo-before-light-1440.1a4e5de836bd66dc46aafbbeb431a4c3.png
+- attachment: panel-undo-before-light-1920.fb9464e7410c2839ab0cee68522cf4bf.png
+- attachment: panel-undo-before-light-390.6a16418df920c6a0711ebf4631aa149f.png
 description: |-
   Since DEV-2067 the task panel keeps keyboard focus inside itself. The only toast with a button, "Undo" after removing an attachment (`view/composables/task-panel/useDeferredAttachmentRemoval.ts:73`), shows while the panel is open, and a keyboard user can no longer reach it: Tab wraps inside the panel, and focus that lands on the toast is pulled back (`handleModalFocus` in `view/composables/useModalStack.ts`). A mouse click still works (`data-above-modals` keeps the toast host clickable).
 
@@ -21,10 +85,10 @@ description: |-
 
   ## Done when
 
-  - [ ] A keyboard user can undo an attachment removal while the panel is open (for example a shortcut, the Undo control inside the panel, or Tab reaching `[data-above-modals]` controls), with a browser test that fails before the fix.
+  - [x] A keyboard user can undo an attachment removal while the panel is open (for example a shortcut, the Undo control inside the panel, or Tab reaching `[data-above-modals]` controls), with a browser test that fails before the fix.
 
-  - [ ] Tab reaches toast buttons as part of the loop of the open panel or dialog: one Tab after a keyboard removal lands on "Undo", Tab goes on into the panel, Shift+Tab back.
-  - [ ] Undo, or the toast running out while its button has focus, puts focus back in the panel. Without a toast button, Tab stays in the panel as before.
+  - [x] Tab reaches toast buttons as part of the loop of the open panel or dialog: one Tab after a keyboard removal lands on "Undo", Tab goes on into the panel, Shift+Tab back.
+  - [x] Undo, or the toast running out while its button has focus, puts focus back in the panel. Without a toast button, Tab stays in the panel as before.
 tags:
 - ui
 - accessibility
@@ -67,3 +131,89 @@ history:
   changes:
   - field: description
     new: +3 -0 lines
+- at: 2026-12-27T14:21:55.462220+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-undo-after-dark-1440.acd8c8715346fb8644ecf76c81981793.png
+- at: 2026-12-27T14:21:55.612435+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-undo-after-dark-1920.9b7c2cba56181b1337eeac0e1b2a1587.png
+- at: 2026-12-27T14:21:55.761885+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-undo-after-dark-390.0800177b266f53a652a8ca92e71edfe9.png
+- at: 2026-12-27T14:21:55.910852+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-undo-after-light-1440.ed98fa9f13ab120df779c8ac5a7dd966.png
+- at: 2026-12-27T14:21:56.066752+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-undo-after-light-1920.e2b144b78c2942cae70b57b1eb0bb441.png
+- at: 2026-12-27T14:21:56.228679+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-undo-after-light-390.2622d4bfdb1f4d5428a52462cff83140.png
+- at: 2026-12-27T14:21:56.374442+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-undo-before-dark-1440.05bf2c27493d33865ed87ffe20f6ec40.png
+- at: 2026-12-27T14:21:56.521125+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-undo-before-dark-1920.6a65650e75589331a08cbec8fa28ab70.png
+- at: 2026-12-27T14:21:56.671263+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-undo-before-dark-390.8750a3dc56b49d29bd963d05b598998f.png
+- at: 2026-12-27T14:21:56.816430+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-undo-before-light-1440.1a4e5de836bd66dc46aafbbeb431a4c3.png
+- at: 2026-12-27T14:21:56.966397+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-undo-before-light-1920.fb9464e7410c2839ab0cee68522cf4bf.png
+- at: 2026-12-27T14:21:57.127632+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-undo-before-light-390.6a16418df920c6a0711ebf4631aa149f.png
+- at: 2026-12-27T14:22:05.939772+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +3 -3 lines
+- at: 2026-12-27T14:22:06.797346+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2068"]}'
+- at: 2026-12-27T14:22:16.259477+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-27T14:25:58.266587+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+fix_provider: claude

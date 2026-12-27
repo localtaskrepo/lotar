@@ -1,12 +1,66 @@
 title: 'Spare pass (2026-12-25T07, round 68): repo health and quality for @localtaskrepo/lotar'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-27T14:14:50.935578+00:00
-modified: 2026-12-27T14:14:53.460939+00:00
+modified: 2026-12-27T14:25:29.064205+00:00
 effort: 1.65pt
+relationships:
+  related:
+  - DEV-2088
+  - DEV-2089
+  - DEV-123
+  - DEV-1423
+comments:
+- date: 2026-12-27T14:25:20.530889+00:00
+  author: claude
+  text: |-
+    Two small web UI bugs filed, both about readability and screen readers; the security checks are clean. No code changed, so there is nothing to merge.
+
+    - **DEV-2088** (Low): red text for overdue tickets and errors is too pale in the default light theme (3.6:1 to 3.8:1, the minimum is 4.5:1). A darker red for text exists already, but about 70 CSS rules don't use it.
+    - **DEV-2089** (Low): three fields have no name for screen readers: the ticket checkboxes in Bulk select, "Startup destination" and "Scope YAML".
+    - **How tested:** the installed `0.18.0-next.61` with a scratch project in headless Chromium: 14 pages in light and dark at 1440 and 390 px, plus the dialogs their buttons open. No script errors.
+
+    Looked at, not filed:
+    - **Test coverage** (last finished CI run, `605c1b1e0`): Rust 92.6 % of lines, UI 85.6 %. Least covered in the UI: `useSprintDialogs.ts` (15 %), `FileViewer.vue` (29 %), `api/client.ts` (41 %). These are unit tests only; I didn't check what the smoke tests reach.
+    - **Repeated code** (`jscpd`): 0.97 %, nothing worth a ticket.
+    - **Browser tab title:** the same on every page (`ws · LoTaR`), as the help says. Adding the page name would be a new feature.
+    - **White text on blue buttons** in the default light theme: 2.8:1, but that palette is frozen on purpose.
+    - **Dependencies:** 11 small npm updates and `mermaid` 13 wait for your monthly pass; TypeScript 7 is DEV-123. I didn't check Rust crates for newer versions.
+    - **`repos.ts`:** `AGENTS.md` at its 8 KB limit, `.tasks/DEV/automation.yml` 4 commits behind standards, DEV-1423 past its due date.
+
+    Not covered: MCP, sync, hubs, agent jobs, a full comparison of docs and code. I didn't run the skills `security`, `major-upgrades` and `doc-drift`; `deslop` needs a code diff.
+
+    Filed: DEV-2088, DEV-2089
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check advisories
+      result: passed
+    - command: GitHub alerts (Dependabot, code scanning, secret scanning)
+      result: passed
+      reason: 0 open
+    - command: npm run check:themes
+      result: passed
+      reason: it allows red text down to 3:1, see DEV-2088
+    - command: npx knip
+      result: failed
+      reason: 8 unused exported types, known from earlier passes
+    - command: node scripts/repos.ts lotar
+      result: failed
+      reason: 3 known points, named in the comment
+    - command: CI on main
+      result: not_run
+      reason: QA, Coverage and CodeQL for the newest commit had not finished
+    - command: npm run lint, npm test, npm run smoke, scripts/scorecard.ts
+      result: not_run
+      reason: no code changed
+    next: None here; DEV-2088 and DEV-2089 wait for the planner
+  job: job-20261227T141453.855Z-17
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A93832fd3d9852defda4d2d9701a6831d2ac80c35472c74630d13d16a3cc43662
 description: |-
   Spare-work pass (repo) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -38,3 +92,38 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T14:20:12.051390+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T14:20:13.780961+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A93832fd3d9852defda4d2d9701a6831d2ac80c35472c74630d13d16a3cc43662
+- at: 2026-12-27T14:25:08.285024+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2088"]}'
+- at: 2026-12-27T14:25:09.385181+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2089"]}'
+- at: 2026-12-27T14:25:20.754038+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-1423"]}'
+- at: 2026-12-27T14:25:29.064205+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

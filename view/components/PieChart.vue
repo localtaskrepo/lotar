@@ -3,7 +3,7 @@
     <canvas ref="canvasEl" :width="size" :height="size"></canvas>
   </div>
   <div class="legend" v-if="legend && legendItems.length">
-    <div class="legend-item" v-for="(item, index) in legendItems" :key="item.label + index" @click="emitSlice(index)">
+    <div class="legend-item" v-for="(item, index) in legendItems" :key="item.label + index">
       <span class="swatch" :style="{ background: item.color }"></span>
       <span>{{ item.label }}</span>
       <span class="muted">{{ item.value }}</span>
@@ -14,7 +14,7 @@
 <script setup lang="ts">
 import { ArcElement, Chart, Legend as ChartLegend, DoughnutController, Tooltip } from 'chart.js'
 import { computed, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
-import { resolveCssVar } from '../utils/theme'
+import { useThemeColors } from '../composables/useThemeColors'
 
 Chart.register(DoughnutController, ArcElement, Tooltip, ChartLegend)
 
@@ -31,10 +31,10 @@ const props = withDefaults(
   { size: 160, thickness: 18, withHole: true, legend: true },
 )
 
-const emit = defineEmits<{ (e: 'select', payload: unknown): void }>()
-
 const canvasEl = shallowRef<HTMLCanvasElement | null>(null)
 const chart = shallowRef<Chart<'doughnut'> | null>(null)
+
+const themeColor = useThemeColors()
 
 const paletteCssVars = [
   '--color-chart-1',
@@ -47,21 +47,21 @@ const paletteCssVars = [
   '--color-chart-8',
 ]
 
-type Slice = { label: string; value: number; color?: string; raw: unknown }
+type Slice = { label: string; value: number; color?: string }
 
 const normalizedData = computed<Slice[]>(() => {
   if (props.data?.length) {
-    return props.data.map((item) => ({ label: item.label, value: item.value, color: item.color, raw: item }))
+    return props.data.map((item) => ({ label: item.label, value: item.value, color: item.color }))
   }
   if (props.series?.length) {
-    return props.series.map((item) => ({ label: item.key, value: item.count, color: item.color, raw: item }))
+    return props.series.map((item) => ({ label: item.key, value: item.count, color: item.color }))
   }
   return []
 })
 
 const slices = computed(() => {
-  const fallback = resolveCssVar('--color-accent')
-  const palette = (props.colors?.length ? props.colors : paletteCssVars.map((name) => resolveCssVar(name)))
+  const fallback = themeColor('--color-accent')
+  const palette = (props.colors?.length ? props.colors : paletteCssVars.map((name) => themeColor(name)))
     .map((value) => value?.trim())
     .filter((value): value is string => !!value)
 
@@ -77,6 +77,7 @@ const slices = computed(() => {
 const labels = computed(() => slices.value.map((item) => item.label))
 const values = computed(() => slices.value.map((item) => item.value))
 const backgroundColors = computed(() => slices.value.map((item) => item.color))
+const borderColor = computed(() => themeColor('--color-bg'))
 const borderWidth = computed(() => (props.withHole ? Math.max(1, Math.floor(props.thickness / 8)) : 0))
 const cutoutValue = computed(() => {
   if (!props.withHole) return '0%'
@@ -89,7 +90,6 @@ const cutoutValue = computed(() => {
 
 function upsertChart() {
   if (!canvasEl.value) return
-  const borderColor = resolveCssVar('--color-bg')
   if (!chart.value) {
     // No 2D context (canvas unsupported): leave the chart out.
     const context = canvasEl.value.getContext('2d')
@@ -102,7 +102,7 @@ function upsertChart() {
           {
             data: values.value,
             backgroundColor: backgroundColors.value,
-            borderColor,
+            borderColor: borderColor.value,
             borderWidth: borderWidth.value,
           },
         ],
@@ -116,11 +116,6 @@ function upsertChart() {
           legend: { display: false },
           tooltip: { enabled: true },
         },
-        onClick: (_event, elements) => {
-          if (!elements?.length) return
-          const idx = elements[0]?.index
-          if (typeof idx === 'number') emitSlice(idx)
-        },
       },
     })
   } else {
@@ -128,6 +123,7 @@ function upsertChart() {
     if (dataset) {
       dataset.data = [...values.value]
       dataset.backgroundColor = [...backgroundColors.value]
+      dataset.borderColor = borderColor.value
       dataset.borderWidth = borderWidth.value
     }
     chart.value.data.labels = [...labels.value]
@@ -136,7 +132,7 @@ function upsertChart() {
   }
 }
 
-watch([labels, values, backgroundColors, cutoutValue, borderWidth], upsertChart, { deep: true })
+watch([labels, values, backgroundColors, borderColor, cutoutValue, borderWidth], upsertChart, { deep: true })
 
 watch(
   () => props.size,
@@ -149,12 +145,6 @@ watch(
     chart.value?.resize()
   },
 )
-
-function emitSlice(index: number) {
-  const slice = slices.value[index]
-  if (!slice) return
-  emit('select', slice.raw ?? { label: slice.label, value: slice.value })
-}
 
 onMounted(() => {
   upsertChart()
@@ -186,7 +176,6 @@ const legendItems = computed(() => slices.value)
   display: flex;
   align-items: center;
   gap: 8px;
-  cursor: pointer;
 }
 
 .swatch {
