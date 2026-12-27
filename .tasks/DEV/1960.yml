@@ -1,26 +1,101 @@
 title: README and homepage screenshots show the old navigation and the old burndown
-status: Todo
+status: Reviewing
 priority: Low
 type: Chore
 reporter: claude
+assignee: '@review-light'
 created: 2026-12-27T03:00:58.254361+00:00
-modified: 2026-12-27T03:00:59.393898+00:00
+modified: 2026-12-27T03:51:30.166982+00:00
 effort: 1.70pt
 relationships:
   depends_on:
   - DEV-1956
   related:
   - DEV-1956
+comments:
+- date: 2026-12-27T03:51:05.667180+00:00
+  author: claude
+  text: |-
+    All README and homepage images are new: sidebar navigation, and the burndown's Remaining line stops at today.
+
+    - Ran `npm run screenshots` on `6f4396f6d` (has DEV-1956). It replaced all 34 files in `docs/assets/screenshots/` and `docs/assets/social-preview.png`.
+    - Looked at every still in light and dark, plus sampled frames of `hero-agent-loop.webp` and `terminal.gif`. The web UI images all show the sidebar.
+    - `sprints-light.webp` and `sprints-dark.webp`: Remaining ends at Dec 26, the ideal line goes on to Jan 3.
+    - `terminal.gif` is smaller (115 KB, was 258 KB) with the same four commands.
+    - `calendar-*` looks sparse: the demo's due dates are relative to today, and late in the month most fall below the visible part.
+    - `agents-*` and the hero show the demo's temp folder path (`/private/var/folders/…`), as the October images did. Nothing personal in it; left as is.
+    - No overlap with `main`.
+  report:
+    commits:
+    - hash: fe5dd2e90
+      what: 35 regenerated images
+    checks:
+    - command: npm run screenshots
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: node --test scripts/tests/release-page.test.mjs
+      result: passed
+    - command: npm run test:changed
+      result: not_run
+      reason: only images changed, no code
+    next: Review the images in fe5dd2e90
+  job: job-20261227T034450.097Z-23
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac34b79b5974b782338369a3e5c6976d29b6e95562d489fa1d251dbe17e8e3bd3
 description: |-
   The images in `docs/assets/screenshots/` are from 2026-10-27 (`7a3537104`). `sprints-light.webp` still has the navigation along the top (now a sidebar) and a burndown whose Remaining line runs flat to the planned end (fixed in DEV-1956). Only `sprints-light.webp` was looked at.
 
   ## Done when
 
-  - [ ] `npm run screenshots` ran on a build with DEV-1956, and the new images are committed.
-  - [ ] Each image was looked at: sidebar navigation, and the Remaining line in `sprints-*` stops at today.
+  - [x] `npm run screenshots` ran on a build with DEV-1956, and the new images are committed.
+  - [x] Each image was looked at: sidebar navigation, and the Remaining line in `sprints-*` stops at today.
+tags:
+- spare
+- small-diff
 history:
 - at: 2026-12-27T03:00:59.393898+00:00
   actor: claude
   changes:
   - field: effort
     new: 1.70pt
+- at: 2026-12-27T03:44:49.657591+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-27T03:44:49.846611+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T03:45:02.471082+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T03:45:04.603836+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac34b79b5974b782338369a3e5c6976d29b6e95562d489fa1d251dbe17e8e3bd3
+- at: 2026-12-27T03:51:04.280261+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+  - field: tags
+    old: spare
+    new: spare, small-diff
+- at: 2026-12-27T03:51:30.166982+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light'
+fix_provider: claude

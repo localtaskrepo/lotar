@@ -260,6 +260,48 @@ mod git_required {
         }
     }
 
+    /// DEV-1963: 30 whole local days, also across the clock change of
+    /// 26 October (east) and 2 November (west). DEMO-1 is committed in the last
+    /// second before them, DEMO-2 in their first and DEMO-3 in their last.
+    #[test]
+    fn stats_until_a_past_day_alone_covers_the_30_days_up_to_its_end() {
+        const UNTIL: [&str; 2] = ["--until", "2025-11-10"];
+        for (tz, summer, winter) in [(EAST, "+02:00", "+01:00"), (WEST, "-07:00", "-08:00")] {
+            let tmp = committed_at(&format!("2025-10-11T23:59:59{summer}"));
+            for (id, at) in [(2, format!("2025-10-12T00:00:00{summer}")), (3, format!("2025-11-10T23:59:59{winter}"))] {
+                done_ticket(&tmp, id, "2025-10-12T00:00:00Z");
+                commit_all(&tmp, &at);
+            }
+            let stats = |command: &[&str]| lotar(&tmp, tz).json_ok(&[&["--format", "json", "stats"], command, &UNTIL].concat());
+
+            for command in ["changed", "churn"] {
+                let found = stats(&[command]);
+                let mut ids: Vec<_> = found["items"].as_array().unwrap().iter().map(|item| item["id"].as_str().unwrap()).collect();
+                ids.sort_unstable();
+                assert_eq!(ids, ["DEMO-2", "DEMO-3"], "{tz} {command}: {found}");
+            }
+            let authors = stats(&["authors"]);
+            assert_eq!(authors["items"][0]["commits"], 2, "{tz}: {authors}");
+            let activity = stats(&["activity", "--group-by", "author"]);
+            assert_eq!(activity["items"][0]["count"], 2, "{tz}: {activity}");
+            let effort = stats(&["effort", "--transitions", "Done"]);
+            assert_eq!(effort["items"][0]["tasks"], 2, "{tz}: {effort}");
+            for command in [["time-in-status"].as_slice(), &["status", "DEMO-1", "--time-in-status"]] {
+                let found = stats(command);
+                let spent = found["items"].as_array().unwrap().iter().find(|item| item["id"] == "DEMO-1").unwrap();
+                // 30 days, one of them an hour longer.
+                assert_eq!(spent["total_seconds"], 30 * 86_400 + 3600, "{tz}: {found}");
+            }
+
+            let reversed = lotar(&tmp, tz).args(["stats", "changed", "--since", "2025-11-11"]).args(UNTIL).assert().code(1);
+            let stderr = String::from_utf8_lossy(&reversed.get_output().stderr).into_owned();
+            for part in ["--since", "2025-11-11", "--until", "2025-11-10"] {
+                assert!(stderr.contains(part), "{part}: {stderr}");
+            }
+            lotar(&tmp, tz).args(["stats", "changed", "--until=-9999-01-10"]).assert().code(1);
+        }
+    }
+
     #[test]
     fn stats_until_today_counts_commits_but_no_time_still_to_come() {
         let hour_ago = (jiff::Timestamp::now() - jiff::SignedDuration::from_hours(1)).to_string();

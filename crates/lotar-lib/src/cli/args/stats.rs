@@ -11,7 +11,7 @@ pub struct StatsArgs {
 pub enum StatsAction {
     /// List tickets changed within a window (git-only)
     Changed {
-        /// Since (e.g., 14d, 2025-01-01, "2025-01-01T10:00Z")
+        /// Since (e.g., 14d, 2025-01-01, "2025-01-01T10:00Z"; default 30 days before --until)
         #[arg(long)]
         since: Option<String>,
         /// Until this time, or to the end of this day (defaults to now)
@@ -33,7 +33,7 @@ pub enum StatsAction {
 
     /// Show tickets with highest churn (commit count) in a window
     Churn {
-        /// Since (e.g., 14d, 2025-01-01, "2025-01-01T10:00Z")
+        /// Since (e.g., 14d, 2025-01-01, "2025-01-01T10:00Z"; default 30 days before --until)
         #[arg(long)]
         since: Option<String>,
         /// Until this time, or to the end of this day (defaults to now)
@@ -55,7 +55,7 @@ pub enum StatsAction {
 
     /// List top authors (by commits touching tasks) in a window
     Authors {
-        /// Since (e.g., 14d, 2025-01-01, "2025-01-01T10:00Z")
+        /// Since (e.g., 14d, 2025-01-01, "2025-01-01T10:00Z"; default 30 days before --until)
         #[arg(long)]
         since: Option<String>,
         /// Until this time, or to the end of this day (defaults to now)
@@ -71,7 +71,7 @@ pub enum StatsAction {
 
     /// Activity grouped by author|day|week|project
     Activity {
-        /// Since (e.g., 14d)
+        /// Since (e.g., 14d; default 30 days before --until)
         #[arg(long)]
         since: Option<String>,
         /// Until this time, or to the end of this day (defaults to now)
@@ -185,7 +185,7 @@ pub enum StatsAction {
         /// Span all projects (default: current project only)
         #[arg(long)]
         global: bool,
-        /// Start of the --transitions window (e.g., 14d, 2025-01-01, "2025-01-01T10:00Z"; default 30 days ago)
+        /// Start of the --transitions window (e.g., 14d, 2025-01-01, "2025-01-01T10:00Z"; default 30 days before --until)
         #[arg(long)]
         since: Option<String>,
         /// End of the --transitions window: a time, or a day counted in full (defaults to now)
@@ -253,7 +253,7 @@ pub enum StatsAction {
 
     /// Compute time spent in each status for tasks within a window (git-based)
     TimeInStatus {
-        /// Since (e.g., 14d, 2025-01-01, "2025-01-01T10:00Z")
+        /// Since (e.g., 14d, 2025-01-01, "2025-01-01T10:00Z"; default 30 days before --until)
         #[arg(long)]
         since: Option<String>,
         /// Until this time, or to the end of this day (defaults to now)
@@ -278,7 +278,7 @@ pub enum StatsAction {
         /// Compute time-in-status for this task within a window
         #[arg(long, default_value_t = false)]
         time_in_status: bool,
-        /// Since (e.g., 14d, 2025-01-01, "2025-01-01T10:00Z")
+        /// Since (e.g., 14d, 2025-01-01, "2025-01-01T10:00Z"; default 30 days before --until)
         #[arg(long)]
         since: Option<String>,
         /// Until this time, or to the end of this day (defaults to now)

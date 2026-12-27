@@ -1,0 +1,71 @@
+title: A default sprint length of 0d or -1d is saved on new sprints, so they end on or before their start
+status: InProgress
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T03:45:16.874972+00:00
+modified: 2026-12-27T03:53:09.333182+00:00
+effort: 2.25pt
+relationships:
+  related:
+  - DEV-1967
+  - DEV-111
+  - DEV-1680
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A588c72ab5d857e2d153a1c51b63999440741821318eae3a831dca7ea2d2171b9
+description: |-
+  A default sprint length that can't work, from a config file or `LOTAR_SPRINTS_DEFAULT_LENGTH`, is copied into every new sprint. `-1d` makes a sprint that ends the day before it starts, without a warning. Found in the spare pass DEV-1967 with `0.18.0-next.52`.
+
+  ## Found
+
+  `lotar sprint create --label x --starts-at 2026-12-01`, with the default length from `config.yml` or the variable:
+
+  - `0d`: saved, "Computed end: 2026-12-01", the sprint is overdue at once. `POST /api/sprints/create` does the same.
+  - `-1d`: saved, "Computed end: 2026-11-30".
+  - `5x`: saved, with the warning `plan.length has an invalid duration ('5x')`. An `overdue_after` default of `5x` or `-1d` is saved with the same kind of warning.
+  - The same lengths `0d` and `5x` as `--length` are refused, and so is a sprint whose end is before its start.
+
+  ## Cause
+
+  `apply_sprint_defaults` in `crates/lotar-tasks/src/services/sprint_service.rs` copies the default unchecked. `parse_sprint_length` and `parse_sprint_overdue_after` (`crates/lotar-core/src/utils/time.rs`) already hold the rules. DEV-111 refuses bad values in `config set`, and left variables and sprint creation as they were. Since then DEV-1680 ignores unreadable variables with a warning; this ticket proposes the same for these defaults.
+
+  ## Done when
+
+  - [ ] `sprint create` over CLI, REST and MCP doesn't apply a default length or `overdue_after` that its parser refuses. The sprint is created without it, `applied_defaults` leaves it out, and a warning names the setting, the value and what is accepted.
+  - [ ] A length or `overdue_after` given with the command wins over the default, and then no warning about the default appears.
+  - [ ] `LOTAR_SPRINTS_DEFAULT_LENGTH` and `LOTAR_SPRINTS_DEFAULT_OVERDUE_AFTER` with such a value are ignored with the one warning unreadable variables get, and the config file's value is used.
+  - [ ] A config file with such a value still loads, and `config validate` still warns. Saved sprints stay as they are.
+  - [ ] `14d`, `2w` and an `overdue_after` of `0d` work as today.
+  - [ ] Tests cover `0d`, `-1d` and `5x` from the config file and the variable, and failed before the fix.
+tags:
+- cli
+- spare
+history:
+- at: 2026-12-27T03:45:19.904587+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt
+- at: 2026-12-27T03:46:17.170886+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-27T03:46:17.442984+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T03:53:03.690076+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T03:53:09.333182+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A588c72ab5d857e2d153a1c51b63999440741821318eae3a831dca7ea2d2171b9

@@ -181,46 +181,51 @@ fn local_day_end(date: Date) -> Result<Timestamp, jiff::Error> {
     local_day_start(date.tomorrow()?)?.timestamp().checked_sub(Duration::from_nanos(1))
 }
 
-/// Parse since/until window, both ends included. Defaults: since=now-30d, until=now.
+/// Parse since/until window, both ends included. Defaults: until=now, since=30 days before until.
 /// An `until` that names a day counts that day in full.
 /// For since, a bare like "14d" is interpreted as "14 days ago".
 pub fn parse_since_until(since: Option<&str>, until: Option<&str>) -> Result<(Timestamp, Timestamp), String> {
     let now = Timestamp::now();
+    let since = since.map(|s| parse_since(s.trim(), now)).transpose()?;
 
-    let start = match since {
-        None => now - days(30),
-        Some(s) => {
-            let s = s.trim();
-            let lower = s.to_lowercase();
-            if is_bare_offset(&lower) {
-                // Interpret bare offsets for convenience: "14d" => now - 14 days
-                if let Some(off) = parse_unsigned_days_or_weeks(&lower) {
-                    let base = now.checked_sub(off).map_err(|_| format!("Invalid --since offset: '{}' is out of range", s))?;
-                    // Snap bare offsets to the start of the resulting local day so whole-day ranges include early activity
-                    local_day_start(local_date(base)).map_or(base, |start| start.timestamp())
-                } else {
-                    return Err(format!("Invalid --since offset: '{}' is out of range", s));
-                }
-            } else if let Ok(dt) = parse_human_datetime_to_utc(s) {
-                dt
-            } else {
-                return Err(format!("Invalid --since value: '{}'", s));
-            }
-        }
-    };
-
-    let end = match until {
-        None => now,
+    // The end, and the start 30 days before it. Calendar days, so a day as
+    // `until` gives 30 whole days across a clock change too.
+    let (end, default_start) = match until {
+        None => (now, Some(now - days(30))),
         Some(u) => match parse_human_date(&u.trim().to_lowercase(), local_date(now)) {
-            Some(date) => local_day_end(date).map_err(|_| format!("Invalid --until value: '{u}' is out of range"))?,
-            None => parse_human_datetime_to_utc(u)?,
+            Some(date) => (
+                local_day_end(date).map_err(|_| format!("Invalid --until value: '{u}' is out of range"))?,
+                date.checked_sub(days(29)).and_then(local_day_start).ok().map(|start| start.timestamp()),
+            ),
+            None => {
+                let end = parse_human_datetime_to_utc(u)?;
+                (end, add_local_span(end, Span::new().days(-30)))
+            }
         },
     };
+    let start = since
+        .or(default_start)
+        .ok_or_else(|| format!("Invalid --until value: the 30 days before '{}' are out of range; give --since as well", until.unwrap_or_default()))?;
 
     if start > end {
-        return Err("since must be <= until".to_string());
+        let local = |ts: Timestamp| ts.to_zoned_datetime(local_tz()).strftime("%Y-%m-%d %H:%M:%S %:z");
+        let now_note = if until.is_none() { "now, " } else { "" };
+        return Err(format!("--since ({}) is later than --until ({now_note}{})", local(start), local(end)));
     }
     Ok((start, end))
+}
+
+fn parse_since(s: &str, now: Timestamp) -> Result<Timestamp, String> {
+    let lower = s.to_lowercase();
+    if !is_bare_offset(&lower) {
+        return parse_human_datetime_to_utc(s).map_err(|_| format!("Invalid --since value: '{s}'"));
+    }
+    // Interpret bare offsets for convenience: "14d" => now - 14 days
+    let base = parse_unsigned_days_or_weeks(&lower)
+        .and_then(|off| now.checked_sub(off).ok())
+        .ok_or_else(|| format!("Invalid --since offset: '{s}' is out of range"))?;
+    // Snap bare offsets to the start of the resulting local day so whole-day ranges include early activity
+    Ok(local_day_start(local_date(base)).map_or(base, |start| start.timestamp()))
 }
 
 /// Parse a compact duration expression like `14d` or `2w` into a `Duration`.
@@ -598,6 +603,35 @@ mod human_datetime_tests {
         assert_eq!(until("2025-12-10 00:00"), local_day_start(jiff::civil::date(2025, 12, 10)).map(|start| start.timestamp()).map_err(|err| err.to_string()));
         assert!(until("now").is_ok_and(|end| end <= Timestamp::now()));
         assert!(until("2 hours ago").is_err(), "offsets in hours are not read");
+    }
+
+    /// DEV-1963: `until` alone covers the 30 days up to its end.
+    #[test]
+    fn until_alone_starts_thirty_days_before_it() {
+        let last_instant = |date: Date| local_day_end(date).map_err(|err| err.to_string());
+        let day = jiff::civil::date(2025, 7, 1);
+        assert_eq!(parse_since_until(None, Some("2025-07-01")), Ok((local_day_start(day - days(29)).unwrap().timestamp(), last_instant(day).unwrap())));
+        let noon = utc(day, 12, 0, 0);
+        assert_eq!(parse_since_until(None, Some("2025-07-01T12:00:00Z")).map(|(_, end)| end), Ok(noon));
+        assert_eq!(parse_since_until(None, Some("2025-07-01T12:00:00Z")).ok().map(|(start, _)| start), add_local_span(noon, Span::new().days(-30)));
+
+        let (start, end) = parse_since_until(None, None).unwrap();
+        assert_eq!(end.duration_since(start), days(30));
+
+        for early in ["-9999-01-10", "-009999-01-10T00:00:00Z"] {
+            let err = parse_since_until(None, Some(early)).unwrap_err();
+            assert!(err.contains("--until") && err.contains(early), "{err}");
+        }
+    }
+
+    #[test]
+    fn since_later_than_until_names_both_options_and_dates() {
+        let err = parse_since_until(Some("2025-07-10"), Some("2025-07-01")).unwrap_err();
+        for part in ["--since", "2025-07-10 00:00:00", "--until", "2025-07-01 23:59:59"] {
+            assert!(err.contains(part), "{part}: {err}");
+        }
+        let err = parse_since_until(Some("tomorrow"), None).unwrap_err();
+        assert!(err.contains("--since") && err.contains("--until (now, "), "{err}");
     }
 
     #[test]

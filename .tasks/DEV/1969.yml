@@ -1,0 +1,74 @@
+title: config set accepts attachments.dir and sync.reports_dir with '..', then every upload or report fails
+status: InProgress
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T03:45:10.305579+00:00
+modified: 2026-12-27T03:50:54.483492+00:00
+effort: 2.25pt
+relationships:
+  related:
+  - DEV-1967
+  - DEV-1680
+  - DEV-1968
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6ec1012987bf7b9394f48815d6aca6d264e460b51220939eacab0c695eb8cb32
+description: |-
+  `lotar config set attachments.dir ../x` answers "Successfully updated", and `lotar config validate` and `lotar verify` find nothing wrong. After that every upload fails with `attachments_dir cannot contain '..'`. Found in the spare pass DEV-1967 with `0.18.0-next.52`.
+
+  ## Found
+
+  - `lotar config set --global attachments.dir ../x` and `--project AB attachments.dir ../y`: exit 0, the value is saved.
+  - `lotar task reference add upload 1 f.rs` then exits 1 with `attachments_dir cannot contain '..'`.
+  - `lotar config set --global sync.reports_dir ../y` is saved too. `compute_reports_root` refuses it when a report is written (read in the code, not run).
+
+  ## Cause
+
+  `check_dir_within` in `crates/lotar-core/src/config/field_kinds.rs` checks only for blank and too long. The rule against `..` in a relative path is in `AttachmentService::compute_attachments_root` (`crates/lotar-tasks/src/services/attachment_service.rs`) and `SyncReportService::compute_reports_root` (`crates/lotar-lib/src/services/sync_report_service.rs`).
+
+  ## Done when
+
+  - [ ] `config set` refuses a relative `attachments.dir` or `sync.reports_dir` with a `..` component, for `--global` and `--project`, with a message that names the setting and says to use an absolute path or a folder inside the tasks directory. Nothing is written. REST and MCP config writes refuse it too.
+  - [ ] Absolute paths are accepted as today, also with `..` in them, and so are names such as `a..b`.
+  - [ ] A value already saved in a config file still loads. `lotar config validate` and `lotar verify` report it as a warning.
+  - [ ] `LOTAR_ATTACHMENTS_DIR=../x` and `LOTAR_SYNC_REPORTS_DIR=../x` are ignored with the one warning unreadable variables get (DEV-1680), and the next layer's value is used.
+  - [ ] The rule is written once and used by the check and both services.
+  - [ ] `docs/help/config-reference.md` says it, as `environment.md` does already.
+  - [ ] Tests cover both settings and failed before the fix.
+tags:
+- cli
+- spare
+history:
+- at: 2026-12-27T03:45:13.214116+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt
+- at: 2026-12-27T03:46:15.049693+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-27T03:46:15.265672+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T03:49:00.437709+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T03:49:03.854290+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6ec1012987bf7b9394f48815d6aca6d264e460b51220939eacab0c695eb8cb32
+- at: 2026-12-27T03:50:54.483492+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1968"]}'

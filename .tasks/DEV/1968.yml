@@ -1,0 +1,133 @@
+title: 'lotar verify --strict fails without default.project: every prefix ''conflicts with existing prefix'', and real clashes are missed'
+status: Reviewing
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@review'
+created: 2026-12-27T03:45:07.935322+00:00
+modified: 2026-12-27T03:51:27.522933+00:00
+effort: 2.25pt
+relationships:
+  related:
+  - DEV-1967
+  - DEV-1969
+comments:
+- date: 2026-12-27T03:50:46.983735+00:00
+  author: claude
+  text: |-
+    **`lotar verify` now compares the project folders, so a single project gets no prefix warning and real clashes are always found.**
+
+    - Cause fixed in `crates/lotar-core/src/config/validation/conflicts.rs`: it read `default.project` for every folder; now it uses the folder name. Several clashes are listed in a fixed order.
+    - `AB` and `ABC` are both reported, whatever `default.project` says or without it. A project isn't reported against itself.
+    - **This repo's own projects: none gets a prefix warning.** The main checkout's `.tasks` has only `DEV`. `lotar verify --strict` still fails there with 16 other findings, such as automation conditions on unknown values and a link to the deleted `DEV-1612`; this ticket doesn't change those. `standards` (`STD`, `INBOX`) gets no prefix warning either.
+    - Workspaces with clashing projects now get a warning they didn't see before, and `--strict` blocks on it. `docs/help/config.md` says when it appears.
+    - Tests in `dev138_verify_test.rs` (`verify`, `--strict`, `config validate --project`) and `config_validation_test.rs` failed before the fix. The latter covers that an existing prefix is still an error for a new project.
+    - No overlap with `main`. DEV-1969, running now, changes other files.
+  report:
+    commits:
+    - hash: ee883015b
+      what: compare project folder names in the prefix check
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E "test(/^(dev138_verify_test|config_validation_test)::/) | test(/validat|verify|prefix/)"
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites (npm test, npm run smoke)
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261227T034526.907Z-24
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae877ef23ecccfe5fb5f17ae0eb24b78c2f9bbde7669f5a60744fa768421db5ae
+description: |-
+  In a workspace without `default.project`, `lotar verify` warns about every project: its prefix "conflicts with existing prefix ''". `lotar verify --strict` then fails. With `default.project` set, real clashes between two other projects go unreported. Found in the spare pass DEV-1967 with `0.18.0-next.52`.
+
+  ## Found
+
+  - `.tasks/config.yml` holds only `default.reporter`, one project `AB`: `lotar verify` prints `AB: default_project: Project prefix 'AB' conflicts with existing prefix ''`, and `--strict` exits 1. `lotar config validate --project AB` prints the same warning. An empty `config.yml` does it too.
+  - Projects `AB`, `ABC` and `GA`, `default.project: GA`: no warning, though `AB` and `ABC` clash. With `default.project: AB`, `ABC` is reported.
+
+  ## Cause
+
+  `PrefixConflictDetector::new` in `crates/lotar-core/src/config/validation/conflicts.rs` collects `project_config.default_project` for each project folder. That is the workspace's default project (or empty), not the folder's own prefix. The folder name is the prefix; the code only uses it when the config can't be read.
+
+  ## Done when
+
+  - [x] The detector compares project folder names. A workspace without `default.project`, or with an empty `config.yml`, gets no prefix warning for a single project, from `lotar verify`, `lotar verify --strict` and `lotar config validate --project`.
+  - [x] Projects `AB` and `ABC` are reported whatever `default.project` says. A project is never reported against itself.
+  - [x] `check_prefix_conflicts` for a new prefix still reports an existing one as an error.
+  - [x] The hand-off comment says which of this repo's own projects now get a warning, since `--strict` blocks on it.
+  - [x] Tests cover no `default.project`, and a clash between two projects that aren't the default. They failed before the fix.
+tags:
+- cli
+- spare
+history:
+- at: 2026-12-27T03:45:10.836714+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt
+- at: 2026-12-27T03:45:26.477618+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-27T03:45:26.679386+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T03:46:34.123745+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T03:46:35.831834+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae877ef23ecccfe5fb5f17ae0eb24b78c2f9bbde7669f5a60744fa768421db5ae
+- at: 2026-12-27T03:50:54.483303+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1969"]}'
+- at: 2026-12-27T03:50:57.483131+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T03:50:59.520196+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T03:51:01.248043+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T03:51:03.158176+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T03:51:05.222895+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T03:51:27.522933+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

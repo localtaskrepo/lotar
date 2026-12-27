@@ -18,7 +18,7 @@ Global flags available on all subcommands:
 - Standard CLI flags apply everywhere: `--project` (the project to cover), `--tasks-dir` (custom `.tasks` path), `--format` (text/table/json/markdown), and `--log-level` / `--verbose`.
 - Unless otherwise noted, `--global` is the stats-scoped flag that spans every project under `.tasks`. Without it the project named at the top of this page scopes the query.
 - `--filter '<query>'` (every command that counts or lists tasks: changed, churn, stale, tags, distribution, due, time-in-status, age, effort, comments, custom fields) keeps only tasks matching a query in the [web search syntax](./list.md#filters-in-the-query), e.g. `lotar stats tags --filter 'status:todo prio:high'`. It runs the same query as `lotar list`, so a stat and a list with the same filter always describe the same tasks. `authors` and `activity` count commits rather than tasks and take no filter.
-- Time windows (`--since`, `--until`) accept RFC3339 timestamps (`2025-08-01T10:00Z`), ISO dates, or relative tokens like `14d`, `yesterday`, and weekday names. When both flags are omitted the commands default to `since = now - 30d` and `until = now`.
+- Time windows (`--since`, `--until`) accept RFC3339 timestamps (`2025-08-01T10:00Z`), ISO dates, or relative tokens like `14d`, `yesterday`, and weekday names. Without `--until` the window ends now; without `--since` it starts 30 days before its end. `--until 2025-07-01` alone covers the 30 days up to the end of 1 July.
 - A day as `--until` (`2025-08-12`, `today`, `yesterday`, `3 days ago`, a weekday name) counts in full, in your time zone: `--since 2025-08-12 --until 2025-08-12` is that one day. An `--until` with a clock time (`2025-08-12 14:00`, RFC3339) ends exactly then. A local time that a clock change skips or repeats is read as for [due dates](due-date.md#supported-date-formats).
 - `--threshold` (`stale` and `due --overdue`) is an age, not a date: whole days or weeks as `Nd` or `Nw` (`7d`, `2w`), or `0`. Anything else is an error.
 - `--limit N` (every command that has it) takes 1 or more; `--limit 0` is an error with exit code 1.
@@ -61,7 +61,7 @@ lotar stats authors [--since <when>] [--until <when>] [--limit N] [--global]
 
 Notes:
 - `--limit N`: Defaults to 20.
-- Without `--since`/`--until`, the shared resolver uses the last 30 days.
+- Without `--since`/`--until`, the window is the last 30 days; with `--until` alone, the 30 days up to it.
 
 ### activity
 Grouped commit activity over time.
@@ -198,7 +198,7 @@ lotar stats time-in-status [--since <when>] [--until <when>] [--limit N] [--glob
 Defaults: `--limit 20`.
 
 Notes:
-- Window defaults to `--since now-30d` / `--until now` when omitted.
+- The window defaults to the last 30 days; with `--until` alone, to the 30 days up to it.
 - Uses commit timestamps and YAML snapshots at each commit to infer status durations. Time still to come is not counted, so `--until today` counts up to now.
 - Tolerates individual snapshot parse failures; durations are accumulated only when status is known.
 - Results are sorted by total seconds descending and limited by `--limit`.
@@ -236,7 +236,7 @@ lotar stats status <TASK_ID> --time-in-status [--since <when>] [--until <when>]
 Notes:
 - `<TASK_ID>` is a full ID such as `AUTH-123` or a number. A number on its own (`123`) means the current or default project's ticket. If that project has none, it means the only ticket with that number; if several projects have one, the command lists their IDs, changes nothing and exits 1. With `--project`, only that project is searched.
 - `--time-in-status` is currently the only supported mode; the command errors with guidance if it is omitted.
-- Windows default to `--since now-30d` / `--until now` when the flags are not provided.
+- The window defaults to the last 30 days; with `--until` alone, to the 30 days up to it.
 - Output matches `time-in-status` but returns a single entry for the selected task and honors global CLI `--format` settings.
 
 ### age
@@ -263,7 +263,7 @@ Options:
 - `--filter <query>` aggregates only the tasks matching a query in the [web search syntax](./list.md#filters-in-the-query), e.g. `--filter 'status:todo tag:ui area=billing'`. It runs the same query as `lotar list`, so the two always agree. (Replaces `--where`.)
 - `--unit hours|days|weeks|points|auto` select output unit; auto picks hours for each group that has any, else points. Default: `hours`.
   - Groups are listed largest first in that unit, equal ones by key. `auto` lists the groups in hours first, then the groups in points, each largest first.
-- `--since <date>` / `--until <date>` the window of `--transitions` (RFC3339 or relative like `14d`, `yesterday`, weekday names; default: the last 30 days). Without `--transitions` they are an error: effort is a snapshot without a date of its own.
+- `--since <date>` / `--until <date>` the window of `--transitions` (RFC3339 or relative like `14d`, `yesterday`, weekday names; default: the last 30 days, or with `--until` alone the 30 days up to it). Without `--transitions` they are an error: effort is a snapshot without a date of its own.
 - `--transitions <STATUS>` include only tasks that transitioned into STATUS within the window (requires git).
   - Spelling: upper and lower case, spaces, `-` and `_` don't matter, as in `lotar list`: `done` and `DONE` find `Done`. A commit that changes only the spelling of the status is no transition.
   - A status that no covered project configures is an error (exit code 1) that lists the valid statuses, so a typo is not taken for an empty result. With `--global`, or without a chosen project, a status of any covered project is accepted. A status removed from the configuration is refused too, even if the git history has it.

@@ -1,14 +1,73 @@
 title: lotar stats effort leaves story points out of a group that also has hours, without saying so
-status: Todo
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@merge'
 created: 2026-12-27T03:38:59.618070+00:00
-modified: 2026-12-27T03:39:00.611692+00:00
+modified: 2026-12-27T03:47:37.800253+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1964
+  - DEV-1961
+  - DEV-1963
+comments:
+- date: 2026-12-27T03:44:26.251491+00:00
+  author: claude
+  text: |-
+    `lotar stats effort` now names a group's effort in the other kind instead of leaving it out.
+
+    - `2.00h  mia  (+3pt)` for hours, days, weeks and `auto`; `3pt  mia  (+2.00h)` for `--unit points`. Only points under `--unit hours`: `0.00h  pat  (+1.50pt)`.
+    - Groups without the other kind, the order, `--limit` and JSON are unchanged.
+    - A capped total is marked where it stands: `mia (too large, capped)  (+2.00h)`, or `(+<amount>pt, too large, capped)` inside the note.
+    - New test `dev1965_effort_mixed_units_test.rs` covers all five units; it failed before the fix.
+    - Two older tests adapted: `dev1858` read the group as the last word of a line; `dev1636` expected no mention of a capped total in the other unit, which the note now shows.
+    - Amounts use the saved format through a new `EffortKind::canonical` in `utils/effort.rs`; its outdated header comment about points is corrected.
+    - Overlap: DEV-1963 (merging) also edits `docs/help/stats.md`; I placed my text elsewhere, and a trial merge with it, DEV-1961 and `main` is clean.
+  report:
+    commits:
+    - hash: 27a74deb4
+      what: note on groups that also have effort in the other kind
+    checks:
+    - command: npm run lint
+      result: passed
+      reason: rerun per part after the last Rust edit, except lint:workflows, which passed before it
+    - command: cargo nextest run (effort and stats tests, 74)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261227T034001.504Z-19
+- date: 2026-12-27T03:47:12.396775+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Reviewed `27a74deb4` against `main` (`6f4396f6d`): `crates/lotar-core/src/utils/effort.rs`, `crates/lotar-lib/src/cli/handlers/stats/effort.rs`, `docs/help/stats.md`, and the three effort tests.
+    - All "Done when" items hold: mixed groups and other-kind-only groups print `(+<amount>)` using `EffortKind::canonical`, single-kind groups/order/`--limit`/JSON are unchanged, and `(too large, capped)` stays with the total it belongs to.
+    - `dev1965_effort_mixed_units_test.rs` covers all five `--unit` modes plus capped totals in both directions; `dev1636` and `dev1858` updates are minimal and match the new text format.
+    - No blocking or minor findings; no files modified.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/dev1965_effort_mixed_units_test|effort|stats/)'
+      result: passed
+      reason: 96/96 passed
+    - command: npm run test:changed
+      result: passed
+      reason: docLinks.spec.ts 4/4 passed
+    - command: full suites
+      result: not_run
+      reason: merge runs them
+  job: job-20261227T034436.166Z-22
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A191c12bca40e85533cf3b35575687b9ae821588c5a36980fddd2ab45c741bcee
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A07e97acfe2790db4c0d7dad422bcf317e1a2bbb14b3ef45da53bdebffcb55445
 description: |-
   When a group has estimates in both time and story points, the text output of `lotar stats effort` shows only one of them and doesn't say that the other is missing. Found in the spare pass DEV-1964 with `0.18.0-next.52`; the code is the same on `main` (`4bd8dcaba`).
 
@@ -30,17 +89,83 @@ description: |-
 
   ## Done when
 
-  - [ ] Text output says when a shown group also has effort in the other kind, with its amount: points for `--unit hours`, `days`, `weeks` and for an `auto` row shown in hours; hours for `--unit points`. My proposal for the row: `2.00h  (none)  (+3pt)`.
-  - [ ] A group with only the other kind (such as only points under `--unit hours`) shows its `0.00h` with the same note, so it doesn't look unestimated.
-  - [ ] A group without the other kind prints exactly as today.
-  - [ ] Order, `--limit` and the JSON output stay as they are; the `(too large, capped)` note still appears, for the total it belongs to.
-  - [ ] `docs/help/stats.md` (effort) describes the note.
-  - [ ] A test with a mixed group covers `hours`, `points` and `auto`, and fails before the fix.
+  - [x] Text output says when a shown group also has effort in the other kind, with its amount: points for `--unit hours`, `days`, `weeks` and for an `auto` row shown in hours; hours for `--unit points`. My proposal for the row: `2.00h  (none)  (+3pt)`.
+  - [x] A group with only the other kind (such as only points under `--unit hours`) shows its `0.00h` with the same note, so it doesn't look unestimated.
+  - [x] A group without the other kind prints exactly as today.
+  - [x] Order, `--limit` and the JSON output stay as they are; the `(too large, capped)` note still appears, for the total it belongs to.
+  - [x] `docs/help/stats.md` (effort) describes the note.
+  - [x] A test with a mixed group covers `hours`, `points` and `auto`, and fails before the fix.
 tags:
 - cli
+- spare
 history:
 - at: 2026-12-27T03:39:00.611692+00:00
   actor: claude
   changes:
   - field: effort
     new: 2.25pt
+- at: 2026-12-27T03:39:59.778098+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-27T03:40:00.215806+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T03:40:24.633026+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T03:40:26.263261+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A191c12bca40e85533cf3b35575687b9ae821588c5a36980fddd2ab45c741bcee
+- at: 2026-12-27T03:44:26.126426+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+- at: 2026-12-27T03:44:26.667903+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1961","DEV-1963"]}'
+- at: 2026-12-27T03:44:35.964611+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T03:44:41.739785+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A07e97acfe2790db4c0d7dad422bcf317e1a2bbb14b3ef45da53bdebffcb55445
+- at: 2026-12-27T03:47:12.673672+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, review-passed
+- at: 2026-12-27T03:47:37.800253+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, spare, review-passed
+    new: cli, spare
+fix_provider: claude

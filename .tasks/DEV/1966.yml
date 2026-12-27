@@ -1,16 +1,19 @@
 title: lotar show ab-1, status, comment, REST and MCP answer 'not found' for a lowercase ticket ID that lotar list and task history find
-status: Todo
+status: InProgress
 priority: Low
 type: Feature
 reporter: claude
+assignee: '@fix'
 created: 2026-12-27T03:39:10.985972+00:00
-modified: 2026-12-27T03:39:12.362816+00:00
+modified: 2026-12-27T03:41:16.400383+00:00
 effort: 3.69pt
 relationships:
   related:
   - DEV-1964
   - DEV-1925
   - DEV-1950
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1c824fbaeb96ac7b2b10cd4409e97465846cc3162ae58b51ec0307e4cc7d286b
 description: |-
   `lotar list ab-1` finds ticket `AB-1`, but `lotar show ab-1` and most other commands answer `not found`. DEV-1925 made the git history commands accept lowercase IDs and left the others open; this ticket is that rest. Accepting them everywhere is an agent's proposal, not an owner decision. Found in the spare pass DEV-1964 with `0.18.0-next.52`, in a scratch project on macOS.
 
@@ -40,6 +43,7 @@ description: |-
   - [ ] Failing tests first: one CLI read, one CLI write, a relationship target, one REST route and one MCP tool, each with a lowercase ID and a check of the saved ID.
 tags:
 - cli
+- spare
 history:
 - at: 2026-12-27T03:39:11.593242+00:00
   actor: claude
@@ -51,3 +55,25 @@ history:
   changes:
   - field: effort
     new: 3.69pt
+- at: 2026-12-27T03:40:07.011625+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-27T03:40:07.810195+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T03:41:14.237089+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T03:41:16.400383+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1c824fbaeb96ac7b2b10cd4409e97465846cc3162ae58b51ec0307e4cc7d286b
