@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T19:17:30.570916+00:00
-modified: 2026-12-27T19:21:49.744355+00:00
+modified: 2026-12-27T19:29:34.582430+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -13,6 +13,30 @@ relationships:
   - DEV-1930
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A70d8057030c0f190c61ee8c963b0d45c4b0030daa21de01138b7e1fd06441988
+- attachment: mywork-after-dark-1440.2916dc57d47da000c7abaaa5b7d3a4bc.png
+- attachment: mywork-after-dark-1920.f4afb2c09f73d80b8fd266b624c9e8ae.png
+- attachment: mywork-after-dark-390.c084ffff5cbebd93d5c596a4ef4e4771.png
+- attachment: mywork-after-light-1440.0a3c92d5a4fd4442d29bf7ad085f13c6.png
+- attachment: mywork-after-light-1920.9138c3bd7b0dc299867e132c58003a19.png
+- attachment: mywork-after-light-390.3cca38bb5b792ff4dc884163aad58d36.png
+- attachment: mywork-before-dark-1440.7cc5dac82d3e50d20a0088a16981b888.png
+- attachment: mywork-before-dark-1920.cf6c1b9b30379f0ebb77d5b6c1503e1a.png
+- attachment: mywork-before-dark-390.92d037b0706977e428da2e8fc14e95e8.png
+- attachment: mywork-before-light-1440.1e77f74f4c9516577324412ff62075c8.png
+- attachment: mywork-before-light-1920.a04056bbf5ff32330bade09fccdca9a4.png
+- attachment: mywork-before-light-390.82776f6a45ee6dce4909566f1b005eb6.png
+- attachment: team-after-dark-1440.7313c4d8a01cfb9f965a0087d30f74c5.png
+- attachment: team-after-dark-1920.74cac545a5fde534f597e40caa05c447.png
+- attachment: team-after-dark-390.6834bfea09855d08225ba014a98edf00.png
+- attachment: team-after-light-1440.d9ed4944e19a14485ccc6c79ad89dc9f.png
+- attachment: team-after-light-1920.aeffcf2b397fb94091b7800918d9c780.png
+- attachment: team-after-light-390.f1de91de39c983c6f9abf9799ef41862.png
+- attachment: team-before-dark-1440.7dc2c9632449703c88d9955f2a1239db.png
+- attachment: team-before-dark-1920.254910e2d344c4322ce9ecb22f447123.png
+- attachment: team-before-dark-390.75f2fe873426666312d7f2109dddc403.png
+- attachment: team-before-light-1440.e1af5a876a19ed639f2547043275c645.png
+- attachment: team-before-light-1920.f030227f3b31febda076817019ee0c9c.png
+- attachment: team-before-light-390.6219bae3059353a121ce8d85ca1c1664.png
 description: |-
   `lotar stats` counts one person as two when tickets spell the name differently (`bob`, `BOB`). Filters and `members` ignore letter case, so `lotar list assignee:bob` finds both tickets while the stats split them. Found in the spare pass DEV-2155 with `0.18.0-next.65`, in a scratch repository.
 
@@ -86,3 +110,8 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A70d8057030c0f190c61ee8c963b0d45c4b0030daa21de01138b7e1fd06441988
+- at: 2026-12-27T19:29:34.582430+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:mywork-after-dark-1440.2916dc57d47da000c7abaaa5b7d3a4bc.png, attachment:mywork-after-dark-1920.f4afb2c09f73d80b8fd266b624c9e8ae.png, attachment:mywork-after-dark-390.c084ffff5cbebd93d5c596a4ef4e4771.png, attachment:mywork-after-light-1440.0a3c92d5a4fd4442d29bf7ad085f13c6.png, attachment:mywork-after-light-1920.9138c3bd7b0dc299867e132c58003a19.png, attachment:mywork-after-light-390.3cca38bb5b792ff4dc884163aad58d36.png, attachment:mywork-before-dark-1440.7cc5dac82d3e50d20a0088a16981b888.png, attachment:mywork-before-dark-1920.cf6c1b9b30379f0ebb77d5b6c1503e1a.png, attachment:mywork-before-dark-390.92d037b0706977e428da2e8fc14e95e8.png, attachment:mywork-before-light-1440.1e77f74f4c9516577324412ff62075c8.png, attachment:mywork-before-light-1920.a04056bbf5ff32330bade09fccdca9a4.png, attachment:mywork-before-light-390.82776f6a45ee6dce4909566f1b005eb6.png, attachment:team-after-dark-1440.7313c4d8a01cfb9f965a0087d30f74c5.png, attachment:team-after-dark-1920.74cac545a5fde534f597e40caa05c447.png, attachment:team-after-dark-390.6834bfea09855d08225ba014a98edf00.png, attachment:team-after-light-1440.d9ed4944e19a14485ccc6c79ad89dc9f.png, attachment:team-after-light-1920.aeffcf2b397fb94091b7800918d9c780.png, attachment:team-after-light-390.f1de91de39c983c6f9abf9799ef41862.png, attachment:team-before-dark-1440.7dc2c9632449703c88d9955f2a1239db.png, attachment:team-before-dark-1920.254910e2d344c4322ce9ecb22f447123.png, attachment:team-before-dark-390.75f2fe873426666312d7f2109dddc403.png, attachment:team-before-light-1440.e1af5a876a19ed639f2547043275c645.png, attachment:team-before-light-1920.f030227f3b31febda076817019ee0c9c.png, attachment:team-before-light-390.6219bae3059353a121ce8d85ca1c1664.png

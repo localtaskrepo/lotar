@@ -185,7 +185,7 @@ fn local_day_end(date: Date) -> Result<Timestamp, jiff::Error> {
 
 /// Parse since/until window, both ends included. Defaults: until=now, since=30 days before until.
 /// An `until` that names a day counts that day in full.
-/// For both, a bare offset like "14d" means "14 days ago".
+/// For both, "14d" and "-14d" mean "14 days ago".
 pub fn parse_since_until(since: Option<&str>, until: Option<&str>) -> Result<(Timestamp, Timestamp), String> {
     let now = Timestamp::now();
     let since = since.map(|s| parse_since(s.trim(), now)).transpose()?;
@@ -228,13 +228,16 @@ fn parse_until_date(until: &str, today: Date) -> Result<Option<Date>, String> {
     Ok(parse_human_date(&text, today))
 }
 
+/// The start of the window. An offset counts back with a minus sign, a plus
+/// sign or none.
 fn parse_since(s: &str, now: Timestamp) -> Result<Timestamp, String> {
     let lower = s.to_lowercase();
-    if !is_bare_offset(&lower) {
+    let offset = lower.strip_prefix('-').filter(|rest| rest.starts_with(|c: char| c.is_ascii_digit())).unwrap_or(&lower);
+    if !is_bare_offset(offset) {
         return parse_human_datetime_to_utc(s).map_err(|_| format!("Invalid --since value: '{s}'"));
     }
     // Interpret bare offsets for convenience: "14d" => now - 14 days
-    let base = parse_unsigned_days_or_weeks(&lower)
+    let base = parse_unsigned_days_or_weeks(offset)
         .and_then(|off| now.checked_sub(off).ok())
         .ok_or_else(|| format!("Invalid --since offset: '{s}' is out of range"))?;
     // Snap bare offsets to the start of the resulting local day so whole-day ranges include early activity
@@ -657,6 +660,34 @@ mod human_datetime_tests {
         assert!(parse_since_until(Some("7d"), Some("14d")).is_err_and(|err| err.contains("is later than --until")));
         assert_eq!(parse_since_until(None, Some("+2w")).map(|(_, end)| end), Ok(local_day_end(today + weeks(2)).unwrap()));
         assert!(parse_human_datetime_to_utc("14d").is_err(), "elsewhere a bare offset names no day");
+    }
+
+    /// DEV-2132: a minus sign counts back for `since` too.
+    #[test]
+    fn since_a_bare_or_minus_offset_starts_with_the_day_that_long_ago() {
+        let today = local_today();
+        let day_start = |date: Date| Ok(local_day_start(date).unwrap().timestamp());
+        let since = |text: &str| parse_since_until(Some(text), Some("+9w")).map(|(start, _)| start);
+        for (text, date) in [
+            ("14d", today - days(14)),
+            ("+14d", today - days(14)),
+            ("-14d", today - days(14)),
+            (" -2W ", today - weeks(2)),
+            ("-14 days", today - days(14)),
+            ("-1 week", today - weeks(1)),
+            ("-0d", today),
+            ("3 days ago", today - days(3)),
+            ("yesterday", today - days(1)),
+            ("2025-07-01", jiff::civil::date(2025, 7, 1)),
+        ] {
+            assert_eq!(since(text), day_start(date), "{text:?}");
+        }
+        assert_eq!(parse_since_until(Some("-30d"), Some("-14d")), parse_since_until(Some("30d"), Some("14d")));
+        assert!(parse_since_until(Some("-7d"), Some("-14d")).is_err_and(|err| err.contains("is later than --until")));
+        for huge in ["-99999999999d", "-99999999d", "-9223372036854775807w"] {
+            assert_eq!(since(huge), Err(format!("Invalid --since offset: '{huge}' is out of range")));
+        }
+        assert_eq!(since("-foo"), Err("Invalid --since value: '-foo'".to_string()));
     }
 
     #[test]

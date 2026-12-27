@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@review'
 created: 2026-12-27T18:22:33.345247+00:00
-modified: 2026-12-27T19:21:20.567711+00:00
+modified: 2026-12-27T19:29:12.686302+00:00
 effort: 3.77pt
 relationships:
   blocks:
@@ -105,6 +105,7 @@ comments:
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A42b424498bdaa19b0f74d720f59adad75a74047dedfcadec116d2c868b40710a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A45eafd857c51c6b3ad4201c2cd4c5e73d8901ea79844b8b076f0d23980926fcd
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6716333bf14b066a0d166f4b5ffbd44fcf0484be3a1cf33d6f85a6f25db58a83
 description: |-
   A job that must start next on this Mac can still wait behind other folders' jobs. Moving it to the front only counts in its own folder's queue.
 
@@ -227,4 +228,9 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-27T19:29:12.686302+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6716333bf14b066a0d166f4b5ffbd44fcf0484be3a1cf33d6f85a6f25db58a83
 fix_provider: claude

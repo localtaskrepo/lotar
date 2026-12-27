@@ -302,9 +302,9 @@ mod git_required {
         }
     }
 
-    /// DEV-2092: `--until 14d` is the day 14 days ago, like `--until=-14d`.
+    /// DEV-2092, DEV-2132: `14d` and `-14d` are the day 14 days ago, for `--until` and `--since` alike.
     #[test]
-    fn stats_until_a_bare_offset_is_the_day_that_long_ago() {
+    fn stats_bare_and_minus_offsets_count_back_for_both_options() {
         let days_ago = |n: i64, time: &str| {
             let day = jiff::Timestamp::now().to_zoned_datetime(jiff::tz::TimeZone::get(EAST).unwrap()).date() - jiff::SignedDuration::from_hours(24 * n);
             format!("{day}T{time}[{EAST}]").parse::<jiff::ZonedDateTime>().unwrap().timestamp().to_string()
@@ -331,14 +331,24 @@ mod git_required {
             }
             let between = stats(&["--since", "30d", "--until", "14d"]);
             assert_eq!(between, stats(&["--since", "30d", "--until=-14d"]), "{command:?}");
+            assert_eq!(between, stats(&["--since=-30d", "--until=-14d"]), "{command:?}");
+            // The end is a past day: the time in a status up to now would differ between two runs.
+            let recent = stats(&["--since", "14d", "--until", "1d"]);
+            for signed in ["--since=-14d", "--since=-2w", "--since=-14 days"] {
+                assert_eq!(stats(&[signed, "--until", "1d"]), recent, "{command:?} {signed}");
+            }
             if command == ["changed"] {
-                let mut ids: Vec<_> = between["items"].as_array().unwrap().iter().map(|item| item["id"].as_str().unwrap()).collect();
-                ids.sort_unstable();
-                assert_eq!(ids, ["DEMO-2", "DEMO-3"], "{between}");
+                for (window, expected) in [(&between, ["DEMO-2", "DEMO-3"]), (&recent, ["DEMO-3", "DEMO-4"])] {
+                    let mut ids: Vec<_> = window["items"].as_array().unwrap().iter().map(|item| item["id"].as_str().unwrap()).collect();
+                    ids.sort_unstable();
+                    assert_eq!(ids, expected, "{window}");
+                }
             }
 
             for (window, message) in [
                 (["--since", "7d", "--until", "14d"].as_slice(), "is later than --until"),
+                (&["--since=-7d", "--until=-14d"], "is later than --until"),
+                (&["--since=-99999999999d"], "Invalid --since offset: '-99999999999d' is out of range"),
                 (&["--until", "99999999999d"], "Invalid --until offset: '99999999999d' is out of range"),
                 (&["--until", "foo"], "Invalid --until value: 'foo'"),
             ] {

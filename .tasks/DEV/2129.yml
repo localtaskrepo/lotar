@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T17:49:59.275946+00:00
-modified: 2026-12-27T18:26:53.295555+00:00
+modified: 2026-12-27T19:29:31.491235+00:00
 effort: 2.23pt
 relationships:
   blocks:
@@ -19,6 +19,7 @@ relationships:
   - DEV-2135
   - DEV-2136
   - DEV-2131
+  - DEV-2125
 comments:
 - date: 2026-12-27T17:56:47.315081+00:00
   author: claude
@@ -90,6 +91,33 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52150018524'
     next: The merge agent takes over in a new session
+- date: 2026-12-27T19:29:18.087850+00:00
+  author: claude
+  text: |-
+    Merged into main and pushed (`f7bda9eb0`).
+
+    - **Conflict resolved** in `crates/lotar-core/src/scanner.rs` with DEV-2128: both sides kept. The lexer first skips characters such as `?"` and `$"` (`character_len`, this ticket), then takes a single-line token only where `starts_comment` allows it (DEV-2128). Both sets of helper functions are kept. DEV-2128's rules use the language names that `scan_language` now maps to (`perl`, `erlang`, the Lisps).
+    - **Local:** `cargo nextest ... -E 'test(/scan/)'`: 173 passed.
+    - **CI:** first run `52152462911` passed on `96207deb3`. Main then moved on (DEV-2125, DEV-2131), and the second rebase had no conflict. CI run `52157806350` passed on `c5403a9da`. The `merge/DEV-2129` branch is deleted.
+    - **Fast-forwarded** main. Pending `.tasks` changes were amended into the commit, which became `f7bda9eb0`, then pushed.
+    - **Trust:** not needed, because no rules or config changed.
+    - **Follow-ups:** DEV-2134, DEV-2135 and DEV-2136 are already open. No new ticket.
+  report:
+    commits:
+    - hash: f7bda9eb0
+      what: DEV-2129 scan reads .kt, .pl, .ex and the other real extensions
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/52157806350 on c5403a9da
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/52157806350 on c5403a9da
+    - command: npm run -s smoke
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/52157806350 on c5403a9da
+    next: 'Follow-ups already filed: DEV-2134, DEV-2135, DEV-2136'
+  job: job-20261227T180652.750Z-7
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aba8aa6364f0543f28ebd22cffd767cd7d2787de13e520e18e79bbf66db75e6bb
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7831948beff548332c6376dad5a37114cc39fe8844efc67cdbbf1d8e490f6af0
@@ -126,6 +154,7 @@ description: |-
 tags:
 - scan
 - spare
+- live-pending
 history:
 - at: 2026-12-27T17:50:00.538891+00:00
   actor: claude
@@ -266,4 +295,15 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A94c58152e5ffc9a3738288d8477bccd986b4f4457c0a90f40b07426f1ce70da5
+- at: 2026-12-27T19:29:18.842652+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2125"]}'
+- at: 2026-12-27T19:29:31.491235+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: scan, spare
+    new: scan, spare, live-pending
 fix_provider: claude
