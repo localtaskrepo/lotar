@@ -52,7 +52,8 @@ fn stats_effort_caps_a_total_that_is_too_large_and_says_so() {
             assert!(out.contains("Done (too large, capped)"), "{out}");
         }
         let out = text(&tmp, &["stats", "effort", "--by", "status", "--unit", other]);
-        assert!(!out.contains("capped"), "the shown unit is not capped: {out}");
+        assert!(!out.contains("Done (too large, capped)"), "the shown unit is not capped: {out}");
+        assert!(out.trim_end().ends_with(", too large, capped)"), "the note on the other unit says so: {out}");
     }
 }
 

@@ -1,11 +1,11 @@
 title: lotar show ab-1, status, comment, REST and MCP answer 'not found' for a lowercase ticket ID that lotar list and task history find
-status: Reviewing
+status: Merging
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T03:39:10.985972+00:00
-modified: 2026-12-27T04:05:38.938742+00:00
+modified: 2026-12-27T04:11:37.593442+00:00
 effort: 3.69pt
 relationships:
   related:
@@ -48,6 +48,18 @@ comments:
       reason: the merge runs it
     next: Review, then merge
   job: job-20261227T034009.095Z-20
+- date: 2026-12-27T04:11:18.592808+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `a3f21a073` (26 files) against the ticket's Done when, DEV-1925's two-folder rule (`project_folder`: spelled as typed wins) and the recent commits on `main` to `moves.rs`, `identity.rs` and `task_service.rs`. None conflict.
+    - **Done when:** every box holds. The shared lookup in `storage/moves.rs` `follow` (and `TaskId::as_stored`) now covers CLI, REST and MCP. IDs inside requests are respelled with `spell_as_stored`. Unknown IDs still give 1 or 404. `<repo>:<ID>` stays unchanged. `docs/help/task-model.md` says it once.
+    - **Reran:** `cargo nextest` for dev1966, dev183, dev15 relationships, `moves::tests`, dev1925, dev1950, external_tasks and mention: 174 passed. `npm run lint` passed.
+    - **By hand, scratch project:** `task timeline`, `due-date`, `effort`, `priority`, `task edit --append`, `sprint add/remove`, and `relationships add ab-2 ab-1` all work with `ab-…`. No saved file holds `ab-`.
+    - **Not run:** `npm run test:changed`, because the branch changes no UI. The full suites did not run; the merge runs them. I did not rerun the old code to confirm the 6 failing tests.
+    - **Findings:** none. No tickets filed.
+  job: job-20261227T035831.844Z-2
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1c824fbaeb96ac7b2b10cd4409e97465846cc3162ae58b51ec0307e4cc7d286b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab3c82a40e86395e38693f575274d35b478a83fc1927534051f5f8de9887e7794
@@ -133,4 +145,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab3c82a40e86395e38693f575274d35b478a83fc1927534051f5f8de9887e7794
+- at: 2026-12-27T04:11:36.916095+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, review-passed
+- at: 2026-12-27T04:11:37.593442+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, spare, review-passed
+    new: cli, spare
 fix_provider: claude

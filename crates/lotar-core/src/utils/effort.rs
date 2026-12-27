@@ -1,12 +1,21 @@
 //! Effort parsing and normalization utilities.
 //! Supports time units (m, h, d, w) with combined expressions (e.g., "1d 2h", "90m")
-//! and basic points units (p, pt, pts). For now, stats aggregate time-only; points are parsed
-//! but ignored by current aggregation.
+//! and basic points units (p, pt, pts). Stats and sums keep time and points apart.
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum EffortKind {
     TimeHours(f64), // normalized to hours
     Points(f64),
+}
+
+impl EffortKind {
+    /// The amount as it is saved, such as `2.50h` or `3pt`.
+    pub fn canonical(&self) -> String {
+        match self {
+            EffortKind::TimeHours(hours) => format!("{hours:.2}h"),
+            EffortKind::Points(points) => format!("{}pt", trim_float(*points)),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -134,10 +143,7 @@ pub fn parse_effort_bound(input: &str) -> Result<EffortParsed, String> {
         [token] => parse_token(token)?,
         tokens => sum_tokens(tokens)?,
     };
-    let canonical = match kind {
-        EffortKind::TimeHours(hours) => format!("{hours:.2}h"),
-        EffortKind::Points(points) => format!("{}pt", trim_float(points)),
-    };
+    let canonical = kind.canonical();
     Ok(EffortParsed { kind, canonical })
 }
 

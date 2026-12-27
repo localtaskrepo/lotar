@@ -24,7 +24,7 @@ fn workspace() -> TempDir {
 fn groups(tmp: &TempDir, unit: &str, limit: &str) -> Vec<String> {
     let args = ["stats", "effort", "--by", "assignee", "--unit", unit, "--limit", limit];
     let run = |args: &[&str]| silent_in(tmp.path()).env_remove("LOTAR_TASKS_DIR").stdout_ok(args);
-    let text: Vec<String> = run(&args).lines().filter_map(|line| line.split_whitespace().last()).map(str::to_string).collect();
+    let text: Vec<String> = run(&args).lines().filter_map(|line| line.split_whitespace().nth(1)).map(str::to_string).collect();
     let json: Value = serde_json::from_str(&run(&[&["--format", "json"], &args[..]].concat())).unwrap();
     let keys: Vec<String> = json["items"].as_array().unwrap().iter().map(|row| row["key"].as_str().unwrap().to_string()).collect();
     assert_eq!(text, keys, "text and JSON differ for --unit {unit}");

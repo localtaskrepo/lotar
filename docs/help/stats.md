@@ -289,7 +289,9 @@ JSON output example:
 }
 ```
 
-A total too large for a number is capped at the largest one (about 1.8e308). Its row then has `"capped": ["hours"]` or `["points"]` in JSON, and ends with `(too large, capped)` in text output.
+Hours and points are never added together. In text output, a group that also has effort in the other kind ends with that amount: `2.00h  mia  (+3pt)`, or `3pt  mia  (+2.00h)` with `--unit points`. A group with only points shows `0.00h  pat  (+3pt)` under `--unit hours`. JSON always has both totals, `hours` and `points`.
+
+A total too large for a number is capped at the largest one (about 1.8e308). Its row then has `"capped": ["hours"]` or `["points"]` in JSON, and has `(too large, capped)` after the group's name in text output, or inside the note when it is the other kind: `(+<amount>pt, too large, capped)`.
 
 ### comments
 

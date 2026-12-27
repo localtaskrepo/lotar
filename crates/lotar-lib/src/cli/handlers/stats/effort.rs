@@ -1,6 +1,7 @@
 use crate::cli::args::stats::StatsEffortUnit;
 use crate::errors::LoTaRResult;
 use crate::types::{TaskStatus, enum_token_eq};
+use crate::utils::effort::EffortKind;
 use crate::utils::time::Rfc3339;
 use std::collections::BTreeMap;
 
@@ -152,8 +153,8 @@ pub(crate) fn run(
         let (hours, points, effort_kind) = if let Some(e) = t.effort.as_deref() {
             match crate::utils::effort::parse_effort(e) {
                 Ok(parsed) => match parsed.kind {
-                    crate::utils::effort::EffortKind::TimeHours(h) => (h, 0.0, "hours".to_string()),
-                    crate::utils::effort::EffortKind::Points(p) => (0.0, p, "points".to_string()),
+                    EffortKind::TimeHours(h) => (h, 0.0, "hours".to_string()),
+                    EffortKind::Points(p) => (0.0, p, "points".to_string()),
                 },
                 Err(_) => (0.0, 0.0, "invalid".to_string()),
             }
@@ -265,10 +266,18 @@ pub(crate) fn run(
                             (format!("{:.2}", v), suf)
                         }
                     };
-                    let shown = if suffix == "pt" { "points" } else { "hours" };
-                    let capped = r["capped"].as_array().is_some_and(|units| units.iter().any(|unit| unit == shown));
-                    let note = if capped { " (too large, capped)" } else { "" };
-                    renderer.emit_raw_stdout(format_args!("{:>8}{}  {}{}", val_str, suffix, key, note));
+                    let is_capped = |kind: &str| r["capped"].as_array().is_some_and(|kinds| kinds.iter().any(|capped| capped == kind));
+                    // The total this row doesn't show, so it isn't taken for missing (DEV-1965).
+                    let (shown, other) = if suffix == "pt" { ("points", "hours") } else { ("hours", "points") };
+                    let amount = r[other].as_f64().unwrap_or(0.0);
+                    let capped = if is_capped(shown) { " (too large, capped)" } else { "" };
+                    let other_note = if amount > 0.0 {
+                        let kind = if other == "points" { EffortKind::Points(amount) } else { EffortKind::TimeHours(amount) };
+                        format!("  (+{}{})", kind.canonical(), if is_capped(other) { ", too large, capped" } else { "" })
+                    } else {
+                        String::new()
+                    };
+                    renderer.emit_raw_stdout(format_args!("{val_str:>8}{suffix}  {key}{capped}{other_note}"));
                 }
             }
         }

@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T03:16:15.842510+00:00
-modified: 2026-12-27T03:53:32.196692+00:00
+modified: 2026-12-27T04:12:05.819646+00:00
 effort: 2.25pt
 relationships:
   depends_on:
@@ -78,6 +78,34 @@ comments:
     - command: lint (frontend, oxlint, eslint, fmt, clippy, workflows, gates)
       result: passed
   job: job-20261227T033058.967Z-15
+- date: 2026-12-27T04:12:03.312473+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1961` is in `main`.
+
+    - Rebased `agent/DEV-1961` onto `main` (`46f67ee6b3e2`): `6aea2672a5cf`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `6aea2672a5cf`: https://github.com/localtaskrepo/lotar/actions/runs/52053311973
+    - `main` moved on during the checks: rebasing again
+    - Left `46f67ee6b3e2` out of the rebase: an old copy of a commit that `main` has amended
+    - Rebased `agent/DEV-1961` onto `main` (`f59a4f4a8667`): `e853e9512a00`
+    - The CI run passed on `6aea2672a5cf`, and the rebase onto `main` was clean: `e853e9512a00` landed without a new run
+    - Fast-forwarded `main` to `e853e9512a00`
+    - Amended the pending `.tasks` changes into the merged commit: `a7181397ba6a`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: a7181397b
+      what: DEV-1961 lotar list assignee:none finds no unassigned tickets, and -assignee:none doesn't leave them out
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52053311973, on `6aea2672a5cf` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52053311973, on `6aea2672a5cf` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52053311973, on `6aea2672a5cf` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab2f862d12620e45046b36bbc6319866016808c5b56751ce558f76a3286b2677e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaef2ae0b6baf5de4c22fd9c6631b9942db81c9943d402d6800924fe0d74d4ee4
@@ -110,7 +138,7 @@ description: |-
 tags:
 - cli
 - spare
-- job-paused
+- live-pending
 history:
 - at: 2026-12-27T03:16:26.219654+00:00
   actor: claude
@@ -243,4 +271,10 @@ history:
   - field: tags
     old: cli, spare
     new: cli, spare, job-paused
+- at: 2026-12-27T04:12:05.819646+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare, job-paused
+    new: cli, spare, live-pending
 fix_provider: claude
