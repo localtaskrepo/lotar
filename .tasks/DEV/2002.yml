@@ -1,16 +1,65 @@
 title: 'Web create panel preselects priority Medium when the project''s list lacks it: Create task does nothing until you pick one'
-status: Todo
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-27T05:47:32.920816+00:00
-modified: 2026-12-27T05:50:15.610988+00:00
+modified: 2026-12-27T06:07:56.497712+00:00
 effort: 2.23pt
 relationships:
   related:
   - DEV-1997
   - DEV-1978
+comments:
+- date: 2026-12-27T06:04:52.720609+00:00
+  author: claude
+  text: |-
+    The create panel now preselects the default priority and status only when the project's list has them, else the first listed one, as `lotar add` does.
+
+    - **Fix:** `applyConfig` in `view/composables/useConfig.ts`, the same rule as `effective_default_priority` and `effective_default_status` in the backend.
+    - **Default status:** it had the same bug, but only with a `default.status` the list lacks (say `Backlog`); without one set, the first status was already taken. Fixed too.
+    - **Letter case:** a default written `high` for a listed `High` left the field empty as well; it now selects `High`.
+    - **Tests, failing before the fix:** two browser cases in `smoke/tests/ui.task-panel-values.smoke.spec.ts` (no default set; only the default status unlisted) create a task without touching either field. `view/__tests__/useConfig.defaults.spec.ts` covers the rule.
+    - **Changed test data:** `frontendScopeSafety.spec.ts` used configs with a default status but no status list; they now list it.
+    - **Overlap with main:** none. DEV-1997 is in review and changes other files.
+    - **Screenshots:** none; no page, component or style changed, only which value is preselected.
+  report:
+    commits:
+    - hash: c3769595b
+      what: panel preselects the listed default, else the first value
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run test:ui
+      result: passed
+    - command: npm run test:rust
+      result: not_run
+      reason: no Rust changed; the merge runs it
+    - command: npm run smoke (full)
+      result: not_run
+      reason: the merge runs it
+    next: Review
+  job: job-20261227T055604.722Z-5
+- date: 2026-12-27T06:07:45.964478+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `c3769595b` (only commit on `main..HEAD`; no newer ticket branch). 4 files, no stray files.
+    - **Fix:** `listedOrFirst` in `view/composables/useConfig.ts:52` matches `effective_default_status`/`effective_default_priority` in `crates/lotar-core/src/config/types.rs:923-935` (case-insensitive match, else first listed). The panel's `applyDefaults` (`useTaskPanelFormLifecycle.ts:119`) takes it as before.
+    - **Done when:** all three boxes hold. Status finding (bug only with an unlisted `default.status`) is recorded in the fix comment.
+    - **Failed before:** `useConfig.defaults.spec.ts` against main's `useConfig.ts` → 2 of 4 fail (`not listed`, `letter case`). Restored afterwards.
+    - **Reran:** `vitest` on `useConfig.defaults` + `frontendScopeSafety` (12 passed); `npm run build:smoke` then `test:smoke:quick -- smoke/tests/ui.task-panel-values.smoke.spec.ts` (3 passed); `npm run lint:frontend`, oxlint and prettier on changed files clean; `npm run test:changed` (4 passed).
+    - **UI:** no page, component or style changed, only the preselected value; the browser behaviour is covered by the new smoke cases, so no screenshots needed.
+    - **Not run:** Rust tests, full lint and smoke (the merge runs them).
+    - **Findings:** none.
+  job: job-20261227T060514.016Z-9
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6192cae96003845fa1485f23d94fe0b311c0f699a888cc4d37e0971ac53e4940
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A823ef21e139bd194200e0e052e918e9766635aed5d35a7d26575b7ac1e1146fc
 description: |-
   In a project whose priorities don't include `Medium` and with no `default.priority` set, the web create panel opens with an empty priority. "Create task" is enabled, but a click saves nothing: the browser only says "Please select an item in the list." Found while testing DEV-1997.
 
@@ -24,9 +73,9 @@ description: |-
 
   ## Done when
 
-  - [ ] A test fails today: a project without `Medium` and without a set default creates a task in the panel without touching the priority.
-  - [ ] The panel preselects the default priority when the project's list has it, else the first listed one, as `lotar add` does.
-  - [ ] The same is checked for the default status; the ticket says what was found.
+  - [x] A test fails today: a project without `Medium` and without a set default creates a task in the panel without touching the priority.
+  - [x] The panel preselects the default priority when the project's list has it, else the first listed one, as `lotar add` does.
+  - [x] The same is checked for the default status; the ticket says what was found.
 tags:
 - web-ui
 - spare
@@ -52,3 +101,52 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T05:56:23.030951+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T05:56:24.944416+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6192cae96003845fa1485f23d94fe0b311c0f699a888cc4d37e0971ac53e4940
+- at: 2026-12-27T06:04:52.365756+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +3 -3 lines
+- at: 2026-12-27T06:05:09.059018+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T06:05:27.732896+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A823ef21e139bd194200e0e052e918e9766635aed5d35a7d26575b7ac1e1146fc
+- at: 2026-12-27T06:07:56.277827+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: web-ui, spare
+    new: web-ui, spare, review-passed
+- at: 2026-12-27T06:07:56.497712+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: web-ui, spare, review-passed
+    new: web-ui, spare
+fix_provider: claude

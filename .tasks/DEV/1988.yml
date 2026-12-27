@@ -1,11 +1,10 @@
 title: 'Jira select, multi-select, number and components fields don''t sync: a pull skips or deletes the local value, a push sends plain text'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T05:01:15.510201+00:00
-modified: 2026-12-27T05:46:41.399204+00:00
+modified: 2026-12-27T05:51:24.285275+00:00
 effort: 2.24pt
 relationships:
   blocks:
@@ -15,6 +14,7 @@ relationships:
   - DEV-1993
   - DEV-1989
   - DEV-1990
+  - DEV-1523
 comments:
 - date: 2026-12-27T05:19:33.350661+00:00
   author: claude
@@ -88,9 +88,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52062862293, on `c6d5764cd11d` before a clean rebase'
+- date: 2026-12-27T05:51:10.908158+00:00
+  author: automation
+  text: DEV-1988 is on main (`@localtaskrepo/lotar` at `e017bd572`, `step lotar` at `8d2bd8c34`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: e017bd572288de76be26bc95e6f3bac1e8ea56b1
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4355318c1b2fa7b161e77c2ddf6426b254b2e85b924c1844237eb4bb8c6e0b36
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2e9b8eb09d97517b5cf6ab3406d64c30d54eabac42d868af61fd7b99263eef0f
+releases:
+- 34
 description: |-
   A Jira select, multi-select, number or components field in a remote's `mapping` doesn't sync. A pull leaves the value out without a word, and with `when_empty: clear` it deletes the local value although Jira has one. A push sends plain text, which isn't the format Jira documents. Found in DEV-1987 with `0.18.0-next.54` against a fake local Jira server; not tried on a real Jira site.
 
@@ -131,7 +143,6 @@ description: |-
 tags:
 - sync
 - spare
-- live-pending
 history:
 - at: 2026-12-27T05:01:18.512140+00:00
   actor: claude
@@ -223,4 +234,37 @@ history:
   - field: tags
     old: sync, spare
     new: sync, spare, live-pending
+- at: 2026-12-27T05:51:10.189307+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T05:51:11.739297+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T05:51:13.047051+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: sync, spare, live-pending
+    new: sync, spare, live-closing
+- at: 2026-12-27T05:51:14.280556+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T05:51:23.388052+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T05:51:24.285275+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: sync, spare, live-closing
+    new: sync, spare
 fix_provider: claude

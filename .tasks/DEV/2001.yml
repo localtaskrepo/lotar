@@ -1,17 +1,60 @@
 title: Tests for the text output of lotar agent plan, usage, queue and queue holds
-status: Todo
+status: Merging
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-27T05:47:00.433114+00:00
-modified: 2026-12-27T05:47:34.904363+00:00
+modified: 2026-12-27T06:08:42.955722+00:00
 effort: 1.70pt
 relationships:
   related:
   - DEV-1998
   - DEV-1999
   - DEV-1465
+comments:
+- date: 2026-12-27T06:06:07.857415+00:00
+  author: claude
+  text: |-
+    The text output of `lotar agent plan`, `usage`, `queue` and `queue holds` now has tests that check its values. They found one bug, fixed here.
+
+    - **Bug:** `lotar agent plan` with nothing in flight printed `in flight: none (-0.0%)`. It now prints `none (0.0%)`. The fix is one line in `crates/lotar-agent/src/services/budget_planner.rs`. No other output changed.
+    - **Tests:** 9, in `crates/lotar-lib/tests/dev2001_agent_text_output_test.rs`. They cover every branch the ticket names. They use temporary workspaces and fixed readings; the check lock test also puts one file in `/tmp`, for its own port, and removes it.
+    - **Coverage of `queue.rs`:** 71.5 % of lines before (102 of 358 missed), 93.6 % after (23 missed). I measured both on this Mac with only the agent queue and usage tests. The ticket's 55 % (161 missed) comes from CI, so compare that with the next CI coverage run.
+    - **Still not run in that measurement:** `queue move` down and last, the `queue resume` messages, the background priority warning, the places `starting` and `kept`, and the error when a worker already serves the queue. The ticket names none of them.
+    - **Overlap:** `main` has no newer commits. DEV-1999 changes the usage part of `queue.rs`, a file I didn't change; the usage test is written to pass with its change too, but I haven't run them together.
+  report:
+    commits:
+    - hash: 1f865a90902316ee3e058579ab409e7bf6d31c9f
+      what: tests for the text output and the -0.0% fix
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: no UI unit or smoke spec reaches these files
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev2001_agent_text_output_test::/) + test(/budget_planner/)'
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261227T055606.910Z-6
+- date: 2026-12-27T06:08:29.574847+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** the diff of `1f865a909` against `main` (it is the only commit, and the ticket branch is HEAD), the ticket, its Done when and fix comment, DEV-1999 and DEV-1465, and the last commits to `budget_planner.rs` on `main`.
+    - **Done when:** all four commands are run in text, and the tests check values, not only headers. Every branch the ticket names is covered: the planner's next, waits, drift, in flight and unknown cost lines; the usage rows, TOTAL, `-` vs `$0.00`, split and ticket; holds with and without entries; load supervisor, pause, memory and disk gates, check lock, hold, and the prerequisites table. The tests use temp workspaces, and their times are far-off or relative to now.
+    - **Bug fix:** the `-0.0%` is real. An empty `f64` sum is `-0.0` on rustc 1.100 (I checked with a small program), so `in flight: none (0.0%)` fails without the one-line fold in `crates/lotar-agent/src/services/budget_planner.rs:820`.
+    - **Reran:** `cargo nextest run --cargo-profile dev -E 'test(/^dev2001_/) | test(/^dev1457_/) | test(/budget_planner/)'`: 29 passed. The 9 dev2001 tests passed 3 more times in a row (about 2.2 s each run). `cargo clippy --all-targets --all-features` and `rustfmt --check` on both files are clean.
+    - **Not rerun:** the coverage numbers. The overlap with DEV-1999 isn't run either: its own checks and the merge will show it.
+    - **Findings:** none blocking, no tickets filed. No stray files, and the worktree is unchanged.
+  job: job-20261227T060619.550Z-10
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaf37cdbe93109226b4d3d4f4ff1a917dca4719d263928256d7f21922fa0cf037
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0114504c188990aff4367ce29038fad87b2c6cbe641a6bfba5c3116d39ca5a85
 description: |-
   The text output of four agent commands is never run by a test, so a wrong column or a missing line would go unnoticed. `crates/lotar-lib/src/cli/handlers/agent/queue.rs` has 55 % line coverage (161 of 358 lines missed, CI coverage run 52047014847). The existing tests mostly read `--format json`.
 
@@ -26,10 +69,10 @@ description: |-
   The ticket "lotar agent usage prints 0 tokens…" (see Related) changes the usage table: do it first, or adapt the test to it.
 
   ## Done when
-  - [ ] Each command above has a test that runs it without `--format json` and checks its values, not only its header.
-  - [ ] The branches named above are run; `queue.rs` coverage before and after is in the closing comment.
-  - [ ] Tests use temporary workspaces and existing fixtures, and don't depend on the machine's load or on wall-clock time.
-  - [ ] No change to the output, unless a test finds a bug: fix that here with the test and name it in the comment.
+  - [x] Each command above has a test that runs it without `--format json` and checks its values, not only its header.
+  - [x] The branches named above are run; `queue.rs` coverage before and after is in the closing comment.
+  - [x] Tests use temporary workspaces and existing fixtures, and don't depend on the machine's load or on wall-clock time.
+  - [x] No change to the output, unless a test finds a bug: fix that here with the test and name it in the comment.
 tags:
 - tests
 - spare
@@ -55,3 +98,67 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T05:56:23.140343+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T05:56:25.030219+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaf37cdbe93109226b4d3d4f4ff1a917dca4719d263928256d7f21922fa0cf037
+- at: 2026-12-27T06:06:06.958632+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T06:06:07.253495+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T06:06:07.476065+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T06:06:07.674372+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T06:06:18.289614+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T06:06:25.580592+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0114504c188990aff4367ce29038fad87b2c6cbe641a6bfba5c3116d39ca5a85
+- at: 2026-12-27T06:08:42.562897+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: tests, spare
+    new: tests, spare, review-passed
+- at: 2026-12-27T06:08:42.955722+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: tests, spare, review-passed
+    new: tests, spare
+fix_provider: claude

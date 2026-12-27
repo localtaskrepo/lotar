@@ -1,16 +1,59 @@
 title: Agent usage has no tokens or cost since all jobs run through T3 Code (2026-12-20)
-status: Todo
+status: HelpNeeded
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: mallox
 created: 2026-12-27T05:46:59.364099+00:00
-modified: 2026-12-27T05:47:29.971716+00:00
+modified: 2026-12-27T05:56:02.772125+00:00
 effort: 2.23pt
 relationships:
   related:
   - DEV-1998
   - DEV-1999
+comments:
+- date: 2026-12-27T05:53:53.402630+00:00
+  author: claude
+  text: |-
+    **T3 Code has no supported way to read a job's tokens, and its maintainers declined to add one for now.** No code changed; the next step needs your choice (question below).
+
+    **Checked** (T3 Code 0.1.18 and its `main`, T3's GitHub, Claude Code's docs, this Mac's data)
+    - MCP: `t3_thread_read` returns a run's status, model and times, no tokens. The "run settled" event has none either.
+    - CLI: `t3 thread show --json` has none. `t3 usage tokens` gives totals per day and model only, so parallel jobs can't be told apart.
+    - Asked before: issue [43671](https://github.com/pingdotgg/t3code/issues/43671) was closed as not planned and PR [51970](https://github.com/pingdotgg/t3code/pull/51970), which added exactly this, was closed on 2026-12-24. T3 points to its Ideas board, where [26821](https://github.com/pingdotgg/t3code/discussions/26821) is open.
+
+    **What could be read anyway**
+    - **T3's database** (`~/.t3/userdata/statev2.sqlite`), covers Claude, Codex and Antigravity. Since 2026-12-20, 7,104 of 7,544 turns have complete counts (Antigravity 377 of 496). For 5 finished Claude turns its input, cached, cache-write and output tokens equal Claude's own session files exactly. It is T3's internal format: an update can break it. harnessmux would gain a SQLite library.
+    - **Claude's and Codex's session files.** Antigravity not checked. T3's MCP doesn't name a thread's session, so matching a job to its file is guesswork or needs the database. Claude's docs call the format internal and changing. For 3 Codex turns my quick sum came out 3 to 9% below T3's; I didn't look into why.
+    - **The HTTP interface T3's own apps use** has the counts, but T3 refuses it to outside MCP clients such as harnessmux on purpose. I don't propose working around that.
+
+    **If you choose the database:** harnessmux reads it read-only when a job's turn ends and counts only that job's runs. If the read fails, the tokens stay empty as today, with a notice, and the job goes on. It works for threads on this Mac, not on a linked machine.
+  job: job-20261227T054730.170Z-26
+- date: 2026-12-27T05:53:54.259350+00:00
+  author: claude
+  text: |-
+    T3 Code offers no supported way to read a job's tokens. Should harnessmux read them from T3's internal database, read-only? A T3 update can break it; the tokens then go empty again and jobs keep running.
+
+    Options:
+    - db: Yes, read T3's database (Claude, Codex, Antigravity) (recommended)
+    - wait: No, leave tokens empty until T3 offers a supported way
+    - ask: No, and post our use case on T3's Ideas board (public, from your GitHub account)
+    - both: Read the database now and post on the Ideas board
+  question:
+    options:
+    - key: db
+      label: Yes, read T3's database (Claude, Codex, Antigravity)
+    - key: wait
+      label: No, leave tokens empty until T3 offers a supported way
+    - key: ask
+      label: No, and post our use case on T3's Ideas board (public, from your GitHub account)
+    - key: both
+      label: Read the database now and post on the Ideas board
+    recommended: db
+  job: job-20261227T054730.170Z-26
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6ff5ff055d2d01a9e88db0c8c5ec58af0c3de1a96453293c332137ab11f5be99
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afbc3cbe84655b5d18ef73791bd702a56d250be5606a89c51f43fbbf85efd02a3
 description: |-
   Since 2026-12-20 every agent job on this Mac runs through T3 Code (1,632 jobs up to 2026-12-27), and none has token counts or a cost. `lotar agent usage`, Insights → Agents and a ticket's `agent_cost` have been empty since then.
 
@@ -23,14 +66,17 @@ description: |-
   **Limits:** the database is T3 Code's internal state, so reading it from lotar or harnessmux can break with any T3 update. Ask the owner before relying on it, and before sending T3 a feature request.
 
   ## Done when
-  - [ ] The ticket names the source to use, checked against the current T3 Code: a supported per-thread or per-turn reading, the provider's own session files, or none.
+  - [x] The ticket names the source to use, checked against the current T3 Code: a supported per-thread or per-turn reading, the provider's own session files, or none.
   - [ ] If a supported source exists: a finished T3 job's line in `usage-history.jsonl` has its input, cached, cache-write and output tokens, checked with one real job per provider against T3's own numbers. A thread taken over or continued counts only this job's turns.
   - [ ] Work needed in harnessmux is a ticket in its own backlog, linked here.
-  - [ ] If no supported source exists: the options are put to the owner as one question.
+  - [x] If no supported source exists: the options are put to the owner as one question.
   - [ ] `docs/help/agent.md` ("T3 Code jobs often report turns only") matches the result.
+
+  **Source (checked 2026-12-26, T3 Code 0.1.18 and its `main`):** no supported per-thread or per-turn reading exists, and T3 declined one (issue 43671, PR 51970). The candidates and their limits are in the comments; the owner picks one.
 tags:
 - agents
 - spare
+- triaged
 history:
 - at: 2026-12-27T05:47:00.504795+00:00
   actor: claude
@@ -48,3 +94,66 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T05:51:20.090750+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T05:51:23.746419+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6ff5ff055d2d01a9e88db0c8c5ec58af0c3de1a96453293c332137ab11f5be99
+- at: 2026-12-27T05:53:52.800028+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +3 -1 lines
+- at: 2026-12-27T05:53:54.540787+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T05:54:06.253907+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-27T05:54:07.899117+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agents, spare
+    new: agents, spare, triage-start
+- at: 2026-12-27T05:54:08.401566+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: agents, spare, triage-start
+    new: agents, spare
+- at: 2026-12-27T05:55:51.705185+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agents, spare
+    new: agents, spare, triaged
+- at: 2026-12-27T05:55:53.196708+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afbc3cbe84655b5d18ef73791bd702a56d250be5606a89c51f43fbbf85efd02a3
+- at: 2026-12-27T05:56:02.772125+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@triage'
+    new: mallox
+fix_provider: claude

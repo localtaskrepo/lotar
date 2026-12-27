@@ -1,18 +1,66 @@
 title: 'Web task panel saves every unset custom field as empty text: tabbing through one field changes the ticket, and so does creating one'
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-27T05:36:56.303046+00:00
-modified: 2026-12-27T05:47:33.170185+00:00
+modified: 2026-12-27T05:57:25.396957+00:00
 effort: 2.23pt
 relationships:
   related:
   - DEV-1996
   - DEV-2002
+  - DEV-1088
+comments:
+- date: 2026-12-27T05:50:43.412827+00:00
+  author: claude
+  text: |-
+    The task panel now saves only custom fields that have a value. Tabbing through a field without a change sends nothing.
+
+    - **Edit:** changing one field saves that field and adds no empty ones.
+    - **Clear:** clearing a field, or leaving only spaces, removes it from the ticket. Its empty row stays in the panel if the field is configured.
+    - **Create:** a new ticket gets only the fields you filled in.
+    - **Kept:** an empty value already stored stays when another field is edited. Numbers, booleans, lists and objects keep their type.
+    - **Default values:** no config key for custom field defaults reaches the panel today (`useConfig.ts` always passes none). The panel code that would apply one skipped configured fields; that is fixed and tested.
+    - **Save still running:** clearing a new value before its first save has finished is sent too. Without extra care, this fix would have lost that edit.
+
+    The fix is in `view/composables/task-panel/useTaskPanelCustomFields.ts`. All four cases failed in the new unit tests before the fix. The new smoke test also failed, at the untouched field, its first check. `TaskPanel.scopeSafety.spec.ts` expected the old `product: ''` on create and now expects no field.
+
+    - No screenshots: no component, page or style changed.
+    - No overlap with `main` or other open branches in these files.
+    - Found on the way: DEV-2002, the create panel preselects priority `Medium` even when the project doesn't have it, and then "Create task" does nothing.
+  report:
+    commits:
+    - hash: 46cbcb0d8
+      what: the task panel saves only custom fields that have a value
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: smoke ui.noop-mutations, ui.panel-persistence, ui.version-fields
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261227T053727.682Z-22
+- date: 2026-12-27T05:57:12.497095+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `46cbcb0d8` (only commit on `main..HEAD`, no newer ticket branch), the ticket and its Done when, DEV-1996, DEV-2002, the last commits to the touched files on main (none since DEV-1088).
+    - **Fix:** `buildCustomFields` in `view/composables/task-panel/useTaskPanelCustomFields.ts` drops blank rows unless the task stored that value, and now keeps every raw value, strings and empty values too. So untouched fields send nothing, clearing removes the field, and stored types stay. `savingCustomFields` keeps an undo during a running save from being skipped. Defaults only run in create mode (`useTaskPanelFormLifecycle.ts:132`), so filling an empty configured row there is safe.
+    - **Failed before:** with main's composable, the 8 new unit tests and the changed `TaskPanel.scopeSafety.spec.ts` case failed (9 failed). After restoring the file, all pass.
+    - **Reran:** `npm run lint:frontend`, `npx oxlint`, `npx eslint .`, prettier on the 4 files, `vitest view/__tests__/TaskPanel*` (200 passed), `npm run test:changed` (5 passed), `test:smoke:quick -- smoke/tests/ui.noop-mutations.smoke.spec.ts` (4 passed, the new DEV-1997 case included). Clippy and Rust checks didn't run: no Rust changed.
+    - **UI:** the ticket is tagged `web-ui`, but the diff changes no page, component or style, so there are no screenshots and I took none. The smoke test checks that an empty row still shows for each configured field.
+    - No findings, no tickets filed. The worktree is unchanged.
+  job: job-20261227T055407.871Z-3
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5748c38de6890376e8ddf63d5d0b85303ac0ff5bcb7130d7d78b3c82a5776607
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2f592b0c2870ffc5e759bb6bb385621a6ef91fb2adf6892d71031b3c1cf044a0
 description: |-
   The web task panel saves every configured custom field the ticket doesn't have as empty text. Clicking into a custom field and tabbing out, without typing, is enough to change the ticket file, its `modified` time and its history. Creating a ticket in the web UI does the same.
 
@@ -31,13 +79,13 @@ description: |-
 
   ## Done when
 
-  - [ ] Tests that fail today cover the four cases above; the smoke test covers the untouched one.
-  - [ ] Focusing and leaving a custom field without a change sends no request, also when the ticket lacks configured fields.
-  - [ ] Editing one field saves that field and adds no empty ones.
-  - [ ] Clearing a field in the panel removes it from the ticket, as the bulk dialog does.
-  - [ ] Creating a ticket saves only the custom fields that have a value; configured default values are still saved.
-  - [ ] An empty value already stored in a ticket causes no save by itself and stays when another field is edited (`view/__tests__/TaskPanel.autosave.spec.ts` expects that; its comment that added empty fields are "a real additive change" is updated). Numbers, booleans, lists and objects in untouched fields keep their type.
-  - [ ] The panel still shows an empty row for every configured field.
+  - [x] Tests that fail today cover the four cases above; the smoke test covers the untouched one.
+  - [x] Focusing and leaving a custom field without a change sends no request, also when the ticket lacks configured fields.
+  - [x] Editing one field saves that field and adds no empty ones.
+  - [x] Clearing a field in the panel removes it from the ticket, as the bulk dialog does.
+  - [x] Creating a ticket saves only the custom fields that have a value; configured default values are still saved.
+  - [x] An empty value already stored in a ticket causes no save by itself and stays when another field is edited (`view/__tests__/TaskPanel.autosave.spec.ts` expects that; its comment that added empty fields are "a real additive change" is updated). Numbers, booleans, lists and objects in untouched fields keep their type.
+  - [x] The panel still shows an empty row for every configured field.
 tags:
 - web-ui
 - spare
@@ -82,3 +130,76 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2002"]}'
+- at: 2026-12-27T05:50:41.713397+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T05:50:41.992117+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T05:50:42.257654+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T05:50:42.527537+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T05:50:42.819842+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T05:50:43.075415+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T05:50:43.265077+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T05:50:58.377695+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T05:54:18.218972+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2f592b0c2870ffc5e759bb6bb385621a6ef91fb2adf6892d71031b3c1cf044a0
+- at: 2026-12-27T05:57:13.122725+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1088"]}'
+- at: 2026-12-27T05:57:24.962847+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: web-ui, spare
+    new: web-ui, spare, review-passed
+- at: 2026-12-27T05:57:25.396957+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: web-ui, spare, review-passed
+    new: web-ui, spare
+fix_provider: claude

@@ -1,11 +1,11 @@
 title: lotar agent usage prints 0 tokens for jobs that reported none, so unknown use looks like no use
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T05:46:58.218494+00:00
-modified: 2026-12-27T05:47:33.698773+00:00
+modified: 2026-12-27T05:55:59.967035+00:00
 effort: 2.23pt
 relationships:
   related:
@@ -14,6 +14,37 @@ relationships:
   - DEV-1465
   - DEV-2000
   - DEV-2001
+comments:
+- date: 2026-12-27T05:55:47.362521+00:00
+  author: claude
+  text: |-
+    `lotar agent usage` now prints `-` where no job reported tokens, and says how many jobs did.
+
+    - **Table:** TOKENS IN, CACHED and OUT show `-` in a row without a job that reported tokens; a reported 0 stays `0`.
+    - **Coverage line** below the table, only when some but not all agent jobs reported tokens. With this Mac's history since 2026-12-18: `Tokens: reported by 59 of 1332 agent jobs.` The days from 2026-12-20 on show `-`.
+    - **None reported:** no extra line, as every row including TOTAL already shows `-`.
+    - **JSON:** unchanged; the report code wasn't touched, and the test checks its 0 sums and counts.
+    - **Test:** `dev1999_usage_unmetered_test.rs` failed before the fix and passes now.
+    - **Help:** `docs/help/agent.md` (Usage history) says what `-` means.
+    - **Overlap:** none with `main`. DEV-2000 is running and may edit a neighbouring paragraph in `docs/help/agent.md`; I told its thread. DEV-2001 can build on the new test for the `usage` table.
+  report:
+    commits:
+    - hash: 577570c8f
+      what: usage table shows - for unreported tokens, plus a coverage line
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev1999_usage_unmetered_test::/)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites (test:agent, smoke)
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261227T054733.948Z-27
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5f274b0e0f88e8c56efd898ee75a76b6fb8c73e1721d9cedfc512096afee4af2
 description: |-
   `lotar agent usage` prints 0 tokens for jobs that reported no tokens, so unknown use looks like no use. The web Agents view counts such jobs as not metered (DEV-1293, DEV-1465); the text table says nothing.
 
@@ -29,11 +60,11 @@ description: |-
   **Where:** `usage` in `crates/lotar-lib/src/cli/handlers/agent/queue.rs`. LIST PRICE already prints `-` when no job has a price. The report already counts `metered_jobs` and `agent_jobs`.
 
   ## Done when
-  - [ ] A row without a job that reported tokens shows `-` under TOKENS IN, CACHED and OUT; a reported 0 stays 0.
-  - [ ] When only some agent jobs reported tokens, the text output says how many of how many did.
-  - [ ] `--format json` keeps its fields and values.
-  - [ ] A test that fails before the fix covers a period with metered and unmetered jobs, in text.
-  - [ ] `docs/help/agent.md` says what `-` means here.
+  - [x] A row without a job that reported tokens shows `-` under TOKENS IN, CACHED and OUT; a reported 0 stays 0.
+  - [x] When only some agent jobs reported tokens, the text output says how many of how many did.
+  - [x] `--format json` keeps its fields and values.
+  - [x] A test that fails before the fix covers a period with metered and unmetered jobs, in text.
+  - [x] `docs/help/agent.md` says what `-` means here.
 tags:
 - agents
 - spare
@@ -69,3 +100,29 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T05:51:37.803882+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T05:51:39.503457+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5f274b0e0f88e8c56efd898ee75a76b6fb8c73e1721d9cedfc512096afee4af2
+- at: 2026-12-27T05:55:46.980175+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -5 lines
+- at: 2026-12-27T05:55:59.967035+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

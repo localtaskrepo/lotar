@@ -1,11 +1,11 @@
 title: 'Jira custom fields with paragraph text don''t sync: a push sends plain text where Jira wants its document format, a pull skips the value'
-status: Blocked
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T05:18:20.472095+00:00
-modified: 2026-12-27T05:26:43.855347+00:00
+modified: 2026-12-27T05:55:42.809119+00:00
 effort: 2.24pt
 relationships:
   depends_on:
@@ -26,6 +26,38 @@ comments:
   report:
     next: 'When DEV-1988 is on main: rebase agent/DEV-1993 onto main, then write the failing tests first'
   job: job-20261227T052017.032Z-12
+- date: 2026-12-27T05:55:31.925436+00:00
+  author: claude
+  text: |-
+    Jira paragraph text fields and Environment now sync in both directions, the same way as descriptions.
+
+    - **Push:** `textarea` custom fields and `environment` are sent in Jira's document format. Single-line text fields still get a plain string.
+    - **Pull:** reads them as the same Markdown-style text as `description`. A push right after says "No changes to push".
+    - **Empty fields:** `when_empty: clear` empties the other side; without it nothing changes. A Jira field with only empty paragraphs counts as empty.
+    - **Only an image in Jira:** there is no text to pull, but the field isn't empty. The task keeps its value, with a warning, also with `clear`.
+    - **Case:** a change from lower to upper case is pushed, as in descriptions.
+    - **Tests:** 4 new in `provider_tests.rs`, mod `jira_field_kinds`. The push, pull and clear tests failed before the fix. The image test passed before too: it guards what already worked.
+    - **Docs:** `docs/help/sync.md` lists paragraph text and no longer says not to map it; `docs/developers/sync.md` matches.
+    - **Overlap:** none. `main` has nothing newer than this branch, and no running job works on these files.
+  report:
+    commits:
+    - hash: 4b39a7d91
+      what: paragraph text fields and Environment sync both ways
+    checks:
+    - command: all npm run lint parts, run in parallel
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest run --workspace --all-features -E 'test(sync) or test(doc) or test(help)' (229 tests)
+      result: passed
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    - command: real Jira site
+      result: not_run
+      reason: only the fake server in provider_tests.rs
+    next: Review, then merge
+  job: job-20261227T055118.131Z-32
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af07b18bed1e35528aa7f5470910f54fd406c3583c5e01690706f28fc9d6500d0
 description: |-
@@ -38,16 +70,15 @@ description: |-
 
   ## Done when
 
-  - [ ] A push sends a `textarea` custom field and `environment` as ADF; a single-line text field still gets a plain string.
-  - [ ] A pull reads them as the same Markdown-style text as `description`.
-  - [ ] A pull, then a push without changes, reports "No changes to push".
-  - [ ] `when_empty: clear` empties the other side; without it an empty side leaves the other alone.
-  - [ ] Tests in `provider_tests.rs`, mod `jira_field_kinds`, cover push, pull and clear, and fail before the fix.
-  - [ ] `docs/help/sync.md`, "Kinds of Jira field", lists paragraph text and drops the advice not to map it.
+  - [x] A push sends a `textarea` custom field and `environment` as ADF; a single-line text field still gets a plain string.
+  - [x] A pull reads them as the same Markdown-style text as `description`.
+  - [x] A pull, then a push without changes, reports "No changes to push".
+  - [x] `when_empty: clear` empties the other side; without it an empty side leaves the other alone.
+  - [x] Tests in `provider_tests.rs`, mod `jira_field_kinds`, cover push, pull and clear, and fail before the fix.
+  - [x] `docs/help/sync.md`, "Kinds of Jira field", lists paragraph text and drops the advice not to map it.
 tags:
 - sync
 - spare
-- waits
 history:
 - at: 2026-12-27T05:18:24.250033+00:00
   actor: claude
@@ -98,4 +129,27 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-27T05:51:17.025723+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: sync, spare, waits
+    new: sync, spare
+- at: 2026-12-27T05:55:31.621733+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+- at: 2026-12-27T05:55:42.809119+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
 fix_provider: claude

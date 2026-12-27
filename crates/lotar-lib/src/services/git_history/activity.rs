@@ -1,6 +1,8 @@
 //! The activity feed: commits and history entries of task files over a time window.
 
 use super::*;
+use crate::storage::TaskId;
+use crate::storage::layout::ARCHIVE_DIR;
 
 #[derive(Debug, Serialize, Clone)]
 pub struct ActivityFeedChange {
@@ -151,6 +153,30 @@ fn names_whole_id(text: &str, id: &str) -> bool {
     text.match_indices(id).any(|(start, found)| !text[..start].ends_with(|c: char| in_word(c) || c == '-') && !text[start + found.len()..].starts_with(in_word))
 }
 
+/// Where the ticket in `file` may have been before a commit put it there:
+/// the other files of its ID, and of the IDs it had before a move or a
+/// renumbering, that the commit changed (`files_by_id`, by ID), and their
+/// usual paths in and out of the archive, for a commit that left the old file.
+fn earlier_paths(tasks_rel: &Path, file: &Path, id: &str, task: &Task, files_by_id: &HashMap<String, Vec<&Path>>) -> Vec<PathBuf> {
+    let renumbered =
+        task.history.iter().flat_map(|entry| &entry.changes).filter(|change| change.field == "renumbered").filter_map(|change| change.old.as_ref());
+    let mut paths: Vec<PathBuf> = Vec::new();
+    for id in std::iter::once(id).chain(task.moved_from.iter().chain(renumbered).map(String::as_str)) {
+        let Ok(id) = TaskId::parse(id.trim()) else {
+            continue;
+        };
+        let project = tasks_rel.join(&id.project);
+        let name = format!("{}.yml", id.number);
+        let changed = files_by_id.get(&id.canonical()).into_iter().flatten().map(|path| path.to_path_buf());
+        for path in changed.chain([project.join(&name), project.join(ARCHIVE_DIR).join(&name)]) {
+            if path != file && !paths.contains(&path) {
+                paths.push(path);
+            }
+        }
+    }
+    paths
+}
+
 impl GitHistory {
     pub fn list_activity_feed(
         repo_root: &Path,
@@ -188,7 +214,7 @@ impl GitHistory {
         } else {
             // Untracked history comes from the files; commits only name the
             // entries, so the newest `limit` of them are enough.
-            let commits = Self::collect_commits(repo_root, since, until, 0..limit, &path_filters)?;
+            let commits = Self::collect_commits(repo_root, since, until, 0..limit, &path_filters, false)?;
             Self::build_untracked_activity_feed(&tasks_root_abs, tasks_rel, commits, since, until, project_filter)?
         };
         feed.truncate(limit);
@@ -213,7 +239,7 @@ impl GitHistory {
         let mut feed = Vec::new();
         let mut page = 0..limit.max(50);
         loop {
-            let commits = Self::collect_commits(repo_root, since, until, page.clone(), path_filters)?;
+            let commits = Self::collect_commits(repo_root, since, until, page.clone(), path_filters, project_filter.is_some())?;
             let last_page = commits.len() < page.len();
             Self::add_tracked_activity(&mut feed, limit, repo_root, tasks_rel, commits, project_filter, &mut blobs)?;
             if last_page || feed.len() >= limit {
@@ -255,14 +281,23 @@ impl GitHistory {
         None
     }
 
+    /// The commits touching `path_filters`, with the files they changed there,
+    /// or everywhere with `all_files`: a move into a project also changes the
+    /// file it left in another one (DEV-1994).
     fn collect_commits(
         repo_root: &Path,
         since: Timestamp,
         until: Timestamp,
         page: std::ops::Range<usize>,
         path_filters: &[PathBuf],
+        all_files: bool,
     ) -> Result<Vec<ParsedCommit>, String> {
-        let stdout = Self::run_git_log(repo_root, Some(since), Some(until), true, true, Some(page), path_filters)?;
+        // Without `--no-renames` git leaves out the old path of a renamed file.
+        let mut file_options = vec!["--name-only", "--no-renames"];
+        if all_files {
+            file_options.push("--full-diff");
+        }
+        let stdout = Self::run_git_log(repo_root, Some(since), Some(until), true, &file_options, Some(page), path_filters)?;
 
         let mut commits: Vec<ParsedCommit> = Vec::new();
         let mut current: Option<ParsedCommit> = None;
@@ -316,6 +351,13 @@ impl GitHistory {
                 continue;
             }
             let mut per_task: HashMap<String, ActivityFeedItem> = HashMap::new();
+            let mut files_by_id: HashMap<String, Vec<&Path>> = HashMap::new();
+            for file in &commit.files {
+                if let Some((id, _)) = Self::task_id_from_path(tasks_rel, file) {
+                    files_by_id.entry(id).or_default().push(file);
+                }
+            }
+            let parent = format!("{}^", commit.sha);
             for file_rel in commit.files.iter() {
                 if !file_rel.starts_with(tasks_rel) {
                     continue;
@@ -333,19 +375,28 @@ impl GitHistory {
                     continue;
                 }
 
-                let current_task = Self::load_task_version_batched(blobs, repo_root, &commit.sha, file_rel)?;
-                let previous_task = Self::load_task_version_batched(blobs, repo_root, &format!("{}^", commit.sha), file_rel)?;
+                // A deleted file has no new entries, and the stub a move leaves
+                // only repeats the moved ticket's own `moved` entry.
+                let Some(current_task) = Self::load_task_version_batched(blobs, repo_root, &commit.sha, file_rel)?.filter(|task| task.moved_to.is_none())
+                else {
+                    continue;
+                };
+                let previous_task = Self::load_task_version_batched(blobs, repo_root, &parent, file_rel)?;
+                let mut previous_history = previous_task.as_ref().map(activity_entries).unwrap_or_default();
+                // New at this path, or moved back onto its own stub.
+                if previous_task.is_none_or(|task| task.moved_to.is_some()) {
+                    for path in earlier_paths(tasks_rel, file_rel, &task_id, &current_task, &files_by_id) {
+                        if let Some(task) = Self::load_task_version_batched(blobs, repo_root, &parent, &path)? {
+                            previous_history.extend(activity_entries(&task));
+                        }
+                    }
+                }
 
-                let current_history = current_task.as_ref().map(activity_entries).unwrap_or_default();
-                let previous_history = previous_task.as_ref().map(activity_entries).unwrap_or_default();
-
-                let mut new_entries = extract_new_history_entries(&previous_history, &current_history);
+                let mut new_entries = extract_new_history_entries(&previous_history, &activity_entries(&current_task));
                 if new_entries.is_empty() {
                     continue;
                 }
                 new_entries.sort_by(|a, b| a.at.cmp(&b.at));
-
-                let title = current_task.as_ref().or(previous_task.as_ref()).map(|task| task.title.clone());
 
                 let entry = per_task.entry(task_id.clone()).or_insert_with(|| ActivityFeedItem {
                     commit: commit.sha.clone(),
@@ -354,12 +405,9 @@ impl GitHistory {
                     date: commit.date,
                     message: commit.message.clone(),
                     task_id: task_id.clone(),
-                    task_title: title.clone(),
+                    task_title: Some(current_task.title.clone()),
                     history: Vec::new(),
                 });
-                if entry.task_title.is_none() {
-                    entry.task_title = title;
-                }
 
                 entry.history.extend(new_entries.into_iter().map(to_feed_history_entry));
             }
@@ -421,8 +469,9 @@ impl GitHistory {
                 };
 
                 let task = match crate::storage::search::StorageSearch::load_task_file(&file_path) {
-                    Some(task) => task,
-                    None => continue,
+                    // A move's stub only repeats the moved ticket's own entry.
+                    Some(task) if task.moved_to.is_none() => task,
+                    _ => continue,
                 };
 
                 let mut entries: Vec<TaskChangeLogEntry> = activity_entries(&task)
@@ -564,7 +613,7 @@ impl GitHistory {
             }
         }
 
-        let stdout = Self::run_git_log(repo_root, Some(since), Some(until), false, true, None, &[tasks_rel.to_path_buf()])?;
+        let stdout = Self::run_git_log(repo_root, Some(since), Some(until), false, &["--name-only"], None, &[tasks_rel.to_path_buf()])?;
 
         let mut summaries: HashMap<String, ChangedTaskSummary> = HashMap::new();
         let mut current_commit: Option<(String, String, String, Timestamp)> = None; // (sha, author, email, date)
@@ -645,7 +694,7 @@ impl GitHistory {
         project_filter: Option<&str>,
     ) -> Result<Vec<AuthorActivity>, String> {
         let pathspec = Self::resolve_project_pathspec(repo_root, tasks_rel, project_filter)?;
-        let stdout = Self::run_git_log(repo_root, Some(since), Some(until), false, false, None, &[pathspec])?;
+        let stdout = Self::run_git_log(repo_root, Some(since), Some(until), false, &[], None, &[pathspec])?;
 
         let mut map: HashMap<(String, String), AuthorActivity> = HashMap::new();
         for line in stdout.lines() {
@@ -684,9 +733,9 @@ impl GitHistory {
         project_filter: Option<&str>,
     ) -> Result<Vec<ActivityItem>, String> {
         // If grouping by project we need file names; otherwise headers suffice
-        let name_only = matches!(group_by, GroupBy::Project);
+        let file_options: &[&str] = if matches!(group_by, GroupBy::Project) { &["--name-only"] } else { &[] };
         let pathspec = Self::resolve_project_pathspec(repo_root, tasks_rel, project_filter)?;
-        let stdout = Self::run_git_log(repo_root, Some(since), Some(until), false, name_only, None, &[pathspec])?;
+        let stdout = Self::run_git_log(repo_root, Some(since), Some(until), false, file_options, None, &[pathspec])?;
         let mut map: std::collections::HashMap<String, ActivityItem> = std::collections::HashMap::new();
         let mut current: Option<(String, String, String, Timestamp)> = None;
         let mut touched_projects: std::collections::HashSet<String> = std::collections::HashSet::new();

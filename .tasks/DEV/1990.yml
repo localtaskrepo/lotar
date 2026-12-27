@@ -1,17 +1,17 @@
 title: lotar pull searches Jira without quotes around the project key, which Jira requires for reserved words such as DATE or USER
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T05:01:20.057078+00:00
-modified: 2026-12-27T05:28:53.957808+00:00
+modified: 2026-12-27T05:56:36.456556+00:00
 effort: 2.24pt
 relationships:
   related:
   - DEV-1987
   - DEV-1989
   - DEV-1988
+  - DEV-1523
 comments:
 - date: 2026-12-27T05:21:47.363326+00:00
   author: claude
@@ -54,9 +54,48 @@ comments:
     - **UI:** none changed (tags sync, spare); no screenshots needed.
     - No stray files, no findings, no tickets filed. `worktree.ts create` ran with no output.
   job: job-20261227T052200.726Z-13
+- date: 2026-12-27T05:51:00.326392+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1990` is in `main`.
+
+    - Rebased `agent/DEV-1990` onto `main` (`3bd1b73cd0a1`): `b56ae2b5625c`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 16 min on `b56ae2b5625c`: https://github.com/localtaskrepo/lotar/actions/runs/52063535220
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1990` onto `main` (`e017bd572288`): `865458d9a83e`
+    - The CI run passed on `b56ae2b5625c`, and the rebase onto `main` was clean: `865458d9a83e` landed without a new run
+    - Fast-forwarded `main` to `865458d9a83e`
+    - Amended the pending `.tasks` changes into the merged commit: `8d2bd8c3487a`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 8d2bd8c34
+      what: DEV-1990 lotar pull searches Jira without quotes around the project key, which Jira requires for reserved words such as DATE or USER
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52063535220, on `b56ae2b5625c` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52063535220, on `b56ae2b5625c` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52063535220, on `b56ae2b5625c` before a clean rebase'
+- date: 2026-12-27T05:56:31.493783+00:00
+  author: automation
+  text: DEV-1990 is on main (`@localtaskrepo/lotar` at `8d2bd8c34`, `step lotar` at `8d2bd8c34`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 8d2bd8c3487a6e968f7fdbeb0b9621c76dd65b03
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A486ce5aa3a61e5c437f7db6c0ab42ba0acae47b4f8af94fc035ca6dd7ae12583
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad8287740129ae2d04e127d9d6dc80c1c8970ec80ec47ce8222b7c550c9725b99
+releases:
+- 34
 description: |-
   For a Jira remote without a `filter`, `lotar pull` and `lotar sync check` search with `project = <key>`, without quotes. Jira reserves about 200 words in searches and asks for quotes around them, and its key rules don't exclude them: `DATE`, `ORDER`, `USER` or `IN`. Found in DEV-1987 by reading the code; a fake local server received `project = DATE` from `0.18.0-next.54`.
 
@@ -170,5 +209,44 @@ history:
     new: '@merge'
   - field: tags
     old: sync, spare, review-passed
+    new: sync, spare
+- at: 2026-12-27T05:51:01.563011+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: sync, spare
+    new: sync, spare, live-pending
+- at: 2026-12-27T05:56:31.024273+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T05:56:31.881161+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T05:56:32.665913+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: sync, spare, live-pending
+    new: sync, spare, live-closing
+- at: 2026-12-27T05:56:33.831883+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T05:56:36.150268+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T05:56:36.456556+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: sync, spare, live-closing
     new: sync, spare
 fix_provider: claude

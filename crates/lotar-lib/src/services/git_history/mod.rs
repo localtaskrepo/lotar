@@ -123,14 +123,15 @@ impl GitHistory {
         })
     }
 
-    /// Run `git log` with NUL-separated headers (and optional `--name-only`)
-    /// over the given pathspecs, returning raw stdout for line-by-line parsing.
+    /// Run `git log` with NUL-separated headers and `file_options`
+    /// (such as `--name-only`) over the given pathspecs, returning raw stdout
+    /// for line-by-line parsing.
     fn run_git_log(
         repo_root: &Path,
         since: Option<Timestamp>,
         until: Option<Timestamp>,
         with_message: bool,
-        name_only: bool,
+        file_options: &[&str],
         page: Option<std::ops::Range<usize>>,
         pathspecs: &[PathBuf],
     ) -> Result<String, String> {
@@ -149,9 +150,7 @@ impl GitHistory {
             cmd.arg(format!("--skip={}", page.start));
             cmd.arg(format!("--max-count={}", page.len()));
         }
-        if name_only {
-            cmd.arg("--name-only");
-        }
+        cmd.args(file_options);
         if with_message {
             cmd.arg("--pretty=format:%H%x00%an%x00%ae%x00%cI%x00%s");
         } else {
