@@ -1,17 +1,20 @@
 title: 'Recent activity on a hub shows only the server''s own repo: /api/activity/feed and /series skip the other served folders'
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T12:14:22.344044+00:00
-modified: 2026-12-27T12:14:39.212328+00:00
+modified: 2026-12-27T12:35:17.421529+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-1574
   - DEV-1338
   - DEV-2066
+  - DEV-2058
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5a972dc2a3229f66d69e13d69830978c1639824efed500e54112ccaa48dd7666
 description: |-
   On a server that serves several repos (a hub), the web UI's "Recent activity" drawer shows changes from the server's own folder only. Changes in every other served repo are missing, without a hint.
 
@@ -66,3 +69,19 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T12:33:31.075518+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T12:33:32.372254+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5a972dc2a3229f66d69e13d69830978c1639824efed500e54112ccaa48dd7666
+- at: 2026-12-27T12:35:17.421529+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2058"]}'

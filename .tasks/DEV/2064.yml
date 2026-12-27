@@ -1,11 +1,11 @@
 title: 'Sprints page: every sprint''s Edit, Delete, Start, Complete and Insights buttons have the same name for screen readers and agents'
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T11:43:20.819820+00:00
-modified: 2026-12-27T12:19:31.700553+00:00
+modified: 2026-12-27T12:39:55.499125+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -52,6 +52,27 @@ comments:
   author: automation
   text: 'Screenshot check passed: 48 shots, 4 views; the review starts (STD-1041)'
   job: job-20261227T120354.909Z-26
+- date: 2026-12-27T12:39:45.560924+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Reviewed `896cd50ef` against `main` at `eda310726`, recent file history, DEV-2059 and DEV-2050. Clean merge. No findings or follow-ups.
+    - Confirmed the new test fails on the parent at `view/__tests__/SprintsList.sprintWindow.spec.ts:444` with generic names. It passes on the branch across three sprint states. Alias tests cover the empty token.
+    - Checked all 48 ticket shots and 24 fresh captures in both themes at 1920, 1440 and 390 px. No visible regression or horizontal overflow.
+    - At 390 px the sprint actions wrap in each header. Alias removal is under Config → Git scanning. File and link removal are in the task panel and its References tab. Confirmed the rendered names. The additional reference and cover labels use the same pattern without changing actions.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 310 unit and 117 smoke
+    - command: full suites
+      result: not_run
+      reason: merge only
+    next: Merge 896cd50ef
+  job: job-20261227T121931.947Z-38
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0ed9d76e23101e244b10c240c6ccf2035912508faabec4d1d3cbca4a0c386a83
 - attachment: config-aliases-after-dark-1440.8382af6acb1f99380beadab7c9b4a568.png
@@ -102,6 +123,7 @@ references:
 - attachment: task-references-before-light-1440.39656ff7e6b7174f23867c70310d7abd.png
 - attachment: task-references-before-light-1920.765fb5e9fdc55dbe32fda7d737a9e96b.png
 - attachment: task-references-before-light-390.8afa63e533d838216472fb05880943e0.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab1edaa3f492b004134bd6736986acbc87327c4a0b4efdd063476784d606afde2
 description: |-
   On the Sprints page each sprint has buttons named only "Edit sprint", "Delete sprint", "Manual order", "Complete", "Reopen" and "Insights". With several sprints on the page, someone using a screen reader, or an agent reading the page, can't tell which sprint a button belongs to. One of them deletes the sprint.
 
@@ -177,4 +199,27 @@ history:
   - field: assignee
     old: '@review-shots'
     new: '@review'
+- at: 2026-12-27T12:36:44.153502+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab1edaa3f492b004134bd6736986acbc87327c4a0b4efdd063476784d606afde2
+- at: 2026-12-27T12:39:55.232928+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, review-passed
+- at: 2026-12-27T12:39:55.499125+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, spare, review-passed
+    new: ui, spare
 fix_provider: claude

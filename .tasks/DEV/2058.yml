@@ -1,17 +1,18 @@
 title: 'REST reads ignore a misspelled parameter: /api/activity/feed?porject=CD returns every project''s activity'
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T11:21:55.867100+00:00
-modified: 2026-12-27T12:24:02.156057+00:00
+modified: 2026-12-27T12:35:28.903694+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2054
   - DEV-2021
   - DEV-2022
+  - DEV-2069
 comments:
 - date: 2026-12-27T11:46:26.755680+00:00
   author: claude
@@ -72,6 +73,34 @@ comments:
       reason: merge only
     next: Validate fixed GET parameter names before hub routing and add a two-folder regression test.
   job: job-20261227T114637.701Z-20
+- date: 2026-12-27T12:35:16.646551+00:00
+  author: claude
+  text: |-
+    The review's finding is fixed: a server for several folders now names a misspelled parameter before it picks a folder.
+
+    - **Both reported cases** (`/api/tasks/get?task_id=1` and `/api/tasks/history?id=1&porject=SECOND`) now answer with the unknown parameter instead of the routing error.
+    - **How:** each fixed read lists its parameters where it is registered, and the server checks them before routing. The handlers no longer check for themselves.
+    - **Unchanged:** the six task-filter reads stay exempt. A correct but ambiguous request, such as `/api/tasks/get?id=1`, still gets the routing error.
+    - **Test:** `a_hub_names_the_parameter_before_it_picks_a_folder` covers both cases and every documented fixed read. It failed before the fix.
+    - **For the merge:** no conflicts with main now. DEV-2069 is changing the bodies of the handlers in `routes/activity.rs` and the same docs, so whichever lands second should check those files.
+  report:
+    commits:
+    - hash: ee20db731
+      what: the whole fix, amended with this round's change
+    checks:
+    - command: npm run lint (its parts run separately)
+      result: passed
+    - command: 'cargo nextest run: files that use the changed reads, 767 tests'
+      result: passed
+    - command: 'cargo nextest run: dev2058, openapi, job and hub tests on the final commit, 785 tests'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites (test:agent, smoke)
+      result: not_run
+      reason: the merge runs them
+    next: Review ee20db731
+  job: job-20261227T121237.905Z-31
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A920a5fbf8122e7ed32b0e3f70311b0c95e06d1b6b49bed84d64f95b83fb1ea43
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A15326d4beff9ec5f4d81d76177f8908930c4ea5f2379837eea17e1be312b3eee
@@ -189,4 +218,18 @@ history:
   - field: status
     old: Reviewing
     new: InProgress
+- at: 2026-12-27T12:35:17.421042+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2069"]}'
+- at: 2026-12-27T12:35:28.903694+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
 fix_provider: claude

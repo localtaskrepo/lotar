@@ -1,0 +1,60 @@
+title: lotar scan files a duplicate ticket on every run when the project prefix is one letter, starts with a digit or has a non-English letter (A, 2FA, ÉTÉ)
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T12:40:55.978168+00:00
+modified: 2026-12-27T12:41:31.268501+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2070
+description: |-
+  In a project whose prefix has one letter, starts with a digit or has a non-English letter, `lotar scan` doesn't recognise the key it wrote itself. Every run files another ticket for the same comment and changes the source again.
+
+  **Reproduced** on `0.18.0-next.59`, scratch repos, one `// TODO: fix thing`, `lotar scan src` run three times:
+
+  | Prefix | Comment afterwards | Tickets |
+  | --- | --- | --- |
+  | `A` | `// TODO (A-3) (A-2) (A-1): fix thing` | 3 |
+  | `2FA` | `// TODO (2FA-3) (2FA-2) (2FA-1): fix thing` | 3 |
+  | `ÄB`, `東京` | the same pattern | 3 |
+  | `PL`, `MA` | `// TODO (PL-2): fix thing` | 1 |
+
+  - Nobody has to pick such a prefix: in folders named `a`, `2fa` and `3d-tool`, the first `lotar add` creates `A-1`, `2FA-1` and `3T-1`.
+  - With `ÉTÉ`, `lotar scan --reanchor` also filed a new ticket and removed the anchors, and `lotar verify --staged` reported `untracked_todo` for a comment that has its key.
+  - Workaround: `scan.ticket_patterns: ["(ÉTÉ-\\d+)"]` stops the duplicates. `docs/help/scan.md` says Unicode and digit-leading keys need such a pattern, but not that scan otherwise files duplicates; one-letter prefixes aren't mentioned.
+
+  ## Cause
+  `build_ticket_regexes` in `crates/lotar-core/src/scanner.rs` wants an ASCII letter followed by at least one more ASCII letter or digit (`[A-Z][A-Z0-9]+...-\d+`). `is_valid_project_prefix` (`crates/lotar-core/src/storage/safety.rs`) allows more.
+
+  ## Proposal
+  Recognise the prefixes of the projects that exist in the workspace, in addition to today's generic pattern. Loosening the generic pattern instead could take text such as `3-4` for a key.
+
+  ## Done when
+  - [ ] For projects `A`, `2FA`, `ÉTÉ` and `東京`, a second and third `lotar scan` change no source and file no ticket, without `scan.ticket_patterns`.
+  - [ ] `lotar scan --reanchor` keeps the ticket and its anchor for these prefixes, and `lotar verify` doesn't report `untracked_todo` for a comment with such a key.
+  - [ ] `[ticket=2FA-1]` works like `[ticket=PL-1]`.
+  - [ ] Text that looks like a key but names no project (`3-4`, `X-1` without a project `X`) isn't newly taken for one.
+  - [ ] Tests that fail before the fix cover these cases.
+  - [ ] `docs/help/scan.md` says which keys are recognised without a custom pattern.
+tags:
+- spare
+history:
+- at: 2026-12-27T12:40:59.232668+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T12:41:31.069970+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-27T12:41:31.268501+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

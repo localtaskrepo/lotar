@@ -1154,6 +1154,36 @@ mod empty_fields {
         }
     }
 
+    /// DEV-2060: `Closed` left a new issue open, as only `closed` sent the closing PATCH.
+    #[test]
+    fn a_github_state_is_pushed_in_any_letter_case() {
+        for (state, sent) in [("closed", "closed"), ("Closed", "closed"), (" CLOSED ", "closed"), ("open", "open"), ("Open", "open"), ("OPEN", "open")] {
+            let by_value = SyncFieldMappingDetail { values: [("Done".to_string(), state.to_string())].into(), ..detail("state", None, &[]) };
+            let fixed = SyncFieldMappingDetail { set: Some(state.into()), ..detail("status", None, &[]) };
+            for status in [by_value, fixed] {
+                let (_temp, resolver, remote) = mapped(SyncProvider::Github, vec![("status", status)]);
+                let done = || TaskCreate { status: Some("Done".into()), ..Default::default() };
+
+                let new = task(&resolver, SyncProvider::Github, false, done());
+                let api = issue_api(SyncProvider::Github, "", &[]);
+                let mut writes = vec![json!({"title": "T"})];
+                if sent == "closed" {
+                    writes.push(json!({"state": "closed"}));
+                }
+                assert_eq!(push(&resolver, &remote, &api, &new), writes, "create with {state:?}");
+                let writes = api.request_lines().into_iter().filter(|line| !line.starts_with("GET")).collect::<Vec<_>>();
+                let lines = ["POST /repos/org/repo/issues", "PATCH /repos/org/repo/issues/7"];
+                assert_eq!(writes, lines[..writes.len()], "create with {state:?}");
+
+                let linked = task(&resolver, SyncProvider::Github, true, done());
+                let other = if sent == "closed" { "open" } else { "closed" };
+                let issue = json!({"number": 7, "title": "T", "state": other});
+                let api = MockApi::start(move |_| ok(issue.clone()));
+                assert_eq!(push(&resolver, &remote, &api, &linked), vec![json!({"state": sent})], "update with {state:?}");
+            }
+        }
+    }
+
     #[test]
     fn an_update_without_tags_keeps_remote_labels_unless_cleared() {
         for provider in PROVIDERS {

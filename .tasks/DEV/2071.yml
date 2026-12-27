@@ -1,16 +1,18 @@
 title: hung_ssh_and_t3_calls_end_at_their_limit fails in local test:agent runs despite the serial wall-clock group
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T12:19:03.470634+00:00
-modified: 2026-12-27T12:19:35.970240+00:00
+modified: 2026-12-27T12:40:22.753987+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2055
   - DEV-1197
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4d808b183980d62fc1d21f98428bc24195d7ce1b7683ab837d0d97c88fcac830
 description: |-
   `host::tests::hung_ssh_and_t3_calls_end_at_their_limit` (`crates/lotar-agent-t3/src/host.rs:255`) failed in both local `npm run -s test:agent` runs of the DEV-2055 merge (`.tasks/@agent-logs/job-20261227T112949.023Z-18.check-1.log`, `check-2.log`): `Down("dyson doesn't answer over ssh: nothing within 300 ms, so ssh was stopped")`. It already sits in the serial `wall-clock` group (`.config/nextest.toml:114`), so its 300 ms budget is too tight for this machine even serially. It passed on GitHub Actions (run 52105692364). The change is UI-only, so it didn't cause this.
 
@@ -38,3 +40,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T12:40:21.223877+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T12:40:22.753987+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4d808b183980d62fc1d21f98428bc24195d7ce1b7683ab837d0d97c88fcac830

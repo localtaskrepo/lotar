@@ -1,17 +1,119 @@
 title: 'Task panel: keyboard focus doesn''t enter the open panel and Tab leaves it'
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-shots'
 created: 2026-12-27T11:53:01.297914+00:00
-modified: 2026-12-27T12:15:04.570921+00:00
+modified: 2026-12-27T12:33:03.990898+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2062
+comments:
+- date: 2026-12-27T12:32:37.399541+00:00
+  author: claude
+  text: |-
+    The open task panel now takes the keyboard, keeps Tab inside, and gives focus back to the row or card that opened it.
+
+    **What changed**
+    - Panel, its dialogs (tags, references, sync, permanent delete) and the attachment viewer share one modal stack, taken out of `UiModal.vue`: `view/composables/useModalStack.ts`. `useTaskPanelHotkeys.ts` is gone, the stack does its job.
+    - Also fixed: Escape in the Sync dialog closed the whole panel; now only the dialog.
+    - While the panel is open, the page behind is inert and doesn't scroll, as with other dialogs. Toasts moved to `body` so their buttons still work.
+    - Focus lands on the panel itself, not its first button, so a held Enter can't press Archive.
+
+    **Checked**
+    - Ticket check on the Atlas demo, 80 Tabs: `67` outside before, `0` after.
+    - New `smoke/tests/ui.panel-focus.smoke.spec.ts` failed before the fix. It covers Tab, Shift+Tab, Escape, close button, backdrop, tags, references and the palette.
+    - By script in the browser: sync, viewer and permanent delete keep Tab in, and Escape returns to their button.
+    - `TaskPanel.createSprints.spec.ts` now expects the page to stay locked while the panel is open; `attachmentViewer.spec.ts` sends Escape from `body` instead of `window`.
+    - Overlap: 3 commits on `main` since the branch, none in these files; `git merge-tree` is clean.
+
+    **Screenshots** (no visual change intended)
+    - panel: [after-dark-1440](attachment:panel-after-dark-1440.c9c6f6f2ea5d8eba4bbf079b12f68aef.png), [after-dark-1920](attachment:panel-after-dark-1920.6df177605b55da90d5cec31d9d0db35d.png), [after-dark-390](attachment:panel-after-dark-390.28b1329b2f83ae03ccd7c18dbd87799a.png), [after-light-1440](attachment:panel-after-light-1440.09df4abe2a492d8e30314573fc16ffc9.png), [after-light-1920](attachment:panel-after-light-1920.c1adcf20a99a79b6469538fea051759a.png), [after-light-390](attachment:panel-after-light-390.682e25074612232c209175181157751b.png), [before-dark-1440](attachment:panel-before-dark-1440.c9c6f6f2ea5d8eba4bbf079b12f68aef.png), [before-dark-1920](attachment:panel-before-dark-1920.6df177605b55da90d5cec31d9d0db35d.png), [before-dark-390](attachment:panel-before-dark-390.28b1329b2f83ae03ccd7c18dbd87799a.png), [before-light-1440](attachment:panel-before-light-1440.09df4abe2a492d8e30314573fc16ffc9.png), [before-light-1920](attachment:panel-before-light-1920.c1adcf20a99a79b6469538fea051759a.png), [before-light-390](attachment:panel-before-light-390.682e25074612232c209175181157751b.png)
+    - panel-tags: [after-dark-1440](attachment:panel-tags-after-dark-1440.5c7723f1fb572c8f8ea38e4e5778e1c8.png), [after-dark-1920](attachment:panel-tags-after-dark-1920.7144e3bf492b83110141d417ee933849.png), [after-dark-390](attachment:panel-tags-after-dark-390.62a9605433ac34971b4f8a43a87e7949.png), [after-light-1440](attachment:panel-tags-after-light-1440.b23fe99c991893659258042587c669e7.png), [after-light-1920](attachment:panel-tags-after-light-1920.5f60352955ca14bac2d21763107e86ac.png), [after-light-390](attachment:panel-tags-after-light-390.7dd9f0551547b988b0273f53e9888835.png), [before-dark-1440](attachment:panel-tags-before-dark-1440.f288dfa7a223f8ecd8add2d696c601b2.png), [before-dark-1920](attachment:panel-tags-before-dark-1920.7144e3bf492b83110141d417ee933849.png), [before-dark-390](attachment:panel-tags-before-dark-390.8a5ae0fd7596efb61570fe71d6c698da.png), [before-light-1440](attachment:panel-tags-before-light-1440.de39f7163a2b7fe9b901f86557351c84.png), [before-light-1920](attachment:panel-tags-before-light-1920.882eed44b5d8a3926ef24e5cbbd33e35.png), [before-light-390](attachment:panel-tags-before-light-390.a95af661804a686d6531b23d2a55224e.png)
+    - panel-sync: [after-dark-1440](attachment:panel-sync-after-dark-1440.eb5c7392b0511091e296f6f8eb71170e.png), [after-dark-1920](attachment:panel-sync-after-dark-1920.b2b719c5fa07a9a5261624f60527f7db.png), [after-dark-390](attachment:panel-sync-after-dark-390.f7d4c4f439c5416ca3374bc8a625468f.png), [after-light-1440](attachment:panel-sync-after-light-1440.1dee5a162d0eed9efb81092903e9397a.png), [after-light-1920](attachment:panel-sync-after-light-1920.db7fd7715e0e39dd7797bf125cf9846b.png), [after-light-390](attachment:panel-sync-after-light-390.286263857e6443fc551d4dfacf38a6d7.png), [before-dark-1440](attachment:panel-sync-before-dark-1440.109cd3bd73e968cb7f56c64f28d5bdba.png), [before-dark-1920](attachment:panel-sync-before-dark-1920.12b07141664c48248944a899f9e4c12e.png), [before-dark-390](attachment:panel-sync-before-dark-390.b0f5d23e2393ca68255a4d5ab70cd907.png), [before-light-1440](attachment:panel-sync-before-light-1440.4dd228e66b09e83be8b5a99aacf3b3e1.png), [before-light-1920](attachment:panel-sync-before-light-1920.0dc39bec332ab77257a869c92db39930.png), [before-light-390](attachment:panel-sync-before-light-390.cde5475b40aba805d18fd9725dd2a0fc.png)
+    - panel-attachment: [after-dark-1440](attachment:panel-attachment-after-dark-1440.93e5a16c77883087794a546be294a031.png), [after-dark-1920](attachment:panel-attachment-after-dark-1920.eedc5765d0e933351affb0a475d7c93a.png), [after-dark-390](attachment:panel-attachment-after-dark-390.ee9782c95e61a2656c70b103d077c81e.png), [after-light-1440](attachment:panel-attachment-after-light-1440.c50694c797e7a7cdbbedfb896d4e52f5.png), [after-light-1920](attachment:panel-attachment-after-light-1920.7dffd8318da08940b20095d1197f962d.png), [after-light-390](attachment:panel-attachment-after-light-390.c561eae5c5f1c84d100e05d881a33a5e.png), [before-dark-1440](attachment:panel-attachment-before-dark-1440.93e5a16c77883087794a546be294a031.png), [before-dark-1920](attachment:panel-attachment-before-dark-1920.eedc5765d0e933351affb0a475d7c93a.png), [before-dark-390](attachment:panel-attachment-before-dark-390.ee9782c95e61a2656c70b103d077c81e.png), [before-light-1440](attachment:panel-attachment-before-light-1440.c50694c797e7a7cdbbedfb896d4e52f5.png), [before-light-1920](attachment:panel-attachment-before-light-1920.15f59fc0bdb1ed3025bd0a4125eace33.png), [before-light-390](attachment:panel-attachment-before-light-390.c561eae5c5f1c84d100e05d881a33a5e.png)
+    - panel-reference: [after-dark-1440](attachment:panel-reference-after-dark-1440.fc45d650c63423d4254df2846daf126a.png), [after-dark-1920](attachment:panel-reference-after-dark-1920.c94d38da29a76b5dd3da6342a33a1ce4.png), [after-dark-390](attachment:panel-reference-after-dark-390.838ccafaed5cd0b3694bd58836e025d9.png), [after-light-1440](attachment:panel-reference-after-light-1440.b1e9ef024bbd4f1851039ccc952be710.png), [after-light-1920](attachment:panel-reference-after-light-1920.e56af4685c5a33a99353e143e89b5202.png), [after-light-390](attachment:panel-reference-after-light-390.36dfe72643c0e8d491da0845b868bdd5.png), [before-dark-1440](attachment:panel-reference-before-dark-1440.fc45d650c63423d4254df2846daf126a.png), [before-dark-1920](attachment:panel-reference-before-dark-1920.06a127f0f4b1cdac55b633754313d470.png), [before-dark-390](attachment:panel-reference-before-dark-390.838ccafaed5cd0b3694bd58836e025d9.png), [before-light-1440](attachment:panel-reference-before-light-1440.b1e9ef024bbd4f1851039ccc952be710.png), [before-light-1920](attachment:panel-reference-before-light-1920.e56af4685c5a33a99353e143e89b5202.png), [before-light-390](attachment:panel-reference-before-light-390.36dfe72643c0e8d491da0845b868bdd5.png)
+    - Before and after are byte-identical for 17 of 30 pairs: `panel dark-1440`, `panel dark-1920`, `panel dark-390`, `panel light-1440`, `panel light-1920`, `panel light-390`, `panel-attachment dark-1440`, `panel-attachment dark-1920`, `panel-attachment dark-390`, `panel-attachment light-1440`, `panel-attachment light-390`, `panel-reference dark-1440`, `panel-reference dark-390`, `panel-reference light-1440`, `panel-reference light-1920`, `panel-reference light-390`, `panel-tags dark-1920`
+  report:
+    commits:
+    - hash: b58adf252
+      what: panel, its dialogs and the attachment viewer share one modal stack
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: 'smoke: 51 spec files that touch the panel, toasts or viewer'
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261227T115341.051Z-24
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa9769bf143a643111ed66d490be838b5ca5a54443b51184e821b0e2c811680ae
+- attachment: panel-after-dark-1440.c9c6f6f2ea5d8eba4bbf079b12f68aef.png
+- attachment: panel-after-dark-1920.6df177605b55da90d5cec31d9d0db35d.png
+- attachment: panel-after-dark-390.28b1329b2f83ae03ccd7c18dbd87799a.png
+- attachment: panel-after-light-1440.09df4abe2a492d8e30314573fc16ffc9.png
+- attachment: panel-after-light-1920.c1adcf20a99a79b6469538fea051759a.png
+- attachment: panel-after-light-390.682e25074612232c209175181157751b.png
+- attachment: panel-attachment-after-dark-1440.93e5a16c77883087794a546be294a031.png
+- attachment: panel-attachment-after-dark-1920.eedc5765d0e933351affb0a475d7c93a.png
+- attachment: panel-attachment-after-dark-390.ee9782c95e61a2656c70b103d077c81e.png
+- attachment: panel-attachment-after-light-1440.c50694c797e7a7cdbbedfb896d4e52f5.png
+- attachment: panel-attachment-after-light-1920.7dffd8318da08940b20095d1197f962d.png
+- attachment: panel-attachment-after-light-390.c561eae5c5f1c84d100e05d881a33a5e.png
+- attachment: panel-attachment-before-dark-1440.93e5a16c77883087794a546be294a031.png
+- attachment: panel-attachment-before-dark-1920.eedc5765d0e933351affb0a475d7c93a.png
+- attachment: panel-attachment-before-dark-390.ee9782c95e61a2656c70b103d077c81e.png
+- attachment: panel-attachment-before-light-1440.c50694c797e7a7cdbbedfb896d4e52f5.png
+- attachment: panel-attachment-before-light-1920.15f59fc0bdb1ed3025bd0a4125eace33.png
+- attachment: panel-attachment-before-light-390.c561eae5c5f1c84d100e05d881a33a5e.png
+- attachment: panel-before-dark-1440.c9c6f6f2ea5d8eba4bbf079b12f68aef.png
+- attachment: panel-before-dark-1920.6df177605b55da90d5cec31d9d0db35d.png
+- attachment: panel-before-dark-390.28b1329b2f83ae03ccd7c18dbd87799a.png
+- attachment: panel-before-light-1440.09df4abe2a492d8e30314573fc16ffc9.png
+- attachment: panel-before-light-1920.c1adcf20a99a79b6469538fea051759a.png
+- attachment: panel-before-light-390.682e25074612232c209175181157751b.png
+- attachment: panel-reference-after-dark-1440.fc45d650c63423d4254df2846daf126a.png
+- attachment: panel-reference-after-dark-1920.c94d38da29a76b5dd3da6342a33a1ce4.png
+- attachment: panel-reference-after-dark-390.838ccafaed5cd0b3694bd58836e025d9.png
+- attachment: panel-reference-after-light-1440.b1e9ef024bbd4f1851039ccc952be710.png
+- attachment: panel-reference-after-light-1920.e56af4685c5a33a99353e143e89b5202.png
+- attachment: panel-reference-after-light-390.36dfe72643c0e8d491da0845b868bdd5.png
+- attachment: panel-reference-before-dark-1440.fc45d650c63423d4254df2846daf126a.png
+- attachment: panel-reference-before-dark-1920.06a127f0f4b1cdac55b633754313d470.png
+- attachment: panel-reference-before-dark-390.838ccafaed5cd0b3694bd58836e025d9.png
+- attachment: panel-reference-before-light-1440.b1e9ef024bbd4f1851039ccc952be710.png
+- attachment: panel-reference-before-light-1920.e56af4685c5a33a99353e143e89b5202.png
+- attachment: panel-reference-before-light-390.36dfe72643c0e8d491da0845b868bdd5.png
+- attachment: panel-sync-after-dark-1440.eb5c7392b0511091e296f6f8eb71170e.png
+- attachment: panel-sync-after-dark-1920.b2b719c5fa07a9a5261624f60527f7db.png
+- attachment: panel-sync-after-dark-390.f7d4c4f439c5416ca3374bc8a625468f.png
+- attachment: panel-sync-after-light-1440.1dee5a162d0eed9efb81092903e9397a.png
+- attachment: panel-sync-after-light-1920.db7fd7715e0e39dd7797bf125cf9846b.png
+- attachment: panel-sync-after-light-390.286263857e6443fc551d4dfacf38a6d7.png
+- attachment: panel-sync-before-dark-1440.109cd3bd73e968cb7f56c64f28d5bdba.png
+- attachment: panel-sync-before-dark-1920.12b07141664c48248944a899f9e4c12e.png
+- attachment: panel-sync-before-dark-390.b0f5d23e2393ca68255a4d5ab70cd907.png
+- attachment: panel-sync-before-light-1440.4dd228e66b09e83be8b5a99aacf3b3e1.png
+- attachment: panel-sync-before-light-1920.0dc39bec332ab77257a869c92db39930.png
+- attachment: panel-sync-before-light-390.cde5475b40aba805d18fd9725dd2a0fc.png
+- attachment: panel-tags-after-dark-1440.5c7723f1fb572c8f8ea38e4e5778e1c8.png
+- attachment: panel-tags-after-dark-1920.7144e3bf492b83110141d417ee933849.png
+- attachment: panel-tags-after-dark-390.62a9605433ac34971b4f8a43a87e7949.png
+- attachment: panel-tags-after-light-1440.b23fe99c991893659258042587c669e7.png
+- attachment: panel-tags-after-light-1920.5f60352955ca14bac2d21763107e86ac.png
+- attachment: panel-tags-after-light-390.7dd9f0551547b988b0273f53e9888835.png
+- attachment: panel-tags-before-dark-1440.f288dfa7a223f8ecd8add2d696c601b2.png
+- attachment: panel-tags-before-dark-1920.7144e3bf492b83110141d417ee933849.png
+- attachment: panel-tags-before-dark-390.8a5ae0fd7596efb61570fe71d6c698da.png
+- attachment: panel-tags-before-light-1440.de39f7163a2b7fe9b901f86557351c84.png
+- attachment: panel-tags-before-light-1920.882eed44b5d8a3926ef24e5cbbd33e35.png
+- attachment: panel-tags-before-light-390.a95af661804a686d6531b23d2a55224e.png
 description: |-
   The task panel says `aria-modal="true"`, but the keyboard can leave it. Opening a task doesn't move focus into the panel, and Tab goes on through the page behind it. Found in DEV-2062, the same on main before that change.
 
@@ -21,9 +123,9 @@ description: |-
 
   ## Done when
 
-  - [ ] A failing browser test first: opening a task moves focus into the panel, and Tab and Shift+Tab stay in it.
-  - [ ] Closing the panel returns focus to the control that opened it.
-  - [ ] Escape, the close button, the backdrop, the panel's own dialogs and the command palette over it still work.
+  - [x] A failing browser test first: opening a task moves focus into the panel, and Tab and Shift+Tab stay in it.
+  - [x] Closing the panel returns focus to the control that opened it.
+  - [x] Escape, the close button, the backdrop, the panel's own dialogs and the command palette over it still work.
 tags:
 - ui
 - health
@@ -58,3 +160,368 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa9769bf143a643111ed66d490be838b5ca5a54443b51184e821b0e2c811680ae
+- at: 2026-12-27T12:32:16.174086+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-after-dark-1440.c9c6f6f2ea5d8eba4bbf079b12f68aef.png
+- at: 2026-12-27T12:32:16.324935+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-after-dark-1920.6df177605b55da90d5cec31d9d0db35d.png
+- at: 2026-12-27T12:32:16.467352+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-after-dark-390.28b1329b2f83ae03ccd7c18dbd87799a.png
+- at: 2026-12-27T12:32:16.622218+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-after-light-1440.09df4abe2a492d8e30314573fc16ffc9.png
+- at: 2026-12-27T12:32:16.802039+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-after-light-1920.c1adcf20a99a79b6469538fea051759a.png
+- at: 2026-12-27T12:32:16.959306+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-after-light-390.682e25074612232c209175181157751b.png
+- at: 2026-12-27T12:32:17.108859+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-attachment-after-dark-1440.93e5a16c77883087794a546be294a031.png
+- at: 2026-12-27T12:32:17.270713+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-attachment-after-dark-1920.eedc5765d0e933351affb0a475d7c93a.png
+- at: 2026-12-27T12:32:17.415233+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-attachment-after-dark-390.ee9782c95e61a2656c70b103d077c81e.png
+- at: 2026-12-27T12:32:17.575061+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-attachment-after-light-1440.c50694c797e7a7cdbbedfb896d4e52f5.png
+- at: 2026-12-27T12:32:17.734417+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-attachment-after-light-1920.7dffd8318da08940b20095d1197f962d.png
+- at: 2026-12-27T12:32:17.884208+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-attachment-after-light-390.c561eae5c5f1c84d100e05d881a33a5e.png
+- at: 2026-12-27T12:32:18.028342+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-attachment-before-dark-1440.93e5a16c77883087794a546be294a031.png
+- at: 2026-12-27T12:32:18.167976+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-attachment-before-dark-1920.eedc5765d0e933351affb0a475d7c93a.png
+- at: 2026-12-27T12:32:18.319171+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-attachment-before-dark-390.ee9782c95e61a2656c70b103d077c81e.png
+- at: 2026-12-27T12:32:18.463928+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-attachment-before-light-1440.c50694c797e7a7cdbbedfb896d4e52f5.png
+- at: 2026-12-27T12:32:18.610212+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-attachment-before-light-1920.15f59fc0bdb1ed3025bd0a4125eace33.png
+- at: 2026-12-27T12:32:18.758296+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-attachment-before-light-390.c561eae5c5f1c84d100e05d881a33a5e.png
+- at: 2026-12-27T12:32:18.927201+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-before-dark-1440.c9c6f6f2ea5d8eba4bbf079b12f68aef.png
+- at: 2026-12-27T12:32:19.079149+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-before-dark-1920.6df177605b55da90d5cec31d9d0db35d.png
+- at: 2026-12-27T12:32:19.223622+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-before-dark-390.28b1329b2f83ae03ccd7c18dbd87799a.png
+- at: 2026-12-27T12:32:19.391529+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-before-light-1440.09df4abe2a492d8e30314573fc16ffc9.png
+- at: 2026-12-27T12:32:19.537825+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-before-light-1920.c1adcf20a99a79b6469538fea051759a.png
+- at: 2026-12-27T12:32:19.681074+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-before-light-390.682e25074612232c209175181157751b.png
+- at: 2026-12-27T12:32:19.832517+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-reference-after-dark-1440.fc45d650c63423d4254df2846daf126a.png
+- at: 2026-12-27T12:32:19.992777+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-reference-after-dark-1920.c94d38da29a76b5dd3da6342a33a1ce4.png
+- at: 2026-12-27T12:32:20.143131+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-reference-after-dark-390.838ccafaed5cd0b3694bd58836e025d9.png
+- at: 2026-12-27T12:32:20.294915+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-reference-after-light-1440.b1e9ef024bbd4f1851039ccc952be710.png
+- at: 2026-12-27T12:32:20.439797+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-reference-after-light-1920.e56af4685c5a33a99353e143e89b5202.png
+- at: 2026-12-27T12:32:20.587778+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-reference-after-light-390.36dfe72643c0e8d491da0845b868bdd5.png
+- at: 2026-12-27T12:32:20.729745+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-reference-before-dark-1440.fc45d650c63423d4254df2846daf126a.png
+- at: 2026-12-27T12:32:20.879270+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-reference-before-dark-1920.06a127f0f4b1cdac55b633754313d470.png
+- at: 2026-12-27T12:32:21.038976+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-reference-before-dark-390.838ccafaed5cd0b3694bd58836e025d9.png
+- at: 2026-12-27T12:32:21.201259+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-reference-before-light-1440.b1e9ef024bbd4f1851039ccc952be710.png
+- at: 2026-12-27T12:32:21.342826+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-reference-before-light-1920.e56af4685c5a33a99353e143e89b5202.png
+- at: 2026-12-27T12:32:21.486218+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-reference-before-light-390.36dfe72643c0e8d491da0845b868bdd5.png
+- at: 2026-12-27T12:32:21.635150+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-sync-after-dark-1440.eb5c7392b0511091e296f6f8eb71170e.png
+- at: 2026-12-27T12:32:21.779292+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-sync-after-dark-1920.b2b719c5fa07a9a5261624f60527f7db.png
+- at: 2026-12-27T12:32:21.931496+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-sync-after-dark-390.f7d4c4f439c5416ca3374bc8a625468f.png
+- at: 2026-12-27T12:32:22.080746+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-sync-after-light-1440.1dee5a162d0eed9efb81092903e9397a.png
+- at: 2026-12-27T12:32:22.234507+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-sync-after-light-1920.db7fd7715e0e39dd7797bf125cf9846b.png
+- at: 2026-12-27T12:32:22.379234+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-sync-after-light-390.286263857e6443fc551d4dfacf38a6d7.png
+- at: 2026-12-27T12:32:22.524308+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-sync-before-dark-1440.109cd3bd73e968cb7f56c64f28d5bdba.png
+- at: 2026-12-27T12:32:22.684348+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-sync-before-dark-1920.12b07141664c48248944a899f9e4c12e.png
+- at: 2026-12-27T12:32:22.828341+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-sync-before-dark-390.b0f5d23e2393ca68255a4d5ab70cd907.png
+- at: 2026-12-27T12:32:22.973964+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-sync-before-light-1440.4dd228e66b09e83be8b5a99aacf3b3e1.png
+- at: 2026-12-27T12:32:23.126558+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-sync-before-light-1920.0dc39bec332ab77257a869c92db39930.png
+- at: 2026-12-27T12:32:23.277986+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-sync-before-light-390.cde5475b40aba805d18fd9725dd2a0fc.png
+- at: 2026-12-27T12:32:23.421342+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-tags-after-dark-1440.5c7723f1fb572c8f8ea38e4e5778e1c8.png
+- at: 2026-12-27T12:32:23.579413+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-tags-after-dark-1920.7144e3bf492b83110141d417ee933849.png
+- at: 2026-12-27T12:32:23.739339+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-tags-after-dark-390.62a9605433ac34971b4f8a43a87e7949.png
+- at: 2026-12-27T12:32:23.889692+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-tags-after-light-1440.b23fe99c991893659258042587c669e7.png
+- at: 2026-12-27T12:32:24.056744+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-tags-after-light-1920.5f60352955ca14bac2d21763107e86ac.png
+- at: 2026-12-27T12:32:24.215361+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-tags-after-light-390.7dd9f0551547b988b0273f53e9888835.png
+- at: 2026-12-27T12:32:24.364279+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-tags-before-dark-1440.f288dfa7a223f8ecd8add2d696c601b2.png
+- at: 2026-12-27T12:32:24.514418+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-tags-before-dark-1920.7144e3bf492b83110141d417ee933849.png
+- at: 2026-12-27T12:32:24.657864+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-tags-before-dark-390.8a5ae0fd7596efb61570fe71d6c698da.png
+- at: 2026-12-27T12:32:24.808991+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-tags-before-light-1440.de39f7163a2b7fe9b901f86557351c84.png
+- at: 2026-12-27T12:32:24.962752+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-tags-before-light-1920.882eed44b5d8a3926ef24e5cbbd33e35.png
+- at: 2026-12-27T12:32:25.117275+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-tags-before-light-390.a95af661804a686d6531b23d2a55224e.png
+- at: 2026-12-27T12:32:37.210954+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +3 -3 lines
+- at: 2026-12-27T12:32:51.558415+00:00
+  actor: claude
+  changes:
+  - field: comment#1
+    old: |-
+      The open task panel now takes the keyboard, keeps Tab inside, and gives focus back to the row or card that opened it.
+
+      **What changed**
+      - Panel, its dialogs (tags, references, sync, permanent delete) and the attachment viewer share one modal stack, taken out of `UiModal.vue`: `view/composables/useModalStack.ts`. `useTaskPanelHotkeys.ts` is gone, the stack does its job.
+      - Also fixed: Escape in the Sync dialog closed the whole panel; now only the dialog.
+      - While the panel is open, the page behind is inert and doesn't scroll, as with other dialogs. Toasts moved to `body` so their buttons still work.
+      - Focus lands on the panel itself, not its first button, so a held Enter can't press Archive.
+
+      **Checked**
+      - Ticket check on the Atlas demo, 80 Tabs: `67` outside before, `0` after.
+      - New `smoke/tests/ui.panel-focus.smoke.spec.ts` failed before the fix. It covers Tab, Shift+Tab, Escape, close button, backdrop, tags, references and the palette.
+      - By script in the browser: sync, viewer and permanent delete keep Tab in, and Escape returns to their button.
+      - `TaskPanel.createSprints.spec.ts` now expects the page to stay locked while the panel is open; `attachmentViewer.spec.ts` sends Escape from `body` instead of `window`.
+      - Overlap: 3 commits on `main` since the branch, none in these files; `git merge-tree` is clean.
+
+      **Screenshots** (no visual change intended)
+      - panel: [after-dark-1440](attachment:panel-after-dark-1440.c9c6f6f2ea5d8eba4bbf079b12f68aef.png), [after-dark-1920](attachment:panel-after-dark-1920.6df177605b55da90d5cec31d9d0db35d.png), [after-dark-390](attachment:panel-after-dark-390.28b1329b2f83ae03ccd7c18dbd87799a.png), [after-light-1440](attachment:panel-after-light-1440.09df4abe2a492d8e30314573fc16ffc9.png), [after-light-1920](attachment:panel-after-light-1920.c1adcf20a99a79b6469538fea051759a.png), [after-light-390](attachment:panel-after-light-390.682e25074612232c209175181157751b.png), [before-dark-1440](attachment:panel-before-dark-1440.c9c6f6f2ea5d8eba4bbf079b12f68aef.png), [before-dark-1920](attachment:panel-before-dark-1920.6df177605b55da90d5cec31d9d0db35d.png), [before-dark-390](attachment:panel-before-dark-390.28b1329b2f83ae03ccd7c18dbd87799a.png), [before-light-1440](attachment:panel-before-light-1440.09df4abe2a492d8e30314573fc16ffc9.png), [before-light-1920](attachment:panel-before-light-1920.c1adcf20a99a79b6469538fea051759a.png), [before-light-390](attachment:panel-before-light-390.682e25074612232c209175181157751b.png)
+      - panel-tags: [after-dark-1440](attachment:panel-tags-after-dark-1440.5c7723f1fb572c8f8ea38e4e5778e1c8.png), [after-dark-1920](attachment:panel-tags-after-dark-1920.7144e3bf492b83110141d417ee933849.png), [after-dark-390](attachment:panel-tags-after-dark-390.62a9605433ac34971b4f8a43a87e7949.png), [after-light-1440](attachment:panel-tags-after-light-1440.b23fe99c991893659258042587c669e7.png), [after-light-1920](attachment:panel-tags-after-light-1920.5f60352955ca14bac2d21763107e86ac.png), [after-light-390](attachment:panel-tags-after-light-390.7dd9f0551547b988b0273f53e9888835.png), [before-dark-1440](attachment:panel-tags-before-dark-1440.f288dfa7a223f8ecd8add2d696c601b2.png), [before-dark-1920](attachment:panel-tags-before-dark-1920.7144e3bf492b83110141d417ee933849.png), [before-dark-390](attachment:panel-tags-before-dark-390.8a5ae0fd7596efb61570fe71d6c698da.png), [before-light-1440](attachment:panel-tags-before-light-1440.de39f7163a2b7fe9b901f86557351c84.png), [before-light-1920](attachment:panel-tags-before-light-1920.882eed44b5d8a3926ef24e5cbbd33e35.png), [before-light-390](attachment:panel-tags-before-light-390.a95af661804a686d6531b23d2a55224e.png)
+      - panel-sync: [after-dark-1440](attachment:panel-sync-after-dark-1440.eb5c7392b0511091e296f6f8eb71170e.png), [after-dark-1920](attachment:panel-sync-after-dark-1920.b2b719c5fa07a9a5261624f60527f7db.png), [after-dark-390](attachment:panel-sync-after-dark-390.f7d4c4f439c5416ca3374bc8a625468f.png), [after-light-1440](attachment:panel-sync-after-light-1440.1dee5a162d0eed9efb81092903e9397a.png), [after-light-1920](attachment:panel-sync-after-light-1920.db7fd7715e0e39dd7797bf125cf9846b.png), [after-light-390](attachment:panel-sync-after-light-390.286263857e6443fc551d4dfacf38a6d7.png), [before-dark-1440](attachment:panel-sync-before-dark-1440.109cd3bd73e968cb7f56c64f28d5bdba.png), [before-dark-1920](attachment:panel-sync-before-dark-1920.12b07141664c48248944a899f9e4c12e.png), [before-dark-390](attachment:panel-sync-before-dark-390.b0f5d23e2393ca68255a4d5ab70cd907.png), [before-light-1440](attachment:panel-sync-before-light-1440.4dd228e66b09e83be8b5a99aacf3b3e1.png), [before-light-1920](attachment:panel-sync-before-light-1920.0dc39bec332ab77257a869c92db39930.png), [before-light-390](attachment:panel-sync-before-light-390.cde5475b40aba805d18fd9725dd2a0fc.png)
+      - panel-attachment: [after-dark-1440](attachment:panel-attachment-after-dark-1440.93e5a16c77883087794a546be294a031.png), [after-dark-1920](attachment:panel-attachment-after-dark-1920.eedc5765d0e933351affb0a475d7c93a.png), [after-dark-390](attachment:panel-attachment-after-dark-390.ee9782c95e61a2656c70b103d077c81e.png), [after-light-1440](attachment:panel-attachment-after-light-1440.c50694c797e7a7cdbbedfb896d4e52f5.png), [after-light-1920](attachment:panel-attachment-after-light-1920.7dffd8318da08940b20095d1197f962d.png), [after-light-390](attachment:panel-attachment-after-light-390.c561eae5c5f1c84d100e05d881a33a5e.png), [before-dark-1440](attachment:panel-attachment-before-dark-1440.93e5a16c77883087794a546be294a031.png), [before-dark-1920](attachment:panel-attachment-before-dark-1920.eedc5765d0e933351affb0a475d7c93a.png), [before-dark-390](attachment:panel-attachment-before-dark-390.ee9782c95e61a2656c70b103d077c81e.png), [before-light-1440](attachment:panel-attachment-before-light-1440.c50694c797e7a7cdbbedfb896d4e52f5.png), [before-light-1920](attachment:panel-attachment-before-light-1920.15f59fc0bdb1ed3025bd0a4125eace33.png), [before-light-390](attachment:panel-attachment-before-light-390.c561eae5c5f1c84d100e05d881a33a5e.png)
+      - panel-reference: [after-dark-1440](attachment:panel-reference-after-dark-1440.fc45d650c63423d4254df2846daf126a.png), [after-dark-1920](attachment:panel-reference-after-dark-1920.c94d38da29a76b5dd3da6342a33a1ce4.png), [after-dark-390](attachment:panel-reference-after-dark-390.838ccafaed5cd0b3694bd58836e025d9.png), [after-light-1440](attachment:panel-reference-after-light-1440.b1e9ef024bbd4f1851039ccc952be710.png), [after-light-1920](attachment:panel-reference-after-light-1920.e56af4685c5a33a99353e143e89b5202.png), [after-light-390](attachment:panel-reference-after-light-390.36dfe72643c0e8d491da0845b868bdd5.png), [before-dark-1440](attachment:panel-reference-before-dark-1440.fc45d650c63423d4254df2846daf126a.png), [before-dark-1920](attachment:panel-reference-before-dark-1920.06a127f0f4b1cdac55b633754313d470.png), [before-dark-390](attachment:panel-reference-before-dark-390.838ccafaed5cd0b3694bd58836e025d9.png), [before-light-1440](attachment:panel-reference-before-light-1440.b1e9ef024bbd4f1851039ccc952be710.png), [before-light-1920](attachment:panel-reference-before-light-1920.e56af4685c5a33a99353e143e89b5202.png), [before-light-390](attachment:panel-reference-before-light-390.36dfe72643c0e8d491da0845b868bdd5.png)
+      - Byte-identical, stored once: see the pairs
+    new: |-
+      The open task panel now takes the keyboard, keeps Tab inside, and gives focus back to the row or card that opened it.
+
+      **What changed**
+      - Panel, its dialogs (tags, references, sync, permanent delete) and the attachment viewer share one modal stack, taken out of `UiModal.vue`: `view/composables/useModalStack.ts`. `useTaskPanelHotkeys.ts` is gone, the stack does its job.
+      - Also fixed: Escape in the Sync dialog closed the whole panel; now only the dialog.
+      - While the panel is open, the page behind is inert and doesn't scroll, as with other dialogs. Toasts moved to `body` so their buttons still work.
+      - Focus lands on the panel itself, not its first button, so a held Enter can't press Archive.
+
+      **Checked**
+      - Ticket check on the Atlas demo, 80 Tabs: `67` outside before, `0` after.
+      - New `smoke/tests/ui.panel-focus.smoke.spec.ts` failed before the fix. It covers Tab, Shift+Tab, Escape, close button, backdrop, tags, references and the palette.
+      - By script in the browser: sync, viewer and permanent delete keep Tab in, and Escape returns to their button.
+      - `TaskPanel.createSprints.spec.ts` now expects the page to stay locked while the panel is open; `attachmentViewer.spec.ts` sends Escape from `body` instead of `window`.
+      - Overlap: 3 commits on `main` since the branch, none in these files; `git merge-tree` is clean.
+
+      **Screenshots** (no visual change intended)
+      - panel: [after-dark-1440](attachment:panel-after-dark-1440.c9c6f6f2ea5d8eba4bbf079b12f68aef.png), [after-dark-1920](attachment:panel-after-dark-1920.6df177605b55da90d5cec31d9d0db35d.png), [after-dark-390](attachment:panel-after-dark-390.28b1329b2f83ae03ccd7c18dbd87799a.png), [after-light-1440](attachment:panel-after-light-1440.09df4abe2a492d8e30314573fc16ffc9.png), [after-light-1920](attachment:panel-after-light-1920.c1adcf20a99a79b6469538fea051759a.png), [after-light-390](attachment:panel-after-light-390.682e25074612232c209175181157751b.png), [before-dark-1440](attachment:panel-before-dark-1440.c9c6f6f2ea5d8eba4bbf079b12f68aef.png), [before-dark-1920](attachment:panel-before-dark-1920.6df177605b55da90d5cec31d9d0db35d.png), [before-dark-390](attachment:panel-before-dark-390.28b1329b2f83ae03ccd7c18dbd87799a.png), [before-light-1440](attachment:panel-before-light-1440.09df4abe2a492d8e30314573fc16ffc9.png), [before-light-1920](attachment:panel-before-light-1920.c1adcf20a99a79b6469538fea051759a.png), [before-light-390](attachment:panel-before-light-390.682e25074612232c209175181157751b.png)
+      - panel-tags: [after-dark-1440](attachment:panel-tags-after-dark-1440.5c7723f1fb572c8f8ea38e4e5778e1c8.png), [after-dark-1920](attachment:panel-tags-after-dark-1920.7144e3bf492b83110141d417ee933849.png), [after-dark-390](attachment:panel-tags-after-dark-390.62a9605433ac34971b4f8a43a87e7949.png), [after-light-1440](attachment:panel-tags-after-light-1440.b23fe99c991893659258042587c669e7.png), [after-light-1920](attachment:panel-tags-after-light-1920.5f60352955ca14bac2d21763107e86ac.png), [after-light-390](attachment:panel-tags-after-light-390.7dd9f0551547b988b0273f53e9888835.png), [before-dark-1440](attachment:panel-tags-before-dark-1440.f288dfa7a223f8ecd8add2d696c601b2.png), [before-dark-1920](attachment:panel-tags-before-dark-1920.7144e3bf492b83110141d417ee933849.png), [before-dark-390](attachment:panel-tags-before-dark-390.8a5ae0fd7596efb61570fe71d6c698da.png), [before-light-1440](attachment:panel-tags-before-light-1440.de39f7163a2b7fe9b901f86557351c84.png), [before-light-1920](attachment:panel-tags-before-light-1920.882eed44b5d8a3926ef24e5cbbd33e35.png), [before-light-390](attachment:panel-tags-before-light-390.a95af661804a686d6531b23d2a55224e.png)
+      - panel-sync: [after-dark-1440](attachment:panel-sync-after-dark-1440.eb5c7392b0511091e296f6f8eb71170e.png), [after-dark-1920](attachment:panel-sync-after-dark-1920.b2b719c5fa07a9a5261624f60527f7db.png), [after-dark-390](attachment:panel-sync-after-dark-390.f7d4c4f439c5416ca3374bc8a625468f.png), [after-light-1440](attachment:panel-sync-after-light-1440.1dee5a162d0eed9efb81092903e9397a.png), [after-light-1920](attachment:panel-sync-after-light-1920.db7fd7715e0e39dd7797bf125cf9846b.png), [after-light-390](attachment:panel-sync-after-light-390.286263857e6443fc551d4dfacf38a6d7.png), [before-dark-1440](attachment:panel-sync-before-dark-1440.109cd3bd73e968cb7f56c64f28d5bdba.png), [before-dark-1920](attachment:panel-sync-before-dark-1920.12b07141664c48248944a899f9e4c12e.png), [before-dark-390](attachment:panel-sync-before-dark-390.b0f5d23e2393ca68255a4d5ab70cd907.png), [before-light-1440](attachment:panel-sync-before-light-1440.4dd228e66b09e83be8b5a99aacf3b3e1.png), [before-light-1920](attachment:panel-sync-before-light-1920.0dc39bec332ab77257a869c92db39930.png), [before-light-390](attachment:panel-sync-before-light-390.cde5475b40aba805d18fd9725dd2a0fc.png)
+      - panel-attachment: [after-dark-1440](attachment:panel-attachment-after-dark-1440.93e5a16c77883087794a546be294a031.png), [after-dark-1920](attachment:panel-attachment-after-dark-1920.eedc5765d0e933351affb0a475d7c93a.png), [after-dark-390](attachment:panel-attachment-after-dark-390.ee9782c95e61a2656c70b103d077c81e.png), [after-light-1440](attachment:panel-attachment-after-light-1440.c50694c797e7a7cdbbedfb896d4e52f5.png), [after-light-1920](attachment:panel-attachment-after-light-1920.7dffd8318da08940b20095d1197f962d.png), [after-light-390](attachment:panel-attachment-after-light-390.c561eae5c5f1c84d100e05d881a33a5e.png), [before-dark-1440](attachment:panel-attachment-before-dark-1440.93e5a16c77883087794a546be294a031.png), [before-dark-1920](attachment:panel-attachment-before-dark-1920.eedc5765d0e933351affb0a475d7c93a.png), [before-dark-390](attachment:panel-attachment-before-dark-390.ee9782c95e61a2656c70b103d077c81e.png), [before-light-1440](attachment:panel-attachment-before-light-1440.c50694c797e7a7cdbbedfb896d4e52f5.png), [before-light-1920](attachment:panel-attachment-before-light-1920.15f59fc0bdb1ed3025bd0a4125eace33.png), [before-light-390](attachment:panel-attachment-before-light-390.c561eae5c5f1c84d100e05d881a33a5e.png)
+      - panel-reference: [after-dark-1440](attachment:panel-reference-after-dark-1440.fc45d650c63423d4254df2846daf126a.png), [after-dark-1920](attachment:panel-reference-after-dark-1920.c94d38da29a76b5dd3da6342a33a1ce4.png), [after-dark-390](attachment:panel-reference-after-dark-390.838ccafaed5cd0b3694bd58836e025d9.png), [after-light-1440](attachment:panel-reference-after-light-1440.b1e9ef024bbd4f1851039ccc952be710.png), [after-light-1920](attachment:panel-reference-after-light-1920.e56af4685c5a33a99353e143e89b5202.png), [after-light-390](attachment:panel-reference-after-light-390.36dfe72643c0e8d491da0845b868bdd5.png), [before-dark-1440](attachment:panel-reference-before-dark-1440.fc45d650c63423d4254df2846daf126a.png), [before-dark-1920](attachment:panel-reference-before-dark-1920.06a127f0f4b1cdac55b633754313d470.png), [before-dark-390](attachment:panel-reference-before-dark-390.838ccafaed5cd0b3694bd58836e025d9.png), [before-light-1440](attachment:panel-reference-before-light-1440.b1e9ef024bbd4f1851039ccc952be710.png), [before-light-1920](attachment:panel-reference-before-light-1920.e56af4685c5a33a99353e143e89b5202.png), [before-light-390](attachment:panel-reference-before-light-390.36dfe72643c0e8d491da0845b868bdd5.png)
+      - Before and after are byte-identical for 17 of 30 pairs: `panel dark-1440`, `panel dark-1920`, `panel dark-390`, `panel light-1440`, `panel light-1920`, `panel light-390`, `panel-attachment dark-1440`, `panel-attachment dark-1920`, `panel-attachment dark-390`, `panel-attachment light-1440`, `panel-attachment light-390`, `panel-reference dark-1440`, `panel-reference dark-390`, `panel-reference light-1440`, `panel-reference light-1920`, `panel-reference light-390`, `panel-tags dark-1920`
+- at: 2026-12-27T12:33:03.990898+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+fix_provider: claude

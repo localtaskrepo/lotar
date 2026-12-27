@@ -1,0 +1,63 @@
+title: lotar task diff and task at fail, and history-by-field and time-in-status show nothing, when the ticket's path has a non-English letter (Bücher/)
+status: InProgress
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T12:40:58.079661+00:00
+modified: 2026-12-27T12:41:48.353422+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2070
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3ecb5e58b1f665efe740eb8f9b436e6b92c949e6793a97eca2ad6fb5706f3d6c
+description: |-
+  When the path of a ticket file has a non-English letter, the commands that read its old versions from git fail or show nothing. This affects every project in a folder such as `Bücher/` inside a repo, and projects with a prefix such as `ÉTÉ`.
+
+  **Reproduced** on `0.18.0-next.59`. Scratch repo, workspace in the subfolder `Bücher`, project `PM`, ticket committed as Todo and then as Done:
+
+  - `lotar task diff 1 --fields` and `lotar task at 1 HEAD~1` fail: `git show failed (status exit status: 128): fatal: path '"B\303\274cher/.tasks/PM/1.yml"' does not exist in '...'`
+  - `lotar task history-by-field status 1` says `No changes detected for the selected field.`
+  - `lotar stats time-in-status --since 7d` says `No status durations in the selected window.`
+
+  The same steps in an English-only path show the change Todo → Done and the durations. `task history`, `changelog` and `stats changed`, `churn`, `activity` and `authors` work with `ÉTÉ`.
+
+  ## Cause
+  `list_commits_for_file` in `crates/lotar-lib/src/services/git_history/commits.rs` runs `git log --follow --name-status` without `-c core.quotepath=off`, so git returns the path quoted and escaped, and that text is then used as the path. `run_git_log` in `git_history/mod.rs` already sets the option. That the two empty answers have the same cause is likely, but not traced.
+
+  ## Done when
+  - [ ] The four commands above give the same results in `Bücher/` and in project `ÉTÉ` as in an English-only path.
+  - [ ] A ticket that was moved or archived keeps its earlier history there too.
+  - [ ] Tests that fail before the fix cover the folder case and the prefix case.
+  - [ ] The other git calls that read paths line by line (without `-z`) were checked for the same mistake; the hand-off comment lists them.
+tags:
+- spare
+history:
+- at: 2026-12-27T12:41:01.167835+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T12:41:34.080256+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-27T12:41:34.286365+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T12:41:46.397460+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T12:41:48.353422+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3ecb5e58b1f665efe740eb8f9b436e6b92c949e6793a97eca2ad6fb5706f3d6c

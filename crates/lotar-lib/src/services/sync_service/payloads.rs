@@ -275,6 +275,11 @@ pub(super) fn apply_jira_field(
     }
 }
 
+/// GitHub's spelling of a mapped issue state; any other value stays as it is.
+fn github_state(state: String) -> String {
+    ["open", "closed"].into_iter().find(|known| known.eq_ignore_ascii_case(state.trim())).map_or(state, str::to_string)
+}
+
 #[expect(clippy::needless_pass_by_value, reason = "the caller hands this value over and does not use it afterwards")]
 pub(super) fn apply_github_field(payload: &mut GithubIssuePayload, field: &str, value: FieldValue) {
     let field_lower = field.to_ascii_lowercase();
@@ -282,7 +287,7 @@ pub(super) fn apply_github_field(payload: &mut GithubIssuePayload, field: &str, 
         "title" => payload.title = value.to_string_value(),
         // An empty body clears the issue's text; `None` leaves it.
         "body" | "description" => payload.body = Some(value.to_string_value().unwrap_or_default()),
-        "state" | "status" => payload.state = value.to_string_value(),
+        "state" | "status" => payload.state = value.to_string_value().map(github_state),
         "state_reason" => payload.state_reason = value.to_string_value(),
         "labels" => {
             payload.labels_explicit = true;

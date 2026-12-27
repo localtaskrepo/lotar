@@ -1,11 +1,10 @@
 title: MCP task_list says 'No tasks match' for a misspelled filter such as asignee:bob without a hint, where lotar list names it
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T11:21:54.671643+00:00
-modified: 2026-12-27T11:59:14.823871+00:00
+modified: 2026-12-27T12:41:10.510146+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -16,6 +15,8 @@ relationships:
   - DEV-1992
   - DEV-2063
   - DEV-2068
+  - DEV-1523
+  - DEV-2070
 comments:
 - date: 2026-12-27T11:33:54.213315+00:00
   author: claude
@@ -68,9 +69,48 @@ comments:
       reason: reserved for merge
     next: Merge through automation
   job: job-20261227T113407.144Z-15
+- date: 2026-12-27T12:30:09.623788+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2057` is in `main`.
+
+    - Rebased `agent/DEV-2057` onto `main` (`19a673efac50`): `f211039c9e8a`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 15 min on `f211039c9e8a`: https://github.com/localtaskrepo/lotar/actions/runs/52106981146
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2057` onto `main` (`1137b4f9904b`): `8489bce6b40a`
+    - The CI run passed on `f211039c9e8a`, and the rebase onto `main` was clean: `8489bce6b40a` landed without a new run
+    - Fast-forwarded `main` to `8489bce6b40a`
+    - Amended the pending `.tasks` changes into the merged commit: `eda310726775`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: eda310726
+      what: DEV-2057 MCP task_list says 'No tasks match' for a misspelled filter such as asignee:bob without a hint, where lotar list names it
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52106981146, on `f211039c9e8a` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52106981146, on `f211039c9e8a` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52106981146, on `f211039c9e8a` before a clean rebase'
+- date: 2026-12-27T12:30:59.548128+00:00
+  author: automation
+  text: DEV-2057 is on main (`@localtaskrepo/lotar` at `eda310726`, `step lotar` at `eda310726`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: eda310726775534a6aaa07aa6de403b17be279d2
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acf1014b445a315939090c65b7937da7a3a74a83fcc44dca233e2c0308f1aa729
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afc3e2e0b4f4c4bfc32dd44526b58dbe04fe2a8a6d785adbed95477d5a2886523
+releases:
+- 34
 description: |-
   MCP `task_list` answers a misspelled filter in `query` with "No tasks match the filters.", so an agent concludes there are no such tickets. `lotar list` names the mistake (DEV-1644, DEV-1957). Found in the spare pass DEV-2054 with `0.18.0-next.59`, in a scratch project:
 
@@ -183,4 +223,48 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2068"]}'
+- at: 2026-12-27T12:30:12.010739+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2026-12-27T12:30:59.304273+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T12:30:59.774214+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T12:31:00.598260+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-27T12:31:01.681712+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T12:31:03.803983+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T12:31:04.054758+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
+- at: 2026-12-27T12:41:10.510146+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2070"]}'
 fix_provider: claude
