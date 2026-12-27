@@ -110,13 +110,20 @@ function taskHref(id: string) {
   return router ? router.resolve(path).href : path
 }
 
+// File names this showing of the text asked for: a new text, or this one opened again, asks again for names whose
+// lookup failed; a re-render of the same text does not (DEV-2122).
+const askedFiles = computed(() => {
+  void [props.source, props.fileBase, project.value]
+  return new Set<string>()
+})
+
 const html = computed(() =>
   renderMarkdownToHtml(props.source || '', {
     resolveAttachment: props.attachmentTaskId ? (stored) => attachmentUrl(stored, props.attachmentTaskId) : undefined,
     taskReferences: props.taskReferences ? { isProject, href: taskHref } : undefined,
     fileReferences: props.fileReferences
       ? {
-          resolve: (reference) => lookupFile(reference, props.fileBase, project.value),
+          resolve: (reference) => lookupFile(reference, props.fileBase, project.value, askedFiles.value),
           href: (location) => fileHref({ ...location, project: project.value }),
           src: (path) => api.fileContentUrl(path, { project: project.value }),
         }

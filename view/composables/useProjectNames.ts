@@ -12,14 +12,15 @@ function sharedProjects() {
             'project list (its effect scope was inactive)',
         )
     }
-    if (shared.status.value === 'idle') void shared.refresh().catch(() => {})
+    // A failed load is tried again by the next component that needs the names (DEV-2122).
+    if (shared.status.value === 'idle' || shared.status.value === 'error') void shared.refresh().catch(() => {})
     return shared
 }
 
 /**
  * Project names by prefix, for showing "Platform" instead of "PLAT"
  * (DEV-184). One project list is shared by every caller and loaded on first
- * use; it refreshes when projects change. Unknown prefixes show as-is.
+ * use, again by the next caller when that failed; it refreshes when projects change. Unknown prefixes show as-is.
  */
 export function useProjectNames() {
     const projects = sharedProjects()

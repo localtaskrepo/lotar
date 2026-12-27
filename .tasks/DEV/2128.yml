@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-27T17:49:58.116792+00:00
-modified: 2026-12-27T17:56:58.898068+00:00
+modified: 2026-12-27T17:58:29.831236+00:00
 effort: 2.23pt
 relationships:
   related:
@@ -39,6 +39,13 @@ comments:
       reason: the merge runs them
     next: Review, then merge
   job: job-20261227T175016.806Z-9
+- date: 2026-12-27T17:58:29.831236+00:00
+  author: claude
+  text: |-
+    Overlap with DEV-2129 (`21170df45`, branch `agent/DEV-2129`): whichever lands second may need a rebase.
+
+    - Both change `CommentLexer::read` in `crates/lotar-core/src/scanner.rs` and `docs/help/scan.md`.
+    - DEV-2129 adds `character_len`, which reads past Erlang `$%` and Lisp `\;` as characters. Perl `$#a` stays with this ticket.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab4921fbff4f39d65bffd0557d2c9e4763f194ace3bb6bd5cbf81da28c59a28de
 description: |-

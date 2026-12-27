@@ -25,10 +25,22 @@ function key(...parts: string[]) {
  * directory `base` ('' for ticket text), in the repository of `project` (''
  * for the server's own). Undefined until the lookup answers: names written
  * in one tick are looked up in one request.
+ *
+ * A failed lookup leaves the name unanswered, to be asked for again. `asked`
+ * collects the names one showing of a text asked for: a render with the same
+ * set sends no second request for them, so an unreachable server is not asked
+ * in a loop (DEV-2122).
  */
-export function lookupFile(reference: string, base = '', project = ''): string | null | undefined {
+export function lookupFile(
+    reference: string,
+    base = '',
+    project = '',
+    asked = new Set<string>(),
+): string | null | undefined {
     const entry = key(project, base, reference)
     if (resolved.has(entry)) return resolved.get(entry)
+    if (asked.has(entry)) return undefined
+    asked.add(entry)
     if (requested.has(entry)) return undefined
     requested.add(entry)
     const group = key(project, base)
@@ -55,20 +67,17 @@ function flush() {
 }
 
 async function resolveBatch(project: string, base: string, references: string[]) {
-    let paths = new Map<string, string>()
     try {
         const response = await api.resolveFiles({
             base: base || undefined,
             project: project || undefined,
             references,
         })
-        paths = new Map(response.items.map((item) => [item.reference, item.path]))
+        const paths = new Map(response.items.map((item) => [item.reference, item.path]))
+        for (const reference of references) resolved.set(key(project, base, reference), paths.get(reference) ?? null)
     } catch {
-        // Unlinked names are the same as before the viewer existed.
-    }
-    for (const reference of references) {
-        const entry = key(project, base, reference)
-        resolved.set(entry, paths.get(reference) ?? null)
-        requested.delete(entry)
+        // The names stay without links until a text that names them is shown again.
+    } finally {
+        for (const reference of references) requested.delete(key(project, base, reference))
     }
 }

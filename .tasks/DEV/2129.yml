@@ -1,11 +1,11 @@
 title: 'lotar scan finds no TODO in .kt, .ex, .pl and other files: its list has language names instead of extensions'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T17:49:59.275946+00:00
-modified: 2026-12-27T17:56:47.315081+00:00
+modified: 2026-12-27T17:58:40.352147+00:00
 effort: 2.23pt
 relationships:
   related:
@@ -20,6 +20,35 @@ comments:
     - It adds `starts_comment` in `crates/lotar-core/src/scanner.rs`, which already covers Perl `$#`, Lisp `\;` and Erlang `$%`.
     - It matches on the language name (`perl`, `clojure`), so the new extensions get these rules through `scan_language`.
     - It adds a list to `docs/help/scan.md` under "Signal words & supported files".
+- date: 2026-12-27T17:58:29.130885+00:00
+  author: claude
+  text: |-
+    `lotar scan` now finds TODOs in Kotlin, Perl, Elixir, Erlang, Clojure, F#, Scheme, Racket, Common Lisp and Pascal files under their real extensions.
+
+    - **Extensions:** `scan_language` maps them to the language, so `/* */` in `.kt` works and nests. `--include kt` and `--include kotlin` both work.
+    - **Pascal:** its token is now `//`; a `--` in an `x.pascal` file no longer counts.
+    - **String rules added**, because these files are now really read and get keys written into them: `'` in Lisp and F# type parameters, characters such as `?"` (Elixir) and `$"` (Erlang), Perl `qw(...)`, Kotlin `"""`. The names (`x.kotlin`) get the same rules.
+    - **Read only in part**, and reported so: Kotlin strings with `${...}`, Elixir sigils and `#{...}`, Perl `/`, `%`, `s{}{}` and `=pod`. A TODO after them is missed.
+    - **Docs:** `docs/help/scan.md` has a table of all extensions, and says `.m` is not supported.
+    - **Tried with the built program** on a `.kt` and a `.clj` file: 3 tickets, strings unchanged, a second scan created nothing.
+    - **Tests:** `dev2129_scan_extensions_test.rs`, all 5 failed before the change.
+    - **Overlap:** DEV-2128 (`882142607`) changes `scanner.rs` and `scan.md` too, and covers Perl `$#a`. Whichever lands second may need a rebase. Main has no newer change to these files.
+  report:
+    commits:
+    - hash: 21170df45
+      what: real file extensions and their string rules in lotar scan
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev2129|scan/)' (169 tests)
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: review
+  job: job-20261227T175019.190Z-10
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aba8aa6364f0543f28ebd22cffd767cd7d2787de13e520e18e79bbf66db75e6bb
 description: |-
@@ -45,12 +74,12 @@ description: |-
 
   ## Done when
 
-  - [ ] A failing test first: a TODO comment in a file of each extension in the table, plus `.lisp` and `.pas` (with `//`), is found.
-  - [ ] `scan_language` maps these extensions to their language, as it does for `.mjs`, so the rules that name a language keep working: nested `/* */` in Kotlin, and quotes, `/` and `%` in Perl.
-  - [ ] Every language that lists block comments today (`block_tokens_for`) also finds them under its real extension, such as `/* TODO: x */` in `.kt`.
-  - [ ] `--include kt` and `--exclude kt` work with the extension as written. The names that work today (`x.kotlin`) still do.
-  - [ ] A TODO inside a string of a `.kt`, `.ex` or `.pl` file gives no finding. What scan can't read is reported as read only in part.
-  - [ ] `docs/help/scan.md` names the supported extensions, `.m` as not supported.
+  - [x] A failing test first: a TODO comment in a file of each extension in the table, plus `.lisp` and `.pas` (with `//`), is found.
+  - [x] `scan_language` maps these extensions to their language, as it does for `.mjs`, so the rules that name a language keep working: nested `/* */` in Kotlin, and quotes, `/` and `%` in Perl.
+  - [x] Every language that lists block comments today (`block_tokens_for`) also finds them under its real extension, such as `/* TODO: x */` in `.kt`.
+  - [x] `--include kt` and `--exclude kt` work with the extension as written. The names that work today (`x.kotlin`) still do.
+  - [x] A TODO inside a string of a `.kt`, `.ex` or `.pl` file gives no finding. What scan can't read is reported as read only in part.
+  - [x] `docs/help/scan.md` names the supported extensions, `.m` as not supported.
 tags:
 - scan
 - spare
@@ -92,3 +121,43 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2128"]}'
+- at: 2026-12-27T17:58:26.531144+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T17:58:26.829750+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T17:58:27.270458+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T17:58:27.672985+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T17:58:28.290517+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T17:58:28.815111+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T17:58:40.352147+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

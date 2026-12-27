@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T16:25:10.332509+00:00
-modified: 2026-12-27T16:45:05.362183+00:00
+modified: 2026-12-27T17:57:31.912659+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -50,6 +50,34 @@ comments:
     - **Note, not blocking:** the branch still holds the earlier copy of DEV-2103 (`3221fb986`). Its code has the same patch-id as `9fc3577ab` on main, and `5b4d3be20` applies to main without conflicts (`git merge-tree`).
     - No minor findings filed.
   job: job-20261227T163411.152Z-29
+- date: 2026-12-27T17:57:30.850162+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2115` is in `main`.
+
+    - Left `3221fb986b92` out of the rebase: an old copy of a commit that `main` has amended
+    - Rebased `agent/DEV-2115` onto `main` (`ef1c6e7a5441`): `9b64d733fb0f`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 60 min on `9b64d733fb0f`: https://github.com/localtaskrepo/lotar/actions/runs/52141251598
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2115` onto `main` (`948b2c80c321`): `444c00381724`
+    - The CI run passed on `9b64d733fb0f`, and the rebase onto `main` was clean: `444c00381724` landed without a new run
+    - Fast-forwarded `main` to `444c00381724`
+    - Amended the pending `.tasks` changes into the merged commit: `b094d7652dc1`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: b094d7652
+      what: 'DEV-2115 Rule dialog, Try it: the result of an earlier try stays, or appears late, under another rule, ticket or event'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52141251598, on `9b64d733fb0f` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52141251598, on `9b64d733fb0f` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52141251598, on `9b64d733fb0f` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A748172ec5e9e0a8c27029228c0c5cf1c7c8ea78f7eb93cf9b40dda4aec009065
 - attachment: rule-try-after-dark-1440.8ffada2cd5a80f1e29c9facc85a0ae80.png
@@ -87,6 +115,7 @@ description: |-
 tags:
 - ui
 - spare
+- live-pending
 history:
 - at: 2026-12-27T16:25:12.551090+00:00
   actor: claude
@@ -168,4 +197,10 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2117"]}'
+- at: 2026-12-27T17:57:31.912659+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, live-pending
 fix_provider: claude
