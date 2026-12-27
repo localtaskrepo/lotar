@@ -358,8 +358,8 @@ mod git_required {
 
         #[test]
         fn a_soft_deleted_task_shows_like_a_removed_file() {
-            let changes = json!([{"field": "deleted", "old": true, "new": null}]);
-            let text = "TEST-1  deleted: true → ∅";
+            let changes = json!([{"field": "deleted", "old": null, "new": true}]);
+            let text = "TEST-1  deleted: ∅ → true";
             let removed = repo_with_edit("", "");
             fs::remove_file(removed.path().join(".tasks/TEST/1.yml")).unwrap();
             assert_changes(&removed, &changes, text);
@@ -379,8 +379,8 @@ mod git_required {
         #[test]
         fn a_deletion_keeps_the_other_changes() {
             let temp = repo_with_edit("", &format!("assignee: alice\n{DELETED}"));
-            let changes = json!([{"field": "deleted", "old": true, "new": null}, {"field": "assignee", "old": null, "new": "alice"}]);
-            assert_changes(&temp, &changes, r#"TEST-1  deleted: true → ∅; assignee: ∅ → "alice""#);
+            let changes = json!([{"field": "deleted", "old": null, "new": true}, {"field": "assignee", "old": null, "new": "alice"}]);
+            assert_changes(&temp, &changes, r#"TEST-1  deleted: ∅ → true; assignee: ∅ → "alice""#);
         }
 
         #[test]
@@ -389,7 +389,7 @@ mod git_required {
             write(&temp.path().join(".tasks/TEST/2.yml"), DELETED);
             let found = items(temp.path(), None);
             assert_eq!(found[0]["id"], "TEST-2");
-            assert_eq!(found[0]["changes"], json!([{"field": "created", "old": null, "new": "One"}, {"field": "deleted", "old": true, "new": null}]));
+            assert_eq!(found[0]["changes"], json!([{"field": "created", "old": null, "new": "One"}, {"field": "deleted", "old": null, "new": true}]));
         }
 
         #[test]
@@ -403,7 +403,9 @@ mod git_required {
             let temp = repo_with_edit("", DELETED);
             commit(temp.path());
             let json: Value = serde_json::from_str(&stdout(temp.path(), &["--format", "json", "task", "diff", "TEST-1", "--fields"])).unwrap();
-            assert_eq!(json["diff"], json!({"deleted": {"old": true, "new": null}}));
+            assert_eq!(json["diff"], json!({"deleted": {"old": null, "new": true}}));
+            let text = stdout(temp.path(), &["task", "diff", "TEST-1", "--fields"]);
+            assert!(text.contains("deleted:\n  - old: none\n  + new: true"), "{text}");
         }
 
         /// Tickets whose file moved: archived, or moved to another project
@@ -651,7 +653,7 @@ mod git_required {
                     let temp = repo(CONFLICT);
                     let root = temp.path();
                     fs::remove_file(root.join(".tasks/TEST/1.yml")).unwrap();
-                    assert_lines(root, GLOBAL, &["TEST-1  deleted: true → ∅; unreadable: true → ∅"]);
+                    assert_lines(root, GLOBAL, &["TEST-1  deleted: ∅ → true; unreadable: true → ∅"]);
                 }
 
                 #[test]

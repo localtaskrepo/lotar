@@ -16,7 +16,7 @@ pub struct FieldChange {
 impl FieldChange {
     /// A removed task file, or a soft-deleted task.
     pub fn deleted() -> Self {
-        Self { field: "deleted", old: Value::Bool(true), new: Value::Null }
+        Self { field: "deleted", old: Value::Null, new: Value::Bool(true) }
     }
 }
 

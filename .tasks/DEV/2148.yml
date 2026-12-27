@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T18:41:22.458251+00:00
-modified: 2026-12-27T19:53:16.279198+00:00
+modified: 2026-12-27T20:22:16.664024+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -67,6 +67,33 @@ comments:
       result: not_run
       reason: merge runs them
   job: job-20261227T190205.468Z-52
+- date: 2026-12-27T20:22:15.228162+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2148` is in `main`.
+
+    - Rebased `agent/DEV-2148` onto `main` (`80332efd3349`): `e24d958fa603`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 29 min on `e24d958fa603`: https://github.com/localtaskrepo/lotar/actions/runs/52162785653
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2148` onto `main` (`bb440ed2ed43`): `4bbbb47ad4bd`
+    - The CI run passed on `e24d958fa603`, and the rebase onto `main` was clean: `4bbbb47ad4bd` landed without a new run
+    - Fast-forwarded `main` to `4bbbb47ad4bd`
+    - Amended the pending `.tasks` changes into the merged commit: `986650295549`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: '986650295'
+      what: 'DEV-2148 Automation: a condition effort: 16h never matches, because the ticket stores 16.00h: a refusal rule lets the change through'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52162785653, on `e24d958fa603` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52162785653, on `e24d958fa603` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52162785653, on `e24d958fa603` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa23bfdfc3218ecef0e47b75be5b12893a388a68ffe67f79c6654ae0947676aad
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A45c465b5817719ae6116d196be0a32f2d779afcf3f6412a986d8d99ee15b00f4
@@ -113,7 +140,7 @@ description: |-
 tags:
 - automation
 - spare
-- job-paused
+- live-pending
 history:
 - at: 2026-12-27T18:41:26.495345+00:00
   actor: claude
@@ -195,4 +222,10 @@ history:
   - field: tags
     old: automation, spare
     new: automation, spare, job-paused
+- at: 2026-12-27T20:22:16.664024+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: automation, spare, job-paused
+    new: automation, spare, live-pending
 fix_provider: claude
