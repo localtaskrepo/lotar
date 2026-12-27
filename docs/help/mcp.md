@@ -7,14 +7,18 @@ Start the MCP (Model Context Protocol) JSON-RPC server. The process reads from s
 
 ```bash
 lotar mcp
+lotar mcp --tasks-dir /path/to/your/.tasks
 ```
 
 MCP clients start the server as a command over stdio. Use `lotar` with `args: ["mcp"]` when it is
 installed, or `npx` with `args: ["-y", "@localtaskrepo/lotar", "mcp"]` to let npm fetch it (see
 [Installation](./install.md#any-os-with-nodejs-npm)).
 
+Tasks folder:
+- `--tasks-dir <PATH>` (before or after `mcp`) names the folder every tool, the enum hints and the watcher use, e.g. `args: ["mcp", "--tasks-dir", "/path/to/your/.tasks"]`. It wins over `LOTAR_TASKS_DIR`; a relative path counts from the folder the client starts the server in.
+
 Environment:
-- `LOTAR_TASKS_DIR` — override the workspace search path.
+- `LOTAR_TASKS_DIR` — the same, when the flag isn't given. With neither, the server searches from the folder it runs in (see [precedence](./precedence.md#tasks-directory-resolution)).
 - `LOTAR_MCP_AUTORELOAD=0` — disable the default binary-change watcher that exits the process when the `lotar` executable is replaced (useful when running under a supervisor that already restarts the process).
 - `LOTAR_MCP_TOOLS=task_get,task_comment_add,…` — only list and run these tools (names or their `task/get`-style aliases); other calls are refused, whether through `tools/call` or as direct methods, and `schema/discover` lists only these. In such a session `task_update` also refuses to assign a ticket to an agent profile, since that starts an agent job. Agent jobs with `mcp.lotar: true` set it so an agent can update its ticket but not start agents or delete tasks.
 
@@ -230,10 +234,10 @@ printf 'Content-Length: %s\r\n\r\n%s' "$(printf '%s' "$payload" | wc -c | tr -d 
 
 ## Configuration
 
-- Uses the same tasks directory resolution. To target a specific repo:
+- Uses the same tasks directory resolution. To target a specific repo, name its folder with the flag or the variable:
 ```bash
-export LOTAR_TASKS_DIR=/path/to/your/.tasks
-lotar mcp
+lotar mcp --tasks-dir /path/to/your/.tasks
+LOTAR_TASKS_DIR=/path/to/your/.tasks lotar mcp
 ```
 - `LOTAR_MCP_AUTORELOAD=0` keeps long-running hosts alive by preventing the auto-restart watcher from exiting the process when the binary changes.
 

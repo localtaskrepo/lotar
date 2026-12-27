@@ -1,11 +1,11 @@
 title: lotar sprint start warns 'pass --force to proceed' after it already started the sprint, and --force doesn't stop the overlap warning
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T04:26:21.261502+00:00
-modified: 2026-12-27T04:43:33.941869+00:00
+modified: 2026-12-27T04:44:40.736874+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -38,6 +38,18 @@ comments:
       reason: the merge runs them
     next: Review, then merge
   job: job-20261227T042753.613Z-28
+- date: 2026-12-27T04:44:29.403025+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read `697b5d38c` (only commit on `main..HEAD`), the ticket's Done when, DEV-1977, `docs/help/sprints.md` and the `--force`/`--no-warn` help in `crates/lotar-lib/src/cli/args/sprint.rs`.
+    - Both warnings in `lifecycle.rs` now end "This does not stop the start; --no-warn hides the warning."; overlap still names the running sprints; `--force` no longer hides the far-ahead warning; the recorded-start refusal and its hint are unchanged.
+    - Tests cover plain, `--force` and `--force --no-warn` per warning; `--no-warn` alone stays covered by `sprint_no_warn_suppresses_lifecycle_warnings`.
+    - `cargo nextest run --cargo-profile dev -E 'test(/^cli_sprint_basic_test::/)'`: 41 passed. With main's `lifecycle.rs` both `sprint_start_warns_*` tests fail, so they fail before the fix (file restored).
+    - `rustfmt --check` and `prettier --check` on the changed files pass. No other "pass --force" text left for these warnings; no stray files.
+    - No findings; no tickets filed.
+  job: job-20261227T043533.452Z-36
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae3e94718c6f9a4a77ddfd9e3dfb7fbd9427cc8005db69a02286a8a2ef3e6773a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A30ca64be8ad3babb9366bd7c9002eadcfa3a416c7184904feb03af15b2df972d
@@ -140,4 +152,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A30ca64be8ad3babb9366bd7c9002eadcfa3a416c7184904feb03af15b2df972d
+- at: 2026-12-27T04:44:40.557325+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, review-passed
+- at: 2026-12-27T04:44:40.736874+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, spare, review-passed
+    new: cli, spare
 fix_provider: claude

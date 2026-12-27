@@ -526,8 +526,9 @@ fn main() {
             ChangelogHandler::execute(ChangelogArgs { since, global }, cli.project.as_deref(), &resolver, &renderer)
         }
         Commands::Mcp => {
-            lotar::mcp::server::run_stdio_server();
-            Ok(())
+            // Its tools find the folder on each call; without the flag they search as before (DEV-1972).
+            let pinned = if cli.tasks_dir.is_some() { resolver.pin_for_process() } else { Ok(()) };
+            pinned.map(|()| lotar::mcp::server::run_stdio_server()).map_err(Into::into).inspect_err(|e| renderer.emit_error(e))
         }
         Commands::Whoami { explain } => {
             renderer.log_info("BEGIN WHOAMI");

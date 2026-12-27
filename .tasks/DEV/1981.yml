@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-27T04:32:59.672617+00:00
-modified: 2026-12-27T04:43:22.003439+00:00
+modified: 2026-12-27T04:46:05.806051+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -55,6 +55,7 @@ comments:
   job: job-20261227T043354.450Z-33
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A278f6c1551b7fc19728494b44b96bebea3f4868d30347bfcc37e940a925fb275
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaea081e3beeb4a873af52a4b8f7582238c37758f70f4ffeaa5e2833248ed6985
 description: |-
   The same warning as DEV-1978, from the config validator instead of `lotar add`.
 
@@ -140,4 +141,9 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-27T04:46:05.806051+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaea081e3beeb4a873af52a4b8f7582238c37758f70f4ffeaa5e2833248ed6985
 fix_provider: claude

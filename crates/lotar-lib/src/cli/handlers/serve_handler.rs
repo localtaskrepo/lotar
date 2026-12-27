@@ -284,7 +284,7 @@ impl CommandHandler for ServeHandler {
             renderer.emit_warning(format_args!("Default port {} is already in use on {}; serving on port {} instead", bound.preferred_port, host, actual_port));
         }
 
-        pin_process_tasks_dir(resolver)?;
+        resolver.pin_for_process()?;
         // The server looks after the jobs and queues of every folder it serves (DEV-1029).
         let folders = match &hub {
             Some(hub) => hub.roots().map(Path::to_path_buf).collect(),
@@ -365,15 +365,6 @@ impl CommandHandler for ServeHandler {
 
         Ok(())
     }
-}
-
-fn pin_process_tasks_dir(resolver: &TasksDirectoryResolver) -> LoTaRResult<()> {
-    let tasks_dir = resolver.absolute_path()?;
-    let tasks_dir_value = tasks_dir.to_string_lossy().into_owned();
-    unsafe {
-        std::env::set_var("LOTAR_TASKS_DIR", tasks_dir_value);
-    }
-    Ok(())
 }
 
 /// Opens the URL in the default browser (cross-platform).

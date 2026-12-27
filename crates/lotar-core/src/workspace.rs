@@ -191,6 +191,20 @@ impl TasksDirectoryResolver {
         crate::utils::paths::home_config_path().ok_or_else(|| "Unable to determine home directory".to_string())
     }
 
+    /// Makes every later [`Self::resolve`] without a path in this process, and
+    /// in the ones it starts, answer this folder. Call it before other threads run.
+    pub fn pin_for_process(&self) -> Result<(), String> {
+        let tasks_dir = self.absolute_path()?;
+        // SAFETY: servers call this while they start, before their threads read the environment.
+        unsafe {
+            env::set_var("LOTAR_TASKS_DIR", tasks_dir);
+            // The folder is settled: the repository the process runs in must
+            // not win over it as over a job's variable (DEV-979).
+            env::remove_var("LOTAR_WORKSPACE_ROOT");
+        }
+        Ok(())
+    }
+
     pub fn absolute_path(&self) -> Result<PathBuf, String> {
         if self.path.is_absolute() {
             return Ok(self.path.clone());

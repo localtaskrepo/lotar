@@ -1,16 +1,16 @@
 title: 'lotar init wizard: Enter at ''Default priority'' saves Medium even when the project has no such priority, and the prompts offer fixed lists'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T04:01:40.955795+00:00
-modified: 2026-12-27T04:19:12.360338+00:00
+modified: 2026-12-27T04:45:58.824237+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1971
   - DEV-1978
+  - DEV-1523
 comments:
 - date: 2026-12-27T04:15:45.806767+00:00
   author: claude
@@ -55,9 +55,48 @@ comments:
     - **Failed before the fix:** the tests call the new `ConfigHandler::init`/`Terminal` seam, so on `main` they don't compile rather than fail on their asserts. I accept that for a seam this fix needs.
     - **Minor, filed:** [DEV-1978](https://lotar.pyxzl.net/task/DEV-1978). `lotar add` warns about the built-in `Medium` when no config sets a default. That is outside the code this branch changes, so it has no depends-on.
   job: job-20261227T041558.126Z-16
+- date: 2026-12-27T04:44:00.704080+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1973` is in `main`.
+
+    - Rebased `agent/DEV-1973` onto `main` (`cb1c4a3474ef`): `f9da2dda73ea`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 16 min on `f9da2dda73ea`: https://github.com/localtaskrepo/lotar/actions/runs/52056804058
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1973` onto `main` (`9387ff4627b6`): `7e49a320b840`
+    - The CI run passed on `f9da2dda73ea`, and the rebase onto `main` was clean: `7e49a320b840` landed without a new run
+    - Fast-forwarded `main` to `7e49a320b840`
+    - Amended the pending `.tasks` changes into the merged commit: `9f7171b6c4fe`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 9f7171b6c
+      what: 'DEV-1973 lotar init wizard: Enter at ''Default priority'' saves Medium even when the project has no such priority, and the prompts offer fixed lists'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52056804058, on `f9da2dda73ea` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52056804058, on `f9da2dda73ea` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52056804058, on `f9da2dda73ea` before a clean rebase'
+- date: 2026-12-27T04:45:53.621592+00:00
+  author: automation
+  text: DEV-1973 is on main (`@localtaskrepo/lotar` at `9f7171b6c`, `step lotar` at `9f7171b6c`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 9f7171b6c4feb6d0d6513ad5537b543e54c1ab7f
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A74589714d75cb7fec6f69d2bb0799ad50169db53748b1a66108e5c9c9be9161d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A919508a6ef736e9469cb06a46e788b8f84f71b54652682dbe7856fdf28d3f4e6
+releases:
+- 34
 description: |-
   The questions `lotar init` asks in a terminal use fixed lists instead of the project being set up. Pressing Enter all the way can save a default priority the project doesn't have. Found in the spare pass DEV-1971 with `0.18.0-next.53`, driven through a pseudo-terminal.
 
@@ -184,5 +223,44 @@ history:
     new: '@merge'
   - field: tags
     old: cli, spare, review-passed
+    new: cli, spare
+- at: 2026-12-27T04:44:02.755710+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, live-pending
+- at: 2026-12-27T04:45:53.055905+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T04:45:54.654550+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T04:45:55.211582+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-pending
+    new: cli, spare, live-closing
+- at: 2026-12-27T04:45:56.247849+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T04:45:58.477420+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T04:45:58.824237+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-closing
     new: cli, spare
 fix_provider: claude
