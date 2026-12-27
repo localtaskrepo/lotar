@@ -115,31 +115,28 @@ fn print_completion(script: &str) -> io::Result<()> {
     }
 }
 
+/// The folder an environment variable names; set but empty counts as unset.
+fn env_dir(name: &str) -> Option<PathBuf> {
+    std::env::var_os(name).filter(|dir| !dir.is_empty()).map(PathBuf::from)
+}
+
 fn default_install_path(shell: CompletionShell) -> Option<PathBuf> {
     let home = dirs::home_dir()?;
-    let config_home = || std::env::var_os("XDG_CONFIG_HOME").filter(|dir| !dir.is_empty()).map_or_else(|| home.join(".config"), PathBuf::from);
-    match shell {
-        CompletionShell::Bash => {
-            let base = std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).unwrap_or_else(|| home.join(".local/share"));
-            Some(base.join("bash-completion/completions/lotar"))
-        }
+    let config_home = || env_dir("XDG_CONFIG_HOME").unwrap_or_else(|| home.join(".config"));
+    let data_home = || env_dir("XDG_DATA_HOME").unwrap_or_else(|| home.join(".local/share"));
+    Some(match shell {
+        CompletionShell::Bash => data_home().join("bash-completion/completions/lotar"),
         CompletionShell::Zsh => {
-            if let Some(zdotdir) = std::env::var_os("ZDOTDIR") {
-                return Some(PathBuf::from(zdotdir).join("completions/_lotar"));
+            if let Some(dir) = env_dir("ZDOTDIR").or_else(|| env_dir("ZSH")) {
+                dir.join("completions/_lotar")
+            } else if let Some(dir) = env_dir("XDG_DATA_HOME") {
+                dir.join("zsh/site-functions/_lotar")
+            } else {
+                home.join(".zsh/completions/_lotar")
             }
-            if let Some(zsh) = std::env::var_os("ZSH") {
-                return Some(PathBuf::from(zsh).join("completions/_lotar"));
-            }
-            if let Some(data_home) = std::env::var_os("XDG_DATA_HOME") {
-                return Some(PathBuf::from(data_home).join("zsh/site-functions/_lotar"));
-            }
-            Some(home.join(".zsh/completions/_lotar"))
         }
-        CompletionShell::Fish => Some(config_home().join("fish/completions/lotar.fish")),
-        CompletionShell::Powershell => {
-            let base = std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).unwrap_or_else(|| home.join(".local/share"));
-            Some(base.join("powershell/Scripts/lotar.ps1"))
-        }
-        CompletionShell::Elvish => Some(config_home().join("elvish/lib/lotar.elv")),
-    }
+        CompletionShell::Fish => config_home().join("fish/completions/lotar.fish"),
+        CompletionShell::Powershell => data_home().join("powershell/Scripts/lotar.ps1"),
+        CompletionShell::Elvish => config_home().join("elvish/lib/lotar.elv"),
+    })
 }

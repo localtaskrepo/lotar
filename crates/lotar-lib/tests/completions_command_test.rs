@@ -68,6 +68,48 @@ fn completions_install_follows_xdg_config_home_for_fish_and_elvish() {
 }
 
 #[test]
+fn completions_install_treats_empty_variables_as_unset() {
+    let data_home_unset: &[&str] =
+        &["home/.local/share/bash-completion/completions/lotar", "home/.zsh/completions/_lotar", "home/.local/share/powershell/Scripts/lotar.ps1"];
+    type Case<'a> = (&'a [(&'a str, &'a str)], &'a [&'a str]);
+    let cases: [Case; 6] = [
+        (&[("XDG_DATA_HOME", "")], data_home_unset),
+        (&[("ZDOTDIR", "")], data_home_unset),
+        (&[("ZSH", "")], data_home_unset),
+        (&[("ZDOTDIR", ""), ("ZSH", "zsh"), ("XDG_DATA_HOME", "data")], &["zsh/completions/_lotar"]),
+        (&[("ZSH", ""), ("XDG_DATA_HOME", "data")], &["data/zsh/site-functions/_lotar"]),
+        (&[("ZDOTDIR", "zdotdir"), ("ZSH", "zsh"), ("XDG_DATA_HOME", "data")], &["zdotdir/completions/_lotar"]),
+    ];
+
+    for (variables, scripts) in cases {
+        let fixtures = common::TestFixtures::new();
+        let root = fixtures.temp_dir.path();
+        let working_dir = root.join("work");
+        fs::create_dir_all(&working_dir).expect("create working directory");
+
+        let mut cmd = common::cargo_bin_in(&fixtures);
+        cmd.current_dir(&working_dir).env("HOME", root.join("home")).env("USERPROFILE", root.join("home"));
+        for name in ["XDG_CONFIG_HOME", "XDG_DATA_HOME", "ZDOTDIR", "ZSH"] {
+            cmd.env_remove(name);
+        }
+        for (name, dir) in variables {
+            if dir.is_empty() {
+                cmd.env(name, "")
+            } else {
+                cmd.env(name, root.join(dir))
+            };
+        }
+        cmd.args(["completions", "install"]).assert().success();
+
+        let stray: Vec<_> = fs::read_dir(&working_dir).expect("read working directory").map(|entry| entry.expect("entry").file_name()).collect();
+        assert!(stray.is_empty(), "{variables:?}: wrote {stray:?} to the working directory");
+        for script in scripts {
+            assert!(root.join(script).is_file(), "{variables:?}: expected {script}");
+        }
+    }
+}
+
+#[test]
 fn completions_generate_treats_a_trailing_slash_as_a_folder() {
     let fixtures = common::TestFixtures::new();
     let root = fixtures.temp_dir.path();

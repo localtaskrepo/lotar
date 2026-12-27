@@ -40,7 +40,7 @@ Fish completions cover commands and their flags two levels deep; third-level sub
 
 ## Default Install Locations
 
-`lotar completions install` writes scripts to the conventional directories below. Environment variables override the defaults when present.
+`lotar completions install` writes scripts to the conventional directories below. Environment variables override the defaults when set; an empty variable counts as unset.
 
 | Shell | Target path |
 | --- | --- |

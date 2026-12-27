@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T15:08:36.686371+00:00
-modified: 2026-12-27T15:50:12.596112+00:00
+modified: 2026-12-27T16:17:57.549737+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -66,6 +66,33 @@ comments:
     - Read all 12 of the fix agent's screenshots. I also took my own after shots (scratch workspace: one closed, one active and one pending sprint; light and dark at 1920, 1440 and 390). The new hint shows, the old one is gone, and the layout is fine.
     - Main hasn't changed these files since `ec8d0e75e`. No stray files. No minor findings.
   job: job-20261227T153812.405Z-29
+- date: 2026-12-27T16:17:56.164813+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2097` is in `main`.
+
+    - Rebased `agent/DEV-2097` onto `main` (`7d69514d83c0`): `27f4bb291efd`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 19 min on `27f4bb291efd`: https://github.com/localtaskrepo/lotar/actions/runs/52134007659
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2097` onto `main` (`57a1fc735314`): `7adc4711ae78`
+    - The CI run passed on `27f4bb291efd`, and the rebase onto `main` was clean: `7adc4711ae78` landed without a new run
+    - Fast-forwarded `main` to `7adc4711ae78`
+    - Amended the pending `.tasks` changes into the merged commit: `033916422fc6`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: '033916422'
+      what: 'DEV-2097 Sprint insights, Velocity tab: with a sprint that hasn''t started, the hint says to enable active sprints, but they are already on and there is no such switch'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52134007659, on `27f4bb291efd` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52134007659, on `27f4bb291efd` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52134007659, on `27f4bb291efd` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7b03991c9424c090c1ed39af50a00d3d6561a6d148967b12dabdc2a31a5b9293
 - attachment: sprint-velocity-after-dark-1440.b3dc5878074ffdc25960d41246b04ea3.png
@@ -95,6 +122,7 @@ description: |-
 tags:
 - ui
 - spare
+- live-pending
 history:
 - at: 2026-12-27T15:08:37.890016+00:00
   actor: claude
@@ -231,4 +259,10 @@ history:
   - field: tags
     old: ui, spare, review-passed
     new: ui, spare
+- at: 2026-12-27T16:17:57.549737+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, live-pending
 fix_provider: claude
