@@ -194,10 +194,14 @@ fn assign(req: JsonRpcRequest, action: ReleaseAssignmentAction) -> JsonRpcRespon
         Err(error) => return domain_error(req.id, &LoTaRError::ValidationError(error.to_string())),
     };
     let mut storage = Storage::new(&resolver.path);
-    let tasks = match ReleaseService::selected_tasks(&storage, &config, &named, string_param(&req.params, "query").as_deref()) {
+    let query = string_param(&req.params, "query").filter(|query| !query.trim().is_empty());
+    let tasks = match ReleaseService::selected_tasks(&storage, &config, &named, query.as_deref()) {
         Ok(tasks) => tasks,
         Err(error) => return err(req.id, -32602, &error.to_string(), None),
     };
+    if let Err(message) = crate::services::sprint_assignment::ensure_tasks_chosen(&tasks, query.is_some()) {
+        return domain_error(req.id, &LoTaRError::ValidationError(message));
+    }
     let body = ReleaseAssignmentRequest { release: ReleaseSelector::Reference(reference.clone()), tasks: tasks.clone(), query: None };
     let result: LoTaRResult<ReleaseAssignmentResponse> = write(&resolver.path, &format!("/api/releases/{}", action.as_str()), &body, || {
         ReleaseService::assign(&mut storage, &reference, &tasks, action).map(|outcome| ReleaseAssignmentResponse {

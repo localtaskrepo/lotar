@@ -1,0 +1,148 @@
+title: lotar stats activity --group-by project counts archived tickets under a project @archive, and lists @sprints, @releases and subfolders as projects
+status: Reviewing
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@review'
+created: 2026-12-27T02:42:16.428479+00:00
+modified: 2026-12-27T02:47:47.895673+00:00
+effort: 2.25pt
+relationships:
+  related:
+  - DEV-1952
+comments:
+- date: 2026-12-27T02:47:35.413838+00:00
+  author: claude
+  text: |-
+    **`lotar stats activity --group-by project` now lists only real projects, and archived tickets count for their own project.**
+
+    - A commit counts for the first folder below the tasks folder. Files in `@sprints`, `@releases`, `@attachments` and `.tasks/config.yml` add no row. The REST route `/api/activity/series?group=project` shares the code.
+    - On this repo (`--since 90d --global`) the rows `@releases`, `.tasks`, `@archive` and `@attachments` are gone. `DEV` stays at 1541: the archive commits also touched other DEV files. The week counts are the same as before.
+    - Also fixed: git escapes folder names with letters such as `ü`, so commits to tickets in a subfolder like `AB/Büro` were missing from the count. The fix is in the shared git log call, so the activity feed and `stats changed` and `churn` read such paths too; the new test covers only the project count.
+    - The new test `dev1953_activity_project_test.rs` (CLI and REST) failed before the fix and passes now.
+    - `docs/help/stats.md` says what a project's count includes.
+    - No overlap with main, and no running thread works on these files.
+  report:
+    commits:
+    - hash: 263d87b71
+      what: the fix, its test and the help text
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: 'cargo nextest run --cargo-profile dev (92 tests: dev1953, stats, activity, history)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+  job: job-20261227T024241.309Z-40
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3808c20d89dc2d6d0ca4b0da0bdb43ca7a2f9113a20fbf22a9d033bb7840a51d
+description: |-
+  `lotar stats activity --group-by project` lists folders as if they were projects. Commits to archived tickets count for a project `@archive` instead of the ticket's own project. Found in the spare pass DEV-1952.
+
+  **Seen** (`0.18.0-next.51`):
+
+  - This repo, `--since 90d`: `1541 DEV`, `5 @archive`, `1 @attachments`.
+  - Scratch workspace with projects AB and GA, `--global`: also `.tasks`, `@sprints` and `@releases`.
+  - A ticket in a subfolder (`.tasks/AB/web/1.yml`) counts for a project `web`.
+  - `GET /api/activity/series?group=project` gives the same rows.
+  - `lotar stats changed` and `churn` name the right project for the same commits.
+
+  ## Cause
+
+  `list_activity` in `crates/lotar-lib/src/services/git_history/activity.rs` takes the name of the file's parent folder as the project. The project is the first folder below the tasks folder; `task_id_from_path` in `git_history/mod.rs` already reads a ticket's project correctly.
+
+  ## Done when
+
+  - [x] A failing test comes first, for the CLI and REST.
+  - [x] A commit to a ticket file counts for the ticket's project, also when the ticket is archived or in a subfolder.
+  - [x] Other `.yml` files inside a project's folder, such as its `config.yml`, still count for that project.
+  - [x] `.yml` files that belong to no project (`.tasks/config.yml`, everything in `@sprints`, `@releases`, `@attachments` and other `@` folders directly below the tasks folder) add no row. A commit that touches only those is in no project's count.
+  - [x] A commit that touches several files of one project counts once for it; one that touches two projects counts once for each, as now.
+  - [x] `--project AB` with `--group-by project` gives at most the one row `AB`.
+  - [x] The counts by author, day and week don't change.
+  - [x] `docs/help/stats.md` (activity) says what a project's count includes.
+tags:
+- cli
+- spare
+history:
+- at: 2026-12-27T02:42:19.104643+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt
+- at: 2026-12-27T02:42:40.806494+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-27T02:42:40.976721+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T02:43:39.642925+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T02:43:41.657591+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3808c20d89dc2d6d0ca4b0da0bdb43ca7a2f9113a20fbf22a9d033bb7840a51d
+- at: 2026-12-27T02:47:29.201702+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T02:47:29.998245+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T02:47:30.850493+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T02:47:31.460120+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T02:47:32.238388+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T02:47:33.134422+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T02:47:34.089492+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T02:47:34.734338+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T02:47:47.895673+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

@@ -210,14 +210,12 @@ impl Change<'_> {
         let resolved_config = load_resolved_config(&resolver)?;
         let mut context = AssignmentContext::for_mutation(tasks_root)?;
 
-        let (explicit, mut tasks) = split_assignment_inputs(&context.records, self.sprint, self.items)?;
+        let (explicit, mut tasks) = split_assignment_inputs(&context.records, self.sprint, self.items, self.select.is_given());
         ProjectResolver::new(&resolver)?.resolve_numbers(&mut tasks, self.project)?;
         tasks.extend(select_task_ids(self.select, &context.storage, &resolver, &resolved_config)?);
         tasks.sort();
         tasks.dedup();
-        if tasks.is_empty() {
-            return Err("Provide at least one task identifier via arguments or --select filters.".into());
-        }
+        sprint_assignment::ensure_tasks_chosen(&tasks, self.select.is_active())?;
 
         let request = SprintAssignmentRequest {
             sprint: explicit.clone().map(SprintSelector::Keyword),
@@ -276,29 +274,15 @@ impl Change<'_> {
     }
 }
 
-fn split_assignment_inputs(records: &[SprintRecord], explicit: &Option<String>, items: &[String]) -> LoTaRResult<(Option<String>, Vec<String>)> {
-    if items.is_empty() {
-        return Ok((explicit.clone(), Vec::new()));
-    }
-
-    if let Some(sprint_ref) = explicit.as_ref() {
-        return Ok((Some(sprint_ref.clone()), items.to_vec()));
-    }
-
-    if items.len() == 1 {
-        return Ok((None, items.to_vec()));
-    }
-
-    let first = items[0].trim();
-    if sprint_assignment::likely_sprint_reference(records, first) {
-        let remaining = items[1..].to_vec();
-        if remaining.is_empty() {
-            Err("Provide at least one task identifier after the sprint reference.".into())
-        } else {
-            Ok((Some(items[0].clone()), remaining))
+/// The sprint and the tasks the arguments name. Without `--sprint` the first
+/// item can be the sprint when tasks follow it or a `--select*` flag picks them
+/// (`selecting`, DEV-1947); alone, it is a task.
+fn split_assignment_inputs(records: &[SprintRecord], explicit: &Option<String>, items: &[String], selecting: bool) -> (Option<String>, Vec<String>) {
+    match items.split_first() {
+        Some((first, rest)) if explicit.is_none() && (selecting || !rest.is_empty()) && sprint_assignment::likely_sprint_reference(records, first) => {
+            (Some(first.clone()), rest.to_vec())
         }
-    } else {
-        Ok((None, items.to_vec()))
+        _ => (explicit.clone(), items.to_vec()),
     }
 }
 

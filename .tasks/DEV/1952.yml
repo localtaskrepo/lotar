@@ -1,12 +1,62 @@
 title: 'Spare pass (2026-12-25T07, round 32): repo health and quality for @localtaskrepo/lotar'
-status: InProgress
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-27T02:34:01.627360+00:00
-modified: 2026-12-27T02:38:52.721842+00:00
+modified: 2026-12-27T02:42:54.335640+00:00
 effort: 1.70pt
+relationships:
+  related:
+  - DEV-1953
+  - DEV-1954
+  - DEV-123
+  - DEV-1423
+comments:
+- date: 2026-12-27T02:42:35.519993+00:00
+  author: claude
+  text: |-
+    **Found two small command line bugs and filed a ticket for each. No code changed, so there is nothing to commit or merge.**
+
+    - **DEV-1953** (Low): `lotar stats activity --group-by project` counts archived tickets under a project `@archive`, and lists `@sprints`, `@releases` and subfolders as projects. This repo's own numbers show it: `5 @archive`, `1 @attachments`. REST does the same.
+    - **DEV-1954** (Low): `lotar assignee 12 none` assigns the ticket to a person named `none` and adds that name to the members. Agents did this (or `unassigned`) 63 times here, last on 2026-12-06. My proposal: refuse the word and name `--clear`.
+    - **How tested:** the installed `lotar` `0.18.0-next.51` in scratch projects, and both over REST.
+
+    Looked at, nothing to file:
+    - **Security:** no open GitHub alerts, no known vulnerabilities.
+    - **Dependencies:** 10 small npm updates, plus `mermaid` 13 and TypeScript 7 (DEV-123), wait for your monthly pass. Outdated Cargo crates weren't listed.
+    - **`repos.ts`:** three known lines: `AGENTS.md` is at its 8 KB limit, `.tasks/DEV/automation.yml` is two commits behind the copy in standards, and DEV-1423 is past its due date of 2026-12-24.
+    - **`scorecard.ts`:** ran for the last week; it measures agent work, not this repo.
+    - **Seen, not filed:** `lotar task edit 2` with nothing to change says "updated successfully", while its `--dry-run` says it would change nothing. The file stays as it was.
+
+    **Not looked at:** the web UI in a browser, test coverage as a whole, a full comparison of docs and code, and the four named skills step by step.
+
+    Filed: DEV-1953, DEV-1954
+  report:
+    checks:
+    - command: npm audit --omit=dev
+      result: passed
+    - command: cargo deny check advisories
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: GitHub alerts (Dependabot, code scanning, secret scanning)
+      result: passed
+      reason: 0 open
+    - command: npx knip
+      result: failed
+      reason: 8 unused exported types, known from earlier passes
+    - command: node scripts/repos.ts localtaskrepo/lotar
+      result: failed
+      reason: 3 known lines, named in the comment
+    - command: CI on main
+      result: not_run
+      reason: the newest commit's runs had not finished
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+    next: None here; DEV-1953 and DEV-1954 wait for the planner
+  job: job-20261227T023405.749Z-26
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaef4b11e96c043407016e07088bbd140d4a25486aa3dd66ca4ba81bd4488f006
 description: |-
@@ -51,3 +101,27 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaef4b11e96c043407016e07088bbd140d4a25486aa3dd66ca4ba81bd4488f006
+- at: 2026-12-27T02:42:17.044437+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1953"]}'
+- at: 2026-12-27T02:42:23.579645+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1954"]}'
+- at: 2026-12-27T02:42:35.824891+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-1423"]}'
+- at: 2026-12-27T02:42:54.335640+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

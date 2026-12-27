@@ -58,6 +58,16 @@ impl SprintReassignmentInfo {
     }
 }
 
+/// Refuse a membership change of a sprint or release without tickets, in
+/// plain words: `selecting` when a query or filter was there to pick them, so
+/// that a selection without matches isn't told to give one (DEV-1947).
+pub fn ensure_tasks_chosen(tasks: &[String], selecting: bool) -> Result<(), String> {
+    if !tasks.is_empty() {
+        return Ok(());
+    }
+    Err(if selecting { "No ticket matches the selection." } else { "Provide at least one task identifier via arguments or --select filters." }.to_string())
+}
+
 /// Refuse a change that would put a soft-deleted task, or an archived one
 /// without the force guard, into a sprint (DEV-1669). [`assign_tasks`] checks
 /// this itself; a caller that writes something before it, such as the cleanup
@@ -519,8 +529,8 @@ pub fn resolve_task_identifier(storage: &Storage, raw: &str) -> LoTaRResult<Stri
     }
 }
 
-/// Whether a leading positional token, followed by task tokens, names the
-/// sprint: a keyword, `#N` always, or a bare `N` when sprint #N exists. A
+/// Whether a leading positional token, followed by task tokens or a
+/// selection, names the sprint: a keyword, `#N` always, or a bare `N` when sprint #N exists. A
 /// sprint wins over a task with the same number (DEV-1221).
 pub fn likely_sprint_reference(records: &[SprintRecord], token: &str) -> bool {
     let trimmed = token.trim();

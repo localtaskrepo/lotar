@@ -190,6 +190,7 @@ fn assign(args: &ReleaseAssignArgs, project: Option<&str>, action: ReleaseAssign
     tasks.extend(crate::cli::handlers::sprint::select_task_ids(&args.select, &storage, &resolver, &config)?);
     tasks.sort();
     tasks.dedup();
+    crate::services::sprint_assignment::ensure_tasks_chosen(&tasks, args.select.is_active())?;
     let body = ReleaseAssignmentRequest { release: ReleaseSelector::Reference(reference.clone()), tasks: tasks.clone(), query: None };
     let path = format!("/api/releases/{}", action.as_str());
     let outcome: ReleaseAssignmentResponse = write(root, renderer, &path, &body, || {

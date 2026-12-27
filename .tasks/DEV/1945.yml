@@ -1,16 +1,16 @@
 title: lotar config set prints validation warnings with the sign twice (⚠️  ⚠️)
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T01:41:27.855672+00:00
-modified: 2026-12-27T02:12:15.234422+00:00
+modified: 2026-12-27T02:41:32.513857+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1941
   - DEV-1937
+  - DEV-1523
 comments:
 - date: 2026-12-27T01:55:48.288536+00:00
   author: claude
@@ -61,9 +61,62 @@ comments:
     - command: npm run test:changed
       result: passed
   job: job-20261227T015609.853Z-4
+- date: 2026-12-27T02:40:35.454182+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1945` is in `main`.
+
+    - Left `bd2d7a699db8` out of the rebase: an old copy of a commit that `main` has amended
+    - Rebased `agent/DEV-1945` onto `main` (`25f466747dbc`): `e58e9671c076`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 17 min on `e58e9671c076`: https://github.com/localtaskrepo/lotar/actions/runs/52043996356
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1945` onto `main` (`d42ce7f9a729`): `8f6a97bd3821`
+    - The CI run passed on `e58e9671c076`, and the rebase onto `main` was clean: `8f6a97bd3821` landed without a new run
+    - Fast-forwarded `main` to `8f6a97bd3821`
+    - Amended the pending `.tasks` changes into the merged commit: `835758be6c55`
+    - Left pending `.tasks` changes in the working tree for the next commit:
+    ```
+    M .tasks/DEV/1942.yml
+    ?? .tasks/DEV/@attachments/dependencies-after-dark-1440.3592e69888328a74c00f1cd784da2dfb.png
+    ?? .tasks/DEV/@attachments/dependencies-after-dark-1920.008ba628f643abc8416cdcef2bec7620.png
+    ?? .tasks/DEV/@attachments/dependencies-after-dark-390.078053eb8d6ecf94846fa2a84d0ede97.png
+    ?? .tasks/DEV/@attachments/dependencies-after-light-1440.a9d6328d2f2492e7bd0d0b48b3790a4a.png
+    ?? .tasks/DEV/@attachments/dependencies-after-light-1920.35b9e452faf7e4f55e9afd4899da947e.png
+    ?? .tasks/DEV/@attachments/dependencies-after-light-390.c59e27e6adefa7ca48a1e27e62798c4d.png
+    ?? .tasks/DEV/@attachments/dependencies-before-dark-1440.257b90b11ba654adf384033580dcb1e7.png
+    ?? .tasks/DEV/@attachments/dependencies-before-dark-1920.17fecf6beaa6a73fd5df36a445c19402.png
+    ?? .tasks/DEV/@attachments/dependencies-before-dark-390.94a64998b1ad1e3fc0778176956dbe97.png
+    ```
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 835758be6
+      what: DEV-1945 lotar config set prints validation warnings with the sign twice (⚠️  ⚠️)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52043996356, on `e58e9671c076` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52043996356, on `e58e9671c076` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52043996356, on `e58e9671c076` before a clean rebase'
+- date: 2026-12-27T02:41:22.116396+00:00
+  author: automation
+  text: DEV-1945 is on main (`@localtaskrepo/lotar` at `835758be6`, `step lotar` at `835758be6`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 835758be6c55c09ebd91b070e51517a519d7f17d
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A95a3708d3264835d240af2aba1a3774675ff75a0096e71444528f60d4a631346
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7346347e3b638b27e6d4e6fbb888cfaacfa50a9b5a0032b7d4bafd10af2bf3ec
+releases:
+- 34
 description: |-
   `lotar config set` prints each validation warning with its sign twice. DEV-1937 fixes the same in `lotar init`; its branch (`662391111`) doesn't touch `config set`. Found in the spare pass DEV-1941 with `0.18.0-next.50`.
 
@@ -145,5 +198,44 @@ history:
     new: '@merge'
   - field: tags
     old: cli, spare, review-passed
+    new: cli, spare
+- at: 2026-12-27T02:40:36.667649+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, live-pending
+- at: 2026-12-27T02:41:21.131120+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T02:41:23.562062+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T02:41:24.915915+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-pending
+    new: cli, spare, live-closing
+- at: 2026-12-27T02:41:26.802263+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T02:41:31.021606+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T02:41:32.513857+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-closing
     new: cli, spare
 fix_provider: claude

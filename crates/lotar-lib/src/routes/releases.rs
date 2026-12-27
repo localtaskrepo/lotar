@@ -200,6 +200,10 @@ fn assign(req: &HttpRequest, action: ReleaseAssignmentAction) -> HttpResponse {
         Ok(tasks) => tasks,
         Err(error) => return bad_request(error.to_string()),
     };
+    let selecting = body.query.as_deref().is_some_and(|query| !query.trim().is_empty());
+    if let Err(message) = crate::services::sprint_assignment::ensure_tasks_chosen(&tasks, selecting) {
+        return map_lotar_error(LoTaRError::ValidationError(message));
+    }
     match ReleaseService::assign(&mut storage, &body.release.as_reference(), &tasks, action) {
         Ok(outcome) => {
             let payload = ReleaseAssignmentResponse {

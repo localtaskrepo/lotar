@@ -1,0 +1,74 @@
+title: lotar assignee <ID> none assigns the ticket to a person named none instead of saying how to unassign it
+status: InProgress
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T02:42:22.873138+00:00
+modified: 2026-12-27T02:44:40.914378+00:00
+effort: 2.25pt
+relationships:
+  related:
+  - DEV-1952
+  - DEV-1653
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7fc2a18c15e12aed273931f4f3f12ec379853605c101195b2ee7b34def471ac6
+description: |-
+  `lotar assignee 12 none` doesn't unassign the ticket. It assigns it to a person named `none`, prints a success line and adds `none` to the project's members. The same happens with `unassigned`, the word `lotar list` itself prints for a ticket without an assignee. Found in the spare pass DEV-1952.
+
+  **Why it matters:** the ticket then counts as assigned, so `lotar list assignee:__none__` misses it.
+
+  **Seen** (`0.18.0-next.51`, scratch workspace):
+
+  - `lotar assignee 1 none`: `assignee changed: bob -> none`, exit 0. Likewise `lotar add --assignee none`, `lotar status 1 InProgress --assignee none` and `lotar task edit 1 --assignee none`.
+  - `POST /api/tasks/update` with `"assignee":"none"`: saved.
+  - `__none__`, the value the list filter takes, is refused, but the error doesn't name `--clear`.
+
+  **In real use:** the ticket histories here record `none` 60 times and `unassigned` 3 times as the new assignee, in 23 tickets, mostly by `triage`; the last one was on 2026-12-06. `none` and `unassigned` are still in the `members` of DEV and STD. No ticket has either as its assignee now.
+
+  ## Proposal
+
+  Refuse these words with an error that says how to clear the field, instead of guessing that clearing was meant. The one check for all surfaces is `PersonCheck` in `crates/lotar-tasks/src/services/task_validation.rs` (DEV-1653).
+
+  ## Done when
+
+  - [ ] Failing tests come first: CLI, REST and MCP, for create and update.
+  - [ ] `none`, `unassigned` and `__none__`, in any letter case and with spaces around them, are refused as a new assignee or reporter. Nothing is saved then, neither the ticket nor `members`: exit 1 in the CLI, 400 `INVALID_ARGUMENT` in REST, invalid params in MCP.
+  - [ ] The refusal wins over `members`: a project that lists `none` there, as DEV does, refuses it too.
+  - [ ] The CLI error for an assignee names `--clear`; REST and MCP say that an empty value or `null` clears the field on update.
+  - [ ] A ticket that already holds such a name still loads, and an update that sends it back unchanged passes, so other edits aren't blocked.
+  - [ ] Clearing with `--clear`, `""` and `null` works as before, and so does the list filter `assignee:__none__`.
+  - [ ] Sync pulls keep saving the names a remote gives.
+  - [ ] `docs/help/assignee.md` names the refused words.
+  - [ ] `none` and `unassigned` are gone from `members` in `.tasks/DEV/config.yml`, if no ticket has them as assignee or reporter then.
+tags:
+- cli
+- spare
+history:
+- at: 2026-12-27T02:42:26.664555+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt
+- at: 2026-12-27T02:42:42.305864+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: cli
+    new: cli, spare
+- at: 2026-12-27T02:42:42.448513+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T02:44:39.583911+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T02:44:40.914378+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7fc2a18c15e12aed273931f4f3f12ec379853605c101195b2ee7b34def471ac6

@@ -115,6 +115,12 @@ pub struct SprintOrderArgs {
 }
 
 impl TaskSelectionArgs {
+    /// Whether a selection flag was passed, also an empty `--select`, which
+    /// selects nothing.
+    pub fn is_given(&self) -> bool {
+        !self.select.is_empty() || self.is_active()
+    }
+
     pub fn is_active(&self) -> bool {
         self.select.iter().any(|q| !q.trim().is_empty())
             || !self.status.is_empty()

@@ -436,6 +436,7 @@ fn membership_request(req: &JsonRpcRequest) -> Result<MembershipRequest, Box<Jso
         tasks.extend(selected);
         tasks.sort();
         tasks.dedup();
+        sprint_assignment::ensure_tasks_chosen(&tasks, true).map_err(|message| Box::new(err(id(), -32602, &message, None)))?;
     }
     let sprint_ref = parse_sprint_reference(&req.params).map_err(|msg| Box::new(err(id(), -32602, msg, None)))?;
     Ok(MembershipRequest { storage, records, cleanup_missing, tasks, sprint_ref })

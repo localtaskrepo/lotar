@@ -74,7 +74,7 @@ When several release files share a label, naming it is an error that lists them 
 - `lotar release remove <release> [<task-id>...] [--select '<query>']` — takes the release off the tickets.
 - `lotar release backlog [<query>...] [--project <prefix>] [--limit N]` — open tickets that are in no release, narrowed with the [search syntax](./list.md#filters-in-the-query). A `--project` that names no project is an error (exit code 1) that lists the existing ones.
 
-`--select` picks tickets with the same search syntax as `lotar list`, and the `--select-status`, `--select-tag`, `--select-priority`, `--select-type` and `--select-project` flags work as for [`lotar sprint add`](./sprints.md). Each membership change is an ordinary ticket update: it is recorded in the ticket's history and runs automation. Only a release delete's changes to archived and deleted tickets run no rule.
+`--select` picks tickets with the same search syntax as `lotar list`, and the `--select-status`, `--select-tag`, `--select-priority`, `--select-type` and `--select-project` flags work as for [`lotar sprint add`](./sprints.md). A selection that finds no ticket, with none named, changes nothing and exits with code 1. Each membership change is an ordinary ticket update: it is recorded in the ticket's history and runs automation. Only a release delete's changes to archived and deleted tickets run no rule.
 
 A ticket can still name a release that is gone, for example because its file was removed by hand. `add` and `remove` drop that ID when they change the ticket. Naming a release that doesn't exist is an error.
 

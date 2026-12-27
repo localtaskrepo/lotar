@@ -1,26 +1,102 @@
 title: 'Dependencies page: Sort by shows blank for malformed sort_by=custom: with empty field name'
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: antigravity
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-27T01:41:12.586675+00:00
-modified: 2026-12-27T02:36:04.500686+00:00
+modified: 2026-12-27T02:44:38.282222+00:00
 effort: 2.25pt
 relationships:
   depends_on:
   - DEV-1938
   related:
   - DEV-1938
+comments:
+- date: 2026-12-27T02:40:31.902257+00:00
+  author: claude
+  text: |-
+    "Sort by" on the Dependencies page now shows `custom:` when the URL has `sort_by=custom:` without a field name; before, the box was blank.
+
+    - `view/pages/Dependencies.vue`: the active sort joins the custom fields only when it names a field. One line changed.
+    - `custom:` followed by spaces also reads `custom:`, because a browser drops trailing spaces in an option. The graph still shows the server's error.
+    - Tests first: the `custom:` and `custom:   ` cases in `Dependencies.spec.ts` failed before the fix and pass now. A `field:` case, which already worked, is covered too.
+    - Browser check on a sample project: both cases show `custom:`, no sideways scroll at 390 px. Lighthouse not run: no control was added or renamed.
+    - No overlap with `main`, and no other running thread in the project.
+
+    Screenshots (`sort_by=custom:`):
+
+    - [dependencies-after-dark-1440](attachment:dependencies-after-dark-1440.3592e69888328a74c00f1cd784da2dfb.png)
+    - [dependencies-after-dark-1920](attachment:dependencies-after-dark-1920.008ba628f643abc8416cdcef2bec7620.png)
+    - [dependencies-after-dark-390](attachment:dependencies-after-dark-390.078053eb8d6ecf94846fa2a84d0ede97.png)
+    - [dependencies-after-light-1440](attachment:dependencies-after-light-1440.a9d6328d2f2492e7bd0d0b48b3790a4a.png)
+    - [dependencies-after-light-1920](attachment:dependencies-after-light-1920.35b9e452faf7e4f55e9afd4899da947e.png)
+    - [dependencies-after-light-390](attachment:dependencies-after-light-390.c59e27e6adefa7ca48a1e27e62798c4d.png)
+    - [dependencies-before-dark-1440](attachment:dependencies-before-dark-1440.257b90b11ba654adf384033580dcb1e7.png)
+    - [dependencies-before-dark-1920](attachment:dependencies-before-dark-1920.17fecf6beaa6a73fd5df36a445c19402.png)
+    - [dependencies-before-dark-390](attachment:dependencies-before-dark-390.94a64998b1ad1e3fc0778176956dbe97.png)
+    - [dependencies-before-light-1440](attachment:dependencies-before-light-1440.725c182330eeeac3bf408b1a1e123594.png)
+    - [dependencies-before-light-1920](attachment:dependencies-before-light-1920.98b0e738f16edb923023e992ff3cb08f.png)
+    - [dependencies-before-light-390](attachment:dependencies-before-light-390.fdb54f287d56fe97297e918dedb91270.png)
+  report:
+    commits:
+    - hash: 6c196b6fd
+      what: 'Sort by shows a custom: sort without a field name as written'
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261227T023124.321Z-21
+- date: 2026-12-27T02:41:05.179374+00:00
+  author: automation
+  text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
+  job: job-20261227T024042.867Z-34
+- date: 2026-12-27T02:44:18.532974+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Checked commit `6c196b6fd` (`view/pages/Dependencies.vue:410`, `view/__tests__/Dependencies.spec.ts:353-355`) against `DEV-1942`, `DEV-1938`, and `view/utils/taskSort.ts`: gating `fields.add(...)` on `normalizeSortBy(active)?.startsWith('custom:')` keeps malformed `custom:` / `custom:   ` out of `fieldLabels` so the fallback option renders `custom:` instead of blank, while valid custom sorts and `field:` still behave as expected.
+    - Reran `npm run lint:agent` and `npm run test:changed` (2 UI unit specs / 48 tests, 7 smoke specs / 28 tests) after `node ~/Development/standards/scripts/worktree.ts create`: all passed; worktree is clean.
+    - UI review: inspected all 12 attached before/after screenshots (light/dark at 1920, 1440, 390 px) and captured and inspected 6 fresh after screenshots from this worktree on a seeded `DEMO` workspace (`sort_by=custom:` and `sort_by=custom:%20%20%20`). Both show `custom:` in the directly reachable "Sort by" control, the graph shows the server error, and `scrollWidth` is 390 at 390 px.
+  report:
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: merge runs them
+    next: Merge agent/DEV-1942 into main
+  job: job-20261227T024108.171Z-36
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac824ff5de7aeea60a03f73b475001e9bb7fef40c9b36656b5eff2ce2f7c5e513
+- attachment: dependencies-after-dark-1440.3592e69888328a74c00f1cd784da2dfb.png
+- attachment: dependencies-after-dark-1920.008ba628f643abc8416cdcef2bec7620.png
+- attachment: dependencies-after-dark-390.078053eb8d6ecf94846fa2a84d0ede97.png
+- attachment: dependencies-after-light-1440.a9d6328d2f2492e7bd0d0b48b3790a4a.png
+- attachment: dependencies-after-light-1920.35b9e452faf7e4f55e9afd4899da947e.png
+- attachment: dependencies-after-light-390.c59e27e6adefa7ca48a1e27e62798c4d.png
+- attachment: dependencies-before-dark-1440.257b90b11ba654adf384033580dcb1e7.png
+- attachment: dependencies-before-dark-1920.17fecf6beaa6a73fd5df36a445c19402.png
+- attachment: dependencies-before-dark-390.94a64998b1ad1e3fc0778176956dbe97.png
+- attachment: dependencies-before-light-1440.725c182330eeeac3bf408b1a1e123594.png
+- attachment: dependencies-before-light-1920.98b0e738f16edb923023e992ff3cb08f.png
+- attachment: dependencies-before-light-390.fdb54f287d56fe97297e918dedb91270.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad7ab658ab3a32ebea503872de26689986945efc29b0c463be0e0732b0070cd2b
 description: |-
   In `view/pages/Dependencies.vue`, `sortOptions` checks `if (active.startsWith('custom:')) fields.add(active.slice('custom:'.length))`. When the URL has a malformed `sort_by=custom:` (or `sort_by=custom:   `), `normalizeSortBy` returns `null`, `activeSort` keeps `'custom:'`, and `sortOptions` adds an empty field name `''` to `fieldLabels`, producing a blank `<option>` label instead of showing `'custom:'` as written.
 
   ## Done when
 
-  - [ ] `sort_by=custom:` (and whitespace-only `custom:   `) shows as written in "Sort by" instead of blank.
-  - [ ] Covered by a test in `view/__tests__/Dependencies.spec.ts`.
+  - [x] `sort_by=custom:` (and whitespace-only `custom:   `) shows as written in "Sort by" instead of blank.
+  - [x] Covered by a test in `view/__tests__/Dependencies.spec.ts`.
 tags:
 - web-ui
 - ui
@@ -58,3 +134,107 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac824ff5de7aeea60a03f73b475001e9bb7fef40c9b36656b5eff2ce2f7c5e513
+- at: 2026-12-27T02:40:20.337295+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-after-dark-1440.3592e69888328a74c00f1cd784da2dfb.png
+- at: 2026-12-27T02:40:20.491245+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-after-dark-1920.008ba628f643abc8416cdcef2bec7620.png
+- at: 2026-12-27T02:40:20.641582+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-after-dark-390.078053eb8d6ecf94846fa2a84d0ede97.png
+- at: 2026-12-27T02:40:20.804662+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-after-light-1440.a9d6328d2f2492e7bd0d0b48b3790a4a.png
+- at: 2026-12-27T02:40:20.980557+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-after-light-1920.35b9e452faf7e4f55e9afd4899da947e.png
+- at: 2026-12-27T02:40:21.136147+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-after-light-390.c59e27e6adefa7ca48a1e27e62798c4d.png
+- at: 2026-12-27T02:40:21.281108+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-before-dark-1440.257b90b11ba654adf384033580dcb1e7.png
+- at: 2026-12-27T02:40:21.439689+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-before-dark-1920.17fecf6beaa6a73fd5df36a445c19402.png
+- at: 2026-12-27T02:40:21.600533+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-before-dark-390.94a64998b1ad1e3fc0778176956dbe97.png
+- at: 2026-12-27T02:40:21.753419+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-before-light-1440.725c182330eeeac3bf408b1a1e123594.png
+- at: 2026-12-27T02:40:21.902480+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-before-light-1920.98b0e738f16edb923023e992ff3cb08f.png
+- at: 2026-12-27T02:40:22.052106+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-before-light-390.fdb54f287d56fe97297e918dedb91270.png
+- at: 2026-12-27T02:40:22.343598+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+- at: 2026-12-27T02:40:42.294689+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-27T02:41:07.381116+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-27T02:41:22.325557+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad7ab658ab3a32ebea503872de26689986945efc29b0c463be0e0732b0070cd2b
+- at: 2026-12-27T02:44:18.985157+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: web-ui, ui, spare
+    new: web-ui, ui, spare, review-passed
+- at: 2026-12-27T02:44:38.282222+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: web-ui, ui, spare, review-passed
+    new: web-ui, ui, spare
+fix_provider: claude

@@ -478,6 +478,7 @@ fn assignment_tasks(
         tasks.extend(selected.into_iter().filter(|id| super::hub::request_owns_task(id)));
         tasks.sort();
         tasks.dedup();
+        sprint_assignment::ensure_tasks_chosen(&tasks, true).map_err(|message| map_lotar_error(LoTaRError::ValidationError(message)))?;
     }
     Ok(tasks)
 }

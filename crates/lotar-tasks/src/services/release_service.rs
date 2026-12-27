@@ -419,9 +419,7 @@ impl ReleaseService {
             LoTaRError::ValidationError(_) => LoTaRError::Message(error.to_string()),
             error => error,
         };
-        if tasks.is_empty() {
-            return Err(LoTaRError::ValidationError("Provide at least one task identifier via arguments or --select filters.".to_string()));
-        }
+        crate::services::sprint_assignment::ensure_tasks_chosen(tasks, false).map_err(LoTaRError::ValidationError)?;
         let record = Self::resolve(&storage.root_path, reference).map_err(in_full)?;
         // The ticket's releases after the action; `None` when it stays as it is.
         let wanted = |storage: &Storage, task_id: &str| -> LoTaRResult<Option<Vec<u32>>> {
