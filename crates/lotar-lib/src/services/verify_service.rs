@@ -10,6 +10,7 @@
 //! is judged by what the commit will hold.
 
 use crate::config::resolution::default_priority_is_set;
+use crate::config::unknown_keys::unknown_keys;
 use crate::config::validation::errors::{ValidationError, ValidationResult};
 use crate::config::validation::{ConfigValidator, ValidationSeverity};
 use crate::storage::TaskId;
@@ -122,7 +123,10 @@ fn config_findings(tasks_dir: &Path) -> Result<Vec<VerifyFinding>, String> {
     let global_path = crate::utils::paths::global_config_path(tasks_dir);
     let global = match std::fs::read_to_string(&global_path) {
         Ok(content) => match crate::config::normalization::parse_global_from_yaml_str(&content) {
-            Ok(config) => Some(config),
+            Ok(config) => {
+                findings.extend(unknown_key_findings("global", &content, true));
+                Some(config)
+            }
             Err(e) => {
                 findings.push(error("global", "unparsable", format!("Cannot parse {}: {e}", global_path.display())));
                 None
@@ -172,6 +176,7 @@ fn config_findings(tasks_dir: &Path) -> Result<Vec<VerifyFinding>, String> {
         };
         match crate::config::normalization::parse_project_from_yaml_str(&project, &content) {
             Ok(config) => {
+                findings.extend(unknown_key_findings(&project, &content, false));
                 add(&mut findings, &project, validator.validate_project_config(&config));
                 add(&mut findings, &project, validator.check_prefix_conflicts_for_existing(&project));
             }
@@ -212,6 +217,11 @@ fn automation_findings(findings: &mut Vec<VerifyFinding>, tasks_dir: &Path, proj
             format!("Cannot read the automation rules: {e}"),
         )),
     }
+}
+
+/// The keys of a config file lotar doesn't read (DEV-2028).
+fn unknown_key_findings(location: &str, content: &str, is_global: bool) -> impl Iterator<Item = VerifyFinding> {
+    unknown_keys(content, is_global).into_iter().map(move |key| config_issue(location, &key.into()))
 }
 
 fn config_issue(location: &str, issue: &ValidationError) -> VerifyFinding {

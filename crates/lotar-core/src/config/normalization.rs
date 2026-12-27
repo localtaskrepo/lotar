@@ -555,6 +555,26 @@ const PROJECT_LAYOUT: &[Key<ProjectConfig>] = &[
     Field("auth_profiles"),
 ];
 
+/// The flat fields a global or project config file is read into, the
+/// registered section's left out: the layouts name every one of them.
+pub(crate) fn layout_fields(is_global: bool) -> std::collections::BTreeSet<&'static str> {
+    if is_global { GLOBAL_LAYOUT.iter().flat_map(top_keys).collect() } else { PROJECT_LAYOUT.iter().flat_map(top_keys).collect() }
+}
+
+/// The serialized keys a layout entry is read from.
+fn top_keys<C>(key: &Key<C>) -> Vec<&'static str> {
+    let path = match key {
+        Field(path) | NotBlank(path) => *path,
+        Port => "server.port",
+        // Tags, custom fields and their properties.
+        Joined(_) => return vec!["tags", "tag_properties", "custom_fields", "custom_field_properties"],
+        // Its owner names them (`ConfigSection::file_fields`).
+        Section => return Vec::new(),
+    };
+    let flat = crate::config::fields::flat_for_alias(path).or_else(|| crate::config::fields::lookup(path).map(|meta| meta.flat));
+    vec![flat.unwrap_or_else(|| path.split('.').next().unwrap_or_default())]
+}
+
 /// The nested YAML of `cfg` laid out by `layout`, leaving out values equal to
 /// those of `defaults`; `section` is the registered section's part.
 fn canonical_mapping<C: serde::Serialize>(cfg: &C, defaults: &C, layout: &[Key<C>], section: &[&'static str], pin_port: bool) -> serde_yaml_ng::Mapping {
@@ -658,22 +678,8 @@ mod layout_tests {
     use super::*;
     use crate::config::resolution::merge_golden_tests::{global_layer, project_layer};
 
-    /// The serialized key a layout path is read from.
-    fn top_key<C>(key: &Key<C>) -> Vec<String> {
-        let path = match key {
-            Field(path) | NotBlank(path) => *path,
-            Port => "server.port",
-            // Tags, custom fields and their properties.
-            Joined(_) => return ["tags", "tag_properties", "custom_fields", "custom_field_properties"].map(String::from).to_vec(),
-            // The registered section's: none in core's tests.
-            Section => return Vec::new(),
-        };
-        let flat = crate::config::fields::flat_for_alias(path).or_else(|| crate::config::fields::lookup(path).map(|meta| meta.flat));
-        vec![flat.map_or_else(|| path.split('.').next().unwrap_or_default().to_string(), String::from)]
-    }
-
     fn uncovered<C: serde::Serialize>(configs: &[C], layout: &[Key<C>]) -> Vec<String> {
-        let covered: Vec<String> = layout.iter().flat_map(top_key).collect();
+        let covered: Vec<&str> = layout.iter().flat_map(top_keys).collect();
         let mut missing: Vec<String> = configs
             .iter()
             .filter_map(|cfg| match serde_yaml_ng::to_value(cfg) {
@@ -681,7 +687,7 @@ mod layout_tests {
                 _ => None,
             })
             .flat_map(|map| map.into_iter().filter_map(|(key, _)| key.as_str().map(String::from)))
-            .filter(|key| !covered.contains(key))
+            .filter(|key| !covered.contains(&key.as_str()))
             .collect();
         missing.sort();
         missing.dedup();

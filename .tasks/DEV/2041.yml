@@ -1,15 +1,17 @@
 title: 'lotar scan skips source files that aren''t UTF-8 without saying so: their TODOs are missing and verify passes'
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T08:50:32.627724+00:00
-modified: 2026-12-27T08:51:05.742923+00:00
+modified: 2026-12-27T09:09:58.034255+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2038
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A36ac22d9457ff44b9c1e5a341853e6def68708d5263948bd249655087b6f7135
 description: |-
   `lotar scan` skips a source file that isn't valid UTF-8 without a word. One Latin-1 `é` in a comment, common in older C, C# or PHP code, hides every TODO in that file, and the scan still says `No TODO comments found` with exit code 0.
 
@@ -49,3 +51,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T09:09:56.579196+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T09:09:58.034255+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A36ac22d9457ff44b9c1e5a341853e6def68708d5263948bd249655087b6f7135

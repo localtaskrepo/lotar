@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T07:42:03.285030+00:00
-modified: 2026-12-27T08:49:54.030395+00:00
+modified: 2026-12-27T09:08:31.959631+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -103,6 +103,7 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A04d13cc01e3e9e6764b7091337e5b61d6a6cbbe099711cf77ac969cfadd370d5
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acc3dcc8509af803fd97daab95fc9d17df9a86a66b587192f3cdd4de133461696
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A159bdc1b96535ef5ead1eaaf2650286adb3e53a89772d1105e8460db72fa401d
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A459bb009518729cdd86ccf60d717ad0a85601922b4673e6782c76a8fcb3db9ad
 description: |-
   The web UI hangs in the sixth tab of one browser when `lotar serve` is opened directly (`http://127.0.0.1:<port>`). Each tab keeps its own event stream (`/api/events`) open. Browsers allow six connections per host over HTTP/1.1, so five streams leave one and the sixth takes the last: every other request then waits.
 
@@ -243,4 +244,9 @@ history:
   - field: assignee
     old: '@merge'
     new: '@fix'
+- at: 2026-12-27T09:08:31.959631+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A459bb009518729cdd86ccf60d717ad0a85601922b4673e6782c76a8fcb3db9ad
 fix_provider: claude

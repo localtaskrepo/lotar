@@ -34,6 +34,7 @@ pub mod resolution;
 pub mod section;
 pub mod source_labels;
 pub mod types;
+pub mod unknown_keys;
 pub mod validation;
 pub mod write_hook;
 pub mod yaml_patch;

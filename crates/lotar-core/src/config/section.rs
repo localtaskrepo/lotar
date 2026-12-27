@@ -23,6 +23,7 @@ use crate::config::env_overrides::EnvOverrideDefinition;
 use crate::config::fields::ConfigFieldMeta;
 use crate::config::resolution::LayerKeys;
 use crate::config::types::GlobalConfig;
+use crate::config::unknown_keys::Shape;
 use crate::config::validation::errors::ValidationError;
 
 /// One layer's or the resolved section value, its type known to its section only.
@@ -91,6 +92,9 @@ pub trait ConfigSection: Send + Sync {
     fn global_layout(&self) -> &'static [&'static str];
     /// Dotted keys of canonical project YAML, in the order they are written.
     fn project_layout(&self) -> &'static [&'static str];
+    /// The flat fields a global or project file's keys are read into, and
+    /// which keys their values may hold (DEV-2028).
+    fn file_fields(&self, is_global: bool) -> Vec<(&'static str, Shape)>;
     /// Last key segments of maps holding user-defined names, not config paths.
     fn name_maps(&self) -> &'static [&'static str];
     /// Struct fields whose keys a layer sets one by one: (flat field, dotted path).

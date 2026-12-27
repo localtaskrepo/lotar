@@ -108,6 +108,7 @@ Behavior:
 - `--project` expects the canonical project prefix/folder name.
 - A project whose prefix contains another project's prefix, or is contained in it (`AB` and `ABC`), or differs from one of the same length in a single character (`TEAM` and `TEAL`, from three characters on), gets a warning. `default.project` plays no part in it.
 - Each scope's automation rules file is checked too, as saving it would (see [Automation validation](./automation.md#validation)).
+- A key lotar doesn't read, in the global or the project config, gets one warning with its full path (`agent.worktree.enabledd`), and the nearest known key when one is close. A known key that only works in the other scope is named as global only or project only. The warning names the key, never its value, and the exit code stays 0. Names you choose, such as agent profiles, remotes, custom fields, tag properties and branch aliases, are not checked. Your home config is not checked for unknown keys.
 - `--errors-only` limits the report to validation errors (warnings stay hidden, in JSON too).
 - `--fix` is reserved for future automated remediation. Today it only prints guidance when errors are present—you must still edit files manually.
 
@@ -119,8 +120,9 @@ lotar config normalize [--global] [--project=PREFIX] [--write]
 ```
 Options:
 - Without `--write`, prints the canonical YAML for each target and leaves files untouched.
-  - `--format json` prints one object with `status` and `files`, a list of `{scope, prefix, path, would_change, yaml}`. `scope` is `global` or `project`, `prefix` is the project's (null for `global`), `would_change` says whether `--write` would rewrite the file, and `yaml` is the canonical YAML as a string. The list is empty when there is no config file. Warnings and errors go to stderr.
+  - `--format json` prints one object with `status` and `files`, a list of `{scope, prefix, path, would_change, unknown_keys, yaml}`. `scope` is `global` or `project`, `prefix` is the project's (null for `global`), `would_change` says whether `--write` would rewrite the file, `unknown_keys` lists the paths of the keys it would drop because lotar doesn't read them there, and `yaml` is the canonical YAML as a string. The list is empty when there is no config file. Warnings and errors go to stderr.
 - With `--write`, rewrites every targeted config and reports how many files changed. `--format json` prints one JSON message per line.
+- A key lotar doesn't read in that file is not in the canonical YAML. A warning names each one: `Would drop 'auto.identitiy' from global: ...` without `--write`, `Dropped ...` with it.
 - `--project` expects the project prefix/directory name. When omitted (and `--global` is also omitted) the command normalizes the global config plus every project directory that already contains a config file.
 - Passing `--global` alone only touches `.tasks/config.yml` if it exists.
 
@@ -217,7 +219,7 @@ Notes:
 LoTaR accepts shipped flat fields (such as `default_project`, `default_assignee`, and `server_port`), dotted keys, and nested sections in YAML. Canonical nested/dotted fields take precedence over their flat equivalents regardless of YAML key order. Conflicting dotted and nested definitions of the same path are rejected. Internally, values are canonicalized to sections such as server, default, project, members, review, issue, custom, scan, auto, sprints, and branch. Use `lotar config normalize` to rewrite files into this canonical form.
 
 - Config roots must be mappings; empty or comment-only files still mean built-in defaults. Invalid recognized field types are errors, including invalid values shadowed by another representation. Init aborts before creating project files or rewriting an existing global config when these checks fail.
-- Canonical rewrites retain supported config fields, including `agent.context_extension`, `agent.logs_dir`, and the global-only `web_ui_path`. They are not lossless YAML edits (`config set` and other writes patch the file instead, see above): comments, formatting, and unknown keys (including unknown nested keys and fields unsupported in the selected scope) are not retained. Review the normalization preview before rewriting configs containing extensions.
+- Canonical rewrites retain supported config fields, including `agent.context_extension`, `agent.logs_dir`, and the global-only `web_ui_path`. They are not lossless YAML edits (`config set` and other writes patch the file instead, see above): comments, formatting, and unknown keys (including unknown nested keys and fields unsupported in the selected scope) are not retained; the command names each key it drops. Review the normalization preview before rewriting configs containing extensions.
 
 - `lotar config normalize --write` keeps a `server.port` the file sets, also the default 8080. It writes only files that are not canonical yet and reports the others as unchanged. All files are parsed first: when one is invalid, none is written.
 - When a config file only uses built-in defaults the canonical writer produces a short comment instead of redundant YAML. Modify a value (for example `lotar config set server.port 9000 --global`) and rerun `lotar config normalize --write` to emit the corresponding section.

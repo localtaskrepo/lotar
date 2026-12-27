@@ -1,5 +1,6 @@
 use super::ConfigHandler;
 use crate::config::types::{GlobalConfig, ProjectConfig};
+use crate::config::unknown_keys::{UnknownKey, unknown_keys};
 use crate::errors::LoTaRResult;
 use crate::output::{OutputFormat, OutputRenderer};
 use crate::workspace::TasksDirectoryResolver;
@@ -28,10 +29,11 @@ impl ConfigHandler {
         if (global || project.is_none()) && global_path.exists() {
             let current = read(&global_path)?;
             let parsed = parse_global_from_yaml_str(&current)?;
+            let unknown = unknown_keys(&current, true);
             // The same rule as the write: a port the file sets stays, also the default one.
             let options = GlobalYamlOptions { explicit_server_port: crate::config::persistence::global_config_sets_server_port(tasks_dir) };
             let canonical = to_canonical_global_yaml_with(&parsed, options);
-            files.push(ConfigFile { label: "global".to_string(), path: global_path, current, canonical, parsed: Parsed::Global(Box::new(parsed)) });
+            files.push(ConfigFile { label: "global".to_string(), path: global_path, current, canonical, unknown, parsed: Parsed::Global(Box::new(parsed)) });
         }
 
         let mut prefixes: Vec<String> = Vec::new();
@@ -59,7 +61,15 @@ impl ConfigHandler {
             let current = read(&path)?;
             let parsed = parse_project_from_yaml_str(&prefix, &current)?;
             let canonical = to_canonical_project_yaml(&parsed);
-            files.push(ConfigFile { label: format!("project:{}", prefix), path, current, canonical, parsed: Parsed::Project(prefix, Box::new(parsed)) });
+            let unknown = unknown_keys(&current, false);
+            files.push(ConfigFile {
+                label: format!("project:{}", prefix),
+                path,
+                current,
+                canonical,
+                unknown,
+                parsed: Parsed::Project(prefix, Box::new(parsed)),
+            });
         }
 
         if !write && matches!(renderer.format, OutputFormat::Json) {
@@ -82,6 +92,10 @@ impl ConfigHandler {
                 renderer.emit_info(format_args!("Would normalize {} -> {}", file.label, file.path.display()));
             }
 
+            for key in file.unknown.iter().filter(|_| !write) {
+                renderer.emit_warning(format_args!("Would drop '{}' from {}: {}", key.path, file.label, key.reason));
+            }
+
             if !write {
                 renderer.emit_raw_stdout(&file.canonical);
             } else if !unchanged {
@@ -90,6 +104,9 @@ impl ConfigHandler {
                     Parsed::Project(prefix, config) => overwrite_project_config(tasks_dir, prefix, config)?,
                 }
                 renderer.emit_success(format_args!("Normalized {} -> {}", file.label, file.path.display()));
+                for key in &file.unknown {
+                    renderer.emit_warning(format_args!("Dropped '{}' from {}: {}", key.path, file.label, key.reason));
+                }
                 changed += 1;
             }
         }
@@ -107,6 +124,8 @@ struct ConfigFile {
     path: PathBuf,
     current: String,
     canonical: String,
+    /// The keys the canonical form leaves out because lotar doesn't read them.
+    unknown: Vec<UnknownKey>,
     parsed: Parsed,
 }
 
@@ -122,6 +141,7 @@ impl ConfigFile {
             "prefix": prefix,
             "path": self.path.display().to_string(),
             "would_change": self.current != self.canonical,
+            "unknown_keys": self.unknown.iter().map(|key| &key.path).collect::<Vec<_>>(),
             "yaml": self.canonical,
         })
     }

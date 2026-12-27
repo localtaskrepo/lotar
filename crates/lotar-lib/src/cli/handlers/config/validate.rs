@@ -1,5 +1,6 @@
 use super::ConfigHandler;
 use crate::config::resolution::default_priority_is_set;
+use crate::config::unknown_keys::unknown_keys;
 use crate::config::validation::errors::ValidationError;
 use crate::config::validation::{ConfigValidator, ValidationSeverity};
 use crate::errors::LoTaRResult;
@@ -17,9 +18,11 @@ impl ConfigHandler {
         errors_only: bool,
     ) -> LoTaRResult<()> {
         let global_config_path = crate::utils::paths::global_config_path(&resolver.path);
+        let mut unknown_global_keys = Vec::new();
         let global_config = if global_config_path.exists() {
             match std::fs::read_to_string(&global_config_path) {
                 Ok(content) => {
+                    unknown_global_keys = unknown_keys(&content, true);
                     crate::config::normalization::parse_global_from_yaml_str(&content).map_err(|e| format!("Failed to parse global config: {}", e))?
                 }
                 Err(e) => {
@@ -106,8 +109,8 @@ impl ConfigHandler {
         if global || project.is_none() {
             renderer.emit_info("Validating global configuration");
             checked.push("the global configuration".to_string());
-            let result = validator.validate_global_config(&global_config);
-            let mut result = result;
+            let mut result = validator.validate_global_config(&global_config);
+            unknown_global_keys.into_iter().for_each(|key| result.add_error(key.into()));
             if let Some(resolved) = resolved_base.as_ref() {
                 result.merge(validator.validate_resolved_config(resolved, || default_priority_is_set(&resolver.path, None)));
                 hints.extend(wont_do_hint(resolved, &ValidationScope::Global));
@@ -141,6 +144,7 @@ impl ConfigHandler {
 
                             let mut combined_result = result;
                             combined_result.merge(conflict_result);
+                            unknown_keys(&config_content, false).into_iter().for_each(|key| combined_result.add_error(key.into()));
 
                             if let Some(base_resolved) = resolved_base.as_ref() {
                                 match crate::config::resolution::get_project_config(base_resolved, &project_name, &resolver.path) {

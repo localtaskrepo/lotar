@@ -1,16 +1,16 @@
 title: An empty LOTAR_PROJECT makes lotar add file tickets in a new project PROJ instead of the default project
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T08:09:43.881512+00:00
-modified: 2026-12-27T08:33:19.704246+00:00
+modified: 2026-12-27T09:10:50.809260+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2026
   - DEV-2028
+  - DEV-1523
 comments:
 - date: 2026-12-27T08:19:40.603189+00:00
   author: claude
@@ -62,9 +62,48 @@ comments:
       reason: left to the merge
     next: Merge
   job: job-20261227T082000.907Z-22
+- date: 2026-12-27T09:08:11.677062+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2029` is in `main`.
+
+    - Rebased `agent/DEV-2029` onto `main` (`3ad2b6a995dd`): `795b8cbb447c`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 15 min on `795b8cbb447c`: https://github.com/localtaskrepo/lotar/actions/runs/52084233053
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2029` onto `main` (`fbc794109bf7`): `f2f41ebf0384`
+    - The CI run passed on `795b8cbb447c`, and the rebase onto `main` was clean: `f2f41ebf0384` landed without a new run
+    - Fast-forwarded `main` to `f2f41ebf0384`
+    - Amended the pending `.tasks` changes into the merged commit: `c2f06e48ef02`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: c2f06e48e
+      what: DEV-2029 An empty LOTAR_PROJECT makes lotar add file tickets in a new project PROJ instead of the default project
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52084233053, on `795b8cbb447c` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52084233053, on `795b8cbb447c` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52084233053, on `795b8cbb447c` before a clean rebase'
+- date: 2026-12-27T09:10:46.990482+00:00
+  author: automation
+  text: DEV-2029 is on main (`@localtaskrepo/lotar` at `c2f06e48e`, `step lotar` at `c2f06e48e`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: c2f06e48ef02328bd43b83178333152aa842dae0
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8840f200f296e75b65049ce68d2fe4ed0665924aaaf5c87b8c32925328642167
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad8708555383ea4e4e69795ee0cbae66ae0acd29d21e63a91d0ce7eb98e1574a1
+releases:
+- 34
 description: |-
   A `LOTAR_PROJECT` that is set but empty (common in CI, `.env` files and scripts) replaces the configured default project. `lotar add` then files the ticket in a new project named `PROJ`. Found in the spare pass DEV-2026 with `0.18.0-next.57`.
 
@@ -192,5 +231,44 @@ history:
     new: '@merge'
   - field: tags
     old: cli, spare, review-passed
+    new: cli, spare
+- at: 2026-12-27T09:08:12.733788+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, live-pending
+- at: 2026-12-27T09:10:46.665154+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T09:10:47.192230+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T09:10:47.613146+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-pending
+    new: cli, spare, live-closing
+- at: 2026-12-27T09:10:48.743276+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T09:10:50.572813+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T09:10:50.809260+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-closing
     new: cli, spare
 fix_provider: claude

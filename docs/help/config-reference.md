@@ -295,5 +295,5 @@ Nested YAML paths are not all exposed as dotted CLI mutation aliases: the sprint
 
 ## Validation
 - Values are checked against allowed enums.
-- Unknown keys are ignored or flagged during validation (see `lotar config validate`).
+- A key lotar doesn't read has no effect: every command loads the config without it and without a message, so a config written for a newer lotar still works. [`lotar config validate`](./config.md#validate) and [`lotar verify`](./verify.md) warn about each one, with its full path and the key it may stand for (`auto.identitiy`: `did you mean 'auto.identity'?`). A key set in the wrong file, such as `server.port` in a project config, gets a warning that it is global only (or project only).
 - If `scan.ticket_patterns` include invalid regex or overlapping patterns, validation will report errors/warnings.

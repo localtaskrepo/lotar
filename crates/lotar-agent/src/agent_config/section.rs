@@ -8,6 +8,7 @@ use lotar_core::config::env_overrides::{EnvOverrideDefinition, def};
 use lotar_core::config::fields::ConfigFieldMeta;
 use lotar_core::config::resolution::LayerKeys;
 use lotar_core::config::section::{ConfigSection, FileOf, SectionValue};
+use lotar_core::config::unknown_keys::Shape;
 use lotar_core::config::validation::errors::ValidationError;
 use serde_yaml_ng::Value;
 
@@ -15,6 +16,38 @@ use super::types::*;
 use super::{AgentGlobal, AgentProject, AgentResolved};
 
 struct AgentSection;
+
+/// Which keys a field's value may hold. The load already refuses an unknown
+/// key in `agent.planner`, `agent.model_prices` and `agent.providers`.
+fn value_shape(field: &str, is_global: bool) -> Shape {
+    match field {
+        "agent_instructions" => instructions_shape(),
+        "agents" => Shape::named(
+            Shape::of::<AgentProfileDetail>()
+                .with("usage_fallback", Shape::of::<AgentUsageFallback>())
+                .with("tools", Shape::of::<AgentToolsConfig>())
+                .with("mcp", Shape::of::<AgentMcpConfig>())
+                .with("instructions", instructions_shape()),
+        ),
+        "agent_worktree" if is_global => Shape::of::<AgentWorktreeConfig>(),
+        "agent_worktree" => Shape::of::<AgentWorktreeConfigOverride>(),
+        "agent_merge" => Shape::of::<AgentMergeConfig>().with("ci", Shape::of::<AgentMergeCiConfig>()),
+        "agent_memory_gate" => Shape::of::<AgentMemoryGateConfig>(),
+        "agent_disk_gate" => Shape::of::<AgentDiskGateConfig>(),
+        "agent_stall" => Shape::of::<AgentStallConfig>(),
+        "agent_provider_gate" => Shape::of::<AgentProviderGateConfig>(),
+        "agent_provider_health" => Shape::of::<AgentProviderHealthConfig>(),
+        "agent_anomaly" => Shape::of::<AgentAnomalyConfig>(),
+        "agent_job_history" => Shape::of::<AgentJobHistoryConfig>(),
+        "agent_hosts" => Shape::named(Shape::of::<AgentHostConfig>()),
+        _ => Shape::Any,
+    }
+}
+
+/// Text, or `file: <path>` ([`AgentInstructionsConfig`]).
+fn instructions_shape() -> Shape {
+    Shape::Keys(&["file"], Vec::new())
+}
 
 static SECTION: AgentSection = AgentSection;
 
@@ -296,6 +329,11 @@ impl ConfigSection for AgentSection {
 
     fn project_layout(&self) -> &'static [&'static str] {
         PROJECT_LAYOUT
+    }
+
+    fn file_fields(&self, is_global: bool) -> Vec<(&'static str, Shape)> {
+        let fields = if is_global { Shape::of::<AgentGlobal>() } else { Shape::of::<AgentProject>() };
+        fields.keys().iter().map(|field| (*field, value_shape(field, is_global))).collect()
     }
 
     fn name_maps(&self) -> &'static [&'static str] {
