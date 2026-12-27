@@ -1,11 +1,10 @@
 title: lotar init --dry-run succeeds where the real command fails, and names a default project it won't set
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-26T23:42:25.009406+00:00
-modified: 2026-12-27T00:27:43.253053+00:00
+modified: 2026-12-27T00:47:03.477576+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -15,6 +14,8 @@ relationships:
   - DEV-1927
   - DEV-1930
   - DEV-1934
+  - DEV-1523
+  - DEV-1931
 comments:
 - date: 2026-12-27T00:11:45.893858+00:00
   author: claude
@@ -60,9 +61,48 @@ comments:
     - **Reran:** `worktree.ts create` ok; `cargo nextest run --cargo-profile dev -E 'test(/^dev1928_init_dry_run_test::/) | test(/^cli_init/)'` 36 passed; `npm run lint` passed; `npm run test:changed` 4 passed.
     - **Findings:** none blocking, none minor filed.
   job: job-20261227T001234.054Z-25
+- date: 2026-12-27T00:37:31.061872+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1928` is in `main`.
+
+    - Rebased `agent/DEV-1928` onto `main` (`0c8bf0e3f1ca`): `5875fd8561dd`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 18 min on `5875fd8561dd`: https://github.com/localtaskrepo/lotar/actions/runs/52030397552
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1928` onto `main` (`b8db70c1f604`): `2cf0924d398f`
+    - The CI run passed on `5875fd8561dd`, and the rebase onto `main` was clean: `2cf0924d398f` landed without a new run
+    - Fast-forwarded `main` to `2cf0924d398f`
+    - Amended the pending `.tasks` changes into the merged commit: `ac72f3200734`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: ac72f3200
+      what: DEV-1928 lotar init --dry-run succeeds where the real command fails, and names a default project it won't set
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52030397552, on `5875fd8561dd` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52030397552, on `5875fd8561dd` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52030397552, on `5875fd8561dd` before a clean rebase'
+- date: 2026-12-27T00:42:23.257717+00:00
+  author: automation
+  text: DEV-1928 is on main (`@localtaskrepo/lotar` at `ac72f3200`, `step lotar` at `ac72f3200`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: ac72f3200734dd32a455c2f874ecbed0853388ac
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad712f30b6110a62a35bcf59c90be1d493452dfdc03353dcdcb9aa37686d87cae
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1a13ade3e611f6244c04b3b8ce24f846b2c8f0f14f1d4ec4972dcb122961e98c
+releases:
+- 34
 description: |-
   `lotar init --dry-run` (and `lotar config init --dry-run`) returns before the checks the real command makes, so it reports success for commands that fail, and names a change that doesn't happen.
 
@@ -203,4 +243,48 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1934"]}'
+- at: 2026-12-27T00:37:37.303259+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2026-12-27T00:42:20.633024+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T00:42:32.740134+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T00:42:39.338768+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-27T00:42:48.175379+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T00:43:04.457186+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T00:43:07.171105+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
+- at: 2026-12-27T00:47:03.477576+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1931"]}'
 fix_provider: claude

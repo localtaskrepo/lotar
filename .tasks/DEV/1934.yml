@@ -1,17 +1,80 @@
 title: config templates, config normalize and init --dry-run print text that isn't JSON with --format json
-status: Todo
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-27T00:27:15.181202+00:00
-modified: 2026-12-27T00:30:30.964256+00:00
+modified: 2026-12-27T00:56:53.250758+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1932
   - DEV-1928
   - DEV-1933
+comments:
+- date: 2026-12-27T00:44:34.480975+00:00
+  author: claude
+  text: |-
+    **`config templates` and `config normalize` now print one JSON object with `--format json`; `init --dry-run` already does since DEV-1928.**
+
+    - **`config templates`**: `{status, presets, templates}`, both lists of `{name, description}`. A test runs `init --dry-run` with every listed name.
+    - **`config normalize`** (without `--write`): `{status, files}`, each file `{scope, prefix, path, would_change, yaml}`. Without any config file, `files` is empty; before, it printed nothing.
+    - **`init --dry-run` and `config init --dry-run`**: no code change. DEV-1928 (`ac72f3200`) landed the JSON plan with its own test, which passes here.
+    - **Text output** is unchanged: the full `config templates` text is compared in a test that also passed before the fix.
+    - **Errors**: a failing `normalize` prints only its JSON error on stderr and exits 1 (tested).
+    - **Left as they are**: `config validate`, and `normalize --write`, which prints one JSON message per line; the docs now say so.
+    - **Tests**: `crates/lotar-lib/tests/dev1934_config_json_output_test.rs`; its three JSON tests failed before the fix. Shapes are in `docs/help/config.md`.
+    - **Overlap**: none with `main`. DEV-1933 (`fa043655e`, still merging) edits `docs/help/config.md` too, in another section. Its branch conflicts with `main` on its own, because it holds an older DEV-1928 commit.
+    - No T3 thread was running on the same files. No instruction needed a fix.
+  report:
+    commits:
+    - hash: 18f78a148
+      what: JSON output for config templates and config normalize, tests, docs
+    checks:
+    - command: 'cargo nextest run: dev1934, dev1928, config, cli_init and logging tests (195)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+  job: job-20261227T003032.800Z-24
+- date: 2026-12-27T00:56:42.513334+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Reviewed `18f78a148` against `main` at `ac72f3200`, recent file history, DEV-1932, DEV-1928 and DEV-1933. No findings or follow-ups.
+    - Checked `config/mod.rs` against the workflow parser and `config/normalize.rs` against the write path. The JSON previews match `docs/help/config.md`. Text output and line-delimited validation stay intact.
+    - `dev1934_config_json_output_test.rs` parses whole stdout, checks canonical YAML and covers exit 1 with JSON on stderr. The old handlers emitted raw bullets or YAML. `dev1928_init_dry_run_test.rs` verifies both init names, scaffolds and no writes.
+    - 260 targeted Rust tests, lint and 4 doc-link tests passed. Clean worktree.
+  report:
+    commits:
+    - hash: 18f78a148
+      what: reviewed config JSON previews, tests and docs
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^(dev1934|dev1928|config|cli_init|logging)/)'
+      result: passed
+      reason: 260 tests
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 4 doc link tests, no smoke selected
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: merge runs full suites
+    next: Merge through automation
+  job: job-20261227T004512.972Z-42
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3c623f90a97c4d3bf1f527e5a6d266df11582c74412d8a5b8f4ee2221e211d1e
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abcaf44ff3ac4215b76ba51b4b654fa3a786256f67c2ba4af4bcca582e159766e
 description: |-
   With `--format json`, three commands print lines on stdout that aren't JSON, so a script or `jq` fails on them. `docs/help/main.md` promises "structured payloads for scripts" for this flag. Found in the spare pass DEV-1932 with `0.18.0-next.50`.
 
@@ -31,14 +94,14 @@ description: |-
 
   ## Done when
 
-  - [ ] `config templates` prints one JSON object that lists every preset and template with its name and description.
-  - [ ] `config normalize` without `--write` prints one JSON object with, per file, its scope, path, whether it would change, and the canonical YAML as a string.
-  - [ ] `init --dry-run` and `config init --dry-run` print one JSON object with the planned files and scaffolds; nothing is written.
-  - [ ] A failing command still prints its JSON error on stderr and exits 1.
-  - [ ] Text output of all three stays as it is.
-  - [ ] `config validate` stays one JSON message per line, as `docs/help/config.md` describes.
-  - [ ] A test parses the whole stdout of each command as JSON, and fails before the fix.
-  - [ ] `docs/help/config.md` names the JSON shapes.
+  - [x] `config templates` prints one JSON object that lists every preset and template with its name and description.
+  - [x] `config normalize` without `--write` prints one JSON object with, per file, its scope, path, whether it would change, and the canonical YAML as a string.
+  - [x] `init --dry-run` and `config init --dry-run` print one JSON object with the planned files and scaffolds; nothing is written.
+  - [x] A failing command still prints its JSON error on stderr and exits 1.
+  - [x] Text output of all three stays as it is.
+  - [x] `config validate` stays one JSON message per line, as `docs/help/config.md` describes.
+  - [x] A test parses the whole stdout of each command as JSON, and fails before the fix.
+  - [x] `docs/help/config.md` names the JSON shapes.
 tags:
 - cli
 - spare
@@ -64,3 +127,52 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T00:40:31.784693+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T00:40:38.102223+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3c623f90a97c4d3bf1f527e5a6d266df11582c74412d8a5b8f4ee2221e211d1e
+- at: 2026-12-27T00:44:32.971284+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +8 -8 lines
+- at: 2026-12-27T00:45:05.512123+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T00:55:39.714918+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abcaf44ff3ac4215b76ba51b4b654fa3a786256f67c2ba4af4bcca582e159766e
+- at: 2026-12-27T00:56:52.582211+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, review-passed
+- at: 2026-12-27T00:56:53.250758+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, spare, review-passed
+    new: cli, spare
+fix_provider: claude

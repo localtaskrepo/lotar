@@ -1,16 +1,20 @@
 title: lotar init --global saves a default status that isn't in its list without a warning
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T00:11:07.323809+00:00
-modified: 2026-12-27T00:34:13.523120+00:00
+modified: 2026-12-27T00:38:08.220491+00:00
 effort: 2.28pt
 relationships:
+  blocks:
+  - DEV-1937
   related:
   - DEV-1928
   - DEV-1934
+  - DEV-1937
+  - DEV-1927
 comments:
 - date: 2026-12-27T00:21:54.333189+00:00
   author: claude
@@ -39,6 +43,17 @@ comments:
       reason: the merge runs them
     next: Review; land DEV-1928 (5875fd856) first
   job: job-20261227T001601.566Z-12
+- date: 2026-12-27T00:37:42.789658+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `git log main..HEAD` = `5875fd856` (DEV-1928, still Merging) + `fa043655e` (this fix); ticket, DEV-1928, DEV-1934, AGENTS.md, main's latest commits to `init/mod.rs` (`b8db70c1f` DEV-1927). The branch merges cleanly into main (`git merge-tree`). DEV-1928 should land first.
+    - **Code:** `init_global` now runs `validate_global_config` + `validate_resolved_config` on `preview_base_resolved(&cfg)`, the same pair `config validate --global` runs (`validate.rs:103-106`), before writing or planning; errors stop both the real run and `--dry-run`. Done when is met.
+    - **Manual check** with the branch build: `init --global --states Todo --default-status Foo` warns (also with `--dry-run`); `strict_members: true` + `--force --workflow agent-pipeline` fails with `Generated global configuration failed validation` and leaves `config.yml` unchanged.
+    - **Reran:** `cargo nextest run --cargo-profile dev --workspace --all-features -E 'test(/init/)'` (61 passed) and the `validate` tests (65 passed), `cargo clippy --workspace --all-targets --all-features -D warnings`, `rustfmt --check`, `prettier --check docs/help/config.md`: all passed. I didn't rerun the new tests against the code before the fix; reading the old `init_global` (no validator) shows they would fail.
+    - **Minor, filed:** [DEV-1937](https://lotar.pyxzl.net/task/DEV-1937): init prints each warning and error with its sign twice (`⚠️  ⚠️`). This comes from `report_validation`, which the project init already had; it depends on this ticket.
+  job: job-20261227T002217.173Z-20
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae281cce4cd1b9bf8f0e5401b78bbe8762ead2ca8bdeee5156c8f53509d439139
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa47f5d33874aa0e5cd6aed4f7767745db23b053bfbbda600c3313a82df44d1b6
@@ -110,4 +125,37 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa47f5d33874aa0e5cd6aed4f7767745db23b053bfbbda600c3313a82df44d1b6
+- at: 2026-12-27T00:37:20.320152+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1937"]}'
+- at: 2026-12-27T00:37:39.607021+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1937"]}'
+- at: 2026-12-27T00:37:47.316274+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1927"]}'
+- at: 2026-12-27T00:38:04.762242+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-27T00:38:08.220491+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
 fix_provider: claude

@@ -31,15 +31,53 @@ pub(crate) fn scope_project(global: bool, project: Option<&str>, resolver: &Task
 }
 
 /// The configurations of the projects a stats query covers. With `--global`
-/// the workspace's own comes first, then each project's.
+/// the workspace's own comes first, then each project's, by name.
 pub(crate) fn scope_configs(scope_project: Option<&str>, resolver: &TasksDirectoryResolver) -> LoTaRResult<Vec<ResolvedConfig>> {
     let mut configs = vec![config_for_project(&resolver.path, scope_project).map_err(|e| format!("Failed to load config: {e}"))?];
     // The counted tickets also come from the workspaces nested next to this one.
     for root in StorageLocator::candidate_task_roots(&resolver.path) {
-        let projects = list_visible_subdirs(&root).into_iter().map(|(name, _)| name);
-        configs.extend(projects.filter(|name| scope_project.is_none_or(|scope| scope == name)).filter_map(|name| config_for_project(&root, Some(&name)).ok()));
+        let mut projects: Vec<String> = list_visible_subdirs(&root).into_iter().map(|(name, _)| name).collect();
+        projects.sort();
+        configs.extend(
+            projects.into_iter().filter(|name| scope_project.is_none_or(|scope| scope == name)).filter_map(|name| config_for_project(&root, Some(&name)).ok()),
+        );
     }
     Ok(configs)
+}
+
+/// The configurations out of [`scope_configs`] whose lists apply to the
+/// counted tickets: the workspace's own only when it has no project.
+pub(crate) fn covered_configs(configs: &[ResolvedConfig]) -> &[ResolvedConfig] {
+    if configs.len() > 1 { &configs[1..] } else { configs }
+}
+
+/// One spelling for each status, priority or type, whatever the letter case
+/// in the ticket files (DEV-1930).
+#[derive(Default)]
+pub(crate) struct Spellings(HashMap<String, String>);
+
+impl Spellings {
+    /// The spellings of the covered projects' lists for `field`, the first
+    /// project's where they differ. `None` for a field without such a list.
+    pub(crate) fn configured(field: &str, scope_project: Option<&str>, resolver: &TasksDirectoryResolver) -> LoTaRResult<Option<Self>> {
+        let values: fn(&ResolvedConfig) -> Vec<&str> = match field {
+            "status" => |config| config.issue_states.values.iter().map(|value| value.as_str()).collect(),
+            "priority" => |config| config.issue_priorities.values.iter().map(|value| value.as_str()).collect(),
+            "type" => |config| config.issue_types.values.iter().map(|value| value.as_str()).collect(),
+            _ => return Ok(None),
+        };
+        let configs = scope_configs(scope_project, resolver)?;
+        let mut spellings = Self::default();
+        for value in covered_configs(&configs).iter().flat_map(values) {
+            spellings.of(value.to_string());
+        }
+        Ok(Some(spellings))
+    }
+
+    /// The spelling to count `value` under. One that isn't known yet keeps its own.
+    pub(crate) fn of(&mut self, value: String) -> String {
+        self.0.entry(value.to_ascii_lowercase()).or_insert(value).clone()
+    }
 }
 
 /// Current task snapshot for the scope (all projects when `None`).

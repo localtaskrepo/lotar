@@ -1,0 +1,40 @@
+title: 'Dependencies page: Sort by is blank when the URL sorts by a custom field'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T00:52:31.913973+00:00
+modified: 2026-12-27T00:53:21.617573+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-1936
+description: |-
+  Seen in the browser during DEV-1936: `/dependencies?sort_by=field:affects&order=asc` sorts the graph by the field, but the "Sort by" box shows nothing. Its options in `view/pages/Dependencies.vue` are a fixed list (ID, Title, Priority, Status, Due date, Created, Updated), so a custom field sort works only from the URL or a saved filter.
+
+  ## Done when
+
+  - [ ] "Sort by" shows the active sort, also for a custom field (`field:<name>`) and any other sort key the server accepts.
+  - [ ] Sorts by the project's custom fields can be chosen there; the seven existing options stay.
+  - [ ] A failing test in `Dependencies.spec.ts` comes first.
+tags:
+- web-ui
+- spare
+history:
+- at: 2026-12-27T00:52:34.128230+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-27T00:53:21.330666+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui
+    new: web-ui, spare
+- at: 2026-12-27T00:53:21.617573+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

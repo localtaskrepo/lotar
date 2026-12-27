@@ -40,7 +40,7 @@ fn group_key(by: &str, scope_project: Option<&str>, resolver: &crate::workspace:
 /// an empty result would look like "no work finished" (DEV-1784).
 fn transition_status(raw: &str, scope_project: Option<&str>, resolver: &crate::workspace::TasksDirectoryResolver) -> LoTaRResult<TaskStatus> {
     let configs = super::common::scope_configs(scope_project, resolver)?;
-    let covered = if configs.len() > 1 { &configs[1..] } else { &configs[..] };
+    let covered = super::common::covered_configs(&configs);
     let mut refused = String::new();
     for config in covered {
         match TaskStatus::parse_with_config(raw, config) {
@@ -143,6 +143,8 @@ pub(crate) fn run(
 
     let cfg = crate::config::resolution::load_and_merge_configs(Some(resolver.path.as_path())).map_err(|e| format!("Failed to load config: {}", e))?;
 
+    let mut spellings = super::common::Spellings::configured(&group_key, scope_project.as_deref(), resolver)?;
+
     // Aggregate: keep both time hours and points totals to support unit modes
     let mut agg: BTreeMap<String, Group> = BTreeMap::new();
     for (id, t) in tasks {
@@ -163,6 +165,9 @@ pub(crate) fn run(
         let mut keys = crate::utils::custom_fields::resolve_task_filter_values(&id, &t, &group_key, &cfg).unwrap_or_default();
         if group_key == "tags" {
             keys = crate::utils::tags::normalize_tags(keys);
+        }
+        if let Some(spellings) = &mut spellings {
+            keys = keys.into_iter().map(|key| spellings.of(key)).collect();
         }
         if keys.is_empty() {
             keys.push(String::new());

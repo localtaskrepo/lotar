@@ -1,15 +1,48 @@
 title: sprint list, calendar, velocity and backlog leave their list out of the JSON when it is empty
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T00:27:49.975059+00:00
-modified: 2026-12-27T00:30:42.969958+00:00
+modified: 2026-12-27T00:56:33.361695+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-1932
+comments:
+- date: 2026-12-27T00:46:14.545997+00:00
+  author: claude
+  text: |-
+    The four sprint commands now print their list as `[]` when it is empty.
+
+    - **CLI:** `sprint list` and `calendar` (`sprints`), `velocity` (`entries`), `backlog` (`tasks`). Empty `missing_sprints` and `integrity` stay left out.
+    - **REST:** `/api/sprints/list`, `/velocity` and `/backlog` send the empty list too.
+    - **MCP:** velocity uses the same payload, so it changes too; sprint list and backlog already sent `[]`. No new MCP test.
+    - **Contracts:** `docs/openapi.json` marks the three lists as required. In `view/api/types.ts`, backlog `tasks` is now always present.
+    - **Also fixed:** `view/api/types.ts` said the sprint list always has `missing_sprints`; the server leaves it out when empty, so it is optional now. One line in `recordFolders.spec.ts` follows.
+    - **Test:** `dev1935_empty_sprint_lists_test.rs` covers each command and the three routes; all 5 tests failed before the fix.
+    - **Overlap:** none, the branch is level with `main`.
+    - No guidance findings.
+  report:
+    commits:
+    - hash: 418f2ffee
+      what: always send the main sprint list, [] when empty
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run (296 sprint, REST contract and MCP schema tests)
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261227T003044.800Z-25
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3aedb243a9550dd3d212d9646f3646ea382be4ec1a7104fefd8da57119a6198a
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A31c58a1e632b75d1228f99f42b997b486ce211be2aedbcb2bb3f2248a97216aa
 description: |-
   When there is nothing to list, four sprint commands leave their list out of the JSON instead of printing `[]`. A script that reads `.sprints[]` or `.tasks[]` fails in a new project and works once there is one entry. Found in the spare pass DEV-1932 with `0.18.0-next.50`.
 
@@ -32,10 +65,10 @@ description: |-
 
   ## Done when
 
-  - [ ] The four commands always print their main list, `[]` when empty, under the same key as when it has entries.
-  - [ ] Optional extras (`missing_sprints`, `integrity`, warnings) stay left out when empty.
-  - [ ] Where REST or MCP share the payload, they print the empty list too, and `docs/openapi.json`, `crates/lotar-core/src/api_types` and `view/api/types.ts` agree with it.
-  - [ ] A test covers each of the four commands without entries, and fails before the fix.
+  - [x] The four commands always print their main list, `[]` when empty, under the same key as when it has entries.
+  - [x] Optional extras (`missing_sprints`, `integrity`, warnings) stay left out when empty.
+  - [x] Where REST or MCP share the payload, they print the empty list too, and `docs/openapi.json`, `crates/lotar-core/src/api_types` and `view/api/types.ts` agree with it.
+  - [x] A test covers each of the four commands without entries, and fails before the fix.
 
   Where the fields are: velocity `entries` in `crates/lotar-tasks/src/services/sprint_velocity.rs:98`, calendar `sprints` in `crates/lotar-tasks/src/services/sprint_reports.rs:244`, REST backlog `tasks` in `crates/lotar-core/src/api_types/sprint.rs:202`. `view/api/types.ts` already declares velocity `entries` as always present, which the server does not keep when it is empty.
 tags:
@@ -63,3 +96,34 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T00:40:59.402996+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T00:41:09.475223+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3aedb243a9550dd3d212d9646f3646ea382be4ec1a7104fefd8da57119a6198a
+- at: 2026-12-27T00:46:12.659300+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +4 -4 lines
+- at: 2026-12-27T00:46:30.913965+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T00:56:33.361695+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A31c58a1e632b75d1228f99f42b997b486ce211be2aedbcb2bb3f2248a97216aa
+fix_provider: claude

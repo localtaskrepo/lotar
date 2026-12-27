@@ -1,0 +1,39 @@
+title: lotar init prints validation warnings and errors with the sign twice (⚠️  ⚠️, ❌ ❌)
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-27T00:37:14.876552+00:00
+modified: 2026-12-27T00:37:39.607316+00:00
+effort: 2.25pt
+relationships:
+  depends_on:
+  - DEV-1933
+  related:
+  - DEV-1933
+description: |-
+  `lotar init` prints each config warning and error with its sign twice, `⚠️  ⚠️  default_status: …` and `❌ ❌ members: …`. `lotar config validate` prints one sign. Found in the review of DEV-1933 with its branch build.
+
+  **Reproduce** in a scratch workspace:
+  - `lotar init --yes --project=app --states Todo --default-status Foo` prints `⚠️  ⚠️  default_status: Default status 'Foo' not found in issue_states`.
+  - `lotar init --yes --global --states Todo --default-status Foo` (after DEV-1933) prints the same doubled sign.
+  - `lotar config validate --global` prints `⚠️  default_status: …`.
+
+  **Cause:** `report_validation` in `crates/lotar-lib/src/cli/handlers/config/init/mod.rs` passes `w.to_string()` / `e.to_string()`, which already start with the sign, to `renderer.emit_warning` / `emit_error`, which add one.
+
+  ## Done when
+  - [ ] `lotar init` (project and `--global`, also `--dry-run`) prints each validation warning and error with one sign, as `lotar config validate` does.
+  - [ ] A test that failed before the fix checks the init output.
+tags:
+- cli
+history:
+- at: 2026-12-27T00:37:33.668677+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt
+- at: 2026-12-27T00:37:39.607316+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1933"]}'

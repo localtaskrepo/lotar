@@ -1,17 +1,96 @@
 title: 'Dependency graph sorts version fields as numbers and text: 1.10 before 1.9'
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-shots'
 created: 2026-12-27T00:33:16.897496+00:00
-modified: 2026-12-27T00:34:13.429049+00:00
+modified: 2026-12-27T00:52:46.666627+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1931
+  - DEV-1938
+comments:
+- date: 2026-12-27T00:52:33.773905+00:00
+  author: claude
+  text: |-
+    The dependency graph now sorts a `type: version` field in version order, like the Tasks page.
+
+    - `view/pages/Dependencies.vue` passes its configured version fields to `view/components/DependencyGraph.vue`, which hands them to `compareTasks`. The task panel's graph has no sort choice and stays as it was.
+    - Reproduced in the browser with `sort_by=field:affects&order=asc`. Before: 1.10, 1.2.3, 1.9. After: 1.2.3, 1.9, 1.10. Same in the list and the diagram.
+    - Two tests failed before the fix and pass now: `DependencyGraph.spec.ts` (ascending and descending) and `Dependencies.spec.ts` (the page passes the fields).
+    - No overlap with `main`; merges cleanly with DEV-1931 (`96af2fb80`), which changes `taskSort.ts`.
+    - Also seen, not changed here: "Sort by" is blank for a custom field sort. Filed as a related ticket.
+    - No sideways scroll at 390 px. Lighthouse was not run: no control changed.
+
+    Screenshots (list and diagram, before and after, light and dark, 1920, 1440 and 390):
+
+    - [dependencies-after-dark-1440](attachment:dependencies-after-dark-1440.425f6ade620ab24f438ef34b5f8e92bd.png)
+    - [dependencies-after-dark-1920](attachment:dependencies-after-dark-1920.67758ba0d02e215b220c73b353306b61.png)
+    - [dependencies-after-dark-390](attachment:dependencies-after-dark-390.b662b3b1d1192b2e3918bcfca0abc7af.png)
+    - [dependencies-after-light-1440](attachment:dependencies-after-light-1440.2b5800507fd11378d0e9757ba0e691e9.png)
+    - [dependencies-after-light-1920](attachment:dependencies-after-light-1920.b97a3cda21ee0eab765783be73232d55.png)
+    - [dependencies-after-light-390](attachment:dependencies-after-light-390.8427013a1a6102a6651f64b3d1b25a50.png)
+    - [dependencies-before-dark-1440](attachment:dependencies-before-dark-1440.3ca6310d8728c97de80d6827a2c9ada8.png)
+    - [dependencies-before-dark-1920](attachment:dependencies-before-dark-1920.6e401dd4689808591bfe3bb45994fd7a.png)
+    - [dependencies-before-dark-390](attachment:dependencies-before-dark-390.bb9be8c642d8bdd3a8c8f66300bbc6f5.png)
+    - [dependencies-before-light-1440](attachment:dependencies-before-light-1440.1b12dd9925578576548027d23cafead9.png)
+    - [dependencies-before-light-1920](attachment:dependencies-before-light-1920.e019e9ae35e440b66ba6ede988c2adad.png)
+    - [dependencies-before-light-390](attachment:dependencies-before-light-390.402554a813db45892eb9fabc09c0e488.png)
+    - [dependencies-diagram-after-dark-1440](attachment:dependencies-diagram-after-dark-1440.53dfa9a94f189dd61acde7df70e36a2d.png)
+    - [dependencies-diagram-after-dark-1920](attachment:dependencies-diagram-after-dark-1920.d31d3f74471736bbe64f0712f0bb1753.png)
+    - [dependencies-diagram-after-dark-390](attachment:dependencies-diagram-after-dark-390.607db6ae2e20ead72bc41d5f217812c5.png)
+    - [dependencies-diagram-after-light-1440](attachment:dependencies-diagram-after-light-1440.dd660877af3cba8879399b095148d448.png)
+    - [dependencies-diagram-after-light-1920](attachment:dependencies-diagram-after-light-1920.9466b1459943778181517721c0cbbacf.png)
+    - [dependencies-diagram-after-light-390](attachment:dependencies-diagram-after-light-390.0ed9fcd409664b7d84f9b566b3128157.png)
+    - [dependencies-diagram-before-dark-1440](attachment:dependencies-diagram-before-dark-1440.3101b4c3a0229bde9bc73ffb0efb3e84.png)
+    - [dependencies-diagram-before-dark-1920](attachment:dependencies-diagram-before-dark-1920.b25953050fc0dc986f79bb9a3eceed58.png)
+    - [dependencies-diagram-before-dark-390](attachment:dependencies-diagram-before-dark-390.ed475a365c7e10fd8aa87d8fe99b9333.png)
+    - [dependencies-diagram-before-light-1440](attachment:dependencies-diagram-before-light-1440.41f6061fc2e44e98f5c3e4f5fe020485.png)
+    - [dependencies-diagram-before-light-1920](attachment:dependencies-diagram-before-light-1920.489656e31b04334a8cda2498087d981a.png)
+    - [dependencies-diagram-before-light-390](attachment:dependencies-diagram-before-light-390.2454d996ae80384844e11a3290b28aa2.png)
+  report:
+    commits:
+    - hash: 02e757bdf
+      what: graph sorts version fields in version order
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261227T003414.573Z-30
 references:
 - file: view/components/DependencyGraph.vue
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A593061664dcad88aa170a98d0d7ce42d2f4597a1233e9b47760be7d09c5675aa
+- attachment: dependencies-after-dark-1440.425f6ade620ab24f438ef34b5f8e92bd.png
+- attachment: dependencies-after-dark-1920.67758ba0d02e215b220c73b353306b61.png
+- attachment: dependencies-after-dark-390.b662b3b1d1192b2e3918bcfca0abc7af.png
+- attachment: dependencies-after-light-1440.2b5800507fd11378d0e9757ba0e691e9.png
+- attachment: dependencies-after-light-1920.b97a3cda21ee0eab765783be73232d55.png
+- attachment: dependencies-after-light-390.8427013a1a6102a6651f64b3d1b25a50.png
+- attachment: dependencies-before-dark-1440.3ca6310d8728c97de80d6827a2c9ada8.png
+- attachment: dependencies-before-dark-1920.6e401dd4689808591bfe3bb45994fd7a.png
+- attachment: dependencies-before-dark-390.bb9be8c642d8bdd3a8c8f66300bbc6f5.png
+- attachment: dependencies-before-light-1440.1b12dd9925578576548027d23cafead9.png
+- attachment: dependencies-before-light-1920.e019e9ae35e440b66ba6ede988c2adad.png
+- attachment: dependencies-before-light-390.402554a813db45892eb9fabc09c0e488.png
+- attachment: dependencies-diagram-after-dark-1440.53dfa9a94f189dd61acde7df70e36a2d.png
+- attachment: dependencies-diagram-after-dark-1920.d31d3f74471736bbe64f0712f0bb1753.png
+- attachment: dependencies-diagram-after-dark-390.607db6ae2e20ead72bc41d5f217812c5.png
+- attachment: dependencies-diagram-after-light-1440.dd660877af3cba8879399b095148d448.png
+- attachment: dependencies-diagram-after-light-1920.9466b1459943778181517721c0cbbacf.png
+- attachment: dependencies-diagram-after-light-390.0ed9fcd409664b7d84f9b566b3128157.png
+- attachment: dependencies-diagram-before-dark-1440.3101b4c3a0229bde9bc73ffb0efb3e84.png
+- attachment: dependencies-diagram-before-dark-1920.b25953050fc0dc986f79bb9a3eceed58.png
+- attachment: dependencies-diagram-before-dark-390.ed475a365c7e10fd8aa87d8fe99b9333.png
+- attachment: dependencies-diagram-before-light-1440.41f6061fc2e44e98f5c3e4f5fe020485.png
+- attachment: dependencies-diagram-before-light-1920.489656e31b04334a8cda2498087d981a.png
+- attachment: dependencies-diagram-before-light-390.2454d996ae80384844e11a3290b28aa2.png
 description: |-
   The dependency graph sorts a `type: version` field as ordinary values, so its cards can come in another order than the Tasks page. Found from the code during DEV-1931; not reproduced in a browser.
 
@@ -21,11 +100,12 @@ description: |-
 
   ## Done when
 
-  - [ ] The graph sorts a version field in version order, like the Tasks page.
-  - [ ] A failing test in `DependencyGraph.spec.ts` comes first.
+  - [x] The graph sorts a version field in version order, like the Tasks page.
+  - [x] A failing test in `DependencyGraph.spec.ts` comes first.
 tags:
 - web-ui
 - spare
+- ui
 history:
 - at: 2026-12-27T00:33:18.566141+00:00
   actor: claude
@@ -53,3 +133,42 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T00:46:58.566976+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T00:47:03.059733+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A593061664dcad88aa170a98d0d7ce42d2f4597a1233e9b47760be7d09c5675aa
+- at: 2026-12-27T00:52:18.391649+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dependencies-after-dark-1440.425f6ade620ab24f438ef34b5f8e92bd.png, attachment:dependencies-after-dark-1920.67758ba0d02e215b220c73b353306b61.png, attachment:dependencies-after-dark-390.b662b3b1d1192b2e3918bcfca0abc7af.png, attachment:dependencies-after-light-1440.2b5800507fd11378d0e9757ba0e691e9.png, attachment:dependencies-after-light-1920.b97a3cda21ee0eab765783be73232d55.png, attachment:dependencies-after-light-390.8427013a1a6102a6651f64b3d1b25a50.png, attachment:dependencies-before-dark-1440.3ca6310d8728c97de80d6827a2c9ada8.png, attachment:dependencies-before-dark-1920.6e401dd4689808591bfe3bb45994fd7a.png, attachment:dependencies-before-dark-390.bb9be8c642d8bdd3a8c8f66300bbc6f5.png, attachment:dependencies-before-light-1440.1b12dd9925578576548027d23cafead9.png, attachment:dependencies-before-light-1920.e019e9ae35e440b66ba6ede988c2adad.png, attachment:dependencies-before-light-390.402554a813db45892eb9fabc09c0e488.png, attachment:dependencies-diagram-after-dark-1440.53dfa9a94f189dd61acde7df70e36a2d.png, attachment:dependencies-diagram-after-dark-1920.d31d3f74471736bbe64f0712f0bb1753.png, attachment:dependencies-diagram-after-dark-390.607db6ae2e20ead72bc41d5f217812c5.png, attachment:dependencies-diagram-after-light-1440.dd660877af3cba8879399b095148d448.png, attachment:dependencies-diagram-after-light-1920.9466b1459943778181517721c0cbbacf.png, attachment:dependencies-diagram-after-light-390.0ed9fcd409664b7d84f9b566b3128157.png, attachment:dependencies-diagram-before-dark-1440.3101b4c3a0229bde9bc73ffb0efb3e84.png, attachment:dependencies-diagram-before-dark-1920.b25953050fc0dc986f79bb9a3eceed58.png, attachment:dependencies-diagram-before-dark-390.ed475a365c7e10fd8aa87d8fe99b9333.png, attachment:dependencies-diagram-before-light-1440.41f6061fc2e44e98f5c3e4f5fe020485.png, attachment:dependencies-diagram-before-light-1920.489656e31b04334a8cda2498087d981a.png, attachment:dependencies-diagram-before-light-390.2454d996ae80384844e11a3290b28aa2.png
+- at: 2026-12-27T00:52:18.814311+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+  - field: tags
+    old: web-ui, spare
+    new: web-ui, spare, ui
+- at: 2026-12-27T00:52:32.575862+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1938"]}'
+- at: 2026-12-27T00:52:46.666627+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+fix_provider: claude
