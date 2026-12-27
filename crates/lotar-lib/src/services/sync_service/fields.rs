@@ -60,6 +60,24 @@ pub(super) fn text_values_match(field: &str, a: &FieldValue, b: &FieldValue) -> 
     normalize(a) == normalize(b)
 }
 
+/// Whether two lists hold the same items. Their order doesn't count, as a push
+/// doesn't send a list for its order alone.
+pub(super) fn same_items<T: PartialEq>(a: &[T], b: &[T]) -> bool {
+    a.iter().all(|item| b.contains(item)) && b.iter().all(|item| a.contains(item))
+}
+
+/// Whether a pulled list holds the items the task has; a single value counts
+/// as a list of one.
+pub(super) fn same_custom_items(held: &CustomFieldValue, pulled: &CustomFieldValue) -> bool {
+    let serde_yaml_ng::Value::Sequence(pulled) = pulled else {
+        return false;
+    };
+    match held {
+        serde_yaml_ng::Value::Sequence(held) => same_items(held, pulled),
+        single => same_items(std::slice::from_ref(single), pulled),
+    }
+}
+
 /// Whether two values are the same number, however it is written.
 pub(super) fn same_number(a: &FieldValue, b: &FieldValue) -> bool {
     let number = |value: &FieldValue| value.to_string_value().and_then(|text| text.parse::<f64>().ok());

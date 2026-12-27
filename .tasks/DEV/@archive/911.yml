@@ -1,0 +1,252 @@
+title: Run review and triage jobs on dyson over ssh (claude/codex runners)
+status: Done
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@merge'
+created: 2026-11-26T23:14:46.615229+00:00
+modified: 2026-12-01T19:57:10.618202+00:00
+relationships:
+  depends_on:
+  - DEV-901
+  related:
+  - DEV-901
+  - DEV-931
+  - DEV-916
+  - DEV-930
+  - DEV-801
+  - DEV-920
+  - DEV-929
+  - DEV-918
+  - DEV-938
+  - DEV-977
+comments:
+- date: 2026-11-26T23:56:13.506951+00:00
+  author: automation
+  text: 'The @fix job waits for its open prerequisites: DEV-901. It starts once they are done.'
+- date: 2026-11-27T11:12:13.866105+00:00
+  author: claude
+  text: |-
+    **Done**: `host` now works on `claude` and `codex` profiles too.
+
+    - **Probe**: ssh plus `python3`, the agent program, and `npx` + CLI for the adapter (`dyson: codex is not on its PATH`)
+    - **Launch**: `ssh -T ... -- sh -lc 'cd <worktree> && exec env <env> python3 -c <guard> 10 <cmd>'`
+    - **Env**: agents.toml + profile env only, no Mac PATH or LOTAR_*
+    - **Guard**: own process group; closing stdin, SIGHUP or SIGTERM sends TERM, then KILL after 10 s; leftovers are stopped too
+    - **Host setup**: no `t3 project add` and no settings files for these runners; `mcp.lotar` uses the ssh socket bridge
+    - **Threads**: T3 thread stops apply only to t3 jobs
+    - **Tests**: fake ssh (probe, setup, launch line, stdio passthrough, TERM→KILL, leftovers)
+    - **Docs**: agent.md and config-reference.md
+  report:
+    commits:
+    - hash: 7ecdf8f50
+      what: claude/codex profiles take host; their agent runs over ssh on the host under a process-group guard
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-agent -p lotar-core
+      result: passed
+      reason: 530 tests
+    - command: cargo nextest run -p lotar-lib --test integration -E test(dev503_harness_jobs_test::)
+      result: passed
+      reason: 65 tests
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    - command: real run on dyson
+      result: not_run
+      reason: no profile has host set yet
+    next: 'Set host: dyson (and mcp.lotar if wanted) on the review/triage profiles in standards agents.yml; triage-codex once codex is signed in on dyson (LOCA-631)'
+- date: 2026-11-27T11:17:05.698285+00:00
+  author: claude
+  text: |-
+    Review: passed. `7ecdf8f50` does what "Done when" asks. One minor follow-up is filed as [DEV-931](https://lotar.pyxzl.net/task/DEV-931).
+
+    - **Read**: the diff of `main..HEAD` (7 files), the ticket, DEV-901 and its decisions, AGENTS.md, and harnessmux 0.5.0 `AgentSpec`/`launch_command`. Also the callers of `job_agent_table` and `resume_session_to_end`.
+    - **Config**: `validate_agent_hosts` accepts `t3`, `claude` and `codex` and refuses other runners and `merge`. Tested.
+    - **Probe**: `Check::Programs` asks for `python3`, the command's program, and `npx` plus `requires` for the adapter. It is cached per program list, and a refusal keeps the job on the Mac.
+    - **Launch**: `ssh -T -o ControlMaster=no -o ControlPath=none <BatchMode…> <target> -- sh -lc 'cd … && exec env … python3 -c <guard> 10 …'`. The profile's `command` wins, else `npx --yes --package=…`. The env is the table env plus the profile env, and the local `spec.env` is taken out.
+    - **Guard**: own session, then TERM and KILL after the grace on EOF, SIGHUP, SIGTERM or the agent's own exit. The exit code is passed on.
+    - **Host setup**: no `t3 project add` and no settings files. `mcp.lotar` gives the session the ssh socket bridge. The "Agent host" note covers both cases.
+    - **Reran**: `npm ci` passed. `cargo nextest run -p lotar-agent -p lotar-core -E 'test(/hosted|agent_hosts|headless|guard|probe|an_unknown_host/)'`: 29 passed. `npm run lint` passed.
+    - **Minor, filed as DEV-931**: a lotar restart mid-job resumes a hosted claude/codex session with the Mac's table (`agent_job_service.rs:2568`, `resumed_on_host` is t3 only, `attach` has `thread: true`), so the host's commits don't come back. A job waiting for an answer leaves uncommitted changes on the host. Review and triage rarely write files, so the merge can go ahead.
+- date: 2026-11-27T12:01:58.498091+00:00
+  author: automation
+  text: "lotar's merge needs the merge agent: `git merge --ff-only agent/DEV-911` in the main checkout refused: hint: Diverging branches can't be fast-forwarded, you need to either:\nhint:\nhint: \tgit merge --no-ff\nhint:\nhint: or:\nhint:\nhint: \tgit rebase\nhint:\nhint: Disable this message with \"git config set advice.diverging false\"\nfatal: Not possible to fast-forward, aborting..\n\n- Rebase onto `main` changed nothing (`7ecdf8f506e9`)\n- Waited 12 min for the machine's check lock, held by lotar's merge checks of DEV-801 in /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-801 (pid 61697), since 11:08 UTC\n- The check `npm run -s lint:agent` passed\n- The check `npm run -s test:agent` passed\n- The check `npm run -s smoke` passed\n- `main` moved on during the checks: rebasing again\n- Rebased `agent/DEV-911` onto `main` (`0ec35832b5dd`): `b8c6c6d3aba7`\n- Waited 7 min for the machine's check lock, held by lotar's merge checks of DEV-916 in /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-916 (pid 61697), since 11:29 UTC\n- The check `npm run -s lint:agent` passed\n- The check `npm run -s test:agent` passed\n- The check `npm run -s smoke` passed\n- `main` moved on during the checks: rebasing again\n- Rebased `agent/DEV-911` onto `main` (`dad3376d8781`): `0006ec48e14d`\n- Waited 7 min for the machine's check lock, held by lotar's merge checks of DEV-930 in /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-930 (pid 61697), since 11:42 UTC\n- The check `npm run -s lint:agent` passed\n- The check `npm run -s test:agent` passed\n- The check `npm run -s smoke` passed"
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+    next: The merge agent takes over in a new session
+- date: 2026-11-27T12:16:08.286355+00:00
+  author: automation
+  text: Waited 15 min for the machine's check lock, held by lotar's merge checks of DEV-920 in /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-920 (pid 61697), since 11:59 UTC; the merge agent starts now.
+- date: 2026-11-27T12:23:25.933952+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `2cbb6ec73` is on `main` and `origin/main`.
+
+    - `main` moved on (DEV-930, DEV-920): rebased cleanly onto `a6e2d9dae`
+    - `npm ci` passed, then `lint:agent`, `test:agent` and `smoke` passed on the rebased commit (smoke: 415 tests)
+    - Fast-forwarded the main checkout; other tickets' `.tasks` changes amended in (owner 2026-11-12)
+    - No rule or config files changed: no `lotar trust` needed
+    - Pushed `a6e2d9dae..2cbb6ec73`
+  report:
+    commits:
+    - hash: 2cbb6ec73
+      what: Run review and triage jobs on dyson over ssh (claude/codex runners)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A516d0b27722fd34b3ce0f2f549950eacbd305944dc80892f651586002d0fbb2f
+releases:
+- 14
+description: |-
+  Part of the owner's route B on DEV-901 (2026-11-26, INBOX-805): besides fix and research jobs in dyson's T3 Code, the profiles lotar runs through harnessmux (`review`, `review-claude`, `review-light`, `triage`, `triage-codex`) run on dyson over ssh. `merge` stays on the Mac. Builds on DEV-901's `agent.hosts`, placement, wake, worktree push/fetch/re-sign and ticket socket.
+
+  A profile's `command`/`args` already replace the adapter command (`crates/lotar-agent/src/services/agent_runner.rs` `with_profile_command`).
+
+  ## Done when
+  - [ ] Config: `host` is accepted on `t3`, `claude` and `codex` profiles; on any other runner (`command`, `copilot`, `amp`, ...) and on `merge` it is refused when the config loads, as today for `command`.
+  - [ ] Placement, hours, `max_jobs`, wake and the expected-duration rule are DEV-901's, unchanged. Before a `claude`/`codex` job goes there, the host has to answer over ssh and have `python3` and the agent's CLI (`claude` or `codex`; `npx` too when the agent runs its pinned adapter) on its login PATH; no `t3` version check for these runners. A host that fails it keeps the job on the Mac with the reason in the queue (`dyson: codex is not on its PATH`), as DEV-901's probe does.
+  - [ ] Launch: the agent runs as `ssh -T -o ControlMaster=no -o ControlPath=none <DEV-901's BatchMode/ConnectTimeout/ServerAlive options> <target> -- sh -lc 'cd <worktree> && exec env <profile env> python3 -c <guard> 10 <agent command>'`. A login shell, as DEV-901's ssh commands use, so PATH has the CLIs. `<agent command>` is the profile's own `command`/`args` when set (they win over the agent's default, and still go through ssh), else the pinned adapter as `npx --yes --package=<npm>@<version> -- <bin>`, else the table's command. The env is the agents.toml `env` and the profile's `env`; not the job's Mac-only variables (`PATH`, `LOTAR_BIN`, `LOTAR_TASKS_DIR`).
+  - [ ] Worktree and commits: DEV-901's push, worktree at the same path, bring-back and re-sign, also when the thread waits for an answer. No `t3 project add`, `.claude/settings.local.json` or `.mcp.json` for these runners: their rules and tools go through the ACP session as on the Mac.
+  - [ ] Tickets: with the profile's `mcp.lotar`, the agent gets lotar's MCP server as `python3 -c <bridge> <socket>` on dyson, connected to DEV-901's forwarded socket and the server on the Mac; never `lotar mcp` on dyson. The prompt gets DEV-901's "Agent host" note. Without `mcp.lotar` the note says to report ticket changes in the last message.
+  - [ ] Disconnect or stop: the guard starts the agent in its own process group and passes stdin/stdout through. When stdin closes (the ssh connection broke, or lotar closed or killed the session), or the guard gets SIGHUP/SIGTERM, the group gets SIGTERM, then SIGKILL after 10 s. When the agent exits by itself, what is left of its group gets the same. No T3 thread stop for these runners.
+  - [ ] A setup that fails runs the job on the Mac once a slot frees, as DEV-901 does.
+  - [ ] Tests with a fake ssh cover the launch line (profile `command` wins, adapter, env), the guard's SIGTERM-then-SIGKILL on a closed stdin, the probe for these runners and the config check; docs/help (`agent.md` "Agent hosts", `config-reference.md`) names the runners `host` works for.
+  - [ ] Out of this change: giving the standards profiles (`~/Development/standards/configs/lotar/agents.yml`) `host: dyson` and `mcp.lotar`, once DEV-901's dyson verification has run. `triage-codex` gets a host only after codex is signed in on dyson (LOCA-631; it wasn't on 2026-11-26).
+history:
+- at: 2026-11-26T23:14:47.409995+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-901"]}'
+- at: 2026-11-26T23:14:47.764707+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-26T23:15:04.121835+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-901"]}'
+- at: 2026-11-26T23:56:13.463689+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: Blocked
+- at: 2026-11-27T10:54:32.832825+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: Todo
+- at: 2026-11-27T10:54:37.420251+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-27T10:54:38.076982+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A516d0b27722fd34b3ce0f2f549950eacbd305944dc80892f651586002d0fbb2f
+- at: 2026-11-27T10:58:37.788478+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +9 -5 lines
+- at: 2026-11-27T11:12:28.516823+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-27T11:16:52.011043+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-931"]}'
+- at: 2026-11-27T11:17:14.495628+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-27T11:43:25.376383+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-916"]}'
+- at: 2026-11-27T11:56:05.304044+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-930"]}'
+- at: 2026-11-27T12:01:58.798648+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-801"]}'
+- at: 2026-11-27T12:09:59.619438+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-920"]}'
+- at: 2026-11-27T12:23:33.600035+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-11-27T12:37:26.155762+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-929"]}'
+- at: 2026-11-27T13:27:37.004392+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-918"]}'
+- at: 2026-11-27T17:18:31.480547+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#14'
+- at: 2026-11-27T17:53:27.453596+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-938"]}'
+- at: 2026-12-01T19:57:10.618202+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-977"]}'
+- at: 2026-12-27T18:12:50.710670+00:00
+  actor: claude
+  changes:
+  - field: archived

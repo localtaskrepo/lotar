@@ -1,0 +1,260 @@
+title: 'A fix job retried after a failed merge fails in 2s with the merge job''s verdict: STD-336 job-20261124T231242.639Z-51'
+status: Done
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-11-26T00:48:58.355185+00:00
+modified: 2026-11-27T03:17:48.796541+00:00
+relationships:
+  related:
+  - DEV-860
+  - DEV-566
+  - DEV-835
+  - DEV-804
+  - DEV-897
+  - DEV-866
+  - DEV-882
+  - DEV-883
+  - DEV-896
+  - DEV-877
+  - DEV-796
+comments:
+- date: 2026-11-26T03:48:15.461422+00:00
+  author: claude
+  text: |-
+    Fixed: a `@fix` retry on a `Merging` ticket now runs the fix agent instead of lotar's merge.
+
+    - Cause: the merge's `job_failed` rule assigns `@fix` but leaves the status `Merging`. `is_merge_job_candidate` counted every job on a `Merging` ticket as a merge job, so job `-51` ran lotar's merge ("Nothing to merge"), then failed with "nothing was built". No agent turn ran.
+    - Change: if a job names a profile, it is a merge job only when that profile is `merge`. `Merging` decides only for a job with no profile. Every repo's rules start merges as `@merge`, so merges work as before. `crates/lotar-agent/src/services/agent_job_service.rs`
+    - Tests: a new unit test covers the rule. The new `dev605` test `a_fix_job_on_a_merging_ticket_runs_its_agent` checks that the fix agent runs and nothing gets merged. I removed the "other profile on Merging is a merge job" case from the DEV-566 test, since that case is the bug.
+    - Docs: `docs/help/agent.md` now gives the new rule in four places.
+    - Flaky, not caused by this change: in `dev605_merge_without_agent_test`, merge tests time out at the 60s deadline under load. Different tests fail each run, e.g. `a_clean_branch_lands_and_pushes_without_an_agent`, `the_checks_tell_their_scripts_that_the_check_lock_is_held`, `unpushed_commits_of_others_hand_off_after_landing`. 4 failed on the old source too, and each passes alone. The module is already in the `wall-clock` group, so no config change.
+  report:
+    commits:
+    - hash: 58f8f1fa0
+      what: a named profile's job on a Merging ticket is no merge job
+    checks:
+    - command: cargo nextest run -E 'test(a_job_on_a_merging_ticket) | test(a_taken_over_job_keeps) | test(dev566) | test(merge_job_does_not_start_while_review_blocked) | test(review_blocks)'
+      result: passed
+    - command: cargo nextest run -E 'test(dev605)'
+      result: failed
+      reason: 2-4 of 22 merge tests hit the 60s job deadline under load (different ones each run, 4 also on the old source); each passes alone
+    - command: cargo clippy -p lotar-agent -p lotar --all-targets
+      result: passed
+    - command: npx prettier --check docs/help/agent.md
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    - command: npm test
+      result: not_run
+      reason: the merge runs it
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review, then merge; rerun the dev605 tests alone if they time out
+- date: 2026-11-26T10:12:46.684739+00:00
+  author: claude
+  text: |-
+    Review: passed. With `58f8f1fa0`, a `@fix` retry on a `Merging` ticket runs its agent and not lotar's merge.
+
+    - Read: the diff (4 files), DEV-886, DEV-566 and DEV-860, the rules in `.tasks/*/automation.yml` of all repos, and main's 7 newer commits. DEV-835 touches `agent_job_service.rs` and `agent.md`, but `git merge-tree main HEAD` merges cleanly.
+    - Claim holds: every repo's rules start merges only as `"@merge"` (82 uses, no other merge profile). Profile names are matched exactly (`resolve_profile`), so moving the decision to the profile can't miss a merge.
+    - DEV-566 still holds: a `@merge` job, or a job without a profile on a `Merging` ticket, stays blocked by `review-blocked`. The removed test case blocked a `@fix` job, which is the rework that clears that tag, so removing it is right. DEV-566's own bug (a review job counted as a merge job) is fixed by the same rule.
+    - The test failed before the fix: in a scratch copy with the old `agent_job_service.rs`, `a_fix_job_on_a_merging_ticket_runs_its_agent` fails with "the fix agent ran".
+    - Reran (all passed): `npm ci`; `cargo nextest` for the new unit test, `a_taken_over_job*`, the new dev605 test, `merge_job_does_not_start_while_review_blocked`, `a_ticket_nothing_was_built_for_is_not_done` and the dev566 tests (6/6); `cargo clippy -p lotar-agent --all-targets -D warnings`; `rustfmt --check` and `prettier --check` on the changed files.
+    - Docs: all 4 "a ticket in `Merging`" sentences in `docs/help/agent.md` were updated; no other doc uses the old rule.
+    - No stray files, no second branch. No minor findings and no tickets filed.
+- date: 2026-11-26T16:57:22.483053+00:00
+  author: claude
+  text: 'Stalled since 2026-11-26T11:05Z with no lotar job: the live check restarted the merge after the passed review (lotar rule "Stalled: merge after a passed review"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-11-26T19:46:35.539554+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the check `npm run -s test:agent` failed, and again when rerun on its own:
+    ```
+      stderr ───
+
+        thread 'services::automation_service::pending_outcome_tests::a_queued_job_does_not_start_after_its_ticket_moved_on' (382545401) panicked at crates/lotar-agent/src/services/automation_service.rs:4825:9:
+        a job on a Merging ticket is a merge job
+        note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+      Cancelling due to test failure: 13 tests still running
+    ────────────
+         Summary [  15.024s] 190/2596 tests run: 189 passed, 1 failed, 0 skipped
+            FAIL [   0.227s] ( 177/2596) lotar-agent services::automation_service::pending_outcome_tests::a_queued_job_does_not_start_after_its_ticket_moved_on
+      stdout ───
+
+        running 1 test
+        test services::automation_service::pending_outcome_tests::a_queued_job_does_not_start_after_its_ticket_moved_on ... FAILED
+
+        failures:
+
+        failures:
+            services::automation_service::pending_outcome_tests::a_queued_job_does_not_start_after_its_ticket_moved_on
+
+        test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 237 filtered out; finished in 0.21s
+
+      stderr ───
+
+        thread 'services::automation_service::pending_outcome_tests::a_queued_job_does_not_start_after_its_ticket_moved_on' (382545401) panicked at crates/lotar-agent/src/services/automation_service.rs:4825:9:
+        a job on a Merging ticket is a merge job
+        note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+    warning: 2406/2596 tests were not run due to test failure (run with --no-fail-fast to run all tests, or run with --max-fail)
+    error: test run failed
+    ```.
+
+    - Rebased `agent/DEV-886` onto `main` (`577caa2ff507`): `4ad3541a4d0a`
+    - The check `npm run -s lint:agent` passed
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: failed
+      reason: first run
+    - command: npm run -s test:agent
+      result: failed
+      reason: rerun
+    next: The merge agent takes over in a new session
+- date: 2026-11-26T20:06:38.285232+00:00
+  author: claude
+  text: |-
+    Merged: `8c7e5bad6` is on main, not pushed (DEV-882's unpushed commit is still in progress).
+
+    - `test:agent` failed at first on `a_queued_job_does_not_start_after_its_ticket_moved_on` in `crates/lotar-agent/src/services/automation_service.rs`. That DEV-566 unit test (`8da72b93f`) still asserted the old rule that a `@fix` job on a `Merging` ticket is a merge job. The fix removed the same case from the integration test, and the review approved that, but missed this copy.
+    - Changed the case to assert that the `@fix` rework starts. Amended it into the DEV-886 commit; `rustfmt --check` is clean.
+    - Main moved on (DEV-866, `preprocess.rs` only), so I rebased again; the lockfile is unchanged. On the final hash: `lint:agent`, `test:agent` (2598/2598) and `smoke` (412/412) passed.
+    - Fast-forwarded main and amended the main checkout's `.tasks` changes into `8c7e5bad6`.
+    - Trust: not needed, no rules or config changed.
+    - Push: not run. The oldest unpushed commit `fd6d2b098` belongs to DEV-882, which is still InProgress (`@fix`), so nothing comes before it. DEV-883 (`70f1095a0`) is Todo.
+    - The finding `bug:fix-retry-carries-merge-verdict` has no check command. The dev605 test `a_fix_job_on_a_merging_ticket_runs_its_agent` covers it and passed.
+  report:
+    commits:
+    - hash: 8c7e5bad6
+      what: a @fix job on a Merging ticket runs its agent; updated the DEV-566 unit test to the new rule
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+      reason: 2598/2598
+    - command: npm run -s smoke
+      result: passed
+      reason: 412/412
+    next: Push once DEV-882 (fd6d2b098, oldest unpushed) is finished
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A922272c3283e93b3dd4913646dc365407aad022b6299a52a51fc00c60cf099a6
+releases:
+- 13
+description: |-
+  Found (DEV-860): in standards, STD-336's merge job job-20261124T231238.232Z-50 failed ('no commit named after STD-336 is on the main checkout's branch'); the retry rule moved it to @fix, whose t3 job job-20261124T231242.639Z-51 failed 2s later with the same summary. Its log (lotar agent logs job-20261124T231242.639Z-51 in ~/Development/standards) shows the worktree rules and 'Nothing to merge: agent/STD-336 is in main already', then agent_job_failed with the merge verdict, and no agent turn. The fix agent never ran, and the ticket went to the owner as 'failed again'.
+
+  Check: a merge job fails its 'nothing was built' check, the retry assigns @fix; the fix job runs its agent (or, if lotar means to carry the merge verdict, it says so instead of failing as a fix).
+
+  Done: a fix retry after a failed merge runs the fix agent, or this is documented as intended with the reason.
+tags:
+- health
+custom_fields:
+  finding: bug:fix-retry-carries-merge-verdict
+history:
+- at: 2026-11-26T00:48:58.683541+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-860"]}'
+- at: 2026-11-26T00:48:58.998640+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-26T03:23:46.928662+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-26T03:23:47.720831+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A922272c3283e93b3dd4913646dc365407aad022b6299a52a51fc00c60cf099a6
+- at: 2026-11-26T03:48:15.866469+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-566"]}'
+- at: 2026-11-26T03:48:26.214095+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-26T10:12:47.035344+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-835"]}'
+- at: 2026-11-26T11:05:10.614576+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-804"]}'
+- at: 2026-11-26T11:05:28.671938+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-897"]}'
+- at: 2026-11-26T16:57:18.919737+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review'
+- at: 2026-11-26T16:57:19.697241+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    new: '@merge'
+- at: 2026-11-26T20:06:38.678972+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-866","DEV-882","DEV-883"]}'
+- at: 2026-11-26T20:06:47.960284+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-11-26T20:27:03.124227+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-896"]}'
+- at: 2026-11-26T23:38:22.445969+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-877"]}'
+- at: 2026-11-26T23:53:56.342894+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-796"]}'
+- at: 2026-11-27T03:17:48.796541+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#13'
+- at: 2026-12-27T18:12:49.871877+00:00
+  actor: claude
+  changes:
+  - field: archived

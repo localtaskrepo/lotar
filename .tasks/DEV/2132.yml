@@ -1,18 +1,48 @@
 title: 'lotar stats --since=-14d is refused: it is read as 14 days ahead, where --until=-14d means 14 days ago'
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T18:01:46.516690+00:00
-modified: 2026-12-27T18:04:40.616511+00:00
+modified: 2026-12-27T18:12:11.956939+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-2130
   - DEV-2092
+comments:
+- date: 2026-12-27T18:07:58.364230+00:00
+  author: claude
+  text: |-
+    `lotar stats … --since=-14d` now starts 14 days ago, like `--since 14d`, instead of being refused.
+
+    - Fix: `parse_since` in `crates/lotar-core/src/utils/time.rs` drops a leading minus before it reads the offset. All `lotar stats` commands with `--since` use it.
+    - `--since=-30d --until=-14d` covers the same days as `30d` to `14d`; `--since=-7d --until=-14d` is still refused; `-99999999999d` gives "out of range".
+    - `+14d`, dates, weekday names and `--until` work as before.
+    - Tests: one unit test, and the CLI test from DEV-2092 now covers both options in all seven commands. Both failed before the fix.
+    - `docs/help/stats.md` says a minus sign counts back for both options.
+    - Left as is: a double minus (`--since=--14d`) is still read as 14 days ahead, as before.
+    - No overlap with `main`; no guidance changes.
+  report:
+    commits:
+    - hash: '857293820'
+      what: reads --since=-14d as 14 days ago, with tests and help
+    checks:
+    - command: npm run lint (its parts run separately)
+      result: passed
+    - command: 'cargo nextest: time.rs and the stats, clock-change and huge-span test files (57)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+  job: job-20261227T180224.762Z-4
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A42414dc16e4b15e8a25ecd9345e4e9c8bd2128333013bab5568102b39991de32
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4a62fabcf6eeb81c9ec8a55bb4eb67a2dcd288a2652e3a67a64fc7f7a6a72776
 description: |-
   `lotar stats … --since=-14d` reads the offset as 14 days **ahead** and refuses it. `--until=-14d` means 14 days ago, and `docs/help/stats.md` uses that form for `--until`. The error shows a date the person never meant.
 
@@ -35,13 +65,13 @@ description: |-
 
   ## Done when
 
-  - [ ] Failing tests come first: a unit test in `time.rs` and one CLI test.
-  - [ ] `--since=-14d`, `--since=-2w` and `--since="-14 days"` give the same window start as `14d`, `2w` and `14 days`, in every `lotar stats` command that takes `--since`.
-  - [ ] `--since=-30d --until=-14d` covers the same days as `--since 30d --until 14d`.
-  - [ ] `--since=-7d --until=-14d` is refused with the existing "is later than" message, exit 1.
-  - [ ] An offset too large to compute (`--since=-99999999999d`) gives the existing "out of range" error, not a crash.
-  - [ ] Unchanged: `14d`, `+14d`, `3 days ago`, dates, times, weekday names, and everything about `--until`.
-  - [ ] `docs/help/stats.md` says that a minus sign counts back for `--since` too.
+  - [x] Failing tests come first: a unit test in `time.rs` and one CLI test.
+  - [x] `--since=-14d`, `--since=-2w` and `--since="-14 days"` give the same window start as `14d`, `2w` and `14 days`, in every `lotar stats` command that takes `--since`.
+  - [x] `--since=-30d --until=-14d` covers the same days as `--since 30d --until 14d`.
+  - [x] `--since=-7d --until=-14d` is refused with the existing "is later than" message, exit 1.
+  - [x] An offset too large to compute (`--since=-99999999999d`) gives the existing "out of range" error, not a crash.
+  - [x] Unchanged: `14d`, `+14d`, `3 days ago`, dates, times, weekday names, and everything about `--until`.
+  - [x] `docs/help/stats.md` says that a minus sign counts back for `--since` too.
 tags:
 - cli
 - spare
@@ -73,3 +103,53 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A42414dc16e4b15e8a25ecd9345e4e9c8bd2128333013bab5568102b39991de32
+- at: 2026-12-27T18:07:55.489303+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T18:07:55.864361+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T18:07:56.449278+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T18:07:56.889297+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T18:07:57.304510+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T18:07:57.751407+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T18:07:58.144624+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T18:08:09.080868+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T18:12:11.956939+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4a62fabcf6eeb81c9ec8a55bb4eb67a2dcd288a2652e3a67a64fc7f7a6a72776
+fix_provider: claude

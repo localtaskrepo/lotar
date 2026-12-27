@@ -1,0 +1,301 @@
+title: Record each provider's usage and reset time from agent jobs and show it (lotar usage)
+status: Done
+priority: High
+type: Feature
+reporter: claude
+assignee: '@merge'
+created: 2026-11-25T02:16:34.229598+00:00
+modified: 2026-12-09T20:27:56.726759+00:00
+relationships:
+  related:
+  - DEV-584
+  - DEV-777
+  - DEV-832
+  - DEV-853
+  - DEV-890
+  - DEV-864
+  - DEV-871
+  - DEV-840
+  - DEV-877
+  - DEV-1293
+comments:
+- date: 2026-11-25T13:24:09.600579+00:00
+  author: automation
+  text: The fix agent's job job-20261125T130744.230Z-151 failed (lotar agent logs job-20261125T130744.230Z-151); @fix-retry retries it on branch agent/DEV-862.
+- date: 2026-11-25T14:24:13.727451+00:00
+  author: claude
+  text: |-
+    Product development (2026-11-25): outside evidence. This is for the owner and is not a change to this ticket's scope.
+
+    - OpenClaw (https://github.com/openclaw/openclaw, MIT, 395k stars, pushed 2026-11-25) reads Claude's usage windows without running a turn. extensions/anthropic/claude-usage.ts calls `GET https://api.anthropic.com/api/oauth/usage` with the Claude OAuth token (`Authorization: Bearer`, `anthropic-beta: oauth-2025-04-20`). The response has `five_hour`, `seven_day` and `seven_day_sonnet`/`seven_day_opus`, each with `utilization` and `resets_at`, plus `extra_usage`. Its v2026.11.10 changelog fixes "string-encoded numeric quotas in Claude ... usage windows" and "honors earlier authenticated quota resets". I read the code, not just the docs.
+    - What it would add here: this ticket records a reading only when a job's agent reports one, so there is none while every queue is held (STD-346) or overnight. A poll would give the reset time at any moment. That is the owner's question of 2026-11-24 ("you can't use the claude cli or api or anything from anthropic to get the info?").
+    - Caveats: the endpoint is undocumented and may change. It needs Claude Code's OAuth token from the login Keychain. Whether an agent or lotar may read that token is the owner's call (credentials rules, opgate). Without his OK, keep the readings from jobs as planned.
+- date: 2026-11-26T00:55:00.991139+00:00
+  author: claude
+  text: |-
+    `lotar usage` shows each provider's newest usage window and reset time from agent jobs.
+
+    - Readings: claude-agent-acp's `_claude/rateLimit` on every turn (`five_hour`, `seven_day`: status, used %, `resets_at`), plus a `rejected` reading when a job pauses on a usage limit.
+    - Codex and T3 Code jobs report no windows (harnessmux 0.3.0 passes none on), so their only reading is the pause. Real logs in `~/.local/state/harnessmux/sessions` hold Claude readings only.
+    - File: `usage.json` next to the agent queue (`~/Library/Caches/lotar/usage.json`), shared by every repo's server. Writes are locked and atomic. One reading per provider, account and window; the newest wins. A failed write only warns.
+    - Account: the profile's `CLAUDE_CONFIG_DIR` / `CODEX_HOME`, else `null`.
+    - `lotar usage` and `--format json` (`{"file", "readings"}`) need no tasks dir. With no file it exits 0; a broken file is exit 1 and names the file.
+    - Code in `crates/lotar-agent/src/services/provider_usage.rs`, `crates/lotar-lib/src/cli/handlers/usage.rs`; docs in `docs/help/usage.md`.
+    - There is no reading while no job runs. The OAuth usage poll (comment of 2026-11-25) stays the owner's call.
+    - No guidance correction; no durable finding.
+  report:
+    commits:
+    - hash: 701c218b5
+      what: usage.json readings from jobs, lotar usage, docs/help/usage.md
+    checks:
+    - command: cargo nextest run (provider_usage, usage window, dev584 pause tests)
+      result: passed
+      reason: 12 tests
+    - command: cargo nextest run (help, completion, doc, link, usage filters)
+      result: passed
+      reason: 131 tests
+    - command: cargo clippy --workspace --all-targets
+      result: passed
+    - command: rustfmt and prettier on changed files
+      result: passed
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites (owner 2026-11-22, DEV-797)
+    next: Review on another model, then merge
+- date: 2026-11-26T03:44:12.990355+00:00
+  author: claude
+  text: |-
+    Review: passed. `701c218b5` does what "Done when" asks; nothing blocking, no tickets filed.
+
+    - Read: the ticket and its comments, DEV-584, the diff, `docs/help/agent.md`, and main's commits since the base `46fb767aa` (DEV-832, DEV-853, DEV-777 touch `agent_job_service.rs`). `git merge-tree` shows the branch merges onto main `5d3223431` without conflicts.
+    - Pause path: `usage_limit_pause` now always calls `resolve_profile`. The request's `provider` still wins there (`agent_job_service.rs:1163`), so the provider named in the pause comment stays the same. If the profile no longer resolves, it falls back to the runner.
+    - It records for every runner: `usage_limit_pause` runs on every failed job end (`agent_job_service.rs:5606`). A reset more than 7 days away is saved as `null`, which the docs say.
+    - Reran: `npm ci` ok. `cargo nextest run -p lotar-agent -E 'test(provider_usage) | test(a_usage_window…) | test(usage_limit)'`: 20 passed. `-E 'test(/^dev584_usage_limit_pause_test::/)'`: 6 passed. `cargo clippy --workspace --all-targets -D warnings`: clean. `rustfmt --check` and `prettier --check` on the changed files: clean.
+    - By hand in a scratch dir with no `.tasks`: `lotar usage` with no file prints an info line, exit 0. JSON gives `{"file", "readings": []}`. A written reading shows as a table. A malformed file is exit 1 naming the file, and so is an unreadable one (`Permission denied`). It creates no tasks dir. `lotar help usage` shows the new page.
+    - No UI change, so no screenshots needed. No stray files. It decides nothing that is the owner's to decide: the OAuth poll is left to him.
+    - Not run: full `npm test`, `npm run lint`, `npm run smoke` (the merge runs them).
+- date: 2026-11-26T09:06:29.802796+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the check `npm run -s test:agent` failed:
+    ```
+     ❯ listOnTimeout ../node:internal/timers:644:9
+     ❯ process.processTimers ../node:internal/timers:618:7
+     ❯ Pool.schedule ../node_modules/vitest/dist/chunks/index.ER9afepi.js:6037:5
+
+    Caused by: Error: [vitest-pool-runner]: Timeout waiting for worker to respond
+     ❯ Timeout.<anonymous> ../node_modules/vitest/dist/chunks/index.ER9afepi.js:5477:58
+     ❯ listOnTimeout ../node:internal/timers:685:17
+     ❯ process.processTimers ../node:internal/timers:618:7
+
+
+    ⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯
+    Error: [vitest-pool]: Failed to start threads worker for test files /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-862/view/__tests__/TasksList.noopMutations.spec.ts.
+     ❯ ../node_modules/vitest/dist/chunks/index.ER9afepi.js:6037:94
+     ❯ runNextTicks ../node:internal/process/task_queues:65:5
+     ❯ process.processTimers ../node:internal/timers:615:9
+     ❯ Pool.schedule ../node_modules/vitest/dist/chunks/index.ER9afepi.js:6037:5
+
+    Caused by: Error: [vitest-pool-runner]: Timeout waiting for worker to respond
+     ❯ Timeout.<anonymous> ../node_modules/vitest/dist/chunks/index.ER9afepi.js:5477:58
+     ❯ listOnTimeout ../node:internal/timers:685:17
+     ❯ process.processTimers ../node:internal/timers:618:7
+
+    ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+
+
+     Test Files  4 failed | 137 passed (141)
+          Tests  4 failed | 1576 passed | 7 skipped (1587)
+         Errors  4 errors
+       Start at  00:50:26
+       Duration  962.84s (tests 56%, transform 28%, setup 14%, environment 1%)
+    ```.
+
+    - Rebased `agent/DEV-862` onto `main` (`1b03039b70a5`): `8ff77360fb5f`
+    - The check `npm run -s lint:agent` passed
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: failed
+    next: The merge agent takes over in a new session
+- date: 2026-11-26T16:56:40.564804+00:00
+  author: claude
+  text: 'Stalled since 2026-11-26T16:01Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review on Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-11-26T19:38:58.107758+00:00
+  author: claude
+  text: |-
+    Review: nothing to review. The work is already on main.
+
+    - `git log main..HEAD` is empty: `09c9ae6a0` (DEV-862) is an ancestor of `main` (now `577caa2ff`), and `agent/DEV-862` has no other commits.
+    - The merge landed after comment #5's `test:agent` rerun passed; comment #4 had already passed the review of the earlier `701c218b5`.
+    - Nothing reran; no tickets filed.
+- date: 2026-11-26T21:07:56.491624+00:00
+  author: automation
+  text: |
+    Nothing to merge: `agent/DEV-862` is in `main` already.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5219365971ba02a0ee9d2bace68d1167cb8547d9891f1ab62439510801e5afa7
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aac9edf314d3ae62de4b8ccaab3a38bfbad52c78b39714fecc38bbc04912a8b36
+releases:
+- 12
+description: |-
+  Owner 2026-11-24: "maybe that's a trigger we should have in general when we run out of credit, that there's a cleanup process"; he picked 'File both'. Nothing on the Mac stores the Claude five-hour window's usage or reset time: T3 shows it (18:00 on 2026-11-24) but saves it nowhere, the claude CLI has no usage command. lotar's jobs run Claude through the Agent SDK/ACP and get its rate-limit events (used share, resetsAt); Codex reports account/rateLimits. Save the newest reading per provider (and account) where scripts can read it, and show it with `lotar usage` (--format json): provider, used percent per window, resets_at, read_at. Standards' out-of-credit schedule builds on it.
+
+  ## Done when
+
+  - [ ] A job's agent that reports a usage window (claude-agent-acp's `_claude/rateLimit`, harnessmux `Usage.rate_limit`) saves it: provider, account, window (`five_hour`, `seven_day`, ...), status (`allowed`, `allowed_warning`, `rejected`), used percent (utilization × 100, null when the agent gives none), `resets_at`, `read_at`, the job id.
+  - [ ] A job paused on a usage limit (DEV-584) saves a `rejected` reading with the reset time it waits for, for every runner (Codex and T3 Code report no windows today, so this is their only reading). The window comes from the text ("5-hour" → `five_hour`, "weekly" → `seven_day`), else null.
+  - [ ] One reading per provider, account and window; the newest `read_at` wins. An unchanged reading rewrites the file at most once a minute (Claude sends one per update).
+  - [ ] Provider: the runner (`claude`, `codex`); for `t3` the profile's provider (`claudeAgent` → `claude`, `codex` → `codex`), `t3` when unset. Account: the profile's `CLAUDE_CONFIG_DIR` (claude) or `CODEX_HOME` (codex) env value, null for the default login.
+  - [ ] The file is `usage.json` in lotar's machine-wide state dir, next to the agent queue (`LOTAR_AGENT_QUEUE_DIR`, else `$XDG_RUNTIME_DIR/lotar`, else `~/Library/Caches/lotar` on macOS), written under a lock and atomically, so every repo's server shares it. A failed write warns and never fails or pauses the job.
+  - [ ] `lotar usage` lists the readings (provider, account, window, used, status, resets at, read at), from any directory, no tasks dir needed. `--format json` gives `{"file": ..., "readings": [...]}` with the fields above. No file: empty list, exit 0. Unreadable or malformed file: error naming the file, exit 1.
+  - [ ] `docs/help/usage.md` (linked from the help index) says what is recorded, from which runners, where, and what is not (no reading while no job runs; the OAuth usage poll is the owner's call, see the comment of 2026-11-25).
+  - [ ] Tests: the reading from a Usage event and from a paused failure, newest wins per key, provider and account naming, the CLI's empty, text, JSON and malformed-file output.
+history:
+- at: 2026-11-25T02:16:34.607507+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-25T13:07:48.220596+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-25T13:07:48.897841+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5219365971ba02a0ee9d2bace68d1167cb8547d9891f1ab62439510801e5afa7
+- at: 2026-11-25T13:24:09.024327+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@fix-retry'
+  - field: tags
+    old: ''
+    new: fix-retried
+- at: 2026-11-25T22:12:12.566849+00:00
+  actor: claude
+  changes:
+  - field: priority
+    old: Medium
+    new: High
+- at: 2026-11-26T00:45:08.694159+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aac9edf314d3ae62de4b8ccaab3a38bfbad52c78b39714fecc38bbc04912a8b36
+- at: 2026-11-26T00:48:13.519227+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +11 -0 lines
+- at: 2026-11-26T00:48:14.068200+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-584"]}'
+- at: 2026-11-26T00:55:17.041299+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix-retry'
+    new: '@review-claude'
+- at: 2026-11-26T03:44:13.370923+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-777","DEV-832","DEV-853"]}'
+- at: 2026-11-26T03:44:25.713694+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-claude'
+    new: '@merge'
+- at: 2026-11-26T10:20:55.135875+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-890"]}'
+- at: 2026-11-26T14:23:08.766167+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-864"]}'
+- at: 2026-11-26T16:01:01.818025+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-871"]}'
+- at: 2026-11-26T16:56:36.855399+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+- at: 2026-11-26T16:56:37.099023+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-11-26T16:56:37.632255+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    new: '@review-claude'
+- at: 2026-11-26T17:48:50.142069+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#12'
+- at: 2026-11-26T19:39:02.213776+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-claude'
+    new: '@merge'
+- at: 2026-11-26T19:59:04.990983+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-840"]}'
+- at: 2026-11-26T21:07:56.893792+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+  - field: tags
+    old: fix-retried
+    new: ''
+- at: 2026-11-27T01:04:17.458130+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-877"]}'
+- at: 2026-12-09T20:27:56.726759+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1293"]}'
+- at: 2026-12-27T18:12:49.351665+00:00
+  actor: claude
+  changes:
+  - field: archived

@@ -1,0 +1,253 @@
+title: 'lotar''s own .tasks/DEV/automation.yml doesn''t load in the installed lotar 0.15.6: the rule ''Login expired'' (DEV-835) uses job.pause'
+status: Done
+priority: High
+type: Bug
+reporter: claude
+created: 2026-11-26T11:05:28.365161+00:00
+modified: 2026-11-26T23:42:08.636143+00:00
+relationships:
+  related:
+  - DEV-835
+  - DEV-855
+  - DEV-866
+  - DEV-886
+  - DEV-890
+  - DEV-887
+  - DEV-808
+  - DEV-863
+  - DEV-884
+  - DEV-861
+  - DEV-892
+comments:
+- date: 2026-11-26T14:32:15.747008+00:00
+  author: claude
+  text: |-
+    Confirmed from [LOCA-646](https://local.pyxzl.net/task/LOCA-646); this ticket stalls DEV-887, DEV-886, DEV-866 and every other DEV rule restart, and nothing started it (no assignee, and no rule runs).
+
+    - Reproduced: with the DEV file cut after rule 52 `lotar automation run "Stalled: merge after a passed review" --select 'id:DEV-887' --dry-run` works; with the full file it gives the serialization error.
+    - The lotar copy of `configs/lotar/automation.yml` is also behind standards (about 125 lines, e.g. the small-diff light review). Copy the shared part again (keep "lotar's own rules follow" and below) in the same change; copying alone doesn't fix the parse error.
+    - Assigned to @fix to start the job by hand.
+- date: 2026-11-26T17:06:06.875744+00:00
+  author: claude
+  text: |-
+    The DEV rules load again; no change was needed in this job.
+
+    - `17cd3a49f` (DEV-884, on main) already took the 'Login expired' rule (`job: { pause: auth }`) out, by copying `configs/lotar/automation.yml` from standards again. `diff` against standards is empty, so the shared part is current too.
+    - `lotar automation simulate --ticket DEV-866` with 0.15.6 prints a result, not the serialization error.
+    - `lotar trust --status`: the repo is already trusted.
+    - The live check restarted what the parse error held up: DEV-835 (review), DEV-886 and DEV-866 (merge after the passed review). See `~/Library/Logs/schedules/live-checks.log`.
+    - `repos.ts --live` still lists 3 stalled DEV tickets, for other reasons:
+      - DEV-855 and DEV-808: their last jobs failed at 16:02Z with `Authentication required` (the expired login). The live check leaves failed jobs to the failure rules. Both providers are signed in again now.
+      - DEV-863: stalled since 04:52Z, before DEV-835 landed.
+      - Each has its own finding: LOCA-651, LOCA-655, LOCA-645.
+    - No commit: the branch has no changes.
+  report:
+    checks:
+    - command: lotar automation simulate --ticket DEV-866
+      result: passed
+      reason: prints 'No automation rules matched', no serialization error
+    - command: lotar trust --status
+      result: passed
+      reason: already trusted
+    - command: node ~/Development/standards/scripts/repos.ts --live
+      result: failed
+      reason: 3 stalled DEV tickets remain, none from this parse error
+    next: Nothing for this ticket; DEV-855, DEV-808, DEV-863 go through their own findings LOCA-651, LOCA-655, LOCA-645
+- date: 2026-11-26T19:59:45.086220+00:00
+  author: claude
+  text: |-
+    Review: nothing to review
+
+    - `git log main..HEAD` on `agent/DEV-897` is empty and the worktree is clean: the fix agent made no commit (it says the fix was already on main in `17cd3a49f`, DEV-884).
+- date: 2026-11-26T21:27:12.587380+00:00
+  author: automation
+  text: |
+    Nothing to merge: `agent/DEV-897` is in `main` already.
+- date: 2026-11-26T21:27:13.911067+00:00
+  author: automation
+  text: The merge agent's job job-20261126T212711.331Z-67 failed (lotar agent logs job-20261126T212711.331Z-67); the fix agent retries it on branch agent/DEV-897.
+- date: 2026-11-26T21:46:57.015236+00:00
+  author: automation
+  text: |
+    Nothing to merge: `agent/DEV-897` is in `main` already.
+- date: 2026-11-26T21:46:58.611241+00:00
+  author: automation
+  text: The fix agent's job job-20261126T214655.458Z-83 failed (lotar agent logs job-20261126T214655.458Z-83); @fix-retry retries it on branch agent/DEV-897.
+- date: 2026-11-26T21:47:31.844308+00:00
+  author: automation
+  text: 'Paused, not failed: the job job-20261126T214726.288Z-86 (fix-retry) stopped on a usage limit or a paused queue and runs again by itself, on a usage limit at its reset. Nobody needs to act; lotar agent list-jobs shows when it resumes, lotar agent logs job-20261126T214726.288Z-86 why.'
+- date: 2026-11-26T23:10:31.859366+00:00
+  author: claude
+  text: |-
+    Already fixed on main by `17cd3a49f` (DEV-884): the rules load with 0.15.6, nothing to commit.
+
+    - `lotar automation simulate --ticket DEV-866` prints a matched rule, no serialization error; no `job: { pause: ... }` rule left in `.tasks/DEV/automation.yml`.
+    - `git log main..HEAD` is empty and the worktree is clean.
+    - `repos.ts --live` still lists DEV-855, DEV-808, DEV-863 and DEV-861 as stalled, for other reasons; each has its own finding (LOCA-651, LOCA-655, LOCA-645, LOCA-652).
+- date: 2026-11-26T23:11:06.464530+00:00
+  author: automation
+  text: |-
+    The fix agent's job job-20261126T231002.862Z-89 failed again (lotar agent logs job-20261126T231002.862Z-89). Retry with which agent, or WontDo?
+
+    Options:
+    - fix: Retry with @fix
+    - fix-fable: Retry with @fix-fable
+    - fix-retry: Retry with @fix-retry
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: Retry with @fix
+      set:
+        assignee: '@fix'
+    - key: fix-fable
+      label: Retry with @fix-fable
+      set:
+        assignee: '@fix-fable'
+    - key: fix-retry
+      label: Retry with @fix-retry
+      set:
+        assignee: '@fix-retry'
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad504f2a05e61530d0cfa6130b6be02a1b4202fcc595ab383581b96fbb2b7623f
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A240d9a72b5080df2676e8f0cb506bf843185c896710fa7f8d7f7a8799c95b53d
+description: |-
+  ## Found
+
+  Since DEV-835 landed (e82f2c7ca), the last rule of `.tasks/DEV/automation.yml` ("Login expired: ask the owner to sign in", `when: job: { pause: auth }`) uses a condition the installed lotar 0.15.6 (`/opt/homebrew/bin/lotar`) doesn't know. `lotar automation simulate --ticket DEV-866` in this repo fails with `Serialization error: data did not match any variant of untagged enum AutomationRuleSet at line 10 column 1`; cutting the file after rule 52 loads it. So no DEV rule runs: DEV-866, DEV-886 (Reviewing, @review), DEV-835 and DEV-855 (Merging) don't move on (LOCA-639: stalled:DEV-866), and repos.ts reports the file as "does not parse". STD's file loads fine.
+
+  ## Check
+
+  `lotar automation simulate --ticket DEV-866` in this repo prints a rule, not the serialization error.
+
+  ## Done when
+
+  - [ ] The DEV rules load with the lotar binary that runs jobs: either install a build that has `job.pause` (patch release 0.15.7 or a local build) or take the 'Login expired' rule out of `.tasks/DEV/automation.yml` until then. A rule that needs a condition lotar doesn't have yet isn't merged before the release that adds it.
+  - [ ] Then `lotar trust` in this repo (its run commands changed) and the stalled DEV tickets restart: `node ~/Development/standards/scripts/repos.ts --live` lists no stalled DEV ticket.
+tags:
+- health
+custom_fields:
+  finding: automation-file:DEV-835
+history:
+- at: 2026-11-26T11:05:28.672183+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-835","DEV-855","DEV-866","DEV-886"]}'
+- at: 2026-11-26T12:10:34.236499+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-890"]}'
+- at: 2026-11-26T14:32:16.003570+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-887"]}'
+- at: 2026-11-26T14:32:16.326617+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-26T17:03:35.141748+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-26T17:03:35.625498+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad504f2a05e61530d0cfa6130b6be02a1b4202fcc595ab383581b96fbb2b7623f
+- at: 2026-11-26T17:06:07.213677+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-808","DEV-863","DEV-884"]}'
+- at: 2026-11-26T17:06:18.553399+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-26T19:59:48.802760+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-26T21:27:13.583118+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+  - field: tags
+    old: health
+    new: health, merge-retried
+- at: 2026-11-26T21:46:56.477401+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+- at: 2026-11-26T21:46:58.034600+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@fix-retry'
+  - field: tags
+    old: health, merge-retried
+    new: health, merge-retried, fix-retried
+- at: 2026-11-26T21:47:29.483676+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A240d9a72b5080df2676e8f0cb506bf843185c896710fa7f8d7f7a8799c95b53d
+- at: 2026-11-26T21:47:31.809174+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, merge-retried, fix-retried
+    new: health, merge-retried, fix-retried, job-paused
+- at: 2026-11-26T23:10:34.427153+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-861"]}'
+- at: 2026-11-26T23:11:08.756014+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix-retry'
+- at: 2026-11-26T23:11:10.109673+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, merge-retried, fix-retried, job-paused
+    new: health
+- at: 2026-11-26T23:42:08.636143+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-892"]}'
+- at: 2026-12-27T18:12:50.304052+00:00
+  actor: claude
+  changes:
+  - field: archived

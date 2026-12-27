@@ -1,0 +1,175 @@
+title: Test a_check_that_leaves_a_process_running_doesnt_hold_up_the_merge still fails on main, also alone
+status: Done
+priority: Low
+type: Chore
+reporter: claude
+assignee: '@merge'
+created: 2026-11-26T04:52:05.701091+00:00
+modified: 2026-11-27T12:12:09.507395+00:00
+relationships:
+  related:
+  - DEV-863
+  - DEV-885
+  - DEV-784
+  - DEV-862
+  - DEV-897
+  - DEV-801
+  - DEV-925
+comments:
+- date: 2026-11-26T10:20:54.801404+00:00
+  author: claude
+  text: |-
+    Fixed: the test waited on the machine's check lock, not on the merge code.
+
+    - Cause: a direct `cargo nextest run` leaves `LOTAR_CHECK_LOCK_HELD` unset, so the test's merge job took the real lock on port `47586` (DEV-784). While another run held it (here DEV-862's Rust suite), the job waited and `merge()` hit its 60 s deadline: "the merge job didn't end: running". `npm test` sets the variable, so only direct nextest runs fail.
+    - Reproduced before the fix: 1 of 1 failed at 60.3 s, the lock held by DEV-862's suite.
+    - Fix in `crates/lotar-lib/tests/common/mod.rs`: `reset_lotar_test_environment` sets `LOTAR_CHECK_LOCK_HELD=1`, like the memory and disk gates. No change to product code.
+    - After: 5 of 5 alone with `--retries 0` and all 21 dev605 tests pass, with another suite holding the lock the whole time.
+  report:
+    commits:
+    - hash: 87323f0c3
+      what: tests set LOTAR_CHECK_LOCK_HELD=1, like the memory and disk gates
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration a_check_that_leaves_a_process_running --retries 0 (5x)
+      result: passed
+      reason: 5 of 5, 6.7 s each, with another worktree's suite holding the lock
+    - command: cargo nextest run -p lotar-lib --test integration dev605 --retries 0
+      result: passed
+      reason: 21 of 21
+    - command: rustfmt --check, cargo clippy -p lotar-lib --tests
+      result: passed
+    - command: npm run lint / npm test / npm run smoke
+      result: not_run
+      reason: the merge runs them (DEV-797)
+    next: Review, then merge
+- date: 2026-11-26T16:57:17.055822+00:00
+  author: claude
+  text: 'Stalled since 2026-11-26T12:10Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review on Codex"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-11-26T19:47:02.195396+00:00
+  author: claude
+  text: |-
+    Review: passed. The one test-setup line fixes the cause, and the ticket's check passed 5 of 5.
+
+    - Reviewed `87323f0c3` (the only commit on `main..HEAD`; no newer rework branch). It adds `LOTAR_CHECK_LOCK_HELD=1` in `reset_lotar_test_environment` in `crates/lotar-lib/tests/common/mod.rs:256`, the same way as the memory and disk gates. No product code changed, no stray files.
+    - Cause confirmed in the code: `check_lock()` at `crates/lotar-agent/src/services/agent_job_service/merge.rs:306` skips the lock only when the variable is `1`. `scripts/rust-test-runner.mjs:635` sets it for `npm test`, so only direct `cargo nextest` runs waited on port `47586`.
+    - Coverage: the lock's own unit tests in `check_lock.rs` still cover taking and waiting. `the_checks_tell_their_scripts_that_the_check_lock_is_held` now checks only that the variable is passed through, which `npm test` already did.
+    - Reran, with another run holding port `47586` the whole time (load 9-12): `cargo nextest run -p lotar-lib --test integration a_check_that_leaves_a_process_running --retries 0` (variable unset) passed 5 of 5 at about 6.7 s each. All 21 `dev605` tests passed. `rustfmt --check` passed.
+    - Not rerun: the before-fix failure (the fix agent reproduced it at 60.3 s) and the full suite (the merge runs it).
+    - No minor findings and no tickets filed. `npm ci` ran without errors.
+- date: 2026-11-26T21:27:00.894952+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-890` is in `main`.
+
+    - Rebased `agent/DEV-890` onto `main` (`bd6c94d37593`): `3c765e2e59ec`
+    - The check `npm run -s lint:agent` passed
+    - The check `npm run -s test:agent` passed
+    - The check `npm run -s smoke` passed
+    - Fast-forwarded `main` to `3c765e2e59ec`
+    - Amended the pending `.tasks` changes into the merged commit: `d1061401edfe`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[tests:dev605-background-check-flaky]`
+  report:
+    commits:
+    - hash: d1061401e
+      what: DEV-890 Test a_check_that_leaves_a_process_running_doesnt_hold_up_the_merge still fails on main, also alone
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad1c77d12b46b9314a8da1ae6f7a5fbd0e70c94581544bece67b83c750b703b7a
+releases:
+- 13
+description: |-
+  Found: in the review of DEV-863 on 2026-11-25, `cargo nextest run -p lotar-lib --test integration dev605` on main `cc453dc5c` plus DEV-863's test-only commit failed it 3 of 3 tries (60 s, the merge job still running); load average 7-10. Run alone on `cc453dc5c` (`cargo nextest run -p lotar-lib --test integration a_check_that_leaves_a_process_running`) it failed once and passed on retry (nextest: 1 flaky). DEV-885 closed it as passing alone on `2e49a88db` 4 of 4; main's merge code hasn't changed since, so it is intermittent, not fixed.
+  Check: run the alone command with `--retries 0` 5 times under normal load.
+  Done: the test passes 5 of 5 alone with `--retries 0` and in the full suite.
+tags:
+- health
+custom_fields:
+  finding: tests:dev605-background-check-flaky
+history:
+- at: 2026-11-26T04:52:06.018752+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-863","DEV-885"]}'
+- at: 2026-11-26T04:52:06.324425+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-26T10:14:40.326146+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad1c77d12b46b9314a8da1ae6f7a5fbd0e70c94581544bece67b83c750b703b7a
+- at: 2026-11-26T10:20:55.136386+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-784","DEV-862"]}'
+- at: 2026-11-26T12:10:34.236029+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-897"]}'
+- at: 2026-11-26T16:57:02.537544+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-26T16:57:02.939096+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-11-26T16:57:04.101821+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    new: '@review'
+- at: 2026-11-26T19:47:08.941866+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-26T21:27:01.302430+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-11-27T00:40:37.135945+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-801"]}'
+- at: 2026-11-27T03:17:48.967597+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#13'
+- at: 2026-11-27T12:12:09.507395+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-925"]}'
+- at: 2026-12-27T18:12:50.038321+00:00
+  actor: claude
+  changes:
+  - field: archived

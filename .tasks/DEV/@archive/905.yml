@@ -1,0 +1,286 @@
+title: A repo's agent.worktree.build_root is ignored when the home config has an agent.worktree section
+status: Done
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-11-26T18:53:10.893672+00:00
+modified: 2026-11-27T03:17:49.368059+00:00
+relationships:
+  related:
+  - DEV-778
+  - DEV-841
+  - DEV-906
+  - DEV-907
+  - DEV-883
+  - DEV-843
+  - DEV-903
+comments:
+- date: 2026-11-26T19:25:26.201729+00:00
+  author: claude
+  text: |-
+    A repo's `agent.worktree` keys now survive a home config that sets other `agent.worktree` keys.
+
+    - Cause: the repo's `.tasks/config.yml` is the global layer, and a home or env section replaced the whole `agent.worktree` section (`crates/lotar-core/src/config/resolution.rs`). Layer keys also stopped at `agent.worktree`, so a home key set back to its default couldn't win.
+    - Fix: `merge_agent_worktree` takes each key the layer sets or that differs from the default. `collect_layer_keys` now records the section's keys one by one.
+    - `config show` source labels for `agent.worktree.*` are now per key (`source_labels.rs`), so `build_root` shows `global`.
+    - Test: `dev265_config_presence_test::home_agent_worktree_section_merges_key_by_key` (failed before the fix, passes now).
+    - Docs: `docs/help/config-reference.md` and `docs/help/precedence.md` say the section merges key by key, with the usual precedence per key.
+    - Seen, not fixed: `config show` YAML leaves out `agent.worktree` and labels every default `(home)` when a home config exists, also in the installed build.
+  report:
+    commits:
+    - hash: b3d0631fd
+      what: agent.worktree merges key by key across global, home and env layers, with a test and docs
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev --workspace -E 'test(/config|worktree|precedence|source_label/)'
+      result: failed
+      reason: 283 passed, 2 failed in dev61_reference_kinds_test; they fail the same way without this change (job worktree's target links to the build root), filed as DEV-906
+    - command: npm test
+      result: not_run
+      reason: fix job runs targeted checks
+    - command: npm run smoke
+      result: not_run
+      reason: fix job runs targeted checks
+    next: Merge; DEV-906 fixes the two dev61 tests in build-root worktrees
+- date: 2026-11-26T20:59:10.603403+00:00
+  author: claude
+  text: |-
+    Review: passed. `b3d0631fd` fixes it as "Done when" asks; no blocking or minor findings.
+
+    - Work: one commit, `b3d0631fd`. The branch's other commits are already on main under new hashes (`git cherry main HEAD`). The commit applies cleanly onto main (`bec2f45a4`), and no commit on main since the branch point touches these files except DEV-883, which the branch already has.
+    - Read: `resolution.rs` (`merge_agent_worktree`, `collect_layer_keys`, `LayerKeys::has`), `source_labels.rs`, the new test, the doc lines, and DEV-906/DEV-907.
+    - Merge: the home, env and CLI layers now override `agent.worktree` key by key. All 12 fields of `AgentWorktreeConfig` are covered, and the project layer already merged key by key (`apply_agent_worktree_override`).
+    - Precedence is unchanged (CLI > env > project > home > repo `.tasks/config.yml`). When home and the repo both set `build_root`, home still wins. `docs/help/config-reference.md` and `precedence.md` say so, which covers "say which wins". It is the existing order, not a new decision.
+    - Test `home_agent_worktree_section_merges_key_by_key`: I didn't rerun it on the old code. Before the fix, `keys.has("agent_worktree")` replaced the whole section, so `build_root` would be null and the assertion would fail.
+    - `npm ci`: passed.
+    - `npm run lint`: passed.
+    - `cargo nextest run --cargo-profile dev --workspace --no-fail-fast -E 'test(/config|worktree|precedence|source_label|dev265/)'`: 388 passed, 2 failed. The 2 are `dev61_reference_kinds_test` (path escapes the repository through the `target` link to the build root), already filed as DEV-906, as the fix agent said.
+    - The `config show` YAML problem the fix agent saw is filed as DEV-907.
+    - Worktree left clean.
+- date: 2026-11-26T21:49:22.774379+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the check `npm run -s test:agent` failed, and again when rerun on its own:
+    ```
+        test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1683 filtered out; finished in 0.08s
+
+      stderr ───
+
+        thread 'dev61_reference_kinds_test::file_reference_rejects_custom_configured_store_location' (389549854) panicked at crates/lotar-lib/tests/dev61_reference_kinds_test.rs:266:5:
+        custom store rejection: Validation error: Reference path escapes repository
+        note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+            FAIL [   0.176s] (1724/2604) lotar-lib::integration dev61_reference_kinds_test::code_references_reject_store_paths_and_stale_detach_still_works
+      stdout ───
+
+        running 1 test
+        test dev61_reference_kinds_test::code_references_reject_store_paths_and_stale_detach_still_works ... FAILED
+
+        failures:
+
+        failures:
+            dev61_reference_kinds_test::code_references_reject_store_paths_and_stale_detach_still_works
+
+        test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1683 filtered out; finished in 0.16s
+
+      stderr ───
+
+        thread 'dev61_reference_kinds_test::code_references_reject_store_paths_and_stale_detach_still_works' (389549853) panicked at crates/lotar-lib/tests/dev61_reference_kinds_test.rs:743:9:
+        code attach must reject store paths: Validation error: Reference path escapes repository
+        note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+    warning: 869/2604 tests were not run due to test failure (run with --no-fail-fast to run all tests, or run with --max-fail)
+    error: test run failed
+    rust-test-runner: error: tests left 1 entries in the temp folder; remove them where they are created: .lotar-test-scratch
+    ```.
+
+    - Rebased `agent/DEV-905` onto `main` (`a18d5ff8e97e`): `c34aa1f828cf`
+    - The check `npm run -s lint:agent` passed
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: failed
+      reason: first run
+    - command: npm run -s test:agent
+      result: failed
+      reason: rerun
+    next: The merge agent takes over in a new session
+- date: 2026-11-26T21:49:24.435378+00:00
+  author: automation
+  text: 'Paused, not failed: the job job-20261126T213542.163Z-80 (merge) stopped on a usage limit or a paused queue and runs again by itself, on a usage limit at its reset. Nobody needs to act; lotar agent list-jobs shows when it resumes, lotar agent logs job-20261126T213542.163Z-80 why.'
+- date: 2026-11-26T23:20:40.781003+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the check `npm run -s test:agent` failed, and again when rerun on its own:
+    ```
+        test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1683 filtered out; finished in 0.10s
+
+      stderr ───
+
+        thread 'dev61_reference_kinds_test::file_reference_rejects_custom_configured_store_location' (390703035) panicked at crates/lotar-lib/tests/dev61_reference_kinds_test.rs:266:5:
+        custom store rejection: Validation error: Reference path escapes repository
+        note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+            FAIL [   0.226s] (1725/2604) lotar-lib::integration dev61_reference_kinds_test::code_references_reject_store_paths_and_stale_detach_still_works
+      stdout ───
+
+        running 1 test
+        test dev61_reference_kinds_test::code_references_reject_store_paths_and_stale_detach_still_works ... FAILED
+
+        failures:
+
+        failures:
+            dev61_reference_kinds_test::code_references_reject_store_paths_and_stale_detach_still_works
+
+        test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1683 filtered out; finished in 0.21s
+
+      stderr ───
+
+        thread 'dev61_reference_kinds_test::code_references_reject_store_paths_and_stale_detach_still_works' (390703030) panicked at crates/lotar-lib/tests/dev61_reference_kinds_test.rs:743:9:
+        code attach must reject store paths: Validation error: Reference path escapes repository
+        note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+    warning: 868/2604 tests were not run due to test failure (run with --no-fail-fast to run all tests, or run with --max-fail)
+    error: test run failed
+    rust-test-runner: error: tests left 1 entries in the temp folder; remove them where they are created: .lotar-test-scratch
+    ```.
+
+    - Rebased `agent/DEV-905` onto `main` (`3d82aa877238`): `9b750dc6620e`
+    - The check `npm run -s lint:agent` passed
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: failed
+      reason: first run
+    - command: npm run -s test:agent
+      result: failed
+      reason: rerun
+    next: The merge agent takes over in a new session
+- date: 2026-11-26T23:29:33.801357+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `a9459740d` is on main and origin.
+
+    - Rebased onto `97bb47b65` (main had moved on since lotar's rebase); no conflicts.
+    - lotar's `test:agent` failure was DEV-906, not this change: `dev61_reference_kinds_test` makes its workspace in `CARGO_TARGET_TMPDIR`, and in this job worktree `target` links to `/Volumes/Builds/jobs/lotar/DEV-905`, which is outside any git repo.
+    - For the checks I swapped the `target` link for a real folder, ran all checks, then put the link back. Result: `test:agent` 2605/2605 Rust tests passed, UI/release/hooks/seed tests passed, `smoke` 412/412.
+    - `.tasks` changes in the main checkout amended into the merge commit.
+    - No rule or config files changed, so no `lotar trust` needed. Pushed: only this commit was unpushed.
+    - Until DEV-906 lands, lotar's own merge will hit the same failure in every job worktree with a build root.
+  report:
+    commits:
+    - hash: a9459740d
+      what: DEV-905 home agent.worktree merges key by key
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+      reason: 2605/2605 Rust, run with a real target dir
+    - command: npm run -s smoke
+      result: passed
+      reason: 412/412
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A85f25e5a8f110969372450105671b218f10d8b75b5b58d56574d63c4cf888d5b
+releases:
+- 13
+description: |-
+  Found by the LOCA-571 job (local, 2026-11-26): a `build_root` set in a repo's own `.tasks/config.yml` is silently ignored when `~/.lotar` has any `agent.worktree` section, because the home section replaces the whole section instead of merging key by key. The job's first test run ran without the build root and nothing said so.
+
+  Related: DEV-841 (cleanup doesn't sweep a project's own build_root), DEV-778.
+
+  ## Done when
+  - A project's `agent.worktree.*` keys override the home config key by key (or lotar warns when a project key is dropped), with a test.
+  - docs/help/config-reference.md says which wins.
+history:
+- at: 2026-11-26T18:53:17.560878+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-778","DEV-841"]}'
+- at: 2026-11-26T18:59:40.849531+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-26T18:59:41.516119+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A85f25e5a8f110969372450105671b218f10d8b75b5b58d56574d63c4cf888d5b
+- at: 2026-11-26T19:25:17.709716+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-906"]}'
+- at: 2026-11-26T19:25:32.838091+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-907"]}'
+- at: 2026-11-26T19:25:47.944799+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-26T20:59:10.921726+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-883"]}'
+- at: 2026-11-26T20:59:19.065937+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-26T21:49:24.405023+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: job-paused
+- at: 2026-11-26T23:29:39.678454+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+  - field: tags
+    old: job-paused
+    new: ''
+- at: 2026-11-26T23:42:25.835876+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-843"]}'
+- at: 2026-11-27T03:17:35.442742+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-903"]}'
+- at: 2026-11-27T03:17:49.368059+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#13'
+- at: 2026-12-27T18:12:50.493058+00:00
+  actor: claude
+  changes:
+  - field: archived

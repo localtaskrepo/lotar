@@ -1,11 +1,11 @@
 title: 'lotar verify --staged ignores .lotarignore and the tasks folder''s scope: with --strict it blocks commits over files lotar scan skips'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T18:01:44.483861+00:00
-modified: 2026-12-27T18:07:40.867193+00:00
+modified: 2026-12-27T18:11:58.183397+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -43,8 +43,22 @@ comments:
       reason: the merge runs them
     next: Review
   job: job-20261227T180223.028Z-3
+- date: 2026-12-27T18:11:48.115713+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `aa221a80d` against `main` (the branch has nothing newer). The changed files are `verify_service.rs`, `git.rs` (`excludes_file` made public), `dev138_verify_test.rs` and `docs/help/verify.md`. No commit on `main` since the branch point touches them.
+    - **Done when:** every box holds. The staged copy now gets all `.lotarignore`, `.gitignore` and `.ignore` files from the index, and only staged files under the folder that holds `.tasks` are scanned. Git's own excludes come in through a small `.git` folder that exists only in the temporary copy. The scanner's rule that a root `.lotarignore` switches off `.gitignore` uses the tasks' folder, as `lotar scan` does.
+    - **Test came first:** with the old `src/` and the new tests, all 8 new tests fail; with the fix, all 28 tests in `dev138_verify_test` pass (`cargo nextest run --cargo-profile dev -E 'test(/^dev138_verify_test::/)'`).
+    - **Scratch repo, my own check:** `.lotarignore` at the repo root has `vendor/`, tasks are in `pkg/.tasks`, and a TODO is staged in both `pkg/vendor/a.js` and `pkg/src/b.js`. Both modes skip `vendor` and report `b.js`, also with a relative `--tasks-dir` run from `pkg/`.
+    - **Lint:** `cargo clippy --all-targets --all-features -- -D warnings`, `rustfmt --check` and `prettier --check` on the changed files all pass.
+    - **Not rerun:** `npm run test:changed`, the full suites and smoke (the merge runs those). This is not UI work, so there are no screenshots.
+    - **Findings:** none. No tickets filed.
+  job: job-20261227T180741.142Z-8
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aebf3830c85eb3648debcf61584785449b9a1fe4a677bc0a5a0174f1f5e0c6904
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5170ced21188effb0cf0eeb41a4e5ee7cca42fa19bd9261a6abab75d2b5fc5fd
 description: |-
   `lotar verify --staged` reports TODO comments in files that `.lotarignore` excludes, and in files outside the folder that holds `.tasks`. `lotar scan` and `lotar verify` without `--staged` skip both. With `--strict` in a commit hook, this blocks a commit for a file nobody wants scanned.
 
@@ -162,4 +176,27 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-27T18:08:35.051437+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5170ced21188effb0cf0eeb41a4e5ee7cca42fa19bd9261a6abab75d2b5fc5fd
+- at: 2026-12-27T18:11:57.923506+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare
+    new: cli, spare, review-passed
+- at: 2026-12-27T18:11:58.183397+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: cli, spare, review-passed
+    new: cli, spare
 fix_provider: claude

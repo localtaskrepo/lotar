@@ -279,15 +279,17 @@ pub(super) fn map_remote_value_for_pull(
                 }
                 if let Some(existing) = existing_scalar { FieldValue::String(existing) } else { FieldValue::String(String::new()) }
             } else {
-                FieldValue::List(
-                    values
-                        .into_iter()
-                        .map(|raw| {
-                            let lookup = raw.to_ascii_lowercase();
-                            reverse.get(&lookup).and_then(|candidates| candidates.first().cloned()).unwrap_or(raw)
-                        })
-                        .collect(),
-                )
+                // The task keeps all its items that a push sends as this value (DEV-2126).
+                let existing = existing_value.map(FieldValue::to_list_value).unwrap_or_default();
+                let to_local = |raw: String| {
+                    let Some(candidates) = reverse.get(&raw.to_ascii_lowercase()) else {
+                        return vec![raw];
+                    };
+                    let maps_to_raw = |item: &&String| lookup_mapping_value(&detail.values, item).is_some_and(|sent| sent.eq_ignore_ascii_case(&raw));
+                    let kept: Vec<String> = existing.iter().filter(maps_to_raw).cloned().collect();
+                    if kept.is_empty() { candidates.first().cloned().into_iter().collect() } else { kept }
+                };
+                FieldValue::List(values.into_iter().flat_map(to_local).collect())
             }
         }
     }

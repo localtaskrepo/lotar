@@ -1,0 +1,93 @@
+title: 'Repo health 2026-11-26: Commits only on this Mac: branches and 2 more'
+status: Done
+priority: Medium
+type: Chore
+reporter: claude
+created: 2026-11-26T18:06:40.598615+00:00
+modified: 2026-11-26T20:46:18.514006+00:00
+relationships:
+  related:
+  - DEV-869
+  - DEV-889
+  - DEV-887
+comments:
+- date: 2026-11-26T20:46:13.319725+00:00
+  author: claude
+  text: |-
+    All three findings are gone or handled; no file change.
+
+    - `[unpushed:branches]`: no longer listed by `repos.ts localtaskrepo/lotar`; `git log main --not --remotes` is empty.
+    - DEV-869: now Reviewing (@review), no longer HelpNeeded; its check line is gone.
+    - DEV-889: the owner answered "requeue later" (INBOX-804), which waits on a release with DEV-887. Set Blocked, tag `waits`, comment says what it waits for.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6aecf401edf96ea10533cee109458e3209e67295ab69aaec711585a1a2c79f11
+description: |-
+  3 findings of the daily repo-health run on 2026-11-26 (`repos.ts --report`), in one ticket (owner 2026-11-22, STD-299). Fix each the way its section says; the ticket is done when no check command below lists its finding any more.
+
+  ## Commits only on this Mac: branches
+
+  4 commits on no remote, only on this Mac: main 4 (git log <branch> --not --remotes)
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[unpushed:branches]` while the problem is there.
+
+  Done when: git log <branch> --not --remotes is empty for each branch it lists: the commits are pushed, merged or on a branch with its worktree.
+
+  ## Waiting for the owner without a question: DEV-889
+
+  DEV-889 (Agent queue: 7 jobs sit in a queue file keyed by the relative path .tasks, which no worker reads) is HelpNeeded, but its last comment asks no question: "Answer: drop (Drop all 7 and delete the file) (answered in INBOX-767)" (lotar show DEV-889)
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[question:DEV-889]` while the problem is there.
+
+  Done when: The ticket's last comment asks the owner one question he can answer in a line (skill lotar-workflow), or the ticket moved on: Done with a comment when its done criteria are met (he can reopen it), or back to an agent when nothing needs him (a failed job: lotar assignee <id> @fix). Ask the session or agent named on the ticket before you change it.
+
+  ## Waiting for the owner without a question: DEV-869
+
+  DEV-869 (lotar trust --status shows a structured run command as a JSON blob with its default fields) is HelpNeeded, but its last comment asks no question: "Answer: land (Fast-forward main to 6c501d7ed despite the flake) (answered in INBOX-766)" (lotar show DEV-869)
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[question:DEV-869]` while the problem is there.
+
+  Done when: The ticket's last comment asks the owner one question he can answer in a line (skill lotar-workflow), or the ticket moved on: Done with a comment when its done criteria are met (he can reopen it), or back to an agent when nothing needs him (a failed job: lotar assignee <id> @fix). Ask the session or agent named on the ticket before you change it.
+tags:
+- health
+- light
+custom_fields:
+  finding: health:2026-11-26
+history:
+- at: 2026-11-26T18:06:42.770954+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-869","DEV-889"]}'
+- at: 2026-11-26T18:06:43.788239+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix-light'
+- at: 2026-11-26T20:45:31.314778+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-26T20:45:31.952550+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6aecf401edf96ea10533cee109458e3209e67295ab69aaec711585a1a2c79f11
+- at: 2026-11-26T20:46:13.595255+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-887"]}'
+- at: 2026-11-26T20:46:18.514006+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix-light'
+- at: 2026-12-27T18:12:50.459293+00:00
+  actor: claude
+  changes:
+  - field: archived

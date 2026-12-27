@@ -1,0 +1,51 @@
+title: 'lotar changelog and task diff --fields show a deletion backwards: deleted: true → ∅'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-27T18:11:40.328965+00:00
+modified: 2026-12-27T18:11:42.429218+00:00
+effort: 2.25pt
+relationships:
+  related:
+  - DEV-2133
+  - DEV-1666
+description: |-
+  `lotar changelog` and `lotar task diff --fields` show a deletion with its two sides swapped. `deleted: true → ∅` reads as "was deleted, now isn't", the opposite of what happened. Found in the spare pass DEV-2133 with `0.18.0-next.65`, in a scratch repository.
+
+  ## What happens
+
+  | Change | Text | JSON |
+  | --- | --- | --- |
+  | `lotar task delete AB-2` | `AB-2  deleted: true → ∅` | `{"field":"deleted","old":true,"new":null}` |
+  | `lotar task delete AB-4 --hard` | `AB-4  deleted: true → ∅` | the same |
+  | `lotar task restore AB-2` | `AB-2  restored: ∅ → true` | |
+  | `lotar task archive AB-3` | `AB-3  archived: ∅ → true` | |
+
+  `lotar task diff AB-1 --fields` prints `- old: true` and `+ new: none` for the commit that deleted the ticket. `lotar task timeline` has the right direction (`deleted → <time>`).
+
+  ## Cause
+
+  `FieldChange::deleted()` in `crates/lotar-lib/src/services/task_field_diff.rs` sets `old: true, new: null`. DEV-1666 took that form over from the entry for a removed file, so it was kept, not chosen for soft deletes. Tests in `crates/lotar-lib/tests/changelog_integration_test.rs` expect it (lines 361, 382, 392, 406 and 654).
+
+  ## Done when
+
+  - [ ] A soft-deleted ticket and a removed ticket file both show `deleted: ∅ → true` in `lotar changelog`, for the working tree and with a ref; in JSON `"old": null, "new": true`.
+  - [ ] `lotar task diff --fields` shows the same direction in text and JSON.
+  - [ ] `restored`, `archived`, `unarchived`, `created`, `moved_to`, `moved_from` and `unreadable` stay as they are, and so does the order of the entries.
+  - [ ] The tests above expect the new form and fail before the fix.
+  - [ ] `docs/help/changelog.md` shows the text form of a deletion, as it does for `archived`; `docs/help/history.md` agrees.
+  - [ ] Before the change, the owner's other repos are searched for scripts that read `deleted` from this JSON; the hand-off comment names what was found.
+tags:
+- cli
+history:
+- at: 2026-12-27T18:11:41.247217+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1666"]}'
+- at: 2026-12-27T18:11:42.429218+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt

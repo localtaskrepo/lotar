@@ -368,6 +368,13 @@ pub(super) fn build_task_update_from_issue(
             }
         }
     }
+    if let (Some(fields), Some(existing)) = (local.custom_fields.as_mut(), existing) {
+        for (name, value) in fields.iter_mut() {
+            if let Some(held) = existing.custom_fields.get(name).filter(|held| same_custom_items(held, value)) {
+                *value = held.clone();
+            }
+        }
+    }
     let custom_fields = local.custom_fields.map(|fields| merge_custom_fields(existing.map(|task| &task.custom_fields), fields));
     let mut update = TaskUpdate {
         // On one line, as it is saved: unchanged, it is no change.
@@ -415,7 +422,7 @@ pub(super) fn build_task_update_from_issue(
             update.reporter = None;
         }
         if let Some(tags) = update.tags.as_ref()
-            && tags == &existing.tags
+            && same_items(tags, &existing.tags)
         {
             update.tags = None;
         }

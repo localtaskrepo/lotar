@@ -1,0 +1,88 @@
+title: Release v0.16.0
+status: Done
+priority: Medium
+type: Chore
+reporter: claude
+assignee: claude
+created: 2026-11-26T17:48:57.525302+00:00
+modified: 2026-11-27T04:12:16.603925+00:00
+relationships:
+  related:
+  - DEV-881
+  - DEV-905
+  - DEV-850
+  - DEV-810
+  - DEV-863
+  - DEV-901
+  - DEV-910
+comments:
+- date: 2026-11-27T03:18:00.478143+00:00
+  author: claude
+  text: 'Step 1: no ticket depends on this release. The 39 tickets with commits on main since v0.15.7 are in release 0.16.0 (record #13, renamed from 0.15.8; DEV-850 also stays in 0.15.7, where its first commit shipped); all are Done. Retitled to v0.16.0 for the minor bump the owner approved.'
+- date: 2026-11-27T03:44:20.315871+00:00
+  author: claude
+  text: 'Step 2: bumped to 0.16.0 (Cargo.toml workspace version and the five =0.16.0 crate pins, Cargo.lock) in e1bedb96f, pushed to main. Local checks on the bump over 12c765c9a: npm run lint, npm run test:agent (2633 Rust, 1631 UI, release/hooks/seed tests) and npm run test:smoke:agent (414) all passed. Rebased onto DEV-863 and DEV-810 afterwards (both added to 0.16.0; their merges ran the full suites). harnessmux stays at 0.3.1 (DEV-901 owns that bump).'
+- date: 2026-11-27T03:53:28.735503+00:00
+  author: claude
+  text: 'Step 3: Quality Assurance run 45935893424 for e1bedb96f succeeded. Step 4: signed tag v0.16.0 on e1bedb96f pushed (owner''s OK 2026-11-26: "Yes go ahead"); release record 0.16.0 marked released.'
+- date: 2026-11-27T04:12:16.544742+00:00
+  author: claude
+  text: 'Step 5: Release run 45936753862 succeeded, every job green; v0.16.0 is Latest on GitHub. Step 6: brew upgrade lotar, lotar --version prints 0.16.0, codesign shows Developer ID Application: Ravi Gairola (3HKD37M482), Identifier=net.pyxzl.lotar, TeamIdentifier=3HKD37M482. Step 7: no ticket depends on this release, so closing it hands nothing to @fix.'
+releases:
+- 13
+description: |-
+  Next lotar release, a minor bump to v0.16.0: origin/main has 36 commits since v0.15.7, among them DEV-881 (the status feed) and DEV-905/906/907 (build-root fixes).
+
+  Owner's approval, 2026-11-26 about 19:00 PST: asked "Should I release harnessmux 0.5.0 and lotar 0.16.0, and ship the curator patch?", he answered "Yes go ahead".
+
+  Steps: `.github/skills/release/SKILL.md` and `docs/release-guide.md`. Tickets that wait for this release are Blocked and depend on it (`lotar task relationships add DEV-N <this> --kind depends-on`); closing this ticket hands them to @fix to run their checks.
+history:
+- at: 2026-11-26T17:48:58.609873+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#13'
+- at: 2026-11-27T03:17:35.138036+00:00
+  actor: claude
+  changes:
+  - field: title
+    old: Release v0.15.8
+    new: Release v0.16.0
+  - field: description
+    new: +3 -1 lines
+- at: 2026-11-27T03:17:35.442557+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-881","DEV-905"]}'
+- at: 2026-11-27T03:17:35.800189+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-27T03:18:00.768335+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-850"]}'
+- at: 2026-11-27T03:44:20.627535+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-810","DEV-863","DEV-901"]}'
+- at: 2026-11-27T04:10:23.728369+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-910"]}'
+- at: 2026-11-27T04:12:16.603925+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+- at: 2026-12-27T18:12:50.421082+00:00
+  actor: claude
+  changes:
+  - field: archived

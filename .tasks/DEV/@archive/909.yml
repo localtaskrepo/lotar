@@ -1,0 +1,504 @@
+title: 'Timeline: read a job''s conversation inline from its harnessmux event log'
+status: Done
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@merge'
+created: 2026-11-26T19:31:53.927572+00:00
+modified: 2026-11-27T17:18:31.430213+00:00
+relationships:
+  blocks:
+  - DEV-918
+  related:
+  - DEV-849
+  - DEV-850
+  - DEV-782
+  - DEV-867
+  - DEV-901
+  - DEV-918
+  - DEV-786
+  - DEV-797
+  - DEV-810
+  - DEV-888
+  - DEV-910
+  - DEV-912
+  - DEV-843
+  - DEV-913
+  - DEV-934
+  - DEV-826
+comments:
+- date: 2026-11-26T21:07:08.577168+00:00
+  author: automation
+  text: 'Paused, not failed: the job job-20261126T210626.099Z-53 (fix) stopped on a usage limit or a paused queue and runs again by itself, on a usage limit at its reset. Nobody needs to act; lotar agent list-jobs shows when it resumes, lotar agent logs job-20261126T210626.099Z-53 why.'
+- date: 2026-11-26T23:11:20.479007+00:00
+  author: automation
+  text: 'T3 Code runs the thread https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7143b46bbd3ddfe5ad20074d6ebde47c173ed5b407d1270ea3e88107f01c75f3 of the job job-20261126T210626.099Z-53 again, with no lotar job (it resumed a turn a restart or a usage limit cut off, or someone wrote in the thread). lotar takes it over as the job job-20261126T231120.465Z-98: DEV-909 goes back to @fix, and the job''s end rules run when the thread''s run ends.'
+- date: 2026-11-26T23:13:34.958897+00:00
+  author: claude
+  text: |-
+    Plan: typed reference in the job log, a paged reader by job id, a Conversation section loaded on open.
+
+    - Job log: new event `agent_job_transcript` with `transcript {source, session, agent, agent_session, turn, format: 1, link}`, after `Session::send` (`drive_session`) and for each later turn of the job (`drive_turns`, `TurnStarted`).
+    - `GET /api/jobs/transcript?id=&after=&limit=`: finds the session from the reference, else from the job log's `harnessmux attach <name>` line plus the job's time window; reads only `<harnessmux state>/sessions/<name>.events.jsonl` (and its kept `<name>.<stamp>` copies), names checked with harnessmux's `validate_name`. Tool calls and thoughts are merged server-side, `raw` is dropped. Unknown job: 404.
+    - UI: Show conversation under Show thread, request only on open; states loading, expired, error + retry, unsupported with the attach command; t3: Open in T3 and "Tool calls are in T3" when the turn has no tool events.
+    - Told DEV-901, DEV-867 and DEV-782 threads about the shared files.
+- date: 2026-11-26T23:38:29.800560+00:00
+  author: claude
+  text: |-
+    The Timeline now reads a job's conversation from its harnessmux event log, and only when you open it.
+
+    - **Reference:** each job logs an `agent_job_transcript` entry with the turn `Session::send` returned. A continued session's second job logs turn 2, and a message sent to a running job adds its turn.
+    - **REST:** `GET /api/jobs/transcript?id=&after=&limit=` returns only the job's turns, in pages by harnessmux `seq`.
+      - It takes the job id only. Any other parameter is a 400, an unknown job a 404.
+      - The session name from the job log must pass harnessmux `validate_name`, and only `<sessions>/<name>.events.jsonl` and its kept copies are read.
+    - **Old logs** without a reference read the session their progress line names, the turns that started while the job ran. With no match, they show the unsupported state.
+    - **UI:** Show thread → **Show conversation** on Timeline jobs (not `command` jobs).
+      - States: loading; expired ("The conversation is no longer on this machine.", the summary stays); offline or error with Retry; unsupported with `harnessmux attach <name> --from-start` to copy.
+      - "Turn N of M" header and Load more.
+      - t3 jobs: **Open in T3**, and "Tool calls are in T3" when the log has no tool events.
+    - **Contract:** `api_types.rs`, `types.ts`, `openapi.json`, `agent.md`, `api-quick-reference.md` and `sse.md` agree. I also changed `AgentJobLogEntry`'s `nullable` (inert in OpenAPI 3.1) to `type: [.., "null"]`, so the published schema now validates.
+    - **Screenshots** at phone width, 390px: [before](attachment:dev909-before-thread.fd9f40c2dae2d70b7b0c5e2368ddefcf.png) · [Claude turn](attachment:dev909-after-claude.298a81cf368d1b239d68e7e0ff93b451.png) · [reused session, turn 2](attachment:dev909-after-reused.4a320b1a036d3c2bd3dcd9e5588b2db0.png) · [t3 without tools](attachment:dev909-after-t3-without-tools.da6aa91325d8cbd6194730883e83e38c.png) · [expired](attachment:dev909-after-expired.7d39dd080addb79ce12fed29c644cfd5.png)
+    - **Guidance:** no durable finding. One thing to know: `cargo nextest -p lotar-lib` doesn't rebuild the root `lotar` bin that the CLI tests run, so build it first.
+  report:
+    commits:
+    - hash: 865efba73
+      what: DEV-909 job transcript reference, /api/jobs/transcript, Timeline conversation, smoke
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-agent
+      result: passed
+      reason: 280 tests
+    - command: cargo nextest run -p lotar-lib (dev503, timeline, contract, openapi, transcript filters)
+      result: passed
+      reason: 137 tests
+    - command: npm run test:ui:agent -- AgentJobTranscript AgentJobs AgentJobLog agentJobs TaskPanel
+      result: passed
+      reason: 224 tests
+    - command: npm run test:smoke:agent -- smoke/tests/ui.task-timeline
+      result: passed
+      reason: 2 specs, embedded UI
+    - command: full npm test and npm run smoke
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    next: Review 865efba73 and merge; the full suites run at the merge.
+- date: 2026-11-27T01:02:48.535659+00:00
+  author: claude
+  text: |-
+    Review: blocking. The code works and its checks pass, but the screenshot set is incomplete.
+
+    **Blocking**
+    - **Screenshots missing** (owner 2026-11-13, STD-97: every changed page, before and after, light and dark, at 1920, 1440 and 390 px).
+      - Attached: light mode at 390 px only, with one "before".
+      - Missing: dark mode, 1920 and 1440 px, and "before" at those widths.
+      - Fix: in the `shot` helper (`smoke/tests/ui.task-timeline-conversation.smoke.spec.ts:248`), loop over the widths with `page.setViewportSize` and over the modes with `page.emulateMedia({ colorScheme })`. Attach the set with `lotar task reference add upload DEV-909 <file>` and link it.
+      - I took that set myself in `/tmp/dev909-review-shots` (30 images): no visible problem in light or dark at any width.
+
+    **Checked, OK**
+    - Read `865efba73` against "Done when", DEV-850's write-up and the owner's "expand (Load on open only)". Each item is covered. No scope beyond the ticket. No owner decision taken.
+    - Contract: `api_types.rs`, `types.ts`, `openapi.json`, `agent.md`, `api-quick-reference.md` and `sse.md` agree. The route test checks the published schema.
+    - Security:
+      - Only `id`, `after` and `limit` are accepted; anything else is a 400.
+      - The session name goes through `validate_name`; `../etc/passwd`, `a/b`, `..` and `.hidden` are refused (tested).
+      - Only `<sessions>/<name>.events.jsonl` and kept copies of it are read.
+    - Turn 2 of a continued session: `dev503 a_job_records_its_turn…` shows one reference per job (`[1]`, then `[2]`), with no duplicate from `drive_turns`.
+
+    **Reran**
+    - `npm ci`: passed
+    - `npm run lint`: passed
+    - `cargo nextest run -p lotar-agent transcript`: passed (5 tests)
+    - `cargo nextest run -p lotar-lib` on the transcript, openapi and contract tests: passed (74 tests)
+    - `npm run test:ui:agent -- AgentJobTranscript TaskPanel`: passed (163 tests)
+    - `npm run test:smoke:agent -- smoke/tests/ui.task-timeline-conversation`: passed
+    - The worktree is clean afterwards.
+
+    **For the merge**
+    - `main` is 13 commits ahead. The rebase conflicts in `view/api/client.ts` (both sides add a method next to `getAgentJobT3Thread`).
+
+    **Minor, filed**
+    - [DEV-918](https://lotar.pyxzl.net/task/DEV-918): the transcript reader can take a kept copy of a session whose name merely starts the same.
+- date: 2026-11-27T03:47:33.527988+00:00
+  author: claude
+  text: |-
+    Review fix: the screenshot set is complete, light and dark at 1920, 1440 and 390 px, before and after.
+
+    - Review read `865efba73`, which was HEAD. Only finding: missing screenshots.
+    - `shot` in `smoke/tests/ui.task-timeline-conversation.smoke.spec.ts` now loops over `light`/`dark` (`page.emulateMedia`) and 1920/1440/390 px (`page.setViewportSize`): 30 images per run, named `<state>-<mode>-<width>.png`.
+    - Attached with `lotar task reference add upload`. 1920 and 1440 px come out byte-identical (the task panel has a fixed width), and light 390 px matches the earlier `dev909-*` shots, so lotar kept one copy of each: 21 attachments cover all 30.
+    - Looked at dark 1440 and dark 390 (expired): readable, no clipping.
+    - Amended into `543740995`, signed. Code unchanged.
+  report:
+    commits:
+    - hash: '543740995'
+      what: smoke test takes the full screenshot set (light and dark, 1920/1440/390 px)
+    checks:
+    - command: npm run test:smoke:quick -- smoke/tests/ui.task-timeline-conversation.smoke.spec.ts
+      result: passed
+    - command: npm run lint:frontend
+      result: passed
+    - command: npx prettier --check (changed file)
+      result: passed
+    - command: npx oxlint (changed file)
+      result: passed
+    - command: Rust and UI unit tests
+      result: not_run
+      reason: only the smoke spec changed; the merge runs the full suites
+    next: Review again
+- date: 2026-11-27T05:44:11.899669+00:00
+  author: claude
+  text: |-
+    Review: passed. `543740995` (HEAD, nothing newer on `agent/DEV-909`) covers every "Done when"; the screenshot set the last review missed is now complete.
+
+    **Read**
+    - `git log main..HEAD`: one commit, `543740995`. Since the last review (`865efba73`) only the `shot` helper in `smoke/tests/ui.task-timeline-conversation.smoke.spec.ts` changed. No app code changed.
+    - Read again: `transcript.rs`, the `record_transcript` calls in `agent_job_service.rs`, the route in `routes/jobs.rs`, `AgentJobTranscript.vue` and the Timeline hook-up.
+      - Only `id`, `after` and `limit` are accepted.
+      - The session name goes through `validate_name`.
+      - Only `<sessions>/<name>.events.jsonl` and its kept copies are read.
+      - Nothing is fetched until "Show conversation" is clicked.
+    - Main's newer commits to the same files (DEV-786, DEV-810, DEV-910, DEV-912, DEV-888) don't change anything this work relies on. Only the known rebase conflict in `view/api/client.ts` is left for the merge.
+
+    **Reran**
+    - `npm ci`: passed.
+    - `cargo nextest run -p lotar-agent transcript`: 5 passed.
+    - `cargo nextest run -p lotar-lib --test integration` on `a_job_records_its_turn…`, transcript, openapi and contract: 73 passed.
+    - `npm run test:ui:agent -- AgentJobTranscript TaskPanel`: 163 passed.
+    - `npm run test:smoke:agent -- smoke/tests/ui.task-timeline-conversation`: passed. It wrote 30 shots.
+    - Prettier and oxlint on the spec and the component: clean.
+    - The worktree is clean afterwards.
+    - Not this change: a wider `dev503` filter hung, because those tests' merge jobs wait on the machine-wide merge check lock (DEV-797) while another merge holds it.
+
+    **Screenshots**
+    - Read the attachments `before-thread-dark-1440` and `after-reused-dark-390`.
+    - Copied my own run's shots to `/tmp/dev909-review2` and read four of them (claude dark 1920, t3 light 390, expired dark 390). No clipping, and readable in light and dark.
+
+    **Minor, not filed again**
+    - [DEV-918](https://lotar.pyxzl.net/task/DEV-918) is still open for the kept-copy name prefix.
+- date: 2026-11-27T09:17:37.992528+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-909` onto `main` conflicts in `crates/lotar-agent/src/services/agent_job_service.rs`, `crates/lotar-agent/src/services/agent_job_service/kept.rs`, `view/api/client.ts`; lotar aborted the rebase, `agent/DEV-909` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
+- date: 2026-11-27T09:23:50.528315+00:00
+  author: automation
+  text: Waited 7 min for the machine's check lock, held by lotar's merge checks of DEV-843 in /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-843 (pid 61697), since 09:11 UTC; the merge agent starts now.
+- date: 2026-11-27T09:33:16.736809+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `1ee3ef1f4` is on `main` and `origin/main`.
+
+    - Rebased onto `main` (`03663babd`). The three conflicts were each side adding a field or import, so I kept both:
+      - `TurnSettings` in `agent_job_service.rs`: main's `asks_result` and this branch's `agent_session`, also in the test setups. Main's new T3 test `TurnSettings` also needed `agent_session: None` to compile.
+      - `kept.rs`: main's `logs_dir`/`job_id` and this branch's `transcript: None`.
+      - `view/api/client.ts`: both imports.
+    - `npm ci`, `lint:agent`, `test:agent` and `smoke` passed on the rebased commit (smoke: 119 files, 415 tests).
+    - Fast-forwarded the main checkout, then folded its `.tasks` changes (DEV-843, DEV-909, DEV-913) into the commit.
+    - No rule or config files changed, so I didn't run `lotar trust`.
+    - Pushed `8efc6c8aa..1ee3ef1f4`, including DEV-843's commit, which had already landed.
+  report:
+    commits:
+    - hash: 1ee3ef1f4
+      what: 'DEV-909 Timeline: read a job''s conversation inline from its harnessmux event log (rebased onto main)'
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7143b46bbd3ddfe5ad20074d6ebde47c173ed5b407d1270ea3e88107f01c75f3
+- attachment: dev909-before-thread.fd9f40c2dae2d70b7b0c5e2368ddefcf.png
+- attachment: dev909-after-claude.298a81cf368d1b239d68e7e0ff93b451.png
+- attachment: dev909-after-reused.4a320b1a036d3c2bd3dcd9e5588b2db0.png
+- attachment: dev909-after-t3-without-tools.da6aa91325d8cbd6194730883e83e38c.png
+- attachment: dev909-after-expired.7d39dd080addb79ce12fed29c644cfd5.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7530da8622d52ff413ec61a4b4ef11f72179ed75113e4ee908ff3d6db392d64a
+- attachment: after-claude-dark-1440.91e08b15818b332ec79e8917e0b9b66a.png
+- attachment: after-claude-dark-390.08666fd2621e52cc8dc927d6436baae5.png
+- attachment: after-claude-light-1440.8cf61c0a84ede98406b5d782289ddc8b.png
+- attachment: after-expired-dark-1440.663507d6291de748a45f7621c76bcfea.png
+- attachment: after-expired-dark-390.684e74f7e1feb8106bd8b68801638606.png
+- attachment: after-expired-light-1440.4e926d23c0be6f4e03bff7156fe95e96.png
+- attachment: after-reused-dark-1440.1eaa78a6d6b7e5fbee4e89b41623359e.png
+- attachment: after-reused-dark-390.4ed945b35b0ddc51c1914b6f15d404b9.png
+- attachment: after-reused-light-1440.ef2110f59540796e175ae00d7d1504d2.png
+- attachment: after-t3-without-tools-dark-1440.22ae0b57f1c905973b828584e075b2ab.png
+- attachment: after-t3-without-tools-dark-390.60a3efaef3724ba2de929cb10b51a435.png
+- attachment: after-t3-without-tools-light-1440.21bc5ea71340cc22f5cea6fe4aae89c0.png
+- attachment: before-thread-dark-1440.33c185269ad4909c5fc20c62659da5ea.png
+- attachment: before-thread-dark-390.69155400910e68de443f3c3e929f1bef.png
+- attachment: before-thread-light-1440.13643bec48170f1b4741427cfa0df153.png
+- attachment: before-thread-light-390.c8944686b53d8d2b052973384d4966d5.png
+releases:
+- 14
+description: |-
+  Ravi asked on 2026-11-24 to review the full chain of agent work in the ticket timeline. The approach is agreed in DEV-850: [docs/research/inline-transcript-review.md](https://github.com/localtaskrepo/lotar/blob/main/docs/research/inline-transcript-review.md). Ravi chose on 2026-11-26: "expand (Load on open only)".
+
+  ## Scope (the write-up's Smallest slice)
+
+  1. Job log: when lotar sends a turn, write one typed transcript reference event `{source: "harnessmux", session, agent, agent_session, turn, format: 1, link?}` (`link` = the T3 thread for t3 jobs). Docs in `docs/help/agent.md`.
+  2. `GET /api/jobs/transcript?id=<job>&after=<seq>&limit=<n>`: takes a job id only, never a path; reads only `<harnessmux home>/sessions/<name>.events.jsonl` with a validated name; returns the referenced turn's events in pages by `seq`. Job logs without a reference fall back to the job's time window. `api_types.rs`, `view/api/types.ts`, `docs/openapi.json` agree.
+  3. Timeline: a **Conversation** section under Show thread in `view/components/task-panel/TaskPanelTimelineTab.vue`, loaded only when opened.
+
+  Not in scope: native Claude/Codex session files, other machines, selective import, live T3 state (DEV-849).
+
+  ## Done when
+
+  - [ ] A job started or continued after this change has a transcript reference in its job log, with the turn `Session::send` returned; a continued session's second job references turn 2, not turn 1.
+  - [ ] The endpoint returns only the referenced turn's events, paged; an id with no job, a session name with `/` or `..`, or a path parameter is refused (4xx), and nothing outside the harnessmux sessions directory is read.
+  - [ ] An old job log without a reference shows the events within the job's start and end time; with no match it shows the unsupported state.
+  - [ ] Nothing loads until the phase's conversation is opened (no request on page load, checked in the smoke test).
+  - [ ] States in the phase: loading; expired ("The conversation is no longer on this machine.", summary, commits and checks stay); offline/reader error with a retry; unsupported `v` (or no match) with `harnessmux attach <name> --from-start` to copy.
+  - [ ] t3 jobs render like the others plus **Open in T3** (the recorded thread link). A t3 log without `tool.*` events (harnessmux 0.2.0) shows its replies and "Tool calls are in T3".
+  - [ ] Playwright smoke test with a seeded harnessmux home: a Claude turn, a reused session with two turns, a t3 log with tool events and one without, and an expired one. Before and after screenshots at phone width.
+tags:
+- agent
+- ui
+history:
+- at: 2026-11-26T19:31:54.873044+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-849","DEV-850"]}'
+- at: 2026-11-26T19:31:55.215291+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-26T21:07:05.055274+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-26T21:07:05.947269+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7143b46bbd3ddfe5ad20074d6ebde47c173ed5b407d1270ea3e88107f01c75f3
+- at: 2026-11-26T21:07:08.428800+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent, ui
+    new: agent, ui, job-paused
+- at: 2026-11-26T23:13:35.266446+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-782","DEV-867","DEV-901"]}'
+- at: 2026-11-26T23:38:13.414508+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev909-before-thread.fd9f40c2dae2d70b7b0c5e2368ddefcf.png
+- at: 2026-11-26T23:38:13.470178+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev909-after-claude.298a81cf368d1b239d68e7e0ff93b451.png
+- at: 2026-11-26T23:38:13.520681+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev909-after-reused.4a320b1a036d3c2bd3dcd9e5588b2db0.png
+- at: 2026-11-26T23:38:13.573256+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev909-after-t3-without-tools.da6aa91325d8cbd6194730883e83e38c.png
+- at: 2026-11-26T23:38:13.621804+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev909-after-expired.7d39dd080addb79ce12fed29c644cfd5.png
+- at: 2026-11-26T23:38:43.801755+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-27T01:02:36.065673+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-918"]}'
+- at: 2026-11-27T01:02:48.843976+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent, ui, job-paused
+    new: agent, ui, job-paused, review-blocked
+- at: 2026-11-27T01:02:56.494024+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: agent, ui, job-paused, review-blocked
+    new: agent, ui, job-paused, review-returned
+- at: 2026-11-27T03:46:09.148287+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-918"]}'
+- at: 2026-11-27T03:46:17.733342+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-11-27T03:46:19.101760+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7530da8622d52ff413ec61a4b4ef11f72179ed75113e4ee908ff3d6db392d64a
+- at: 2026-11-27T03:47:05.388820+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-claude-dark-1440.91e08b15818b332ec79e8917e0b9b66a.png
+- at: 2026-11-27T03:47:05.467086+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-claude-dark-390.08666fd2621e52cc8dc927d6436baae5.png
+- at: 2026-11-27T03:47:05.514696+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-claude-light-1440.8cf61c0a84ede98406b5d782289ddc8b.png
+- at: 2026-11-27T03:47:05.617976+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-expired-dark-1440.663507d6291de748a45f7621c76bcfea.png
+- at: 2026-11-27T03:47:05.692586+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-expired-dark-390.684e74f7e1feb8106bd8b68801638606.png
+- at: 2026-11-27T03:47:05.739220+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-expired-light-1440.4e926d23c0be6f4e03bff7156fe95e96.png
+- at: 2026-11-27T03:47:05.839268+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-reused-dark-1440.1eaa78a6d6b7e5fbee4e89b41623359e.png
+- at: 2026-11-27T03:47:05.914595+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-reused-dark-390.4ed945b35b0ddc51c1914b6f15d404b9.png
+- at: 2026-11-27T03:47:05.962254+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-reused-light-1440.ef2110f59540796e175ae00d7d1504d2.png
+- at: 2026-11-27T03:47:06.066865+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-t3-without-tools-dark-1440.22ae0b57f1c905973b828584e075b2ab.png
+- at: 2026-11-27T03:47:06.146836+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-t3-without-tools-dark-390.60a3efaef3724ba2de929cb10b51a435.png
+- at: 2026-11-27T03:47:06.196896+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-t3-without-tools-light-1440.21bc5ea71340cc22f5cea6fe4aae89c0.png
+- at: 2026-11-27T03:47:06.295946+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-thread-dark-1440.33c185269ad4909c5fc20c62659da5ea.png
+- at: 2026-11-27T03:47:06.371866+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-thread-dark-390.69155400910e68de443f3c3e929f1bef.png
+- at: 2026-11-27T03:47:06.417613+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-thread-light-1440.13643bec48170f1b4741427cfa0df153.png
+- at: 2026-11-27T03:47:06.490080+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-thread-light-390.c8944686b53d8d2b052973384d4966d5.png
+- at: 2026-11-27T03:47:39.458506+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-27T05:44:12.169534+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-786","DEV-797","DEV-810","DEV-888","DEV-910","DEV-912"]}'
+- at: 2026-11-27T05:44:20.788279+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-27T09:23:50.830837+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-843"]}'
+- at: 2026-11-27T09:33:17.028215+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-913"]}'
+- at: 2026-11-27T09:33:23.046505+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+  - field: tags
+    old: agent, ui, job-paused, review-returned
+    new: agent, ui
+- at: 2026-11-27T13:36:28.882272+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-934"]}'
+- at: 2026-11-27T14:04:04.228758+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-826"]}'
+- at: 2026-11-27T17:18:31.430213+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#14'
+- at: 2026-12-27T18:12:50.634804+00:00
+  actor: claude
+  changes:
+  - field: archived

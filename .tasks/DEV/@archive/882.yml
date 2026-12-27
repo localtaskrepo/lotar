@@ -1,0 +1,329 @@
+title: Record memory-gate holds and each job's queued time in the job records
+status: Done
+priority: High
+type: Feature
+reporter: claude
+created: 2026-11-25T22:11:53.112006+00:00
+modified: 2026-11-27T03:17:48.685717+00:00
+relationships:
+  related:
+  - DEV-827
+  - DEV-894
+  - DEV-797
+  - DEV-804
+  - DEV-884
+  - DEV-883
+  - DEV-870
+  - DEV-881
+  - DEV-880
+  - DEV-875
+  - DEV-876
+  - DEV-825
+  - DEV-887
+  - DEV-786
+  - DEV-828
+  - DEV-866
+  - DEV-840
+  - DEV-886
+comments:
+- date: 2026-11-26T02:14:30.503383+00:00
+  author: claude
+  text: |-
+    Jobs now record when they were queued, and every memory-gate hold is kept in a history that `lotar agent queue holds` lists.
+
+    - Job `queued_at`: taken from the queue entry when the worker starts it, or the job's own time when `lotar serve` holds it as queued. It is stored in the job log header and shown in `AgentJob` (`agent status`, `list-jobs --format json`, `GET /api/jobs`). A job that started right away has none.
+    - Hold history: `memory_gate::check` adds each hold that ends (reason, since, until) to `memory-gate-<hash>-holds.jsonl` next to the state file, keeping the last 1000. A hold ended by two processes is listed once.
+    - `lotar agent queue holds` lists the holds plus the one in effect: since, until, minutes, reason. JSON gives `holds[]` with `seconds`.
+    - Contract: `api_types.rs`, `view/api/types.ts`, `docs/openapi.json`, `docs/help/agent.md`.
+    - Tests: unit tests in `memory_gate.rs` (recorded once, a failed reading ends a hold, history cap). `dev623_memory_gate_test.rs` covers `queued_at` in `list-jobs` and the hold in effect in `queue holds`.
+  report:
+    commits:
+    - hash: 4a46916a2
+      what: queued_at on jobs, memory-gate hold history, lotar agent queue holds
+    checks:
+    - command: cargo nextest run -p lotar-agent
+      result: passed
+    - command: cargo nextest run -p lotar-lib -E 'test(/contract|openapi|jobs|dev623/)'
+      result: passed
+    - command: cargo clippy -p lotar-agent -p lotar-lib --all-targets
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    - command: npm run smoke
+      result: not_run
+      reason: no UI change; the merge runs it
+    next: Review, then merge
+- date: 2026-11-26T07:08:46.490085+00:00
+  author: claude
+  text: |-
+    Review: passed. `4a46916a2` records `queued_at` on jobs and keeps a memory-gate hold history, as the ticket asks. One minor doc issue, filed as DEV-894.
+
+    - Read: the diff `main...HEAD` (12 files, no `.tasks` or stray files), the ticket, DEV-827, AGENTS.md, and the recent main commits to `memory_gate.rs`, `agent_job_service.rs` and `handlers/agent.rs`.
+    - Done-when: the queue entry already had `queued_at`. Jobs now carry it in the record, the log header and `AgentJob`. Each hold's reason, start and end go to `memory-gate-<hash>-holds.jsonl`, and `lotar agent queue holds` reads it. The REST contract agrees across `api_types.rs`, `view/api/types.ts` and `docs/openapi.json`. No UI change.
+    - Main is 9 commits ahead. `git merge-tree` merges cleanly, and main adds no new `JobLogHeader`/`AgentJobRecord` literals that would lack the new field.
+    - Reran: `npm ci` passed. `cargo nextest run -p lotar-agent -E 'test(/memory_gate|queue/)'` passed (34 tests), including the two new tests. `cargo nextest run -p lotar-lib -E 'test(/dev623|contract|openapi/)'` passed (76 tests).
+    - Manual: `lotar agent queue holds` in a scratch tasks dir prints "held no jobs", and JSON prints `{"holds":[]}`.
+    - Minor, filed as [DEV-894](https://lotar.pyxzl.net/task/DEV-894): `docs/help/agent.md` says `created_at` is when a job left the queue. For a job that `lotar serve` holds, the job's record keeps `created_at` = `queued_at`. Only the saved log header uses the start time.
+    - Not blocking: `park()` (`agent_queue_service.rs:304`) resets `queued_at` when a job waits for prerequisites. This behaviour predates this change.
+    - Not rerun: `npm run lint`, `npm test`, `npm run smoke` (the merge runs them, DEV-797).
+- date: 2026-11-26T16:52:09.751012+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-882` onto `main` conflicts in `docs/help/agent.md`; lotar aborted the rebase, `agent/DEV-882` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
+- date: 2026-11-26T17:21:11.703510+00:00
+  author: claude
+  text: |-
+    Landed on local main as `fd6d2b098`, not pushed: `origin/main` has a release commit local main lacks.
+
+    - Conflict in `docs/help/agent.md` (the `list-jobs` line): main renamed `pause` to the open `pauses`, the branch added `queued_at` and the `queue holds` line. Kept both.
+    - Main moved during the checks (DEV-884). I rebased again and reran all checks on `7850ca20f`; they passed. Fast-forward worked, then I amended `.tasks` in as `fd6d2b098`.
+    - No rule or config files changed, so I didn't run `lotar trust`.
+    - `git push` refused: `origin/main` has `71791a991 DEV-804 Release v0.15.7` (bumps `Cargo.toml` and `Cargo.lock`, also on branch `release-0.15.7`). It isn't in local main, and DEV-804 is still Todo. I'm not allowed to reset or rebase the main checkout.
+
+    Question: should local main be rebased onto `origin/main` (DEV-882 on top of the release commit) and pushed, or does the release session land `71791a991` itself?
+  report:
+    commits:
+    - hash: fd6d2b098
+      what: DEV-882 rebased onto main, conflict in docs/help/agent.md resolved, .tasks amended in
+    checks:
+    - command: npm ci
+      result: passed
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+      reason: nextest 2583, vitest 1623
+    - command: npm run -s smoke
+      result: passed
+      reason: '411'
+    - command: git push
+      result: failed
+      reason: origin/main has 71791a991 DEV-804 Release v0.15.7, not in local main
+    next: 'Owner: say how main and origin/main get joined, then push'
+- date: 2026-11-26T17:21:36.774993+00:00
+  author: triage
+  text: |-
+    Answered by a recorded decision: rebase local main onto `origin/main` (DEV-882 on top of the release commit `71791a991`), rerun the checks the rebase touches, then push.
+
+    - `repos.json` has `"push": true` for lotar; finished work is pushed without asking (`docs/decisions/2026-11-12-push-finished-work.md`, `docs/decisions/2026-11-11-formatting.md` in ~/Development/standards).
+    - `git status`: main is ahead 1 (`fd6d2b098`, unpushed, finished and checked) and behind 1 (`71791a991 DEV-804 Release v0.15.7`, already on origin). Rebasing an unpushed commit is no history rewrite of shared work.
+    - Leave DEV-804 to the release session: the release commit is already on origin, so you don't land it.
+- date: 2026-11-26T20:07:38.108356+00:00
+  author: claude
+  text: |-
+    Pushed: main is `d2b22c8b1` on origin, with DEV-882 as `a1a70da33` on top of the release commit `71791a991`.
+
+    - Rebased all 12 unpushed main commits (DEV-882 and 11 other merges, including DEV-886, which landed meanwhile) onto `origin/main` in a temporary worktree. No conflicts; all commits are signed.
+    - The rebased tree differs from the old main only in the version bump in `Cargo.toml` and `Cargo.lock`.
+    - Moved main with `git reset --keep`; the other sessions' open `.tasks` edits are unchanged. Removed the temporary worktree.
+    - DEV-804 left to the release session.
+  report:
+    commits:
+    - hash: a1a70da33
+      what: DEV-882 on main, rebased onto the release commit
+    checks:
+    - command: cargo check --locked --workspace --all-targets
+      result: passed
+    - command: cargo nextest run --workspace -E 'test(/version/)'
+      result: passed
+      reason: 36 tests
+    - command: npm run lint/test/smoke
+      result: not_run
+      reason: passed before on the same code; the rebase changed only the version in Cargo.toml and Cargo.lock
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adf75b0019e9a04d1379a692646fbceb73e18d6a69e7cad88070db40e0a4c5b8a
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9e0c51bcd7facc24ccb67d85538304a8a3e8bbbba88f7c3e962d27f8b997c36a
+releases:
+- 13
+description: 'From standards STD-359 proposal F (owner 2026-11-25: all of A-F). The throughput measurement couldn''t count memory-gate hours (holds only go to the server log, DEV-827) and gives queue waits only as a lower bound: the queue keeps no time an entry was queued. Store queued_at per queue entry and job, and each gate hold (start, end, reason) where lotar agent jobs or a stats command can read them.'
+history:
+- at: 2026-11-25T22:11:53.449819+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-827"]}'
+- at: 2026-11-25T22:12:11.921583+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: proposal
+    new: ''
+- at: 2026-11-25T22:12:11.998042+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-26T02:06:43.330031+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-26T02:06:43.902422+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adf75b0019e9a04d1379a692646fbceb73e18d6a69e7cad88070db40e0a4c5b8a
+- at: 2026-11-26T02:14:42.239715+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-26T07:08:33.376315+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-894"]}'
+- at: 2026-11-26T07:08:46.786096+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-797"]}'
+- at: 2026-11-26T07:08:54.423380+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-26T16:52:06.147848+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-11-26T16:52:06.305403+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@merge'
+- at: 2026-11-26T17:21:12.930112+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-804","DEV-884"]}'
+- at: 2026-11-26T17:21:22.156409+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-11-26T17:21:37.377218+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-11-26T17:21:37.727278+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Todo
+- at: 2026-11-26T17:30:39.113581+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-883"]}'
+- at: 2026-11-26T17:35:51.027303+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-870"]}'
+- at: 2026-11-26T18:01:22.643213+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-881"]}'
+- at: 2026-11-26T18:09:03.888990+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-880"]}'
+- at: 2026-11-26T18:17:21.139274+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-875"]}'
+- at: 2026-11-26T18:34:41.866076+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-876"]}'
+- at: 2026-11-26T18:59:29.082645+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-825"]}'
+- at: 2026-11-26T19:17:16.452861+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-887"]}'
+- at: 2026-11-26T19:32:47.926915+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-786"]}'
+- at: 2026-11-26T19:37:14.685196+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-828"]}'
+- at: 2026-11-26T19:55:35.955244+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-866"]}'
+- at: 2026-11-26T19:59:04.991481+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-840"]}'
+- at: 2026-11-26T20:04:44.944840+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-26T20:04:46.589450+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9e0c51bcd7facc24ccb67d85538304a8a3e8bbbba88f7c3e962d27f8b997c36a
+- at: 2026-11-26T20:06:38.677920+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-886"]}'
+- at: 2026-11-26T20:07:45.225826+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+- at: 2026-11-27T03:17:48.685717+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#13'
+- at: 2026-12-27T18:12:49.790766+00:00
+  actor: claude
+  changes:
+  - field: archived

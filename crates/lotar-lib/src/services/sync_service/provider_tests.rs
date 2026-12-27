@@ -1343,6 +1343,54 @@ mod empty_fields {
         }
     }
 
+    /// DEV-2126: `backend` and `server` both map to the label `area`.
+    #[test]
+    fn a_pull_keeps_the_tags_that_map_to_a_label_the_issue_has() {
+        let mut tags = detail("labels", None, &[]);
+        tags.values = [("backend", "area"), ("server", "area")].map(|(tag, label)| (tag.into(), label.into())).into();
+        // The ticket's tags, the issue's labels, the tags after a pull, and whether a push has nothing to send.
+        type Names = &'static [&'static str];
+        let cases: [(Names, Names, Names, bool); 9] = [
+            (&["server", "keep"], &["area", "keep"], &["server", "keep"], true),
+            (&["Server", "keep"], &["AREA", "keep"], &["Server", "keep"], true),
+            (&["server", "backend"], &["area"], &["server", "backend"], true),
+            // A push compares the lists in any order, and so does a pull.
+            (&["backend", "keep", "server"], &["area", "keep"], &["backend", "keep", "server"], true),
+            (&["keep", "server"], &["area", "keep", "new"], &["server", "keep", "new"], false),
+            (&["keep"], &["area", "keep"], &["backend", "keep"], false),
+            (&["backend", "keep", "server"], &["keep"], &["keep"], false),
+            (&["server"], &["area", "Other"], &["server", "Other"], false),
+            (&["server", "old"], &["area"], &["server"], false),
+        ];
+        for provider in PROVIDERS {
+            for (held, labels, expected, in_sync) in cases {
+                let case = format!("{provider:?}: {held:?} with {labels:?}");
+                let (_temp, resolver, remote) = mapped(provider, vec![("tags", tags.clone())]);
+                let held = held.iter().map(ToString::to_string).collect();
+                let id = task(&resolver, provider, true, TaskCreate { tags: held, ..Default::default() });
+                let before = TaskService::get(&Storage::new(&resolver.path), &id, None).unwrap();
+                let api = issue_api(provider, "", labels);
+                if in_sync {
+                    assert_eq!(push(&resolver, &remote, &api, &id), Vec::<JsonValue>::new(), "{case}");
+                    assert_report(&pull_report(&resolver, &remote, &api, Some(&id), false), &[], &case);
+                }
+                let pulled = pull(&resolver, &remote, &api, &id);
+                assert_eq!(pulled.tags, expected, "{case}");
+                if in_sync {
+                    assert_eq!(pulled.history.len(), before.history.len(), "{case}");
+                }
+                assert_report(&pull_report(&resolver, &remote, &api, Some(&id), false), &[], &case);
+            }
+            let (_temp, _resolver, remote) = mapped(provider, vec![("tags", tags.clone())]);
+            let issue = match provider {
+                SyncProvider::Github => json!({"title": "New", "labels": [{"name": "area"}]}),
+                SyncProvider::Jira => json!({"fields": {"summary": "New", "labels": ["area"]}}),
+            };
+            let create = build_task_create_from_issue(provider, &remote, &issue, "TEST", None, &mut Vec::new()).unwrap();
+            assert_eq!(create.tags, ["backend"], "{provider:?}: new ticket");
+        }
+    }
+
     /// Without the issue's labels, a push can't tell which it would remove.
     #[test]
     fn labels_are_left_out_when_the_issue_cannot_be_read() {
@@ -1948,6 +1996,30 @@ mod jira_field_kinds {
 
         let changed = json!({"customfield_1": {"value": "gold"}, "customfield_2": [{"value": "Web"}, {"value": "API"}], "components": [{"name": "UI"}]});
         assert_eq!(setup.pull(&site(changed, ok(field_list()))).0, json!({"tier": "top", "areas": ["site", "API"], "comps": ["front"]}));
+    }
+
+    /// DEV-2126: `api` and `site` both map to the option `Web`.
+    #[test]
+    fn a_pull_keeps_the_list_items_that_map_to_an_option_the_issue_has() {
+        let web = json!([{"value": "Web"}, {"value": "Docs"}]);
+        for (held, options, expected, in_sync) in [
+            (json!(["site", "Docs"]), &web, json!(["site", "Docs"]), true),
+            (json!(["Docs", "Site"]), &web, json!(["Docs", "Site"]), true),
+            (json!(["site", "Docs", "api"]), &web, json!(["site", "Docs", "api"]), true),
+            (json!("site"), &json!([{"value": "web"}]), json!("site"), true),
+            (json!(["Docs"]), &web, json!(["api", "Docs"]), false),
+            (json!(["site", "Docs", "api"]), &json!([{"value": "Docs"}]), json!(["Docs"]), false),
+        ] {
+            let mut setup = Setup::new(None, &[("areas", held.clone())]);
+            setup.detail("areas").values = [("api", "Web"), ("site", "Web")].map(|(item, option)| (item.into(), option.into())).into();
+            let api = site(json!({"customfield_2": options}), ok(field_list()));
+            if in_sync {
+                setup.assert_push_has_nothing_to_send(&api);
+                assert_eq!(setup.run(&api, SyncDirection::Pull).0, "No changes to apply", "{held}");
+            }
+            assert_eq!(setup.pull(&api).0, json!({"areas": expected}), "{held}");
+            assert_eq!(setup.run(&api, SyncDirection::Pull).0, "No changes to apply", "{held}: second pull");
+        }
     }
 
     #[test]

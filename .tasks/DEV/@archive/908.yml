@@ -1,0 +1,279 @@
+title: 'Two dev503 continued-merge tests time out at 60 s once under load and pass alone: not in the wall-clock group'
+status: Done
+priority: Medium
+type: Chore
+reporter: claude
+assignee: '@merge'
+created: 2026-11-26T19:27:41.962615+00:00
+modified: 2026-11-27T17:18:31.379155+00:00
+relationships:
+  related:
+  - DEV-858
+  - DEV-801
+  - DEV-810
+  - DEV-912
+  - DEV-914
+  - DEV-913
+  - DEV-925
+comments:
+- date: 2026-11-26T21:04:01.768789+00:00
+  author: claude
+  text: |-
+    Both continued-merge tests now run in the serial wall-clock group.
+
+    - `.config/nextest.toml`: added both tests by name to the `wall-clock` filter, so they run one at a time and get 2 retries
+    - Check: `cargo nextest run --workspace --test integration dev503` passed 58/58 on a loaded machine, but `a_continued_merge_in_the_reviews_process_runs_with_the_merge_profiles_env` needed its retry (57 s on the passing try)
+    - Likely root cause, from the DEV-801 session: the merges wait on the machine's real check lock, which another worktree's suite holds. DEV-801 (`925bc14df`, not merged yet) sets `LOTAR_CHECK_LOCK_HELD=1` in test processes; its test passed in 1.7 s with that fix. That change is in `tests/common/mod.rs` and the dev503 test file, so it doesn't overlap with this one
+  report:
+    commits:
+    - hash: 05fdc397a
+      what: both tests join the wall-clock filter in .config/nextest.toml
+    checks:
+    - command: cargo nextest show-config test-groups --workspace
+      result: passed
+      reason: both tests listed in wall-clock
+    - command: cargo nextest run --workspace --test integration dev503
+      result: passed
+      reason: 58/58, the env test flaky 2/3 at 57 s under load (retry passed)
+    - command: npm run lint
+      result: not_run
+      reason: config-only change, no code
+    next: Review, then merge; rebase over DEV-801 if it lands first (no file overlap)
+- date: 2026-11-26T21:46:51.019603+00:00
+  author: automation
+  text: 'Paused, not failed: the job job-20261126T214648.553Z-82 (review-light) stopped on a usage limit or a paused queue and runs again by itself, on a usage limit at its reset. Nobody needs to act; lotar agent list-jobs shows when it resumes, lotar agent logs job-20261126T214648.553Z-82 why.'
+- date: 2026-11-26T23:34:32.387891+00:00
+  author: claude
+  text: |-
+    Review: blocking. The serial group doesn't fix it: the test still times out at 60 s on all 3 tries.
+
+    - Diff: only `.config/nextest.toml`; the names resolve (`cargo nextest list`).
+    - Rerun: `cargo nextest run --workspace --test integration -E 'test(/dev503_harness_jobs_test::a_continued_merge/)'` gave 2 passed, 1 failed. `a_continued_merge_without_a_session_of_its_own_takes_the_reviews_thread` failed at 61 s on tries 1, 2 and 3 (276 s total).
+    - Cause, as the fix agent's own comment says: the merges wait on the machine's real check lock, which another worktree's suite holds. Running them serially in this repo's group can't help, because the holder is outside nextest.
+    - Fix: the "wait is fixed" route. Set `LOTAR_CHECK_LOCK_HELD=1` in the test processes, as DEV-801 (`925bc14df`) does in `tests/common/mod.rs` and the dev503 test file, and drop the group entry if it isn't needed. Or land DEV-801 first and re-verify this ticket after it.
+    - Not a pass, because the fix agent's own 58/58 run needed a retry (57 s) and the filter adds retries that only hide the lock wait.
+
+    Set `review-blocked`.
+- date: 2026-11-27T00:29:05.412031+00:00
+  author: claude
+  text: |-
+    Fixed the wait itself: the dev503 merges no longer wait on the machine's check lock.
+
+    - Review read HEAD `05fdc397a` (its only diff, `.config/nextest.toml`).
+    - Reproduced before the fix: another session's `node` held port 47586, and both continued-merge tests failed at 60 s with `--retries 0`.
+    - Fix: `t3_harness_and` and the harness-to-harness test in `crates/lotar-lib/tests/dev503_harness_jobs_test.rs` set `LOTAR_CHECK_LOCK_HELD=1` (an `EnvVarGuard`), the same variable DEV-801 (`925bc14df`) sets for all tests. Staying in this file avoids a conflict with DEV-801's `tests/common/mod.rs`.
+    - The full dev503 run also caught `a_ticket_hands_its_context_from_harness_to_harness_through_its_states` (66 s, same lock wait), so it got the guard too.
+    - The `wall-clock` filter entries are dropped. `.config/nextest.toml` matches main again.
+    - After the fix, with the lock still held elsewhere: dev503 passed 58/58 in 12.8 s, no retries.
+  report:
+    commits:
+    - hash: 0c95eb011
+      what: dev503 harnesses set LOTAR_CHECK_LOCK_HELD=1; wall-clock entries dropped
+    checks:
+    - command: cargo nextest run --workspace --test integration --retries 0 dev503
+      result: passed
+      reason: 58/58 in 12.8 s while another session's node held port 47586
+    - command: npm run lint
+      result: passed
+    - command: npm test / smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review again; once DEV-801 lands, its common/mod.rs sets the same variable and these guards become redundant (harmless)
+- date: 2026-11-27T03:35:45.164280+00:00
+  author: claude
+  text: |-
+    Review: passed. The merge tests no longer wait on the check lock.
+
+    - Read HEAD `0c95eb011` (one commit, 5 lines in `crates/lotar-lib/tests/dev503_harness_jobs_test.rs`). It sets `LOTAR_CHECK_LOCK_HELD=1` in `t3_harness_and` and in the harness-to-harness test. That is the variable `check_lock.rs` reads (`HELD_ENV`), and `.config/nextest.toml` is unchanged from main.
+    - Reran `cargo nextest run --workspace --test integration --retries 0 -E 'test(/dev503_harness_jobs_test/)'`: 58/58 passed in 11.5 s, no retries.
+    - The sibling ticket DEV-801 sets the same variable in `tests/common/mod.rs`, so the two changes overlap but don't conflict. Once DEV-801 lands, these three lines are redundant but harmless.
+    - No stray files; the tree is clean. No minor findings, so no tickets filed.
+- date: 2026-11-27T08:50:34.616089+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-908` is in `main`.
+
+    - Rebased `agent/DEV-908` onto `main` (`e844fd11b282`): `a2a8cf80008c`
+    - Waited 35 s for the machine's check lock, held by lotar's merge checks of DEV-912 in /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-912 (pid 61697), since 04:15 UTC
+    - The check `npm run -s lint:agent` passed
+    - The check `npm run -s test:agent` passed
+    - The check `npm run -s smoke` passed
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-908` onto `main` (`471746ba122b`): `eee3dde2d532`
+    - Waited 247 min for the machine's check lock, held by lotar's merge checks of STD-378 in /Users/mallox/Development/.lotar-worktrees/standards/STD-378 (pid 76228), since 04:24 UTC
+    - The check `npm run -s lint:agent` passed
+    - The check `npm run -s test:agent` passed
+    - The check `npm run -s smoke` passed
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-908` onto `main` (`d26418c28629`): `4d5d4e23bd06`
+    - Waited 0 s for the machine's check lock, held by the merge agent of TEST-1 (job job-20261127T083813.125Z-1, pid 34690), since 08:38 UTC
+    - The check `npm run -s lint:agent` passed
+    - The check `npm run -s test:agent` passed
+    - The check `npm run -s smoke` passed
+    - Fast-forwarded `main` to `4d5d4e23bd06`
+    - Amended the pending `.tasks` changes into the merged commit: `8f8365754bea`
+    - Pushed 3 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[nextest:dev503-continued-merge-flake]`
+  report:
+    commits:
+    - hash: 471746ba1
+      what: DEV-912 A t3 job that hits Claude's 5-hour limit fails into retries and an owner question instead of pausing (local LOCA-631, 2026-11-26)
+    - hash: d26418c28
+      what: 'DEV-877 T3 runner: read job results through t3_submit_output and milestones through MCP Events'
+    - hash: 8f8365754
+      what: 'DEV-908 Two dev503 continued-merge tests time out at 60 s once under load and pass alone: not in the wall-clock group'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abdbc73e5c042eb609474382b70ddcaca9f0f02c95c0b38424a98ca70a7a7c532
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A852f0c8878dc57d4d90273be23977fbcff3ea9aa8982a4e397f789218cf2e4f5
+releases:
+- 14
+description: 'Found in the DEV-858 review on main 0cf94860d plus the DEV-858 test: `cargo nextest run --workspace --test integration dev503` failed `a_continued_merge_in_the_reviews_process_runs_with_the_merge_profiles_env` and `a_continued_merge_without_a_session_of_its_own_takes_the_reviews_thread` after about 60 s each, right after a cold `cargo build --workspace`; the rerun passed 59/59 in 14 s. Check: rerun dev503 under load. Done: both join the serial wall-clock filter in `.config/nextest.toml` (AGENTS.md), or their wait is fixed.'
+tags:
+- health
+- small-diff
+custom_fields:
+  finding: nextest:dev503-continued-merge-flake
+history:
+- at: 2026-11-26T19:27:43.057725+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-858"]}'
+- at: 2026-11-26T19:27:44.272088+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-26T20:59:55.880482+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-26T20:59:57.220631+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abdbc73e5c042eb609474382b70ddcaca9f0f02c95c0b38424a98ca70a7a7c532
+- at: 2026-11-26T21:04:01.314723+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, small-diff
+- at: 2026-11-26T21:04:03.436653+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-801"]}'
+- at: 2026-11-26T21:04:12.432430+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light'
+- at: 2026-11-26T21:46:50.983929+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, small-diff
+    new: health, small-diff, job-paused
+- at: 2026-11-26T23:29:29.608685+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-810"]}'
+- at: 2026-11-26T23:34:32.719837+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, small-diff, job-paused
+    new: health, small-diff, job-paused, review-blocked
+- at: 2026-11-26T23:34:35.847614+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-light'
+    new: '@fix'
+  - field: tags
+    old: health, small-diff, job-paused, review-blocked
+    new: health, small-diff, job-paused, review-returned
+- at: 2026-11-27T00:17:03.488011+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-11-27T00:17:05.146874+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A852f0c8878dc57d4d90273be23977fbcff3ea9aa8982a4e397f789218cf2e4f5
+- at: 2026-11-27T00:29:13.494816+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light'
+- at: 2026-11-27T03:35:48.415033+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light'
+    new: '@merge'
+- at: 2026-11-27T08:50:34.904524+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-912","TEST-1"]}'
+- at: 2026-11-27T08:50:35.645667+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+  - field: tags
+    old: health, small-diff, job-paused, review-returned
+    new: health, small-diff
+- at: 2026-11-27T09:10:32.367951+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-914"]}'
+- at: 2026-11-27T09:17:02.449166+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-913"]}'
+- at: 2026-11-27T12:12:09.507774+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-925"]}'
+- at: 2026-11-27T17:18:31.379155+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#14'
+- at: 2026-12-27T18:12:50.597778+00:00
+  actor: claude
+  changes:
+  - field: archived

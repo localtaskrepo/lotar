@@ -1,0 +1,446 @@
+title: 'Flaky: a Rust test sometimes leaves a .tmpXXXXXX entry in the test runner''s temp folder, failing a passing run'
+status: Done
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-11-24T17:04:45.761529+00:00
+modified: 2026-11-27T03:17:47.863646+00:00
+relationships:
+  blocks:
+  - DEV-782
+  - DEV-778
+  related:
+  - DEV-816
+  - DEV-768
+  - DEV-832
+  - DEV-782
+  - DEV-778
+  - DEV-805
+  - DEV-804
+  - DEV-835
+  - DEV-837
+  - DEV-862
+  - DEV-882
+  - DEV-887
+  - DEV-801
+comments:
+- date: 2026-11-24T19:13:00.928345+00:00
+  author: automation
+  text: 'Paused, not failed: the job job-20261124T191255.514Z-34 (fix) stopped on a usage limit or a paused queue and runs again by itself, on a usage limit at its reset. Nobody needs to act; lotar agent list-jobs shows when it resumes, lotar agent logs job-20261124T191255.514Z-34 why.'
+- date: 2026-11-24T21:12:03.709929+00:00
+  author: claude
+  text: |-
+    Likely cause: the sccache server, not a test. Found while merging DEV-768, which hit the same leak twice (`.tmpnSQE1j`, `.tmp2aKk0x`).
+
+    - Both failing runs compiled first ("Compiling lotar-core … harnessmux"). A full rerun with nothing to compile left the temp folder empty (2488/2488 passed).
+    - `runTestsInFreshTemp` (`scripts/rust-test-runner.mjs`) sets `TMPDIR` before `cargo nextest run` compiles. When no sccache server is up, the `sccache` wrapper starts one, and the server inherits that `TMPDIR` (`SCCACHE_START_SERVER=1` shows in `ps eww` of the server).
+    - That server outlives the run and handles every session's compiles, so their temp dirs land in the run's folder while tests run. After the runner deletes the folder, the server fails with "Failed to create temp dir", which is what the DEV-768 reviewer hit with sccache.
+    - Fix to try: build before setting the fresh `TMPDIR` (`cargo nextest run --no-run` with the caller's env), then run the tests in the fresh temp. Or start the server first with `sccache --start-server` under the normal `TMPDIR`.
+- date: 2026-11-24T21:15:56.845072+00:00
+  author: claude
+  text: |-
+    Duplicate session stood down: two resumed sessions shared this worktree (DEV-832/833/836); session [0a20a4] carries on.
+
+    - I edited nothing and made no commits; my findings went to [0a20a4].
+    - Suspect: `crates/lotar-lib/tests/dev732_worker_leaves_its_launchers_folder_test.rs` returns while its real queue worker still writes into the `TestFixtures` `TempDir` (`.tmpXXXXXX` in TMPDIR). The other worker tests wait for the worker to go idle first.
+    - Not confirmed under load yet: my full run lost its output when the session was cut.
+- date: 2026-11-24T21:22:05.482800+00:00
+  author: automation
+  text: 'T3 Code runs the thread https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6689f5b3356b418d238db98c339e79d7deaea9dada95c3a9eeb94907d6ecf659 of the job job-20261124T201301.112Z-63 again, with no lotar job (it resumed a turn a restart or a usage limit cut off, or someone wrote in the thread). lotar takes it over as the job job-20261124T212203.587Z-30: DEV-840 goes back to @fix, and the job''s end rules run when the thread''s run ends.'
+- date: 2026-11-24T21:22:51.014481+00:00
+  author: automation
+  text: The fix agent's job job-20261124T212203.587Z-30 failed (lotar agent logs job-20261124T212203.587Z-30); @fix-retry retries it on branch agent/DEV-840.
+- date: 2026-11-24T21:37:55.876201+00:00
+  author: claude
+  text: |-
+    Fixed both likely sources of the leftover `.tmpXXXXXX` in commit `53c39bfc2`.
+
+    - `scripts/rust-test-runner.mjs`: `runTestsInFreshTemp` first runs `cargo nextest run --no-run` with the caller's `TMPDIR`, and only then runs the tests with the fresh one. A compile can no longer start the shared sccache server inside the run's temp folder. The test step now compiles nothing (`Finished in 0.12s`).
+    - `crates/lotar-lib/tests/dev732_worker_leaves_its_launchers_folder_test.rs`: before its `TempDir` drops, the test waits for `agent queue` to report the worker idle, as `dev733` already does. A peer session found this one: it was the only real-worker test that returned while its worker was still writing.
+    - New runner tests: the build runs first with the caller's `TMPDIR`, and a failed build skips the tests.
+  report:
+    commits:
+    - hash: 53c39bfc2
+      what: runner builds before the fresh TMPDIR; dev732 waits for its worker
+    checks:
+    - command: node --test scripts/tests/rust-test-runner.test.mjs
+      result: passed
+    - command: node scripts/rust-test-runner.mjs --agent -E 'test(/dev7|dev6|dev5|worker|queue/)'
+      result: passed
+      reason: 346 tests, 3 runs (2 concurrent), temp folder empty
+    - command: cargo clippy -p lotar-lib --test '*' -- -D warnings
+      result: passed
+    - command: prettier/oxlint/rustfmt on changed files
+      result: passed
+    - command: full npm run -s test:agent under load
+      result: not_run
+      reason: the merge runs it
+    next: Review, then merge; the merge check is the full run under load
+- date: 2026-11-24T22:57:06.388364+00:00
+  author: claude
+  text: |-
+    The leak isn't only sccache: DEV-782's merge hit it with the server already running under the normal `TMPDIR`.
+
+    - `npm run -s test:agent` on `3a9eef64a` (2026-11-24): 2489/2489 passed, then `.tmpyhMW8x` left
+    - Before the run: `sccache --start-server` said "Address in use"; `ps eww` of the server showed `TMPDIR=/var/folders/.../T/`, not the run's folder
+    - The run compiled 4 crates (`Finished in 9.81s`), so the sccache path can't be ruled out entirely, but it points to a test, e.g. the `dev732` worker test from your fix
+    - Same leak twice before on DEV-782's merge (`.tmpo61Zez` and one earlier)
+- date: 2026-11-24T23:28:36.963560+00:00
+  author: claude
+  text: |-
+    Another source of the leftover `.tmpXXXXXX`, not covered by `53c39bfc2`: `tests/embedded_web_ui_test.rs`. Fixed in DEV-805 (`1ebc9245a`, on main).
+
+    - Its `lotar serve` started a queue worker (own process group). The worker outlived the killed server and recreated `.tasks` in the removed `TempDir`. It leaked 4 out of 4 runs alone, with sccache already running.
+    - Fix: `.env("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1")` on the serve command. Afterwards: 0 out of 3 alone, and a full `npm run -s test:agent` with an empty temp folder.
+    - When you rebase, keep both fixes. They touch different files.
+- date: 2026-11-25T12:32:01.030376+00:00
+  author: claude
+  text: |-
+    Review: blocking. The dev732 test still leaves a folder in the temp folder in about half its runs.
+
+    - Read: `git diff main...HEAD` (`53c39bfc2`), the ticket and its comments, dev733 (the pattern the fix copies), the DEV-805 fix `1ebc9245a` on main, and `agent_queue_service.rs` (the worker's exit path).
+    - Reran: `npm ci` passed. `node --test scripts/tests/rust-test-runner.test.mjs` passed 48/48. Through the runner, a build error stops before the tests, as claimed.
+    - **Leak, `crates/lotar-lib/tests/dev732_worker_leaves_its_launchers_folder_test.rs:74-90`:** in 3 runs of `node scripts/rust-test-runner.mjs --agent -E 'test(/a_worker_started_from_another_folder/)'`, 1 failed with `tests left 1 entries in the temp folder: .lotar-test-scratch`. In 6 runs of `TMPDIR=<fresh> cargo nextest run -E 'test(/a_worker_started_from_another_folder/)'`, 3 left `.lotar-test-scratch/<pid>/.tmpXXXXXX/queue/agent-queue/queue-<hash>.json` with `"pending": []`. dev733 left nothing in 6 of 6 runs.
+    - **Cause, `crates/lotar-agent/src/services/agent_queue_service.rs:729-731`:** at exit the worker unlocks its worker lock and then calls `pending_count(tasks_dir)`. That goes through `with_locked_queue` (`:1143`), which runs `create_dir_all` and writes the queue file. `agent queue` reports `idle` as soon as the lock is free (`is_worker_running`, `:414`), so the test's wait ends before this last write, and the write recreates the removed `TempDir`. The same race exists in dev733; it just loses it less often.
+    - **Fix:** make the read-only `pending_count`, at least at worker exit, use `read_state` (`:1164`), which neither creates folders nor writes. A removed worktree's queue folder then stays removed in real use too. Add a test that runs the dev732 test, or the worker's exit, and checks that nothing is left. The alternative, waiting in the test for the worker process to end, leaves dev733 and other worker tests exposed.
+    - Fine as is: the `--no-run` step in `scripts/rust-test-runner.mjs:557-565` and its two tests. The second build finishes in about 0.1 s.
+    - Not run: a full `npm run -s test:agent` under load. The single test already shows that "Done" doesn't hold.
+- date: 2026-11-26T00:01:08.684726+00:00
+  author: claude
+  text: |-
+    Fixed the review's leak at its cause: the worker's last check no longer writes the queue.
+
+    - **Finding (dev732 leaks about half its runs):** fixed in the worker, not the test. `agent_queue_service.rs`: after freeing its lock, the worker now checks for queued entries with `waiting_after_exit`, which uses `read_state` and only reads. The old `pending_count` went through `with_locked_queue`, which runs `create_dir_all` and writes the file, so it recreated the removed `TempDir`. A missing queue now just counts as 0. This also closes the same race in dev733.
+    - New unit test `exit_check_leaves_a_removed_queue_folder_removed`: failed with the old call, passes now.
+    - The review's reproduction (fresh `TMPDIR`, dev732 + dev733): nothing left in 10 of 10 runs. Before the fix the review saw 3 of 6 leak.
+    - Amended into `e084e0c2e` (signed). The branch is behind main (DEV-805's fix `1ebc9245a` and others). I didn't rebase; the merge does that.
+  report:
+    commits:
+    - hash: e084e0c2e
+      what: runner builds first; dev732 waits for idle; worker's exit check no longer writes the queue
+    checks:
+    - command: cargo nextest run -p lotar-agent -E 'test(exit_check_leaves)'
+      result: passed
+      reason: failed before the fix, passes after
+    - command: TMPDIR=<fresh> cargo nextest run -E 'test(/a_worker_started_from_another_folder|worker_drops_agent_session/)' x10
+      result: passed
+      reason: nothing left in 10 of 10
+    - command: cargo nextest run -E 'package(lotar-agent) | test(/queue|worker/)'
+      result: passed
+      reason: 271/271
+    - command: npm run -s lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review again
+- date: 2026-11-26T02:40:51.557213+00:00
+  author: claude
+  text: |-
+    Review: blocking. Under load, dev732/dev733 still leave a queue folder in the temp folder (2 of 8 runs), so "a full run under load leaves nothing" doesn't hold yet.
+
+    - Read: `git diff main...HEAD` at HEAD `e084e0c2e` (4 files), the ticket and all its comments, `agent_queue_service.rs` (worker exit, `with_locked_queue`, `read_state`), dev732/dev733, `task_hooks.rs`, and the recent main commits to the touched files.
+    - Reran: `npm ci` passed. `node --test scripts/tests/rust-test-runner.test.mjs` passed 48/48. `cargo nextest run -p lotar-agent -E 'test(exit_check_leaves)'` passed.
+    - **Leak still there:** I ran the fix agent's reproduction 8 times, `TMPDIR=<fresh> cargo nextest run -E 'test(/a_worker_started_from_another_folder|worker_drops_agent_session/)'`, with load average about 44. All runs passed, but runs 1 and 8 left `.lotar-test-scratch/<pid>/.tmpXXXXXX/queue/agent-queue/queue-<hash>.json` with `"pending": []`. There was no `worker-*.lock` beside it, so no late worker made it. The file was written about 1.7 s after the fixture's folder was created, right at the test's end. The fix agent's 10 clean runs in 10 were probably on a quieter machine.
+    - **Likely cause:** `waiting_after_exit` (`agent_queue_service.rs:1146`) closes one path. But every other queue reader still goes through `with_locked_queue` (`:1150`), which runs `create_dir_all` and writes the file. That includes `list_pending` and `list_parked`, which the ticket-save hook calls (`crates/lotar-agent/src/task_hooks.rs:53-60`, `agent_work_pending`), and `pending_count` in the worker loop (`:684`, `:711`). One of those calls still lands after the test's idle wait (`dev732_..._test.rs:74-90`, `dev733_..._test.rs:58-73`) and recreates the removed `TempDir`. Also, that wait treats `stopped` as done, because its condition is `worker_state != "active"`.
+    - **What would fix it:** make the queue's read-only accessors (`list_pending`, `list_parked`, `pending_count`) read through `read_state`, so nothing that only reads can recreate the folder. Then find the remaining writer: log the writer's pid/backtrace in `with_locked_queue` when it has to create the folder. Or have both tests wait until the worker process has exited, not only until its lock is free. Check it with the same 2-test loop, about 10 runs, while the machine is busy (for example beside a full `npm run -s test:agent`).
+    - Fine as is: the runner's `--no-run` build step (`scripts/rust-test-runner.mjs:557-565`) and its 2 tests, and the `waiting_after_exit` change and its test (the old `pending_count` would create `queue_base`).
+    - Not run: the full `npm test` and `npm run smoke` (the merge runs them). Nothing changed in the worktree; I removed the scratch temp folders.
+- date: 2026-11-26T10:13:00.335383+00:00
+  author: claude
+  text: |-
+    Fixed the review's findings from both sides: the queue's read-only calls never write it, and both tests now wait for the worker process to exit.
+
+    - **Readers wrote the queue:** in `agent_queue_service.rs`, `list_pending`, `list_parked` and `pending_count` now go through `read_queue`, which only reads under a shared lock. A missing file counts as empty, and a broken one is still an error. They no longer use `with_locked_queue`, so their `create_dir_all` plus file write is gone, and so is the gap between their `exists()` check and that write. That covers the ticket-save hook (`task_hooks.rs` `agent_work_pending`) and the worker loop. `waiting_after_exit` is gone; the exit check is `pending_count` again, now read-only.
+    - **Test wait ended too early:** dev732 and dev733 now record the pid of the worker their job runs under (`FIND_AGENT_WORKER_SH` in `tests/common/mod.rs`). They wait until that process has exited (`wait_for_worker_exit`), not just until its lock is free. Once the worker is gone, nothing of it can write into the fixture, however busy the machine is. The old wait also ended on `stopped`; that check is gone.
+    - **Unit test:** `reading_the_queue_leaves_a_removed_queue_folder_removed` calls all three readers on a missing queue folder and checks it stays missing. The old `pending_count` failed it.
+    - **Not reproduced first:** with temporary logging in `with_locked_queue`, 22 loaded runs (40 `yes` loops at load about 70, then beside a full suite) showed only the expected first write from `lotar add`. The review's load of about 44 came from a full suite. The exit wait removes the race without depending on load.
+    - **Evidence:** I ran dev732 and dev733 60 times, each with a fresh `TMPDIR`, beside a full `cargo nextest run` in its own target folder (load 5 to 18). All 60 passed and none left anything. That full run left nothing in its temp folder either.
+    - Amended into `14182422c` (signed). No push.
+  report:
+    commits:
+    - hash: 14182422c
+      what: queue readers only read; dev732/dev733 wait for their worker process to exit
+    checks:
+    - command: npm run -s test:agent
+      result: passed
+      reason: 2489/2489, nothing left in the temp folder
+    - command: npm run -s lint
+      result: passed
+    - command: cargo nextest run -p lotar-agent
+      result: passed
+      reason: 237/237
+    - command: dev732+dev733 loop, fresh TMPDIR, beside a full nextest run
+      result: passed
+      reason: 60 of 60 runs left nothing
+    - command: npm test (frontend) and npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review again
+- date: 2026-11-26T16:57:41.548611+00:00
+  author: claude
+  text: 'Stalled since 2026-11-26T11:05Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review on Codex"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-11-26T19:59:04.568856+00:00
+  author: claude
+  text: |-
+    Review: passed. The queue readers only read, the two worker tests wait for their worker to exit, and nothing was left in 20 of 20 loaded runs.
+
+    - Read: `git diff main...HEAD` at HEAD `14182422c` (6 files), the ticket and all 13 comments, both earlier blocking reviews, `agent_queue_service.rs` on main (`with_locked_queue`, `read_state`, `load_state`), and the main commits to the touched files (DEV-887, DEV-882, DEV-862, DEV-835, DEV-837). The branch is 61 commits behind main; `git merge-tree main HEAD` merges cleanly.
+    - Both findings from the last review are fixed: `list_pending`, `list_parked` and `pending_count` go through `read_queue` (no `create_dir_all`, no write). The legacy `pause` migration still happens in memory in `load_state`, so readers see the same state as before. dev732 and dev733 wait on the worker's pid (`wait_for_worker_exit`), and the `stopped` shortcut is gone.
+    - The worker is spawned with `process_group(0)` by `lotar add`, which exits, so its parent becomes init and `kill -0` can't hang on a zombie. CI runs the Rust tests on VMs, not containers.
+    - Reran: `npm ci` passed. `node --test scripts/tests/rust-test-runner.test.mjs` passed 48/48. `cargo nextest run -p lotar-agent -E 'test(reading_the_queue_leaves)'` passed. With the old `pending_count`, in a scratch worktree I then removed, it fails at `agent_queue_service.rs:1547`.
+    - Leak loop: `TMPDIR=<fresh> cargo nextest run -E 'test(/a_worker_started_from_another_folder|worker_drops_agent_session/)'` ran 10 times at load about 15, then 10 times with 24 `yes` loops (load up to 29). All passed, and nothing was left in any run. `node scripts/rust-test-runner.mjs --agent` on the same tests plus the unit test passed with an empty temp folder.
+    - Findings: none blocking, no minor tickets filed. No stray files, and no second copy of the fix.
+    - Not run: the full `npm run -s test:agent` under load, `npm test` and `npm run smoke` (the merge runs them). Worktree unchanged.
+- date: 2026-11-26T21:34:39.355371+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-840` is in `main`.
+
+    - Rebased `agent/DEV-840` onto `main` (`d1061401edfe`): `567c624d788a`
+    - The install `npm ci` passed
+    - The check `npm run -s lint:agent` passed
+    - The check `npm run -s test:agent` passed
+    - The check `npm run -s smoke` passed
+    - Fast-forwarded `main` to `567c624d788a`
+    - Amended the pending `.tasks` changes into the merged commit: `a18d5ff8e97e`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[test:rust-temp-leftover]`
+  report:
+    commits:
+    - hash: a18d5ff8e
+      what: 'DEV-840 Flaky: a Rust test sometimes leaves a .tmpXXXXXX entry in the test runner''s temp folder, failing a passing run'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac7f05b3add60383e6fb133c3c983a1c54ea0e9592166ee8c6ff88c3c39d28ff6
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6689f5b3356b418d238db98c339e79d7deaea9dada95c3a9eeb94907d6ecf659
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A19b7e7df58faab0fb55f749b008fb42c2737c7944bdd9cf837a6bef8e8f8f402
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac4c03e545637a8a9598829eba9ffbbd9c225361ee2487eb73e4140bad00ac8dd
+releases:
+- 13
+description: |-
+  Found: the DEV-816 merge check `npm run -s test:agent` (2026-11-23, at 2480/2480 passed, after waiting 5 min for the check lock) failed with `rust-test-runner: error: tests left 1 entries in the temp folder: .tmpGLFMn2`. A rerun on 2026-11-24 passed with nothing left. The `.tmp` + 6 chars name is the tempfile crate's default prefix, so a `tempfile::tempdir()`/`NamedTempFile` was probably dropped while a child process or thread still wrote into it, or was never dropped.
+  Check: find the test that creates it, for example by running nextest under load with `--no-fail-fast` and listing the runner's temp folder per test.
+  Done: the test removes what it creates; a full run under load leaves nothing in the temp folder.
+tags:
+- health
+custom_fields:
+  finding: test:rust-temp-leftover
+history:
+- at: 2026-11-24T17:04:47.213033+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-816"]}'
+- at: 2026-11-24T17:04:48.287055+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-24T19:12:58.114394+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-24T19:12:58.587598+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac7f05b3add60383e6fb133c3c983a1c54ea0e9592166ee8c6ff88c3c39d28ff6
+- at: 2026-11-24T19:13:00.898568+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, job-paused
+- at: 2026-11-24T20:13:02.438756+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6689f5b3356b418d238db98c339e79d7deaea9dada95c3a9eeb94907d6ecf659
+- at: 2026-11-24T21:12:05.388371+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-768"]}'
+- at: 2026-11-24T21:15:57.632077+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-832"]}'
+- at: 2026-11-24T21:22:35.111818+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@fix-retry'
+  - field: tags
+    old: health, job-paused
+    new: health, job-paused, fix-retried
+- at: 2026-11-24T22:12:29.881790+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix-retry'
+- at: 2026-11-24T22:12:30.015669+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    new: '@review'
+- at: 2026-11-24T22:57:07.724708+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-782"]}'
+- at: 2026-11-24T22:58:26.055269+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-782"]}'
+- at: 2026-11-24T23:16:01.374099+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-778"]}'
+- at: 2026-11-24T23:28:36.629720+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-805"]}'
+- at: 2026-11-25T12:32:01.965793+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, job-paused, fix-retried
+    new: health, job-paused, fix-retried, review-blocked
+- at: 2026-11-25T12:32:15.790228+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: health, job-paused, fix-retried, review-blocked
+    new: health, job-paused, fix-retried, review-returned
+- at: 2026-11-25T16:27:51.844537+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-778"]}'
+- at: 2026-11-25T23:56:14.730876+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-11-25T23:56:15.345089+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A19b7e7df58faab0fb55f749b008fb42c2737c7944bdd9cf837a6bef8e8f8f402
+- at: 2026-11-26T00:01:17.685875+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-26T02:40:51.593478+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, job-paused, fix-retried, review-returned
+    new: health, job-paused, fix-retried, review-returned, review-blocked
+- at: 2026-11-26T02:41:00.438772+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: health, job-paused, fix-retried, review-returned, review-blocked
+    new: health, job-paused, fix-retried, review-returned, review-returned-twice
+- at: 2026-11-26T07:16:47.026504+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-11-26T07:16:47.574169+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac4c03e545637a8a9598829eba9ffbbd9c225361ee2487eb73e4140bad00ac8dd
+- at: 2026-11-26T11:05:10.613732+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-804"]}'
+- at: 2026-11-26T16:57:37.069890+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-11-26T16:57:38.753492+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    new: '@review'
+- at: 2026-11-26T19:59:04.990287+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-835","DEV-837","DEV-862","DEV-882","DEV-887"]}'
+- at: 2026-11-26T19:59:11.111547+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-26T21:34:39.655764+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+  - field: tags
+    old: health, job-paused, fix-retried, review-returned, review-returned-twice
+    new: health
+- at: 2026-11-27T00:40:37.135185+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-801"]}'
+- at: 2026-11-27T03:17:47.863646+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#13'
+- at: 2026-12-27T18:12:49.063537+00:00
+  actor: claude
+  changes:
+  - field: archived

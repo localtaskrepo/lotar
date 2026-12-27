@@ -1,0 +1,458 @@
+title: Design inline transcript review on the ticket timeline
+status: Done
+priority: Medium
+type: Research
+reporter: codex
+created: 2026-11-24T20:22:35.470403+00:00
+modified: 2026-11-27T03:18:00.767588+00:00
+relationships:
+  related:
+  - DEV-849
+  - DEV-791
+  - DEV-774
+  - DEV-860
+  - DEV-887
+  - DEV-889
+  - DEV-865
+  - DEV-909
+  - DEV-903
+comments:
+- date: 2026-11-24T20:22:41.002771+00:00
+  author: automation
+  text: 'Paused, not failed: the job job-20261124T202237.090Z-4 (research) stopped on a usage limit or a paused queue and runs again by itself, on a usage limit at its reset. Nobody needs to act; lotar agent list-jobs shows when it resumes, lotar agent logs job-20261124T202237.090Z-4 why.'
+- date: 2026-11-24T21:13:46.592765+00:00
+  author: automation
+  text: 'T3 Code runs the thread https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abf5db1d982f5df5d0bc94525b1965dcea999e48c7b62ac34c1fad3561879909c of the job job-20261124T202237.090Z-4 again, with no lotar job (it resumed a turn a restart or a usage limit cut off, or someone wrote in the thread). lotar takes it over as the job job-20261124T211346.387Z-92: DEV-850 goes back to @research, and the job''s end rules run when the thread''s run ends.'
+- date: 2026-11-24T21:24:56.947275+00:00
+  author: claude
+  text: |-
+    Recommendation: read the harnessmux `v:1` event log through a paged reader by job id, loaded on expand, with a typed transcript reference in the job log.
+
+    - Write-up: `docs/research/inline-transcript-review.md` (commit `ed765c1a0`)
+    - Today the job log names its session only in free text. Session names are reused after handoffs (DEV-791), and turns carry no job id, so the right turn of a reused session can only be found by time window (checked on ASP-18 review/merge, session `autospec-c2ad4b-ASP-18-review`, turns 1 and 2)
+    - harnessmux events are documented and the same for Claude, Codex and T3 ([README](https://github.com/localtaskrepo/harnessmux#events), v0.3.0). Native Claude and Codex files are internal, and Claude deletes them after 30 days ([settings](https://code.claude.com/docs/en/settings-reference)), so lotar shouldn't parse them
+    - `Session::send` returns the turn, so lotar can record `{session, agent_session, turn, format, link}` when it sends
+    - New `GET /api/jobs/transcript?id=&after=&limit=`: job id only, never a path, reading only the harnessmux sessions dir. `/api/jobs/logs` stays light
+    - T3 jobs show the replies from the harnessmux log plus Open in T3 (the recorded thread link)
+    - States: loading, expired (summary, commits and checks stay), offline/other machine, unsupported `v`
+    - Not checked: Codex session reuse (no multi-turn Codex session exists); the T3 thread where this was asked was not found
+    - Cost: one ticket, about 3 agent runs (Rust reader and API, UI section, smoke test); no money; low upkeep (one documented format)
+    - harnessmux keeps sessions forever (188 MB after 9 days here): a harnessmux topic, not filed
+  report:
+    commits:
+    - hash: ed765c1a0
+      what: research write-up docs/research/inline-transcript-review.md
+    checks:
+    - command: npx prettier --check docs/research/inline-transcript-review.md
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: documentation only
+    next: Ravi picks load on expand or prefetch; then file the implementation ticket from the doc's Smallest slice
+- date: 2026-11-24T21:24:58.053239+00:00
+  author: claude
+  text: |-
+    Should a run's conversation load only when you open it, or should the latest run's also preload?
+
+    Options:
+    - expand: Load on open only (recommended)
+    - prefetch: Also preload the latest run
+  question:
+    options:
+    - key: expand
+      label: Load on open only
+    - key: prefetch
+      label: Also preload the latest run
+    recommended: expand
+- date: 2026-11-25T08:07:50.438443+00:00
+  author: claude
+  text: |-
+    Review: blocking. One claim contradicts the source it rests on.
+
+    - Read: `main..HEAD` is one commit, `ed765c1a0`. It changes only `docs/research/inline-transcript-review.md`. I read all 193 lines and opened the harnessmux README and the Claude settings reference.
+    - Passed: the commit touches no other file. Facts carry links. It ends with one recommendation, its cost and one open choice. Claude's 30-day default (`cleanupPeriodDays`), the `v:1` events table, the 16 KB output cap, `session/resume` and `session/load`, and `Session::send` returning the turn all match the sources.
+    - **Blocking, lines 70–71 and 126–127:** the write-up says a T3 session's harnessmux log has "no tool calls" and "the full detail stays in T3", so T3 jobs show only replies. The [harnessmux README](https://github.com/localtaskrepo/harnessmux#sessions) (section on t3, "While a t3 turn runs…") says the opposite. harnessmux reads the thread's activity every 2 seconds and sends each command, file change and tool as `tool.started` and `tool.finished` (with `output`), plus `thought.delta` and `plan`. The README names T3 Code 0.1.11 for this (line 132 of the README). The log checked, `lotar-95e687-DEV-849-fix.events.jsonl`, may predate that or come from the installed 0.1.10 CLI (line 52 of the write-up). The write-up needs to check that a log written by lotar's 0.3.0 library holds T3 tool events. Then it needs to fix the T3 bullets, the mobile sketch's T3 phase and slice item 3 to match.
+    - Not blocking: the Codex row (line 48) rests on a discussion and an issue, not official docs. The write-up says so itself.
+
+    Next step: the research agent re-checks a T3 log from lotar 0.3.0 and corrects those lines.
+- date: 2026-11-25T20:08:38.083533+00:00
+  author: claude
+  text: |-
+    Fixed the blocking finding: T3 tool calls depend on which harnessmux wrote the log. Amended commit `13c0fe2e3`.
+
+    - The review read HEAD `ed765c1a0`, so I fixed rather than re-requested.
+    - **Reviewer is right about 0.3.0:** its README and `src/backend/t3.rs` read T3's activity and send `tool.started`/`tool.finished` and `thought.delta`.
+    - **Every t3 log here has no tool events,** because the installed lotar 0.15.6 links harnessmux `0.2.0` ([Cargo.lock](https://github.com/localtaskrepo/lotar/blob/v0.15.6/Cargo.lock)). 0.2.0 reads the activity only for a failed run's errors. Checked `lotar-95e687-DEV-849-fix`, `…DEV-850-research.20261124T212513Z`, `…DEV-859-fix.20261125T124231Z` and `standards-04f015-STD-353-fix` (today 19:55): all have `message` and `message.delta` but no `tool.*`.
+    - **Not verified:** a t3 log written by lotar's 0.3.0 library. None exists until a lotar release with DEV-774 runs a t3 job. The write-up says so.
+    - **Corrected:** the T3 read-path bullet, the T3 state, the sketch's T3 phase (expanded looks the same as the others; an older log shows replies plus "Tool calls are in T3"), slice item 3 (the smoke test seeds a 0.3.0 and a 0.2.0 t3 log) and the recommendation.
+    - Not blocking: the Codex row is unchanged. It already says no official doc exists.
+  report:
+    commits:
+    - hash: 13c0fe2e3
+      what: write-up, T3 tool calls corrected
+    checks:
+    - command: npx prettier --check docs/research/inline-transcript-review.md
+      result: passed
+    - command: source links (lotar v0.15.6 Cargo.lock, docs.rs harnessmux 0.2.0 t3.rs)
+      result: passed
+      reason: both HTTP 200
+    - command: t3 log written by harnessmux 0.3.0
+      result: not_run
+      reason: none exists until a lotar release with DEV-774 runs a t3 job
+    next: Source check reads 13c0fe2e3
+- date: 2026-11-26T01:31:18.998605+00:00
+  author: claude
+  text: |-
+    Review: passed. Read HEAD `13c0fe2e3`; the earlier blocking finding is fixed.
+
+    - Read: `git log 855ff6f46..HEAD` is one commit. It changes only `docs/research/inline-transcript-review.md` (the full 211 lines). `main` has moved past the branch point, so I compared against the parent `855ff6f46`.
+    - T3 tool calls (lines 72–81): checked against the sources. The harnessmux README says 0.3.0 sends T3 tool calls (lines 132, 172, 196). The 0.2.0 `backend/t3.rs` reads the activity only for a failed run's errors. `v0.15.6` `Cargo.lock` links harnessmux `0.2.0`. `lotar-95e687-DEV-849-fix.events.jsonl` has 0 `tool.*` events.
+    - The write-up says a log written by 0.3.0 is not verified; that is stated honestly.
+    - Facts carry links. It ends with one recommendation, its cost and one open choice.
+- date: 2026-11-26T06:51:45.307610+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-850` is in `main`.
+
+    - Rebased `agent/DEV-850` onto `main` (`0e78bed6b7b0`): `78c91182ead8`
+    - The install `npm ci` passed
+    - The check `npm run -s lint:agent` passed
+    - The check `npm run -s test:agent` passed
+    - The check `npm run -s smoke` passed
+    - Fast-forwarded `main` to `78c91182ead8`
+    - Amended the pending `.tasks` changes into the merged commit: `d03a0d4089c3`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: d03a0d408
+      what: DEV-850 Design inline transcript review on the ticket timeline
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+- date: 2026-11-26T06:57:23.579600+00:00
+  author: mallox
+  text: |-
+    Answer: expand (Load on open only)
+
+    (answered in INBOX-765)
+  answer:
+    to: 2026-11-24T21:24:58.053239+00:00
+    choice:
+    - expand
+    note: (answered in INBOX-765)
+- date: 2026-11-26T16:57:55.104548+00:00
+  author: claude
+  text: 'Stalled since 2026-11-26T06:57Z with no lotar job: the live check restarted @fix as the next turn of its thread, the answered retry started no job, with the fix prompt (lotar rule "Stalled: restart the fix agent"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-11-26T19:32:20.648465+00:00
+  author: claude
+  text: |-
+    Recorded Ravi's "expand (Load on open only)" and filed the implementation ticket DEV-909.
+
+    - `docs/research/inline-transcript-review.md`: "Open choice for Ravi" is now "Decision", dated 2026-11-26, in his words; prefetch is marked not chosen (5 lines added, 4 removed).
+    - [DEV-909](https://lotar.pyxzl.net/task/DEV-909) takes the write-up's smallest slice: typed transcript reference in the job log, `GET /api/jobs/transcript` by job id, and a Conversation section that loads only when opened. It has checkboxes for each state and for a reused session's turn. Linked as related.
+    - The three "Done when" boxes are ticked: the write-up covers all three, and the reviewer passed it (comment #7).
+    - The branch still holds `78c91182e`, whose content is already in main as `d03a0d408`. The rebase drops it.
+    - No UI changed, so no screenshots. The ui tag stays because the ticket designs UI, so it gets the full review, not small-diff.
+  report:
+    commits:
+    - hash: 52897a817
+      what: write-up records the decision
+    checks:
+    - command: npx prettier --check docs/research/inline-transcript-review.md
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: documentation only
+    - command: npm test
+      result: not_run
+      reason: documentation only
+    next: Review 52897a817; the merge drops 78c91182e, already in main as d03a0d408
+- date: 2026-11-26T21:07:17.496967+00:00
+  author: automation
+  text: 'Paused, not failed: the job job-20261126T210713.546Z-54 (review) stopped on a usage limit or a paused queue and runs again by itself, on a usage limit at its reset. Nobody needs to act; lotar agent list-jobs shows when it resumes, lotar agent logs job-20261126T210713.546Z-54 why.'
+- date: 2026-11-26T23:46:05.432607+00:00
+  author: claude
+  text: |-
+    Review: passed. The rework only records Ravi's decision in the write-up; it matches his answer and nothing else changed.
+
+    - Read: `git diff main...HEAD` shows the full write-up because `main` holds it as `d03a0d408`. The new work is `52897a817`: 5 lines added, 4 removed in `docs/research/inline-transcript-review.md`.
+    - Decision: "Open choice for Ravi" is now "Decision", dated 2026-11-26, quoting "expand (Load on open only)" (comment #10). Prefetch is marked "Not chosen". The fix agent adds no decision of its own.
+    - Rebase claim holds: rebasing a detached copy onto `main` dropped `78c91182e` ("patch contents already upstream") and left one commit. I removed the copy afterwards.
+    - Done when: all three boxes are covered, as passed in review #7. [DEV-909](https://lotar.pyxzl.net/task/DEV-909) is filed and related, and its scope is the write-up's smallest slice with load on open.
+    - Reran: `npm ci` passed. `npx prettier --check docs/research/inline-transcript-review.md` passed.
+    - UI: the diff changes no page, component or style, so there are no screenshots to read and I did not start the app.
+    - Findings: none. No tickets filed.
+- date: 2026-11-26T23:46:15.625379+00:00
+  author: claude
+  text: 'Correction to my review: Ravi''s answer is comment #9, not #10.'
+- date: 2026-11-27T01:48:05.618999+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-850` is in `main`.
+
+    - Rebased `agent/DEV-850` onto `main` (`352c12d8573d`): `cb4e43f91bd2`
+    - The check `npm run -s lint:agent` passed
+    - The check `npm run -s test:agent` passed
+    - The check `npm run -s smoke` passed
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-850` onto `main` (`2e7016a01264`): `98517ade9655`
+    - The check `npm run -s lint:agent` passed
+    - The check `npm run -s test:agent` passed
+    - The check `npm run -s smoke` passed
+    - Fast-forwarded `main` to `98517ade9655`
+    - Amended the pending `.tasks` changes into the merged commit: `bcfe9af4de24`
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: 2e7016a01
+      what: 'DEV-891 Finding bundles: no test covers a finding joining an InProgress bundle whose fix job takes the message'
+    - hash: bcfe9af4d
+      what: DEV-850 Design inline transcript review on the ticket timeline
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+- date: 2026-11-27T01:48:06.205517+00:00
+  author: claude
+  text: 'Merged; its question is answered already, so nothing waits for the owner: Done.'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abf5db1d982f5df5d0bc94525b1965dcea999e48c7b62ac34c1fad3561879909c
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A82483b3bb8bf6439b4b2165e6bdc1b7f690066ddd97263d3a86f92d630fd7339
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1cd1fe090fc47d510c0b2189ed10002b47bfe1fa6100dd1f8d65280031089e13
+releases:
+- 12
+- 13
+description: |-
+  Ravi asked on 2026-11-24 to use the LoTaR ticket timeline to review the full chain of work across T3 and headless harnessmux jobs. Keep ticket files small by storing references to transcripts and showing the original text in the UI when someone opens a job. Figure out what that should feel like on a phone and what the links can reliably resolve.
+
+  ## What to investigate
+
+  - Use the existing timeline and job log reader as the starting point. Sketch how fix, review, rework and merge attempts would show their outcome, checks, review findings and commit or diff. Show how someone expands a phase to read the conversation and opens the source in T3 when available.
+  - Compare extending existing job and session references with adding a typed transcript reference. Check what identity is already recorded for T3, harnessmux events, Claude Code and OpenAI Codex. Determine whether source kind and format version are enough to choose a reader, and how to identify the exact job or turn when one session serves several attempts. Verify on real retained examples.
+  - Compare loading on expand with limited prefetch for visible details. Evaluate reuse of the authenticated job log endpoint and a bounded, paged reader for other sources. Show loading, expired, offline and unsupported-format states. Keep the timeline useful if the source is unavailable and keep raw transcript data in its existing store.
+  - Check existing retention and access rules. Recommend which compact phase details should remain after logs expire, how mobile reaches a transcript on the machine that owns it, and how the reader limits transcript resolution to known sources. Treat Open in T3 as a link to an existing thread. Evaluate selective import separately as a way to continue a finished headless session.
+
+  ## Done when
+
+  - [x] Record a recommendation, with source links and a mobile-sized sketch of a ticket with T3 and headless jobs. Show a collapsed phase, an expanded conversation and a missing transcript.
+  - [x] Exercise the existing read paths on one T3 job and retained Claude Code and Codex headless examples, or record exactly which source could not be verified. Include a reused session and explain how the view gets the right turn.
+  - [x] Recommend the smallest implementation slice and identify any open choice for Ravi. This ticket is for research and design. Implementation gets its own ticket once the approach is agreed.
+
+  Start with the ticket timeline in `view/components/task-panel/TaskPanelTimelineTab.vue`, job logs in `view/pages/AgentJobs.vue`, and `lotar task timeline <ID> --threads`. DEV-849 covers reciprocal links and live T3 state.
+tags:
+- agent
+- ui
+history:
+- at: 2026-11-24T20:22:36.316999+00:00
+  actor: codex
+  changes:
+  - field: assignee
+    new: '@research'
+- at: 2026-11-24T20:22:38.453484+00:00
+  actor: codex
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-24T20:22:38.649771+00:00
+  actor: codex
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abf5db1d982f5df5d0bc94525b1965dcea999e48c7b62ac34c1fad3561879909c
+- at: 2026-11-24T20:22:40.973755+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: agent, ui
+    new: agent, ui, job-paused
+- at: 2026-11-24T21:24:57.417432+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-791"]}'
+- at: 2026-11-24T21:25:15.256454+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@research'
+    new: '@review-light'
+- at: 2026-11-25T08:07:50.709758+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent, ui, job-paused
+    new: agent, ui, job-paused, review-blocked
+- at: 2026-11-25T08:07:54.672407+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-light'
+    new: '@research'
+  - field: tags
+    old: agent, ui, job-paused, review-blocked
+    new: agent, ui, job-paused, review-returned
+- at: 2026-11-25T20:07:00.282170+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-11-25T20:07:00.774722+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A82483b3bb8bf6439b4b2165e6bdc1b7f690066ddd97263d3a86f92d630fd7339
+- at: 2026-11-25T20:08:38.477211+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-774"]}'
+- at: 2026-11-25T20:08:47.766892+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@research'
+    new: '@review-light'
+- at: 2026-11-26T00:50:01.888585+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-860"]}'
+- at: 2026-11-26T01:01:40.649517+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-887"]}'
+- at: 2026-11-26T01:31:22.300081+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light'
+    new: '@merge'
+- at: 2026-11-26T03:32:05.952077+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-889"]}'
+- at: 2026-11-26T06:51:45.508328+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+  - field: assignee
+    old: '@merge'
+    new: mallox
+  - field: tags
+    old: agent, ui, job-paused, review-returned
+    new: agent, ui
+- at: 2026-11-26T06:55:18.836236+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-865"]}'
+- at: 2026-11-26T06:57:25.157077+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-11-26T16:55:35.083074+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-11-26T17:48:49.822122+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#12'
+- at: 2026-11-26T19:31:08.930902+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1cd1fe090fc47d510c0b2189ed10002b47bfe1fa6100dd1f8d65280031089e13
+- at: 2026-11-26T19:31:54.872498+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-909"]}'
+- at: 2026-11-26T19:32:29.281715+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-26T21:07:17.373908+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent, ui
+    new: agent, ui, job-paused
+- at: 2026-11-26T23:46:21.425930+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-27T01:48:05.894007+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+  - field: assignee
+    old: '@merge'
+    new: mallox
+  - field: tags
+    old: agent, ui, job-paused
+    new: agent, ui
+- at: 2026-11-27T01:48:06.265629+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Done
+- at: 2026-11-27T01:48:06.862173+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+- at: 2026-11-27T03:17:54.185861+00:00
+  actor: claude
+  changes:
+  - field: releases
+    old: '#12'
+    new: '#12, #13'
+- at: 2026-11-27T03:18:00.767588+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-903"]}'
+- at: 2026-12-27T18:12:49.170211+00:00
+  actor: claude
+  changes:
+  - field: archived

@@ -163,6 +163,7 @@ mapping:
   - Only mapped fields are updated locally.
   - Unmapped local fields remain untouched.
   - `status`, `type` or `priority` mapped to `labels` takes the first label that is in `values` or, unless the mapping has `set`, is a configured name that `values` leaves out. Without one the task keeps its value. A `tags` mapping to `labels` leaves these labels out.
+  - In a list (tags, list custom fields) with `values`, the task keeps every item that a push sends as the remote value. Without one, the first local value in alphabetical order comes in. A list whose items are the same in another order is no change.
 - Push:
   - Only mapped fields are updated remotely.
   - Unmapped remote fields remain untouched.

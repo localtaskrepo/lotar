@@ -1,0 +1,226 @@
+title: 'Finding bundles: no test covers a finding joining an InProgress bundle whose fix job takes the message'
+status: Done
+priority: Low
+type: Chore
+reporter: claude
+assignee: '@merge'
+created: 2026-11-26T04:56:14.463740+00:00
+modified: 2026-11-27T03:17:49.021906+00:00
+relationships:
+  depends_on:
+  - DEV-864
+  related:
+  - DEV-864
+  - DEV-800
+comments:
+- date: 2026-11-26T12:09:21.800862+00:00
+  author: claude
+  text: |-
+    Waits for DEV-864 to land: the code this test covers isn't on main yet.
+
+    - The InProgress-bundle path (`open_bundle` taking a bundle whose job can take a message, `tell_running_job` in `lotar add --bundle`) is only in `78263b6a8` on `agent/DEV-864`, which is in Merging.
+    - On main (`09c9ae6a0`) an InProgress bundle never takes a finding, so there's nothing to test yet.
+    - Next: once DEV-864 is on main, add the test to `crates/lotar-lib/tests/dev800_finding_bundle_test.rs`, with a stand-in session that takes the message.
+- date: 2026-11-26T13:53:21.981114+00:00
+  author: claude
+  text: |-
+    Set to Blocked: it waits for DEV-864 (Merging), as its last comment says.
+
+    - It sat in Todo on `@fix` with tag `waits` and no job: the move to Blocked didn't happen at 12:09Z (LOCA-644).
+    - "Prerequisites done" continues it once DEV-864 is Done.
+- date: 2026-11-26T16:57:00.675771+00:00
+  author: claude
+  text: 'Stalled since 2026-11-26T13:53Z with no lotar job: the live check restarted @fix as the next turn of its thread, its prerequisites are done (lotar rule "Stalled: continue the unblocked ticket"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-11-26T19:44:15.109415+00:00
+  author: claude
+  text: |-
+    Added the missing test: a finding joins an InProgress bundle whose fix job takes the message.
+
+    - Branch fast-forwarded to main (`577caa2ff`), which has DEV-864 (`eeb1ad55d`).
+    - New test `a_finding_joins_an_in_progress_bundle_whose_fix_job_takes_the_message` in `crates/lotar-lib/tests/dev800_finding_bundle_test.rs`.
+    - Stand-in session: the test answers on harnessmux's socket for session `dev891-fix` (scratch `HARNESSMUX_HOME`), as a session owner does, and records the prompt.
+    - `lotar add --finding b:y --bundle health` runs in its own process and reaches the job through that socket.
+    - Asserts: `state: bundled`, id `REPO-1`, the message starts "A new finding joined REPO-1" and holds the `## Red CI` section with ``Finding: `b:y` ``, and the bundle lists `a:x` and `b:y`.
+    - Unix only (`#[cfg(unix)]`): on Windows harnessmux uses named pipes.
+  report:
+    commits:
+    - hash: 3d6bacf39
+      what: test a finding joining an InProgress bundle whose fix job takes the message
+    checks:
+    - command: cargo nextest run --test integration dev800
+      result: passed
+      reason: 7 of 7
+    - command: cargo clippy -p lotar-lib --tests -- -D warnings
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    - command: npm run smoke
+      result: not_run
+      reason: test-only change, no UI
+    next: 'Merge: run the full suites and land 3d6bacf39'
+- date: 2026-11-26T21:17:51.572445+00:00
+  author: automation
+  text: 'Paused, not failed: the job job-20261126T211748.263Z-63 (review) stopped on a usage limit or a paused queue and runs again by itself, on a usage limit at its reset. Nobody needs to act; lotar agent list-jobs shows when it resumes, lotar agent logs job-20261126T211748.263Z-63 why.'
+- date: 2026-11-26T23:40:31.552941+00:00
+  author: claude
+  text: |-
+    Review: passed. The new test covers the "Done when" and passes; nothing blocking, no tickets filed.
+
+    - Reviewed: `3d6bacf39`, the only new commit. The other commits in `main..HEAD` are on main under other hashes (`git cherry -v main HEAD`). It adds one test to `crates/lotar-lib/tests/dev800_finding_bundle_test.rs`, with nothing else in the change.
+    - "Done when" is met. `a_finding_joins_an_in_progress_bundle_whose_fix_job_takes_the_message` runs `lotar add --finding b:y --bundle health` in its own process against the InProgress `REPO-1`. A stand-in answers on harnessmux's socket under a scratch `HARNESSMUX_HOME`. The test asserts `state: bundled`, the id `REPO-1`, the message text ("A new finding joined REPO-1…" and the `## Red CI` section with `b:y`), and both keys on the bundle.
+    - The test proves its point. Because `owner_pid` is the test's own pid, the separate `lotar` process takes the `send_to_session` branch of `tell_running_job` (`crates/lotar-agent/src/services/agent_job_service.rs:2426`). Without a session that takes the message, the result would be `new`, which the existing gone-session test already shows.
+    - The touched file's recent history on main is DEV-864 `eeb1ad55d` and DEV-800 `d79bf634c`. The helpers the test uses (`fix_job`, `outcome`, `listed_ids`) are unchanged there.
+    - Reran: `cargo nextest run -p lotar-lib --test integration dev800` passed (7/7). `cargo clippy -p lotar-lib --tests --all-features -- -D warnings` was clean, and `rustfmt --edition 2024 --check` on the file passed. `npm ci` ran.
+    - Not UI work, so no screenshots were needed.
+- date: 2026-11-27T01:36:27.192121+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-891` is in `main`.
+
+    - Rebased `agent/DEV-891` onto `main` (`c292a058e17b`): `c8b080cdf2a6`
+    - The check `npm run -s lint:agent` passed
+    - The check `npm run -s test:agent` passed
+    - The check `npm run -s smoke` passed
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-891` onto `main` (`ab943d959537`): `065e0ca51ca2`
+    - The check `npm run -s lint:agent` passed
+    - The check `npm run -s test:agent` passed
+    - The check `npm run -s smoke` passed
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-891` onto `main` (`352c12d8573d`): `f1e0ed72a44b`
+    - The check `npm run -s lint:agent` passed
+    - The check `npm run -s test:agent` passed
+    - The check `npm run -s smoke` passed
+    - Fast-forwarded `main` to `f1e0ed72a44b`
+    - Amended the pending `.tasks` changes into the merged commit: `2e7016a01264`
+    - Pushed 3 commits to `origin/main`
+  report:
+    commits:
+    - hash: ab943d959
+      what: DEV-869 lotar trust --status shows a structured run command as a JSON blob with its default fields
+    - hash: 352c12d85
+      what: DEV-892 A release ticket's merge job still sets it Done before its tag is pushed when the checks pass
+    - hash: 2e7016a01
+      what: 'DEV-891 Finding bundles: no test covers a finding joining an InProgress bundle whose fix job takes the message'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6dadfbbb42e68dd68425b4eadeda1492dfe8a3eded7363266d1f74b0dcceaa52
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A48897fb147121a4d50f75c87d9eebd57bd4ff8712056ffd9740ef7c8479deb94
+releases:
+- 13
+description: |-
+  Found in the review of DEV-864 (`78263b6a8`).
+
+  - `crates/lotar-lib/tests/dev800_finding_bundle_test.rs` tests only the refusals (gone session, merge job) and that `FindingService::open_bundle` returns the job.
+  - The path the feature exists for is untested: `lotar add --finding --bundle` sends the section through `tell_running_job`, gets `true`, and the finding joins the bundle (`state: bundled`).
+
+  ## Done when
+
+  - [ ] A test runs `lotar add --finding <key> --bundle health` against an InProgress bundle whose fix job takes the message (a harnessmux session this test owns, or a stand-in), and asserts the message text arrived and the output is `{"state": "bundled"}` with the bundle's id.
+history:
+- at: 2026-11-26T04:56:14.783444+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-864"]}'
+- at: 2026-11-26T04:56:15.109519+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-26T11:52:18.305199+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6dadfbbb42e68dd68425b4eadeda1492dfe8a3eded7363266d1f74b0dcceaa52
+- at: 2026-11-26T12:09:20.812783+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-864"]}'
+- at: 2026-11-26T12:09:21.718952+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: waits
+- at: 2026-11-26T13:53:07.509757+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: Blocked
+- at: 2026-11-26T16:56:56.737218+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-11-26T16:56:57.838116+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: waits
+    new: ''
+- at: 2026-11-26T19:40:55.879145+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A48897fb147121a4d50f75c87d9eebd57bd4ff8712056ffd9740ef7c8479deb94
+- at: 2026-11-26T19:44:24.222530+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-26T21:17:51.540641+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: job-paused
+- at: 2026-11-26T23:40:31.885816+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-800"]}'
+- at: 2026-11-26T23:40:38.759435+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-27T01:36:27.490788+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+  - field: tags
+    old: job-paused
+    new: ''
+- at: 2026-11-27T03:17:49.021906+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#13'
+- at: 2026-12-27T18:12:50.074644+00:00
+  actor: claude
+  changes:
+  - field: archived

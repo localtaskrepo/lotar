@@ -1,0 +1,264 @@
+title: 'T3 runner: settle a ticket''s older threads on a new attempt and all of them when the ticket closes'
+status: Done
+priority: High
+type: Feature
+reporter: claude
+assignee: '@merge'
+created: 2026-11-25T19:54:54.013521+00:00
+modified: 2026-12-26T20:46:13.858742+00:00
+relationships:
+  related:
+  - DEV-777
+  - DEV-810
+  - DEV-827
+  - DEV-828
+  - DEV-747
+  - DEV-808
+  - DEV-836
+  - DEV-842
+  - DEV-857
+  - DEV-797
+  - DEV-880
+  - DEV-881
+  - DEV-882
+  - DEV-883
+  - DEV-901
+  - DEV-877
+  - DEV-917
+  - DEV-921
+  - DEV-941
+  - DEV-1909
+comments:
+- date: 2026-11-26T01:25:45.401486+00:00
+  author: claude
+  text: |-
+    A new `t3` job now settles every earlier thread of its ticket whose run ended, and a done ticket gets all of its ended threads settled, not only the `completed` ones.
+
+    - Cause: `kept::settle_superseded` (DEV-836) settled only `failed` earlier threads, and `kept::settle` (DEV-747) settled only `completed` threads on done tickets
+    - `crates/lotar-agent/src/services/agent_job_service/kept.rs`: new `ended()` check: any status except `running`, `waiting`, `queued`, `starting`, `preparing`. Threads still running are left to the 30 s look, and the thread the job continues stays as it is
+    - New log line: `Settled the T3 Code thread <link> of the earlier job <job> (<status>): this job is the ticket's attempt now.`
+    - Tests: `a_new_job_settles_the_ended_threads_of_the_earlier_jobs_on_the_ticket` (failed, completed and interrupted settled, running left alone) and `a_done_tickets_ended_threads_are_settled_whatever_their_outcome` (failed, interrupted, cancelled, idle)
+    - `docs/help/agent.md` updated
+    - Not part of this ticket: threads no harnessmux session holds any more ("no harnessmux session holds it", e.g. DEV-842's older threads) and threads no job log names. DEV-810's fix (`agent/DEV-810`, `b7f520caf`) covers those, and it touches the same functions
+    - The running T3 threads: only DEV-808 runs, on other files, so nobody needed telling
+  report:
+    commits:
+    - hash: 5b4629984
+      what: settle every ended earlier thread on a new job, and every ended thread of a done ticket
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(/t3/) | test(/dev503_harness/) | test(/dev626/)'
+      result: passed
+      reason: 97 tests
+    - command: both new tests against main's kept.rs
+      result: failed
+      reason: as expected, they fail without the fix
+    - command: cargo clippy -p lotar-agent -p lotar-lib --tests
+      result: passed
+      reason: no warnings
+    - command: rustfmt --check and prettier --check on the changed files
+      result: passed
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: the merge runs them (owner 2026-11-22, DEV-797)
+    next: 'Review on another model, then merge. DEV-810 changes kept.rs settle_ticket and settle_superseded too: the second of the two to merge rebases.'
+- date: 2026-11-26T06:19:50.219492+00:00
+  author: claude
+  text: |-
+    Review: passed. `5b4629984` does what the ticket asks; one ticket-record problem below, no code findings.
+
+    - Read: the diff (`kept.rs`, `dev503_harness_jobs_test.rs`, `dev626_resumed_t3_threads_test.rs`, `docs/help/agent.md`), the fix comment, the timeline, DEV-836/DEV-747 behaviour it widens, and main's newer `t3_state.rs` change (DEV-857 `0e78bed6b`)
+    - Done when (original text, see below): a new job settles the earlier threads (`settle_superseded`, any ended status, not the continued one), a done ticket settles all ended threads (`settle`), and a test covers each. Threads still running or waiting stay alone, as documented. The non-done path is unchanged (`completed` only)
+    - `npm ci`: passed. `cargo nextest run --cargo-profile dev -E 'test(/t3/) | test(/dev503_harness/) | test(/dev626/) | test(/settle/) | test(/kept/)'`: 106 passed
+    - Both new tests fail against main's `kept.rs` (swapped in, then restored with `git checkout`), so they are real regression tests
+    - `cargo clippy -p lotar-agent -p lotar-lib --tests`: no warnings. `rustfmt --check` and `prettier --check` on the changed files: clean. `git merge-tree main HEAD`: merges cleanly with main's DEV-857 `agent.md` edit
+    - **Ticket record:** the fix agent's `lotar task edit -D -` at 01:21Z replaced the description with a lone `-` (the DEV-842 bug, in the older lotar build that ran the job). The fix agent's "Done when" checklist was never saved. The lost text, to put back: "Found 2026-11-25: 205 unsettled T3 threads; 86 are older attempts on open tickets (DEV-810 15 threads, DEV-828 13, DEV-827..831 and DEV-777 about 12 each), 31 belong to Done tickets. Each retry or review job starts a new thread and never settles the previous one. Done when: starting a job settles the ticket's earlier job threads, closing a ticket settles all of them, and a test covers both. Owner chose to file this 2026-11-25."
+    - Still open, as the fix agent said: threads no harnessmux session or job log names stay unsettled until DEV-810 lands. Whichever of DEV-810 and DEV-876 merges second has to rebase over `kept.rs`
+    - Tickets filed: none
+- date: 2026-11-26T18:34:00.374593+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: `main` holds unpushed commits that aren't this merge's, so lotar didn't push:
+    ```
+    589f23c7d DEV-880 Job log search: no scrolling to the match, so a match deep in a long tool output stays below the log's visible area
+    e709ce7e8 DEV-881 Status feed: a small standard endpoint with each instance's running jobs, queue and who it waits on
+    3d83a25ad DEV-797 Checks: full suites once per ticket, at merge, and only one full suite on the machine at a time
+    70f1095a0 DEV-883 A bad value in the home config's agents block drops every agent profile, and config validate still passes
+    fd6d2b098 DEV-882 Record memory-gate holds and each job's queued time in the job records
+    ```.
+
+    - Rebased `agent/DEV-876` onto `main` (`589f23c7d210`): `48d1ea7f54d4`
+    - The check `npm run -s lint:agent` passed
+    - The check `npm run -s test:agent` passed
+    - The check `npm run -s smoke` passed
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-876` onto `main` (`279d3423c426`): `0a1014a4a12c`
+    - The check `npm run -s lint:agent` passed
+    - The check `npm run -s test:agent` passed
+    - The check `npm run -s smoke` passed
+    - Fast-forwarded `main` to `0a1014a4a12c`
+    - Amended the pending `.tasks` changes into the merged commit: `20f4f6766380`
+  report:
+    commits:
+    - hash: 279d3423c
+      what: DEV-875 Smoke 'shows the prompt and settings a finished job ran with behind its Instructions button' failed once in the full suite
+    - hash: 0a1014a4a
+      what: 'DEV-876 T3 runner: settle a ticket''s older threads on a new attempt and all of them when the ticket closes'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:agent
+      result: passed
+    - command: npm run -s smoke
+      result: passed
+    next: The merge agent takes over in a new session
+- date: 2026-11-26T18:34:39.681685+00:00
+  author: claude
+  text: |-
+    Merged: DEV-876 is on `main` as `59b8ac172`. It is not pushed: local `main` is 1 commit behind `origin/main`.
+
+    - lotar's merge rebased the branch, ran lint, `test:agent` and smoke (all passed on `0a1014a4a`) and fast-forwarded `main`. I amended the pending `.tasks/DEV/876.yml` into the merged commit
+    - Push blocked: `main...origin/main [ahead 7, behind 1]`. `origin/main` has `71791a991 DEV-804 Release v0.15.7`, so a plain `git push` would be refused. Making it work means rebasing the main checkout's unpushed commits, and a merge job doesn't do that
+    - The 5 earlier unpushed commits (`fd6d2b098` DEV-882, `70f1095a0` DEV-883, `3d83a25ad` DEV-797, `e709ce7e8` DEV-881, `589f23c7d` DEV-880) are finished: DEV-797, DEV-880 and DEV-881 are Done. DEV-882 and DEV-883 are back in Todo with `@fix`, waiting on the recorded decision to rebase local `main` onto `origin/main` and push. That job will push this commit too
+    - No rules or agent profiles changed (`.tasks/*automation.yml`, `.tasks/*config.yml` diff empty), so `lotar trust` wasn't needed
+    - Not a health ticket: no finding checks to rerun
+  report:
+    commits:
+    - hash: 59b8ac172
+      what: DEV-876 settle older T3 threads on a new attempt and all ended threads on a done ticket (on main, .tasks amended in)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: lotar's merge, on 0a1014a4a
+    - command: npm run -s test:agent
+      result: passed
+      reason: lotar's merge, on 0a1014a4a
+    - command: npm run -s smoke
+      result: passed
+      reason: lotar's merge, on 0a1014a4a
+    next: Push main once the DEV-882 @fix job rebases local main onto origin/main
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0f96aa73d18cbd5a1eb43c4c39cc3deb46ce56df300094dfa3774113b9e0fcd9
+releases:
+- 13
+description: '-'
+history:
+- at: 2026-11-25T19:54:54.341828+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-777","DEV-810","DEV-827","DEV-828"]}'
+- at: 2026-11-25T19:54:54.693755+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-11-25T22:12:12.816826+00:00
+  actor: claude
+  changes:
+  - field: priority
+    old: Medium
+    new: High
+- at: 2026-11-26T01:19:20.762174+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-11-26T01:19:22.210904+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0f96aa73d18cbd5a1eb43c4c39cc3deb46ce56df300094dfa3774113b9e0fcd9
+- at: 2026-11-26T01:21:50.711684+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-11-26T01:25:45.667280+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-747","DEV-808","DEV-836","DEV-842"]}'
+- at: 2026-11-26T01:26:00.547597+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-11-26T06:19:50.639119+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-857"]}'
+- at: 2026-11-26T06:20:04.922542+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+- at: 2026-11-26T16:53:50.696406+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-11-26T16:53:50.993999+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@merge'
+- at: 2026-11-26T18:34:41.864704+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-797","DEV-880","DEV-881","DEV-882","DEV-883"]}'
+- at: 2026-11-26T18:34:49.649684+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-11-26T23:15:23.649843+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-901"]}'
+- at: 2026-11-26T23:38:22.444017+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-877"]}'
+- at: 2026-11-27T00:16:21.865994+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-917"]}'
+- at: 2026-11-27T03:17:48.388410+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#13'
+- at: 2026-11-27T03:38:42.208712+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-921"]}'
+- at: 2026-11-27T22:24:42.352068+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-941"]}'
+- at: 2026-12-26T20:46:13.858742+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1909"]}'
+- at: 2026-12-27T18:12:49.641987+00:00
+  actor: claude
+  changes:
+  - field: archived

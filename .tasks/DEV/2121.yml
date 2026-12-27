@@ -1,15 +1,15 @@
 title: 'Sync page: the "SOME FAILED" report pill wraps onto two lines in the paper theme at 1440 px'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T16:38:12.801675+00:00
-modified: 2026-12-27T17:53:18.379544+00:00
+modified: 2026-12-27T18:11:14.273970+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2094
+  - DEV-1523
 comments:
 - date: 2026-12-27T16:56:58.523592+00:00
   author: claude
@@ -63,6 +63,43 @@ comments:
     - **Screenshots:** the fix agent's 12 before/after shots are on the ticket, and 1440 light shows the fix. My own after shots (paper light/dark and retro, at 1920/1440/390) show every status pill on one line, with the long project chip cut off with "…" inside the card.
     - **Findings:** none.
   job: job-20261227T173947.736Z-5
+- date: 2026-12-27T18:08:24.705732+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2121` is in `main`.
+
+    - Rebase onto `main` changed nothing (`add197c0c487`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 15 min on `add197c0c487`: https://github.com/localtaskrepo/lotar/actions/runs/52147854871
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2121` onto `main` (`135341f0638e`): `c06d11179dcc`
+    - The CI run passed on `add197c0c487`, and the rebase onto `main` was clean: `c06d11179dcc` landed without a new run
+    - Fast-forwarded `main` to `c06d11179dcc`
+    - Amended the pending `.tasks` changes into the merged commit: `276db42b8100`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 276db42b8
+      what: 'DEV-2121 Sync page: the "SOME FAILED" report pill wraps onto two lines in the paper theme at 1440 px'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52147854871, on `add197c0c487` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52147854871, on `add197c0c487` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52147854871, on `add197c0c487` before a clean rebase'
+- date: 2026-12-27T18:11:03.044651+00:00
+  author: automation
+  text: DEV-2121 is on main (`@localtaskrepo/lotar` at `276db42b8`, `step lotar` at `276db42b8`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: 276db42b81004daf6085a4f998f5fc0ed8454b96
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A09fd820830deeb3b294c5e4516a4ba37d88c97a6b7449a40887f22c3bbadde64
 - attachment: sync-before-dark-1440.048f3e6c95ef814023ddb1ee58ec5922.png
@@ -78,6 +115,8 @@ references:
 - attachment: sync-after-light-1920.fa56ef089bb9e31044c50d1389e4d3fc.png
 - attachment: sync-after-light-390.d0baf40acb91adff1222362149d721cc.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac8052997ae44f462414b6c635b99ad8a663ec639b543d70da9db3c7d3571ab42
+releases:
+- 34
 description: |-
   On the Sync page, the "SOME FAILED" status pill of a sync report breaks onto two lines inside its pill in the paper theme (serif font) at 1440 px, so the pill is twice as tall as its neighbours. Seen in the DEV-2094 screenshots (`sync-before-light-1440`, `sync-after-light-1440`): it is there before that change too. Retro at the same width keeps it on one line.
 
@@ -87,7 +126,6 @@ description: |-
 tags:
 - ui
 - spare
-- job-paused
 history:
 - at: 2026-12-27T16:38:22.501037+00:00
   actor: claude
@@ -225,4 +263,43 @@ history:
   - field: tags
     old: ui, spare
     new: ui, spare, job-paused
+- at: 2026-12-27T18:08:26.260988+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare, job-paused
+    new: ui, spare, live-pending
+- at: 2026-12-27T18:11:02.757714+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T18:11:03.287624+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T18:11:03.791270+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-pending
+    new: ui, spare, live-closing
+- at: 2026-12-27T18:11:05.161782+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T18:11:13.934828+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T18:11:14.273970+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-closing
+    new: ui, spare
 fix_provider: claude

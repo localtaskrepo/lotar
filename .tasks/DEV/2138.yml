@@ -1,0 +1,49 @@
+title: GET /api/tasks/list leaves out tasks when nothing matches, where every other list sends []
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-27T18:11:41.884061+00:00
+modified: 2026-12-27T18:11:43.389439+00:00
+effort: 2.25pt
+relationships:
+  related:
+  - DEV-2133
+  - DEV-1935
+description: |-
+  When no ticket matches, `GET /api/tasks/list` leaves the `tasks` key out instead of sending `[]`. A script that reads `.data.tasks[]` works until a filter matches nothing, then fails. Found in the spare pass DEV-2133 with `0.18.0-next.65`, in a scratch project without tickets.
+
+  ## What happens
+
+  ```text
+  GET /api/tasks/list        {"data":{"total":0,"limit":50,"offset":0}}
+  GET /api/releases/backlog  {"data":{"status":"ok","total":0,"count":0,"limit":50,"offset":0,"tasks":[]}}
+  GET /api/sprints/backlog   {"data":{"status":"ok","count":0,"truncated":false,"tasks":[]}}
+  ```
+
+  The sprint, release, project, sync report and activity lists, MCP `task_list` and `lotar list --format json` also send the empty list. DEV-1935 fixed the same gap for the sprint commands and the REST answers that share their payload.
+
+  ## Cause
+
+  `tasks` in `TaskListResponse` (`crates/lotar-core/src/api_types/task.rs:447`) has `skip_serializing_if = "Vec::is_empty"`. DEV-82 wrote this behaviour into the docs and a test when it aligned the contract with the server; the web UI treats a missing key as empty.
+
+  ## Done when
+
+  - [ ] `GET /api/tasks/list` always sends `tasks`, `[]` when nothing matches, when `offset` is past the end, and with `ids` that match nothing.
+  - [ ] `positions` stays left out when empty.
+  - [ ] `tasks` is a required field in `docs/openapi.json` (schema, description and the "Empty page" example), always present in `view/api/types.ts`, and no longer `tasks?` in `docs/help/api-quick-reference.md`.
+  - [ ] A client still accepts an answer without `tasks` from an older server on a hub: keep the serde `default`, and check that the web UI's reads of served folders still cope.
+  - [ ] `crates/lotar-lib/tests/dev82_contract_semantics_test.rs` (lines 578 to 583 and 1003) expects the empty list and fails before the fix.
+tags:
+- backend
+history:
+- at: 2026-12-27T18:11:42.621652+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1935"]}'
+- at: 2026-12-27T18:11:43.389439+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.25pt
