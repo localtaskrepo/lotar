@@ -10235,6 +10235,22 @@
           "lines"
         ]
       },
+      "ScanUnreadFile": {
+        "type": "object",
+        "description": "A supported file the scan could not read (not UTF-8, no read permission): its TODOs are missing.",
+        "properties": {
+          "file": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "file",
+          "reason"
+        ]
+      },
       "ScanResponse": {
         "type": "object",
         "properties": {
@@ -10267,6 +10283,13 @@
             "description": "Files read only in part, by path; absent when there are none. They don't change status, and targets doesn't narrow them.",
             "items": {
               "$ref": "#/components/schemas/ScanPartialFile"
+            }
+          },
+          "unread_files": {
+            "type": "array",
+            "description": "Supported files that could not be read, by path; absent when there are none. They don't change status, and targets doesn't narrow them.",
+            "items": {
+              "$ref": "#/components/schemas/ScanUnreadFile"
             }
           },
           "entries": {

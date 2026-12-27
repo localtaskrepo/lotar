@@ -43,7 +43,7 @@ Any answer but a GET's has `rule_changes` (`[{ id, rule, field, old?, new? }]`) 
 - POST /api/tasks/references/remove (GenericReferenceRemoveRequest) -> { data: GenericReferenceRemoveResponse }
 - GET  /api/config/show[?project=PREFIX] -> { data: object }; 404 for a project that doesn't exist, unless it is the default project (inspect too)
 - POST /api/config/set ({ values, global?, project? }) -> { data: ConfigSetResponse }; `project` is the prefix or full name of an existing project (default project when omitted); 400 when it doesn't exist, nothing is created
-- POST /api/scan/run (ScanRequest) -> { data: ScanResponse }; `partial_files` lists the files [read only in part](./scan.md#files-read-only-in-part)
+- POST /api/scan/run (ScanRequest) -> { data: ScanResponse }; `partial_files` lists the files [read only in part](./scan.md#files-read-only-in-part), `unread_files` those it [can't read](./scan.md#files-scan-cant-read)
 - POST /api/sync/pull (SyncRequest) -> { data: SyncResponse }
 - POST /api/sync/push (SyncRequest) -> { data: SyncResponse }
 - POST /api/sync/validate (SyncValidateRequest) -> { data: SyncValidateResponse }

@@ -93,6 +93,16 @@ Where scan can't tell code from a string or a regex, it stops reading that file 
 
 `--detailed` lists each of them with the line where reading stopped (`src/parse.ts:12`), and with several lines when several parts were not read (`src/App.vue:3, 40`). For a string that never closes it is the line where the string opens. The exit code and `status` don't change. The Scan page shows the same count and list, and `lotar verify` reports each file as a [warning that never blocks](./verify.md#what-it-checks).
 
+### Files scan can't read
+
+Scan reads UTF-8. It finds no TODO in a source file in another encoding (Latin-1, UTF-16) or without read permission, and changes neither that file nor the code references tickets have to it, also with `--reanchor`. One line at the end says how many files that concerns:
+
+```
+ℹ️  2 file(s) could not be read, their TODOs are missing (--detailed lists them).
+```
+
+`--detailed` lists each of them with the reason (`src/old.c: not valid UTF-8`). The exit code and `status` don't change, and the other files are processed as usual. Files scan ignores (`.lotarignore`, `--exclude`, unsupported types) are not counted. The Scan page shows the same count and list, and `lotar verify` reports each file as a [warning that never blocks](./verify.md#what-it-checks). To have such a file scanned, save it as UTF-8 or make it readable.
+
 ### JSON output
 
 `lotar --format json scan` prints one object, also when lines failed:
@@ -106,6 +116,7 @@ Where scan can't tell code from a string or a regex, it stops reading that file 
 | `findings` | One entry per TODO comment: `file`, `line`, `title`, `key` (the ticket key already on the line, or `null`), `annotation`, `status` ([below](#finding-status)), `task_id` (the created task or the existing one, or `null`) and `message` (why it failed or was skipped, or `null`) |
 | `warnings` | Reference updates that failed after the findings were processed |
 | `partial_files` | One entry per [file read only in part](#files-read-only-in-part): `file` and `lines`, the line numbers where reading stopped. The REST scan leaves the field out when there are none |
+| `unread_files` | One entry per [file scan can't read](#files-scan-cant-read): `file` and `reason`. The REST scan leaves the field out when there are none |
 
 #### Finding status
 
@@ -211,7 +222,7 @@ scan:
 
 | Symptom | Fix |
 | --- | --- |
-| Comments are ignored | See whether the file was [read only in part](#files-read-only-in-part) with `--detailed`. Confirm the file type is supported: `--include` only narrows the scan to supported types, it can't add new ones. Module variants (`.mjs`, `.cjs`, `.mts`, `.cts`), `.zsh`, `.fish`, `.mk`, Makefile, Dockerfile and Justfile are supported. |
+| Comments are ignored | See whether the file was [read only in part](#files-read-only-in-part) or [not at all](#files-scan-cant-read) with `--detailed`. Confirm the file type is supported: `--include` only narrows the scan to supported types, it can't add new ones. Module variants (`.mjs`, `.cjs`, `.mts`, `.cts`), `.zsh`, `.fish`, `.mk`, Makefile, Dockerfile and Justfile are supported. |
 | Anchors stay stale after refactors | Run `lotar scan --reanchor` from the repo root so LoTaR can locate renamed files and drop anchors that no longer point at a mention. |
 | Inline attributes remain in code | Set `--strip-attributes=true` or enable `scan.strip_attributes` in config. |
 | Scan feels slow on huge monorepos | Provide explicit paths (e.g., `lotar scan packages/auth`) and keep the default limit of languages by pairing `--include` filters with `.lotarignore`. |

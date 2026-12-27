@@ -228,6 +228,16 @@
               </ul>
             </details>
 
+            <details v-if="unreadFiles.length" class="scan-partial" data-testid="scan-unread">
+              <summary>
+                {{ unreadFiles.length }} {{ unreadFiles.length === 1 ? 'file' : 'files' }} could not be read,
+                {{ unreadFiles.length === 1 ? 'its' : 'their' }} TODOs are missing
+              </summary>
+              <ul>
+                <li v-for="unread in unreadFiles" :key="unread.file">{{ unread.file }}: {{ unread.reason }}</li>
+              </ul>
+            </details>
+
             <p v-if="!scanEntries.length" class="muted">No matches found for this scan.</p>
             <div v-else class="scan-results">
               <div v-for="entry in scanEntries" :key="entryKey(entry)" class="scan-entry">
@@ -462,6 +472,7 @@ const changedSettings = computed<Record<string, string>>(() => {
 const settingsChanged = computed(() => Object.keys(changedSettings.value).length > 0)
 
 const partialFiles = computed(() => scanResponse.value?.partial_files ?? [])
+const unreadFiles = computed(() => scanResponse.value?.unread_files ?? [])
 
 const scanEntries = computed(() =>
   Array.isArray(scanResponse.value?.entries) ? (scanResponse.value?.entries ?? []) : [],
@@ -549,6 +560,7 @@ function normalizeResponse(response: ScanResponse): ScanResponse {
     warnings: Array.isArray(response?.warnings) ? response.warnings : [],
     info: Array.isArray(response?.info) ? response.info : [],
     partial_files: Array.isArray(response?.partial_files) ? response.partial_files : [],
+    unread_files: Array.isArray(response?.unread_files) ? response.unread_files : [],
   }
 }
 

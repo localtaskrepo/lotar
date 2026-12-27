@@ -732,17 +732,37 @@ impl PartialFile {
     }
 }
 
+/// A supported file the scanner could not read, so its comments are unknown.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UnreadFile {
+    pub file_path: PathBuf,
+    pub reason: String,
+}
+
+/// The text of a source file, or why scan can't read it.
+pub fn read_source(path: &Path) -> Result<String, String> {
+    let bytes = fs::read(path).map_err(|err| err.to_string())?;
+    // ASCII text in UTF-16 without a byte order mark is valid UTF-8 full of NULs.
+    if bytes.starts_with(&[0xFF, 0xFE]) || bytes.starts_with(&[0xFE, 0xFF]) || bytes.iter().take(2).any(|byte| *byte == 0) {
+        return Err("UTF-16 or binary, not UTF-8".to_string());
+    }
+    String::from_utf8(bytes).map_err(|_| "not valid UTF-8".to_string())
+}
+
 /// What one file holds.
 #[derive(Default)]
 struct FileScan {
     references: Vec<Reference>,
     mentions: Vec<Reference>,
     unread: Vec<usize>,
+    /// Why nothing was read.
+    failed: Option<String>,
 }
 
 pub struct Scanner {
     path: PathBuf,
     partial_files: Vec<PartialFile>,
+    unread_files: Vec<UnreadFile>,
     last_scan: Vec<Reference>,
     signal_regex: Regex,
     ticket_attr_regex: Regex,                      // [ticket=KEY]
@@ -767,6 +787,7 @@ impl Scanner {
         Self {
             path,
             partial_files: Vec::new(),
+            unread_files: Vec::new(),
             last_scan: Vec::new(),
             signal_regex,
             include_ext: None,
@@ -895,10 +916,13 @@ impl Scanner {
 
         let (mut references, mut mentions) = (Vec::new(), Vec::new());
         self.partial_files.clear();
+        self.unread_files.clear();
         for (file_path, file) in files.into_iter().zip(per_file) {
             references.extend(file.references);
             mentions.extend(file.mentions);
-            if !file.unread.is_empty() {
+            if let Some(reason) = file.failed {
+                self.unread_files.push(UnreadFile { file_path, reason });
+            } else if !file.unread.is_empty() {
                 self.partial_files.push(PartialFile { file_path, lines: file.unread });
             }
         }
@@ -908,6 +932,7 @@ impl Scanner {
         mentions.sort_by(|a, b| a.file_path.cmp(&b.file_path).then(a.line_number.cmp(&b.line_number)));
 
         self.partial_files.sort_by(|a, b| a.file_path.cmp(&b.file_path));
+        self.unread_files.sort_by(|a, b| a.file_path.cmp(&b.file_path));
 
         self.last_scan = references.clone();
         (references, mentions)
@@ -916,6 +941,11 @@ impl Scanner {
     /// The files the last scan read only in part, by path.
     pub fn partial_files(&self) -> &[PartialFile] {
         &self.partial_files
+    }
+
+    /// The supported files the last scan could not read, by path.
+    pub fn unread_files(&self) -> &[UnreadFile] {
+        &self.unread_files
     }
 
     fn is_supported_ext(ext: &str) -> bool {
@@ -1032,9 +1062,11 @@ impl Scanner {
 
     fn scan_file(&self, file_path: &Path) -> FileScan {
         let mut scan = FileScan::default();
-        if let Ok(file_contents) = fs::read_to_string(file_path)
-            && let Some(ext_str) = scan_language(file_path)
-        {
+        let file_contents = match read_source(file_path) {
+            Ok(contents) => contents,
+            Err(reason) => return FileScan { failed: Some(reason), ..scan },
+        };
+        if let Some(ext_str) = scan_language(file_path) {
             let mut lexer = SourceLexer::default();
             for (line_number, raw_line) in file_contents.lines().enumerate() {
                 for range in lexer.ranges(raw_line, &ext_str) {

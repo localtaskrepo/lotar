@@ -583,6 +583,39 @@ describe('ScanView targeted apply (DEV-264)', () => {
         expect(listed()).toEqual(['src/a.ts:12', 'src/App.vue:3, 40'])
     })
 
+    it('counts and lists the files scan could not read (DEV-2041)', async () => {
+        ;(api.scanRun as any).mockResolvedValueOnce({
+            status: 'ok',
+            dry_run: true,
+            summary: { created: 0, updated: 0, skipped: 0, failed: 0 },
+            entries: [],
+            unread_files: [
+                { file: 'src/l.js', reason: 'not valid UTF-8' },
+                { file: 'src/locked.js', reason: 'Permission denied (os error 13)' },
+            ],
+        })
+        const router = createRouter({
+            history: createMemoryHistory(),
+            routes: [{ path: '/scan', component: ScanView }],
+        })
+        await router.push('/scan')
+        await router.isReady()
+        const wrapper = mount(ScanView, { global: { plugins: [router], stubs } })
+        await flushPromises()
+        await wrapper
+            .findAll('button')
+            .find((node) => node.text() === 'Dry run')!
+            .trigger('click')
+        await flushPromises()
+        expect(wrapper.find('[data-testid="scan-partial"]').exists()).toBe(false)
+        const unread = wrapper.get('[data-testid="scan-unread"]')
+        expect(unread.get('summary').text()).toContain('2 files could not be read')
+        expect(unread.findAll('li').map((node) => node.text())).toEqual([
+            'src/l.js: not valid UTF-8',
+            'src/locked.js: Permission denied (os error 13)',
+        ])
+    })
+
     it('says Created only for a ticket the scan created (DEV-2010)', async () => {
         const known = { existing_key: 'TEST-1', task_id: 'TEST-1' }
         ;(api.scanRun as any).mockResolvedValueOnce({

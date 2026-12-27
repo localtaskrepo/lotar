@@ -191,6 +191,7 @@ impl CommandHandler for ScanHandler {
         let mut all_results = Vec::new();
         let mut all_mentions = Vec::new();
         let mut partial_files = Vec::new();
+        let mut unread_files = Vec::new();
         for root in roots {
             renderer.log_debug(format_args!("scan: scanning path={}", root.display()));
             let mut scanner = scanner::Scanner::new(root)
@@ -208,9 +209,12 @@ impl CommandHandler for ScanHandler {
             all_results.append(&mut results);
             all_mentions.append(&mut mentions);
             partial_files.extend_from_slice(scanner.partial_files());
+            unread_files.extend_from_slice(scanner.unread_files());
         }
         partial_files.sort_by(|a, b| a.file_path.cmp(&b.file_path));
         partial_files.dedup();
+        unread_files.sort_by(|a, b| a.file_path.cmp(&b.file_path));
+        unread_files.dedup();
 
         // Ensure deterministic ordering across roots
         all_results.sort_by(|a, b| a.file_path.cmp(&b.file_path).then(a.line_number.cmp(&b.line_number)));
@@ -296,19 +300,28 @@ impl CommandHandler for ScanHandler {
                 "findings": findings,
                 "warnings": warnings,
                 "partial_files": partial_files.iter().map(|partial| serde_json::json!({ "file": partial.file_path, "lines": partial.lines })).collect::<Vec<_>>(),
+                "unread_files": unread_files.iter().map(|unread| serde_json::json!({ "file": unread.file_path, "reason": unread.reason })).collect::<Vec<_>>(),
             }));
         } else {
             for warning in &warnings {
                 renderer.emit_warning(warning);
             }
+            let hint = if args.detailed { "" } else { " (--detailed lists them)" };
             if !partial_files.is_empty() {
                 if args.detailed {
                     for partial in &partial_files {
                         renderer.emit_raw_stdout(format_args!("  {}:{}", partial.file_path.display(), partial.stops()));
                     }
                 }
-                let hint = if args.detailed { "" } else { " (--detailed lists them)" };
                 renderer.emit_info(format_args!("{} file(s) read only in part, a TODO in the rest may be missing{hint}.", partial_files.len()));
+            }
+            if !unread_files.is_empty() {
+                if args.detailed {
+                    for unread in &unread_files {
+                        renderer.emit_raw_stdout(format_args!("  {}: {}", unread.file_path.display(), unread.reason));
+                    }
+                }
+                renderer.emit_info(format_args!("{} file(s) could not be read, their TODOs are missing{hint}.", unread_files.len()));
             }
         }
         if failed > 0 {

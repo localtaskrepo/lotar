@@ -5,12 +5,13 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T08:21:31.868609+00:00
-modified: 2026-12-27T09:53:23.297905+00:00
+modified: 2026-12-27T10:22:20.820789+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2031
   - DEV-2034
+  - DEV-2035
 comments:
 - date: 2026-12-27T08:42:57.406345+00:00
   author: claude
@@ -63,6 +64,34 @@ comments:
       reason: the merge runs them
     next: Merge
   job: job-20261227T084311.002Z-46
+- date: 2026-12-27T10:22:18.883508+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2033` is in `main`.
+
+    - Rebased `agent/DEV-2033` onto `main` (`6510ad323401`): `0711f2effa64`
+    - Waited 13 min after CI for the merge of DEV-2035 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 16 min on `0711f2effa64`: https://github.com/localtaskrepo/lotar/actions/runs/52090998292
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2033` onto `main` (`c21a5a14aedb`): `9725a1224f6a`
+    - The CI run passed on `0711f2effa64`, and the rebase onto `main` was clean: `9725a1224f6a` landed without a new run
+    - Fast-forwarded `main` to `9725a1224f6a`
+    - Amended the pending `.tasks` changes into the merged commit: `d7164625ecc2`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: d7164625e
+      what: DEV-2033 lotar task archive moves an unreadable ticket file into the archive, then says it could not be archived
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52090998292, on `0711f2effa64` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52090998292, on `0711f2effa64` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52090998292, on `0711f2effa64` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A32bb3df2f9cc07344c9c0b62e8ab105a7d854ad39aa695d4dfd6819421ad2994
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abde6c065827a7ee12928097094eae1eaac78052d004bb8cce2b30ec25f154090
@@ -91,7 +120,7 @@ description: |-
 tags:
 - cli
 - spare
-- job-paused
+- live-pending
 history:
 - at: 2026-12-27T08:21:36.576227+00:00
   actor: claude
@@ -193,4 +222,15 @@ history:
   - field: tags
     old: cli, spare
     new: cli, spare, job-paused
+- at: 2026-12-27T10:22:19.082514+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2035"]}'
+- at: 2026-12-27T10:22:20.820789+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare, job-paused
+    new: cli, spare, live-pending
 fix_provider: claude

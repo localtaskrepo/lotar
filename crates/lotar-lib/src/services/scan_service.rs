@@ -1,4 +1,4 @@
-use crate::api_types::{ScanEntry, ScanPartialFile, ScanRequest, ScanResponse, ScanSummary, TaskCreate};
+use crate::api_types::{ScanEntry, ScanPartialFile, ScanRequest, ScanResponse, ScanSummary, ScanUnreadFile, TaskCreate};
 use crate::cli::validation::CliValidator;
 use crate::config::manager::ConfigManager;
 use crate::config::types::ResolvedConfig;
@@ -170,6 +170,7 @@ impl ScanService {
         let mut all_results = Vec::new();
         let mut all_mentions = Vec::new();
         let mut partial_files = Vec::new();
+        let mut unread_files = Vec::new();
         for root in roots {
             let mut scan = scanner::Scanner::new(root)
                 .with_include_ext(&request.include)
@@ -190,9 +191,14 @@ impl ScanService {
             partial_files.extend(
                 scan.partial_files().iter().map(|partial| ScanPartialFile { file: repo_relative_display(&partial.file_path), lines: partial.lines.clone() }),
             );
+            unread_files.extend(
+                scan.unread_files().iter().map(|unread| ScanUnreadFile { file: repo_relative_display(&unread.file_path), reason: unread.reason.clone() }),
+            );
         }
         partial_files.sort_by(|a, b| a.file.cmp(&b.file));
         partial_files.dedup();
+        unread_files.sort_by(|a, b| a.file.cmp(&b.file));
+        unread_files.dedup();
 
         all_results.sort_by(|a, b| a.file_path.cmp(&b.file_path).then(a.line_number.cmp(&b.line_number)));
         all_mentions.sort_by(|a, b| a.file_path.cmp(&b.file_path).then(a.line_number.cmp(&b.line_number)));
@@ -456,7 +462,7 @@ impl ScanService {
 
         let status = if summary.failed > 0 || !warnings.is_empty() { "partial" } else { "ok" };
 
-        Ok(ScanResponse { status: status.to_string(), dry_run, project: Some(project_name), summary, warnings, info, partial_files, entries })
+        Ok(ScanResponse { status: status.to_string(), dry_run, project: Some(project_name), summary, warnings, info, partial_files, unread_files, entries })
     }
 }
 

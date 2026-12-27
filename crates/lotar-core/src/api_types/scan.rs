@@ -69,6 +69,13 @@ pub struct ScanPartialFile {
     pub lines: Vec<usize>,
 }
 
+/// A supported file the scan could not read: its TODOs are missing.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ScanUnreadFile {
+    pub file: String,
+    pub reason: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ScanResponse {
     pub status: String,
@@ -82,5 +89,7 @@ pub struct ScanResponse {
     pub info: Vec<String>,
     #[serde(skip_serializing_if = "Vec::is_empty", default)]
     pub partial_files: Vec<ScanPartialFile>,
+    #[serde(skip_serializing_if = "Vec::is_empty", default)]
+    pub unread_files: Vec<ScanUnreadFile>,
     pub entries: Vec<ScanEntry>,
 }

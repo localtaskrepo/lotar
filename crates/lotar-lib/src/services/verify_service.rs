@@ -25,6 +25,9 @@ use std::process::{Command, Stdio};
 /// tell from a literal, so not something a commit has to fix.
 const PARTLY_READ: &str = "partly_read";
 
+/// The code of a file the scanner could not read, such as one in Latin-1.
+const UNREAD: &str = "unread";
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum VerifyMode {
@@ -90,7 +93,8 @@ pub fn verify(tasks_dir: &Path, mode: VerifyMode, strict: bool) -> Result<Verify
         VerifyMode::Staged => staged_findings(tasks_dir)?,
     };
     for finding in &mut findings {
-        finding.blocking = !finding.pre_existing && (finding.severity == VerifySeverity::Error || (strict && finding.code != PARTLY_READ));
+        finding.blocking =
+            !finding.pre_existing && (finding.severity == VerifySeverity::Error || (strict && ![PARTLY_READ, UNREAD].contains(&finding.code.as_str())));
     }
     findings.sort_by(|a, b| (a.check, a.severity, &a.location, &a.code, &a.message).cmp(&(b.check, b.severity, &b.location, &b.code, &b.message)));
     let errors = findings.iter().filter(|f| f.severity == VerifySeverity::Error).count();
@@ -275,7 +279,7 @@ fn relationship_findings(tasks_dir: &Path) -> Result<Vec<VerifyFinding>, String>
 /// relative to it): one without a task key would become a new task in
 /// `lotar scan`, and a key of a local project should name an existing task.
 /// Both are warnings; `--strict` makes them block. A file read only in part
-/// is a warning that never blocks.
+/// or not at all is a warning that never blocks.
 fn scan_findings(tasks_dir: &Path, scan_root: &Path, display_root: &Path, files: Option<&[String]>) -> Result<Vec<VerifyFinding>, String> {
     if files.is_some_and(<[String]>::is_empty) {
         return Ok(Vec::new());
@@ -336,6 +340,16 @@ fn scan_findings(tasks_dir: &Path, scan_root: &Path, display_root: &Path, files:
             PARTLY_READ,
             format!("{relative}:{line}"),
             format!("Read only in part, a TODO in the rest may be missing; reading stopped at line {}", partial.stops()),
+        ));
+    }
+    for unread in scanner.unread_files() {
+        let Some(relative) = checked(&unread.file_path) else { continue };
+        findings.push(finding(
+            VerifyCheck::Scan,
+            VerifySeverity::Warning,
+            UNREAD,
+            relative,
+            format!("Could not be read, its TODOs are missing: {}", unread.reason),
         ));
     }
     Ok(findings)

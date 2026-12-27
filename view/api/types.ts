@@ -1976,6 +1976,12 @@ export interface ScanPartialFile {
     lines: number[]
 }
 
+/** A supported file the scan could not read, such as one that isn't UTF-8. */
+export interface ScanUnreadFile {
+    file: string
+    reason: string
+}
+
 export interface ScanResponse {
     status: string
     dry_run: boolean
@@ -1985,6 +1991,8 @@ export interface ScanResponse {
     info: string[]
     /** Absent when every file was read to its end. */
     partial_files?: ScanPartialFile[]
+    /** Absent when every supported file could be read. */
+    unread_files?: ScanUnreadFile[]
     entries: ScanEntry[]
 }
 

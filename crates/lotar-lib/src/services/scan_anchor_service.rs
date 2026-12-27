@@ -9,6 +9,8 @@
 //!   simple git renames.
 //! - A file the scanner read only in part: an anchor whose mention may be in
 //!   the unread rest is neither moved nor removed (DEV-1898).
+//! - A file scan can't read (no permission, not UTF-8): its anchors stay
+//!   (DEV-2041).
 //! - Pruning (opt-in `reanchor`): an anchor whose file is gone, or whose file
 //!   no longer mentions the ID anywhere, is removed. Anchors at live mentions,
 //!   in any file, are kept, and links, repository files, attachments and
@@ -21,7 +23,7 @@
 //! considered, so a narrow scan never edits tasks anchored elsewhere.
 
 use crate::errors::{LoTaRError, LoTaRResult};
-use crate::scanner::Scanner;
+use crate::scanner::{Scanner, read_source};
 use crate::storage::manager::Storage;
 use crate::storage::task::Task;
 use crate::storage::{TaskFilter, TaskId, moves};
@@ -196,7 +198,9 @@ pub fn run_anchor_pass(
                 Some(root) => root.join(&path_str),
                 None => PathBuf::from(&path_str),
             };
-            let resolved = if original.exists() {
+            // A file in a folder without access may still be there.
+            let present = original.try_exists().unwrap_or_else(|err| err.kind() == std::io::ErrorKind::PermissionDenied);
+            let resolved = if present {
                 Some(original.clone())
             } else {
                 rename_map.get(&path_str).and_then(|new_rel| repo_root.map(|root| root.join(new_rel))).filter(|candidate| candidate.exists())
@@ -213,7 +217,7 @@ pub fn run_anchor_pass(
                 continue;
             }
             // Unreadable files are left alone rather than treated as dead.
-            let Ok(content) = std::fs::read_to_string(&file) else {
+            let Ok(content) = read_source(&file) else {
                 continue;
             };
             // Comments written before the task moved project still name an
