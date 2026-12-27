@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T18:41:19.434194+00:00
-modified: 2026-12-27T19:53:16.080691+00:00
+modified: 2026-12-27T20:10:42.819142+00:00
 effort: 2.28pt
 relationships:
   blocks:
@@ -14,6 +14,7 @@ relationships:
   - DEV-2146
   - DEV-2148
   - DEV-2157
+  - DEV-1523
 comments:
 - date: 2026-12-27T19:01:05.636859+00:00
   author: claude
@@ -62,9 +63,45 @@ comments:
     - **Minor, filed:** DEV-2157. The new docs paragraph says taking an archived ticket out of a sprint fires nothing, but with `--force-archived` it does. DEV-2157 depends on this ticket.
     - No UI changes and no stray files; only `.tasks` noise from the base.
   job: job-20261227T190121.762Z-51
+- date: 2026-12-27T20:09:34.617391+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2147` is in `main`.
+
+    - Rebase onto `main` changed nothing (`0c96a1ce788b`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 16 min on `0c96a1ce788b`: https://github.com/localtaskrepo/lotar/actions/runs/52162408337
+    - Fast-forwarded `main` to `0c96a1ce788b`
+    - Amended the pending `.tasks` changes into the merged commit: `e57fa9d5b069`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: e57fa9d5b
+      what: 'DEV-2147 Automation: sprint_changed rules never run: adding, moving or removing a ticket in a sprint fires nothing'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52162408337'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52162408337'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52162408337'
+- date: 2026-12-27T20:10:42.157473+00:00
+  author: automation
+  text: DEV-2147 is on main (`@localtaskrepo/lotar` at `e57fa9d5b`, `step lotar` at `e57fa9d5b`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: e57fa9d5b069fb804bb57f011997cdd6059c1026
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A919f9933eee710e1d227e4ef78e308476e4d9779e224e1522781b4cdcec7ae8d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A05ed22020aa9905d4b24d70f2fe05b67917d31c3d765b0c9b537cb108e00a258
+releases:
+- 34
 description: |-
   Automation rules with `on: sprint_changed` never run when a ticket joins, changes or leaves a sprint. `docs/help/automation.md` ("Actions (`on`)") says the event fires "when the task's sprint memberships change", and `lotar automation simulate --event sprint_changed` shows the rule as matching. The same rule with `release_changed` runs.
 
@@ -107,7 +144,7 @@ description: |-
 tags:
 - automation
 - spare
-- job-paused
+- live-closing
 history:
 - at: 2026-12-27T18:41:23.191069+00:00
   actor: claude
@@ -194,4 +231,26 @@ history:
   - field: tags
     old: automation, spare
     new: automation, spare, job-paused
+- at: 2026-12-27T20:09:36.009241+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: automation, spare, job-paused
+    new: automation, spare, live-pending
+- at: 2026-12-27T20:10:41.834034+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T20:10:42.380747+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T20:10:42.819142+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: automation, spare, live-pending
+    new: automation, spare, live-closing
 fix_provider: claude

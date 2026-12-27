@@ -544,6 +544,16 @@ fn comment_deleted(req: JsonRpcRequest, delete: bool) -> JsonRpcResponse {
     text_result(req.id, &payload)
 }
 
+/// `ids` with each ticket once, at its first place and as typed there
+/// (DEV-2144). `full_id` turns an ID the tool accepts into a full one; an ID
+/// it can't stays in the list, so the tool reports it. Spellings are compared
+/// before the first change, as a rule may move a ticket during the call.
+fn once_per_ticket(root: &std::path::Path, mut ids: Vec<String>, mut full_id: impl FnMut(&str) -> Option<String>) -> Vec<String> {
+    let mut seen = std::collections::HashSet::new();
+    ids.retain(|id| seen.insert(crate::storage::moves::current_id(root, full_id(id).as_deref().unwrap_or(id))));
+    ids
+}
+
 pub(crate) fn handle_task_bulk_update(req: JsonRpcRequest) -> JsonRpcResponse {
     let ids = match req.params.get("ids").and_then(|v| v.as_array()) {
         Some(arr) => arr.iter().filter_map(|v| v.as_str()).map(|s| s.trim()).filter(|s| !s.is_empty()).map(|s| s.to_string()).collect::<Vec<_>>(),
@@ -572,7 +582,7 @@ pub(crate) fn handle_task_bulk_update(req: JsonRpcRequest) -> JsonRpcResponse {
 
     let mut deferred: Vec<Value> = Vec::new();
     let mut dropped_jobs: Vec<Value> = Vec::new();
-    for id in ids {
+    for id in once_per_ticket(&resolver.path, ids, |_| None) {
         match crate::services::instance_writes::update_with_edit(&mut storage, &id, patch.clone(), edit.clone(), &|_| {}) {
             Ok(receipt) => {
                 if let Some(outcome) = receipt.deferred {
@@ -634,7 +644,7 @@ pub(crate) fn handle_task_bulk_comment_add(req: JsonRpcRequest) -> JsonRpcRespon
     // automation exactly once per task, matching the single-task handler.
     // Malformed or unknown ids surface as per-item failures through the
     // service's own errors; stop_on_error aborts the batch.
-    for id in ids {
+    for id in once_per_ticket(&resolver.path, ids, |_| None) {
         let request = crate::services::task_questions::CommentRequest::Plain { text: text.clone(), report: None };
         match crate::services::instance_writes::comment(&mut storage, &id, request, &|_| {}) {
             Ok(added) => updated.push(added.dto),
@@ -706,6 +716,11 @@ fn handle_task_bulk_reference_mutation(req: JsonRpcRequest, is_add: bool) -> Jso
     // (rejected by the service guard), so they stay unlocked.
 
     let project = req.params.get("project").and_then(|v| v.as_str());
+    let ids = match ProjectResolver::new(&resolver) {
+        Ok(mut projects) => once_per_ticket(&resolver.path, ids, |id| projects.get_full_task_id(id, project).ok()),
+        // Each item reports the error below.
+        Err(_) => ids,
+    };
     for id in ids {
         let normalized_id = match ProjectResolver::new(&resolver).and_then(|mut projects| projects.get_full_task_id(&id, project)) {
             Ok(full) => full,

@@ -199,6 +199,11 @@ fn history_entries<'a>(task: &'a lotar::storage::task::Task, field: &str) -> Vec
     task.history.iter().flat_map(|entry| entry.changes.iter()).filter(|change| change.field == field).collect()
 }
 
+/// The IDs a bulk tool lists under `key`, in order.
+fn listed<'a>(payload: &'a Value, key: &str) -> Vec<&'a str> {
+    payload[key].as_array().expect("a list").iter().map(|item| item["id"].as_str().unwrap()).collect()
+}
+
 fn tag_count(task: &lotar::storage::task::Task, tag: &str) -> usize {
     task.tags.iter().filter(|t| t.as_str() == tag).count()
 }
@@ -261,6 +266,69 @@ fn bulk_comment_per_item_failures_alias_and_stop_on_error() {
     let task = read_task(&fx.tasks_dir, &two.id);
     assert_eq!(task.comments.len(), 1, "stop_on_error leaves later items untouched: {:?}", task.comments);
     assert_eq!(task.comments[0].text, "mix", "the aborted item never landed");
+}
+
+/// DEV-2144: a repeated ID, in any spelling the tool accepts, is one ticket.
+#[test]
+fn bulk_comment_and_update_change_a_repeated_ticket_once() {
+    let fx = workspace("D6A5");
+    let mut storage = Storage::new(&fx.tasks_dir);
+    let one = create_task(&mut storage, "D6A5", "Named twice");
+    let two = create_task(&mut storage, "D6A5", "Named once");
+    let runs = fx.tasks_dir.join("runs.txt");
+    set_automation(
+        &fx.tasks_dir,
+        "D6A5",
+        &format!("    - name: count-runs\n      on: {{commented: {{run: {{command: sh, args: ['-c', 'echo run >> \"{}\"'], wait: true}}}}}}\n", runs.display()),
+    );
+    let ids = json!([one.id, "1", "d6a5-01", two.id, "D6A5-99", one.id, "garbage"]);
+
+    let commented = mcall("task_bulk_comment_add", json!({"ids": ids, "text": "hey"}));
+    let updated = mcall("task_bulk_update", json!({"ids": ids, "patch": {"description_append": "- [ ] step"}}));
+
+    for payload in [&commented, &updated] {
+        assert_eq!(listed(payload, "updated"), [one.id.as_str(), two.id.as_str()], "{payload}");
+        assert_eq!(listed(payload, "failed"), ["1", "D6A5-99", "garbage"], "{payload}");
+    }
+    for id in [&one.id, &two.id] {
+        let task = read_task(&fx.tasks_dir, id);
+        assert_eq!(task.comments.len(), 1, "{id}: {:?}", task.comments);
+        assert_eq!(task.description.as_deref().map(str::trim), Some("- [ ] step"), "{id}");
+    }
+    assert_eq!(std::fs::read_to_string(&runs).unwrap().lines().count(), 2, "one rule run per ticket");
+
+    // A repeat before the failure doesn't stop the batch, the failure does.
+    let ids = json!([one.id, one.id, "garbage", two.id]);
+    let payload = mcall("task_bulk_comment_add", json!({"ids": ids, "text": "stop", "stop_on_error": true}));
+    assert_eq!(listed(&payload, "updated"), [one.id.as_str()], "{payload}");
+    assert_eq!(listed(&payload, "failed"), ["garbage"], "{payload}");
+    assert_eq!(read_task(&fx.tasks_dir, &one.id).comments.len(), 2);
+    assert_eq!(read_task(&fx.tasks_dir, &two.id).comments.len(), 1);
+}
+
+/// DEV-2144: the reference tools also take a bare number, and an old ID
+/// names the ticket it moved to.
+#[test]
+fn bulk_references_list_a_repeated_ticket_once() {
+    let fx = workspace("D6A6");
+    let mut storage = Storage::new(&fx.tasks_dir);
+    let one = create_task(&mut storage, "D6A6", "Named often");
+    let two = create_task(&mut storage, "D6A6", "Named once");
+    let stub = create_task(&mut storage, "D6A6", "Moved away");
+    storage
+        .mutate_task(&stub.id, |task| {
+            task.moved_to = Some(one.id.clone());
+            Ok(true)
+        })
+        .expect("write stub");
+    let ids = json!(["1", one.id, "d6a6-01", "garbage", two.id, stub.id, "01"]);
+
+    for tool in ["task_bulk_reference_add", "task_bulk_reference_remove"] {
+        let payload = mcall(tool, json!({"ids": ids, "kind": "jira", "value": "XYZ-1"}));
+        assert_eq!(listed(&payload, "updated"), [one.id.as_str(), two.id.as_str()], "{tool}: {payload}");
+        assert_eq!(listed(&payload, "failed"), ["garbage"], "{tool}: {payload}");
+        assert!(payload["updated"].as_array().unwrap().iter().all(|item| item["changed"] == true), "{tool}: {payload}");
+    }
 }
 
 #[test]
