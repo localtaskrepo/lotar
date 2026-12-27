@@ -1,15 +1,45 @@
 title: An upgrade exit right after a job completes drops its end rules, so the ticket stalls without a review
-status: InProgress
+status: Reviewing
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T08:33:09.009983+00:00
-modified: 2026-12-27T08:51:28.439235+00:00
+modified: 2026-12-27T09:01:00.336151+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2025
+  - DEV-2045
+comments:
+- date: 2026-12-27T09:00:48.468825+00:00
+  author: claude
+  text: |-
+    A process that exits between a job's logged end and its end rules no longer loses them: the next process runs them once.
+
+    - **Fix:** the job's end is saved to disk before the log gets its final status. The takeover hands it to the existing replay, with the status or assignee recorded during the job. A normal end drops the saved copy once its rules are checkpointed, so nothing runs twice.
+    - **Test:** completed, failed and cancelled ends, each cut off and not. It failed before the fix.
+    - **Also moved:** the ticket's `fix_provider` is now written before the final status, so the exit can't lose it.
+    - **Docs:** `docs/help/agent.md`, "Jobs whose process died".
+    - **Not covered:** `job_paused` rules, and an outcome when the exit comes while the rules already run. Filed as a related ticket.
+    - **Overlap:** DEV-2025 (Done, on main) touches some of the same files; `git merge-tree` is clean.
+    - `test:changed` ran before a last move of a test-only module; lint and the Rust tests ran after it.
+  report:
+    commits:
+    - hash: f69a17265
+      what: end rules survive an exit after the job's logged end
+    checks:
+    - command: 'cargo nextest run -p lotar-agent (agent_job_service, automation_service, agent_active_jobs: 375 tests)'
+      result: passed
+    - command: npm run lint (its parts, run separately)
+      result: passed
+    - command: npm run test:changed (76 smoke tests)
+      result: passed
+    - command: real upgrade exit of a running lotar serve
+      result: not_run
+      reason: the test cuts the end off in-process
+    next: Review
+  job: job-20261227T083311.047Z-37
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afedb598084d4f19bd750222f752522ab992a026f37b95572c0c6bd5f6983de9d
 description: |-
@@ -25,8 +55,8 @@ description: |-
 
   ## Done when
 
-  - [ ] A test fails before the fix: a process that exits for an upgrade between a job's completion and its end rules still gets the end rules run, once.
-  - [ ] Ends not cut off don't run their rules twice.
+  - [x] A test fails before the fix: a process that exits for an upgrade between a job's completion and its end rules still gets the end rules run, once.
+  - [x] Ends not cut off don't run their rules twice.
 tags:
 - health
 custom_fields:
@@ -53,3 +83,23 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afedb598084d4f19bd750222f752522ab992a026f37b95572c0c6bd5f6983de9d
+- at: 2026-12-27T09:00:47.876439+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2045"]}'
+- at: 2026-12-27T09:00:48.970611+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+- at: 2026-12-27T09:01:00.336151+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

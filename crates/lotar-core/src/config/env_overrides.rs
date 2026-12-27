@@ -2,6 +2,7 @@ use crate::config::operations::apply_field_to_global_config;
 use crate::config::types::{ConfigError, GlobalConfig, ResolvedConfig};
 use crate::utils::project::resolve_project_input;
 use std::collections::{BTreeSet, HashSet};
+use std::ffi::OsString;
 use std::path::Path;
 
 #[derive(Debug, Clone)]
@@ -136,49 +137,42 @@ pub fn capture_env_override_snapshot_in(tasks_dir: &Path) -> EnvOverrideSnapshot
     snapshot
 }
 
+/// The variable that decides a setting, with its value: the first one set. A
+/// blank project variable counts as not set (DEV-2029).
+fn deciding_variable(definition: &EnvOverrideDefinition) -> Option<(&'static str, Result<String, OsString>)> {
+    definition.env_vars.iter().find_map(|name| match std::env::var(name) {
+        Ok(value) if definition.key == "default_project" && value.trim().is_empty() => None,
+        Ok(value) => Some((*name, Ok(value))),
+        Err(std::env::VarError::NotPresent) => None,
+        Err(std::env::VarError::NotUnicode(value)) => Some((*name, Err(value))),
+    })
+}
+
 /// The default project as the environment gives it: a prefix or a full name.
 pub fn env_project_name() -> Option<String> {
     let definition = ENV_OVERRIDE_DEFINITIONS.iter().find(|definition| definition.key == "default_project")?;
-    let value = definition.env_vars.iter().find_map(|var| std::env::var(var).ok())?;
-    Some(value.trim().to_string()).filter(|name| !name.is_empty())
+    let (_, value) = deciding_variable(definition)?;
+    value.ok().map(|name| name.trim().to_string())
 }
 
 pub fn apply_env_overrides(config: &mut GlobalConfig) -> EnvOverrideReport {
     let mut report = EnvOverrideReport::default();
 
     for definition in env_override_definitions() {
-        for env_name in definition.env_vars {
-            match std::env::var(env_name) {
-                Ok(raw_value) => {
-                    match apply_field_to_global_config(config, definition.field, &raw_value) {
-                        Ok(()) => {
-                            report.applied_keys.insert(definition.key);
-                            report.applied_fields.insert(definition.field);
-                        }
-                        Err(err) => {
-                            let message = match err {
-                                ConfigError::ParseError(message) => message,
-                                other => other.to_string(),
-                            };
-                            report.errors.push(EnvOverrideError { key: definition.key, env_var: env_name, value: raw_value, message });
-                        }
-                    }
-                    break;
-                }
-                Err(std::env::VarError::NotPresent) => {
+        let Some((env_var, value)) = deciding_variable(definition) else { continue };
+        let (value, message) = match value {
+            Ok(value) => match apply_field_to_global_config(config, definition.field, &value) {
+                Ok(()) => {
+                    report.applied_keys.insert(definition.key);
+                    report.applied_fields.insert(definition.field);
                     continue;
                 }
-                Err(std::env::VarError::NotUnicode(raw_value)) => {
-                    report.errors.push(EnvOverrideError {
-                        key: definition.key,
-                        env_var: env_name,
-                        value: raw_value.to_string_lossy().into_owned(),
-                        message: "it contains invalid UTF-8".to_string(),
-                    });
-                    break;
-                }
-            }
-        }
+                Err(ConfigError::ParseError(message)) => (value, message),
+                Err(other) => (value, other.to_string()),
+            },
+            Err(raw) => (raw.to_string_lossy().into_owned(), "it contains invalid UTF-8".to_string()),
+        };
+        report.errors.push(EnvOverrideError { key: definition.key, env_var, value, message });
     }
 
     report

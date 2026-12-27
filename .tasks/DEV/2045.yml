@@ -1,0 +1,45 @@
+title: A process exit while a job's end rules run drops the outcome recorded during the job; one before job_paused rules drops those rules
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T09:00:47.463524+00:00
+modified: 2026-12-27T09:01:11.379052+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2039
+description: |-
+  Found while fixing DEV-2039 (by reading the code, not reproduced):
+
+  - A process that exits after the end rules' checkpoint is saved but before `end_and_take_outcome` leaves the job's record. The takeover (`release_held_job_end` in `automation_service.rs`) resumes the rules, then `unregister` deletes the `.outcome.json`: the status or assignee the agent recorded is lost. The agent-reporter filter (`without_agent_reporter_hand_back`) has to apply to it too.
+  - A paused job cut off before its `job_paused` rules doesn't run them; only completed, failed and cancelled ends are held. Its outcome belongs to its retry and must not be applied.
+
+  Check: a test that cuts the process off at each point, then runs `recover_orphaned_jobs`.
+
+  Done when:
+  - [ ] The outcome recorded during the job applies once after its resumed end rules
+  - [ ] A paused job cut off before its `job_paused` rules runs them once
+tags:
+- health
+- spare
+custom_fields:
+  finding: serve:exit-during-end-rules-drops-outcome
+history:
+- at: 2026-12-27T09:00:48.618189+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T09:01:11.194750+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-27T09:01:11.379052+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

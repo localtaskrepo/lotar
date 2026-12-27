@@ -244,6 +244,9 @@ pub fn configure_cli_overrides(pairs: &[(String, String)]) -> Result<(), ConfigE
         {
             return Err(ConfigError::ParseError(format!("Conflicting values for config override '{}': '{}' vs '{}'", canonical, existing, raw_value.trim())));
         }
+        if canonical == "default_project" && raw_value.trim().is_empty() {
+            return Err(ConfigError::ParseError("Project name cannot be empty".to_string()));
+        }
         normalized.insert(canonical, raw_value.trim().to_string());
     }
 
@@ -264,7 +267,7 @@ pub fn configure_cli_overrides(pairs: &[(String, String)]) -> Result<(), ConfigE
     let port_override = normalized.get("server_port").and_then(|value| value.parse::<u16>().ok());
 
     let keys = LayerKeys::from_fields(normalized.keys().cloned());
-    let project_name = normalized.remove("default_project").filter(|name| !name.is_empty());
+    let project_name = normalized.remove("default_project");
     set_cli_override_layer(Some(CliOverrideLayer { config: overlay, keys, signature, port_override, project_name }));
 
     Ok(())

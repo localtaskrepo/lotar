@@ -81,7 +81,7 @@ impl ProjectResolver {
     /// An existing project is named by its prefix or configured name, whatever
     /// characters that has; only a new name is checked (DEV-1831).
     fn check_project_name(&self, project_name: &str) -> LoTaRResult<()> {
-        if project_name.is_empty() {
+        if project_name.trim().is_empty() {
             return Err("Project name cannot be empty".into());
         }
 

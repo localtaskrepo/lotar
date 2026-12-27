@@ -1,15 +1,47 @@
 title: 'An automation condition parent: [DEV-1] also matches children of DEV-12'
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T08:26:20.184971+00:00
-modified: 2026-12-27T08:50:18.689743+00:00
+modified: 2026-12-27T08:58:15.968434+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2027
+comments:
+- date: 2026-12-27T08:58:05.412850+00:00
+  author: claude
+  text: |-
+    `parent: [DEV-1]` no longer matches children of DEV-12; the same goes for `duplicate_of`.
+
+    - **Fix**: `relationship_value` in `automation_matching.rs` now hands both over as one-entry lists, so a list, `any`, `all`, `none` and `contains` compare whole IDs, as `related` and the other kinds already did.
+    - **Also changes**: part of an ID, such as `parent: { contains: DEV- }`, no longer matches (and `none: [DEV-]` no longer excludes). `starts_with` and `matches` still test part of an ID, so `starts_with: DEV-1` still matches DEV-12. No rule in this repo or in the `standards` configs uses a `parent` or `duplicate_of` condition.
+    - **Docs**: `docs/help/automation.md` says so.
+    - **Test**: 17 conditions for each of the two fields, in `dev494_add_relationships_test.rs`. It failed before the fix.
+    - **Overlap**: none with `main`. DEV-2027 (`67ce0bd90`, merging) changes the same file; git merges the two cleanly, but I didn't run the tests on the combination.
+
+    No flaky tests seen, no guidance finding.
+  report:
+    commits:
+    - hash: 2246745df
+      what: parent and duplicate_of conditions compare whole ticket IDs
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: 'cargo nextest: automation and relationship tests (419)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: full suite, left to the merge
+    - command: npm run smoke
+      result: not_run
+      reason: full suite, left to the merge
+    next: Review and merge
+  job: job-20261227T082651.477Z-35
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad4e5c59f9323e4bc2fdd9740f6c30dd2cef9739d635570902028ffd2da783c37
 description: |-
@@ -20,8 +52,8 @@ description: |-
   Cause: `parent` and `duplicate_of` are single values, and `value_contains` in `crates/lotar-agent/src/services/automation_matching.rs` compares a single value by substring for a list, `any`, `all`, `none` and `contains`. The list kinds (`related`, ...) compare whole IDs.
 
   Done when:
-  - [ ] A whole ticket ID in a `parent` or `duplicate_of` condition matches only that ticket, with every operator
-  - [ ] A test covers it
+  - [x] A whole ticket ID in a `parent` or `duplicate_of` condition matches only that ticket, with every operator
+  - [x] A test covers it
 tags:
 - health
 - spare
@@ -55,3 +87,18 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad4e5c59f9323e4bc2fdd9740f6c30dd2cef9739d635570902028ffd2da783c37
+- at: 2026-12-27T08:58:05.222425+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+- at: 2026-12-27T08:58:15.968434+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

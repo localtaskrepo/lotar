@@ -39,7 +39,7 @@ pub fn detect_project_name() -> Option<String> {
 pub fn detect_project_name_with_source() -> Option<(String, String)> {
     // 1. Check environment variable first
     if let Ok(project) = std::env::var("LOTAR_PROJECT")
-        && !project.is_empty()
+        && !project.trim().is_empty()
     {
         return Some((project, "the LOTAR_PROJECT environment variable".to_string()));
     }

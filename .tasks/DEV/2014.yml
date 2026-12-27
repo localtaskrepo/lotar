@@ -4,7 +4,7 @@ priority: Low
 type: Bug
 reporter: claude
 created: 2026-12-27T06:58:16.413599+00:00
-modified: 2026-12-27T08:52:42.194852+00:00
+modified: 2026-12-27T09:02:12.559089+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -16,6 +16,7 @@ relationships:
   - DEV-1523
   - DEV-2035
   - DEV-2044
+  - DEV-1992
 comments:
 - date: 2026-12-27T07:11:00.583956+00:00
   author: claude
@@ -346,4 +347,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2044"]}'
+- at: 2026-12-27T09:02:12.559089+00:00
+  actor: antigravity
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1992"]}'
 fix_provider: claude

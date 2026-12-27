@@ -125,13 +125,18 @@ mod git_required {
         let with_home = [("LOTAR_IGNORE_HOME_CONFIG", "0"), ("LOTAR_TEST_MODE", "0"), ("HOME", home), ("USERPROFILE", home)];
         let home_and_env = [&with_home[..], &[("LOTAR_PROJECT", "PL")]].concat();
         type Case<'a> = (&'a [&'a str], &'a [(&'a str, &'a str)], &'a str);
-        let cases: [Case; 6] = [
+        let cases: [Case; 10] = [
             (&[], &[], "PL"),
             (&[], &[("LOTAR_PROJECT", "QA")], "QA"),
             (&[], &[("LOTAR_DEFAULT_PROJECT", "QA")], "QA"),
             (&["--config", "default.project=QA"], &[("LOTAR_PROJECT", "PL")], "QA"),
             (&[], &with_home, "QA"),
             (&[], &home_and_env, "PL"),
+            // DEV-2029: a blank variable counts as not set.
+            (&[], &[("LOTAR_PROJECT", "")], "PL"),
+            (&[], &[("LOTAR_PROJECT", "  ")], "PL"),
+            (&[], &[("LOTAR_DEFAULT_PROJECT", "")], "PL"),
+            (&[], &[("LOTAR_PROJECT", ""), ("LOTAR_DEFAULT_PROJECT", "QA")], "QA"),
         ];
         for (extra, env, project) in cases {
             let add = lotar_in(&cwd).envs(env.iter().copied()).arg("--tasks-dir").arg(&tasks).args(extra).text_ok(&["add", "New", "--dry-run"]);

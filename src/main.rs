@@ -114,6 +114,13 @@ fn main() {
         std::process::exit(1);
     }
 
+    // Else a blank name counts as no project in some commands and as a new one in others (DEV-2029).
+    if cli.project.as_deref().is_some_and(|project| project.trim().is_empty()) {
+        let early_level = if cli.verbose { output::LogLevel::Info } else { cli.log_level };
+        output::OutputRenderer::new(cli.format, early_level).emit_error("Project name cannot be empty");
+        std::process::exit(1);
+    }
+
     // Archived tasks are read-only unless the command was forced (DEV-4).
     let _archived_writes = lotar::storage::operations::allow_archived_writes(cli.force_archived);
 

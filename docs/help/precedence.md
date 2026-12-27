@@ -61,7 +61,7 @@ These rules apply everywhere (CLI, REST server, MCP). To see which folder was pi
 ## Project resolution (short guide)
 
 Project context is determined in this order:
-- Explicit `--project` flag (highest). Accepts either a prefix or the full project name; both are normalized via `resolve_project_input`.
+- Explicit `--project` flag (highest). Accepts either a prefix or the full project name; both are normalized via `resolve_project_input`. A blank name is refused, also as `--config default.project=`.
 - Task ID prefix (e.g., AUTH-123 → AUTH) when present.
 - Default project (`default.project`, or `LOTAR_PROJECT`) from merged configuration. Manifest names never override it.
 - Without a default: the existing project (first alphabetically; a folder with a `config.yml` or task files), else a prefix from the nearest manifest, repo or folder name. `lotar add` warns before it creates a project this way; see [add](./add.md#project-resolution).
