@@ -1,0 +1,63 @@
+title: MCP task_list past the last page says 'Showing tasks 0–2 of 2 (page 2 of 1)' although it returns none
+status: InProgress
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T06:19:48.519863+00:00
+modified: 2026-12-27T06:20:27.911123+00:00
+effort: 2.23pt
+relationships:
+  related:
+  - DEV-2003
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4826fc0723e18157903250bdbac96e126dc96467754fc8b400583a4766ce264a
+description: |-
+  MCP `task_list` with a cursor at or past the end returns no tasks, but its `message` says it shows some, on a page that doesn't exist. An agent that reads the message may take the empty page for a full one.
+
+  Seen with `lotar` `0.18.0-next.55` over `lotar mcp`, in a project with 2 tickets (`count` is 0 and `tasks` is `[]` each time):
+
+  | Call | `message` |
+  | --- | --- |
+  | `limit: 50, cursor: "50"` | `Showing tasks 0–2 of 2 (page 1 of 1, last page).` |
+  | `limit: 2, cursor: "9"` | `Showing tasks 0–2 of 2 (page 2 of 1, last page).`, with `page: 2`, `totalPages: 1` |
+
+  - **Cause:** `crates/lotar-lib/src/mcp/server/handlers/tasks.rs`, about lines 1222 to 1241: the message has no case for an empty page when `total` is above 0.
+  - **Already right:** `lotar list --page 9` says `No tasks on this page (offset 160, limit 20, total 5).` and how to get back. `sprint_backlog`, `project_list`, `sprint_list` and `release_backlog` have no such message.
+
+  ## Done when
+
+  - [ ] `task_list` with a cursor equal to or above `total`, and `total` above 0, has a `message` that says there are no tasks at this cursor, names the total, and says to use cursor 0 for the first page. It contains no "Showing" range and no "page X of Y".
+  - [ ] The messages of the other cases stay as they are: no match at all, all on one page, a page with more after it, the last page with tasks.
+  - [ ] The other response fields keep their names and values (`count`, `total`, `cursor`, `limit`, `page`, `totalPages`, `hasMore`, `nextCursor`, `tasks`).
+  - [ ] A test that failed before the fix covers a cursor equal to `total` and one above it.
+tags:
+- spare
+history:
+- at: 2026-12-27T06:19:49.363081+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.23pt
+- at: 2026-12-27T06:20:08.168930+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-27T06:20:08.852935+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T06:20:26.551959+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T06:20:27.911123+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4826fc0723e18157903250bdbac96e126dc96467754fc8b400583a4766ce264a

@@ -1,0 +1,45 @@
+title: 'Jira pull with when_empty: clear empties a task field when its paragraph text field holds only an inline attachment'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-27T06:19:44.912687+00:00
+modified: 2026-12-27T06:19:54.453269+00:00
+effort: 2.23pt
+relationships:
+  depends_on:
+  - DEV-1993
+  related:
+  - DEV-1993
+description: |-
+  Found in the review of DEV-1993, by reading the code; not tried on a real Jira site.
+
+  `read_jira_value` in `crates/lotar-lib/src/services/sync_service/remote_fields.rs` counts a document without text as empty when all its blocks are paragraphs. A paragraph that holds only an inline attachment (`mediaInline`, which `adf.rs` doesn't read) has no text, so a pull with `when_empty: clear` empties the task's field, although Jira's field isn't empty. A `mediaSingle` image block is handled: the task keeps its value with a warning.
+
+  ## Done when
+
+  - [ ] A paragraph text field holding only inline media keeps the task's value with a warning, also with `when_empty: clear`.
+  - [ ] A test in `provider_tests.rs`, mod `jira_field_kinds`, covers it and fails before the fix.
+tags:
+- sync
+history:
+- at: 2026-12-27T06:19:45.827502+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.23pt
+- at: 2026-12-27T06:19:49.149174+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1993"]}'
+- at: 2026-12-27T06:19:53.991604+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: 'removed: {"blocks":["DEV-1993"]}'
+- at: 2026-12-27T06:19:54.453269+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1993"]}'

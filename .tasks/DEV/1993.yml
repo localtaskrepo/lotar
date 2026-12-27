@@ -1,19 +1,22 @@
 title: 'Jira custom fields with paragraph text don''t sync: a push sends plain text where Jira wants its document format, a pull skips the value'
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T05:18:20.472095+00:00
-modified: 2026-12-27T06:16:23.467154+00:00
+modified: 2026-12-27T06:20:12.856575+00:00
 effort: 2.24pt
 relationships:
   depends_on:
   - DEV-1988
+  blocks:
+  - DEV-2004
   related:
   - DEV-1988
   - DEV-1991
   - DEV-1992
+  - DEV-2004
 comments:
 - date: 2026-12-27T05:26:36.396975+00:00
   author: claude
@@ -58,6 +61,18 @@ comments:
       reason: only the fake server in provider_tests.rs
     next: Review, then merge
   job: job-20261227T055118.131Z-32
+- date: 2026-12-27T06:20:01.058255+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** commit `4b39a7d91` (diff against merge base `8d2bd8c34`; `main` has nothing newer on these files), the ticket, DEV-1988, AGENTS.md.
+    - **Done when:** all six points hold. `JiraFieldKind::Paragraphs` (`jira.rs`) sends ADF for `:textarea` and `environment`; single-line text stays a string. `read_jira_value` (`remote_fields.rs`) reads documents as text. The push compare (`payloads.rs`) round-trips through ADF, so pull then push sends nothing. Both docs updated.
+    - **Tests fail before the fix:** with the three source files reset to the merge base in a scratch worktree, the push, pull and clear tests failed; the image test passed, as the fix comment says.
+    - **Reran:** `cargo nextest run -E 'test(/jira|sync|doc|help/)'` 231 passed; `npm run lint` passed. `npm run test:changed` not rerun (Rust and docs only).
+    - **Minor, filed:** [DEV-2004](https://lotar.pyxzl.net/task/DEV-2004): a paragraph that holds only an inline attachment (`mediaInline`) counts as empty, so `when_empty: clear` empties the task. It depends on this ticket.
+    - No stray files; no UI changes.
+  job: job-20261227T055543.240Z-1
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af07b18bed1e35528aa7f5470910f54fd406c3583c5e01690706f28fc9d6500d0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaa9e60afcaec1540823daab510722346402cdac40ba3be79332bdf308d85dea8
@@ -158,4 +173,42 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaa9e60afcaec1540823daab510722346402cdac40ba3be79332bdf308d85dea8
+- at: 2026-12-27T06:19:45.207187+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2004"]}'
+- at: 2026-12-27T06:19:49.148959+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2004"]}'
+- at: 2026-12-27T06:19:53.991361+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: 'removed: {"depends_on":["DEV-2004"]}'
+- at: 2026-12-27T06:19:54.453029+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-2004"]}'
+- at: 2026-12-27T06:20:12.521545+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: sync, spare
+    new: sync, spare, review-passed
+- at: 2026-12-27T06:20:12.856575+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: sync, spare, review-passed
+    new: sync, spare
 fix_provider: claude

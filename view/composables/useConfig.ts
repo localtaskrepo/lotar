@@ -48,6 +48,11 @@ function pickArray(obj: unknown, path: string[], fallback: string[] = []): strin
     return fallback
 }
 
+/** The default in the list's spelling, in any letter case, else the first value: what `lotar add` takes (DEV-1924). */
+function listedOrFirst(wanted: string, list: string[]): string {
+    return list.find((value) => value.toLowerCase() === wanted.toLowerCase()) ?? list[0] ?? ''
+}
+
 export function useConfig(options: { throwOnError?: boolean } = {}) {
     const currentProject = ref<string>('')
     const defaults = reactive<ConfigDefaults>({
@@ -166,8 +171,8 @@ export function useConfig(options: { throwOnError?: boolean } = {}) {
                 : ''
 
         defaults.project = currentProject.value || text(config.default_project)
-        defaults.status = text(config.default_status) || statuses.value[0] || ''
-        defaults.priority = text(config.default_priority) || priorities.value[0] || ''
+        defaults.status = listedOrFirst(text(config.default_status), statuses.value)
+        defaults.priority = listedOrFirst(text(config.default_priority), priorities.value)
         defaults.type = types.value[0] || ''
         defaults.reporter = text(config.default_reporter)
         defaults.assignee = text(config.default_assignee)

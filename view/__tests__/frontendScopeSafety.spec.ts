@@ -64,7 +64,7 @@ describe('frontend scope safety', () => {
     it('clears old config defaults while the new scope is pending and after failure', async () => {
         const scope = effectScope()
         const config = scope.run(() => useConfig())!
-        api.showConfig.mockResolvedValueOnce({ default_status: 'A status' })
+        api.showConfig.mockResolvedValueOnce({ issue_states: ['A status'], default_status: 'A status' })
         await config.refresh('A')
         await nextTick()
         expect(config.defaults.value.status).toBe('A status')
@@ -86,11 +86,11 @@ describe('frontend scope safety', () => {
         const requests = [deferred(), deferred(), deferred()]
         requests.forEach((request) => api.showConfig.mockReturnValueOnce(request.promise))
         const pending = ['A', 'B', 'A'].map((project) => config.refresh(project))
-        requests[2]!.resolve({ default_status: 'new A' })
+        requests[2]!.resolve({ issue_states: ['new A'], default_status: 'new A' })
         await pending[2]
         await nextTick()
-        requests[0]!.resolve({ default_status: 'old A' })
-        requests[1]!.resolve({ default_status: 'old B' })
+        requests[0]!.resolve({ issue_states: ['old A'], default_status: 'old A' })
+        requests[1]!.resolve({ issue_states: ['old B'], default_status: 'old B' })
         await Promise.all(pending)
         await nextTick()
         expect(config.defaults.value.project).toBe('A')

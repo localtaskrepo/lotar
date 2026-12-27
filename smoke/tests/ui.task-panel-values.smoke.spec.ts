@@ -1,4 +1,6 @@
+import fs from 'fs-extra';
 import { describe, it } from 'vitest';
+import { parse, stringify } from 'yaml';
 import { startLotarServer } from '../helpers/server.js';
 import { assigneePickerValues, withPage } from '../helpers/ui.js';
 import { SmokeWorkspace } from '../helpers/workspace.js';
@@ -26,6 +28,53 @@ describe('UI task panel suggestions', () => {
                         .toContain('elsewhere@example.com');
                     expect(requests.some((entry) => entry.startsWith('/api/tasks/values'))).toBe(true);
                     expect(requests.filter((entry) => entry.includes('limit=200'))).toEqual([]);
+                });
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
+});
+
+// DEV-2002: a default the project's list lacks left its select empty, and the
+// browser then refused the form.
+describe('UI create panel defaults', () => {
+    it.for([
+        { name: 'no default set', defaults: {}, priority: 'Low' },
+        {
+            name: 'a default status the list lacks',
+            defaults: { default: { status: 'Backlog', priority: 'High' } },
+            priority: 'High',
+        },
+    ])('creates a task without picking a priority or status: $name', async ({ defaults, priority }, { expect }) => {
+        const workspace = await SmokeWorkspace.create({
+            name: 'panel-defaults-',
+            seedFiles: {
+                '.tasks/config.yml': '{}\n',
+                '.tasks/PDF/config.yml': stringify({
+                    issue: { states: ['Open', 'Done'], priorities: ['Low', 'High'] },
+                    ...defaults,
+                }),
+            },
+        });
+        try {
+            const server = await startLotarServer(workspace);
+            try {
+                await withPage(`${server.url}/?project=PDF`, async (page) => {
+                    await page.getByTestId('global-new-task').click();
+                    const panel = page.getByRole('dialog', { name: 'Create task', exact: true });
+                    await panel.locator('input[placeholder="Title"]').fill('Created in the panel');
+                    const create = panel.getByRole('button', { name: 'Create task', exact: true });
+                    await expect.poll(() => create.isEnabled()).toBe(true);
+                    await create.click();
+                    await expect.poll(() => fs.pathExists(workspace.getTaskFilePath('PDF-1'))).toBe(true);
+                    expect(parse(await workspace.readTaskYaml('PDF-1'))).toMatchObject({
+                        title: 'Created in the panel',
+                        status: 'Open',
+                        priority,
+                    });
                 });
             } finally {
                 await server.stop();

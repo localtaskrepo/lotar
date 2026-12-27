@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T05:27:13.978424+00:00
-modified: 2026-12-27T05:53:25.416488+00:00
+modified: 2026-12-27T06:18:24.462137+00:00
 effort: 2.23pt
 relationships:
   related:
@@ -58,6 +58,33 @@ comments:
     - **Not rerun:** `npm run test:changed`, full suites, smoke. The merge runs the full suites.
     - **Findings:** none. No stray files, and no instruction or rule changes.
   job: job-20261227T053311.450Z-20
+- date: 2026-12-27T06:18:23.082288+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1995` is in `main`.
+
+    - Rebased `agent/DEV-1995` onto `main` (`8d2bd8c3487a`): `180b819d75bd`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 25 min on `180b819d75bd`: https://github.com/localtaskrepo/lotar/actions/runs/52065412153
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1995` onto `main` (`90741d237172`): `9717222403eb`
+    - The CI run passed on `180b819d75bd`, and the rebase onto `main` was clean: `9717222403eb` landed without a new run
+    - Fast-forwarded `main` to `9717222403eb`
+    - Amended the pending `.tasks` changes into the merged commit: `b536496ce4d0`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: b536496ce
+      what: DEV-1995 lotar task edit says 'updated successfully' when nothing changed, and --select counts unchanged tickets as updated
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52065412153, on `180b819d75bd` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52065412153, on `180b819d75bd` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52065412153, on `180b819d75bd` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A39cddd5f60979e03b2e85b2c08d7b630888c2568d522723c0d33dd5e56d8dff3
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A03ed60164f4900b67302fa3a7b4cfedcf1a73740ff4c45fbf12fa6fbb4fd6096
@@ -83,7 +110,7 @@ description: |-
 tags:
 - cli
 - spare
-- job-paused
+- live-pending
 history:
 - at: 2026-12-27T05:27:15.683766+00:00
   actor: claude
@@ -160,4 +187,10 @@ history:
   - field: tags
     old: cli, spare
     new: cli, spare, job-paused
+- at: 2026-12-27T06:18:24.462137+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare, job-paused
+    new: cli, spare, live-pending
 fix_provider: claude
