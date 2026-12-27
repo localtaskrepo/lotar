@@ -44,7 +44,7 @@ Every MCP tool can be invoked directly (`method: "task/list"`) or through `tools
 
 ### `task_timeline`
 - **Params:** `id` (required), optional `project`, and `threads` (bool, default false).
-- **Response:** `{task_id, entries}`, oldest first. Each entry has `at` and a `kind`: `change` (`actor`, `changes`), `comment` (`index`, `comment`), `commit` (`commit`, `author`, `email`, `message`) or `job` (`job`: profile, runner, model, status, times, `usage`, `summary`). Jobs of earlier server runs come from the saved job logs. With `threads: true` each job also has `thread`, its whole log: agent replies, tool calls and prompts. Read it to learn what earlier agents on the task said and did. See [timeline](task.md#timeline).
+- **Response:** `{task_id, entries}`, oldest first. Each entry has `at` and a `kind`: `change` (`actor`, `changes`), `comment` (`index`, `comment`), `commit` (`commit`, `author`, `email`, `message`) or `job` (`job`: profile, runner, model, status, times, `usage`, `summary`). Jobs of earlier server runs come from the saved job logs. With `threads: true` each job also has `thread`, its whole log: agent replies, tool calls and prompts. Read it to learn what earlier agents on the task said and did. A soft-deleted task works too, its deletion listed as a `change`; one deleted with `hard` is `Task not found`. See [timeline](task.md#timeline).
 
 ### `task_update`
 - **Params:** `id` (required) and `patch` object. Patch keys mirror `task_create` fields (including the `task_type`, `due` and `fields` aliases; `custom_fields: null` clears) plus `acceptance_criteria`, `sprints`, `description_append`, `description_check` and `description_uncheck`.

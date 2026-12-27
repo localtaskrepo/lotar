@@ -1,16 +1,18 @@
 title: 'Web ticket panel: leaving the due date field without an edit drops the time of the due date, and leaving the title trims it'
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T23:01:05.332707+00:00
-modified: 2026-12-27T23:01:36.385685+00:00
+modified: 2026-12-27T23:12:27.167530+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-2188
   - DEV-1645
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A073c839f560cca0803173069c1185d444d4135654243d9667f0323ea63ae4bf6
 description: |-
   In the web ticket panel, clicking into the due date field and leaving it again, without an edit, removes the time from the stored due date. The change is saved and lands in the ticket's history. Titles with spaces at the start or end are trimmed the same way. Tabbing through the panel is enough to trigger either.
 
@@ -72,3 +74,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T23:12:25.607297+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T23:12:27.167530+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A073c839f560cca0803173069c1185d444d4135654243d9667f0323ea63ae4bf6

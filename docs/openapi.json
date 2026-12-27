@@ -4260,7 +4260,7 @@
     "/api/tasks/timeline": {
       "get": {
         "summary": "Get a task's timeline",
-        "description": "Everything that happened on the task, oldest first: history entries (without `comment_added`, which its comment entry stands for), comments, git commits that changed the task file, and agent jobs, including jobs only the saved job logs hold. With `threads=true` every job entry carries its whole thread.",
+        "description": "Everything that happened on the task, oldest first: history entries (without `comment_added`, which its comment entry stands for), comments, git commits that changed the task file, and agent jobs, including jobs only the saved job logs hold. With `threads=true` every job entry carries its whole thread. A soft-deleted task works too, its deletion listed as a change; a task that never existed or was hard-deleted answers 404.",
         "parameters": [
           {
             "name": "id",

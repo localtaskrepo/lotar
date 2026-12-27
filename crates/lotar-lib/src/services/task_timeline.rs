@@ -16,11 +16,11 @@ use std::path::Path;
 pub struct TaskTimelineService;
 
 impl TaskTimelineService {
-    /// The task's timeline. `threads` adds each job's whole thread.
+    /// The task's timeline, also of a soft-deleted task (DEV-2179). `threads` adds each job's whole thread.
     pub fn build(tasks_dir: &Path, id: &str, project: Option<&str>, threads: bool) -> LoTaRResult<TaskTimeline> {
         // A read creates nothing, also in a folder a hub serves (DEV-997).
         let storage = Storage::open_read_only(tasks_dir);
-        let task = TaskService::get(&storage, id, project)?;
+        let task = TaskService::get_including_deleted(&storage, id, project)?;
         let mut entries: Vec<TaskTimelineEntry> = Vec::new();
         // A comment's own entry stands for its `comment_added` change.
         entries.extend(task.history.iter().filter_map(|entry| {

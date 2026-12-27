@@ -577,6 +577,7 @@ lotar --format json task timeline <TASK_ID> [--threads]
 - Agent jobs come from the running server's memory and from the saved job logs (`<tasks dir>/@agent-logs`, see [agent logs](agent.md#notes)), so jobs of earlier runs and other processes are listed too; jobs from before a [move](#move) count.
 - `--threads` adds each job's whole thread below it: agent replies, tool calls and the prompts it got. Use it to read what earlier agents on the task said and did.
 - JSON output is the `TaskTimeline` of `GET /api/tasks/timeline`: `{task_id, entries}` with a `kind` per entry (`change`, `comment`, `event`, `commit`, `job`). The MCP tool `task_timeline` returns the same.
+- A soft-deleted task still has its timeline, with the deletion as a change. A task that never existed or was deleted with `--hard` is `Task not found`.
 - Outside a git repository the timeline has no commits.
 
 ### Git history helpers (`history`, `history-field`, `diff`, `at`)
