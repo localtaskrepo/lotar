@@ -1,15 +1,17 @@
 title: 'Web UI: the tooltip of a question option that clears a field ends in nothing (sets assignee: )'
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T10:43:20.783611+00:00
-modified: 2026-12-27T10:43:43.893013+00:00
+modified: 2026-12-27T11:22:27.992339+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2049
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A823732ce25d194c0172e1936eb86f7b074891a19c4439b72ff870443fc85c720
 description: |-
   An option that clears a field, such as `set: { assignee: '' }`, shows the tooltip `Free it (sets assignee: )`. It doesn't say that the field is cleared.
 
@@ -39,3 +41,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T11:22:26.643555+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T11:22:27.992339+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A823732ce25d194c0172e1936eb86f7b074891a19c4439b72ff870443fc85c720

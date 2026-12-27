@@ -4,7 +4,7 @@ priority: Medium
 type: Bug
 reporter: claude
 created: 2026-12-27T07:30:37.627766+00:00
-modified: 2026-12-27T08:23:28.687961+00:00
+modified: 2026-12-27T11:21:56.271629+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -12,6 +12,7 @@ relationships:
   - DEV-2020
   - DEV-2022
   - DEV-1523
+  - DEV-2058
 comments:
 - date: 2026-12-27T07:44:46.795084+00:00
   author: claude
@@ -272,4 +273,9 @@ history:
   - field: tags
     old: api, automation, spare, live-closing
     new: api, automation, spare
+- at: 2026-12-27T11:21:56.271629+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2058"]}'
 fix_provider: claude

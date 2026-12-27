@@ -93,4 +93,67 @@ describe('Phone layout of pages without their own phone run', () => {
             await workspace.dispose();
         }
     });
+
+    it('shows a long rule summary above the dialog buttons and leaves room for the form', async ({ expect }) => {
+        const actions = {
+            set: { status: 'Done', priority: 'High', assignee: '' },
+            add: { tags: ['needs-a-second-look', 'reviewed-by-the-team'] },
+            remove: { tags: ['waiting-for-an-answer', 'started'] },
+            comment: 'The review passed: this ticket is closed and its branch can be removed now.',
+        };
+        const workspace = await SmokeWorkspace.create({
+            name: 'phone-rule-dialog-',
+            seedFiles: {
+                '.tasks/config.yml': 'default.project: PHONE\n',
+                '.tasks/automation.yml': stringify({
+                    automation: {
+                        rules: [
+                            { name: 'Long summary', on: { created: actions, updated: actions, commented: actions } },
+                            { name: 'Short summary', on: { created: { set: { priority: 'High' } } } },
+                        ],
+                    },
+                }),
+            },
+        });
+        try {
+            await workspace.addTask('Rule dialog task');
+            const server = await startLotarServer(workspace);
+            try {
+                await withPage('about:blank', async (page) => {
+                    await page.setViewportSize({ width: WIDTH, height: 844 });
+                    for (const name of ['Long summary', 'Short summary']) {
+                        await page.goto(`${server.url}/automations`);
+                        await page
+                            .locator('.rule-card')
+                            .filter({ hasText: name })
+                            .getByRole('button', { name: /^Edit/ })
+                            .click();
+                        const summary = page.getByTestId('automation-rule-sentence');
+                        const save = page.getByTestId('automation-rule-save');
+                        await summary.waitFor();
+                        const dialog = (await page.getByTestId('automation-rule-dialog').boundingBox())!;
+                        const text = (await summary.boundingBox())!;
+                        const button = (await save.boundingBox())!;
+                        // Full width but for the bar's side padding, and above the buttons.
+                        expect(text.width, name).toBeGreaterThan(dialog.width - 60);
+                        expect(button.y, name).toBeGreaterThanOrEqual(text.y + text.height);
+                        // The bar keeps to its share of the dialog, however long the summary is.
+                        expect(dialog.y + dialog.height - text.y, name).toBeLessThan(dialog.height / 4);
+                        // The rest of a long summary is reached by scrolling it.
+                        const { hidden, atEnd } = await summary.evaluate((element) => {
+                            const hidden = element.scrollHeight - element.clientHeight;
+                            element.scrollTop = element.scrollHeight;
+                            return { hidden, atEnd: Math.abs(element.scrollTop - hidden) <= 1 };
+                        });
+                        expect(hidden > 0, name).toBe(name === 'Long summary');
+                        expect(atEnd, name).toBe(true);
+                    }
+                });
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
 });

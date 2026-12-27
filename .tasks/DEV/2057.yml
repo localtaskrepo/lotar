@@ -1,0 +1,64 @@
+title: MCP task_list says 'No tasks match' for a misspelled filter such as asignee:bob without a hint, where lotar list names it
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T11:21:54.671643+00:00
+modified: 2026-12-27T11:22:24.134754+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2054
+  - DEV-1644
+  - DEV-1957
+  - DEV-1825
+description: |-
+  MCP `task_list` answers a misspelled filter in `query` with "No tasks match the filters.", so an agent concludes there are no such tickets. `lotar list` names the mistake (DEV-1644, DEV-1957). Found in the spare pass DEV-2054 with `0.18.0-next.59`, in a scratch project:
+
+  | `query` | MCP `task_list` | `lotar list` |
+  | --- | --- | --- |
+  | `asignee:bob` (`statsu:Todo` tested in the CLI) | `No tasks match the filters.` | also: `"statsu:" is no filter, so it was searched as text. Did you mean "status:"?` |
+  | `asignee=bob` (`statsu=Todo` tested in the CLI) | `No tasks match the filters.` | also: `No ticket here has a field "statsu". Did you mean "status:"?` |
+  | `-asignee:bob` | `Showing all 4 matching task(s).`, nothing left out | names it for an excluded word too (per `docs/help/list.md`) |
+
+  MCP `sprint_backlog` and `release_backlog` take the same `query` and also return an empty list without a hint for `asignee:bob`.
+
+  The hints are built in `crates/lotar-lib/src/cli/handlers/task/search.rs` (`unknown_filter_hints`, `absent_field_hints`) on `search_syntax::unknown_keys` and `undeclared_fields`. The MCP message is in `crates/lotar-lib/src/mcp/server/handlers/tasks.rs`. Share the logic, don't copy it.
+
+  An unknown `project` that gives an empty list over MCP is not part of this: kept on purpose in DEV-1825.
+
+  ## Done when
+
+  - [ ] `task_list` with `query` `asignee:bob` or `asignee=bob` and no match says so in `message`, with the closest filter, in the same cases as `lotar list`. Without a close filter it points to the list of filters.
+  - [ ] `-asignee:bob` gets the hint also when tickets are listed.
+  - [ ] No hint for a declared custom field, or a field that a ticket of the listed projects has (archived and deleted ones count).
+  - [ ] `sprint_backlog` and `release_backlog` give the same hint for their `query`, in a `message` field that is left out when there is none.
+  - [ ] Matches, counts and paging stay as they are; a hint is never an error. If working out the hint fails, the list is still returned.
+  - [ ] `lotar list` prints the same text as before.
+  - [ ] A test that fails before the fix covers the three tools.
+  - [ ] `docs/help/mcp-tools.md` and `docs/help/list.md` say it.
+tags:
+- spare
+history:
+- at: 2026-12-27T11:21:55.369809+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1825"]}'
+- at: 2026-12-27T11:21:55.980890+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T11:22:23.931490+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-27T11:22:24.134754+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

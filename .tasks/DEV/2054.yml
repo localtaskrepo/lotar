@@ -1,12 +1,63 @@
 title: 'Spare pass (2026-12-25T07, round 60): repo health and quality for @localtaskrepo/lotar'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-27T09:56:37.238140+00:00
-modified: 2026-12-27T09:56:38.211399+00:00
+modified: 2026-12-27T11:22:14.778755+00:00
 effort: 1.67pt
+relationships:
+  related:
+  - DEV-2057
+  - DEV-2058
+  - DEV-123
+  - DEV-1423
+  - DEV-1825
+comments:
+- date: 2026-12-27T11:22:05.224289+00:00
+  author: claude
+  text: |-
+    Two small bugs filed, both about misspelled names that MCP and REST don't point out; the security checks are clean. No code changed, so there is nothing to merge.
+
+    - **DEV-2057** (Low): MCP `task_list` answers `asignee:bob` with "No tasks match the filters." `lotar list` also says which filter was meant, so agents using MCP miss that.
+    - **DEV-2058** (Low): `/api/activity/feed?porject=CD` ignores the misspelled `project` and returns every project's changes. Several other REST reads do the same.
+    - **How tested:** the installed `0.18.0-next.59` in scratch projects: about 90 MCP calls and 80 REST calls, mostly with wrong or odd values.
+
+    Looked at, not filed:
+    - **Unknown project:** gives an empty list over REST and MCP; kept on purpose in DEV-1825.
+    - **Dependencies:** 10 small npm updates and `mermaid` 13 wait for your monthly pass; TypeScript 7 is DEV-123. I didn't check Rust crates for newer versions.
+    - **`repos.ts`:** `AGENTS.md` at its 8 KB limit, `.tasks/DEV/automation.yml` 4 commits behind standards, DEV-1423 past its due date.
+
+    Not covered: the web UI, sync, agent jobs, hubs, measured test coverage, a full comparison of docs and code. I didn't run the skills `security`, `major-upgrades` and `doc-drift`; `deslop` needs a code diff.
+
+    Filed: DEV-2057, DEV-2058
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: GitHub alerts (Dependabot, code scanning, secret scanning)
+      result: passed
+      reason: 0 open
+    - command: npx knip
+      result: failed
+      reason: 8 unused exported types, known from earlier passes
+    - command: node scripts/repos.ts lotar
+      result: failed
+      reason: 3 known lines, named in the comment
+    - command: CI on main
+      result: not_run
+      reason: the newest commit's runs had not finished
+    - command: npm run lint, npm test, npm run smoke, scripts/scorecard.ts
+      result: not_run
+      reason: no code changed
+    next: None here; DEV-2057 and DEV-2058 wait for the planner
+  job: job-20261227T111824.522Z-12
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A293875850caa29e59592fa8ccbed4372ada7bb59dd1a01dbe263fd22ca44248f
 description: |-
   Spare-work pass (repo) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -38,3 +89,38 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T11:18:36.724979+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T11:18:38.132486+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A293875850caa29e59592fa8ccbed4372ada7bb59dd1a01dbe263fd22ca44248f
+- at: 2026-12-27T11:21:55.064167+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2057"]}'
+- at: 2026-12-27T11:21:56.272250+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2058"]}'
+- at: 2026-12-27T11:22:05.449531+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123","DEV-1423","DEV-1825"]}'
+- at: 2026-12-27T11:22:14.778755+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

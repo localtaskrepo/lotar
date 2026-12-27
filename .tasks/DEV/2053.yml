@@ -1,18 +1,79 @@
 title: lotar init --project saves a default status or priority the project doesn't have without a warning, unless the lists are set in the same run
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-27T09:56:05.118739+00:00
-modified: 2026-12-27T11:15:07.411852+00:00
+modified: 2026-12-27T11:20:01.680522+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2048
   - DEV-1933
+comments:
+- date: 2026-12-27T11:18:25.041760+00:00
+  author: claude
+  text: |-
+    `lotar init --project` now warns about a default status or priority the project won't have, also when the list is inherited.
+
+    - **Lists it checks:** the project's own, the global config's, the built-in ones, and also those from the home config or from the instance a folder names. `--dry-run` shows the same warnings, and the project is still written.
+    - **One warning per problem:** with `--states` or `--workflow` the existing message stays and the second one is left out.
+    - **Without default flags:** no warning, unless the global config itself has a default the project's list lacks (global `status: Todo` with `--states=Open,Closed`). `config validate --project` warns there too, so I followed that.
+    - **Only these two warnings are new.** Other findings about inherited settings still show only in `config validate`, so init refuses nothing it accepted before.
+    - **Code:** `check_project_config` in `init/mod.rs`; it resolves the unsaved project through `resolve_project_layers`, split out of `get_project_config` in `resolution.rs`.
+    - **Tests:** `dev2053_init_project_defaults_test.rs`; 4 of its 5 tests failed before the fix, the fifth guards against false warnings.
+    - **Overlap with main:** none.
+  report:
+    commits:
+    - hash: 49c311039
+      what: the fix, tests and help
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/init|config|resolution|instance/)'
+      result: passed
+      reason: 676 tests
+    - command: npm run test:changed
+      result: passed
+      reason: docLinks.spec.ts, the only spec it maps
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: review
+  job: job-20261227T111453.968Z-11
+- date: 2026-12-27T11:19:54.104824+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - No findings at `49c311039`. Checked DEV-2048, DEV-1933, main history, `resolution.rs`, `init/mod.rs`, the regression tests and `docs/help/config.md`. No overlap with newer main changes.
+    - Both init forms check the unsaved project against inherited lists. Dry runs agree with writes, invalid defaults still save, and each field warns once. Valid mixed-case defaults and an unset priority stay quiet.
+    - Confirmed 4 of 5 tests failed before the fix. Setup, lint, 676 targeted Rust tests and 4 doc-link tests passed. No UI changes or follow-ups.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/init|config|resolution|instance/)'
+      result: passed
+      reason: 676 tests
+    - command: npm run test:changed
+      result: passed
+      reason: 4 docLinks tests
+    - command: npm test
+      result: not_run
+      reason: merge only
+    - command: npm run smoke
+      result: not_run
+      reason: merge only
+    next: Merge through automation
+  job: job-20261227T111834.674Z-13
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab5d37307d1af8a8df7eb6def03724e4143ab4abf871e62477e35211c3e35f018
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac486fdf21d4b140846d3d113e18c51d6ab30b65a755091d04474261dedd83462
 description: |-
   `lotar init --project` warns about a default status or priority that isn't in the list only when the new project's own config sets that list. When the list comes from the global config or the built-in defaults, it says nothing. Found in the spare pass DEV-2048 with `0.18.0-next.58`.
 
@@ -32,13 +93,13 @@ description: |-
 
   ## Done when
 
-  - [ ] Failing tests first: a default status against the built-in list, a default priority against the built-in list, and a default status against a list from the global config.
-  - [ ] `lotar init --project` and `lotar config init --project` show the warnings about default status and priority that `lotar config validate --project` would show for the config they write. They still write it, as with `--states`.
-  - [ ] `--dry-run` shows the same warnings.
-  - [ ] Each problem gives one warning, not two, also with `--states` or `--workflow` in the same command.
-  - [ ] A default in another letter case (`--default-priority high`) gives no warning, and neither does a plain `lotar init` without default flags.
-  - [ ] A status or priority that is in the global config's list gives no warning.
-  - [ ] `docs/help/config.md` (init) says so for projects, as it does for `--global`.
+  - [x] Failing tests first: a default status against the built-in list, a default priority against the built-in list, and a default status against a list from the global config.
+  - [x] `lotar init --project` and `lotar config init --project` show the warnings about default status and priority that `lotar config validate --project` would show for the config they write. They still write it, as with `--states`.
+  - [x] `--dry-run` shows the same warnings.
+  - [x] Each problem gives one warning, not two, also with `--states` or `--workflow` in the same command.
+  - [x] A default in another letter case (`--default-priority high`) gives no warning, and neither does a plain `lotar init` without default flags.
+  - [x] A status or priority that is in the global config's list gives no warning.
+  - [x] `docs/help/config.md` (init) says so for projects, as it does for `--global`.
 tags:
 - config
 - spare
@@ -70,3 +131,71 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab5d37307d1af8a8df7eb6def03724e4143ab4abf871e62477e35211c3e35f018
+- at: 2026-12-27T11:18:23.046920+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T11:18:23.329545+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T11:18:23.589806+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T11:18:23.878621+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T11:18:24.199813+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T11:18:24.535251+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T11:18:24.848526+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T11:18:33.649979+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-27T11:18:38.436721+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac486fdf21d4b140846d3d113e18c51d6ab30b65a755091d04474261dedd83462
+- at: 2026-12-27T11:20:01.436060+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: config, spare
+    new: config, spare, review-passed
+- at: 2026-12-27T11:20:01.680522+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: config, spare, review-passed
+    new: config, spare
+fix_provider: claude

@@ -1,0 +1,56 @@
+title: 'REST reads ignore a misspelled parameter: /api/activity/feed?porject=CD returns every project''s activity'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T11:21:55.867100+00:00
+modified: 2026-12-27T11:22:25.535718+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2054
+  - DEV-2021
+  - DEV-2022
+description: |-
+  Several REST read endpoints ignore a query parameter they don't know. A misspelled `project` then returns every project's data with a 200. Found in the spare pass DEV-2054 with `0.18.0-next.59`, in a scratch workspace with projects AB and CD:
+
+  | Request | Answer |
+  | --- | --- |
+  | `/api/activity/feed?project=CD` | 200, empty: CD has no entry in the feed |
+  | `/api/activity/feed?porject=CD` | 200 with AB-1's changes |
+  | `/api/tasks/suggest?q=task&porject=CD` | 200 with AB-1, AB-2 and AB-3 |
+  | `/api/activity/series?gruop=author` | 200, grouping silently by day |
+  | `/api/sprints/velocity?limt=1`, `/api/tasks/history?id=AB-1&limt=1`, `/api/config/show?porject=CD` | 200, parameter ignored |
+  | `/api/agent-usage?projct=ZZ` | 400 `Unknown parameter 'projct': use group, split, project, ticket, since, until` |
+
+  `/api/agent-usage`, `/api/usage` and `/api/jobs/transcript` already refuse it (`crates/lotar-lib/src/routes/jobs.rs`), each with its own check. REST writes refuse unknown body fields (DEV-2021), and wrong values of known read parameters give a 400 (DEV-2022).
+
+  Endpoints that take task filters treat an unknown name as a custom field, as documented: `/api/tasks/list`, `/api/tasks/export`, `/api/insights`, `/api/relationships/graph`, `/api/sprints/backlog` and `/api/releases/backlog`. They are not part of this.
+
+  ## Done when
+
+  - [ ] Every other GET endpoint under `/api/` with a fixed set of parameters answers an unknown one with 400 `Unknown parameter '<name>': use <names>`, through one shared helper that the three existing checks use too.
+  - [ ] The endpoints with task filters behave as before.
+  - [ ] Parameters the web UI, the hub (such as `folder`), the event stream and file or image links send are found first, by searching `view/` and `crates/`, and stay accepted. Before the change, search the owner's other repos that call the API too.
+  - [ ] A test that fails before the fix covers `activity/feed`, `activity/series`, `tasks/suggest`, `sprints/velocity`, `tasks/history` and `config/show`, and one checks that each changed endpoint accepts every parameter `docs/openapi.json` lists for it.
+  - [ ] `docs/help/api-quick-reference.md` says it, and `docs/openapi.json` lists the parameters and the 400.
+tags:
+- spare
+history:
+- at: 2026-12-27T11:21:57.054258+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T11:22:25.339477+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-27T11:22:25.535718+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

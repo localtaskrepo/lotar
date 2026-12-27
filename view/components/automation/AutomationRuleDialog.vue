@@ -487,6 +487,14 @@ watch(
 @media (max-width: 640px) {
   .rule-dialog__footer {
     flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  /* A long summary scrolls; the half line shows there is more. */
+  .rule-dialog__sentence {
+    flex-basis: 100%;
+    max-height: 4.5lh;
+    overflow-y: auto;
   }
 }
 </style>

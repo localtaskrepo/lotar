@@ -4,7 +4,7 @@ priority: Low
 type: Bug
 reporter: claude
 created: 2026-12-27T07:30:38.906532+00:00
-modified: 2026-12-27T08:26:10.358865+00:00
+modified: 2026-12-27T11:21:56.271974+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -13,6 +13,7 @@ relationships:
   - DEV-1819
   - DEV-2021
   - DEV-1523
+  - DEV-2058
 comments:
 - date: 2026-12-27T07:42:38.094762+00:00
   author: claude
@@ -256,4 +257,9 @@ history:
   - field: tags
     old: api, spare, live-closing
     new: api, spare
+- at: 2026-12-27T11:21:56.271974+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2058"]}'
 fix_provider: claude
