@@ -74,25 +74,23 @@ impl GitHistory {
         }
     }
 
-    /// Resolve an optional HTTP-provided `project` filter to a pathspec under
-    /// `tasks_rel`. Rejects traversal and non-directory values so the filter
-    /// cannot widen the git log scope outside the tasks directory.
-    fn resolve_project_pathspec(repo_root: &Path, tasks_rel: &Path, project: Option<&str>) -> Result<PathBuf, String> {
-        let Some(project) = project else {
-            return Ok(tasks_rel.to_path_buf());
+    /// The folder name of the project an optional `project` filter names, in
+    /// any letter case; `None` for no or a blank filter. Rejects anything but
+    /// the name of a project folder, so the filter cannot widen the git log
+    /// scope outside the tasks directory.
+    fn resolve_project_filter(repo_root: &Path, tasks_rel: &Path, project: Option<&str>) -> Result<Option<String>, String> {
+        let Some(project) = project.map(str::trim).filter(|project| !project.is_empty()) else {
+            return Ok(None);
         };
-        let trimmed = project.trim();
-        if trimmed.is_empty() {
-            return Ok(tasks_rel.to_path_buf());
+        if project.contains(['/', '\\', '\u{0}']) || project == "." || project == ".." {
+            return Err(format!("Invalid project filter: '{project}'"));
         }
-        if trimmed.contains(['/', '\\', '\u{0}']) || trimmed == "." || trimmed == ".." || trimmed.split('/').any(|part| part == "..") {
-            return Err(format!("Invalid project filter: '{}'", trimmed));
-        }
-        let dir = tasks_rel.join(trimmed);
-        if !repo_root.join(&dir).is_dir() {
-            return Err(format!("Unknown project: '{}'", trimmed));
-        }
-        Ok(dir)
+        crate::utils::project::project_folder(project, &repo_root.join(tasks_rel)).map(Some).ok_or_else(|| format!("Unknown project: '{project}'"))
+    }
+
+    /// The directory whose history `project`, a resolved filter, covers.
+    fn project_pathspec(tasks_rel: &Path, project: Option<&str>) -> PathBuf {
+        project.map_or_else(|| tasks_rel.to_path_buf(), |project| tasks_rel.join(project))
     }
 
     /// `path` as a git pathspec; the repository root itself is `.`, since git

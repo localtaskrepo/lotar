@@ -191,27 +191,9 @@ impl GitHistory {
     ) -> Result<Vec<ActivityFeedItem>, String> {
         let tasks_root_abs = repo_root.join(tasks_rel);
         let tasks_tracked = Self::tasks_are_tracked(repo_root, tasks_rel);
-        let resolved_project_path = match project_filter {
-            Some(project) => match Self::resolve_project_path(&tasks_root_abs, tasks_rel, project) {
-                Some(path) => Some(path),
-                None => return Err(format!("Unknown project: '{}'", project)),
-            },
-            None => None,
-        };
-
-        let path_filters = if tasks_tracked {
-            let mut filters = Vec::new();
-            if let Some(path) = resolved_project_path.clone() {
-                filters.push(path);
-            } else {
-                filters.push(tasks_rel.to_path_buf());
-            }
-            Some(filters)
-        } else {
-            None
-        };
-
-        let path_filters = path_filters.unwrap_or_default();
+        let project = Self::resolve_project_filter(repo_root, tasks_rel, project_filter)?;
+        let project_filter = project.as_deref();
+        let path_filters = if tasks_tracked { vec![Self::project_pathspec(tasks_rel, project_filter)] } else { Vec::new() };
         let mut feed = if tasks_tracked {
             Self::newest_tracked_activity(repo_root, tasks_rel, since, until, project_filter, limit, &path_filters)?
         } else {
@@ -263,25 +245,6 @@ impl GitHistory {
             Ok(output) if output.status.success() => !output.stdout.is_empty(),
             _ => false,
         }
-    }
-
-    fn resolve_project_path(tasks_root_abs: &Path, tasks_rel: &Path, project_filter: &str) -> Option<PathBuf> {
-        if let Ok(entries) = fs::read_dir(tasks_root_abs) {
-            for entry in entries.flatten() {
-                let path = entry.path();
-                if !path.is_dir() {
-                    continue;
-                }
-                let name = match path.file_name().and_then(|s| s.to_str()) {
-                    Some(name) => name,
-                    None => continue,
-                };
-                if name.eq_ignore_ascii_case(project_filter) {
-                    return Some(tasks_rel.join(name));
-                }
-            }
-        }
-        None
     }
 
     /// The commits touching `path_filters`, with the files they changed there,
@@ -610,12 +573,8 @@ impl GitHistory {
         author_filter: Option<&str>,
         project_filter: Option<&str>,
     ) -> Result<Vec<ChangedTaskSummary>, String> {
-        if let Some(project) = project_filter {
-            let tasks_root_abs = repo_root.join(tasks_rel);
-            if Self::resolve_project_path(&tasks_root_abs, tasks_rel, project).is_none() {
-                return Err(format!("Unknown project: '{}'", project));
-            }
-        }
+        let project = Self::resolve_project_filter(repo_root, tasks_rel, project_filter)?;
+        let scope = Self::project_pathspec(tasks_rel, project.as_deref());
 
         let stdout = Self::run_git_log(repo_root, Some(since), Some(until), false, &["--name-only"], None, &[tasks_rel.to_path_buf()])?;
 
@@ -646,16 +605,9 @@ impl GitHistory {
             // If we have a current commit, this line is a file path
             if let Some((ref sha, ref author, ref _email, date)) = current_commit {
                 let rel_path = Path::new(trimmed);
-                // Ensure it's under tasks_rel
-                if !rel_path.starts_with(tasks_rel) {
+                // Only the tasks directory, or the one project's folder in it.
+                if !rel_path.starts_with(&scope) {
                     continue;
-                }
-                // Optional project filter
-                if let Some(project) = project_filter {
-                    let expect = tasks_rel.join(project);
-                    if !rel_path.starts_with(&expect) {
-                        continue;
-                    }
                 }
                 // Must be a YAML file with a numeric stem under a project folder
                 if rel_path.extension().and_then(|e| e.to_str()) != Some("yml") {
@@ -697,7 +649,8 @@ impl GitHistory {
         until: Timestamp,
         project_filter: Option<&str>,
     ) -> Result<Vec<AuthorActivity>, String> {
-        let pathspec = Self::resolve_project_pathspec(repo_root, tasks_rel, project_filter)?;
+        let project = Self::resolve_project_filter(repo_root, tasks_rel, project_filter)?;
+        let pathspec = Self::project_pathspec(tasks_rel, project.as_deref());
         let stdout = Self::run_git_log(repo_root, Some(since), Some(until), false, &[], None, &[pathspec])?;
 
         let mut map: HashMap<(String, String), AuthorActivity> = HashMap::new();
@@ -751,7 +704,8 @@ impl GitHistory {
     ) -> Result<Vec<ActivityCommit>, String> {
         // If grouping by project we need file names; otherwise headers suffice
         let file_options: &[&str] = if matches!(group_by, GroupBy::Project) { &["--name-only"] } else { &[] };
-        let pathspec = Self::resolve_project_pathspec(repo_root, tasks_rel, project_filter)?;
+        let project = Self::resolve_project_filter(repo_root, tasks_rel, project_filter)?;
+        let pathspec = Self::project_pathspec(tasks_rel, project.as_deref());
         let stdout = Self::run_git_log(repo_root, Some(since), Some(until), false, file_options, None, &[pathspec])?;
         let mut commits = Vec::new();
         let mut current: Option<CommitHeader> = None;

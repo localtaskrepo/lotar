@@ -1,11 +1,11 @@
 title: 'lotar scan: Erlang $% and Lisp \; are handled twice once DEV-2128 and DEV-2129 are both merged'
-status: Todo
+status: InProgress
 priority: Low
 type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T18:03:37.696955+00:00
-modified: 2026-12-27T19:32:22.152042+00:00
+modified: 2026-12-27T21:09:40.694003+00:00
 effort: 1.63pt
 relationships:
   depends_on:
@@ -14,6 +14,8 @@ relationships:
   related:
   - DEV-2128
   - DEV-2129
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A46d4746a138283adbd6f3d2a73b802c33973ca0397d67e32c52765223fba73aa
 description: |-
   DEV-2128 and DEV-2129 both fix Erlang `$%` and Lisp `\;` in `crates/lotar-core/src/scanner.rs`: DEV-2128 in `starts_comment` (the `"erlang"` part of the Perl arm and the Lisp names in the TeX arm), DEV-2129 in `character_len`, which runs first and reads past these characters. Once both are on main, the DEV-2128 arms never decide anything.
 
@@ -54,3 +56,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T21:09:39.357468+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T21:09:40.694003+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A46d4746a138283adbd6f3d2a73b802c33973ca0397d67e32c52765223fba73aa

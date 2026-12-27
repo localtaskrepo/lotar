@@ -995,30 +995,29 @@ impl TaskService {
 
     /// The ID a request means today (DEV-183), its project typed in any
     /// letter case. An old ID of a moved task follows its move stub to the
-    /// current ID, and an explicit project that named the old ID's project
-    /// follows along. Anything else passes through
+    /// current ID, and an explicit project that names the old or the current
+    /// ID's project becomes the current one's. Anything else passes through
     /// unchanged, so the caller's own lookup reports unknown or malformed IDs
     /// exactly as before. A chain that ends nowhere is reported as missing.
     pub(crate) fn follow_moves(storage: &Storage, id: &str, project: Option<&str>) -> LoTaRResult<(String, Option<String>)> {
-        match crate::storage::moves::follow(&storage.root_path, id) {
-            Ok(Some(current)) => {
-                let project = match project {
-                    Some(explicit) if TaskId::parse(id.trim()).is_ok_and(|typed| Self::names_project_of(storage, explicit, &typed)) => {
-                        TaskId::parse(&current).ok().map(|parsed| parsed.project)
-                    }
-                    other => other.map(str::to_string),
-                };
-                Ok((current, project))
+        let current =
+            crate::storage::moves::follow(&storage.root_path, id).map_err(|err| LoTaRError::TaskNotFound(err.to_string()))?.unwrap_or_else(|| id.to_string());
+        let project = project.map(|explicit| {
+            let names = |id: &TaskId| Self::names_project_of(storage, explicit, id);
+            match TaskId::parse(&current) {
+                Ok(parsed) if names(&parsed) || TaskId::parse(id.trim()).is_ok_and(|typed| names(&typed)) => parsed.project,
+                _ => explicit.to_string(),
             }
-            Ok(None) => Ok((id.to_string(), project.map(str::to_string))),
-            Err(err) => Err(LoTaRError::TaskNotFound(err.to_string())),
-        }
+        });
+        Ok((current, project))
     }
 
-    /// Whether `project` is the project of `id` as typed, or as its folder
-    /// spells it.
+    /// Whether `project` names the project of `id`, each in any letter case. A
+    /// project spelled exactly as typed wins over one in another case.
     fn names_project_of(storage: &Storage, project: &str, id: &TaskId) -> bool {
-        project == id.project || id.as_stored(&storage.root_path).is_some_and(|stored| stored.project == project)
+        let root = &storage.root_path;
+        let typed = TaskId { project: project.to_string(), number: id.number };
+        typed == *id || (typed.same_in_any_case(id) && (!typed.in_any_case(root).contains(&typed) || id.as_stored(root).is_some_and(|stored| stored == typed)))
     }
 
     /// Fetch a task including its soft-deletion tombstone state (DEV-92).

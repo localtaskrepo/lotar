@@ -5,13 +5,17 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T18:06:18.389253+00:00
-modified: 2026-12-27T20:29:54.223896+00:00
+modified: 2026-12-27T21:09:42.021064+00:00
 effort: 2.25pt
 relationships:
   depends_on:
   - DEV-2129
   related:
   - DEV-2129
+  - DEV-2046
+  - DEV-2143
+  - DEV-2154
+  - DEV-2162
 comments:
 - date: 2026-12-27T20:27:20.157564+00:00
   author: claude
@@ -65,6 +69,23 @@ comments:
       result: not_run
       reason: full suites run in merge
   job: job-20261227T202731.527Z-16
+- date: 2026-12-27T21:09:40.164232+00:00
+  author: automation
+  text: "Merged without an agent: `agent/DEV-2135` is in `main`.\n\n- Rebased `agent/DEV-2135` onto `main` (`5e2be1987b30`): `f103d61d6a36`\n- Waited 11 min after CI for the merge of DEV-2046, then DEV-2143, then DEV-2162, then DEV-2154 to land or hand off\n- The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 29 min on `f103d61d6a36`: https://github.com/localtaskrepo/lotar/actions/runs/52167147511\nIts first attempt failed, then its failed jobs passed when rerun. The first attempt: Failed: `Smoke Tests`. Its failed jobs' log (`gh run view 52167147511 --log-failed --attempt 1`):\n```\nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:25.2976831Z     ]\nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:25.2976997Z   },\nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:25.2977163Z   {\nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:25.2977337Z     \"page\": \"releases\",\nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:25.2977545Z     \"requests\": 2,\nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:25.2977730Z     \"urls\": [\nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:25.2978001Z       \"/api/releases/backlog?ids=LSUL-1%2CLSUL-3%2CLSUL-12%2CLSUL-2\",\nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:25.2978445Z       \"/api/releases/backlog?ids=LSUL-5%2CLSUL-7%2CLSUL-9%2CLSUL-11%2CLSUL-3%2CLSUL-2\"\nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:25.2978815Z     ]\nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:25.2979025Z   },\nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:25.2979191Z   {\nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:25.2979461Z     \"page\": \"insights\",\nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:25.2979866Z     \"requests\": 2,\nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:25.2980047Z     \"urls\": [\nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:25.2980313Z       \"/api/insights?project=LSUL&order=desc&period=30d&tz=UTC\",\nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:25.2980761Z       \"/api/insights?project=LSUL&order=desc&period=30d&tz=UTC\"\nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:25.2981075Z     ]\nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:25.2981239Z   }\nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:25.2981397Z ]\nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:25.2981487Z \nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:25.4327567Z  ^[[32m✓^[[39m ^[[30m^[[42m wall-clock ^[[49m^[[39m tests/ui.live-update-requests.smoke.spec.ts ^[[2m(^[[22m^[[2m1 test^[[22m^[[2m)^[[22m^[[33m 8285^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:25.4328357Z    ^[[32m✓^[[39m live task updates on open pages (DEV-1365) ^[[2m(1)^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:25.4328969Z      ^[[33m^[[2m✓^[[22m^[[39m costs each open page at most one small request per task update^[[33m 8283^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:26.9562693Z  ^[[32m✓^[[39m ^[[30m^[[42m wall-clock ^[[49m^[[39m tests/ui.waiting-for-you.smoke.spec.ts ^[[2m(^[[22m^[[2m2 tests^[[22m^[[2m)^[[22m^[[33m 1162^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:26.9564043Z    ^[[32m✓^[[39m UI waiting for you (DEV-1480) ^[[2m(2)^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:26.9565080Z      ^[[33m^[[2m✓^[[22m^[[39m counts my waiting tickets in every project, opens their board and follows changes^[[33m 1053^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:26.9566090Z      ^[[33m^[[2m✓^[[22m^[[39m marks a status blocked only where its project waits in it^[[33m 1160^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:29.1253286Z  ^[[32m✓^[[39m ^[[30m^[[42m wall-clock ^[[49m^[[39m tests/ui.board-agent-filter.smoke.spec.ts ^[[2m(^[[22m^[[2m1 test^[[22m^[[2m)^[[22m^[[33m 1824^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:29.1254885Z    ^[[32m✓^[[39m UI board agent filter (DEV-1292) ^[[2m(1)^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:29.1255752Z      ^[[33m^[[2m✓^[[22m^[[39m shows only the task with a job and drops it when the job ends^[[33m 1823^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:29.1328780Z \nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:29.1329629Z ^[[31m⎯⎯⎯⎯⎯⎯⎯^[[39m^[[1m^[[41m Failed Tests 1 ^[[49m^[[22m^[[31m⎯⎯⎯⎯⎯⎯⎯^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:29.1329896Z \nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:29.1332572Z ^[[41m^[[1m FAIL ^[[22m^[[49m ^[[30m^[[42m wall-clock ^[[49m^[[39m tests/ui.agent-jobs.smoke.spec.ts^[[2m > ^[[22mUI Agent Jobs page smoke tests^[[2m > ^[[22mshows a ticket's jobs as a chain in the drawer, with its related tickets (DEV-1327)\nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:29.1337319Z ^[[31m^[[1mAssertionError^[[22m: expected false to be true // Object.is equality^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:29.1337749Z \nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:29.1337919Z ^[[32m- Expected^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:29.1338247Z ^[[31m+ Received^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:29.1338389Z \nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:29.1338492Z ^[[32m- true^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:29.1338705Z ^[[31m+ false^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:29.1338828Z \nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:29.1339178Z ^[[36m ^[[2m❯^[[22m startJobViaApi tests/ui.agent-jobs.smoke.spec.ts:^[[2m189:25^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:29.1348238Z     ^[[90m187|^[[39m         body: JSON.stringify({ ticket_id: ticketId, agent, prompt }),\nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:29.1348904Z     ^[[90m188|^[[39m     });\nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:29.1349367Z     ^[[90m189|^[[39m     expect(response.ok).toBe(true);\nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:29.1349913Z     ^[[90m   |^[[39m                         ^[[31m^^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:29.1350350Z     ^[[90m190|^[[39m }\nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:29.1350666Z     ^[[90m191|^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:29.1351265Z ^[[90m ^[[2m❯^[[22m tests/ui.agent-jobs.smoke.spec.ts:^[[2m1442:21^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:29.1351649Z \nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:29.1353926Z ^[[31m^[[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:29.1354235Z \nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:29.1356892Z \nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:29.1365992Z ^[[2m Test Files ^[[22m ^[[1m^[[31m1 failed^[[39m^[[22m^[[2m | ^[[22m^[[1m^[[32m156 passed^[[39m^[[22m^[[90m (157)^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:29.1368715Z ^[[2m      Tests ^[[22m ^[[1m^[[31m1 failed^[[39m^[[22m^[[2m | ^[[22m^[[1m^[[32m508 passed^[[39m^[[22m^[[90m (509)^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:29.1369367Z ^[[2m   Start at ^[[22m 20:43:29\nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:29.1373686Z ^[[2m   Duration ^[[22m 299.25s^[[2m (tests 87%, import 11%, setup 1%, transform 1%)^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:29.1385416Z \nSmoke Tests\tRun smoke suite\t2026-12-27T20:48:29.2040391Z ##[error]Process completed with exit code 1.\n```\n- `main` moved on during the checks: rebasing again\n- Rebased `agent/DEV-2135` onto `main` (`f44c384dcac1`): `b5c682a89b32`\n- The CI run passed on `f103d61d6a36`, and the rebase onto `main` was clean: `b5c682a89b32` landed without a new run\n- Fast-forwarded `main` to `b5c682a89b32`\n- Amended the pending `.tasks` changes into the merged commit: `83144ec47e0e`\n- Pushed 1 commit to `origin/main`"
+  report:
+    commits:
+    - hash: 83144ec47
+      what: 'DEV-2135 lotar scan misses ;; TODO, %% TODO and ## TODO comments: a doubled comment token hides the signal word'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52167147511, on `f103d61d6a36` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52167147511, on `f103d61d6a36` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52167147511, on `f103d61d6a36` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab36b317f8369faa99ff5107b304f384e55e7b1a3153c5186b7f787b7bbc73a36
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac0e7dc6891b9441cadd616ad5ac3d2be436456a8b81f1b143d28d0f42afd4625
@@ -83,6 +104,7 @@ tags:
 - scan
 - lexer
 - spare
+- live-pending
 history:
 - at: 2026-12-27T18:06:21.227582+00:00
   actor: claude
@@ -153,4 +175,15 @@ history:
   - field: tags
     old: scan, lexer, spare, review-passed
     new: scan, lexer, spare
+- at: 2026-12-27T21:09:40.451745+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2046","DEV-2143","DEV-2154","DEV-2162"]}'
+- at: 2026-12-27T21:09:42.021064+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: scan, lexer, spare
+    new: scan, lexer, spare, live-pending
 fix_provider: claude

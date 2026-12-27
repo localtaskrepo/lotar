@@ -66,7 +66,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
             return not_found(format!("Project '{name}' not found"));
         }
         let storage = read_storage(&resolver);
-        let stats = ProjectService::stats(&storage, &name);
+        let stats = ProjectService::stats(&storage, &prefix);
         ok_json(200, json!({"data": stats}))
     });
 }
