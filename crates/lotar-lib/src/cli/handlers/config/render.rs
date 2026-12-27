@@ -149,7 +149,7 @@ fn render_resolved_config_yaml(
     }
     default_written |= write_sequence(&mut default_body, 2, "tags", &resolved.default_tags, sources.get("default.tags"), options);
     default_written |=
-        write_scalar_line(&mut default_body, 2, "strict-members", &yaml_scalar(&resolved.strict_members), sources.get("default.strict-members"), options);
+        write_scalar_line(&mut default_body, 2, "strict_members", &yaml_scalar(&resolved.strict_members), sources.get("default.strict_members"), options);
     default_written |= write_scalar_line(&mut default_body, 2, "priority", &yaml_scalar(&resolved.default_priority), sources.get("default.priority"), options);
     if let Some(status) = &resolved.default_status {
         default_written |= write_scalar_line(&mut default_body, 2, "status", &yaml_scalar(status), sources.get("default.status"), options);
@@ -169,29 +169,29 @@ fn render_resolved_config_yaml(
     // Presence-based explicit terminal states (DEV-21); inferred policies
     // render nothing here — config show reports them as computed fields.
     if let Some(done) = &resolved.issue_done_states {
-        issue_written |= write_sequence(&mut issue_body, 2, "done-states", &done.values, sources.get("issue.done_states"), options);
+        issue_written |= write_sequence(&mut issue_body, 2, "done_states", &done.values, sources.get("issue.done_states"), options);
     }
     if let Some(waiting) = &resolved.issue_waiting_states {
-        issue_written |= write_sequence(&mut issue_body, 2, "waiting-states", &waiting.values, sources.get("issue.waiting_states"), options);
+        issue_written |= write_sequence(&mut issue_body, 2, "waiting_states", &waiting.values, sources.get("issue.waiting_states"), options);
     }
     if let Some(blocked) = &resolved.issue_blocked_states {
-        issue_written |= write_sequence(&mut issue_body, 2, "blocked-states", &blocked.values, sources.get("issue.blocked_states"), options);
+        issue_written |= write_sequence(&mut issue_body, 2, "blocked_states", &blocked.values, sources.get("issue.blocked_states"), options);
     }
     if let Some(work) = &resolved.issue_work_states {
-        issue_written |= write_sequence(&mut issue_body, 2, "work-states", &work.values, sources.get("issue.work_states"), options);
+        issue_written |= write_sequence(&mut issue_body, 2, "work_states", &work.values, sources.get("issue.work_states"), options);
     }
     if let Some(merging) = &resolved.issue_merging_states {
-        issue_written |= write_sequence(&mut issue_body, 2, "merging-states", &merging.values, sources.get("issue.merging_states"), options);
+        issue_written |= write_sequence(&mut issue_body, 2, "merging_states", &merging.values, sources.get("issue.merging_states"), options);
     }
     if let Some(review) = &resolved.issue_review_states {
-        issue_written |= write_sequence(&mut issue_body, 2, "review-states", &review.values, sources.get("issue.review_states"), options);
+        issue_written |= write_sequence(&mut issue_body, 2, "review_states", &review.values, sources.get("issue.review_states"), options);
     }
     if let Some(wont_do) = &resolved.issue_wont_do_states {
-        issue_written |= write_sequence(&mut issue_body, 2, "wont-do-states", &wont_do.values, sources.get("issue.wont_do_states"), options);
+        issue_written |= write_sequence(&mut issue_body, 2, "wont_do_states", &wont_do.values, sources.get("issue.wont_do_states"), options);
     }
     issue_written |= write_sequence(&mut issue_body, 2, "types", &resolved.issue_types.values, sources.get("issue.types"), options);
     if let Some(bugs) = &resolved.issue_bug_types {
-        issue_written |= write_sequence(&mut issue_body, 2, "bug-types", &bugs.values, sources.get("issue.bug_types"), options);
+        issue_written |= write_sequence(&mut issue_body, 2, "bug_types", &bugs.values, sources.get("issue.bug_types"), options);
     }
     issue_written |= write_sequence(&mut issue_body, 2, "priorities", &resolved.issue_priorities.values, sources.get("issue.priorities"), options);
     issue_written |= write_sequence(&mut issue_body, 2, "tags", &resolved.tags.values, sources.get("issue.tags"), options);
@@ -199,7 +199,7 @@ fn render_resolved_config_yaml(
     let tag_properties: Vec<(String, String)> =
         resolved.tag_properties.iter().map(|(name, props)| (name.clone(), serde_json::to_string(props).unwrap_or_else(|_| "{}".to_string()))).collect();
     if !tag_properties.is_empty() {
-        issue_written |= write_mapping_entries(&mut issue_body, 2, "tag-properties", &tag_properties, sources.get("issue.tag-properties"), options);
+        issue_written |= write_mapping_entries(&mut issue_body, 2, "tag_properties", &tag_properties, sources.get("issue.tag_properties"), options);
     }
     if issue_written {
         sections.push(format!("issue:\n{}", issue_body));
@@ -214,7 +214,7 @@ fn render_resolved_config_yaml(
         .map(|(name, props)| (name.clone(), serde_json::to_string(props).unwrap_or_else(|_| "{}".to_string())))
         .collect();
     if !field_properties.is_empty() {
-        custom_written |= write_mapping_entries(&mut custom_body, 2, "field-properties", &field_properties, sources.get("custom.field-properties"), options);
+        custom_written |= write_mapping_entries(&mut custom_body, 2, "field_properties", &field_properties, sources.get("custom.field_properties"), options);
     }
     if custom_written {
         sections.push(format!("custom:\n{}", custom_body));
@@ -222,7 +222,7 @@ fn render_resolved_config_yaml(
 
     let mut ui_body = String::new();
     let mut ui_written =
-        write_scalar_line(&mut ui_body, 2, "custom-fields-from", resolved.ui_custom_fields_from.as_str(), sources.get("ui.custom-fields-from"), options);
+        write_scalar_line(&mut ui_body, 2, "custom_fields_from", resolved.ui_custom_fields_from.as_str(), sources.get("ui.custom_fields_from"), options);
     for (key, value) in [
         ("theme", &resolved.ui.theme),
         ("name", &resolved.ui.name),
@@ -241,24 +241,24 @@ fn render_resolved_config_yaml(
 
     let mut scan_body = String::new();
     let mut scan_written = false;
-    scan_written |= write_sequence(&mut scan_body, 2, "signal-words", &resolved.scan_signal_words, sources.get("scan.signal-words"), options);
+    scan_written |= write_sequence(&mut scan_body, 2, "signal_words", &resolved.scan_signal_words, sources.get("scan.signal_words"), options);
     if let Some(patterns) = &resolved.scan_ticket_patterns {
-        scan_written |= write_sequence(&mut scan_body, 2, "ticket-patterns", patterns, sources.get("scan.ticket-patterns"), options);
+        scan_written |= write_sequence(&mut scan_body, 2, "ticket_patterns", patterns, sources.get("scan.ticket_patterns"), options);
     } else {
-        scan_written |= write_scalar_line(&mut scan_body, 2, "ticket-patterns", "null", sources.get("scan.ticket-patterns"), options);
+        scan_written |= write_scalar_line(&mut scan_body, 2, "ticket_patterns", "null", sources.get("scan.ticket_patterns"), options);
     }
     scan_written |= write_scalar_line(
         &mut scan_body,
         2,
-        "enable-ticket-words",
+        "enable_ticket_words",
         &yaml_scalar(&resolved.scan_enable_ticket_words),
-        sources.get("scan.enable-ticket-words"),
+        sources.get("scan.enable_ticket_words"),
         options,
     );
     scan_written |=
-        write_scalar_line(&mut scan_body, 2, "enable-mentions", &yaml_scalar(&resolved.scan_enable_mentions), sources.get("scan.enable-mentions"), options);
+        write_scalar_line(&mut scan_body, 2, "enable_mentions", &yaml_scalar(&resolved.scan_enable_mentions), sources.get("scan.enable_mentions"), options);
     scan_written |=
-        write_scalar_line(&mut scan_body, 2, "strip-attributes", &yaml_scalar(&resolved.scan_strip_attributes), sources.get("scan.strip-attributes"), options);
+        write_scalar_line(&mut scan_body, 2, "strip_attributes", &yaml_scalar(&resolved.scan_strip_attributes), sources.get("scan.strip_attributes"), options);
     if scan_written {
         sections.push(format!("scan:\n{}", scan_body));
     }
@@ -266,56 +266,56 @@ fn render_resolved_config_yaml(
     let mut auto_body = String::new();
     let mut auto_written = false;
     auto_written |=
-        write_scalar_line(&mut auto_body, 2, "populate-members", &yaml_scalar(&resolved.auto_populate_members), sources.get("auto.populate-members"), options);
-    auto_written |= write_scalar_line(&mut auto_body, 2, "set-reporter", &yaml_scalar(&resolved.auto_set_reporter), sources.get("auto.set-reporter"), options);
+        write_scalar_line(&mut auto_body, 2, "populate_members", &yaml_scalar(&resolved.auto_populate_members), sources.get("auto.populate_members"), options);
+    auto_written |= write_scalar_line(&mut auto_body, 2, "set_reporter", &yaml_scalar(&resolved.auto_set_reporter), sources.get("auto.set_reporter"), options);
     auto_written |= write_scalar_line(
         &mut auto_body,
         2,
-        "reciprocal-relationships",
+        "reciprocal_relationships",
         &yaml_scalar(&resolved.auto_reciprocal_relationships),
-        sources.get("auto.reciprocal-relationships"),
+        sources.get("auto.reciprocal_relationships"),
         options,
     );
     auto_written |=
-        write_scalar_line(&mut auto_body, 2, "link-mentions", &yaml_scalar(&resolved.auto_link_mentions), sources.get("auto.link-mentions"), options);
+        write_scalar_line(&mut auto_body, 2, "link_mentions", &yaml_scalar(&resolved.auto_link_mentions), sources.get("auto.link_mentions"), options);
     auto_written |=
-        write_scalar_line(&mut auto_body, 2, "assign-on-status", &yaml_scalar(&resolved.auto_assign_on_status), sources.get("auto.assign-on-status"), options);
+        write_scalar_line(&mut auto_body, 2, "assign_on_status", &yaml_scalar(&resolved.auto_assign_on_status), sources.get("auto.assign_on_status"), options);
     auto_written |= write_scalar_line(
         &mut auto_body,
         2,
-        "codeowners-assign",
+        "codeowners_assign",
         &yaml_scalar(&resolved.auto_codeowners_assign),
-        sources.get("auto.codeowners-assign"),
+        sources.get("auto.codeowners_assign"),
         options,
     );
     auto_written |=
-        write_scalar_line(&mut auto_body, 2, "tags-from-path", &yaml_scalar(&resolved.auto_tags_from_path), sources.get("auto.tags-from-path"), options);
+        write_scalar_line(&mut auto_body, 2, "tags_from_path", &yaml_scalar(&resolved.auto_tags_from_path), sources.get("auto.tags_from_path"), options);
     auto_written |= write_scalar_line(
         &mut auto_body,
         2,
-        "branch-infer-type",
+        "branch_infer_type",
         &yaml_scalar(&resolved.auto_branch_infer_type),
-        sources.get("auto.branch-infer-type"),
+        sources.get("auto.branch_infer_type"),
         options,
     );
     auto_written |= write_scalar_line(
         &mut auto_body,
         2,
-        "branch-infer-status",
+        "branch_infer_status",
         &yaml_scalar(&resolved.auto_branch_infer_status),
-        sources.get("auto.branch-infer-status"),
+        sources.get("auto.branch_infer_status"),
         options,
     );
     auto_written |= write_scalar_line(
         &mut auto_body,
         2,
-        "branch-infer-priority",
+        "branch_infer_priority",
         &yaml_scalar(&resolved.auto_branch_infer_priority),
-        sources.get("auto.branch-infer-priority"),
+        sources.get("auto.branch_infer_priority"),
         options,
     );
     auto_written |= write_scalar_line(&mut auto_body, 2, "identity", &yaml_scalar(&resolved.auto_identity), sources.get("auto.identity"), options);
-    auto_written |= write_scalar_line(&mut auto_body, 2, "identity-git", &yaml_scalar(&resolved.auto_identity_git), sources.get("auto.identity-git"), options);
+    auto_written |= write_scalar_line(&mut auto_body, 2, "identity_git", &yaml_scalar(&resolved.auto_identity_git), sources.get("auto.identity_git"), options);
     if auto_written {
         sections.push(format!("auto:\n{}", auto_body));
     }
@@ -365,7 +365,7 @@ fn render_resolved_config_yaml(
         2,
         "context_enabled",
         &yaml_scalar(&resolved.agent().agent_context_enabled),
-        sources.get("agent.context-enabled"),
+        sources.get("agent.context_enabled"),
         options,
     );
     agent_written |= write_scalar_line(
@@ -373,7 +373,7 @@ fn render_resolved_config_yaml(
         2,
         "context_extension",
         &yaml_scalar(&resolved.agent().agent_context_extension),
-        sources.get("agent.context-extension"),
+        sources.get("agent.context_extension"),
         options,
     );
     if let Some(dir) = &resolved.agent().agent_logs_dir {
@@ -510,10 +510,10 @@ fn render_resolved_config_yaml(
 
     let mut branch_body = String::new();
     let mut branch_written = false;
-    branch_written |= write_alias_map(&mut branch_body, 2, "type-aliases", &resolved.branch_type_aliases, sources.get("branch.type-aliases"), options);
-    branch_written |= write_alias_map(&mut branch_body, 2, "status-aliases", &resolved.branch_status_aliases, sources.get("branch.status-aliases"), options);
+    branch_written |= write_alias_map(&mut branch_body, 2, "type_aliases", &resolved.branch_type_aliases, sources.get("branch.type_aliases"), options);
+    branch_written |= write_alias_map(&mut branch_body, 2, "status_aliases", &resolved.branch_status_aliases, sources.get("branch.status_aliases"), options);
     branch_written |=
-        write_alias_map(&mut branch_body, 2, "priority-aliases", &resolved.branch_priority_aliases, sources.get("branch.priority-aliases"), options);
+        write_alias_map(&mut branch_body, 2, "priority_aliases", &resolved.branch_priority_aliases, sources.get("branch.priority_aliases"), options);
     if branch_written {
         sections.push(format!("branch:\n{}", branch_body));
     }

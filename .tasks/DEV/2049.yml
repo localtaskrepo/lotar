@@ -1,11 +1,11 @@
 title: A question option that sets assignee, due_date or tags to null leaves the field as it is, without a message
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T09:44:51.614647+00:00
-modified: 2026-12-27T10:43:39.662230+00:00
+modified: 2026-12-27T10:48:04.746127+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -40,6 +40,15 @@ comments:
       reason: the merge runs the full suites
     next: Review 4a33bb6a5
   job: job-20261227T103926.433Z-16
+- date: 2026-12-27T10:47:41.067794+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `4a33bb6a5` against `main` (`1f4227df1`), `DEV-2049`, related `DEV-2047` (`7339bd06e`) and `DEV-2055`, `OptionSet` (`crates/lotar-core/src/types.rs`), question validation/application (`crates/lotar-tasks/src/services/task_questions.rs`, `crates/lotar-agent/src/services/automation_service.rs`), MCP/OpenAPI/TS contracts (`crates/lotar-lib/src/mcp/server/tools/comments.rs`, `docs/openapi.json`, `view/api/types.ts`), and help docs (`docs/help/comment.md`, `docs/help/automation.md`).
+    - **Done when:** all five criteria are met. `null_as_empty` on `OptionSet` handles rules, REST, MCP and YAML consistently: `null` clears `assignee`, `reporter`, `due_date`, `effort` and `tags`; `status`, `priority` and `type` are refused with the same error as `""` (including in `lotar config validate`); omitted keys stay `None`; help docs and schemas agree; tooltip follow-up is filed as `DEV-2055`.
+    - **Checks rerun (all passed, worktree clean):** `node ~/Development/standards/scripts/worktree.ts create`, `npm run lint`, `npm run test:changed`, and `cargo nextest run --cargo-profile dev -E 'test(/^(dev488|dev852|dev949)/) or test(/question|openapi|mcp/)'`.
+  job: job-20261227T104334.857Z-18
 references:
 - file: crates/lotar-core/src/types.rs
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adf338beb5405b1c6ecfee6bee22058379c76076e077ffa738d83b83c90f4e8d4
@@ -145,4 +154,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2706663bfa9c9dd719b4da6fe427cc11a0c9a5d04da22577084abb514c183635
+- at: 2026-12-27T10:47:41.474002+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: agent, spare
+    new: agent, spare, review-passed
+- at: 2026-12-27T10:48:04.746127+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: agent, spare, review-passed
+    new: agent, spare
 fix_provider: claude

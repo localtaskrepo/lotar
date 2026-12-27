@@ -45,7 +45,7 @@ fn cli_and_env_can_set_values_back_to_the_default() {
         .args(["config", "show", "--explain"])
         .assert()
         .success()
-        .stdout(predicate::str::contains("set-reporter: true # (env)"));
+        .stdout(predicate::str::contains("set_reporter: true # (env)"));
 }
 
 #[test]

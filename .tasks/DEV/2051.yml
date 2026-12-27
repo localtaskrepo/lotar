@@ -1,15 +1,102 @@
 title: 'Phone: the rule dialog''s bottom bar squeezes the summary into a narrow column and hides the form'
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T09:44:53.543227+00:00
-modified: 2026-12-27T09:45:21.457102+00:00
+modified: 2026-12-27T10:50:23.192637+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2047
+  - DEV-2050
+comments:
+- date: 2026-12-27T10:49:59.031700+00:00
+  author: claude
+  text: |-
+    On phones the rule's summary now has the bar's full width, above the buttons, and the form stays visible.
+
+    - Fix in `view/components/automation/AutomationRuleDialog.vue`, up to 640 px wide only: the summary takes its own line, the buttons sit below it on the right.
+    - A long summary shows 4.5 lines and scrolls inside the bar; the half line shows there is more. Before, a very long one covered the whole form.
+    - New smoke test in `smoke/tests/ui.phone-layout.smoke.spec.ts` at 390 px, with a short and a very long rule. It failed before the fix (summary 85 px wide) and passes now.
+    - Wider screens don't change: a very long summary there still shows in full (6 lines at 1440 px).
+    - Overlap: none. DEV-2047 and DEV-2050 don't change these two files, and main has nothing new.
+    - The six-action rule's summary is short in these shots: naming the cleared fields comes with DEV-2047, not on main yet. The `-long` view covers the long case.
+    - Same image before and after, as expected: `automation-rule-dialog` at 1920 and 1440 px, light and dark; `automation-rule-dialog-long` at 1440 px, light and dark, and at 1920 px light.
+
+    Screenshots (24, 2 views):
+    - [automation-rule-dialog-after-dark-1440](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/automation-rule-dialog-after-dark-1440.9bca6ef0747718f19ece863e3f9de2fb.png)
+    - [automation-rule-dialog-after-dark-1920](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/automation-rule-dialog-after-dark-1920.c2f55615847d90e878b0f969b7af818a.png)
+    - [automation-rule-dialog-after-dark-390](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/automation-rule-dialog-after-dark-390.d0fb7d79d46066fd014f8347ccee200c.png)
+    - [automation-rule-dialog-after-light-1440](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/automation-rule-dialog-after-light-1440.2af09aa995308b38bd58e048ac4c98d5.png)
+    - [automation-rule-dialog-after-light-1920](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/automation-rule-dialog-after-light-1920.5a99eb25ec3bf996ad154fa3b72228c7.png)
+    - [automation-rule-dialog-after-light-390](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/automation-rule-dialog-after-light-390.283c209fd7df9a80170ef142d7c2e5c7.png)
+    - automation-rule-dialog-before-dark-1440
+    - automation-rule-dialog-before-dark-1920
+    - [automation-rule-dialog-before-dark-390](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/automation-rule-dialog-before-dark-390.c933af7bdd5523daee59d3c2338cb655.png)
+    - automation-rule-dialog-before-light-1440
+    - automation-rule-dialog-before-light-1920
+    - [automation-rule-dialog-before-light-390](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/automation-rule-dialog-before-light-390.e7e4c838a4dc054410bf3e264c30c8b1.png)
+    - [automation-rule-dialog-long-after-dark-1440](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/automation-rule-dialog-long-after-dark-1440.0d77bdfc3c46f68eef2f641ab7adc9e6.png)
+    - [automation-rule-dialog-long-after-dark-1920](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/automation-rule-dialog-long-after-dark-1920.ce854d93ed5db3612769b22359415512.png)
+    - [automation-rule-dialog-long-after-dark-390](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/automation-rule-dialog-long-after-dark-390.524679ee35dabbe537d0096fa01528db.png)
+    - [automation-rule-dialog-long-after-light-1440](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/automation-rule-dialog-long-after-light-1440.71beda2c6a9beb94c81cf19205aaa307.png)
+    - [automation-rule-dialog-long-after-light-1920](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/automation-rule-dialog-long-after-light-1920.19b207fa86b30b370fb8df220d8cde14.png)
+    - [automation-rule-dialog-long-after-light-390](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/automation-rule-dialog-long-after-light-390.0b92373f7c749b6bab5286b39d17d2c3.png)
+    - automation-rule-dialog-long-before-dark-1440
+    - [automation-rule-dialog-long-before-dark-1920](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/automation-rule-dialog-long-before-dark-1920.adb7cfaaa5d4234730b5fd80fdeb56b9.png)
+    - [automation-rule-dialog-long-before-dark-390](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/automation-rule-dialog-long-before-dark-390.f4f7d8fd6cf583b5124d2419caaa4300.png)
+    - automation-rule-dialog-long-before-light-1440
+    - automation-rule-dialog-long-before-light-1920
+    - [automation-rule-dialog-long-before-light-390](/Users/mallox/Development/@localtaskrepo/lotar/.tasks/DEV/@attachments/automation-rule-dialog-long-before-light-390.284986c9f24ec2c055955883a30545ec.png)
+  report:
+    commits:
+    - hash: 47bb39c7e
+      what: summary above the buttons on phones, with a smoke test
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run test:smoke:quick:agent -- smoke/tests/ui.phone-layout.smoke.spec.ts
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261227T104411.096Z-19
+- date: 2026-12-27T10:50:17.054751+00:00
+  author: automation
+  text: 'Screenshot check passed: 24 shots, 2 views; the review starts (STD-1041)'
+  job: job-20261227T105014.312Z-21
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acbb1723afb4359aa587c65669f2b44436b0fab36074f74476819f36260ac8139
+- attachment: automation-rule-dialog-after-dark-1440.9bca6ef0747718f19ece863e3f9de2fb.png
+- attachment: automation-rule-dialog-after-dark-1920.c2f55615847d90e878b0f969b7af818a.png
+- attachment: automation-rule-dialog-after-dark-390.d0fb7d79d46066fd014f8347ccee200c.png
+- attachment: automation-rule-dialog-after-light-1440.2af09aa995308b38bd58e048ac4c98d5.png
+- attachment: automation-rule-dialog-after-light-1920.5a99eb25ec3bf996ad154fa3b72228c7.png
+- attachment: automation-rule-dialog-after-light-390.283c209fd7df9a80170ef142d7c2e5c7.png
+- attachment: automation-rule-dialog-before-dark-1440.9bca6ef0747718f19ece863e3f9de2fb.png
+- attachment: automation-rule-dialog-before-dark-1920.c2f55615847d90e878b0f969b7af818a.png
+- attachment: automation-rule-dialog-before-dark-390.c933af7bdd5523daee59d3c2338cb655.png
+- attachment: automation-rule-dialog-before-light-1440.2af09aa995308b38bd58e048ac4c98d5.png
+- attachment: automation-rule-dialog-before-light-1920.5a99eb25ec3bf996ad154fa3b72228c7.png
+- attachment: automation-rule-dialog-before-light-390.e7e4c838a4dc054410bf3e264c30c8b1.png
+- attachment: automation-rule-dialog-long-after-dark-1440.0d77bdfc3c46f68eef2f641ab7adc9e6.png
+- attachment: automation-rule-dialog-long-after-dark-1920.ce854d93ed5db3612769b22359415512.png
+- attachment: automation-rule-dialog-long-after-dark-390.524679ee35dabbe537d0096fa01528db.png
+- attachment: automation-rule-dialog-long-after-light-1440.71beda2c6a9beb94c81cf19205aaa307.png
+- attachment: automation-rule-dialog-long-after-light-1920.19b207fa86b30b370fb8df220d8cde14.png
+- attachment: automation-rule-dialog-long-after-light-390.0b92373f7c749b6bab5286b39d17d2c3.png
+- attachment: automation-rule-dialog-long-before-dark-1440.0d77bdfc3c46f68eef2f641ab7adc9e6.png
+- attachment: automation-rule-dialog-long-before-dark-1920.adb7cfaaa5d4234730b5fd80fdeb56b9.png
+- attachment: automation-rule-dialog-long-before-dark-390.f4f7d8fd6cf583b5124d2419caaa4300.png
+- attachment: automation-rule-dialog-long-before-light-1440.71beda2c6a9beb94c81cf19205aaa307.png
+- attachment: automation-rule-dialog-long-before-light-1920.19b207fa86b30b370fb8df220d8cde14.png
+- attachment: automation-rule-dialog-long-before-light-390.284986c9f24ec2c055955883a30545ec.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac1d91a26295f69903a97233e16f40c3c66e60671c63bdd1627eac3ced745c0c2
 description: |-
   At 390 px the bottom bar of the "Edit automation rule" dialog puts the rule's summary in a column about 90 px wide beside the two buttons. A rule with six actions takes 12 lines there, so the bar covers about a third of the dialog and little of the form is visible.
 
@@ -17,8 +104,8 @@ description: |-
 
   ## Done when
 
-  - [ ] At 390 px the summary uses the bar's full width, above the buttons, and a long one doesn't push the form away.
-  - [ ] Before and after screenshots, light and dark, at 1920, 1440 and 390 px.
+  - [x] At 390 px the summary uses the bar's full width, above the buttons, and a long one doesn't push the form away.
+  - [x] Before and after screenshots, light and dark, at 1920, 1440 and 390 px.
 tags:
 - ui
 - spare
@@ -44,3 +131,165 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T10:44:21.662045+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T10:44:22.920632+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acbb1723afb4359aa587c65669f2b44436b0fab36074f74476819f36260ac8139
+- at: 2026-12-27T10:49:51.148842+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-after-dark-1440.9bca6ef0747718f19ece863e3f9de2fb.png
+- at: 2026-12-27T10:49:51.294426+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-after-dark-1920.c2f55615847d90e878b0f969b7af818a.png
+- at: 2026-12-27T10:49:51.442418+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-after-dark-390.d0fb7d79d46066fd014f8347ccee200c.png
+- at: 2026-12-27T10:49:51.587645+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-after-light-1440.2af09aa995308b38bd58e048ac4c98d5.png
+- at: 2026-12-27T10:49:51.750623+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-after-light-1920.5a99eb25ec3bf996ad154fa3b72228c7.png
+- at: 2026-12-27T10:49:51.917420+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-after-light-390.283c209fd7df9a80170ef142d7c2e5c7.png
+- at: 2026-12-27T10:49:52.077600+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-before-dark-1440.9bca6ef0747718f19ece863e3f9de2fb.png
+- at: 2026-12-27T10:49:52.253654+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-before-dark-1920.c2f55615847d90e878b0f969b7af818a.png
+- at: 2026-12-27T10:49:52.421621+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-before-dark-390.c933af7bdd5523daee59d3c2338cb655.png
+- at: 2026-12-27T10:49:52.585142+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-before-light-1440.2af09aa995308b38bd58e048ac4c98d5.png
+- at: 2026-12-27T10:49:52.752203+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-before-light-1920.5a99eb25ec3bf996ad154fa3b72228c7.png
+- at: 2026-12-27T10:49:52.931748+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-before-light-390.e7e4c838a4dc054410bf3e264c30c8b1.png
+- at: 2026-12-27T10:49:53.101455+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-long-after-dark-1440.0d77bdfc3c46f68eef2f641ab7adc9e6.png
+- at: 2026-12-27T10:49:53.270661+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-long-after-dark-1920.ce854d93ed5db3612769b22359415512.png
+- at: 2026-12-27T10:49:53.425317+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-long-after-dark-390.524679ee35dabbe537d0096fa01528db.png
+- at: 2026-12-27T10:49:53.568537+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-long-after-light-1440.71beda2c6a9beb94c81cf19205aaa307.png
+- at: 2026-12-27T10:49:53.714875+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-long-after-light-1920.19b207fa86b30b370fb8df220d8cde14.png
+- at: 2026-12-27T10:49:53.862756+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-long-after-light-390.0b92373f7c749b6bab5286b39d17d2c3.png
+- at: 2026-12-27T10:49:54.011843+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-long-before-dark-1440.0d77bdfc3c46f68eef2f641ab7adc9e6.png
+- at: 2026-12-27T10:49:54.157474+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-long-before-dark-1920.adb7cfaaa5d4234730b5fd80fdeb56b9.png
+- at: 2026-12-27T10:49:54.298812+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-long-before-dark-390.f4f7d8fd6cf583b5124d2419caaa4300.png
+- at: 2026-12-27T10:49:54.436790+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-long-before-light-1440.71beda2c6a9beb94c81cf19205aaa307.png
+- at: 2026-12-27T10:49:54.572743+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-long-before-light-1920.19b207fa86b30b370fb8df220d8cde14.png
+- at: 2026-12-27T10:49:54.715322+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-long-before-light-390.284986c9f24ec2c055955883a30545ec.png
+- at: 2026-12-27T10:49:55.016646+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+- at: 2026-12-27T10:49:59.843021+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2050"]}'
+- at: 2026-12-27T10:50:13.245178+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-27T10:50:18.088944+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-27T10:50:23.192637+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac1d91a26295f69903a97233e16f40c3c66e60671c63bdd1627eac3ced745c0c2
+fix_provider: claude

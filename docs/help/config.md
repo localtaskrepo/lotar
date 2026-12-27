@@ -19,7 +19,7 @@ lotar config show [--project=PREFIX_OR_NAME] [--explain] [--full]
 Options:
 - `--project` — Accepts a project prefix, project directory, or friendly name. If omitted, the command shows the merged global configuration and honors the CLI-wide `--project` flag when present. A name without a project is an error (exit code 1) that lists the existing projects.
 - `--explain` — For text output, annotate each key with inline comments showing whether the value came from `--config` (`cli`), env, home, global, or project configuration. JSON output always includes a `sources` map regardless of this flag.
-- `--full` — Emit the entire effective configuration (canonical YAML by default, JSON payload when `--format=json`). Without `--full`, only non-default values from the allowed sources are shown, and the values `--config` sets, also when they equal the default.
+- `--full` — Emit the entire effective configuration (canonical YAML by default, JSON payload when `--format=json`), its keys spelled as a config file reads them. Without `--full`, only non-default values from the allowed sources are shown, and the values `--config` sets, also when they equal the default.
 
 Notes:
 - The handler always prints the resolved tasks directory path so you can confirm discovery.

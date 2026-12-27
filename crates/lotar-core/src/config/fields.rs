@@ -167,14 +167,14 @@ const CORE_FIELDS: &[ConfigFieldMeta] = &[
     field("strict_members")
         .both()
         .aliases(&["default.strict_members"])
-        .source("default.strict-members")
+        .source("default.strict_members")
         .resolved()
         .set(&flag(|g| &mut g.strict_members, |p| &mut p.strict_members))
         .check(With(check_bool_unless_blank)),
     field("auto_populate_members")
         .both()
         .aliases(&["auto.populate_members"])
-        .source("auto.populate-members")
+        .source("auto.populate_members")
         .set(&flag(|g| &mut g.auto_populate_members, |p| &mut p.auto_populate_members))
         .check(With(check_bool_unless_blank)),
     field("default_priority")
@@ -201,7 +201,7 @@ const CORE_FIELDS: &[ConfigFieldMeta] = &[
     field("tag_properties")
         .both()
         .aliases(&["issue.tag_properties"])
-        .source("issue.tag-properties")
+        .source("issue.tag_properties")
         .set(&Setter::new(tag_properties).global(|g| &mut g.tag_properties).project(Unset::Never, non_empty, Slot::Top(|p| &mut p.tag_properties)))
         .check(Parse),
     field("custom_fields")
@@ -213,7 +213,7 @@ const CORE_FIELDS: &[ConfigFieldMeta] = &[
     field("custom_field_properties")
         .both()
         .aliases(&["custom.field_properties"])
-        .source("custom.field-properties")
+        .source("custom.field_properties")
         .set(&Setter::new(custom_field_properties).global(|g| &mut g.custom_field_properties).project(
             Unset::Never,
             non_empty,
@@ -223,7 +223,7 @@ const CORE_FIELDS: &[ConfigFieldMeta] = &[
     field("ui_custom_fields_from")
         .both()
         .aliases(&["ui.custom_fields_from"])
-        .source("ui.custom-fields-from")
+        .source("ui.custom_fields_from")
         .set(&Setter::new(custom_fields_from).global(|g| &mut g.ui_custom_fields_from).project(
             Unset::BlankOrInherit,
             Some,
@@ -313,55 +313,55 @@ const CORE_FIELDS: &[ConfigFieldMeta] = &[
     field("auto_set_reporter")
         .both()
         .aliases(&["auto.set_reporter"])
-        .source("auto.set-reporter")
+        .source("auto.set_reporter")
         .set(&flag(|g| &mut g.auto_set_reporter, |p| &mut p.auto_set_reporter))
         .check(With(check_bool_unless_blank)),
     field("auto_reciprocal_relationships")
         .both()
         .aliases(&["auto.reciprocal_relationships"])
-        .source("auto.reciprocal-relationships")
+        .source("auto.reciprocal_relationships")
         .set(&flag(|g| &mut g.auto_reciprocal_relationships, |p| &mut p.auto_reciprocal_relationships))
         .check(With(check_bool_unless_blank)),
     field("auto_link_mentions")
         .both()
         .aliases(&["auto.link_mentions"])
-        .source("auto.link-mentions")
+        .source("auto.link_mentions")
         .set(&flag(|g| &mut g.auto_link_mentions, |p| &mut p.auto_link_mentions))
         .check(With(check_bool_unless_blank)),
     field("auto_assign_on_status")
         .both()
         .aliases(&["auto.assign_on_status"])
-        .source("auto.assign-on-status")
+        .source("auto.assign_on_status")
         .set(&flag(|g| &mut g.auto_assign_on_status, |p| &mut p.auto_assign_on_status))
         .check(With(check_bool_unless_blank)),
     field("auto_codeowners_assign")
         .both()
         .aliases(&["auto.codeowners_assign"])
-        .source("auto.codeowners-assign")
+        .source("auto.codeowners_assign")
         .set(&flag(|g| &mut g.auto_codeowners_assign, |p| &mut p.auto_codeowners_assign))
         .check(With(check_bool_unless_blank)),
     field("auto_tags_from_path")
         .both()
         .aliases(&["auto.tags_from_path"])
-        .source("auto.tags-from-path")
+        .source("auto.tags_from_path")
         .set(&flag(|g| &mut g.auto_tags_from_path, |p| &mut p.auto_tags_from_path))
         .check(With(check_bool_unless_blank)),
     field("auto_branch_infer_type")
         .both()
         .aliases(&["auto.branch_infer_type"])
-        .source("auto.branch-infer-type")
+        .source("auto.branch_infer_type")
         .set(&flag(|g| &mut g.auto_branch_infer_type, |p| &mut p.auto_branch_infer_type))
         .check(With(check_bool_unless_blank)),
     field("auto_branch_infer_status")
         .both()
         .aliases(&["auto.branch_infer_status"])
-        .source("auto.branch-infer-status")
+        .source("auto.branch_infer_status")
         .set(&flag(|g| &mut g.auto_branch_infer_status, |p| &mut p.auto_branch_infer_status))
         .check(With(check_bool_unless_blank)),
     field("auto_branch_infer_priority")
         .both()
         .aliases(&["auto.branch_infer_priority"])
-        .source("auto.branch-infer-priority")
+        .source("auto.branch_infer_priority")
         .set(&flag(|g| &mut g.auto_branch_infer_priority, |p| &mut p.auto_branch_infer_priority))
         .check(With(check_bool_unless_blank)),
     field("auto_identity")
@@ -373,57 +373,57 @@ const CORE_FIELDS: &[ConfigFieldMeta] = &[
     field("auto_identity_git")
         .both()
         .aliases(&["auto.identity_git"])
-        .source("auto.identity-git")
+        .source("auto.identity_git")
         .set(&flag(|g| &mut g.auto_identity_git, |p| &mut p.auto_identity_git))
         .check(With(check_bool_unless_blank)),
     field("scan_signal_words")
         .both()
         .aliases(&["scan.signal_words"])
-        .source("scan.signal-words")
+        .source("scan.signal_words")
         .set(&list(|g| &mut g.scan_signal_words, |p| &mut p.scan_signal_words))
         .check(With(check_values_within::<100>)),
     field("scan_ticket_patterns")
         .both()
         .aliases(&["scan.ticket_patterns"])
-        .source("scan.ticket-patterns")
+        .source("scan.ticket_patterns")
         .set(&Setter::new(csv_optional).global(|g| &mut g.scan_ticket_patterns).project(Unset::Never, same, Slot::Top(|p| &mut p.scan_ticket_patterns)))
         .check(With(check_values_within::<100>)),
     field("scan_enable_ticket_words")
         .both()
         .aliases(&["scan.enable_ticket_words"])
-        .source("scan.enable-ticket-words")
+        .source("scan.enable_ticket_words")
         .set(&flag(|g| &mut g.scan_enable_ticket_words, |p| &mut p.scan_enable_ticket_words))
         .check(With(check_bool_unless_blank)),
     field("scan_enable_mentions")
         .both()
         .aliases(&["scan.enable_mentions"])
-        .source("scan.enable-mentions")
+        .source("scan.enable_mentions")
         .set(&flag(|g| &mut g.scan_enable_mentions, |p| &mut p.scan_enable_mentions))
         .check(With(check_bool_unless_blank)),
     field("scan_strip_attributes")
         .both()
         .aliases(&["scan.strip_attributes"])
-        .source("scan.strip-attributes")
+        .source("scan.strip_attributes")
         .set(&flag(|g| &mut g.scan_strip_attributes, |p| &mut p.scan_strip_attributes))
         .check(With(check_bool_unless_blank)),
     field("branch_type_aliases")
         .both()
         .aliases(&["branch.type_aliases"])
-        .source("branch.type-aliases")
+        .source("branch.type_aliases")
         .resolved()
         .set(&alias_map(type_aliases, |g| &mut g.branch_type_aliases, |p| &mut p.branch_type_aliases))
         .check(Parse),
     field("branch_status_aliases")
         .both()
         .aliases(&["branch.status_aliases"])
-        .source("branch.status-aliases")
+        .source("branch.status_aliases")
         .resolved()
         .set(&alias_map(status_aliases, |g| &mut g.branch_status_aliases, |p| &mut p.branch_status_aliases))
         .check(Parse),
     field("branch_priority_aliases")
         .both()
         .aliases(&["branch.priority_aliases"])
-        .source("branch.priority-aliases")
+        .source("branch.priority_aliases")
         .resolved()
         .set(&alias_map(priority_aliases, |g| &mut g.branch_priority_aliases, |p| &mut p.branch_priority_aliases))
         .check(Parse),
@@ -797,7 +797,7 @@ mod tests {
         ("default.tags", "default_tags", "default_tags"),
         ("members", "members", "members"),
         ("review.reviewers", "review_reviewers", "review_reviewers"),
-        ("default.strict-members", "strict_members", "strict_members"),
+        ("default.strict_members", "strict_members", "strict_members"),
         ("default.priority", "default_priority", "default_priority"),
         ("default.status", "default_status", "default_status"),
         ("issue.states", "issue_states", "issue_states"),
@@ -812,27 +812,27 @@ mod tests {
         ("issue.bug_types", "issue_bug_types", "issue_bug_types"),
         ("issue.priorities", "issue_priorities", "issue_priorities"),
         ("issue.tags", "issue_tags", "tags"),
-        ("issue.tag-properties", "tag_properties", "tag_properties"),
+        ("issue.tag_properties", "tag_properties", "tag_properties"),
         ("custom.fields", "custom_fields", "custom_fields"),
-        ("custom.field-properties", "custom_field_properties", "custom_field_properties"),
-        ("ui.custom-fields-from", "ui_custom_fields_from", "ui_custom_fields_from"),
-        ("scan.signal-words", "scan_signal_words", "scan_signal_words"),
-        ("scan.ticket-patterns", "scan_ticket_patterns", "scan_ticket_patterns"),
-        ("scan.enable-ticket-words", "scan_enable_ticket_words", "scan_enable_ticket_words"),
-        ("scan.enable-mentions", "scan_enable_mentions", "scan_enable_mentions"),
-        ("scan.strip-attributes", "scan_strip_attributes", "scan_strip_attributes"),
-        ("auto.populate-members", "auto_populate_members", "auto_populate_members"),
-        ("auto.set-reporter", "auto_set_reporter", "auto_set_reporter"),
-        ("auto.reciprocal-relationships", "auto_reciprocal_relationships", "auto_reciprocal_relationships"),
-        ("auto.link-mentions", "auto_link_mentions", "auto_link_mentions"),
-        ("auto.assign-on-status", "auto_assign_on_status", "auto_assign_on_status"),
-        ("auto.codeowners-assign", "auto_codeowners_assign", "auto_codeowners_assign"),
-        ("auto.tags-from-path", "auto_tags_from_path", "auto_tags_from_path"),
-        ("auto.branch-infer-type", "auto_branch_infer_type", "auto_branch_infer_type"),
-        ("auto.branch-infer-status", "auto_branch_infer_status", "auto_branch_infer_status"),
-        ("auto.branch-infer-priority", "auto_branch_infer_priority", "auto_branch_infer_priority"),
+        ("custom.field_properties", "custom_field_properties", "custom_field_properties"),
+        ("ui.custom_fields_from", "ui_custom_fields_from", "ui_custom_fields_from"),
+        ("scan.signal_words", "scan_signal_words", "scan_signal_words"),
+        ("scan.ticket_patterns", "scan_ticket_patterns", "scan_ticket_patterns"),
+        ("scan.enable_ticket_words", "scan_enable_ticket_words", "scan_enable_ticket_words"),
+        ("scan.enable_mentions", "scan_enable_mentions", "scan_enable_mentions"),
+        ("scan.strip_attributes", "scan_strip_attributes", "scan_strip_attributes"),
+        ("auto.populate_members", "auto_populate_members", "auto_populate_members"),
+        ("auto.set_reporter", "auto_set_reporter", "auto_set_reporter"),
+        ("auto.reciprocal_relationships", "auto_reciprocal_relationships", "auto_reciprocal_relationships"),
+        ("auto.link_mentions", "auto_link_mentions", "auto_link_mentions"),
+        ("auto.assign_on_status", "auto_assign_on_status", "auto_assign_on_status"),
+        ("auto.codeowners_assign", "auto_codeowners_assign", "auto_codeowners_assign"),
+        ("auto.tags_from_path", "auto_tags_from_path", "auto_tags_from_path"),
+        ("auto.branch_infer_type", "auto_branch_infer_type", "auto_branch_infer_type"),
+        ("auto.branch_infer_status", "auto_branch_infer_status", "auto_branch_infer_status"),
+        ("auto.branch_infer_priority", "auto_branch_infer_priority", "auto_branch_infer_priority"),
         ("auto.identity", "auto_identity", "auto_identity"),
-        ("auto.identity-git", "auto_identity_git", "auto_identity_git"),
+        ("auto.identity_git", "auto_identity_git", "auto_identity_git"),
         ("attachments.dir", "attachments_dir", "attachments_dir"),
         ("attachments.max_upload_mb", "attachments_max_upload_mb", "attachments_max_upload_mb"),
         ("sync.reports_dir", "sync_reports_dir", "sync_reports_dir"),
@@ -842,9 +842,9 @@ mod tests {
         ("sprints.defaults.length", "sprints_defaults_length", "sprints_defaults_length"),
         ("sprints.defaults.overdue_after", "sprints_defaults_overdue_after", "sprints_defaults_overdue_after"),
         ("sprints.notifications.enabled", "sprints_notifications_enabled", "sprints_notifications_enabled"),
-        ("branch.type-aliases", "branch_type_aliases", "branch_type_aliases"),
-        ("branch.status-aliases", "branch_status_aliases", "branch_status_aliases"),
-        ("branch.priority-aliases", "branch_priority_aliases", "branch_priority_aliases"),
+        ("branch.type_aliases", "branch_type_aliases", "branch_type_aliases"),
+        ("branch.status_aliases", "branch_status_aliases", "branch_status_aliases"),
+        ("branch.priority_aliases", "branch_priority_aliases", "branch_priority_aliases"),
         ("remotes", "remotes", "remotes"),
         ("ui.theme", "ui_theme", "ui_theme"),
         ("ui.name", "ui_name", "ui_name"),
@@ -970,6 +970,7 @@ mod tests {
             }
             if let Some((path, _)) = meta.source {
                 assert!(paths.insert(path), "duplicate source path {path}");
+                assert!(!path.contains('-'), "{path}: `config show` prints it, and a config file spells keys with underscores");
             }
             // Task-conflict fields are always revalidated.
             assert!(!meta.task_conflict || meta.resolved_relevant);

@@ -119,7 +119,7 @@ mod global_config {
         let stdout = String::from_utf8_lossy(&output);
         assert!(stdout.contains("Effective Global configuration – canonical YAML:"));
         assert!(stdout.contains("  port: 8080"), "server port should appear in canonical YAML\n{stdout}");
-        assert!(stdout.contains("codeowners-assign: true"), "automation toggles should surface in canonical YAML\n{stdout}");
+        assert!(stdout.contains("codeowners_assign: true"), "automation toggles should surface in canonical YAML\n{stdout}");
         assert!(!stdout.contains("# ("), "--full output should omit inline provenance without --explain\n{stdout}");
 
         let (_, yaml_block) = stdout.split_once("canonical YAML:\n").expect("full config should include canonical YAML block");
@@ -164,7 +164,7 @@ mod global_config {
 
         let yaml_body = yaml_block.trim_start_matches("---\n");
         serde_yaml_ng::from_str::<serde_json::Value>(yaml_body).expect("YAML block should remain parseable");
-        assert!(yaml_block.contains("codeowners-assign: true # (default)"), "explain output should reuse canonical YAML comments\n{yaml_block}");
+        assert!(yaml_block.contains("codeowners_assign: true # (default)"), "explain output should reuse canonical YAML comments\n{yaml_block}");
     }
 
     #[test]
@@ -198,7 +198,7 @@ mod global_config {
             .clone();
 
         let stdout = String::from_utf8_lossy(&output);
-        assert!(stdout.contains("assign-on-status: false # (global)"), "global overrides should be marked accordingly in canonical YAML\n{stdout}");
+        assert!(stdout.contains("assign_on_status: false # (global)"), "global overrides should be marked accordingly in canonical YAML\n{stdout}");
     }
 }
 

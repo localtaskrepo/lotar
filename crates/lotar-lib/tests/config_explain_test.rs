@@ -61,7 +61,7 @@ fn config_show_full_with_home_config_shows_worktree_and_labels_unset_keys_defaul
 
     let stdout = String::from_utf8_lossy(&output);
     assert!(stdout.contains("priority: High # (home)"), "a key the home config sets is credited to it\n{stdout}");
-    assert!(stdout.contains("strict-members: false # (default)"), "a key the home config doesn't set is not (home)\n{stdout}");
+    assert!(stdout.contains("strict_members: false # (default)"), "a key the home config doesn't set is not (home)\n{stdout}");
     assert!(stdout.contains("\n  worktree:\n    enabled: "), "agent.worktree is in the YAML\n{stdout}");
     assert!(stdout.contains("\n    max_parallel_jobs: 3"), "{stdout}");
 }

@@ -146,13 +146,13 @@ const AGENT_FIELDS: &[ConfigFieldMeta] = &[
     field("agent_context_enabled")
         .both()
         .aliases(&["agent.context_enabled"])
-        .source("agent.context-enabled")
+        .source("agent.context_enabled")
         .set(&flag(|g| &mut g.agent_mut().agent_context_enabled, |p| &mut p.agent_mut().agent_context_enabled))
         .check(With(check_bool)),
     field("agent_context_extension")
         .both()
         .aliases(&["agent.context_extension"])
-        .source("agent.context-extension")
+        .source("agent.context_extension")
         .set(&Setter::new(required_text).global(|g| &mut g.agent_mut().agent_context_extension).project(
             Unset::BlankOrInherit,
             Some,
