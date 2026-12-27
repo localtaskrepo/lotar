@@ -151,6 +151,26 @@ describe('TaskPanel stale saves (DEV-301)', () => {
         expect(wrapper.find('[data-testid="task-panel-conflict"]').exists()).toBe(true)
     })
 
+    it.each([
+        ['put back', 'Original title', 'Agent title', false],
+        ['edited again', 'My second title', 'My second title', true],
+    ])('does not save a field %s over an outside change to it (DEV-2194)', async (_name, second, shown, conflict) => {
+        const wrapper = await openPanel()
+        const vm = wrapper.vm as any
+        silentOutsideEdit({ title: 'Agent title' })
+
+        vm.form.title = 'My title'
+        const saves = [vm.onFieldBlur('title')]
+        vm.form.title = second
+        saves.push(vm.onFieldBlur('title'))
+        await Promise.all(saves)
+        await flushPromises()
+
+        expect(server.title).toBe('Agent title')
+        expect(vm.form.title).toBe(shown)
+        expect(wrapper.find('[data-testid="task-panel-conflict"]').exists()).toBe(conflict)
+    })
+
     it('keeps text typed in another field when a save response arrives', async () => {
         const wrapper = await openPanel()
         const vm = wrapper.vm as any

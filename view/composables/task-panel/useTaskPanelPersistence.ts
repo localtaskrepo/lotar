@@ -128,10 +128,17 @@ interface SaveWaiter {
  * during an in-flight request resolves with the outcome of the request that
  * actually persisted its (or a newer, coalesced) value — never with the
  * stale outcome of the superseded request.
+ *
+ * `pendingForm` and `sendingForm` hold what the form showed when a field was
+ * queued. Until the save is answered, a field is edited when it shows something
+ * else: `options.task` still has the value from before it (DEV-2194).
  */
 interface SaveQueueState {
     pending: Record<string, unknown> | null
     pendingRevisions: Record<string, number> | null
+    pendingForm: Record<string, unknown>
+    sending: Record<string, unknown>
+    sendingForm: Record<string, unknown>
     running: boolean
     revision: number
     waiters: SaveWaiter[]
@@ -164,10 +171,36 @@ export function useTaskPanelPersistence(options: UseTaskPanelPersistenceOptions)
     function saveQueueFor(id: string): SaveQueueState {
         let state = saveQueues.get(id)
         if (!state) {
-            state = { pending: null, pendingRevisions: null, running: false, revision: 0, waiters: [] }
+            state = {
+                pending: null,
+                pendingRevisions: null,
+                pendingForm: {},
+                sending: {},
+                sendingForm: {},
+                running: false,
+                revision: 0,
+                waiters: [],
+            }
             saveQueues.set(id, state)
         }
         return state
+    }
+
+    /** A copy of the form's values for those of `fields` the form holds. */
+    function formValues(fields: string[]): Record<string, unknown> {
+        const form = options.form as unknown as Record<string, unknown>
+        const held = fields.filter((field) => field in form).map((field) => [field, form[field]])
+        return JSON.parse(JSON.stringify(Object.fromEntries(held))) as Record<string, unknown>
+    }
+
+    function setFormValues(values: Record<string, unknown>) {
+        Object.assign(options.form, values)
+    }
+
+    /** The entries of `values` that the form no longer shows. */
+    function changedInForm(values: Record<string, unknown>): string[] {
+        const now = formValues(Object.keys(values))
+        return Object.keys(values).filter((field) => !valuesEqual(now[field], values[field]))
     }
 
     function enqueuePatch(id: string, patch: Record<string, unknown>): Promise<SaveOutcome> {
@@ -179,6 +212,7 @@ export function useTaskPanelPersistence(options: UseTaskPanelPersistenceOptions)
         for (const field of fields) {
             state.pendingRevisions[field] = revision
         }
+        state.pendingForm = { ...state.pendingForm, ...formValues(fields) }
         const outcome = new Promise<SaveOutcome>((resolve) => {
             state.waiters.push({ revision, fields, resolve })
         })
@@ -221,8 +255,11 @@ export function useTaskPanelPersistence(options: UseTaskPanelPersistenceOptions)
             while (state.pending) {
                 const snapshot = state.pending
                 const snapshotRevisions = state.pendingRevisions ?? {}
+                state.sending = snapshot
+                state.sendingForm = state.pendingForm
                 state.pending = null
                 state.pendingRevisions = null
+                state.pendingForm = {}
                 const scope = options.panelGeneration.value
                 const stillCurrent = () => scope === options.panelGeneration.value && id === options.getTaskId()
                 // DEV-92: capture the lifecycle before the request; if the
@@ -243,7 +280,12 @@ export function useTaskPanelPersistence(options: UseTaskPanelPersistenceOptions)
                     const updated = await options.apiClient.updateTask(id, request)
                     const lifecycleFlipped = deletedBeforeSave !== isDeletedTask(options.task)
                     if (stillCurrent() && !lifecycleFlipped) {
-                        applyServerTask(updated, Object.keys(snapshot))
+                        // A value queued without the form (a shortcut) counts as shown
+                        // with what this answer puts there, not as a later edit.
+                        const edited = changedInForm(state.pendingForm)
+                        const unedited = Object.keys(state.pendingForm).filter((field) => !edited.includes(field))
+                        applyServerTask(updated, Object.keys(snapshot), state.sendingForm)
+                        Object.assign(state.pendingForm, formValues(unedited))
                         options.emit('updated', updated)
                     }
                     outcome = { ok: true, stale: !stillCurrent() || lifecycleFlipped }
@@ -253,7 +295,7 @@ export function useTaskPanelPersistence(options: UseTaskPanelPersistenceOptions)
                     const refusedAsStale = (error as { status?: number } | null)?.status === 409
                     if (!stale && refusedAsStale && conflictRetries < 1) {
                         conflictRetries += 1
-                        const retry = await reconcileStaleSave(id, snapshot, stillCurrent)
+                        const retry = await reconcileStaleSave(id, snapshot, state, stillCurrent)
                         if (retry && Object.keys(retry).length) {
                             // Resend what did not clash, ahead of newer edits;
                             // its waiters settle with the retried request.
@@ -264,6 +306,7 @@ export function useTaskPanelPersistence(options: UseTaskPanelPersistenceOptions)
                             const retried: Record<string, number> = {}
                             for (const field of Object.keys(retry)) retried[field] = snapshotRevisions[field] ?? 0
                             state.pendingRevisions = { ...retried, ...queued.pendingRevisions }
+                            state.pendingForm = { ...formValues(Object.keys(retry)), ...queued.pendingForm }
                             settled = Object.fromEntries(
                                 Object.entries(snapshotRevisions).filter(([field]) => !(field in retry)),
                             )
@@ -278,6 +321,8 @@ export function useTaskPanelPersistence(options: UseTaskPanelPersistenceOptions)
             }
         } finally {
             state.running = false
+            state.sending = {}
+            state.sendingForm = {}
             activeSaves.value -= 1
             if (state.pending && saveQueues.get(id) === state) void flushSaveQueue(id)
         }
@@ -286,14 +331,17 @@ export function useTaskPanelPersistence(options: UseTaskPanelPersistenceOptions)
     /**
      * Apply a save response. Fields typed meanwhile in other inputs keep the
      * user's text (DEV-301): the response holds only the saved fields' new
-     * values, since the save's precondition rules out outside changes.
+     * values, since the save's precondition rules out outside changes. So do
+     * saved fields edited since they were queued with `savedForm` (DEV-2194).
      */
-    function applyServerTask(updated: TaskDTO, saved: string[] = []) {
+    function applyServerTask(updated: TaskDTO, saved: string[] = [], savedForm: Record<string, unknown> = {}) {
         const restoreUnsaved = options.preserveUnsaved?.(saved)
+        const editedSince = formValues(changedInForm(savedForm))
         applyTaskSnapshot(options.task, updated)
         options.suppressWatch.value = true
         options.applyTask(updated)
         restoreUnsaved?.()
+        setFormValues(editedSince)
         void nextTick(() => {
             options.suppressWatch.value = false
         })
@@ -307,6 +355,7 @@ export function useTaskPanelPersistence(options: UseTaskPanelPersistenceOptions)
     async function reconcileStaleSave(
         id: string,
         snapshot: Record<string, unknown>,
+        state: SaveQueueState,
         stillCurrent: () => boolean,
     ): Promise<Record<string, unknown> | null> {
         let server: TaskDTO
@@ -317,11 +366,13 @@ export function useTaskPanelPersistence(options: UseTaskPanelPersistenceOptions)
             return null
         }
         if (!stillCurrent()) return null
+        const beforeMerge = formValues(Object.keys(state.pending ?? {}))
         if (options.mergeServerTask) {
             options.mergeServerTask(server)
         } else {
             applyServerTask(server)
         }
+        dropQueued(state, new Set(changedInForm(beforeMerge)))
         options.emit('updated', server)
         if (isDeletedTask(server)) return null
         const retry: Record<string, unknown> = {}
@@ -331,6 +382,27 @@ export function useTaskPanelPersistence(options: UseTaskPanelPersistenceOptions)
             retry[field] = intent === undefined ? snapshot[field] : intent
         }
         return retry
+    }
+
+    /**
+     * DEV-2194: edits queued behind a refused save don't overwrite the outside
+     * change either: fields now in conflict, and `replaced` ones, put back by
+     * the user, so that the form took the outside value.
+     */
+    function dropQueued(state: SaveQueueState, replaced: Set<string>) {
+        const dropped: Record<string, number> = {}
+        const pending: Record<string, unknown> = {}
+        for (const [field, value] of Object.entries(state.pending ?? {})) {
+            if (isHeld(field) || replaced.has(field)) dropped[field] = state.pendingRevisions?.[field] ?? 0
+            else pending[field] = value
+        }
+        if (!Object.keys(dropped).length) return
+        const kept = <T>(values: Record<string, T>) =>
+            Object.fromEntries(Object.entries(values).filter(([field]) => !(field in dropped)))
+        state.pending = Object.keys(pending).length ? pending : null
+        state.pendingRevisions = kept(state.pendingRevisions ?? {})
+        state.pendingForm = kept(state.pendingForm)
+        resolveWaiters(state, dropped, { ok: false, stale: false })
     }
 
     /**
@@ -374,10 +446,15 @@ export function useTaskPanelPersistence(options: UseTaskPanelPersistenceOptions)
         options.emit('updated', server)
     }
 
-    /** Value the panel would send for `field` right now, or undefined if unknown. */
+    /**
+     * Value the panel would send for `field` right now, or undefined if unknown.
+     * A form that shows the task's stored value sends that one whole: a title's
+     * outer spaces and a due date's time are not in the edited value (DEV-2194).
+     */
     function currentIntentFor(field: string): unknown {
         switch (field) {
             case 'title':
+                if (options.form.title === options.task.title) return options.task.title
                 return options.form.title.trim()
             case 'status':
                 return options.form.status
@@ -390,6 +467,9 @@ export function useTaskPanelPersistence(options: UseTaskPanelPersistenceOptions)
             case 'assignee':
                 return options.form.assignee.trim() || null
             case 'due_date':
+                if (options.form.due_date === toDateInputValue(options.task.due_date)) {
+                    return options.task.due_date || null
+                }
                 return fromDateInputValue(options.form.due_date)
             case 'effort':
                 return options.form.effort || null
@@ -483,8 +563,22 @@ export function useTaskPanelPersistence(options: UseTaskPanelPersistenceOptions)
         await enqueuePatch(options.task.id, allowed)
     }
 
+    /** `updateField` for a field whose save is queued or running, showing `queued` then (DEV-2194). */
+    const updateSavingField = async (field: string, queued: unknown) => {
+        const [shown] = Object.values(formValues([field]))
+        if (valuesEqual(shown, queued)) return
+        if (['title', 'task_type', 'priority'].includes(field) && !String(shown).trim()) {
+            setFormValues({ [field]: queued })
+            return
+        }
+        await applyPatch({ [field]: currentIntentFor(field) })
+    }
+
     const updateField = async (field: string) => {
         if (!canEdit()) return
+        const queue = saveQueueFor(options.task.id)
+        const savingForm = { ...queue.sendingForm, ...queue.pendingForm }
+        if (field in savingForm) return updateSavingField(field, savingForm[field])
         const patch: Record<string, unknown> = {}
         switch (field) {
             case 'title':
@@ -571,7 +665,10 @@ export function useTaskPanelPersistence(options: UseTaskPanelPersistenceOptions)
         // case-folded configured-label matching and deliberately does
         // NOT strip separators — distinct raw statuses such as "Other" vs
         // "__other__" stay a real, server-judged change.
-        if (completionStatusKey(status) === completionStatusKey(options.task.status)) return
+        // DEV-2194: a status still being saved is the one to compare with.
+        const queue = saveQueueFor(options.task.id)
+        const current = queue.pending?.status ?? queue.sending.status ?? options.task.status
+        if (completionStatusKey(status) === completionStatusKey(current as string)) return
         const outcome = await enqueuePatch(options.task.id, { status })
         if (outcome.ok && !outcome.stale) {
             options.showToast('Status updated')

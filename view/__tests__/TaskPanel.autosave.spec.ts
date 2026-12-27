@@ -344,6 +344,159 @@ describe('TaskPanel autosave queue', () => {
     })
 })
 
+describe('TaskPanel field put back while its save runs (DEV-2194)', () => {
+    const title = 'input[placeholder="Title"]'
+    const due = 'input[aria-label="Due date"]'
+
+    async function open(extra: Record<string, unknown>) {
+        currentTask = task('A-1', 'A-1', extra)
+        const wrapper = panel('A-1')
+        await flushPromises()
+        api.updateTask.mockClear()
+        return wrapper
+    }
+
+    async function edit(wrapper: VueWrapper, selector: string, value?: string) {
+        const input = wrapper.get(selector)
+        if (value !== undefined) await input.setValue(value)
+        await input.trigger('blur')
+        await flushPromises()
+    }
+
+    const shown = (wrapper: VueWrapper, selector: string) => (wrapper.get(selector).element as HTMLInputElement).value
+    const sent = () => api.updateTask.mock.calls.map((call) => call[1])
+
+    /** Holds the next save; the returned function answers it as the server would. */
+    function holdSave() {
+        const held = deferred()
+        api.updateTask.mockImplementationOnce(() => held.promise)
+        return async (patch: Record<string, unknown>) => {
+            currentTask = { ...currentTask, ...patch }
+            held.resolve(JSON.parse(JSON.stringify(currentTask)))
+            await flushPromises()
+        }
+    }
+
+    it.each([
+        ['title', title, { title: 'Plain' }, 'Changed', 'Plain'],
+        ['title with outer spaces', title, { title: '  Plain  ' }, 'Changed', '  Plain  '],
+        ['due date', due, { due_date: '2026-12-30' }, '2026-12-31', '2026-12-30'],
+        ['due date with a time', due, { due_date: '2026-12-30T15:04:05+00:00' }, '2026-12-31', '2026-12-30'],
+        ['empty due date', due, {}, '2026-12-31', ''],
+    ])('saves the old %s again', async (_name, selector, stored, changed, old) => {
+        const field = selector === title ? 'title' : 'due_date'
+        const wrapper = await open(stored)
+        const answer = holdSave()
+        const answerSecond = holdSave()
+        await edit(wrapper, selector, changed)
+        await edit(wrapper, selector, old)
+        // Leaving it once more is no further edit.
+        await edit(wrapper, selector)
+        expect(sent()).toEqual([{ [field]: changed }])
+
+        await answer({ [field]: changed })
+        const restored = { [field]: (stored as Record<string, unknown>)[field] ?? null }
+        expect(sent()).toEqual([{ [field]: changed }, restored])
+        // The first answer doesn't show the first edit again.
+        expect(shown(wrapper, selector)).toBe(old)
+        await edit(wrapper, selector)
+
+        await answerSecond(restored)
+        expect(api.updateTask).toHaveBeenCalledTimes(2)
+        expect(shown(wrapper, selector)).toBe(old)
+    })
+
+    it('saves the old value of a field put back while its save is queued', async () => {
+        const wrapper = await open({ title: 'Plain', due_date: '2026-12-30' })
+        const answer = holdSave()
+        await edit(wrapper, title, 'Changed')
+        await edit(wrapper, due, '2026-12-31')
+        await edit(wrapper, due, '2026-12-30')
+        await answer({ title: 'Changed' })
+        expect(sent()).toEqual([{ title: 'Changed' }, { due_date: '2026-12-30' }])
+        expect(shown(wrapper, due)).toBe('2026-12-30')
+    })
+
+    it.each([
+        ['title', 'Plain', 'Changed'],
+        ['task_type', 'Task', 'Bug'],
+        ['priority', 'Medium', 'High'],
+        ['reporter', 'ann', 'bob'],
+        ['assignee', 'ann', 'bob'],
+        ['effort', '2h', '3h'],
+        ['description', 'Old', 'New'],
+        ['sprints', [1], [1, 2]],
+        ['releases', [1], []],
+    ])('saves %s put back', async (field, old, changed) => {
+        const wrapper = await open({ [field]: old })
+        const vm = wrapper.vm as any
+        const answer = holdSave()
+        vm.form[field] = changed
+        void vm.onFieldBlurBase(field)
+        await flushPromises()
+        vm.form[field] = old
+        void vm.onFieldBlurBase(field)
+        await flushPromises()
+        await answer({ [field]: changed })
+        expect(sent()).toEqual([{ [field]: changed }, { [field]: old }])
+        expect(vm.form[field]).toEqual(old)
+    })
+
+    it('saves the old status picked again', async () => {
+        const wrapper = await open({})
+        const vm = wrapper.vm as any
+        const answer = holdSave()
+        void vm.updateStatus('Done')
+        void vm.updateStatus('Open')
+        await answer({ status: 'Done' })
+        expect(sent()).toEqual([{ status: 'Done' }, { status: 'Open' }])
+        expect(vm.form.status).toBe('Open')
+    })
+
+    it('sends nothing more for a field left as it is while its save runs', async () => {
+        const wrapper = await open({ title: 'Plain' })
+        const answer = holdSave()
+        await edit(wrapper, title, 'Changed')
+        await edit(wrapper, title)
+        await answer({ title: 'Changed' })
+        await edit(wrapper, title)
+        expect(sent()).toEqual([{ title: 'Changed' }])
+    })
+
+    it('keeps text typed into the field when its save is answered', async () => {
+        const wrapper = await open({ title: 'Plain' })
+        const answer = holdSave()
+        await edit(wrapper, title, 'Changed')
+        await wrapper.get(title).setValue('Plain')
+        await answer({ title: 'Changed' })
+        expect(shown(wrapper, title)).toBe('Plain')
+        await edit(wrapper, title)
+        expect(sent()).toEqual([{ title: 'Changed' }, { title: 'Plain' }])
+    })
+
+    it('goes back to the value being saved when the title is emptied', async () => {
+        const wrapper = await open({ title: 'Plain' })
+        const answer = holdSave()
+        await edit(wrapper, title, 'Changed')
+        await edit(wrapper, title, ' ')
+        expect(shown(wrapper, title)).toBe('Changed')
+        await answer({ title: 'Changed' })
+        expect(sent()).toEqual([{ title: 'Changed' }])
+    })
+
+    it('saves the old value after the first save fails', async () => {
+        const wrapper = await open({ title: 'Plain' })
+        const failing = deferred()
+        api.updateTask.mockImplementationOnce(() => failing.promise)
+        await edit(wrapper, title, 'Changed')
+        await edit(wrapper, title, 'Plain')
+        failing.reject(new Error('save failed'))
+        await flushPromises()
+        expect(sent()).toEqual([{ title: 'Changed' }, { title: 'Plain' }])
+        expect(shown(wrapper, title)).toBe('Plain')
+    })
+})
+
 describe('TaskPanel nullable clears', () => {
     it('clears due_date, effort, description, reporter, and assignee with explicit null', async () => {
         currentTask = task('A-1', 'A-1', {

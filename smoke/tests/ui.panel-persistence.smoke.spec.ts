@@ -228,4 +228,58 @@ describe('UI task panel persistence contract', () => {
             await workspace.dispose();
         }
     });
+
+    it('stores the old title and due date put back while their save runs (DEV-2194)', async () => {
+        const workspace = await SmokeWorkspace.create();
+        try {
+            const { id } = await workspace.addTask('Plain', { args: ['--project=PPB', '--due=2030-01-02T15:04:05Z'] });
+            const stored = await workspace.readTaskYaml(id);
+            const dueLine = stored.split('\n').find((line) => line.startsWith('due_date:'))!;
+            expect(dueLine).toContain('15:04:05');
+            const server = await startLotarServer(workspace);
+            try {
+                await withPage(`${server.url}/task/${id}`, async (page) => {
+                    const panel = page.locator('.task-panel');
+                    const title = panel.locator('input[placeholder="Title"]');
+                    const due = panel.getByLabel('Due date', { exact: true });
+                    await expect.poll(() => title.inputValue(), { timeout: 15_000 }).toBe('Plain');
+                    const oldDay = await due.inputValue();
+
+                    for (const [input, changed, old] of [
+                        [title, 'Changed', 'Plain'],
+                        [due, '2030-01-09', oldDay],
+                    ] as const) {
+                        let release = () => {};
+                        const held = new Promise<void>((resolve) => (release = resolve));
+                        let requests = 0;
+                        let answers = 0;
+                        await page.route('**/api/tasks/update', async (route) => {
+                            requests += 1;
+                            if (requests === 1) await held;
+                            const response = await route.fetch();
+                            await route.fulfill({ response });
+                            answers += 1;
+                        });
+                        await input.fill(changed);
+                        await input.blur();
+                        await expect.poll(() => requests).toBe(1);
+                        await input.fill(old);
+                        await input.blur();
+                        release();
+                        await expect.poll(() => answers, { timeout: 10_000 }).toBe(2);
+                        await page.unroute('**/api/tasks/update');
+                        expect(await input.inputValue()).toBe(old);
+                    }
+
+                    const yaml = await workspace.readTaskYaml(id);
+                    expect(yaml).toContain('title: Plain');
+                    expect(yaml).toContain(dueLine);
+                });
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
 });

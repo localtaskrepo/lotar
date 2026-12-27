@@ -1,11 +1,11 @@
 title: 'Insights: with a tag filter on the page, a click on another tag row drops that filter and lists too many tickets'
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T23:21:02.767367+00:00
-modified: 2026-12-28T00:38:54.946385+00:00
+modified: 2026-12-28T00:43:30.404116+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -62,6 +62,19 @@ comments:
   author: automation
   text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
   job: job-20261227T233939.502Z-48
+- date: 2026-12-28T00:43:20.232885+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `6b0da176b` against `main` (`c4a65d655`, which already has DEV-2184 and DEV-2189). Main hasn't changed the touched files since the branch, and the diff touches nothing the ticket didn't ask for.
+    - Done when: in my own browser run (scratch project, tickets tagged `guide`, `ui`, `guide`+`ui`, `guide`+`ui-kit`), with `tags:guide` on Insights, Planning shows `ui 1`. Clicking it opens `?q=tag:/^ui$/&tags=guide&has=open` with exactly TAGS-3. The fix agent's 12 before/after screenshots show the same.
+    - How it works: `tag:/re/` becomes a field-scoped pattern in `useFilterGrammar.ts` and `search_syntax.rs`. `text_search.rs` matches the pattern against each tag separately, so `^ui$` means the whole tag. The pattern is case-insensitive, so it agrees with DEV-2184's case-folded tag counts. `lotar list 'tags:guide' '-tag:/^ui$/'` leaves out TAGS-3 as it should.
+    - DEV-2190 (`=ui`, now Merging): `addFilter` strips the leading `=`, so the two fixes work together.
+    - The new smoke test fails on the old build, per the fix agent; I didn't rerun it on the old build.
+    - Reran: `npx vitest run --config view/vitest.config.ts` for ProjectInsights, useFilterGrammar and FilterBar (357 passed); `cargo nextest … test(/search_syntax/)` (6 passed); `npm run build:smoke` plus `smoke/tests/ui.insights.smoke.spec.ts` (9 passed); `npm run lint` passed; `npm run test:changed` (33 passed).
+    - `worktree.ts create` ran without errors. No findings and no tickets filed.
+  job: job-20261228T003851.213Z-19
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa3c41fa8c6a565dda345b03b2cccf205c66aac0dbf207f44fd11f11feac95c1a
 - attachment: tag-row-list-after-dark-1440.188a7efb01a20b07f03c46613c97f185.png
@@ -155,4 +168,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad0d9b68981be2fd08e83a3c1e3ac71eec14d6664c52f32881bdd84d3565fd2a1
+- at: 2026-12-28T00:43:30.093416+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, ui, spare
+    new: health, ui, spare, review-passed
+- at: 2026-12-28T00:43:30.404116+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, ui, spare, review-passed
+    new: health, ui, spare
 fix_provider: claude

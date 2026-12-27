@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T23:09:02.752306+00:00
-modified: 2026-12-27T23:30:25.567749+00:00
+modified: 2026-12-28T00:52:33.191705+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -63,6 +63,36 @@ comments:
       reason: 0 open tasks
     next: Merge agent/DEV-2193
   job: job-20261227T231915.473Z-13
+- date: 2026-12-28T00:52:29.697813+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2193` is in `main`.
+
+    - Rebased `agent/DEV-2193` onto `main` (`c161ed22386b`): `05cf06e9dcd7`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 26 min on `05cf06e9dcd7`: https://github.com/localtaskrepo/lotar/actions/runs/52193657513
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2193` onto `main` (`c4a65d65578c`): `90bdd90d26b3`
+    - The CI run passed on `05cf06e9dcd7`, and the rebase onto `main` was clean: `90bdd90d26b3` landed without a new run
+    - Fast-forwarded `main` to `90bdd90d26b3`
+    - Amended the pending `.tasks` changes into the merged commit: `815b9bec9465`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[letter-case:done-status]`
+  report:
+    commits:
+    - hash: 815b9bec9
+      what: DEV-2193 A ticket saved as örs counts as open where the done status is Örs
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52193657513, on `05cf06e9dcd7` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52193657513, on `05cf06e9dcd7` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52193657513, on `05cf06e9dcd7` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9a7ff80e80f86a089ec4a16475a221914c3eb26cf6b346197af2436581f26f65
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acb616eed98ebab2c82a6fab4b5b864bd6c4c9a1058373f2f5dde834097426498
@@ -79,6 +109,7 @@ description: |-
 tags:
 - health
 - spare
+- live-pending
 custom_fields:
   finding: letter-case:done-status
 history:
@@ -146,4 +177,10 @@ history:
   - field: tags
     old: health, spare, review-passed
     new: health, spare
+- at: 2026-12-28T00:52:33.191705+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, live-pending
 fix_provider: claude
