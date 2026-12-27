@@ -1,11 +1,11 @@
 title: lotar init prints validation warnings and errors with the sign twice (⚠️  ⚠️, ❌ ❌)
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T00:37:14.876552+00:00
-modified: 2026-12-27T01:55:51.741413+00:00
+modified: 2026-12-27T02:13:21.324778+00:00
 effort: 2.25pt
 relationships:
   depends_on:
@@ -15,6 +15,7 @@ relationships:
   - DEV-1945
   - DEV-1941
   - DEV-1943
+  - DEV-1523
 comments:
 - date: 2026-12-27T01:40:29.132219+00:00
   author: claude
@@ -70,9 +71,45 @@ comments:
     **DEV-1945 builds on this branch: nothing to do here.**
 
     - `agent/DEV-1945` (`39dbd269c`) reuses `render_finding` for `config set` and sits on `bd2d7a699`.
+- date: 2026-12-27T02:09:20.524298+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1937` is in `main`.
+
+    - Rebase onto `main` changed nothing (`bd2d7a699db8`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `bd2d7a699db8`: https://github.com/localtaskrepo/lotar/actions/runs/52040989708
+    - Fast-forwarded `main` to `bd2d7a699db8`
+    - Amended the pending `.tasks` changes into the merged commit: `aa565200df31`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: aa565200d
+      what: DEV-1937 lotar init prints validation warnings and errors with the sign twice (⚠️  ⚠️, ❌ ❌)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52040989708'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52040989708'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52040989708'
+- date: 2026-12-27T02:11:18.817026+00:00
+  author: automation
+  text: DEV-1937 is on main (`@localtaskrepo/lotar` at `aa565200d`, `step lotar` at `aa565200d`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: aa565200df319888e52dac94348ceaad4b89f452
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac5725bec8a825769c3dd7a12932a9e8b635f55177e576a24f8b4465873e8525f
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae73b819fc8aae2c75368e94a48ba7b994b3f371b918eb8051e08e34d9874cbc2
+releases:
+- 34
 description: |-
   `lotar init` prints each config warning and error with its sign twice, `⚠️  ⚠️  default_status: …` and `❌ ❌ members: …`. `lotar config validate` prints one sign. Found in the review of DEV-1933 with its branch build.
 
@@ -89,7 +126,7 @@ description: |-
 tags:
 - cli
 - spare
-- job-paused
+- live-pending
 history:
 - at: 2026-12-27T00:37:33.668677+00:00
   actor: claude
@@ -181,4 +218,38 @@ history:
   - field: tags
     old: cli, spare
     new: cli, spare, job-paused
+- at: 2026-12-27T02:09:21.702171+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, spare, job-paused
+    new: cli, spare, live-pending
+- at: 2026-12-27T02:11:18.062943+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T02:11:19.478144+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T02:11:20.520039+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-pending
+    new: cli, spare, live-closing
+- at: 2026-12-27T02:11:21.918461+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T02:13:21.324778+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, spare, live-closing
+    new: cli, spare, live-pending
 fix_provider: claude

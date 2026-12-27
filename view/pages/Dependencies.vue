@@ -70,16 +70,12 @@
             <select
               class="input toolbar-select"
               aria-label="Sort tasks"
-              :value="filter.sort_by || 'modified'"
+              :value="activeSort"
               @change="setSort(($event.target as HTMLSelectElement).value)"
             >
-              <option value="id">ID</option>
-              <option value="title">Title</option>
-              <option value="priority">Priority</option>
-              <option value="status">Status</option>
-              <option value="due">Due date</option>
-              <option value="created">Created</option>
-              <option value="modified">Updated</option>
+              <option v-for="option in sortOptions" :key="option.value" :value="option.value">
+                {{ option.label }}
+              </option>
             </select>
           </label>
           <UiButton
@@ -266,6 +262,8 @@ import { useFilterOptions } from '../composables/useFilterOptions'
 import { useSprints, useSprintFilterOptions } from '../composables/useSprints'
 import { useReleaseFilterOptions, useReleases } from '../composables/useReleases'
 import { useSse } from '../composables/useSse'
+import { normalizeSortBy, type TaskSortBuiltin } from '../utils/taskSort'
+import { fieldLabels } from '../utils/text'
 
 const { projectName, projectLabel } = useProjectNames()
 const route = useRoute(),
@@ -378,6 +376,48 @@ const {
   members,
   versionFields,
 } = useConfig()
+const SORT_LABELS: Record<TaskSortBuiltin, string> = {
+  id: 'ID',
+  title: 'Title',
+  priority: 'Priority',
+  status: 'Status',
+  due: 'Due date',
+  created: 'Created',
+  modified: 'Updated',
+  assignee: 'Assignee',
+  reporter: 'Reporter',
+  type: 'Type',
+  project: 'Project',
+  effort: 'Effort',
+  tags: 'Tags',
+  sprints: 'Sprints',
+  releases: 'Releases',
+  relevance: 'Best match',
+}
+const OFFERED_SORTS: TaskSortBuiltin[] = ['id', 'title', 'priority', 'status', 'due', 'created', 'modified']
+/** The sort as an option value: field names ignore case, a key the server refuses stays as written. */
+const activeSort = computed(() => {
+  const raw = filter.value.sort_by || 'modified'
+  const sort = normalizeSortBy(raw) ?? raw
+  const offered = customFields.value.find((name) => `custom:${name}`.toLowerCase() === sort.toLowerCase())
+  return offered === undefined ? sort : `custom:${offered}`
+})
+/** The usual sorts, the project's custom fields, and the active sort when it is neither. */
+const sortOptions = computed(() => {
+  const active = activeSort.value
+  const fields = new Set(customFields.value)
+  if (active.startsWith('custom:')) fields.add(active.slice('custom:'.length))
+  const options = [
+    ...OFFERED_SORTS.map((value) => ({ value: value as string, label: SORT_LABELS[value] })),
+    ...[...fieldLabels(fields, Object.values(SORT_LABELS))].map(([name, label]) => ({
+      value: `custom:${name}`,
+      label,
+    })),
+  ]
+  if (options.some((option) => option.value === active)) return options
+  const label = Object.entries(SORT_LABELS).find(([key]) => key === active)?.[1] ?? active
+  return [...options, { value: active, label }]
+})
 const { sprints, refresh: refreshSprints } = useSprints()
 const sprintOptions = useSprintFilterOptions(sprints)
 const { releases: releaseList } = useReleases()

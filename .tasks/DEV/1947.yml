@@ -1,15 +1,17 @@
 title: lotar sprint add 2 --select puts ticket 2 and the found tickets into the active sprint instead of sprint 2
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T01:54:26.427425+00:00
-modified: 2026-12-27T01:56:30.807281+00:00
+modified: 2026-12-27T02:14:06.092338+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1946
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5e2694836447a496c9f46000a15f45fd39bd01609caa291bd70170767fcb9dc0
 description: |-
   `lotar sprint add 2 --select '<query>'` ignores sprint 2: it takes the `2` as a ticket number, and puts that ticket and the ones the query finds into the active sprint. `move` and `remove` do the same. The command says so only in its result line and exits 0.
 
@@ -60,3 +62,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T02:13:59.681989+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T02:14:06.092338+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5e2694836447a496c9f46000a15f45fd39bd01609caa291bd70170767fcb9dc0

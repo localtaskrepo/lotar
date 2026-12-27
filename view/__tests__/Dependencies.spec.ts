@@ -327,6 +327,43 @@ describe('Unified dependency search and view controls', () => {
         expect(mocks.route.query).not.toHaveProperty('root')
     })
 
+    describe('Sort by', () => {
+        const sortBox = (wrapper: ReturnType<typeof create>) => wrapper.get('select[aria-label="Sort tasks"]')
+        const optionTexts = (wrapper: ReturnType<typeof create>) =>
+            sortBox(wrapper)
+                .findAll('option')
+                .map((option) => option.text())
+        const offered = ['ID', 'Title', 'Priority', 'Status', 'Due date', 'Created', 'Updated', 'Team']
+
+        it.each([
+            ['field:team', 'Team', offered],
+            ['custom:TEAM', 'Team', offered],
+            ['due-date', 'Due date', offered],
+            ['effort', 'Effort', [...offered, 'Effort']],
+            ['best-match', 'Best match', [...offered, 'Best match']],
+            ['field:source_repo', 'Source repo', [...offered, 'Source repo']],
+            ['field:status', 'Status (status)', [...offered, 'Status (status)']],
+            ['nope', 'nope', [...offered, 'nope']],
+        ])('shows the active sort %s as %s', async (sort_by, label, options) => {
+            mocks.route.query = { project: 'DEV', sort_by, order: 'asc' }
+            const wrapper = create()
+            await flushPromises()
+            const box = sortBox(wrapper).element as HTMLSelectElement
+            expect(box.selectedOptions[0]?.text).toBe(label)
+            expect(optionTexts(wrapper)).toEqual(options)
+        })
+
+        it('sorts by a custom field of the project', async () => {
+            const wrapper = create()
+            await flushPromises()
+            expect(optionTexts(wrapper)).toEqual(offered)
+            await sortBox(wrapper).setValue('custom:team')
+            await flushPromises()
+            expect(mocks.route.query.sort_by).toBe('custom:team')
+            expect(wrapper.getComponent(DependencyGraph).props('sortBy')).toBe('custom:team')
+        })
+    })
+
     it('allows independent kinds, including hierarchy without dependencies and explicitly no relationships', async () => {
         const wrapper = create()
         await flushPromises()
