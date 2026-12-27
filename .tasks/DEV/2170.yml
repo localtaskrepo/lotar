@@ -1,15 +1,52 @@
 title: 'lotar push: an issue GitHub or Jira refuses, or a rate limit, blocks every later push and pull until a file is edited by hand'
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
+assignee: '@review'
 created: 2026-12-27T21:52:51.998577+00:00
-modified: 2026-12-27T21:52:53.230913+00:00
+modified: 2026-12-27T22:00:17.112840+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-2167
   - DEV-1984
+comments:
+- date: 2026-12-27T22:00:05.794435+00:00
+  author: claude
+  text: |-
+    A push that GitHub or Jira refuses, or that hits a rate limit, no longer blocks later pushes and pulls. Nothing has to be edited by hand.
+
+    - **Refused create** (HTTP 400, 401, 403, 404, 410, 422, 429): that ticket fails with the server's message, the others go on, and the next push tries it again.
+    - **Rate limit**: the push stops at that ticket and sends nothing more. The message appears once, and earlier issues stay linked and in the report. The run exits 1 as `partial`.
+    - **Unclear failures** (5xx, 408, any other status, a dropped connection, no issue number) still keep the entry and block, as before.
+    - The code decides by HTTP status (`RequestError::refused` in `client.rs`), not by text.
+    - Beyond the ticket: the stop also covers limits hit by lookups (milestones, Jira issue types), by the status change after a create, and in a dry run. Otherwise the push would send more requests while limited.
+    - If more than five tickets failed before the limit, the limit is listed first. Only five failures are shown, so it would have been cut off.
+    - Tests: `tests/common/sync_push_refusals.rs` for GitHub and Jira, and one CLI test in `dev300_cli_sync_followups_test.rs`. The refusal and rate-limit tests failed before the fix. The 500 test is unchanged and passes.
+    - `docs/help/sync.md` and `docs/developers/sync.md` are updated.
+    - No overlap with `main` or with running threads.
+  report:
+    commits:
+    - hash: f766355b8
+      what: push drops the entry of a refused create and stops at a rate limit
+    checks:
+    - command: npm run lint (its parts, run in parallel)
+      result: passed
+    - command: cargo nextest run -E 'test(/sync/) | test(/^dev300_cli/) | test(/docs/) | test(/help/)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    - command: push against the real GitHub or Jira
+      result: not_run
+      reason: tested with local fake servers
+    next: Review on another model, then merge
+  job: job-20261227T215322.982Z-1
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae9412a63e13f172491d04e55cc067e5282fbb362b06cb55d8af57c50b0f2617b
 description: |-
   When GitHub or Jira refuses to create an issue during `lotar push`, lotar keeps an entry in `.tasks/.sync-pending.json` as if it couldn't tell whether the issue exists. Every later push and pull of the whole project then fails with "Indeterminate sync creation" until someone edits that file by hand. At a rate limit, the push also goes on sending creates and leaves one such entry for each remaining ticket.
 
@@ -46,18 +83,97 @@ description: |-
 
   ## Done when
 
-  - [ ] A create answered with HTTP 400, 401, 403, 404, 410, 422 or 429 leaves no entry in `.sync-pending.json`. The ticket counts as failed with the server's message, without the "Indeterminate" text, and the next push tries it again
-  - [ ] After such a refusal that is no rate limit, the push goes on with the other tickets, as today
-  - [ ] A rate limit (429, or a 403 that `send_json_request` already recognises as one) stops the push at that ticket: no further request is sent, the message appears once, and the tickets not reached get no entry. It wins over the rule above. The same holds when the limit is hit while updating or reading a linked issue
-  - [ ] Results and entries from before the limit are kept: created issues stay linked, the report is written, and the run exits 1 as `partial`
-  - [ ] Every other failure still keeps the entry and blocks, as today: 5xx, 408, any other status, a timeout, a dropped connection, a success answer without a readable issue number
-  - [ ] The code tells these apart by HTTP status, not by message text
-  - [ ] If removing the entry fails, the run stops and the entry stays, as on pull
-  - [ ] Tests for GitHub and Jira, failing first: a 422, a rate limit with several tickets, and a 500 that still blocks (`push_create_failure_leaves_indeterminate_pending_link` covers the 500 and stays)
-  - [ ] `docs/help/sync.md` and `docs/developers/sync.md` say the same as the code
+  - [x] A create answered with HTTP 400, 401, 403, 404, 410, 422 or 429 leaves no entry in `.sync-pending.json`. The ticket counts as failed with the server's message, without the "Indeterminate" text, and the next push tries it again
+  - [x] After such a refusal that is no rate limit, the push goes on with the other tickets, as today
+  - [x] A rate limit (429, or a 403 that `send_json_request` already recognises as one) stops the push at that ticket: no further request is sent, the message appears once, and the tickets not reached get no entry. It wins over the rule above. The same holds when the limit is hit while updating or reading a linked issue
+  - [x] Results and entries from before the limit are kept: created issues stay linked, the report is written, and the run exits 1 as `partial`
+  - [x] Every other failure still keeps the entry and blocks, as today: 5xx, 408, any other status, a timeout, a dropped connection, a success answer without a readable issue number
+  - [x] The code tells these apart by HTTP status, not by message text
+  - [x] If removing the entry fails, the run stops and the entry stays, as on pull
+  - [x] Tests for GitHub and Jira, failing first: a 422, a rate limit with several tickets, and a 500 that still blocks (`push_create_failure_leaves_indeterminate_pending_link` covers the 500 and stays)
+  - [x] `docs/help/sync.md` and `docs/developers/sync.md` say the same as the code
+tags:
+- spare
 history:
 - at: 2026-12-27T21:52:53.230913+00:00
   actor: claude
   changes:
   - field: effort
     new: 2.28pt
+- at: 2026-12-27T21:53:21.757500+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-27T21:53:21.959525+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T21:53:38.293538+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T21:53:39.949380+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae9412a63e13f172491d04e55cc067e5282fbb362b06cb55d8af57c50b0f2617b
+- at: 2026-12-27T22:00:03.325616+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T22:00:03.566119+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T22:00:03.862796+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T22:00:04.195690+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T22:00:04.432764+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T22:00:04.702646+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T22:00:04.946677+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T22:00:05.267913+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T22:00:05.617775+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T22:00:17.112840+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

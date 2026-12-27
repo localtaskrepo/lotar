@@ -1,7 +1,7 @@
 use crate::cli::handlers::CommandHandler;
 use crate::errors::LoTaRResult;
 use crate::output::{OutputFormat, OutputRenderer};
-use crate::services::task_field_diff::{FieldChange, attached_changes, field_changes};
+use crate::services::task_field_diff::{FieldChange, archive_change, attached_changes, field_changes, moved_from_change, moved_to_change};
 use crate::storage::identity::aliases_match;
 use crate::storage::layout::{RelativeTask, parse_relative};
 use crate::storage::task::{Task, parse_task_yaml_tolerant};
@@ -257,22 +257,17 @@ fn pair_moved_files(files: impl Iterator<Item = ChangedTicket>) -> Vec<ChangedTi
 /// The changes to list for a ticket. `earlier` looks up an ID the ticket had
 /// before a move.
 fn ticket_changes(ticket: &ChangedTicket, earlier: &dyn Fn(&str) -> EarlierId) -> Vec<FieldChange> {
-    let set = |field, value: Value| FieldChange { field, old: Value::Null, new: value };
     let base = ticket.base.as_ref();
     let Some(current) = &ticket.current else {
         return base.map(|_| FieldChange::deleted()).into_iter().chain(unreadable_change(base, None)).collect();
     };
     // Only what the file's place says is known.
     let Some(task) = &current.task else {
-        return archive_change(base, current).into_iter().chain(unreadable_change(base, Some(current))).collect();
+        return archive_change(base.is_some_and(|base| base.archived), current.archived).into_iter().chain(unreadable_change(base, Some(current))).collect();
     };
 
     // A redirect has none of the ticket's fields; they are on the new ID.
-    if let Some(target) = current.moved_to()
-        && base.and_then(Version::moved_to) != Some(target)
-    {
-        let old = base.and_then(Version::moved_to).map_or(Value::Null, Value::from);
-        let moved = FieldChange { field: "moved_to", old, new: Value::from(target) };
+    if let Some(moved) = moved_to_change(base.and_then(|base| base.task.as_ref()), task) {
         return std::iter::once(moved).chain(unreadable_change(base, Some(current))).collect();
     }
 
@@ -281,8 +276,7 @@ fn ticket_changes(ticket: &ChangedTicket, earlier: &dyn Fn(&str) -> EarlierId) -
     let mut changes = Vec::new();
     let mut origin = None;
     if let Some(base) = ticket_base {
-        let gained = base.task.as_ref().and_then(|base| moved_from.iter().rev().find(|id| !base.moved_from.contains(id)));
-        changes.extend(gained.map(|id| set("moved_from", Value::from(id.as_str()))));
+        changes.extend(base.task.as_ref().and_then(|base| moved_from_change(base, task)));
     } else {
         // The ID is new in the range, or was a redirect: compare with the
         // ticket under the ID it had at the start of the range.
@@ -305,12 +299,12 @@ fn ticket_changes(ticket: &ChangedTicket, earlier: &dyn Fn(&str) -> EarlierId) -
                 }
             }
         }
-        changes.extend(is_new.then(|| set("created", Value::from(task.title.as_str()))));
-        changes.extend(from.map(|id| set("moved_from", Value::from(id.as_str()))));
+        changes.extend(is_new.then(|| FieldChange { field: "created", old: Value::Null, new: Value::from(task.title.as_str()) }));
+        changes.extend(from.map(|id| FieldChange::moved_from(id)));
     }
 
     let previous = ticket_base.or(origin.as_deref());
-    changes.extend(archive_change(previous, current));
+    changes.extend(archive_change(previous.is_some_and(|previous| previous.archived), current.archived));
     match previous.map(|previous| &previous.task) {
         Some(Some(previous)) => {
             changes.extend(field_changes(previous, task));
@@ -320,16 +314,6 @@ fn ticket_changes(ticket: &ChangedTicket, earlier: &dyn Fn(&str) -> EarlierId) -
         None => changes.extend(task.deleted_at.is_some().then(FieldChange::deleted)),
     }
     changes
-}
-
-/// Whether the file moved into or out of the archive.
-fn archive_change(previous: Option<&Version>, current: &Version) -> Option<FieldChange> {
-    let field = match (previous.is_some_and(|previous| previous.archived), current.archived) {
-        (false, true) => "archived",
-        (true, false) => "unarchived",
-        _ => return None,
-    };
-    Some(FieldChange { field, old: Value::Null, new: Value::Bool(true) })
 }
 
 /// The sides on which the ticket's file is there but can't be read: `true`

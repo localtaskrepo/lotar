@@ -1,11 +1,10 @@
 title: 'Automation docs: taking an archived ticket out of a sprint with --force-archived runs its rules, the docs say nothing fires'
-status: Merging
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T19:12:27.483359+00:00
-modified: 2026-12-27T21:39:31.079344+00:00
+modified: 2026-12-27T21:56:40.613434+00:00
 effort: 1.65pt
 relationships:
   depends_on:
@@ -13,6 +12,7 @@ relationships:
   related:
   - DEV-2147
   - DEV-2158
+  - DEV-1523
 comments:
 - date: 2026-12-27T21:36:44.163512+00:00
   author: claude
@@ -61,9 +61,48 @@ comments:
       result: not_run
       reason: merge runs them
   job: job-20261227T213655.027Z-21
+- date: 2026-12-27T21:53:06.585771+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2157` is in `main`.
+
+    - Rebased `agent/DEV-2157` onto `main` (`9016ed2fc36b`): `2803abae7a3a`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `2803abae7a3a`: https://github.com/localtaskrepo/lotar/actions/runs/52175490701
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-2157` onto `main` (`2a54170d0282`): `4bd7aa279113`
+    - The CI run passed on `2803abae7a3a`, and the rebase onto `main` was clean: `4bd7aa279113` landed without a new run
+    - Fast-forwarded `main` to `4bd7aa279113`
+    - Amended the pending `.tasks` changes into the merged commit: `e8429c756a77`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: e8429c756
+      what: 'DEV-2157 Automation docs: taking an archived ticket out of a sprint with --force-archived runs its rules, the docs say nothing fires'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52175490701, on `2803abae7a3a` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52175490701, on `2803abae7a3a` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52175490701, on `2803abae7a3a` before a clean rebase'
+- date: 2026-12-27T21:56:29.039578+00:00
+  author: automation
+  text: DEV-2157 is on main (`@localtaskrepo/lotar` at `e8429c756`, `step lotar` at `e8429c756`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: e8429c756a775fa4cb425f72e559f119a6608cb6
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab3c61354e4e3c3f12bd6effcc011583b15336830b890c5971b45f3374673d4d2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaf63641c580a782824669f8c0e7f0189cabf47f0bc1910867ac628f385ee1ed8
+releases:
+- 34
 description: |-
   `docs/help/automation.md` (the paragraph DEV-2147 adds after "The sprint and release events skip tasks…") says taking a deleted or archived task out of a sprint fires nothing. The code fires the rules for an archived task when the global `--force-archived` flag (REST `?force_archived=true`, MCP `force_archived: true`) is set: `fire_sprint_changed` in `crates/lotar-tasks/src/services/sprint_assignment.rs` skips only the tasks `ensure_task_assignable` refuses, and the force guard lets archived ones through.
 
@@ -151,5 +190,44 @@ history:
     new: '@merge'
   - field: tags
     old: automation, docs, spare, review-passed
+    new: automation, docs, spare
+- at: 2026-12-27T21:53:07.822997+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: automation, docs, spare
+    new: automation, docs, spare, live-pending
+- at: 2026-12-27T21:56:28.608114+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T21:56:29.568881+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T21:56:30.579560+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: automation, docs, spare, live-pending
+    new: automation, docs, spare, live-closing
+- at: 2026-12-27T21:56:32.097208+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T21:56:40.241712+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T21:56:40.613434+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: automation, docs, spare, live-closing
     new: automation, docs, spare
 fix_provider: claude

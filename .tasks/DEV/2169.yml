@@ -1,15 +1,32 @@
 title: Relationship graph filter project:delt gives an empty graph instead of DELT's
-status: Todo
+status: Blocked
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T21:52:14.235160+00:00
-modified: 2026-12-27T21:52:45.559454+00:00
+modified: 2026-12-27T22:01:16.764732+00:00
 effort: 2.28pt
 relationships:
+  depends_on:
+  - DEV-2166
   related:
   - DEV-2166
+comments:
+- date: 2026-12-27T22:01:09.595884+00:00
+  author: claude
+  text: |-
+    Waits for DEV-2166, which is reviewed and being merged. No code changed yet.
+
+    - **Why:** the fix reuses `named_scope` in `crates/lotar-tasks/src/services/relationships/check.rs`, which is only on `agent/DEV-2166` (`7a186f365`), not on main. Copying it here would put two tickets in one review.
+    - **Plan:** in `graph` (`relationships/graph.rs`), turn the filters' project into its real prefix before the config root is picked and tasks are compared. An explicit `project` still wins.
+    - **Found in the code (not run):** the CLI sends `--filter project:delt` as a `query` text, not a `project` key, so the config root lookup never sees it. The fix must cover both forms; added to "Done when".
+    - **Other agents:** no running thread works on these files.
+  report:
+    next: 'When DEV-2166 is on main: rebase, failing test, fix, targeted checks'
+  job: job-20261227T220020.896Z-4
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1c956a1ea917ee42c88927b61f3720e034501fd7b9eab7ab3c8759ec5be0630b
 description: |-
   Found while fixing DEV-2166, which covers the `project` parameter, not the filters.
 
@@ -35,9 +52,14 @@ description: |-
   - [ ] A project that doesn't exist answers as today.
   - [ ] An explicit `project` parameter still wins over the one in the filters.
   - [ ] Failing test first.
+
+  - [ ] Both filter forms work: a `project` key (`{"project":"delt"}`) and the search syntax (`{"query":"project:delt"}`, which is what CLI `--filter` sends).
+  - [ ] Which project is meant follows DEV-2166: exact prefix, then the prefix in another letter case, then the name; also in a workspace nested next to this one. "As today" for an unknown project means an empty graph, not an error.
+  - [ ] `docs/help/mcp-tools.md` and `docs/help/api-quick-reference.md` say the filters take the same spellings.
 tags:
 - backend
 - spare
+- waits
 history:
 - at: 2026-12-27T21:52:15.446993+00:00
   actor: claude
@@ -55,3 +77,37 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T22:00:33.210075+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T22:00:34.405745+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1c956a1ea917ee42c88927b61f3720e034501fd7b9eab7ab3c8759ec5be0630b
+- at: 2026-12-27T22:01:08.627240+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +4 -0 lines
+- at: 2026-12-27T22:01:08.953018+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-2166"]}'
+- at: 2026-12-27T22:01:09.383024+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, spare
+    new: backend, spare, waits
+- at: 2026-12-27T22:01:16.764732+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+fix_provider: claude

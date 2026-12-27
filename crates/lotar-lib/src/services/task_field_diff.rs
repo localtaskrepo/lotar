@@ -18,6 +18,34 @@ impl FieldChange {
     pub fn deleted() -> Self {
         Self { field: "deleted", old: Value::Null, new: Value::Bool(true) }
     }
+
+    /// A move, on the new ID; `id` is the one it had before.
+    pub fn moved_from(id: &str) -> Self {
+        Self { field: "moved_from", old: Value::Null, new: Value::from(id) }
+    }
+}
+
+/// Whether the file moved into or out of the archive.
+pub fn archive_change(was_archived: bool, is_archived: bool) -> Option<FieldChange> {
+    let field = match (was_archived, is_archived) {
+        (false, true) => "archived",
+        (true, false) => "unarchived",
+        _ => return None,
+    };
+    Some(FieldChange { field, old: Value::Null, new: Value::Bool(true) })
+}
+
+/// The new ID on the redirect a move leaves behind, when it is new or another
+/// one than before.
+pub fn moved_to_change(prev: Option<&Task>, cur: &Task) -> Option<FieldChange> {
+    let old = prev.and_then(|prev| prev.moved_to.as_deref());
+    let new = cur.moved_to.as_deref()?;
+    (old != Some(new)).then(|| FieldChange { field: "moved_to", old: json!(old), new: Value::from(new) })
+}
+
+/// The newest earlier ID that `prev` didn't have yet.
+pub fn moved_from_change(prev: &Task, cur: &Task) -> Option<FieldChange> {
+    cur.moved_from.iter().rev().find(|id| !prev.moved_from.contains(id)).map(|id| FieldChange::moved_from(id))
 }
 
 /// The changed fields from `prev` to `cur`, in the order both commands list
@@ -47,7 +75,7 @@ pub fn field_changes(prev: &Task, cur: &Task) -> Vec<FieldChange> {
         // Listed by `attached_changes`.
         comments: _,
         references: _,
-        // The changelog lists moves and archiving itself.
+        // Listed by `moved_to_change`, `moved_from_change` and `archive_change`.
         moved_to: _,
         moved_from: _,
         archived: _,

@@ -1,15 +1,45 @@
 title: lotar task history loses the commits before a short ticket was archived
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T21:41:16.066421+00:00
-modified: 2026-12-27T21:51:16.384161+00:00
+modified: 2026-12-27T21:58:13.660847+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-2159
+comments:
+- date: 2026-12-27T21:58:03.490067+00:00
+  author: claude
+  text: |-
+    `lotar task history` keeps the commits from before a short ticket was archived or brought back.
+
+    - **Cause:** as described, git's `--follow` saw no rename. It also took a look-alike ticket's commits for the ticket's own.
+    - **Fix:** `git_history/commits.rs` looks for the ticket's number in its project's folders and archive. The timeline, `history-by-field`, REST history and the time and effort stats read the same list.
+    - **Renamed project or tasks folder, renumbered ticket:** still followed, but only when the `created` time matches (the file name, when a version has none).
+    - **Tests:** 4 new ones in `task_history_git_test.rs`. 3 failed before the fix: the short ticket next to one with the same text, a look-alike ticket, and an archiving split over two commits.
+    - **Speed:** on lotar's own backlog about the same as before (0.5 s against 0.2 to 1.1 s per ticket, 3 tickets timed).
+    - **Not changed:** an archiving that isn't committed yet still shows no history until the commit.
+    - **Overlap:** DEV-2159 (`e04c5665e`) changes the same file; a trial merge with it and with `main` had no conflict. Its tests did not run on the merged result.
+    - `docs/help/history.md` says how far the list goes back.
+  report:
+    commits:
+    - hash: d24ecc4dd
+      what: follow a ticket's commits by its number, not git's rename guess
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: 'cargo nextest: 227 history, move, changelog, stats and timeline tests'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review
+  job: job-20261227T214143.275Z-7
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab337dba3477df92e49e96227e6c4d78c8b246966ee910f6424e4076e67b0bc01
 description: |-
@@ -25,9 +55,9 @@ description: |-
 
   ## Done when
 
-  - [ ] `lotar task history` lists the commits from before the archiving or unarchiving of a short ticket, also when another ticket has the same text, and never another ticket's commits.
-  - [ ] The timeline, `history-by-field` and the stats show them too.
-  - [ ] A failing test comes first.
+  - [x] `lotar task history` lists the commits from before the archiving or unarchiving of a short ticket, also when another ticket has the same text, and never another ticket's commits.
+  - [x] The timeline, `history-by-field` and the stats show them too.
+  - [x] A failing test comes first.
 tags:
 - cli
 - spare
@@ -59,3 +89,18 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab337dba3477df92e49e96227e6c4d78c8b246966ee910f6424e4076e67b0bc01
+- at: 2026-12-27T21:58:03.243259+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +3 -3 lines
+- at: 2026-12-27T21:58:13.660847+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

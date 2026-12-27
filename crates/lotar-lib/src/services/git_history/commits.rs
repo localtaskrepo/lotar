@@ -1,6 +1,8 @@
 //! The commits of a task file and the file at a commit.
 
 use super::*;
+use crate::storage::TaskId;
+use crate::storage::layout::parse_relative;
 
 #[derive(Debug, Serialize, Clone)]
 pub struct FileCommitEvent {
@@ -158,17 +160,32 @@ impl GitHistory {
                 paths.push(path);
             }
         }
+        let present = Self::files_at_commit(repo_root, commit, &paths)?;
+        Ok(paths.into_iter().find(|path| present.contains(path)).map(PathBuf::from))
+    }
+
+    /// The file of the task `id` in `commit`, archived or in any folder of
+    /// its project; `None` when the commit holds none.
+    pub fn task_path_at_commit(repo_root: &Path, tasks_rel: &Path, commit: &str, id: &TaskId) -> Result<Option<PathBuf>, String> {
+        let project = Self::git_path_str(&tasks_rel.join(&id.project));
+        let files = Self::files_at_commit(repo_root, commit, &[project])?;
+        Ok(files.into_iter().map(PathBuf::from).find(|path| {
+            let task = path.strip_prefix(tasks_rel).ok().and_then(parse_relative);
+            task.is_some_and(|task| task.project == id.project && task.number == id.number)
+        }))
+    }
+
+    /// The files `commit` holds at or below `paths`.
+    fn files_at_commit(repo_root: &Path, commit: &str, paths: &[String]) -> Result<Vec<String>, String> {
         let output = crate::utils::git::git_command(repo_root)
             .args(["ls-tree", "-r", "-z", "--name-only", "--full-tree", commit, "--"])
-            .args(&paths)
+            .args(paths)
             .output()
             .map_err(|e| format!("Failed to run git: {}", e))?;
         if !output.status.success() {
             return Err(format!("git ls-tree failed (status {}): {}", output.status, String::from_utf8_lossy(&output.stderr)));
         }
-        let stdout = String::from_utf8_lossy(&output.stdout);
-        let present: Vec<&str> = stdout.split('\0').collect();
-        Ok(paths.into_iter().find(|path| present.contains(&path.as_str())).map(PathBuf::from))
+        Ok(String::from_utf8_lossy(&output.stdout).split('\0').filter(|path| !path.is_empty()).map(str::to_string).collect())
     }
 
     /// The full hash of a commit given as a short hash, branch, tag or `HEAD~2`.

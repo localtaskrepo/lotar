@@ -5,7 +5,7 @@ type: Chore
 reporter: mallox
 assignee: mallox
 created: 2026-10-19T20:21:43.664545+00:00
-modified: 2026-12-27T21:33:29.007070+00:00
+modified: 2026-12-27T21:53:02.173356+00:00
 relationships:
   related:
   - DEV-313
@@ -116,6 +116,7 @@ relationships:
   - DEV-2160
   - DEV-2163
   - DEV-2165
+  - DEV-2167
 comments:
 - date: 2026-10-20T00:36:56.495585+00:00
   text: Current user-approved build/devNodecontract is^24.15.0||>=26.0.0, notoldunqualified>=24. Preserveactualsupportedenginesattimeofmigration; noalphaTS/Vueorunused7dependencywitholdchecker. Floorstrictinstall/typecheck/buildpassedbutfullUIhosttimingsnotyetclean(121),so no blanketNativeNodefloor/runtimepassclaim. RustreleasebinarydoesnotrequireNode.
@@ -671,3 +672,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-2165"]}'
+- at: 2026-12-27T21:53:02.173356+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2167"]}'

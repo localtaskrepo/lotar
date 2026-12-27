@@ -585,6 +585,120 @@ mod git_required {
                 assert_eq!(lines(root, GLOBAL, None), [r#"OTH-2  moved_from: ∅ → "TEST-1""#]);
             }
 
+            /// `lotar task diff <id> --fields` for the newest commit, checked
+            /// to be the ticket's changelog entry (DEV-2159).
+            fn assert_diff(root: &Path, id: &str, expected: &Value) {
+                let json: Value = serde_json::from_str(&stdout(root, &["--format", "json", "task", "diff", id, "--fields", "--commit", "HEAD"])).unwrap();
+                assert_eq!(&json["diff"], expected);
+                let listed = items(root, Some("HEAD~1"));
+                let entry = listed.iter().find(|item| item["id"] == id).expect("a changelog entry");
+                let changes: serde_json::Map<String, Value> = entry["changes"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|change| (change["field"].as_str().unwrap().to_string(), json!({"old": change["old"], "new": change["new"]})))
+                    .collect();
+                assert_eq!(&Value::Object(changes), expected, "changelog");
+            }
+
+            #[test]
+            fn task_diff_fields_shows_archiving_and_its_undoing() {
+                let temp = repo("");
+                let root = temp.path();
+                lotar(root, &["task", "archive", "TEST-1"]);
+                commit(root);
+                assert_diff(root, "TEST-1", &json!({"archived": {"old": null, "new": true}}));
+                let text = stdout(root, &["task", "diff", "TEST-1", "--fields"]);
+                assert!(text.contains("archived:\n  - old: none\n  + new: true"), "{text}");
+
+                lotar(root, &["task", "unarchive", "TEST-1"]);
+                write(&root.join(".tasks/TEST/1.yml"), "assignee: alice\n");
+                commit(root);
+                assert_diff(root, "TEST-1", &json!({"unarchived": {"old": null, "new": true}, "assignee": {"old": null, "new": "alice"}}));
+            }
+
+            #[test]
+            fn task_diff_fields_shows_a_move() {
+                let temp = repo("description: text\n");
+                let root = temp.path();
+                lotar(root, &["task", "move", "TEST-1", "--to", "OTH"]);
+                commit(root);
+                assert_diff(root, "OTH-2", &json!({"moved_from": {"old": null, "new": "TEST-1"}}));
+                let text = stdout(root, &["task", "diff", "OTH-2", "--fields"]);
+                assert!(text.contains("moved_from:\n  - old: none\n  + new: TEST-1"), "{text}");
+            }
+
+            #[test]
+            fn task_diff_fields_shows_a_move_with_other_changes() {
+                let temp = repo("");
+                let root = temp.path();
+                write(&root.join(".tasks/WEB/1.yml"), "");
+                write(&root.join(".tasks/TEST/1.yml"), "assignee: alice\n");
+                lotar(root, &["task", "move", "TEST-1", "--to", "OTH"]);
+                lotar(root, &["task", "move", "OTH-2", "--to", "WEB"]);
+                lotar(root, &["task", "archive", "WEB-2"]);
+                git(root, &["add", "-A"]);
+                git(root, &["commit", "-m", "change"]);
+                let set = |new: Value| json!({"old": null, "new": new});
+                assert_diff(root, "WEB-2", &json!({"moved_from": set(json!("TEST-1")), "archived": set(json!(true)), "assignee": set(json!("alice"))}));
+            }
+
+            /// The move and the edit before the archiving are other commits.
+            #[test]
+            fn task_diff_fields_shows_only_the_archiving_of_a_moved_ticket() {
+                let temp = repo("");
+                let root = temp.path();
+                lotar(root, &["task", "move", "TEST-1", "--to", "OTH"]);
+                commit(root);
+                write(&root.join(".tasks/OTH/2.yml"), "assignee: alice\nmoved_from: [TEST-1]\n");
+                commit(root);
+                lotar(root, &["task", "archive", "OTH-2"]);
+                commit(root);
+                assert_diff(root, "OTH-2", &json!({"archived": {"old": null, "new": true}}));
+            }
+
+            /// The commit before the move back has a redirect under the
+            /// ticket's ID of today.
+            #[test]
+            fn task_diff_fields_shows_a_move_back() {
+                let temp = repo("");
+                let root = temp.path();
+                lotar(root, &["task", "move", "TEST-1", "--to", "OTH"]);
+                commit(root);
+                lotar(root, &["task", "move", "OTH-2", "--to", "TEST"]);
+                commit(root);
+                assert_diff(root, "TEST-1", &json!({"moved_from": {"old": null, "new": "OTH-2"}}));
+                let away = stdout(root, &["--format", "json", "task", "diff", "TEST-1", "--fields", "--commit", "HEAD~1"]);
+                let away: Value = serde_json::from_str(&away).unwrap();
+                assert_eq!(away["diff"], json!({"moved_from": {"old": null, "new": "TEST-1"}}));
+            }
+
+            /// The old project's side of the move was committed first.
+            #[test]
+            fn task_diff_fields_shows_a_move_in_two_commits() {
+                let temp = repo("");
+                let root = temp.path();
+                lotar(root, &["task", "move", "TEST-1", "--to", "OTH"]);
+                git(root, &["add", ".tasks/TEST"]);
+                git(root, &["commit", "-m", "old side"]);
+                commit(root);
+                assert_diff(root, "OTH-2", &json!({"moved_from": {"old": null, "new": "TEST-1"}}));
+                let old_side = stdout(root, &["--format", "json", "task", "diff", "OTH-2", "--fields", "--commit", "HEAD~1"]);
+                let old_side: Value = serde_json::from_str(&old_side).unwrap();
+                assert_eq!(old_side["diff"], json!({"moved_to": {"old": null, "new": "OTH-2"}}));
+            }
+
+            #[test]
+            fn task_diff_fields_leaves_out_another_folder() {
+                let temp = repo("");
+                let root = temp.path();
+                fs::create_dir_all(root.join(".tasks/TEST/web")).unwrap();
+                fs::rename(root.join(".tasks/TEST/1.yml"), root.join(".tasks/TEST/web/1.yml")).unwrap();
+                commit(root);
+                let text = stdout(root, &["task", "diff", "TEST-1", "--fields"]);
+                assert!(text.contains("No field-level changes"), "{text}");
+            }
+
             /// A ticket file that is there but can't be read, such as one with
             /// merge conflict markers, is neither deleted nor new (DEV-2032).
             mod unreadable {

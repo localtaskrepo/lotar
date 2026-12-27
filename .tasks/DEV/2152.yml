@@ -5,7 +5,7 @@ type: Bug
 reporter: codex
 assignee: '@review'
 created: 2026-12-27T19:03:54.260369+00:00
-modified: 2026-12-27T21:50:48.055379+00:00
+modified: 2026-12-27T21:53:29.429302+00:00
 effort: 2.28pt
 relationships:
   depends_on:
@@ -47,6 +47,7 @@ comments:
   job: job-20261227T211423.151Z-3
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaba3df8ceb277c86e5e99b481820dd567092f3132448de70b4af7dd3f3b52e17
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af14492289db537c3c03dcb136b53f06fffc97a4173f2aad262cfdb335c9d0e1d
 description: |-
   Found in DEV-2143 review. Mark B with --first --machine, then move A ahead with --first in the same folder. With the provider or allowance full, B claims a place. When capacity frees, entries_waits in crates/lotar-agent/src/services/agent_queue_service.rs counts B's saved claim against A. dequeue_startable drops the folder's claims before walking the queue, so A can start first. The displayed waits_for misstates the actual order.
 
@@ -57,6 +58,7 @@ description: |-
 tags:
 - agent
 - spare
+- job-paused
 history:
 - at: 2026-12-27T19:03:55.999414+00:00
   actor: claude
@@ -114,4 +116,15 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-27T21:53:17.324873+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent, spare
+    new: agent, spare, job-paused
+- at: 2026-12-27T21:53:29.429302+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af14492289db537c3c03dcb136b53f06fffc97a4173f2aad262cfdb335c9d0e1d
 fix_provider: claude
