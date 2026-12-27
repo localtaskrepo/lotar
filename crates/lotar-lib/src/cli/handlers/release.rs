@@ -241,7 +241,7 @@ fn backlog(args: &ReleaseBacklogArgs, root: &Path, renderer: &OutputRenderer) ->
     input.require_project(root)?;
     let config = crate::config::resolution::load_and_merge_configs(Some(root)).map_err(|e| format!("Failed to load config: {e}"))?;
     let resolver = TasksDirectoryResolver { path: root.to_path_buf(), source: TasksDirectorySource::CommandLineFlag };
-    let resolved = ReleaseService::backlog_input(input).resolve(&config, root).map_err(|e| e.cli_message())?;
+    let resolved = input.resolve(&config, root).map_err(|e| e.cli_message())?;
     let tasks = ReleaseService::run_backlog(&storage, &resolved);
     let total = tasks.len();
     let mut shown: Vec<_> = tasks.into_iter().take(args.limit).map(|(_, task)| task).collect();

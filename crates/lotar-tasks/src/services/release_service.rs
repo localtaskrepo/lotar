@@ -482,17 +482,12 @@ impl ReleaseService {
         tasks
     }
 
-    /// Open tickets in no release that a query from [`Self::backlog_input`] selects.
+    /// The open tickets in no release that `query` selects. A `release:` term
+    /// narrows them like any other, so one that names a release leaves none.
     pub fn run_backlog(storage: &Storage, query: &crate::services::task_list::TaskQuery) -> Vec<(String, TaskDTO)> {
         let mut tasks = crate::services::task_list::run(storage, query, Timestamp::now());
-        tasks.retain(|(_, task)| !task.task_state.as_ref().is_some_and(|state| state.is_done));
+        tasks.retain(|(_, task)| task.releases.is_empty() && !task.task_state.as_ref().is_some_and(|state| state.is_done));
         tasks
-    }
-
-    /// `input` narrowed to tickets in no release.
-    pub fn backlog_input(mut input: crate::services::task_list::TaskQueryInput) -> crate::services::task_list::TaskQueryInput {
-        input.releases.push("none".to_string());
-        input
     }
 
     /// A release's list item and its tickets, their links under current IDs.

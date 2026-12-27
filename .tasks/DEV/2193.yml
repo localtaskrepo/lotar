@@ -1,15 +1,17 @@
 title: A ticket saved as örs counts as open where the done status is Örs
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T23:09:02.752306+00:00
-modified: 2026-12-27T23:09:31.994815+00:00
+modified: 2026-12-27T23:09:45.487772+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-2189
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9a7ff80e80f86a089ec4a16475a221914c3eb26cf6b346197af2436581f26f65
 description: |-
   **Found** (DEV-2189): with `issue.states: [Todo, Örs]`, where `Örs` is the done status, `lotar list has:open` lists a ticket saved as `örs`. One saved as `Örs` is left out, as it should be.
 
@@ -42,3 +44,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T23:09:44.118219+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T23:09:45.487772+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9a7ff80e80f86a089ec4a16475a221914c3eb26cf6b346197af2436581f26f65

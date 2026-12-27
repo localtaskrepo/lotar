@@ -1,11 +1,10 @@
 title: 'Agents page can''t message or answer a running job of another lotar process: POST /api/jobs/message says ''Job not found'''
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T22:11:20.765834+00:00
-modified: 2026-12-27T22:53:18.109214+00:00
+modified: 2026-12-27T23:10:58.008964+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -13,6 +12,7 @@ relationships:
   - DEV-2174
   - DEV-2152
   - DEV-2166
+  - DEV-1523
 comments:
 - date: 2026-12-27T22:32:10.210769+00:00
   author: claude
@@ -64,9 +64,45 @@ comments:
       result: passed
     next: Merge
   job: job-20261227T223222.302Z-24
+- date: 2026-12-27T23:09:51.940622+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-2175` is in `main`.
+
+    - Rebased `agent/DEV-2175` onto `main` (`c95e4b7b1efd`): `7cfd9f753db7`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 16 min on `7cfd9f753db7`: https://github.com/localtaskrepo/lotar/actions/runs/52184178756
+    - Fast-forwarded `main` to `7cfd9f753db7`
+    - Amended the pending `.tasks` changes into the merged commit: `dd5fee7372d3`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: dd5fee737
+      what: 'DEV-2175 Agents page can''t message or answer a running job of another lotar process: POST /api/jobs/message says ''Job not found'''
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52184178756'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52184178756'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52184178756'
+- date: 2026-12-27T23:10:49.463584+00:00
+  author: automation
+  text: DEV-2175 is on main (`@localtaskrepo/lotar` at `dd5fee737`, `step lotar` at `dd5fee737`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: dd5fee7372d3edb082512dfde5a8046960c60ba4
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A319cab03458ea51c1d3bc53537c176904d3bb0afb8edfa7ec46343820f4cbf73
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A801b6f4eb1d4df7e9ff1fea71d95d5cb9b247d93272c1a953433200cd912e8fc
+releases:
+- 34
 description: |-
   The Agents page can't message or answer a running job that another lotar process runs (a queue worker, `lotar agent run`). It gets `Job not found`, although `GET /api/jobs` lists the job as running. MCP `agent_send_message` already reaches such jobs (DEV-1184).
 
@@ -99,7 +135,6 @@ tags:
 - backend
 - agent
 - spare
-- job-paused
 history:
 - at: 2026-12-27T22:11:21.884988+00:00
   actor: claude
@@ -181,4 +216,43 @@ history:
   - field: tags
     old: backend, agent, spare
     new: backend, agent, spare, job-paused
+- at: 2026-12-27T23:09:53.572241+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, agent, spare, job-paused
+    new: backend, agent, spare, live-pending
+- at: 2026-12-27T23:10:49.173734+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T23:10:49.697452+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T23:10:50.169747+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, spare, live-pending
+    new: backend, agent, spare, live-closing
+- at: 2026-12-27T23:10:51.620011+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T23:10:57.748114+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T23:10:58.008964+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, spare, live-closing
+    new: backend, agent, spare
 fix_provider: claude

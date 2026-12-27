@@ -66,7 +66,6 @@ pub(super) fn register(api_server: &mut ApiServer) {
             Ok(input) => input,
             Err(error) => return bad_request(error.to_string()),
         };
-        let input = ReleaseService::backlog_input(input);
         let (mut tasks, order) = try_response!(tasks::query_folders(&input, &resolver, |storage, query, _| Ok(ReleaseService::run_backlog(storage, query))));
         if let Some(order) = order {
             order.order_results(&mut tasks);

@@ -240,7 +240,7 @@ pub(crate) fn handle_release_backlog(req: JsonRpcRequest) -> JsonRpcResponse {
         Ok(config) => config,
         Err(error) => return domain_error(req.id, &LoTaRError::ValidationError(error.to_string())),
     };
-    let query = match ReleaseService::backlog_input(input).resolve(&config, &resolver.path) {
+    let query = match input.resolve(&config, &resolver.path) {
         Ok(query) => query,
         Err(error) => return err(req.id, -32602, &error.to_string(), None),
     };

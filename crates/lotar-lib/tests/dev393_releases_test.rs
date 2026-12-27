@@ -343,6 +343,54 @@ fn an_empty_backlog_says_whether_the_query_or_the_releases_emptied_it() {
     }
 }
 
+/// DEV-2177: a `release:` term narrows the backlog, it never adds tickets that are in a release.
+#[test]
+fn a_release_filter_never_brings_released_tickets_into_the_backlog() {
+    let ws = workspace();
+    let _env = EnvVarGuard::set("LOTAR_TASKS_DIR", &ws.tasks_dir.to_string_lossy());
+    let mut storage = Storage::new(&ws.tasks_dir);
+    let planned = create_task(&mut storage, "Planned");
+    let free = create_task(&mut storage, "Free");
+    create_release(&ws.tasks_dir, "1.0.0");
+    cli(&ws, &["release", "update", "1.0.0", "--label", "Spring"]);
+    set_releases(&mut storage, &planned, &[1]);
+
+    let ids = |reply: &Value| -> Vec<String> { reply["tasks"].as_array().unwrap().iter().map(|t| t["id"].as_str().unwrap().to_string()).collect() };
+    let none: &[&str] = &[];
+    let free_only = &[free.as_str()][..];
+    for (value, expected) in [("1.0.0", none), ("#1", none), ("spring", none), (">=1.0", none), ("none", free_only), ("none,1.0.0", free_only)] {
+        let query = if value.starts_with('>') { format!("release{value}") } else { format!("release:{value}") };
+        let replies = [
+            ("CLI", cli(&ws, &["release", "backlog", &query])),
+            ("REST query", rest("GET", "/api/releases/backlog", &[("query", &query)], Value::Null).1["data"].clone()),
+            ("REST releases", rest("GET", "/api/releases/backlog", &[("releases", value)], Value::Null).1["data"].clone()),
+            ("MCP", tool_result(1, "release_backlog", &json!({"query": query}))),
+        ];
+        for (surface, reply) in &replies {
+            assert_eq!((ids(reply), &reply["total"]), (expected.iter().map(|id| id.to_string()).collect(), &json!(expected.len())), "{surface} {query}");
+        }
+
+        let both = format!("{planned},{free}");
+        let (_, named) = rest("GET", "/api/releases/backlog", &[("query", &query), ("ids", &both)], Value::Null);
+        // `positions` is left out when none of them is in the backlog.
+        let positions = if expected.is_empty() { Value::Null } else { json!({ free.as_str(): 0 }) };
+        assert_eq!((&named["data"]["positions"], &named["data"]["total"]), (&positions, &json!(expected.len())), "ids {query}");
+        assert_eq!(named["data"]["named"].as_array().map(Vec::len), Some(2), "{named}");
+    }
+
+    let output = common::lotar_cmd().unwrap().args(["release", "backlog", "release:1.0.0"]).current_dir(ws.tmp.path()).output().unwrap();
+    assert!(String::from_utf8_lossy(&output.stdout).contains("No open ticket without a release matched the query."), "{output:?}");
+
+    // A value that names no release or range stays an error.
+    let output = common::lotar_cmd().unwrap().args(["release", "backlog", "release:nope"]).current_dir(ws.tmp.path()).output().unwrap();
+    assert!(!output.status.success() && String::from_utf8_lossy(&output.stderr).contains("release:nope"), "{output:?}");
+    let (status, body) = rest("GET", "/api/releases/backlog", &[("query", "release:nope")], Value::Null);
+    assert!(status == 400 && body.to_string().contains("release:nope"), "{body}");
+
+    // Elsewhere the values stay alternatives.
+    assert_eq!(cli(&ws, &["list", "release:none,1.0.0"])["total"], 2);
+}
+
 #[test]
 fn cli_creates_fills_releases_and_finds_a_release() {
     let ws = workspace();

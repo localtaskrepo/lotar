@@ -1,15 +1,17 @@
 title: 'Insights: a click on the tag ui also opens tickets tagged guide, so the list holds more than the row counts'
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T22:56:46.057346+00:00
-modified: 2026-12-27T22:57:15.259718+00:00
+modified: 2026-12-27T23:10:12.991148+00:00
 effort: 2.28pt
 relationships:
   related:
   - DEV-2184
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae1c5396dfa66c983d6d7ce99f891cf23947f918de443044660f41d0d0a22216c
 description: |-
   **Found** (DEV-2184): the tag filter matches part of a tag. In a project with one ticket tagged `ui` and one tagged `guide`, `lotar list tag:ui` lists both, while Insights and `lotar stats tags` count 1 for `ui`. The rows of "Scope by tag" (Planning) and "Open work by" Tag (Overview) open that same filter. Tried with `lotar list`; the click itself was read in the code.
 
@@ -43,3 +45,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T23:10:11.638662+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T23:10:12.991148+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae1c5396dfa66c983d6d7ce99f891cf23947f918de443044660f41d0d0a22216c
