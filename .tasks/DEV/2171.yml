@@ -1,12 +1,56 @@
 title: 'Spare pass (2026-12-25T07, round 93): repo health and quality for @localtaskrepo/lotar'
-status: Todo
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-27T21:53:24.136581+00:00
-modified: 2026-12-27T21:53:25.482008+00:00
+modified: 2026-12-27T22:05:46.067630+00:00
 effort: 1.65pt
+relationships:
+  related:
+  - DEV-2172
+  - DEV-2173
+  - DEV-1423
+comments:
+- date: 2026-12-27T22:05:35.641011+00:00
+  author: claude
+  text: |-
+    Spare pass done: two sprint bugs found and filed, no code changed, nothing to commit.
+
+    - [DEV-2172](https://lotar.pyxzl.net/task/DEV-2172) (Medium): a sprint length like `2weeks` or `10days` is saved, then called invalid. The sprint has no end and never turns overdue. Reproduced on the command line, REST and in the browser.
+    - [DEV-2173](https://lotar.pyxzl.net/task/DEV-2173) (Low): on the web, a late sprint with grace period `0h` stays in the warning colour. Seen in the browser.
+    - Security: no open GitHub alerts, npm and Rust advisories clean.
+    - Dependencies: 13 npm packages are behind, left for the monthly pass. Rust crates were not checked for newer versions.
+    - The repo check fails on two known points: AGENTS.md is at its 8 KB limit, and DEV-1423 is past its due date (2026-12-24).
+    - Not covered: test coverage, the scorecard, and the `security`, `major-upgrades` and `doc-drift` skills.
+
+    Filed: DEV-2172, DEV-2173
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: npx knip --max-issues 8
+      result: passed
+    - command: repos.ts localtaskrepo/lotar
+      result: failed
+      reason: AGENTS.md at its size limit, DEV-1423 past due
+    - command: npm run lint
+      result: not_run
+      reason: no code changed
+    - command: npm test
+      result: not_run
+      reason: no code changed
+    - command: npm run smoke
+      result: not_run
+      reason: no code changed
+    next: None here; DEV-2172 and DEV-2173 are ready to pick up
+  job: job-20261227T215326.727Z-2
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7f82d5a6c9159d540fa96751da2059663b63aceebaef1d0d9f898a54c6b966d7
 description: |-
   Spare-work pass (repo) for `~/Development/@localtaskrepo/lotar` (STD-1255).
 
@@ -38,3 +82,38 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T22:01:31.019496+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T22:01:32.535565+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7f82d5a6c9159d540fa96751da2059663b63aceebaef1d0d9f898a54c6b966d7
+- at: 2026-12-27T22:05:27.413450+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2172"]}'
+- at: 2026-12-27T22:05:28.416995+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2173"]}'
+- at: 2026-12-27T22:05:36.013868+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1423"]}'
+- at: 2026-12-27T22:05:46.067630+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

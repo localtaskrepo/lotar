@@ -1,0 +1,67 @@
+title: 'Agents page can''t message or answer a running job of another lotar process: POST /api/jobs/message says ''Job not found'''
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T22:11:20.765834+00:00
+modified: 2026-12-27T22:11:46.589913+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-1184
+  - DEV-2174
+description: |-
+  The Agents page can't message or answer a running job that another lotar process runs (a queue worker, `lotar agent run`). It gets `Job not found`, although `GET /api/jobs` lists the job as running. MCP `agent_send_message` already reaches such jobs (DEV-1184).
+
+  ## Reproduce
+  Seen with `0.18.0-next.68`, in a scratch workspace with a `command` runner profile that runs `sleep`:
+  1. Start `lotar serve`.
+  2. In another shell, start a job with `lotar agent run … --wait`.
+  3. `GET /api/jobs` lists the job as `running`.
+  4. `POST /api/jobs/message` and `POST /api/jobs/answer` with its id both return 400 `Validation error: Job not found`.
+
+  Also seen: MCP `agent_send_message` and REST message say `Job not found` for a queued and a completed job that `agent_status` finds.
+
+  Not tried: a real agent session, or the page in a browser. Those parts below come from the code.
+
+  ## Cause
+  - `crates/lotar-lib/src/routes/jobs.rs:255-275`: both routes call only `AgentJobService::send_message` / `answer_question`, which look in this process's registry (`crates/lotar-agent/src/services/agent_job_service/api.rs:1227-1263`).
+  - The MCP handler has the missing step: `agent_active_jobs::find` + `tell_running_job` (`crates/lotar-lib/src/mcp/server/handlers/agent.rs:127-162`). No test runs that branch.
+  - `view/features/agents/AgentJobs.vue:1408,1422` uses the two routes. The message box shows for every running job whose runner isn't `command`.
+  - A question of a followed job reaches the page with an empty `request` and no options (`follow.rs`, DEV-826), so the page has no buttons to answer with. harnessmux has an `Answer { request, option }` request (`ipc.rs`), next to the `Send` that `tell_running_job` uses.
+
+  ## Done when
+  - [ ] `POST /api/jobs/message` reaches the session of a running job of another process, through the same code as MCP.
+  - [ ] A question of such a job shows its options on the Agents page, and `POST /api/jobs/answer` delivers the choice to its session.
+  - [ ] A `command` job of another process gives the error "The command runner does not take messages".
+  - [ ] A queued or finished job gives "Job is not running" over REST and MCP. An unknown id still gives "Job not found".
+  - [ ] A hub still routes both calls to the folder that holds the job.
+  - [ ] Tests that failed before the fix cover REST message and answer across processes, and one covers the MCP cross-process send.
+  - [ ] `docs/help/agent.md` and `docs/openapi.json` match the behaviour.
+tags:
+- backend
+- agent
+- spare
+history:
+- at: 2026-12-27T22:11:21.884988+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-27T22:11:30.025609+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2174"]}'
+- at: 2026-12-27T22:11:46.394758+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, spare
+- at: 2026-12-27T22:11:46.589913+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

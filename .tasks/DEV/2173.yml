@@ -1,0 +1,51 @@
+title: 'Web Sprints page: a late sprint with grace period 0h never turns red, as if it had no limit'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T22:05:28.113465+00:00
+modified: 2026-12-27T22:05:58.718668+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-2171
+description: |-
+  On the web Sprints page, a planned sprint that starts late turns from the warning colour to the danger colour once its grace period (`overdue_after`) has passed. With a grace period of `0h` it never does.
+
+  Found in the spare pass DEV-2171, seen in the browser with 0.18.0-next.68: two sprints, both 7d 14h late.
+
+  - `(limit 1h)`: `meta-value--danger`
+  - `(limit 0h)`: `meta-value--warning`
+
+  `docs/help/sprints.md` says `--overdue-after` takes "hours, days or weeks (`12h`, `1d`), zero included", so 0 is a real limit: late at once.
+
+  ## Cause
+
+  `startDelayLookup` in `view/composables/sprints/useSprintWindow.ts` treats a null from `parseDurationToMs` as "no limit". `parseDurationParts` in `view/utils/sprintPlanning.ts` returns null for zero. Its other callers may rely on that, so check them before changing it.
+
+  ## Done when
+
+  - [ ] A unit test that fails before the fix: a late sprint with grace `0h` (also `0d`) is `danger`.
+  - [ ] A late sprint without any grace period stays `warning`.
+  - [ ] A zero sprint length is still not accepted where the web reads lengths.
+tags:
+- ui
+- spare
+history:
+- at: 2026-12-27T22:05:29.220241+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-27T22:05:58.521605+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-27T22:05:58.718668+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

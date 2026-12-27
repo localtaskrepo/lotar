@@ -550,10 +550,10 @@ fn starts_comment(before: &str, extension: &str) -> bool {
             _ => starts_word(before, last, '`'),
         },
         "yaml" | "yml" | "ini" => matches!(last, ' ' | '\t'),
-        // `$#list` is an index, `$%` a character.
-        "perl" | "erlang" => last != '$',
-        // `\%` is a percent sign, `\;` a character.
-        "tex" | "clojure" | "scheme" | "commonlisp" | "racket" => !is_escaped(before, '\\'),
+        // `$#list` is an index.
+        "perl" => last != '$',
+        // `\%` is a percent sign.
+        "tex" => !is_escaped(before, '\\'),
         _ => true,
     }
 }
@@ -600,7 +600,8 @@ fn is_lisp(extension: &str) -> bool {
 
 /// Length of what stands for one character at the start of `tail`, in a
 /// language that writes it without a closing quote, so a quote in it opens no
-/// string: `?"` in Elixir, `$"` in Erlang, `\"` in Lisp, and Perl's variable `$"`.
+/// string and a comment token no comment: `?"` in Elixir, `$"` and `$%` in
+/// Erlang, `\"` and `\;` in Lisp, and Perl's variable `$"`.
 fn character_len(extension: &str, before: &str, tail: &str) -> Option<usize> {
     let (prefix, escapes) = match extension {
         // `valid?("x")` is a call.
@@ -1821,7 +1822,7 @@ mod tests {
             (&["a.ini"], &["p=a;todo"], &["", "  ", "p=a ", "p=a;b "]),
             (&["a.tex"], &["100\\%todo", "a\\\\\\%todo"], &["", "a", "100\\% ", "a\\\\"]),
             (&["a.clojure", "a.scheme", "a.commonlisp", "a.racket"], &["(f \\;todo)"], &["", "(f)", "(f \\;) "]),
-            (&["a.erlang"], &["$%todo"], &["", "f().", "$% "]),
+            (&["a.erlang"], &["$%todo"], &["", "f().", "$% ", "$$", "$\\$"]),
             (&["a.py", "a.rb", "a.toml"], &[], &["", "x = 1", "x = 1 "]),
         ];
         for (names, code, comments) in cases {

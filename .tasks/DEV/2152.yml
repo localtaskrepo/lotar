@@ -1,11 +1,11 @@
 title: Agent queue lists a job ahead of a machine-first entry as waiting for it in the same folder
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: codex
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T19:03:54.260369+00:00
-modified: 2026-12-27T21:53:29.429302+00:00
+modified: 2026-12-27T22:02:03.191477+00:00
 effort: 2.28pt
 relationships:
   depends_on:
@@ -45,6 +45,37 @@ comments:
       reason: the merge runs them
     next: Review, then merge
   job: job-20261227T211423.151Z-3
+- date: 2026-12-27T22:01:43.618640+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Read:** `263692737` on `agent/DEV-2152` (HEAD matches ticket branch; clean `git merge-tree` with `main` `e8429c756`), DEV-2152, DEV-2143, DEV-2056, `AGENTS.md`, recent `main` commits to the 3 touched files, and `entries_waits` / `dequeue_startable` / `Round::claim_place` / `ProviderSlots` / `docs/help/agent.md`.
+    - **Done when:** all three criteria hold. `ProviderSlots::read` now keeps an unlocked in-memory ledger copy (also when `max_parallel_jobs == 0`) that `Drop` never saves; `drop_claims` clears the folder's claims for any pid on preview; `entries_waits` re-claims entry by entry matching `Round::claim_place` (respecting `within_limits`, merge check lock, provider full, and load-supervisor allowance). Other folders still see B's saved claim, manual move order is unchanged, and stale claims of entries held by something else no longer show entries behind them as waiting.
+    - **Tests:** both `dev2152_*` regressions verify listing vs. `dequeue_startable` across provider limit, allowance, and `provider_limit: 0`, and check cross-folder preservation.
+    - **Checks:** `worktree.ts create`, `npm run lint`, targeted `cargo nextest` (`lotar-agent` and workspace `queue`), `cargo check -p lotar-agent --no-default-features`, `npm run test:changed` (`docLinks.spec.ts`), and `git diff --check` all passed. No UI changes; full suites left to merge.
+    - **Findings:** none.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-agent -E 'test(/agent_queue_service|provider_gate|agent_job_service/)'
+      result: passed
+    - command: cargo nextest run --workspace -E 'test(/queue/) and not package(lotar-agent)'
+      result: passed
+    - command: cargo check -p lotar-agent --no-default-features
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: full suites left to merge
+    next: Merge agent/DEV-2152
+  job: job-20261227T215325.283Z-1
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaba3df8ceb277c86e5e99b481820dd567092f3132448de70b4af7dd3f3b52e17
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af14492289db537c3c03dcb136b53f06fffc97a4173f2aad262cfdb335c9d0e1d
@@ -127,4 +158,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af14492289db537c3c03dcb136b53f06fffc97a4173f2aad262cfdb335c9d0e1d
+- at: 2026-12-27T22:02:02.929798+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent, spare, job-paused
+    new: agent, spare, job-paused, review-passed
+- at: 2026-12-27T22:02:03.191477+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: agent, spare, job-paused, review-passed
+    new: agent, spare, job-paused
 fix_provider: claude

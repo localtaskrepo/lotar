@@ -1,0 +1,102 @@
+title: 'Spare pass (2026-12-25T07, round 94): repo health and quality for @localtaskrepo/lotar'
+status: Done
+priority: Low
+type: Chore
+reporter: claude
+created: 2026-12-27T22:05:59.941095+00:00
+modified: 2026-12-27T22:11:37.486595+00:00
+effort: 1.65pt
+relationships:
+  related:
+  - DEV-1423
+  - DEV-2159
+  - DEV-2175
+comments:
+- date: 2026-12-27T22:11:29.665468+00:00
+  author: claude
+  text: |-
+    One bug found and filed; no security alerts, and no code changed.
+
+    - **Filed:** [DEV-2175](https://lotar.pyxzl.net/task/DEV-2175) (Medium). The Agents page can't message or answer a running job that another lotar process runs, such as the queue worker. Both API calls answer `Job not found`, though the job is listed as running. I reproduced the API calls with a `sleep` job; the page part comes from the code.
+    - **Security:** no open Dependabot, code scanning or secret alerts. `npm audit` and `cargo deny check` are clean.
+    - **Dependencies:** 13 npm packages and 21 Rust crates have updates. They wait for your monthly pass.
+    - **Unused code:** `npx knip` and `cargo machete` found nothing to file.
+    - **Test gaps:** in the last successful Coverage run (commit `608b45002`), `mcp/server/handlers/agent.rs` is lowest at 42.67 %. DEV-2175 asks for a test of its untested message branch.
+    - **Known, not filed:** `repos.ts` reports `AGENTS.md` at its size limit, and DEV-1423 past its due date (2026-12-24).
+    - **Small, not filed:** `lotar task diff --fields` prints a bare `{}` for a ticket's first commit. `docs/help/history.md` describes that fallback.
+    - **Not covered:** the web UI in a browser, real sync and real agent sessions. I didn't do full passes of the skills `security`, `major-upgrades` and `doc-drift`; `deslop` needs a code diff.
+    - **CI on `main`:** some runs for DEV-2159 were still going when I last looked.
+
+    Filed: DEV-2175
+  report:
+    checks:
+    - command: npm audit
+      result: passed
+    - command: cargo deny check
+      result: passed
+    - command: cargo machete
+      result: passed
+    - command: npx knip --max-issues 8
+      result: passed
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: no code changed
+  job: job-20261227T220601.247Z-8
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A886fbfda9d653b407b8187f32399c6ee23750ead5a9d1c6d9522b520585c1285
+description: |-
+  Spare-work pass (repo) for `~/Development/@localtaskrepo/lotar` (STD-1255).
+
+  - Reuse existing checks and skills first: `scripts/repos.ts`, `scripts/scorecard.ts`, skills `security`, `major-upgrades`, `doc-drift` and `deslop`.
+  - Look for test gaps, simplify/deslop targets, doc drift, security alerts and dependency freshness.
+  - File up to 3 normal agent tickets (unassigned Todo, clear `## Done when`, no `spare` or `urgent` tag) so they feed the planner.
+  - Do not change code, deploy, publish or send external messages in this pass.
+  - Skip anything already covered by an open ticket.
+  - End your closing comment with `Filed: <ID>, <ID>` (or `Filed: none`), then close this ticket with `lotar status <ID> Done` and `lotar assignee <ID> --clear`.
+tags:
+- spare-pass
+- spare
+custom_fields:
+  finding: spare-pass:2026-12-25T07:repo:@localtaskrepo_lotar:94
+history:
+- at: 2026-12-27T22:06:00.828245+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare-pass
+    new: spare-pass, spare
+- at: 2026-12-27T22:06:00.902960+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.65pt
+- at: 2026-12-27T22:06:01.012942+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T22:06:30.562412+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T22:06:32.049044+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A886fbfda9d653b407b8187f32399c6ee23750ead5a9d1c6d9522b520585c1285
+- at: 2026-12-27T22:11:30.025488+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1423","DEV-2159","DEV-2175"]}'
+- at: 2026-12-27T22:11:37.486595+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

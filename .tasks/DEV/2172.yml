@@ -1,0 +1,67 @@
+title: 'lotar sprint create --length 2weeks is saved, then called invalid: the sprint has no end and never turns overdue'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T22:05:27.076680+00:00
+modified: 2026-12-27T22:05:57.478397+00:00
+effort: 2.28pt
+relationships:
+  related:
+  - DEV-2171
+description: |-
+  `lotar sprint create` and `sprint update` accept a length written as one word with a plural unit (`2weeks`, `10days`) and save it. Everything that reads the sprint afterwards calls the value invalid, so the sprint has no end.
+
+  Found in the spare pass DEV-2171, reproduced with 0.18.0-next.68 in a scratch project.
+
+  ## Reproduce
+
+  1. `lotar sprint create --label Glued --starts-at 2026-12-07 --length 2weeks`: succeeds, then warns `plan.length has an invalid duration ('2weeks')`.
+  2. The same with `--length "2 weeks"` or `2w`: no warning, end 2026-12-21.
+
+  What the `2weeks` sprint then does:
+
+  - `lotar sprint calendar` shows `2026-12-07 -> ?`, state `pending`. The `2 weeks` one is `overdue`.
+  - Started with length `10days`, `lotar sprint burndown` fails: "lacks plan/actual end timestamps". On the web Sprints page the same request returns a 400.
+  - `GET /api/sprints/list` has no `computed_end` and repeats the warning.
+  - The web Calendar draws it on its first day only.
+  - `lotar sprint normalize` says it is already canonical.
+
+  ## Cause
+
+  Two readers for the same field:
+
+  - Saving uses `parse_sprint_length` (`crates/lotar-core/src/utils/time.rs`), which reads a count and unit with or without a space. Callers: `sprint_service.rs`, `config/field_kinds.rs`, `config/validation/validator.rs`.
+  - Reading uses `parse_duration_like`, which wants `2w`, `14d` or a space before a longer unit. Callers: `parse_length` in `crates/lotar-tasks/src/services/sprint_status.rs`, and `sprint_timing.rs`.
+  - The web has a third: `parsePlanLengthDays` in `view/utils/sprintCalendar.ts`. It misses `2weeks` and `10days` too.
+
+  Reading the length with `parse_sprint_length` in both Rust places looks like the small fix. From the code, a config default (`sprints.defaults.length: 2weeks`) should have the same problem; that was not run.
+
+  ## Done when
+
+  - [ ] A test that fails before the fix covers `2weeks` and `10days`.
+  - [ ] Every length that create, update and the config defaults accept gives the sprint an end in the lifecycle state, calendar, burndown and REST list.
+  - [ ] Existing sprint files with such a length work without being edited, and no warning is shown for them.
+  - [ ] The web Calendar draws a `2weeks` sprint over all its days.
+  - [ ] Lengths that cannot be read (`2 months`, `0d`, `soon`) are still refused on create and update.
+tags:
+- sprints
+- spare
+history:
+- at: 2026-12-27T22:05:28.497737+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.28pt
+- at: 2026-12-27T22:05:57.294925+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: sprints
+    new: sprints, spare
+- at: 2026-12-27T22:05:57.478397+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

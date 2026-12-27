@@ -1,11 +1,11 @@
 title: 'lotar push: an issue GitHub or Jira refuses, or a rate limit, blocks every later push and pull until a file is edited by hand'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T21:52:51.998577+00:00
-modified: 2026-12-27T22:00:17.112840+00:00
+modified: 2026-12-27T22:07:20.622538+00:00
 effort: 2.28pt
 relationships:
   related:
@@ -45,8 +45,31 @@ comments:
       reason: tested with local fake servers
     next: Review on another model, then merge
   job: job-20261227T215322.982Z-1
+- date: 2026-12-27T22:07:03.541107+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Read `f766355b8` on `agent/DEV-2170` (9 files, merge-base `e8429c756`; no overlap with `main` `77b33f27f`), `DEV-2170`, related `DEV-2167` and `DEV-1984`, and surrounding code in `client.rs`, `push.rs`, `github.rs`, `jira.rs`, `journal.rs`, `mod.rs`, `sync_push_characterization.rs`, `docs/help/sync.md`, and `docs/developers/sync.md`.
+    - Every "Done when" item is met: `RequestError::refused` checks HTTP status (`400`, `401`, `403`, `404`, `410`, `422`, `429`), not message text; refused creates withdraw the journal entry and propagate withdrawal errors; unclear failures (5xx, `408`, transport errors, missing issue number/key) keep the intent and block; `SyncClient::rate_limit` stops further requests across creates, updates, reads, lookups, post-create state transitions (including `jira_transition_issue` fallback fetch), and dry runs, keeps earlier links/report entries, surfaces the limit first in warnings, and exits 1 as `partial`.
+    - Reran `node ~/Development/standards/scripts/worktree.ts create`, `npm run lint`, 248 targeted Rust tests (`cargo nextest run --cargo-profile dev -E 'test(/sync/) | test(/^dev300_cli/) | test(/docs/) | test(/help/)'`), and `npm run test:changed` (`view/__tests__/docLinks.spec.ts`); all passed with a clean worktree.
+    - No blocking or minor findings; no follow-up tickets filed.
+  report:
+    commits:
+    - hash: f766355b8
+      what: push drops the entry of a refused create and stops at a rate limit
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/sync/) | test(/^dev300_cli/) | test(/docs/) | test(/help/)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    next: Merge agent/DEV-2170 into main
+  job: job-20261227T220017.356Z-4
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae9412a63e13f172491d04e55cc067e5282fbb362b06cb55d8af57c50b0f2617b
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af80592fd06aadbc73b5bb9c5da3825360c2e701382ce5ea2ee455687e546ee17
 description: |-
   When GitHub or Jira refuses to create an issue during `lotar push`, lotar keeps an entry in `.tasks/.sync-pending.json` as if it couldn't tell whether the issue exists. Every later push and pull of the whole project then fails with "Indeterminate sync creation" until someone edits that file by hand. At a rate limit, the push also goes on sending creates and leaves one such entry for each remaining ticket.
 
@@ -176,4 +199,27 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-27T22:05:15.481286+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af80592fd06aadbc73b5bb9c5da3825360c2e701382ce5ea2ee455687e546ee17
+- at: 2026-12-27T22:07:20.368897+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-27T22:07:20.622538+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
 fix_provider: claude
