@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T05:08:44.927723+00:00
-modified: 2026-12-27T09:02:32.952620+00:00
+modified: 2026-12-27T09:45:38.037070+00:00
 effort: 2.24pt
 relationships:
   depends_on:
@@ -16,6 +16,7 @@ relationships:
   - DEV-1984
   - DEV-2012
   - DEV-2014
+  - DEV-2027
 comments:
 - date: 2026-12-27T05:27:41.242519+00:00
   author: claude
@@ -96,10 +97,32 @@ comments:
     - command: npm run test:changed
       result: passed
   job: job-20261227T083322.345Z-39
+- date: 2026-12-27T09:45:36.740868+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1992` onto `main` conflicts in `docs/help/task.md`; lotar aborted the rebase, `agent/DEV-1992` is unchanged.
+
+    - Rebased `agent/DEV-1992` onto `main` (`bb7c00f98748`): `3658aa47ae6d`
+    - Waited 2 min after CI for the merge of DEV-2027 to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 16 min on `3658aa47ae6d`: https://github.com/localtaskrepo/lotar/actions/runs/52088224824
+    - `main` moved on during the checks: rebasing again
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52088224824'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52088224824'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52088224824'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0c25eaabde9dadbdb9361b657ed9ec46382fa7663cde6cb7c122f807289f4e84
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aac39a56e89d198c55340fe4dcc6dd671d4abea20a9e32704bbe4d4e93be5595e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9783edd21ee26f2301c9f35af2bcaa9115a1fdd386f30d5b5dcb1982b3624c01
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A55eda0fa92093f181e81816016227137ddf20a4e265e31514374bf9cf251e423
 description: |-
   `lotar task move` can set a status that a refusal rule (`on.updating.refuse` in `automation.yml`) forbids. The section "Refusing a change" in `docs/help/automation.md` says every change goes through these rules, so a rule such as "work must be on main before Done" can be passed by accident with a move.
 
@@ -273,4 +296,14 @@ history:
   - field: tags
     old: cli, spare, review-passed
     new: cli, spare
+- at: 2026-12-27T09:45:36.963600+00:00
+  actor: mallox
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2027"]}'
+- at: 2026-12-27T09:45:38.037070+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A55eda0fa92093f181e81816016227137ddf20a4e265e31514374bf9cf251e423
 fix_provider: claude

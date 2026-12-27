@@ -1,17 +1,112 @@
 title: An automation rule that sets assignee, due_date or tags to null does nothing and passes config validate
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-shots'
 created: 2026-12-27T09:22:18.026878+00:00
-modified: 2026-12-27T09:23:02.634686+00:00
+modified: 2026-12-27T09:51:27.039330+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2043
+  - DEV-2049
+  - DEV-2050
+  - DEV-2051
+  - DEV-2030
+  - DEV-2032
+  - DEV-2034
+  - DEV-2037
+comments:
+- date: 2026-12-27T09:45:02.943767+00:00
+  author: claude
+  text: |-
+    Null in a rule's `set` now clears the field, as an empty value does. The fix is commit `8722cc965` on `agent/DEV-2047`, ready for review.
+
+    - `assignee`, `reporter`, `due_date`, `effort`, `description`, `tags` and `labels`: `null`, `~` or nothing after the colon clears them, in event, job and manual rules. `lotar automation simulate` shows `Clear assignee`.
+    - `status`, `priority`, `type` and `title`: `lotar config validate` and `lotar verify` name the rule and the key. When the rule runs, it skips that field with a comment and does the rest.
+    - An empty `title` used to stop the rule's whole action. It is now skipped like the others.
+    - The web editor had the same fault: it dropped these values when it saved. It now keeps them, says "clear assignee" in the summary and shows "Empty: clears the field" in the row. A new row left blank still adds nothing.
+    - One limit in the editor: if you empty a field that had a value, the row is dropped on save, as before. To clear a field, write `null` in the YAML.
+    - `docs/help/automation.md` explains it. `docs/openapi.json` needed no change.
+    - No automation file under `~/Development` has a null in `set`, so no existing rule there changes.
+
+    **Tests first:** with the old reading code, the new tests for a null assignee, a null priority and saving a null fail. The two command-line tests were not seen failing: their helper refuses an outdated binary.
+
+    **Overlap:** `main` has two newer commits (DEV-2030, DEV-2032), in other files. DEV-2034 (`automation_service.rs`) and DEV-2037 (`automation.md`) change files this commit changes; both merge with it without conflicts.
+
+    **Follow-ups:** DEV-2049 (question options have the same null fault), DEV-2050 (rule buttons share one name), DEV-2051 (narrow summary on phones). The last two were there before.
+
+    **Screenshots:** no two are identical. "Before" is the old web UI on the new server, with empty values in the rule. At 390 px nothing scrolls sideways.
+
+    - automation-rules, 1920, light: [before](attachment:automation-rules-before-light-1920.a49f2741727fb462b524ee63ab7085c5.png) [after](attachment:automation-rules-after-light-1920.8ac92a74be23ddcd7cbf5981e6664f1a.png)
+    - automation-rules, 1920, dark: [before](attachment:automation-rules-before-dark-1920.41b74f3fdb5f12ea556ccef3ca60feb5.png) [after](attachment:automation-rules-after-dark-1920.40272d621665f4edafbf49aa41998b5a.png)
+    - automation-rules, 1440, light: [before](attachment:automation-rules-before-light-1440.499040e08c8588b21b4e4f9279b92fac.png) [after](attachment:automation-rules-after-light-1440.ca017c9f4627f9f7fb217e239456990f.png)
+    - automation-rules, 1440, dark: [before](attachment:automation-rules-before-dark-1440.9119f4161e771221e6678fcb405ee3f3.png) [after](attachment:automation-rules-after-dark-1440.0f07249875c62c45175b557213d303ec.png)
+    - automation-rules, 390, light: [before](attachment:automation-rules-before-light-390.3b609287bcb2ced1610673b23f9b8ec0.png) [after](attachment:automation-rules-after-light-390.c62c48de7a6bf00dd2958fe005e60d86.png)
+    - automation-rules, 390, dark: [before](attachment:automation-rules-before-dark-390.399efe31f43c375d0f18132455072825.png) [after](attachment:automation-rules-after-dark-390.b5025b73370cd21ef20029d3b1fc9651.png)
+    - automation-rule-dialog, 1920, light: [before](attachment:automation-rule-dialog-before-light-1920.3681cfa75bfd812335ff278f78345db1.png) [after](attachment:automation-rule-dialog-after-light-1920.9e35ffc25904b844ff064ad1b97bb115.png)
+    - automation-rule-dialog, 1920, dark: [before](attachment:automation-rule-dialog-before-dark-1920.e33feab95b7f7ec00b89d01c9a1d0996.png) [after](attachment:automation-rule-dialog-after-dark-1920.27b3a48cd30233b42099ee4f638108bd.png)
+    - automation-rule-dialog, 1440, light: [before](attachment:automation-rule-dialog-before-light-1440.5f3db94b58d5abb5b5ce4bff76781dcb.png) [after](attachment:automation-rule-dialog-after-light-1440.38990c5485d077491a551e9d1045846d.png)
+    - automation-rule-dialog, 1440, dark: [before](attachment:automation-rule-dialog-before-dark-1440.0ae1b16f32e7437dd18316893192dc79.png) [after](attachment:automation-rule-dialog-after-dark-1440.cf18b0f245baa4e03517be077a8ff9d1.png)
+    - automation-rule-dialog, 390, light: [before](attachment:automation-rule-dialog-before-light-390.a3977635de55515e5fdedb6c7d748d23.png) [after](attachment:automation-rule-dialog-after-light-390.c7d041f7ddd451c62cd5ece17ca39ba8.png)
+    - automation-rule-dialog, 390, dark: [before](attachment:automation-rule-dialog-before-dark-390.eab0108c5e7985bd858caa9faa8051a7.png) [after](attachment:automation-rule-dialog-after-dark-390.c84951c510894fef049b6c20e56b3b7d.png)
+  report:
+    commits:
+    - hash: 8722cc965
+      what: null in a rule's set clears the field; a required field set to null is reported and skipped
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/dev2047|a_job_rule_clears|automation/)'
+      result: passed
+    - command: npm run test:smoke:quick -- smoke/tests/ui.automation.smoke.spec.ts
+      result: passed
+    - command: agent-browser snapshot -i on /automations
+      result: passed
+      reason: every control has a name; repeated names are DEV-2050
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review 8722cc965, then merge
+  job: job-20261227T092249.797Z-67
+- date: 2026-12-27T09:51:27.039330+00:00
+  author: claude
+  text: |-
+    Overlap with DEV-2050 (`1f18e200d` on `agent/DEV-2050`, ready for review): it names the rule dialog's controls by row and conflicts with `8722cc965` in `AutomationRuleActions.vue` and `AutomationRulesEditor.spec.ts`. Nothing to do before this ticket merges.
+
+    Whichever merges second:
+
+    - keeps this ticket's `:placeholder` lines and DEV-2050's `:label` and `:aria-label` lines, and both new tests
+    - changes this ticket's test selector `select[aria-label="Field to set"]` to `select[aria-label="Field to set in action 1"]`
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3987f24073b20d4ad06d10b17324247a1216c8e58ec25635fafda7a91498d068
+- attachment: automation-rule-dialog-after-dark-1440.cf18b0f245baa4e03517be077a8ff9d1.png
+- attachment: automation-rule-dialog-after-dark-1920.27b3a48cd30233b42099ee4f638108bd.png
+- attachment: automation-rule-dialog-after-dark-390.c84951c510894fef049b6c20e56b3b7d.png
+- attachment: automation-rule-dialog-after-light-1440.38990c5485d077491a551e9d1045846d.png
+- attachment: automation-rule-dialog-after-light-1920.9e35ffc25904b844ff064ad1b97bb115.png
+- attachment: automation-rule-dialog-after-light-390.c7d041f7ddd451c62cd5ece17ca39ba8.png
+- attachment: automation-rule-dialog-before-dark-1440.0ae1b16f32e7437dd18316893192dc79.png
+- attachment: automation-rule-dialog-before-dark-1920.e33feab95b7f7ec00b89d01c9a1d0996.png
+- attachment: automation-rule-dialog-before-dark-390.eab0108c5e7985bd858caa9faa8051a7.png
+- attachment: automation-rule-dialog-before-light-1440.5f3db94b58d5abb5b5ce4bff76781dcb.png
+- attachment: automation-rule-dialog-before-light-1920.3681cfa75bfd812335ff278f78345db1.png
+- attachment: automation-rule-dialog-before-light-390.a3977635de55515e5fdedb6c7d748d23.png
+- attachment: automation-rules-after-dark-1440.0f07249875c62c45175b557213d303ec.png
+- attachment: automation-rules-after-dark-1920.40272d621665f4edafbf49aa41998b5a.png
+- attachment: automation-rules-after-dark-390.b5025b73370cd21ef20029d3b1fc9651.png
+- attachment: automation-rules-after-light-1440.ca017c9f4627f9f7fb217e239456990f.png
+- attachment: automation-rules-after-light-1920.8ac92a74be23ddcd7cbf5981e6664f1a.png
+- attachment: automation-rules-after-light-390.c62c48de7a6bf00dd2958fe005e60d86.png
+- attachment: automation-rules-before-dark-1440.9119f4161e771221e6678fcb405ee3f3.png
+- attachment: automation-rules-before-dark-1920.41b74f3fdb5f12ea556ccef3ca60feb5.png
+- attachment: automation-rules-before-dark-390.399efe31f43c375d0f18132455072825.png
+- attachment: automation-rules-before-light-1440.499040e08c8588b21b4e4f9279b92fac.png
+- attachment: automation-rules-before-light-1920.a49f2741727fb462b524ee63ab7085c5.png
+- attachment: automation-rules-before-light-390.3b609287bcb2ced1610673b23f9b8ec0.png
 description: |-
   A rule with `set: { assignee: null }` leaves the assignee as it is. `lotar config validate --project AB` calls the rules valid, and when the rule runs nothing is printed or commented.
 
@@ -32,17 +127,18 @@ description: |-
 
   ## Done when
 
-  - [ ] `assignee`, `reporter`, `due_date`, `effort`, `description`, `tags` and `labels` with null (also `~` or nothing after the colon) in a rule's `set` do the same as the empty value (`""`, for tags `[]`), in event, job and manual rules.
-  - [ ] `status`, `priority`, `type` and `title`, which a ticket can't be without, with null: `lotar config validate` and `lotar verify` report the rule and the key, and when the rule runs that field is skipped with the same kind of comment as an invalid value; the rule's other actions still run.
-  - [ ] A key that isn't in the rule still changes nothing.
-  - [ ] `lotar automation simulate` shows the cleared field.
-  - [ ] Saving rules through `POST /api/automation/set` and the web UI's rule editor keeps a null as a clear and doesn't add one for a field left unset. Check first what the editor sends for an unset field.
-  - [ ] A failing test first, for a cleared assignee and a null priority.
-  - [ ] `docs/help/automation.md` says how a rule clears a field; `docs/openapi.json` agrees if the request's shape changes.
+  - [x] `assignee`, `reporter`, `due_date`, `effort`, `description`, `tags` and `labels` with null (also `~` or nothing after the colon) in a rule's `set` do the same as the empty value (`""`, for tags `[]`), in event, job and manual rules.
+  - [x] `status`, `priority`, `type` and `title`, which a ticket can't be without, with null: `lotar config validate` and `lotar verify` report the rule and the key, and when the rule runs that field is skipped with the same kind of comment as an invalid value; the rule's other actions still run.
+  - [x] A key that isn't in the rule still changes nothing.
+  - [x] `lotar automation simulate` shows the cleared field.
+  - [x] Saving rules through `POST /api/automation/set` and the web UI's rule editor keeps a null as a clear and doesn't add one for a field left unset. Check first what the editor sends for an unset field.
+  - [x] A failing test first, for a cleared assignee and a null priority.
+  - [x] `docs/help/automation.md` says how a rule clears a field; `docs/openapi.json` agrees if the request's shape changes.
 
   Found in the spare pass DEV-2043.
 tags:
 - spare
+- ui
 history:
 - at: 2026-12-27T09:22:19.354230+00:00
   actor: claude
@@ -71,3 +167,194 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3987f24073b20d4ad06d10b17324247a1216c8e58ec25635fafda7a91498d068
+- at: 2026-12-27T09:44:23.538564+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-after-dark-1440.cf18b0f245baa4e03517be077a8ff9d1.png
+- at: 2026-12-27T09:44:23.715310+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-after-dark-1920.27b3a48cd30233b42099ee4f638108bd.png
+- at: 2026-12-27T09:44:23.877636+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-after-dark-390.c84951c510894fef049b6c20e56b3b7d.png
+- at: 2026-12-27T09:44:24.042193+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-after-light-1440.38990c5485d077491a551e9d1045846d.png
+- at: 2026-12-27T09:44:24.206137+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-after-light-1920.9e35ffc25904b844ff064ad1b97bb115.png
+- at: 2026-12-27T09:44:24.395674+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-after-light-390.c7d041f7ddd451c62cd5ece17ca39ba8.png
+- at: 2026-12-27T09:44:24.559013+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-before-dark-1440.0ae1b16f32e7437dd18316893192dc79.png
+- at: 2026-12-27T09:44:24.714890+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-before-dark-1920.e33feab95b7f7ec00b89d01c9a1d0996.png
+- at: 2026-12-27T09:44:24.861052+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-before-dark-390.eab0108c5e7985bd858caa9faa8051a7.png
+- at: 2026-12-27T09:44:25.005554+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-before-light-1440.5f3db94b58d5abb5b5ce4bff76781dcb.png
+- at: 2026-12-27T09:44:25.152220+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-before-light-1920.3681cfa75bfd812335ff278f78345db1.png
+- at: 2026-12-27T09:44:25.304425+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-before-light-390.a3977635de55515e5fdedb6c7d748d23.png
+- at: 2026-12-27T09:44:25.448789+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rules-after-dark-1440.0f07249875c62c45175b557213d303ec.png
+- at: 2026-12-27T09:44:25.606567+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rules-after-dark-1920.40272d621665f4edafbf49aa41998b5a.png
+- at: 2026-12-27T09:44:25.754857+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rules-after-dark-390.b5025b73370cd21ef20029d3b1fc9651.png
+- at: 2026-12-27T09:44:25.897704+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rules-after-light-1440.ca017c9f4627f9f7fb217e239456990f.png
+- at: 2026-12-27T09:44:26.049715+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rules-after-light-1920.8ac92a74be23ddcd7cbf5981e6664f1a.png
+- at: 2026-12-27T09:44:26.202177+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rules-after-light-390.c62c48de7a6bf00dd2958fe005e60d86.png
+- at: 2026-12-27T09:44:26.354917+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rules-before-dark-1440.9119f4161e771221e6678fcb405ee3f3.png
+- at: 2026-12-27T09:44:26.505584+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rules-before-dark-1920.41b74f3fdb5f12ea556ccef3ca60feb5.png
+- at: 2026-12-27T09:44:26.653652+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rules-before-dark-390.399efe31f43c375d0f18132455072825.png
+- at: 2026-12-27T09:44:26.804254+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rules-before-light-1440.499040e08c8588b21b4e4f9279b92fac.png
+- at: 2026-12-27T09:44:26.947566+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rules-before-light-1920.a49f2741727fb462b524ee63ab7085c5.png
+- at: 2026-12-27T09:44:27.100665+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rules-before-light-390.3b609287bcb2ced1610673b23f9b8ec0.png
+- at: 2026-12-27T09:44:27.371598+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, ui
+- at: 2026-12-27T09:44:27.605407+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T09:44:27.866153+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T09:44:28.098386+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T09:44:28.364790+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T09:44:28.593256+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T09:44:28.868187+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T09:44:29.089252+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-27T09:44:52.112838+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2049"]}'
+- at: 2026-12-27T09:44:53.041692+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2050"]}'
+- at: 2026-12-27T09:44:53.865782+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2051"]}'
+- at: 2026-12-27T09:45:03.170711+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2030","DEV-2032","DEV-2034","DEV-2037"]}'
+- at: 2026-12-27T09:45:15.063203+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+fix_provider: claude

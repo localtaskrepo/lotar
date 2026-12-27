@@ -267,7 +267,7 @@ pub fn named_setting(tasks_dir: &Path) -> Option<(String, Result<PathBuf, String
 }
 
 fn raw_setting(content: &str) -> Option<String> {
-    let value = serde_yaml_ng::from_str::<serde_yaml_ng::Value>(content).ok()?;
+    let value = crate::utils::yaml::from_str::<serde_yaml_ng::Value>(content).ok()?;
     let raw = value.get("instance")?.as_str()?.trim().to_string();
     (!raw.is_empty()).then_some(raw)
 }
@@ -402,7 +402,7 @@ pub const INSTANCE_SETTINGS: &[&str] = &["server.serve", "server.port", "server.
 
 /// The [`INSTANCE_SETTINGS`] and the section's a config file's YAML sets, nested or dotted.
 pub fn instance_settings_in(content: &str) -> Vec<&'static str> {
-    let Ok(value) = serde_yaml_ng::from_str::<serde_yaml_ng::Value>(content) else {
+    let Ok(value) = crate::utils::yaml::from_str::<serde_yaml_ng::Value>(content) else {
         return Vec::new();
     };
     let section = crate::config::section::section_list(|section| section.instance_settings());

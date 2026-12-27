@@ -1,11 +1,11 @@
 title: 'Web UI: the sixth open tab of one browser never loads, because every tab holds its own event stream'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T07:42:03.285030+00:00
-modified: 2026-12-27T09:14:31.692139+00:00
+modified: 2026-12-27T09:48:10.420902+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -128,11 +128,33 @@ comments:
       reason: the merge runs them on CI
     next: Review the changes since 3ad2bdb90, then merge again
   job: job-20261227T084954.299Z-49
+- date: 2026-12-27T09:47:51.033751+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `d4a639da1` on `agent/DEV-2024` (delta from previously reviewed `3ad2bdb90`: `smoke/helpers/ui.ts`, `.github/instructions/smoke.instructions.md`, `scripts/changed-tests.mjs`, `scripts/tests/changed-tests.test.mjs`, and the 5 `networkidle` smoke specs). Verified app code (`view/`, `docs/help/sse.md`, and the other 4 smoke specs) is unchanged since `3ad2bdb90`, and `git merge-tree` against `main` (`6510ad323`) is clean.
+    - **Verification:** grepped `smoke/` for `networkidle` — all 5 specs using `waitForLoadState('networkidle')` now pass `ownEventStream: true`, nothing passed `waitUntil: 'networkidle'`, and `ui.many-tabs` still exercises the `SharedWorker` path. `scripts/changed-tests.mjs` now picks `'networkidle'` smoke specs when a changed `view/` line opens a worker/stream (`OPENS_CONNECTION`), with unit coverage in `scripts/tests/changed-tests.test.mjs`.
+    - **Reran:** `node ~/Development/standards/scripts/worktree.ts create`, `node --test scripts/tests/changed-tests.test.mjs` (12/12), `npm run lint:agent`, `view/__tests__/sharedEventSource.spec.ts` (8/8), and 6 smoke specs (17 tests: `perf.page-gate`, `ui.hover-breakdowns`, `ui.insights`, `ui.single-project-back`, `ui.task-timeline-conversation`, `ui.many-tabs`) — all passed.
+    - **Note (STD-390):** `.github/instructions/smoke.instructions.md` and `scripts/changed-tests.mjs` were updated without `Predicts` / `Must not change` / `Check on` lines in the fix comment; the additions are small, accurate, and covered by tests.
+    - **Findings / follow-ups:** none.
+  report:
+    checks:
+    - command: node --test scripts/tests/changed-tests.test.mjs
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: npx vitest run --config view/vitest.config.ts view/__tests__/sharedEventSource.spec.ts
+      result: passed
+    - command: 'smoke (6 specs: perf.page-gate, ui.hover-breakdowns, ui.insights, ui.single-project-back, ui.task-timeline-conversation, ui.many-tabs)'
+      result: passed
+  job: job-20261227T091432.275Z-62
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A04d13cc01e3e9e6764b7091337e5b61d6a6cbbe099711cf77ac969cfadd370d5
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acc3dcc8509af803fd97daab95fc9d17df9a86a66b587192f3cdd4de133461696
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A159bdc1b96535ef5ead1eaaf2650286adb3e53a89772d1105e8460db72fa401d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A459bb009518729cdd86ccf60d717ad0a85601922b4673e6782c76a8fcb3db9ad
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9804215a5eb30ee2cdbe78cb30435b342c08da5358ea615e15f255d9f15efe71
 description: |-
   The web UI hangs in the sixth tab of one browser when `lotar serve` is opened directly (`http://127.0.0.1:<port>`). Each tab keeps its own event stream (`/api/events`) open. Browsers allow six connections per host over HTTP/1.1, so five streams leave one and the sixth takes the last: every other request then waits.
 
@@ -287,4 +309,27 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-27T09:45:50.721301+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9804215a5eb30ee2cdbe78cb30435b342c08da5358ea615e15f255d9f15efe71
+- at: 2026-12-27T09:48:10.072137+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-pending, review-passed
+- at: 2026-12-27T09:48:10.420902+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, live-pending, review-passed
+    new: spare, live-pending
 fix_provider: claude

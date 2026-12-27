@@ -226,10 +226,10 @@ fn tolerant_task_type(s: &str) -> Option<TaskType> {
 
 /// Tolerantly extract just the `status` field from task YAML content.
 pub fn parse_status_from_yaml(content: &str) -> Option<TaskStatus> {
-    if let Ok(task) = serde_yaml_ng::from_str::<Task>(content) {
+    if let Ok(task) = crate::utils::yaml::from_str::<Task>(content) {
         return Some(task.status);
     }
-    let val: serde_yaml_ng::Value = serde_yaml_ng::from_str(content).ok()?;
+    let val: serde_yaml_ng::Value = crate::utils::yaml::from_str(content).ok()?;
     let s = val.get("status")?.as_str()?;
     tolerant_status(s)
 }
@@ -292,11 +292,11 @@ pub fn parse_task_file_tolerant(path: &std::path::Path, content: &str) -> Option
 
 pub fn parse_task_yaml_tolerant(content: &str) -> Option<Task> {
     parsing();
-    if let Ok(task) = serde_yaml_ng::from_str::<Task>(content) {
+    if let Ok(task) = crate::utils::yaml::from_str::<Task>(content) {
         return Some(task);
     }
 
-    let mut v: serde_yaml_ng::Value = serde_yaml_ng::from_str(content).ok()?;
+    let mut v: serde_yaml_ng::Value = crate::utils::yaml::from_str(content).ok()?;
     let mapping = v.as_mapping_mut()?;
     for (key, default) in [("title", ""), ("created", MISSING_CREATED)] {
         mapping.entry(serde_yaml_ng::Value::String(key.into())).or_insert_with(|| serde_yaml_ng::Value::String(default.into()));

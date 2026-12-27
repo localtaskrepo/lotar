@@ -694,7 +694,7 @@ impl LayerKeys {
         let Ok(content) = std::fs::read_to_string(path) else {
             return Self::default();
         };
-        let Ok(value) = serde_yaml_ng::from_str::<serde_yaml_ng::Value>(&content) else {
+        let Ok(value) = crate::utils::yaml::from_str::<serde_yaml_ng::Value>(&content) else {
             return Self::default();
         };
         let mut keys = std::collections::HashSet::new();

@@ -107,7 +107,7 @@ pub fn load_home_config_with_override(home_config_path: Option<&Path>) -> Result
 /// (serve port selection, generic resolution, source labels).
 pub(crate) fn config_sets_server_port(content: &str) -> bool {
     use serde_yaml_ng::Value;
-    let Ok(Value::Mapping(mapping)) = serde_yaml_ng::from_str::<Value>(content) else {
+    let Ok(Value::Mapping(mapping)) = crate::utils::yaml::from_str::<Value>(content) else {
         return false;
     };
     if mapping.contains_key(Value::String("server_port".to_string())) {

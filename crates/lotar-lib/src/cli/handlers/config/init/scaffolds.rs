@@ -286,7 +286,8 @@ fn append_comment_block(target: &Path, block: &str, label: &str, renderer: &Outp
         renderer.emit_warning(format_args!("{} scaffold skipped: {} does not exist yet", label, target.display()));
         return Ok(());
     }
-    let mut out = fs::read_to_string(target).map_err(|e| format!("Failed to read {}: {}", target.display(), e))?;
+    let existing = fs::read_to_string(target).map_err(|e| format!("Failed to read {}: {}", target.display(), e))?;
+    let mut out = crate::utils::yaml::without_bom(&existing).to_string();
     if !out.ends_with('\n') {
         out.push('\n');
     }

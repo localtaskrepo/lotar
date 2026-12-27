@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-27T08:21:35.980708+00:00
-modified: 2026-12-27T09:37:45.871010+00:00
+modified: 2026-12-27T09:45:03.170107+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -15,6 +15,7 @@ relationships:
   - DEV-2028
   - DEV-2032
   - DEV-2033
+  - DEV-2047
 comments:
 - date: 2026-12-27T08:53:07.807131+00:00
   author: claude
@@ -316,4 +317,9 @@ history:
   - field: tags
     old: storage, spare, review-returned, review-returned-twice, review-passed
     new: storage, spare, review-returned, review-returned-twice
+- at: 2026-12-27T09:45:03.170107+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2047"]}'
 fix_provider: claude

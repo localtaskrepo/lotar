@@ -1,0 +1,278 @@
+title: 'Automations page: every rule''s Edit, Move and Delete buttons have the same name for screen readers and agents'
+status: Reviewing
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@review-shots'
+created: 2026-12-27T09:44:52.676371+00:00
+modified: 2026-12-27T09:51:37.585768+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2047
+comments:
+- date: 2026-12-27T09:51:26.627916+00:00
+  author: claude
+  text: |-
+    Every button and field on the Automations page now has its own name for screen readers and agents. Nothing looks different.
+
+    - **Rule list:** `Edit Tag bugs`, `Move up Tag bugs`, `Delete Tag bugs`, `Run now: Nightly`. If two rules share a name, their controls add the position: `Edit Nightly (rule 2)`. The on/off checkbox does the same.
+    - **Rule dialog:** rows are numbered from top to bottom, across all triggers: `Field to set in action 2`, `Remove action 2: set due date`, `Value in condition 1`, `Remove condition 1: type`. When a row is removed, the rest are renumbered.
+    - **Also covered**, because they repeat with several triggers: `Insert value`, `Add an action` and the checkboxes of a run action.
+    - Tooltips are unchanged.
+
+    **Tests first:** the tests for the rule names failed on the old code. The dialog test first failed because of a mistake in its sample rule, so it was not seen failing on the old names. It passes now and checks that no two controls in the dialog share a name.
+
+    **Overlap:** `main` has no newer commit in these files. DEV-2047 (`8722cc965`, in review) conflicts in `AutomationRuleActions.vue` and `AutomationRulesEditor.spec.ts`. Whichever merges second:
+
+    - keeps DEV-2047's `:placeholder` lines and this commit's `:label` and `:aria-label` lines, and both new tests
+    - changes DEV-2047's test selector `select[aria-label="Field to set"]` to `select[aria-label="Field to set in action 1"]`
+
+    **Screenshots:** each before and after pair is byte-identical. At 390 px the page doesn't scroll sideways.
+
+    - automation-rules, 1920, light: [before](attachment:automation-rules-before-light-1920.521c4ea24079adccadab1b6de25ca13b.png) [after](attachment:automation-rules-after-light-1920.521c4ea24079adccadab1b6de25ca13b.png)
+    - automation-rules, 1920, dark: [before](attachment:automation-rules-before-dark-1920.c0945eb9720c6ae1237d1dc0aba20528.png) [after](attachment:automation-rules-after-dark-1920.c0945eb9720c6ae1237d1dc0aba20528.png)
+    - automation-rules, 1440, light: [before](attachment:automation-rules-before-light-1440.fc662cc378c1c24de86282814dd6b737.png) [after](attachment:automation-rules-after-light-1440.fc662cc378c1c24de86282814dd6b737.png)
+    - automation-rules, 1440, dark: [before](attachment:automation-rules-before-dark-1440.7309b79fea015b1a1f8c52715ff28d83.png) [after](attachment:automation-rules-after-dark-1440.7309b79fea015b1a1f8c52715ff28d83.png)
+    - automation-rules, 390, light: [before](attachment:automation-rules-before-light-390.07a53cfb6ec2d279825ee1857a830b4e.png) [after](attachment:automation-rules-after-light-390.07a53cfb6ec2d279825ee1857a830b4e.png)
+    - automation-rules, 390, dark: [before](attachment:automation-rules-before-dark-390.34c130f1f681620d82afba99df2476a0.png) [after](attachment:automation-rules-after-dark-390.34c130f1f681620d82afba99df2476a0.png)
+    - automation-rule-dialog, 1920, light: [before](attachment:automation-rule-dialog-before-light-1920.982a51239383bde27839bcbbbc481cd6.png) [after](attachment:automation-rule-dialog-after-light-1920.982a51239383bde27839bcbbbc481cd6.png)
+    - automation-rule-dialog, 1920, dark: [before](attachment:automation-rule-dialog-before-dark-1920.f179f7bbe72e9b60fd58e17adaebce71.png) [after](attachment:automation-rule-dialog-after-dark-1920.f179f7bbe72e9b60fd58e17adaebce71.png)
+    - automation-rule-dialog, 1440, light: [before](attachment:automation-rule-dialog-before-light-1440.be7fbfd43825e9335442bd652d1eae95.png) [after](attachment:automation-rule-dialog-after-light-1440.be7fbfd43825e9335442bd652d1eae95.png)
+    - automation-rule-dialog, 1440, dark: [before](attachment:automation-rule-dialog-before-dark-1440.4476730ee074a799ae7ff76fb978b04e.png) [after](attachment:automation-rule-dialog-after-dark-1440.4476730ee074a799ae7ff76fb978b04e.png)
+    - automation-rule-dialog, 390, light: [before](attachment:automation-rule-dialog-before-light-390.e3d76f01fd051bbb2fb3744491b13da5.png) [after](attachment:automation-rule-dialog-after-light-390.e3d76f01fd051bbb2fb3744491b13da5.png)
+    - automation-rule-dialog, 390, dark: [before](attachment:automation-rule-dialog-before-dark-390.4be137f2bb2d9d9f2fe59da30d093df5.png) [after](attachment:automation-rule-dialog-after-dark-390.4be137f2bb2d9d9f2fe59da30d093df5.png)
+  report:
+    commits:
+    - hash: 1f18e200d
+      what: names each rule's buttons by the rule and each dialog row's controls by its position
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm run test:ui:agent -- view/__tests__/[Aa]utomation*.spec.ts
+      result: passed
+    - command: agent-browser snapshot -i on /automations
+      result: passed
+    - command: Lighthouse agentic-browsing
+      result: passed
+      reason: 0.98, accessibility tree 1
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review 1f18e200d, then merge
+  job: job-20261227T094520.178Z-74
+references:
+- file: view/components/automation/AutomationRuleActions.vue
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3514055b57343fb45a84d42041a8e2bf0304535adaf75633327a715459418fcf
+- attachment: automation-rule-dialog-before-dark-1440.4476730ee074a799ae7ff76fb978b04e.png
+- attachment: automation-rule-dialog-before-dark-1920.f179f7bbe72e9b60fd58e17adaebce71.png
+- attachment: automation-rule-dialog-before-dark-390.4be137f2bb2d9d9f2fe59da30d093df5.png
+- attachment: automation-rule-dialog-before-light-1440.be7fbfd43825e9335442bd652d1eae95.png
+- attachment: automation-rule-dialog-before-light-1920.982a51239383bde27839bcbbbc481cd6.png
+- attachment: automation-rule-dialog-before-light-390.e3d76f01fd051bbb2fb3744491b13da5.png
+- attachment: automation-rules-before-dark-1440.7309b79fea015b1a1f8c52715ff28d83.png
+- attachment: automation-rules-before-dark-1920.c0945eb9720c6ae1237d1dc0aba20528.png
+- attachment: automation-rules-before-dark-390.34c130f1f681620d82afba99df2476a0.png
+- attachment: automation-rules-before-light-1440.fc662cc378c1c24de86282814dd6b737.png
+- attachment: automation-rules-before-light-1920.521c4ea24079adccadab1b6de25ca13b.png
+- attachment: automation-rules-before-light-390.07a53cfb6ec2d279825ee1857a830b4e.png
+- attachment: automation-rule-dialog-after-dark-1440.4476730ee074a799ae7ff76fb978b04e.png
+- attachment: automation-rule-dialog-after-dark-1920.f179f7bbe72e9b60fd58e17adaebce71.png
+- attachment: automation-rule-dialog-after-dark-390.4be137f2bb2d9d9f2fe59da30d093df5.png
+- attachment: automation-rule-dialog-after-light-1440.be7fbfd43825e9335442bd652d1eae95.png
+- attachment: automation-rule-dialog-after-light-1920.982a51239383bde27839bcbbbc481cd6.png
+- attachment: automation-rule-dialog-after-light-390.e3d76f01fd051bbb2fb3744491b13da5.png
+- attachment: automation-rules-after-dark-1440.7309b79fea015b1a1f8c52715ff28d83.png
+- attachment: automation-rules-after-dark-1920.c0945eb9720c6ae1237d1dc0aba20528.png
+- attachment: automation-rules-after-dark-390.34c130f1f681620d82afba99df2476a0.png
+- attachment: automation-rules-after-light-1440.fc662cc378c1c24de86282814dd6b737.png
+- attachment: automation-rules-after-light-1920.521c4ea24079adccadab1b6de25ca13b.png
+- attachment: automation-rules-after-light-390.07a53cfb6ec2d279825ee1857a830b4e.png
+description: |-
+  On the Automations page every rule has buttons named only "Edit", "Move up", "Move down", "Duplicate" and "Delete". In the rule dialog every action row has "Field to set" and "Remove action". Someone using a screen reader, or an agent reading the page, can't tell which rule or row a button belongs to.
+
+  Found with `agent-browser snapshot -i` on `/automations` while working on DEV-2047; the names were like this before it.
+
+  ## Done when
+
+  - [x] Each rule's buttons name the rule ("Edit Tag bugs"), as its checkbox already does ("Tag bugs is on").
+  - [x] Each row's controls in the dialog name their field or position.
+  - [x] A test finds the buttons by these names.
+tags:
+- ui
+- spare
+history:
+- at: 2026-12-27T09:44:53.042036+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2047"]}'
+- at: 2026-12-27T09:44:53.991849+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T09:44:55.483596+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: file:view/components/automation/AutomationRuleActions.vue
+- at: 2026-12-27T09:45:19.736902+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-27T09:45:19.926120+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-27T09:45:30.688031+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T09:45:31.887816+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3514055b57343fb45a84d42041a8e2bf0304535adaf75633327a715459418fcf
+- at: 2026-12-27T09:51:08.732309+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-before-dark-1440.4476730ee074a799ae7ff76fb978b04e.png
+- at: 2026-12-27T09:51:08.902348+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-before-dark-1920.f179f7bbe72e9b60fd58e17adaebce71.png
+- at: 2026-12-27T09:51:09.067636+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-before-dark-390.4be137f2bb2d9d9f2fe59da30d093df5.png
+- at: 2026-12-27T09:51:09.248465+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-before-light-1440.be7fbfd43825e9335442bd652d1eae95.png
+- at: 2026-12-27T09:51:09.423664+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-before-light-1920.982a51239383bde27839bcbbbc481cd6.png
+- at: 2026-12-27T09:51:09.590776+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-before-light-390.e3d76f01fd051bbb2fb3744491b13da5.png
+- at: 2026-12-27T09:51:09.752482+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rules-before-dark-1440.7309b79fea015b1a1f8c52715ff28d83.png
+- at: 2026-12-27T09:51:09.922173+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rules-before-dark-1920.c0945eb9720c6ae1237d1dc0aba20528.png
+- at: 2026-12-27T09:51:10.082280+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rules-before-dark-390.34c130f1f681620d82afba99df2476a0.png
+- at: 2026-12-27T09:51:10.250496+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rules-before-light-1440.fc662cc378c1c24de86282814dd6b737.png
+- at: 2026-12-27T09:51:10.416909+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rules-before-light-1920.521c4ea24079adccadab1b6de25ca13b.png
+- at: 2026-12-27T09:51:10.582598+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rules-before-light-390.07a53cfb6ec2d279825ee1857a830b4e.png
+- at: 2026-12-27T09:51:10.739292+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-after-dark-1440.4476730ee074a799ae7ff76fb978b04e.png
+- at: 2026-12-27T09:51:10.896805+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-after-dark-1920.f179f7bbe72e9b60fd58e17adaebce71.png
+- at: 2026-12-27T09:51:11.051910+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-after-dark-390.4be137f2bb2d9d9f2fe59da30d093df5.png
+- at: 2026-12-27T09:51:11.222642+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-after-light-1440.be7fbfd43825e9335442bd652d1eae95.png
+- at: 2026-12-27T09:51:11.385949+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-after-light-1920.982a51239383bde27839bcbbbc481cd6.png
+- at: 2026-12-27T09:51:11.537188+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rule-dialog-after-light-390.e3d76f01fd051bbb2fb3744491b13da5.png
+- at: 2026-12-27T09:51:11.687076+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rules-after-dark-1440.7309b79fea015b1a1f8c52715ff28d83.png
+- at: 2026-12-27T09:51:11.823286+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rules-after-dark-1920.c0945eb9720c6ae1237d1dc0aba20528.png
+- at: 2026-12-27T09:51:11.959973+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rules-after-dark-390.34c130f1f681620d82afba99df2476a0.png
+- at: 2026-12-27T09:51:12.105513+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rules-after-light-1440.fc662cc378c1c24de86282814dd6b737.png
+- at: 2026-12-27T09:51:12.281+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rules-after-light-1920.521c4ea24079adccadab1b6de25ca13b.png
+- at: 2026-12-27T09:51:12.447745+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automation-rules-after-light-390.07a53cfb6ec2d279825ee1857a830b4e.png
+- at: 2026-12-27T09:51:26.433194+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +3 -3 lines
+- at: 2026-12-27T09:51:37.585768+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+fix_provider: claude

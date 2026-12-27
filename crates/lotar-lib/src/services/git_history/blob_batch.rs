@@ -81,7 +81,7 @@ impl BlobBatch {
         if kind != "blob" {
             return Ok(None);
         }
-        Ok(Some(String::from_utf8_lossy(&body).into_owned()))
+        Ok(Some(crate::utils::yaml::without_bom(&String::from_utf8_lossy(&body)).to_string()))
     }
 }
 

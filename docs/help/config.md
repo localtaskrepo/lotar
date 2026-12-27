@@ -646,5 +646,6 @@ Notes:
 - Project settings override global defaults
 - Templates provide pre-configured workflows
 - Configuration is stored in YAML format
+- Config, automation, ticket, sprint and release files are UTF-8. LoTaR also reads them with a byte order mark, which some Windows tools add, and leaves it out when it saves the file.
 - Environment variables are respected in configuration display and operations
  - See also: [Resolution & Precedence](./precedence.md) for source order and identity rules.

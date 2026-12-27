@@ -3,9 +3,9 @@ status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review-shots'
+assignee: '@review'
 created: 2026-12-27T08:50:32.627724+00:00
-modified: 2026-12-27T09:18:57.183270+00:00
+modified: 2026-12-27T09:51:15.716054+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -52,6 +52,10 @@ comments:
       reason: the change adds one native details list, covered by the smoke spec
     next: Review, then merge
   job: job-20261227T085105.992Z-50
+- date: 2026-12-27T09:51:14.476874+00:00
+  author: automation
+  text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
+  job: job-20261227T091857.445Z-64
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A36ac22d9457ff44b9c1e5a341853e6def68708d5263948bd249655087b6f7135
 - attachment: scan-after-dark-1440.ccdb3927ae193ac0592727b33df128f0.png
@@ -232,4 +236,10 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-shots'
+- at: 2026-12-27T09:51:15.716054+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
 fix_provider: claude

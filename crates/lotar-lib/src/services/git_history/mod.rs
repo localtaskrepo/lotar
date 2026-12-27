@@ -227,7 +227,7 @@ impl GitHistory {
     }
 
     fn parse_task_yaml(content: &str) -> Option<Task> {
-        serde_yaml_ng::from_str::<Task>(content).ok()
+        crate::utils::yaml::from_str::<Task>(content).ok()
     }
 
     /// Reads through the shared batch process when it is running, and falls

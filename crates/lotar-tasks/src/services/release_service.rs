@@ -584,7 +584,7 @@ impl ReleaseService {
     }
 
     fn load(path: &Path) -> LoTaRResult<Release> {
-        let mut release: Release = serde_yaml_ng::from_str(&fs::read_to_string(path)?)?;
+        let mut release: Release = crate::utils::yaml::from_str(&fs::read_to_string(path)?)?;
         release.canonicalize();
         Ok(release)
     }

@@ -1,0 +1,60 @@
+title: A question option that sets assignee, due_date or tags to null leaves the field as it is, without a message
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T09:44:51.614647+00:00
+modified: 2026-12-27T09:45:16.410547+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2047
+references:
+- file: crates/lotar-core/src/types.rs
+description: |-
+  An option of a question can set ticket fields when it is chosen. With `set: { assignee: null, priority: High }` lotar saves the question with only `priority: High`: choosing the option leaves the assignee as it is, without a message. `assignee: ''` is kept.
+
+  Seen with `0.18.0-next.57` in a scratch project, with a manual rule whose comment asks the question. `lotar config validate` calls the rule valid.
+
+  ## Cause
+
+  `OptionSet` in `crates/lotar-core/src/types.rs` reads null as a missing key. DEV-2047 fixed the same gap in a rule's own `set` (`AutomationActionSet` in `crates/lotar-agent/src/automation/types.rs`).
+
+  ## Done when
+
+  - [ ] A failing test first: a question option with `assignee: null`.
+  - [ ] `assignee`, `reporter`, `due_date`, `effort` and `tags` with null in an option's `set` do the same as the empty value.
+  - [ ] `status`, `priority` and `type` with null are refused or reported as an empty value is.
+  - [ ] A key left out still changes nothing, and questions already saved in tickets still load.
+  - [ ] The help page on questions says how an option clears a field.
+tags:
+- agent
+- spare
+history:
+- at: 2026-12-27T09:44:52.113193+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2047"]}'
+- at: 2026-12-27T09:44:52.899467+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T09:44:55.351426+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: file:crates/lotar-core/src/types.rs
+- at: 2026-12-27T09:45:16.194841+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent
+    new: agent, spare
+- at: 2026-12-27T09:45:16.410547+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

@@ -262,7 +262,7 @@ pub fn ticket_done_state(tasks_dir: &std::path::Path, ticket_id: &str) -> Option
     // Cleanup must not use the tolerant task parser: damaged files are indeterminate.
     let path = crate::storage::operations::StorageOperations::get_file_path_for_id(&root.join(prefix), ticket_id)?;
     let raw = fs::read_to_string(path).ok()?;
-    let task = serde_yaml_ng::from_str::<crate::storage::task::Task>(&raw).ok()?;
+    let task = crate::utils::yaml::from_str::<crate::storage::task::Task>(&raw).ok()?;
     if !config.issue_states.values.iter().any(|status| status.eq_ignore_case(task.status.as_str())) {
         return None;
     }

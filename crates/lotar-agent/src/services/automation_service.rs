@@ -538,7 +538,7 @@ impl AutomationService {
     }
 
     pub fn set(tasks_dir: &Path, project: Option<&str>, yaml: &str) -> LoTaRResult<AutomationSetOutcome> {
-        let file: AutomationFile = serde_yaml_ng::from_str(yaml).map_err(LoTaRError::from)?;
+        let file: AutomationFile = crate::utils::yaml::from_str(yaml).map_err(LoTaRError::from)?;
         let config = resolve_config_for_project(tasks_dir, project)?;
         let validation = validate_file(tasks_dir, project, &file, &config);
         if validation.has_errors() {

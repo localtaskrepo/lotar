@@ -183,7 +183,8 @@ impl GitHistory {
         Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
     }
 
-    /// Show file contents at a specific commit (binary-safe as String lossily)
+    /// A task file's text at a commit, without a byte order mark; bytes that
+    /// aren't UTF-8 are replaced.
     pub fn show_file_at(repo_root: &Path, commit: &str, file_rel: &Path) -> Result<String, String> {
         Self::ensure_safe_git_rev(commit)?;
         let spec = format!("{}:{}", commit, Self::git_path_str(file_rel));
@@ -191,7 +192,7 @@ impl GitHistory {
         if !output.status.success() {
             return Err(format!("git show failed (status {}): {}", output.status, String::from_utf8_lossy(&output.stderr)));
         }
-        Ok(String::from_utf8_lossy(&output.stdout).to_string())
+        Ok(crate::utils::yaml::without_bom(&String::from_utf8_lossy(&output.stdout)).to_string())
     }
 
     /// Get raw patch for a specific commit restricted to file

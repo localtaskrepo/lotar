@@ -75,7 +75,7 @@ fn eligible_backlog_ids(storage: &Storage) -> LoTaRResult<Vec<String>> {
                 && matches!(path.extension().and_then(|value| value.to_str()), Some("yml" | "yaml"))
                 && path.file_stem().and_then(|value| value.to_str()).is_some_and(|value| value.parse::<u32>().is_ok())
             {
-                let sprint: Sprint = serde_yaml_ng::from_str(&std::fs::read_to_string(path)?)?;
+                let sprint: Sprint = crate::utils::yaml::from_str(&std::fs::read_to_string(path)?)?;
                 canonical_sequence(&MoveResolver::new(&storage.root_path), sprint.tasks.into_iter().map(|entry| entry.id))?;
             }
         }
@@ -91,7 +91,7 @@ pub fn get_order(storage: &Storage, sprint_id: Option<u32>) -> LoTaRResult<TaskO
         }
         Some(id) => {
             let contents = std::fs::read_to_string(Sprint::path_for_id(&storage.root_path, id))?;
-            let sprint: Sprint = serde_yaml_ng::from_str(&contents)?;
+            let sprint: Sprint = crate::utils::yaml::from_str(&contents)?;
             canonical_sequence(&MoveResolver::new(&storage.root_path), sprint.tasks.into_iter().map(|entry| entry.id))?
         }
         None => backlog_order_for_ids(storage, eligible_backlog_ids(storage)?)?,
@@ -164,12 +164,12 @@ pub fn reorder(storage: &Storage, request: &TaskOrderRequest) -> LoTaRResult<Tas
                 return Err(LoTaRError::SprintNotFound(id));
             }
             let contents = std::fs::read_to_string(path)?;
-            let record = SprintRecord { id, sprint: serde_yaml_ng::from_str::<Sprint>(&contents)? };
+            let record = SprintRecord { id, sprint: crate::utils::yaml::from_str::<Sprint>(&contents)? };
             if !request.allow_closed {
                 ensure_sprint_is_open(&record).map_err(|error| LoTaRError::ValidationError(error.to_string()))?;
             }
             let order = canonical_sequence(&moves, record.sprint.tasks.iter().map(|entry| entry.id.clone()))?;
-            (order, Some(serde_yaml_ng::from_str::<serde_yaml_ng::Value>(&contents)?), None)
+            (order, Some(crate::utils::yaml::from_str::<serde_yaml_ng::Value>(&contents)?), None)
         }
         None => {
             let metadata = BacklogOrder::load(&storage.root_path)?;

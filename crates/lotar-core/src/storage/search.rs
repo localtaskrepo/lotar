@@ -105,7 +105,7 @@ impl StorageSearch {
 
     fn parse(path: &Path, content: &str) -> Option<Task> {
         crate::storage::task::parsing();
-        match serde_yaml_ng::from_str::<Task>(content) {
+        match crate::utils::yaml::from_str::<Task>(content) {
             Ok(task) => Some(task),
             // Hand-written files may leave out `created` or spell enums in
             // another case; the tolerant parser fills those in and still

@@ -22,6 +22,7 @@ pub mod text_search;
 pub mod time;
 pub mod version;
 pub mod workspace_labels;
+pub mod yaml;
 
 // Back-compat re-exports used across the codebase
 pub use project::{generate_project_prefix, generate_unique_project_prefix, resolve_project_input, validate_explicit_prefix};

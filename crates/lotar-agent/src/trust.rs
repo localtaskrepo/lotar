@@ -168,7 +168,7 @@ impl TrustService {
                 out.push(CommandSource { path: format!("{rel_prefix}automation.yml"), kind: "automation", content });
             }
             let config =
-                std::fs::read_to_string(dir.join("config.yml")).ok().and_then(|content| serde_yaml_ng::from_str::<serde_yaml_ng::Value>(&content).ok());
+                std::fs::read_to_string(dir.join("config.yml")).ok().and_then(|content| crate::utils::yaml::from_str::<serde_yaml_ng::Value>(&content).ok());
             for (kind, block) in CONFIG_BLOCKS {
                 if let Some(content) = config.as_ref().and_then(block) {
                     out.push(CommandSource { path: format!("{rel_prefix}config.yml"), kind, content });

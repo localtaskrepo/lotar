@@ -39,9 +39,10 @@ pub fn save_automation(tasks_dir: &Path, project: Option<&str>, file: &Automatio
     };
     let payload = match existing {
         Some(content) => {
-            let current = serde_yaml_ng::from_str::<AutomationFile>(&content).map_err(|err| {
+            let content = crate::utils::yaml::without_bom(&content);
+            let current = serde_yaml_ng::from_str::<AutomationFile>(content).map_err(|err| {
                 // The lenient parse names the rule.
-                let problem = parse_lenient(&content).map_or_else(|_| err.to_string(), |(_, skipped)| skipped.join("; "));
+                let problem = parse_lenient(content).map_or_else(|_| err.to_string(), |(_, skipped)| skipped.join("; "));
                 LoTaRError::ValidationError(format!(
                     "Rules not saved: the current {scope} automation file doesn't parse, and saving would delete what LoTaR can't read: {problem}. \
                      Fix it in the file first; `lotar config validate` lists every problem"
@@ -50,7 +51,7 @@ pub fn save_automation(tasks_dir: &Path, project: Option<&str>, file: &Automatio
             if files_effectively_equal(&current, file) {
                 return Ok(false);
             }
-            to_yaml_preserving(&content, &current, file)?
+            to_yaml_preserving(content, &current, file)?
         }
         None => to_canonical_yaml(file)?,
     };
@@ -150,7 +151,7 @@ fn load_strict(path: &Path) -> LoTaRResult<Option<AutomationFile>> {
         return Ok(None);
     }
     let content = fs::read_to_string(path)?;
-    serde_yaml_ng::from_str::<AutomationFile>(&content).map(Some).map_err(LoTaRError::from)
+    crate::utils::yaml::from_str::<AutomationFile>(&content).map(Some).map_err(LoTaRError::from)
 }
 
 fn load_automation_from_path(path: &Path) -> LoTaRResult<Option<AutomationFile>> {
@@ -188,6 +189,7 @@ fn first_warning(path: &Path, content: &str) -> bool {
 /// doesn't know, is left out and the other rules load; a stray key beside `rules:` is ignored. Returns the file and
 /// one line per thing left out. A file that isn't YAML or holds no rule list fails as a whole.
 pub fn parse_lenient(content: &str) -> LoTaRResult<(AutomationFile, Vec<String>)> {
+    let content = crate::utils::yaml::without_bom(content);
     let strict_error = match serde_yaml_ng::from_str::<AutomationFile>(content) {
         Ok(file) => return Ok((file, Vec::new())),
         Err(err) => err,

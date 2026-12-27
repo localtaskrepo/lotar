@@ -3,8 +3,9 @@ status: Todo
 priority: Low
 type: Chore
 reporter: antigravity
+assignee: '@fix'
 created: 2026-12-27T08:52:41.423500+00:00
-modified: 2026-12-27T08:53:00.800336+00:00
+modified: 2026-12-27T09:48:26.343241+00:00
 effort: 1.67pt
 relationships:
   depends_on:
@@ -22,6 +23,7 @@ description: |-
   - [ ] Update the name/comment of `rules_still_match_the_stored_id_of_a_moved_link` in `crates/lotar-lib/tests/dev183_move_test.rs` if it still describes the old behaviour
 tags:
 - docs
+- spare
 history:
 - at: 2026-12-27T08:52:43.231639+00:00
   actor: claude
@@ -33,3 +35,14 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-2027"]}'
+- at: 2026-12-27T09:48:26.148193+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: docs
+    new: docs, spare
+- at: 2026-12-27T09:48:26.343241+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

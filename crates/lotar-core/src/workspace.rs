@@ -327,7 +327,7 @@ pub fn linked_worktree(start: &Path) -> Option<(PathBuf, PathBuf)> {
 
 /// `tasks_folder` from a home config file's YAML.
 fn tasks_folder_from_yaml(content: &str) -> Option<String> {
-    let value = serde_yaml_ng::from_str::<serde_yaml_ng::Value>(content).ok()?;
+    let value = crate::utils::yaml::from_str::<serde_yaml_ng::Value>(content).ok()?;
     value.get("tasks_folder").and_then(|v| v.as_str()).map(str::trim).filter(|v| !v.is_empty()).map(str::to_string)
 }
 

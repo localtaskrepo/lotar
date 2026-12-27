@@ -199,7 +199,7 @@ impl BacklogOrder {
 
     pub fn load(tasks_root: &Path) -> crate::errors::LoTaRResult<Self> {
         match fs::read_to_string(Self::path(tasks_root)) {
-            Ok(contents) => Ok(serde_yaml_ng::from_str(&contents)?),
+            Ok(contents) => Ok(crate::utils::yaml::from_str(&contents)?),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Self::default()),
             Err(error) => Err(error.into()),
         }

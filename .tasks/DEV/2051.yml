@@ -1,0 +1,46 @@
+title: 'Phone: the rule dialog''s bottom bar squeezes the summary into a narrow column and hides the form'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-27T09:44:53.543227+00:00
+modified: 2026-12-27T09:45:21.457102+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-2047
+description: |-
+  At 390 px the bottom bar of the "Edit automation rule" dialog puts the rule's summary in a column about 90 px wide beside the two buttons. A rule with six actions takes 12 lines there, so the bar covers about a third of the dialog and little of the form is visible.
+
+  See `automation-rule-dialog-after-light-390` on DEV-2047. The bar was like this before that ticket; its longer summaries (`clear assignee, ...`) make it more visible.
+
+  ## Done when
+
+  - [ ] At 390 px the summary uses the bar's full width, above the buttons, and a long one doesn't push the form away.
+  - [ ] Before and after screenshots, light and dark, at 1920, 1440 and 390 px.
+tags:
+- ui
+- spare
+history:
+- at: 2026-12-27T09:44:53.866147+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-2047"]}'
+- at: 2026-12-27T09:44:54.692157+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-27T09:45:21.218330+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-27T09:45:21.457102+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

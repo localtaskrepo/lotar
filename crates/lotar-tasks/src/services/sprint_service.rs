@@ -458,7 +458,7 @@ impl SprintService {
             Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Err(LoTaRError::SprintNotFound(id)),
             Err(err) => return Err(format!("Failed to read {}: {}", path.display(), err).into()),
         };
-        let mut sprint: Sprint = serde_yaml_ng::from_str(&original).map_err(|err| format!("Failed to parse sprint #{}: {}", id, err))?;
+        let mut sprint: Sprint = crate::utils::yaml::from_str(&original).map_err(|err| format!("Failed to parse sprint #{}: {}", id, err))?;
         let warnings = sprint.canonicalize();
         let canonical = sprint.to_yaml().map_err(|err| format!("Failed to serialize sprint #{}: {}", id, err))?;
         Ok((SprintNormalization { changed: canonical != original, warnings }, canonical))
@@ -669,7 +669,7 @@ impl SprintService {
         let stem = path.file_stem().and_then(|s| s.to_str()).ok_or_else(|| LoTaRError::SerializationError("Invalid sprint filename".into()))?;
         let id: u32 = stem.parse().map_err(|_| LoTaRError::SerializationError("Invalid sprint identifier".into()))?;
         let contents = fs::read_to_string(path)?;
-        let sprint: Sprint = serde_yaml_ng::from_str(&contents)?;
+        let sprint: Sprint = crate::utils::yaml::from_str(&contents)?;
         Ok((id, sprint))
     }
 

@@ -421,7 +421,7 @@ fn emit_watched_task(tasks_dir: &Path, id: &str, path: &Path) {
             return;
         }
     };
-    match serde_yaml_ng::from_str::<crate::storage::task::Task>(&content) {
+    match crate::utils::yaml::from_str::<crate::storage::task::Task>(&content) {
         Ok(task) => {
             if !crate::api_events::is_own_task_write(id, &task.modified) {
                 emit("task_updated");

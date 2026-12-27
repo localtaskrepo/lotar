@@ -107,7 +107,7 @@ impl From<UnknownKey> for ValidationError {
 /// The keys of a global or project config file's `content` that have no
 /// effect. Empty for content that doesn't parse, which fails on its own.
 pub fn unknown_keys(content: &str, is_global: bool) -> Vec<UnknownKey> {
-    let Ok(Ok(root)) = serde_yaml_ng::from_str::<Value>(content).map(expand_dotted_keys) else {
+    let Ok(Ok(root)) = crate::utils::yaml::from_str::<Value>(content).map(expand_dotted_keys) else {
         return Vec::new();
     };
     let mut check = Check { is_global, here: Known::of(is_global), elsewhere: Known::of(!is_global), found: Vec::new() };

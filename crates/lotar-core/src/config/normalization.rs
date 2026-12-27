@@ -339,13 +339,14 @@ fn parse_config<T: DeserializeOwned>(content: &str, defaults: Value) -> Result<T
 
 /// Parse all shipped flat fields and canonical nested/dotted aliases.
 pub fn parse_global_from_yaml_str(content: &str) -> Result<GlobalConfig, ConfigError> {
+    let content = crate::utils::yaml::without_bom(content);
     parse_config(content, serde_yaml_ng::to_value(GlobalConfig::default()).map_err(|_| ConfigError::ParseError("Failed to serialize global defaults".into()))?)
 }
 
 /// Parse project overrides with the same alias and validation rules as global config.
 pub fn parse_project_from_yaml_str(project_name: &str, content: &str) -> Result<ProjectConfig, ConfigError> {
     let mut config: ProjectConfig = parse_config(
-        content,
+        crate::utils::yaml::without_bom(content),
         serde_yaml_ng::to_value(ProjectConfig::new(project_name.into())).map_err(|_| ConfigError::ParseError("Failed to serialize project defaults".into()))?,
     )?;
     if let Some(reviewers) = &config.review_reviewers {
@@ -388,6 +389,7 @@ pub fn to_canonical_global_yaml_with(cfg: &GlobalConfig, options: GlobalYamlOpti
 pub fn to_project_yaml_preserving(project_prefix: &str, existing: Option<&str>, cfg: &ProjectConfig) -> String {
     let canonical = to_canonical_project_yaml(cfg);
     existing
+        .map(crate::utils::yaml::without_bom)
         .and_then(|existing| {
             let current = parse_project_from_yaml_str(project_prefix, existing).ok()?;
             crate::config::yaml_patch::patch(existing, &to_canonical_project_yaml(&current), &canonical, |text| {
@@ -402,6 +404,7 @@ pub fn to_project_yaml_preserving(project_prefix: &str, existing: Option<&str>, 
 pub fn to_global_yaml_preserving(existing: Option<&str>, cfg: &GlobalConfig, options: GlobalYamlOptions) -> String {
     let canonical = to_canonical_global_yaml_with(cfg, options);
     existing
+        .map(crate::utils::yaml::without_bom)
         .and_then(|existing| {
             let current = parse_global_from_yaml_str(existing).ok()?;
             let current_options = GlobalYamlOptions { explicit_server_port: crate::config::persistence::config_sets_server_port(existing) };

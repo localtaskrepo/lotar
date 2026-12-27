@@ -198,8 +198,8 @@ fn read_task(root: &Path, id: &TaskId) -> Result<Task, String> {
     let [location] = locations.as_slice() else {
         return Err(if locations.is_empty() { "does not exist".into() } else { "is stored more than once".into() });
     };
-    let bytes = std::fs::read(&location.file).map_err(|e| format!("is unreadable: {e}"))?;
-    serde_yaml_ng::from_slice(&bytes).map_err(|e| format!("is unreadable: {e}"))
+    let text = std::fs::read_to_string(&location.file).map_err(|e| format!("is unreadable: {e}"))?;
+    crate::utils::yaml::from_str(&text).map_err(|e| format!("is unreadable: {e}"))
 }
 
 #[cfg(test)]

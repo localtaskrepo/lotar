@@ -1,15 +1,43 @@
 title: lotar config show prints default.strict-members, a key the config file doesn't read
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-27T08:25:50.432246+00:00
-modified: 2026-12-27T08:48:18.054709+00:00
+modified: 2026-12-27T09:50:59.174220+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-2028
+comments:
+- date: 2026-12-27T09:50:50.138174+00:00
+  author: claude
+  text: |-
+    `config show` now prints `default.strict_members`, and its output can be saved as a config file.
+
+    - **More keys than the ticket named:** about 30 others had the same fault, such as `auto.set-reporter`, `scan.signal-words` and `issue.done-states`. A config file ignores them too, so I fixed them all and added them to "Done when".
+    - **Also changed:** the `sources` map in `config show --format json` uses the same underscore names. A script that reads `auto.set-reporter` there must read `auto.set_reporter`; a search of `~/Development` found none.
+    - **Unchanged:** what a config file accepts, the `config` values in the JSON and the REST answers.
+    - **Test, failed first:** `dev2036_config_show_keys_test.rs` saves the printed config as the file and gets the same settings, with no "has no effect" warning from `config validate`. The field checks in core and agent now refuse a hyphen in these names.
+    - **Size of the diff:** mostly the two `config_canonical_golden.txt` files, regenerated; only spelling and line order differ.
+    - **Overlap:** rebased onto main after `DEV-2028` (`71fd9db94`) and `DEV-2030` (`ef9fc0769`) touched some of the same files; no conflict, and their tests pass.
+  report:
+    commits:
+    - hash: 5290dbc40
+      what: config show prints the keys a config file reads
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: 'cargo nextest run (config tests, dev265, dev2028, dev2030, dev2036: 544)'
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+  job: job-20261227T082624.563Z-32
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3aef412140982ae1783050356fb76ed6a78d75c4bba1ce1d3a7b3b4001ccfef2
 description: |-
@@ -18,10 +46,10 @@ description: |-
   The same holds for every other key `config show` prints with a hyphen: `issue.*-states`, `bug-types`, `tag-properties`, `field-properties`, `custom-fields-from`, `scan.*`, `auto.*`, `branch.*-aliases` (added 2026-12-27 by @fix: same cause, same lines).
 
   ## Done when
-  - [ ] `config show` and its source label print `default.strict_members`, with a test that fails first.
-  - [ ] Every other key `config show` prints with a hyphen is printed with underscores, as the file reads it, with and without `--full` and `--explain`.
-  - [ ] The output of `config show --explain`, saved as the config file, gives the same settings (test).
-  - [ ] What a config file accepts, and the REST and `config` values of the JSON output, stay as they are. The `sources` map of `config show --format json` uses the same underscore paths (they are the source labels).
+  - [x] `config show` and its source label print `default.strict_members`, with a test that fails first.
+  - [x] Every other key `config show` prints with a hyphen is printed with underscores, as the file reads it, with and without `--full` and `--explain`.
+  - [x] The output of `config show --explain`, saved as the config file, gives the same settings (test).
+  - [x] What a config file accepts, and the REST and `config` values of the JSON output, stay as they are. The `sources` map of `config show --format json` uses the same underscore paths (they are the source labels).
 tags:
 - config
 - spare
@@ -63,3 +91,18 @@ history:
   changes:
   - field: description
     new: +1 -1 lines
+- at: 2026-12-27T09:50:49.938475+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +4 -4 lines
+- at: 2026-12-27T09:50:59.174220+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

@@ -1,11 +1,11 @@
 title: lotar scan titles start with ':' or '-' when the comment has its [key=value] block before the colon
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T08:50:33.727089+00:00
-modified: 2026-12-27T09:19:44.608107+00:00
+modified: 2026-12-27T09:54:12.155974+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -45,8 +45,36 @@ comments:
       reason: the merge runs the full suites
     next: Review, then merge
   job: job-20261227T085113.802Z-52
+- date: 2026-12-27T09:53:55.674301+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - **Reviewed:** `26e6cd697` on `agent/DEV-2042` (`git diff main...HEAD`, 5 files), ticket Done when, fix comment, related tickets `DEV-2038` and `DEV-2041`, and recent `main` commits on the touched files.
+    - **Done when:** all items met. `coerce_entry_title` (`crates/lotar-lib/src/services/scan_service.rs:509`, shared by CLI `scan_handler.rs:69` and REST `scan_service.rs:279`) strips separators after leading `[key=value]` blocks via `Scanner::strip_title_separator` (`crates/lotar-core/src/scanner.rs:1094`) and falls back to `TODO in <file>:<line>` when empty. `strip_comment_attributes` (`crates/lotar-core/src/utils/scan.rs:162`) omits the space before attached `:`, `,`, `!:`, `?:` when stripping blocks. Existing text, `[not metadata]`, `arr[0]`, and second scans are preserved; `docs/help/scan.md` matches.
+    - **Tests & checks:** `scan_titles_leave_out_the_separator_behind_leading_blocks` covers 12 cases across CLI/REST, strip on/off, and idempotent re-scans. Reran `node ~/Development/standards/scripts/worktree.ts create`, `npm run lint`, `cargo nextest run --cargo-profile dev -E 'test(/scan/)'` (158 passed), and `npm run test:changed` (4 passed); working tree clean.
+    - **Findings:** none.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/scan/)'
+      result: passed
+      reason: 158 tests
+    - command: npm run test:changed
+      result: passed
+      reason: 4 docLinks tests
+    - command: npm test
+      result: not_run
+      reason: merge runs full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs full suites
+    next: Merge agent/DEV-2042
+  job: job-20261227T091944.841Z-65
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1f32d2d1fe7ae4bd8a14d9f324cf39f696d2bb04ce5e1a14fde76b2e399d327d
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af8f9ba14ed15fe6376dfc4c474b3a9e6f2188f22f56fefbc8ad23cdee27e9d0b
 description: |-
   When a TODO comment has its `[key=value]` block between the signal word and the colon, the ticket's title starts with that colon.
 
@@ -119,4 +147,27 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-27T09:51:29.675440+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af8f9ba14ed15fe6376dfc4c474b3a9e6f2188f22f56fefbc8ad23cdee27e9d0b
+- at: 2026-12-27T09:53:55.997363+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-27T09:54:12.155974+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
 fix_provider: claude
