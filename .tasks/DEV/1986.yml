@@ -1,11 +1,11 @@
 title: lotar status, priority, assignee, edit and add --dry-run promise a change that a refusal rule then refuses
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-27T04:46:59.399139+00:00
-modified: 2026-12-27T05:10:01.082183+00:00
+modified: 2026-12-27T05:16:20.255169+00:00
 effort: 2.25pt
 relationships:
   related:
@@ -43,6 +43,20 @@ comments:
       reason: the merge runs them
     next: Review, then merge
   job: job-20261227T045352.510Z-1
+- date: 2026-12-27T05:16:08.393601+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `af1b191c5` against main `3e5b41cd7`: the handlers, `TaskService::preview_update`/`preview_create`/`check_refusal`, `FindingService::preview_add`, the docs and the 9 new tests. DEV-1992 and the related tickets too.
+    - **One shared check:** the real update and every preview both call `check_refusal`. The preview also handles the work lease and the `ask_git` retry the same way `update_composed` does.
+    - **Extra checks in previews:** `preview_update` runs `enforce_review_owner_transition`, which the CLI's real write also runs (`TaskUpdateContext::default()`), so the preview doesn't refuse more than the write does.
+    - **Manual run** in a scratch project with the ticket's `NoDone` rule: `status AB-1 Done --dry-run` and the real command print the same error and both exit 1. `add Y --status Done --dry-run --format json` gives the JSON error and exit 1. `status AB-1 InProgress --dry-run` prints the old preview, exits 0 and writes nothing.
+    - **Reran:** `cargo nextest run --cargo-profile dev -E 'test(/dev1986|dry_run|dryrun|preview|refus/)'`: 305 passed. `-E 'test(/finding|automation|lease|create/)'`: 500 passed. `npm run lint` passed.
+    - **`task move`:** its preview and the real move agree. The real move skipping the rules is filed as DEV-1992 with its own Done when.
+    - **Not rerun:** I didn't build main to watch the new tests fail there. The old `preview_update` doc said it left out refusals, so the `status`, `edit` and `add` tests can't pass on main.
+    - **Findings:** none. No tickets filed, no stray files.
+  job: job-20261227T050949.519Z-20
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad7204a2e4b39856decdd787cfff26f9402a0faec6a69b8ea7d4c58a7c8fc1b91
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A678b0d69de84787e70c97c6e890b8581078f543f3e36d2f960175054c76f66ed
@@ -176,4 +190,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A678b0d69de84787e70c97c6e890b8581078f543f3e36d2f960175054c76f66ed
+- at: 2026-12-27T05:16:20.076094+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, job-paused
+    new: spare, job-paused, review-passed
+- at: 2026-12-27T05:16:20.255169+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, job-paused, review-passed
+    new: spare, job-paused
 fix_provider: claude

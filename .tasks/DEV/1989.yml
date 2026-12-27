@@ -1,15 +1,17 @@
 title: 'lotar pull with when_empty: clear keeps a GitHub assignee that was removed, and reports an update on every run when both sides are empty'
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-27T05:01:17.584660+00:00
-modified: 2026-12-27T05:01:36.397002+00:00
+modified: 2026-12-27T05:14:32.286218+00:00
 effort: 2.24pt
 relationships:
   related:
   - DEV-1987
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A071589069d4f7327d524849bc640182b52c1375679a1f1460445d6f8572aa6ec
 description: |-
   With `when_empty: clear`, a pull should empty the local field when the remote one is empty. For an assignee mapped to GitHub's `assignees` it does nothing, and for other fields it reports an update on every run although nothing changed. Found in DEV-1987 with `0.18.0-next.54` against a fake local server.
 
@@ -51,3 +53,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-27T05:14:30.830907+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-27T05:14:32.286218+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A071589069d4f7327d524849bc640182b52c1375679a1f1460445d6f8572aa6ec

@@ -1,16 +1,16 @@
 title: lotar add warns 'Global default priority Medium is not in project priority list' when no config sets a default priority
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-27T04:18:37.989029+00:00
-modified: 2026-12-27T04:53:24.967203+00:00
+modified: 2026-12-27T05:16:10.200071+00:00
 effort: 2.25pt
 relationships:
   related:
   - DEV-1973
   - DEV-1981
+  - DEV-1523
 comments:
 - date: 2026-12-27T04:33:01.596353+00:00
   author: claude
@@ -57,9 +57,48 @@ comments:
     - The `wall-clock` addition in `.config/nextest.toml` follows AGENTS.md. No stray files. Ran `worktree.ts create`: it reported nothing to install.
     - No new findings. No tickets filed.
   job: job-20261227T043315.285Z-32
+- date: 2026-12-27T05:13:51.211308+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1978` is in `main`.
+
+    - Rebased `agent/DEV-1978` onto `main` (`3e5b41cd70b5`): `5d5323734582`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 19 min on `5d5323734582`: https://github.com/localtaskrepo/lotar/actions/runs/52059415304
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1978` onto `main` (`bf7498783770`): `2963ebeaea8b`
+    - The CI run passed on `5d5323734582`, and the rebase onto `main` was clean: `2963ebeaea8b` landed without a new run
+    - Fast-forwarded `main` to `2963ebeaea8b`
+    - Amended the pending `.tasks` changes into the merged commit: `b9636bc75265`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: b9636bc75
+      what: DEV-1978 lotar add warns 'Global default priority Medium is not in project priority list' when no config sets a default priority
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52059415304, on `5d5323734582` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52059415304, on `5d5323734582` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/52059415304, on `5d5323734582` before a clean rebase'
+- date: 2026-12-27T05:16:01.514070+00:00
+  author: automation
+  text: DEV-1978 is on main (`@localtaskrepo/lotar` at `b9636bc75`, `step lotar` at `b9636bc75`). lotar ships in v0.18.0, whose release ticket DEV-1523 runs the live check.
+  report:
+    commits:
+    - hash: b9636bc752653619f9640668cc4ef15b86fb550e
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.18.0 (DEV-1523)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0fe8029e704ba4f2e5f31b7536b0e724e3cb7e5f70cb9ce50018f94bcb17da50
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3aee5abfd0d6061dcf612e639623584b4d46b9927328a215c721614bcc00ca1d
+releases:
+- 34
 description: |-
   After `lotar init --priorities P1,P2` (with or without the wizard), every `lotar add` without `--priority` prints a warning about a default nobody set. Found in the review of DEV-1973.
 
@@ -77,7 +116,6 @@ tags:
 - cli
 - config
 - spare
-- job-paused
 history:
 - at: 2026-12-27T04:18:49.025862+00:00
   actor: claude
@@ -154,4 +192,43 @@ history:
   - field: tags
     old: cli, config, spare
     new: cli, config, spare, job-paused
+- at: 2026-12-27T05:13:52.920870+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: cli, config, spare, job-paused
+    new: cli, config, spare, live-pending
+- at: 2026-12-27T05:16:01.255316+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-27T05:16:01.711871+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1523"]}'
+- at: 2026-12-27T05:16:02.057121+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, config, spare, live-pending
+    new: cli, config, spare, live-closing
+- at: 2026-12-27T05:16:03.047260+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-27T05:16:09.944913+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-27T05:16:10.200071+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: cli, config, spare, live-closing
+    new: cli, config, spare
 fix_provider: claude

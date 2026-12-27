@@ -43,7 +43,7 @@ pub(crate) fn handle_start(start_args: &SprintStartArgs, tasks_root: &Path, rend
     let warnings_enabled = context.resolved_config.sprint_notifications.enabled && !start_args.no_warn;
 
     warn_about_overdue_start(renderer, warnings_enabled, &existing, &lifecycle);
-    warn_about_future_start(renderer, warnings_enabled, start_instant, start_args.force);
+    warn_about_future_start(renderer, warnings_enabled, start_instant);
 
     warn_about_parallel_active_sprints(renderer, warnings_enabled, &context.records, target_id, start_instant, ParallelWarningContext::Start);
 
@@ -242,22 +242,24 @@ fn warn_about_parallel_active_sprints(
     let list = others.into_iter().map(|(id, label, status)| format!("#{} ({}) is {}", id, label, status)).collect::<Vec<_>>().join("; ");
 
     let guidance = match context {
-        ParallelWarningContext::Start => " Close it before starting another sprint or pass --force if you intend to overlap.",
+        ParallelWarningContext::Start => " This does not stop the start; --no-warn hides the warning.",
         ParallelWarningContext::Close => "",
     };
 
     renderer.emit_warning(format_args!("{}: {}.{}", prefix, list, guidance));
 }
 
-fn warn_about_future_start(renderer: &OutputRenderer, notifications_enabled: bool, start_instant: Timestamp, force: bool) {
-    if !notifications_enabled || force {
+fn warn_about_future_start(renderer: &OutputRenderer, notifications_enabled: bool, start_instant: Timestamp) {
+    if !notifications_enabled {
         return;
     }
 
     let now = Timestamp::now();
     if start_instant > now + SignedDuration::from_hours(12) {
-        renderer
-            .emit_warning(format_args!("The requested start time {} is more than 12 hours in the future; pass --force to proceed.", start_instant.to_rfc3339()))
+        renderer.emit_warning(format_args!(
+            "The requested start time {} is more than 12 hours in the future. This does not stop the start; --no-warn hides the warning.",
+            start_instant.to_rfc3339()
+        ));
     }
 }
 

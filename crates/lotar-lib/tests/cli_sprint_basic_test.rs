@@ -432,8 +432,29 @@ fn sprint_start_warns_about_parallel_active_sprints() {
         .success()
         .stdout(predicate::str::contains("Started sprint #2 (Sprint Beta)."))
         .stderr(predicate::str::contains(
-            "Another sprint is still running: #1 (Sprint Alpha) is active. Close it before starting another sprint or pass --force if you intend to overlap.",
-        ));
+            "Another sprint is still running: #1 (Sprint Alpha) is active. This does not stop the start; --no-warn hides the warning.",
+        ))
+        .stderr(predicate::str::contains("--force").not());
+
+    // A recorded start still needs --force, which doesn't hide the warning.
+    let mut restart = common::cargo_bin_in(&fixtures);
+    restart.args(["sprint", "start", "2", "--at", "2025-10-06T09:00:00Z"]).assert().failure().stderr(predicate::str::contains("use --force to override"));
+
+    let mut forced = common::cargo_bin_in(&fixtures);
+    forced
+        .args(["sprint", "start", "2", "--at", "2025-10-06T09:00:00Z", "--force"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("Started sprint #2 (Sprint Beta)."))
+        .stderr(predicate::str::contains("Another sprint is still running: #1 (Sprint Alpha) is active."));
+
+    let mut silenced = common::cargo_bin_in(&fixtures);
+    silenced
+        .args(["sprint", "start", "2", "--at", "2025-10-07T09:00:00Z", "--force", "--no-warn"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("Started sprint #2 (Sprint Beta)."))
+        .stderr(predicate::str::contains("Another sprint").not());
 }
 
 #[test]
@@ -486,7 +507,8 @@ fn sprint_start_warns_when_start_time_far_in_future() {
         .assert()
         .success()
         .stdout(predicate::str::contains("Started sprint #1 (Sprint Delta)."))
-        .stderr(predicate::str::contains("more than 12 hours in the future"));
+        .stderr(predicate::str::contains("is more than 12 hours in the future. This does not stop the start; --no-warn hides the warning."))
+        .stderr(predicate::str::contains("--force").not());
 
     let later_start = (Timestamp::now() + SignedDuration::from_hours(36)).to_rfc3339();
 
@@ -497,6 +519,16 @@ fn sprint_start_warns_when_start_time_far_in_future() {
         .arg("--force")
         .assert()
         .success()
+        .stderr(predicate::str::contains("more than 12 hours in the future"));
+
+    let mut silenced = common::cargo_bin_in(&fixtures);
+    silenced
+        .args(["sprint", "start", "1", "--at"])
+        .arg(&later_start)
+        .args(["--force", "--no-warn"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("Started sprint #1 (Sprint Delta)."))
         .stderr(predicate::str::contains("more than 12 hours in the future").not());
 }
 
